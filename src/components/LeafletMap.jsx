@@ -1,11 +1,11 @@
 /* ====================================================================
-   LEAFLET MAP (real slippy map via OpenStreetMap / Carto / Esri tiles)
+   LEAFLET MAP (real slippy map on keyless Esri tiles)
    --------------------------------------------------------------------
    Shows an answer pin and per-player guess markers, draws guess→answer
    lines on reveal, and calls onPick(lat, lng) when clicked (builder +
-   phone pin placement). tileLayer="satellite" uses keyless Esri World
-   Imagery (and does NOT follow the light/dark theme); otherwise Carto
-   tiles track the app theme. Optional `search` (OSM Nominatim) and
+   phone pin placement). tileLayer="satellite" uses Esri World Imagery (and
+   does NOT follow the light/dark theme); otherwise the light or dark gray
+   canvas tracks the app theme. Optional `search` (OSM Nominatim) and
    `mapillary` (street-level link-out) overlays are builder-facing.
    ==================================================================== */
 
@@ -15,21 +15,22 @@ import "leaflet/dist/leaflet.css";
 import { Search, ExternalLink, Loader2 } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 
+// Keyless on purpose. Carto's basemaps, used here before, now answer every request
+// with an "API KEY REQUIRED" picture (HTTP 200, so no tile error fires; seen 12/2026).
+const esri = (service) => `https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`;
+const CANVAS = {
+  attribution: "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
+  maxZoom: 19,
+  maxNativeZoom: 16, // the canvas maps end here; Leaflet enlarges them beyond
+};
+
+/** Base layers: `urls` are stacked from bottom to top (land, then place names). */
 const TILES = {
-  light: {
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 19,
-  },
-  dark: {
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
-    maxZoom: 19,
-  },
+  light: { urls: [esri("Canvas/World_Light_Gray_Base"), esri("Canvas/World_Light_Gray_Reference")], options: CANVAS },
+  dark: { urls: [esri("Canvas/World_Dark_Gray_Base"), esri("Canvas/World_Dark_Gray_Reference")], options: CANVAS },
   satellite: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics",
-    maxZoom: 19,
+    urls: [esri("World_Imagery")],
+    options: { attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics", maxZoom: 19 },
   },
 };
 
@@ -93,7 +94,8 @@ export default function LeafletMap({
     // (StrictMode/remount leaves a stale ref pointing at a removed map's layer).
     if (tileRef.current && tileRef.current._qnKey === key && map.hasLayer(tileRef.current)) return;
     if (tileRef.current) tileRef.current.remove();
-    const layer = L.tileLayer(TILES[key].url, { attribution: TILES[key].attribution, maxZoom: TILES[key].maxZoom });
+    const { urls, options } = TILES[key];
+    const layer = L.layerGroup(urls.map((url, i) => L.tileLayer(url, { ...options, zIndex: i + 1 })));
     layer._qnKey = key;
     layer.addTo(map);
     tileRef.current = layer;
