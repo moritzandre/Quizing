@@ -74,7 +74,11 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
 
   const hearBeat = (msg) => {
     modern = true;
-    if (Array.isArray(msg.got)) msg.got.forEach((id) => unconfirmed.delete(id));
+    if (Array.isArray(msg.got))
+      for (const id of msg.got) {
+        unconfirmed.get(id)?.onArrived?.();
+        unconfirmed.delete(id);
+      }
     if (!(msg.n > Math.max(beat?.n ?? 0, farewell))) return; // late, over the slower way
     if (msg.bye) {
       farewell = msg.n;
@@ -124,14 +128,16 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
 
     /**
      * Send a tap to the host. One with a `key` replaces an earlier one with the same key that is
-     * still under way. It is sent again until it is confirmed, or for `life` ms (0 = only once).
+     * still under way. It is sent again until it is confirmed (`onArrived`), or for `life` ms (0 = only once).
      */
-    say(message, { key, life = LIFE } = {}) {
+    say(message, { key, life = LIFE, onArrived } = {}) {
       const id = `${me}.${++count}`;
       if (key) for (const [other, before] of unconfirmed) if (before.key === key) unconfirmed.delete(other);
-      const entry = { text: JSON.stringify({ ...message, _id: id }), key, life, since: Date.now(), saidAt: 0 };
+      const text = JSON.stringify({ ...message, _id: id });
+      const entry = { text, key, life, onArrived, since: Date.now(), saidAt: 0 };
       if (life) unconfirmed.set(id, entry);
       tap(links, id, entry);
+      if (heard && !modern) onArrived?.(); // (an older version of the host doesn't confirm anything)
     },
 
     tick() {

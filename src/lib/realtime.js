@@ -16,6 +16,7 @@
    ==================================================================== */
 
 import { openLink } from "./link.js";
+import { ticking } from "./ticker.js";
 import { hostSide } from "./roomHost.js";
 import { guestSide } from "./roomGuest.js";
 
@@ -89,14 +90,20 @@ function connect({ code, side, listen, lastWord, onMessage, onStatus }) {
     });
     links.push(link);
   }
-  const timer = setInterval(talk.tick, TICK);
+  const stop = ticking(TICK, talk.tick);
+  // The network is back, or somebody looks at this page again: not after the next pause, but now.
+  const hurry = () => links.forEach((link) => link.hurry());
+  globalThis.addEventListener?.("online", hurry);
+  globalThis.document?.addEventListener("visibilitychange", hurry);
 
   return {
     say: talk.say,
     close() {
       if (closed) return;
       closed = true;
-      clearInterval(timer);
+      stop();
+      globalThis.removeEventListener?.("online", hurry);
+      globalThis.document?.removeEventListener("visibilitychange", hurry);
       talk.close?.();
       links.forEach((link) => link.close());
     },
@@ -127,7 +134,8 @@ export function openRoom({ code, onMessage, onStatus }) {
  * @param {{ code: string, listen: string[], onMessage?: (channel: string, content: object | null) => void,
  *   onStatus?: (status: string) => void }} room `listen`: the channels to follow. onMessage tells how
  *   things stand there now (null = nothing, or the host is gone).
- * @returns {{ say: (message: object, options?: { key?: string, life?: number }) => void, close: () => void }}
+ * @returns {{ say: (message: object, options?: { key?: string, life?: number, onArrived?: () => void }) => void,
+ *   close: () => void }}
  *   `say` sends the host a message (see roomGuest.js for the options).
  */
 export function enterRoom({ code, listen, onMessage, onStatus }) {

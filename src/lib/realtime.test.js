@@ -285,6 +285,52 @@ describe("a room", () => {
       await settle(12000);
       expect(h.got).toEqual([{ type: "answer", value: 7 }]);
     });
+
+    it("say so when they have arrived, but not before", async () => {
+      const h = await host();
+      const phone = await guest();
+      let arrived = 0;
+      net.lose = (_url, topic) => topic === topics.up;
+      phone.say({ type: "answer", value: 1 }, { key: "answer", life: 600_000, onArrived: () => arrived++ });
+      await settle(60_000);
+      expect([h.got, arrived]).toEqual([[], 0]);
+      net.lose = null;
+      await settle(3000);
+      expect([answers(h), arrived]).toEqual([[1], 1]);
+      await settle(20_000);
+      expect(arrived).toBe(1);
+    });
+  });
+
+  it("is back at once when the network is, however long that has taken", async () => {
+    const page = new EventTarget();
+    vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
+    vi.stubGlobal("removeEventListener", page.removeEventListener.bind(page));
+    const h = await host();
+    h.say("state", { phase: "buzz" });
+    const phone = await guest();
+    const calls = () => net.clients.length;
+    phone.ways.forEach((way) => net.down.add(way.url));
+    phone.ways.forEach((way) => way.cut());
+    await settle(60_000);
+    expect(phone.status.at(-1)).toBe("error");
+    // between two of its attempts, …
+    const before = calls();
+    while (calls() === before) await settle(50);
+    await settle(1000);
+    net.down.clear();
+    expect(phone.status.at(-1)).toBe("error");
+    page.dispatchEvent(new Event("online"));
+    await settle(50); // … and it doesn't wait for the next one
+    expect(phone.status.at(-1)).toBe("connected");
+    phone.close();
+    h.close();
+    await settle();
+    const last = calls();
+    page.dispatchEvent(new Event("online"));
+    await settle(1000);
+    expect(calls()).toBe(last);
+    vi.unstubAllGlobals();
   });
 
   it("holds on to the screen for a moment when the host is gone, and shows everything when it is back", async () => {
@@ -396,7 +442,9 @@ describe("a room", () => {
       const phone = await guest();
       await settle(4000);
       expect(phone.got).toEqual([["state", { phase: "buzz" }]]);
-      phone.say({ type: "answer" });
+      let arrived = false;
+      phone.say({ type: "answer" }, { onArrived: () => (arrived = true) });
+      expect(arrived).toBe(true); // (it will never say so)
       const dialled = net.clients.length;
       await settle(120000);
       expect(taps.filter((type) => type === "answer")).toHaveLength(1);

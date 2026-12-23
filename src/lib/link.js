@@ -11,7 +11,7 @@
 import { createOutbox } from "./outbox.js";
 
 /** Pauses (ms) before dialling again, for one failure after the other; the last one repeats. */
-const PAUSES = [300, 1000, 2000, 4000, 8000, 15000];
+const PAUSES = [300, 1000, 2000, 4000, 8000];
 /** A call that isn't through after this long (ms) is hung up. */
 const PATIENCE = 9000;
 
@@ -122,9 +122,11 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onT
     send(topic, text, key) {
       if (isUp && text.length <= (broker.most ?? Infinity)) outbox.add({ topic, text }, key);
     },
-    /** Call now, if it is only waiting to do so. */
+    /** Call now, if it is only waiting to do so: something may have changed since the last failure. */
     hurry() {
-      if (pause) dial();
+      if (!pause) return;
+      failures = 0;
+      dial();
     },
     /** This line leads nowhere: hang up and call again (and maybe reach another of the broker's machines). */
     again() {
