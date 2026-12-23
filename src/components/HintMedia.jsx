@@ -38,7 +38,7 @@ function TrimmedMedia({ kind, url, start, end, className }) {
  * @param {string|object} props.hint The hint to render.
  */
 export default function HintMedia({ hint }) {
-  if (typeof hint === "string") return <p className="text-base md:text-lg">{hint}</p>;
+  if (typeof hint === "string") return <p className="qn-read text-base md:text-lg">{hint}</p>;
   if (!hint || typeof hint !== "object") return null;
 
   if (hint.type === "image") {

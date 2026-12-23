@@ -21,6 +21,30 @@ const ANON_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || "";
 /** True when both env vars are set — the single gate for the whole feature. */
 export const isSupabaseConfigured = !!(URL && ANON_KEY);
 
+/**
+ * Does the configured backend answer at all? This tells "you aren't signed in"
+ * apart from "the project is gone": a free-tier project is paused after a week
+ * without traffic, and then sign-in can never succeed. Any reply below 500
+ * counts as reachable; no DNS, no network, a timeout or a 5xx (Supabase answers
+ * 540 for a paused project) does not. Skips the SDK, whose own token refresh
+ * retries for ~30 s before it gives up. Never throws.
+ * @param {number} [timeoutMs=6000]
+ * @returns {Promise<boolean>}
+ */
+export async function isSupabaseReachable(timeoutMs = 6000) {
+  if (!isSupabaseConfigured) return false;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${URL}/auth/v1/health`, { headers: { apikey: ANON_KEY }, signal: ctl.signal });
+    return res.status < 500;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 let clientPromise = null;
 
 /**

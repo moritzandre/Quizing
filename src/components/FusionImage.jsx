@@ -42,15 +42,15 @@ export default function FusionImage({ urlA, urlB, steps, step, revealed = false 
   if (revealed) {
     return (
       <div className="qn-pop grid grid-cols-2 gap-3">
-        <img src={urlA} alt="A" className={`max-h-[50vh] w-full object-contain ${frame}`} />
-        <img src={urlB} alt="B" className={`max-h-[50vh] w-full object-contain ${frame}`} />
+        <img src={urlA} alt="A" className={`max-h-[max(8rem,min(50vh,100cqh))] w-full object-contain ${frame}`} />
+        <img src={urlB} alt="B" className={`max-h-[max(8rem,min(50vh,100cqh))] w-full object-contain ${frame}`} />
       </div>
     );
   }
 
   const mix = mixForStep(step, steps);
   return (
-    <div className={`relative mx-auto aspect-square max-h-[56vh] ${frame}`}>
+    <div className={`relative mx-auto aspect-square max-h-[max(10rem,min(56vh,100cqh))] ${frame}`}>
       <img src={urlA} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <img
         src={urlB}

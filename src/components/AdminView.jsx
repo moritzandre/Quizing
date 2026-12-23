@@ -31,8 +31,11 @@ import {
   ThemeToggle,
   PLAYER_COLORS,
   PLAYER_SPRITES,
+  spritesFor,
 } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { useEdition } from "./EditionProvider.jsx";
+import Backdrop from "./Backdrop.jsx";
 
 const modalWrap = "fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 backdrop-blur-sm sm:items-center";
 const modalCard =
@@ -48,6 +51,7 @@ const fmtDate = (iso) => {
 
 /** Edit any player (admin-gated): name, avatar, remove PIN lock, delete. */
 function EditPlayerModal({ player, onClose, onChanged, t }) {
+  const { xmas } = useEdition();
   const [name, setName] = useState(player.name || "");
   const [emoji, setEmoji] = useState(player.emoji || PLAYER_SPRITES[0]);
   const [color, setColor] = useState(player.color || PLAYER_COLORS[0]);
@@ -110,7 +114,7 @@ function EditPlayerModal({ player, onClose, onChanged, t }) {
 
         <p className="mb-1.5 font-pixel text-[8px] uppercase tracking-widest text-stone-400">{t("admin.character")}</p>
         <div className="flex flex-wrap gap-1.5">
-          {PLAYER_SPRITES.map((key) => (
+          {spritesFor(xmas).map((key) => (
             <button
               type="button"
               key={key}
@@ -302,6 +306,7 @@ export default function AdminView({ admin, onBack }) {
 
   return (
     <div className="qn-app-bg min-h-screen px-6 pb-16 pt-8 font-sans text-stone-900 antialiased dark:text-stone-100">
+      <Backdrop />
       <div className="mx-auto w-full max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
           <button

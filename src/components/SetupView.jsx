@@ -8,10 +8,12 @@ import { FOCUS, inputCls, Button, IconButton, TypeBadge, Avatar, colorAt, emojiA
 import BuzzerPanel from "./BuzzerPanel.jsx";
 import { uid } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { useEdition } from "./EditionProvider.jsx";
 
 /** Player-entry screen shown before a game starts. */
 export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
   const { t } = useI18n();
+  const { xmas } = useEdition();
   const [mode, setMode] = useState("solo");
   const [names, setNames] = useState(defaults.length ? defaults : ["", ""]);
   const [teams, setTeams] = useState(() => [
@@ -72,7 +74,7 @@ export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
   const start = () => onStart(isTeams ? teamEntities : soloPlayers, isTeams ? "teams" : "solo");
 
   return (
-    <div className="mx-auto max-w-md px-6 pb-16 pt-6">
+    <div className="mx-auto max-w-md px-6 pb-16 pt-6 xmas:pt-10">
       <button
         onClick={onBack}
         className={`mb-8 inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-stone-500 transition hover:bg-stone-100 dark:hover:bg-stone-800 ${FOCUS}`}
@@ -124,7 +126,7 @@ export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
             return (
               <div key={tm.id} className="rounded-2xl border border-stone-200 p-3 dark:border-stone-800">
                 <div className="flex items-center gap-2">
-                  <Avatar color={colorAt(i)} emoji={emojiAt(i)} name={tm.name || `${i + 1}`} size={34} />
+                  <Avatar color={colorAt(i)} emoji={emojiAt(i, xmas)} name={tm.name || `${i + 1}`} size={34} />
                   <input
                     className={inputCls}
                     placeholder={t("setup.teamN", { n: i + 1 })}
@@ -179,7 +181,7 @@ export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
                     key={p.deviceId}
                     className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 py-1 pl-1 pr-3 text-sm font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-200"
                   >
-                    <Avatar color={p.color || colorAt(i)} emoji={p.emoji || emojiAt(i)} name={p.name} size={24} />
+                    <Avatar color={p.color || colorAt(i)} emoji={p.emoji || emojiAt(i, xmas)} name={p.name} size={24} />
                     {p.name}
                   </span>
                 ))}
@@ -192,7 +194,7 @@ export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
             const slot = phonePlayers.length + names.slice(0, i).filter((x) => x.trim()).length;
             return (
               <div key={i} className="flex items-center gap-2">
-                <Avatar color={colorAt(slot)} emoji={emojiAt(slot)} name={n || `${i + 1}`} size={34} />
+                <Avatar color={colorAt(slot)} emoji={emojiAt(slot, xmas)} name={n || `${i + 1}`} size={34} />
                 <input
                   className={inputCls}
                   placeholder={t("setup.playerN", { n: i + 1 })}

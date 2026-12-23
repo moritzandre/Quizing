@@ -10,7 +10,7 @@
    (RoundRecap swaps in the static board for prefers-reduced-motion).
    ==================================================================== */
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { Avatar, Confetti } from "../ui.jsx";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { recapStory } from "../../lib/model.js";
@@ -72,7 +72,7 @@ export default function RecapShow({ Variant, entities = [], present = false, rou
               name={roundWinner.name}
               size={present ? 30 : 22}
             />
-            <span className={`font-pixel text-amber-300 ${present ? "text-base" : "text-[10px]"}`}>
+            <span className={`font-pixel text-amber-700 dark:text-amber-300 ${present ? "text-base" : "text-[10px]"}`}>
               {t("recapStory.winner", {
                 name: roundWinner.name,
                 delta: Math.round(roundWinner.to - roundWinner.from),
@@ -90,14 +90,16 @@ export default function RecapShow({ Variant, entities = [], present = false, rou
   // ---- the animated minigame (intro + play) ----
   const caption = p >= 0.42 && story.mid ? t(story.mid.key, story.mid.vars) : null;
   return (
-    <div className="relative mx-auto w-full max-w-2xl">
-      <Variant entities={entities} present={present} progress={playP} />
+    <div className={`relative mx-auto w-full max-w-2xl ${present ? "xmas:max-w-4xl" : ""}`}>
+      <Suspense fallback={<div className="h-72" />}>
+        <Variant entities={entities} present={present} progress={playP} />
+      </Suspense>
 
       {/* live commentary caption */}
       <div className={`mt-3 flex justify-center ${present ? "h-9" : "h-7"}`}>
         {caption && (
           <span
-            className={`qn-fade-up inline-block max-w-full truncate rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1 text-center font-pixel text-amber-300 ${
+            className={`qn-fade-up inline-block max-w-full truncate rounded-full border border-amber-500/40 bg-amber-100/90 px-3 py-1 text-center font-pixel text-amber-800 dark:border-amber-300/40 dark:bg-stone-950/70 dark:text-amber-300 ${
               present ? "text-sm" : "text-[10px]"
             }`}
           >

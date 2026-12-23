@@ -11,7 +11,7 @@
 
 import { hintHasContent, mapillaryEmbedUrl, clipEnd, crowdWinners } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
-import { optionsFor, Avatar } from "./ui.jsx";
+import { optionsFor, Avatar, ON_SCENE, SCENE_PLATE } from "./ui.jsx";
 import { GuessGrid, TraitLegend, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
 import { Check, X, Target, Volume2 } from "lucide-react";
 import MorphImage from "./MorphImage.jsx";
@@ -25,9 +25,27 @@ import SpectrumBar from "./SpectrumBar.jsx";
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const answerCls = "qn-pop qn-answer mt-6 text-3xl font-bold text-indigo-600 dark:text-indigo-400 md:text-4xl";
 
-/** Question heading (module-scope so it reconciles by type, not remounts per live update). */
+/** Hints / clues are anchored at the bottom: nobody scrolls a TV, so when a long
+    ladder outgrows the screen it's the oldest hint that leaves, not the newest. */
+const ladderCls = "mx-auto flex h-full min-h-0 w-full flex-col-reverse overflow-y-auto";
+
+/** Question heading (module-scope so it reconciles by type, not remounts per live update).
+    Its width follows the font size, so a line never runs into the Christmas moon. */
 const Q = ({ children }) => (
-  <h2 className="mx-auto max-w-3xl text-2xl font-bold leading-snug tracking-tight md:text-4xl">{children}</h2>
+  <h2 className="mx-auto max-w-3xl text-balance text-2xl font-bold leading-snug tracking-tight md:max-w-[12.8em] md:text-4xl">
+    {children}
+  </h2>
+);
+
+/** The letter in front of an option (A, B, C…). */
+const Letter = ({ on = false, children }) => (
+  <span
+    className={`qn-read flex h-[1.5em] w-[1.5em] shrink-0 items-center justify-center rounded-full text-xl font-bold ${
+      on ? "bg-emerald-500 text-white" : "bg-stone-100 text-stone-500 dark:bg-stone-700 dark:text-stone-200"
+    }`}
+  >
+    <span className="text-[0.7em]">{children}</span>
+  </span>
 );
 
 /**
@@ -63,6 +81,8 @@ export default function RoundBody({
   review = false,
 }) {
   const { t } = useI18n();
+  // Options sit in boxes that grow with the TV; the phone mirror keeps its fixed padding.
+  const row = compact ? "px-4 py-3" : "qn-read px-[0.55em] py-[0.4em]";
 
   if (type === "classic" || type === "jeopardy") {
     const clueMedia = type === "jeopardy" && q.media && hintHasContent(q.media) ? q.media : null;
@@ -84,18 +104,20 @@ export default function RoundBody({
     // A pub-quiz review shows the full ladder — the guessing already happened.
     const shown = review ? all : all.slice(0, Math.max(1, hintsShown));
     return (
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col justify-center overflow-y-auto">
-        <div className="space-y-3">
-          {shown.map((h, i) => (
-            <div
-              key={i}
-              className="qn-fade-up rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
-            >
-              <HintMedia hint={h} />
-            </div>
-          ))}
+      <div className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
+        <div className="my-auto shrink-0">
+          <div className="space-y-3">
+            {shown.map((h, i) => (
+              <div
+                key={i}
+                className="qn-fade-up rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
+              >
+                <HintMedia hint={h} />
+              </div>
+            ))}
+          </div>
+          {revealed && reveal?.answer != null && <p className={`${answerCls} text-center`}>{reveal.answer}</p>}
         </div>
-        {revealed && reveal?.answer != null && <p className={`${answerCls} text-center`}>{reveal.answer}</p>}
       </div>
     );
   }
@@ -104,21 +126,24 @@ export default function RoundBody({
     const all = (Array.isArray(q.clues) ? q.clues : []).filter(hintHasContent);
     const shown = review ? all : all.slice(0, Math.max(1, hintsShown));
     return (
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col justify-center overflow-y-auto">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {shown.map((c, i) => (
-            <div
-              key={i}
-              className="qn-fade-up relative rounded-2xl border-2 border-blue-200 bg-white p-4 dark:border-blue-500/30 dark:bg-stone-900"
-            >
-              <span className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 font-pixel text-[10px] text-white shadow">
-                {i + 1}
-              </span>
-              <HintMedia hint={c} />
-            </div>
-          ))}
+      <div className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
+        {/* the padding keeps the number badges inside the scroll box */}
+        <div className="my-auto shrink-0 pl-2 pt-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {shown.map((c, i) => (
+              <div
+                key={i}
+                className="qn-fade-up relative rounded-2xl border-2 border-blue-200 bg-white p-4 dark:border-blue-500/30 dark:bg-stone-900"
+              >
+                <span className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 font-pixel text-[10px] text-white shadow">
+                  {i + 1}
+                </span>
+                <HintMedia hint={c} />
+              </div>
+            ))}
+          </div>
+          {revealed && reveal?.answer != null && <p className={`${answerCls} mt-4 text-center`}>{reveal.answer}</p>}
         </div>
-        {revealed && reveal?.answer != null && <p className={`${answerCls} mt-4 text-center`}>{reveal.answer}</p>}
       </div>
     );
   }
@@ -148,9 +173,9 @@ export default function RoundBody({
               />
             </div>
           ) : (
-            <div className="absolute inset-0 m-auto flex aspect-video max-h-full max-w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-stone-300 text-stone-400 dark:border-stone-700 dark:text-stone-500">
+            <div className="absolute inset-0 m-auto flex aspect-video max-h-full max-w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-stone-300 text-stone-400 dark:border-stone-700 dark:text-stone-500 xmas:bg-white/70 xmas:dark:bg-stone-950/60">
               <Volume2 size={compact ? 28 : 44} />
-              <p className="text-sm font-medium">{t("play.clipElsewhere")}</p>
+              <p className="qn-read text-sm font-medium">{t("play.clipElsewhere")}</p>
             </div>
           )}
         </div>
@@ -238,37 +263,33 @@ export default function RoundBody({
     return (
       <div className="flex h-full min-h-0 flex-col justify-center overflow-y-auto text-center">
         <Q>{q.q}</Q>
-        <div className="mx-auto mt-6 grid w-full max-w-2xl gap-3 sm:grid-cols-2">
+        <div className="mx-auto mt-6 grid w-full max-w-2xl gap-3 sm:grid-cols-2 xl:max-w-5xl">
           {options.map((opt, oi) => {
             const correct = revealed && reveal?.correct === oi;
             return (
               <div
                 key={oi}
-                className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left ${
+                className={`flex items-center gap-3 rounded-2xl border text-left ${row} ${
                   correct
                     ? "border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
                     : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
                 }`}
               >
-                {!binary && (
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                      correct
-                        ? "bg-emerald-500 text-white"
-                        : "bg-stone-100 text-stone-500 dark:bg-stone-700 dark:text-stone-200"
-                    }`}
-                  >
-                    {LETTERS[oi]}
-                  </span>
+                {!binary && <Letter on={correct}>{LETTERS[oi]}</Letter>}
+                <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
+                {correct && (
+                  <Check size={compact ? 18 : 26} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
                 )}
-                <span className="min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
-                {correct && <Check size={18} className="text-emerald-600 dark:text-emerald-400" />}
               </div>
             );
           })}
         </div>
         {revealed && binary && reveal?.note && (
-          <p className="mx-auto mt-4 max-w-xl text-sm text-stone-500 dark:text-stone-400">{reveal.note}</p>
+          <p
+            className={`qn-read mx-auto mt-4 max-w-xl text-sm text-stone-500 dark:text-stone-400 md:text-lg xl:max-w-4xl ${ON_SCENE}`}
+          >
+            {reveal.note}
+          </p>
         )}
       </div>
     );
@@ -284,14 +305,14 @@ export default function RoundBody({
     return (
       <div className="flex h-full min-h-0 flex-col justify-center overflow-y-auto text-center">
         <Q>{q.q}</Q>
-        <div className="mx-auto mt-6 w-full max-w-2xl space-y-2.5">
+        <div className="mx-auto mt-6 w-full max-w-2xl space-y-2 xl:max-w-4xl">
           {options.map((opt, oi) => {
             const won = winners.includes(oi);
             const pct = total ? Math.round((counts[oi] / total) * 100) : 0;
             return (
               <div
                 key={oi}
-                className={`relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition ${
+                className={`relative overflow-hidden rounded-2xl border text-left transition ${row} ${
                   revealed && !won ? "opacity-50" : ""
                 } ${
                   won
@@ -304,12 +325,10 @@ export default function RoundBody({
                   style={{ width: `${pct}%` }}
                 />
                 <div className="relative flex items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-sm font-bold text-stone-500 dark:bg-stone-700 dark:text-stone-200">
-                    {LETTERS[oi]}
-                  </span>
-                  <span className="min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
-                  {won && <Check size={18} className="text-rose-600 dark:text-rose-400" />}
-                  <span className="text-sm font-bold tabular-nums text-stone-400">{counts[oi]}</span>
+                  <Letter>{LETTERS[oi]}</Letter>
+                  <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
+                  {won && <Check size={compact ? 18 : 26} className="shrink-0 text-rose-600 dark:text-rose-400" />}
+                  <span className="qn-read text-sm font-bold tabular-nums text-stone-400">{counts[oi]}</span>
                 </div>
               </div>
             );
@@ -374,12 +393,12 @@ export default function RoundBody({
       <div className="flex h-full min-h-0 flex-col text-center">
         <Q>{q.q}</Q>
         {!revealed && tll.active && (
-          <p className="mt-2 inline-flex items-center justify-center gap-2 text-sm font-semibold text-yellow-600 dark:text-yellow-400">
-            <Avatar color={tll.active.color} emoji={tll.active.emoji} name={tll.active.name} size={20} />
+          <p className="qn-read mt-2 inline-flex items-center justify-center gap-2 text-sm font-semibold text-yellow-600 dark:text-yellow-400">
+            <Avatar color={tll.active.color} emoji={tll.active.emoji} name={tll.active.name} size={compact ? 20 : 34} />
             {t("play.anyTurn", { name: tll.active.name })}
           </p>
         )}
-        <div className="qn-scroll mx-auto mt-5 min-h-0 w-full max-w-3xl flex-1 overflow-y-auto">
+        <div className="qn-scroll mx-auto mt-5 min-h-0 w-full max-w-3xl flex-1 overflow-y-auto xl:max-w-6xl">
           <div className="grid gap-2 sm:grid-cols-2">
             {Array.from({ length: n }, (_, i) => {
               const f = foundMap.get(i);
@@ -388,7 +407,7 @@ export default function RoundBody({
               return (
                 <div
                   key={i}
-                  className={`flex items-center gap-3 rounded-2xl border px-4 py-2.5 text-left ${
+                  className={`flex items-center gap-3 rounded-2xl border text-left ${row} ${
                     f
                       ? "qn-fade-up border-yellow-400 bg-yellow-50 dark:border-yellow-500/50 dark:bg-yellow-500/10"
                       : missed
@@ -397,25 +416,27 @@ export default function RoundBody({
                   }`}
                 >
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-pixel text-[10px] ${
+                    className={`qn-read flex h-[1.5em] w-[1.5em] shrink-0 items-center justify-center rounded-full font-pixel text-xl ${
                       f
                         ? "bg-yellow-500 text-white"
                         : "bg-stone-100 text-stone-500 dark:bg-stone-700 dark:text-stone-200"
                     }`}
                   >
-                    {i + 1}
+                    <span className="text-[0.5em]">{i + 1}</span>
                   </span>
                   {entry ? (
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium md:text-lg">{entry.name}</span>
-                      {entry.value && <span className="block truncate text-xs text-stone-400">{entry.value}</span>}
+                    <span className="qn-read min-w-0 flex-1 md:text-lg">
+                      <span className="block truncate font-medium">{entry.name}</span>
+                      {entry.value && (
+                        <span className="block truncate text-[max(0.75rem,0.6em)] text-stone-400">{entry.value}</span>
+                      )}
                     </span>
                   ) : (
                     <span className="min-w-0 flex-1 text-left tracking-widest text-stone-300 dark:text-stone-600">
                       · · ·
                     </span>
                   )}
-                  {f?.by && <Avatar color={f.by.color} emoji={f.by.emoji} name={f.by.name} size={24} />}
+                  {f?.by && <Avatar color={f.by.color} emoji={f.by.emoji} name={f.by.name} size={compact ? 24 : 34} />}
                 </div>
               );
             })}
@@ -433,15 +454,24 @@ export default function RoundBody({
     return (
       <div className="flex h-full min-h-0 flex-col items-center justify-center text-center">
         <Q>{q.q}</Q>
-        <p className="mt-1 text-sm text-stone-400 dark:text-stone-500">{t("play.wkTotal", { n: wkk.total || 0 })}</p>
+        <p className={`qn-read mt-1 text-sm text-stone-400 dark:text-stone-500 xmas:mt-3 ${ON_SCENE}`}>
+          {t("play.wkTotal", { n: wkk.total || 0 })}
+        </p>
         {wkk.phase === "auction" ? (
-          <p className="mt-8 text-3xl font-bold text-violet-600 dark:text-violet-400">{t("play.wkAuctionTitle")}</p>
+          <p className="mt-8 text-3xl font-bold text-violet-600 dark:text-violet-400 xmas:dark:text-amber-300">
+            {t("play.wkAuctionTitle")}
+          </p>
         ) : (
           <>
-            <div className="mt-4 flex items-center justify-center gap-2 text-lg">
+            <div className={`qn-read mt-4 flex items-center justify-center gap-2 text-lg ${ON_SCENE}`}>
               {wkk.winner && (
                 <span className="inline-flex items-center gap-2 font-semibold">
-                  <Avatar color={wkk.winner.color} emoji={wkk.winner.emoji} name={wkk.winner.name} size={28} />
+                  <Avatar
+                    color={wkk.winner.color}
+                    emoji={wkk.winner.emoji}
+                    name={wkk.winner.name}
+                    size={compact ? 28 : 38}
+                  />
                   {wkk.winner.name}
                 </span>
               )}
@@ -459,16 +489,16 @@ export default function RoundBody({
                 </span>
               )}
             </div>
-            <div className="mt-6 flex max-w-4xl flex-wrap justify-center gap-2">
+            <div className="mt-6 flex max-w-4xl flex-wrap justify-center gap-2 xl:max-w-6xl">
               {Array.from({ length: claimed }).map((_, si) => {
                 const p = picked[si];
                 return (
                   <div
                     key={si}
-                    className={`flex h-12 min-w-[4rem] items-center justify-center rounded-xl border px-3 text-lg font-semibold ${
+                    className={`qn-read flex h-[1.9em] min-h-9 min-w-[2.6em] items-center justify-center rounded-xl border px-[0.6em] text-lg font-semibold ${
                       p
                         ? "qn-pop border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
-                        : "border-dashed border-stone-300 text-stone-300 dark:border-stone-700 dark:text-stone-600"
+                        : "border-dashed border-stone-300 text-stone-300 dark:border-stone-700 dark:text-stone-600 xmas:bg-white/70 xmas:text-stone-500 xmas:dark:border-stone-500 xmas:dark:bg-stone-900/80 xmas:dark:text-stone-400"
                     }`}
                   >
                     {p ? p.text : si + 1}
@@ -478,7 +508,7 @@ export default function RoundBody({
             </div>
             {wkk.phase === "done" && (
               <p
-                className={`mt-5 text-2xl font-bold ${
+                className={`mt-5 font-bold ${compact ? "text-xl" : "text-[clamp(1.5rem,3.4vh,2.25rem)]"} ${SCENE_PLATE} ${
                   wkk.result === "deliver" ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
                 }`}
               >
@@ -488,11 +518,14 @@ export default function RoundBody({
               </p>
             )}
             {wkk.showAll && (wkk.answers || []).length > 0 && (
-              <div className="mt-5 grid max-h-[34vh] max-w-3xl gap-1.5 overflow-y-auto text-left sm:grid-cols-2">
+              // chips as wide as their text: the most answers on one screen, none cut short
+              <div className="mt-5 flex max-h-[34vh] max-w-3xl flex-wrap justify-center gap-1.5 overflow-y-auto text-left xl:max-w-6xl">
                 {wkk.answers.map((ans, ai) => (
                   <div
                     key={ai}
-                    className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm ${
+                    className={`flex max-w-full items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm ${
+                      wkk.answers.length > 24 ? "" : "qn-read"
+                    } ${
                       pickedIdx.has(ai)
                         ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300"
                         : "border-red-200 bg-red-50 text-red-600 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300"
@@ -503,7 +536,7 @@ export default function RoundBody({
                     ) : (
                       <X size={14} className="shrink-0" />
                     )}
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="min-w-0 truncate">
                       {wkk.ordered ? `${ai + 1}. ` : ""}
                       {ans}
                     </span>
@@ -550,7 +583,7 @@ export default function RoundBody({
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center">
-            <p className="text-stone-400 dark:text-stone-500">{t("play.anyNoGuesses")}</p>
+            <p className={`text-stone-400 dark:text-stone-500 ${ON_SCENE}`}>{t("play.anyNoGuesses")}</p>
           </div>
         )}
         {(revealed || solved) && a.target?.name && (

@@ -8,13 +8,16 @@
     <meta name="theme-color" content="#0c0a09" media="(prefers-color-scheme: dark)" />
     <title>Quiz Night</title>
     <script>
-      // Apply the saved (or OS-preferred) theme before paint to avoid a flash.
+      // Apply the saved (or OS-preferred) theme, and the Christmas Edition if it was
+      // chosen, before paint to avoid a flash.
       (function () {
         try {
+          var root = document.documentElement.classList;
           var t = localStorage.getItem("quiznight.theme");
           if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
-            document.documentElement.classList.add("dark");
+            root.add("dark");
           }
+          if (localStorage.getItem("quiznight.edition") === "xmas") root.add("xmas");
         } catch (e) {}
       })();
     </script>

@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   isSupabaseConfigured,
+  isSupabaseReachable,
   ensureAnonSession,
   listPlayers,
   createPlayer,
@@ -30,7 +31,9 @@ const PLAYER_KEY = "player"; // the player this device is currently being
 const UNLOCKED_KEY = "unlocked"; // ids of locked players this device has unlocked
 
 export function usePlayerbase() {
-  const [configured] = useState(isSupabaseConfigured);
+  // Drops to false if the backend turns out to be unreachable, so a dead database
+  // means the classic type-a-name join instead of a picker that can't load or save.
+  const [configured, setConfigured] = useState(isSupabaseConfigured);
   const [ready, setReady] = useState(!isSupabaseConfigured); // unconfigured → ready at once
   const [players, setPlayers] = useState([]); // the shared directory
   const [current, setCurrent] = useState(null); // the player this device is being
@@ -45,6 +48,12 @@ export function usePlayerbase() {
       const cachedUnlocked = await loadJSON(UNLOCKED_KEY, []);
       if (Array.isArray(cachedUnlocked))
         unlockedRef.current = new Set(cachedUnlocked.filter((x) => typeof x === "string"));
+      if (!(await isSupabaseReachable(4000))) {
+        if (!alive) return;
+        setConfigured(false);
+        setReady(true);
+        return;
+      }
       await ensureAnonSession();
       const list = normalizePlayers(await listPlayers());
       if (!alive) return;

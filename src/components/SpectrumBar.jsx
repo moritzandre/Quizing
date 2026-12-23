@@ -34,7 +34,7 @@ export default function SpectrumBar({
   const bandHi = show ? clamp(target + band) : 0;
   const barH = compact ? "h-6" : "h-9 md:h-11";
   return (
-    <div className={`mx-auto w-full ${compact ? "max-w-md" : "max-w-2xl"}`}>
+    <div className={`mx-auto w-full ${compact ? "max-w-md" : "max-w-2xl xl:max-w-4xl"}`}>
       {/* guess marks sit above the bar so they never cover the target line */}
       <div className={`relative ${compact ? "h-8" : "h-10"}`}>
         {show &&
@@ -69,9 +69,10 @@ export default function SpectrumBar({
           </>
         )}
       </div>
-      <div className="mt-1.5 flex items-center justify-between gap-3 text-sm font-semibold text-stone-600 dark:text-stone-300">
-        <span className="min-w-0 flex-1 truncate text-left">◀ {left}</span>
-        <span className="min-w-0 flex-1 truncate text-right">{right} ▶</span>
+      {/* ◂ ▸ and not ◀ ▶, which Windows draws as blue emoji buttons */}
+      <div className="qn-read mt-1.5 flex items-start justify-between gap-6 text-sm font-semibold text-stone-600 dark:text-stone-300">
+        <span className="min-w-0 flex-1 text-left">◂&nbsp;{left}</span>
+        <span className="min-w-0 flex-1 text-right">{right}&nbsp;▸</span>
       </div>
     </div>
   );

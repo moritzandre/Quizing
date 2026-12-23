@@ -13,6 +13,7 @@ import { usePlayerbase } from "./usePlayerbase.js";
 import { summarizeResults, normalizeLeaderboard } from "../lib/model.js";
 import { cardCls, FOCUS, Avatar, ThemeToggle } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import Backdrop from "./Backdrop.jsx";
 
 const rankColor = (i) =>
   i === 0
@@ -58,7 +59,8 @@ export default function StatsView() {
   );
 
   return (
-    <div className="qn-app-bg flex min-h-[100dvh] flex-col px-5 py-6 text-stone-900 antialiased dark:text-stone-100">
+    <div className="qn-app-bg flex min-h-[100dvh] flex-col px-5 py-6 text-stone-900 xmas:pt-10 antialiased dark:text-stone-100">
+      <Backdrop />
       <div className="mx-auto w-full max-w-md flex-1">
         <div className="mb-6 flex items-center justify-between">
           <button

@@ -49,13 +49,15 @@ import {
   clipEnd,
   hintHasContent,
   buildPresentQ,
+  boardDone,
+  jeopardyBoard,
   buildLive,
   buildHostAux,
   BINARY_TYPES,
   BATCHABLE_TYPES,
   BATCH_NATIVE_INPUT,
   batchAnswerText,
-  RECAP_VARIANTS,
+  pickRecapVariant,
   mapillaryEmbedUrl,
   anyTurnOrder,
   gradeAnythingle,
@@ -70,6 +72,8 @@ import {
 import {
   TYPES,
   FOCUS,
+  ON_SCENE,
+  SCENE_PLATE,
   Button,
   IconButton,
   Confetti,
@@ -80,12 +84,20 @@ import {
   SoundToggle,
 } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { useEdition } from "./EditionProvider.jsx";
+import Backdrop from "./Backdrop.jsx";
+import AdventDoor from "./xmas/AdventDoor.jsx";
+import AdventCalendar from "./xmas/AdventCalendar.jsx";
+import Candle from "./xmas/Candle.jsx";
+import { SnowGlobe } from "./xmas/extras.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
+import { emitCue } from "../lib/cues.js";
 import { playSound } from "../lib/sound.js";
 import QRCode from "qrcode";
 import ScoreBar from "./ScoreBar.jsx";
 import PodiumClimb from "./PodiumClimb.jsx";
 import RoundRecap from "./RoundRecap.jsx";
+import JeopardyBoard from "./JeopardyBoard.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import MediaPlayer from "./MediaPlayer.jsx";
 import MorphImage from "./MorphImage.jsx";
@@ -115,6 +127,7 @@ const MORPH_TICK_MS = 200;
 /** Host-facing game screen; drives a game object via setGame (persisted by the app shell). */
 export default function PlayView({ game, setGame, onExit, room }) {
   const { t } = useI18n();
+  const { edition, xmas } = useEdition();
   const quiz = game.quiz;
   const round = quiz.rounds[game.ri];
   const upd = (patch) => setGame({ ...game, ...patch });
@@ -213,7 +226,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
   const [streamTv, setStreamTv] = useState(false); // "Stream to TV" modal
   const [showStandings, setShowStandings] = useState(false); // live podium overlay (host + TV)
   const [recap, setRecap] = useState(false); // between-rounds points-progression overlay
-  const [recapVariant, setRecapVariant] = useState(RECAP_VARIANTS[0]); // which 8-bit minigame skin
+  const [recapVariant, setRecapVariant] = useState(null); // which 8-bit minigame skin
   const [tvQr, setTvQr] = useState("");
   const [hostQr, setHostQr] = useState("");
 
@@ -507,6 +520,11 @@ export default function PlayView({ game, setGame, onExit, room }) {
       alive = false;
     };
   }, [streamTv, presentUrl, hostUrl]);
+
+  // Let the scenery know that the game moved on (a gust of wind at Christmas).
+  useEffect(() => {
+    if (game.stage === "question" || game.stage === "board") emitCue("advance");
+  }, [game.stage, qKey, reviewing]);
 
   // Beep whenever someone buzzes in first (init from current so a remount with an
   // already-locked buzz doesn't replay the sound).
@@ -984,7 +1002,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
   // Pick a random arcade skin and mirror it to the TV via the live payload.
   const endRound = () => {
     playSound("fanfare");
-    setRecapVariant(RECAP_VARIANTS[Math.floor(Math.random() * RECAP_VARIANTS.length)]);
+    setRecapVariant((previous) => pickRecapVariant(edition, previous));
     setRecap(true);
   };
   const continueAfterRecap = () => {
@@ -1031,6 +1049,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
     } else endRound();
   };
 
+  const openTile = (ci, qi) => upd({ tile: { ci, qi }, stage: "question", revealed: false, awarded: {} });
   const backToBoard = () => {
     const key = `${game.ri}-${game.tile?.ci}-${game.tile?.qi}`;
     upd({ used: { ...game.used, [key]: true }, tile: null, stage: "board", revealed: false, awarded: {} });
@@ -1070,7 +1089,15 @@ export default function PlayView({ game, setGame, onExit, room }) {
           break;
         case "advance":
           if (game.stage === "question") advance();
+          else if (game.stage === "board" && boardDone(jeopardyBoard(game))) endRound();
           break;
+        case "tile": {
+          // Guard the indices against the board, and skip tiles that were played already.
+          const valid = game.stage === "board" && Number.isInteger(a.ci) && Number.isInteger(a.qi);
+          const pick = valid && jeopardyBoard(game)?.cats[a.ci]?.tiles[a.qi];
+          if (pick && !pick.used) openTile(a.ci, a.qi);
+          break;
+        }
         case "hint":
           if (game.stage === "question" && !game.revealed && cq) {
             if (round.type === "hints" && game.hintsShown < realHints(cq.hints).length)
@@ -1405,6 +1432,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
           className="qn-app-bg fixed inset-0 z-40 overflow-y-auto px-6 py-10"
           onClick={() => setShowStandings(false)}
         >
+          <Backdrop />
           <div className="mx-auto max-w-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-2xl font-bold tracking-tight">{t("play.standings")}</h2>
@@ -1419,6 +1447,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
       {recap && (
         <div className="qn-app-bg fixed inset-0 z-50 flex flex-col overflow-y-auto px-6 py-10">
+          <Backdrop />
           <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
             <h2 className="mb-1 text-center text-3xl font-bold tracking-tight">{t("play.roundRecap")}</h2>
             <p className="mb-6 text-center text-stone-500 dark:text-stone-400">
@@ -1481,7 +1510,19 @@ export default function PlayView({ game, setGame, onExit, room }) {
     return (
       <div className="mx-auto max-w-xl px-6 pb-16 pt-10 text-center">
         {hasWinner && <Confetti />}
-        <Trophy className="mx-auto mb-3 text-amber-500" size={44} />
+        {xmas && hasWinner ? (
+          <div className="mb-4">
+            <SnowGlobe
+              color={colorFor(sorted[0], idxOf(sorted[0]))}
+              emoji={sorted[0].emoji}
+              name={sorted[0].name}
+              zoom={sorted.length > 3 ? 2 : 3} // below the podium there's also a list then
+              every={14}
+            />
+          </div>
+        ) : (
+          <Trophy className="mx-auto mb-3 text-amber-500" size={44} />
+        )}
         <h2 className="text-3xl font-bold tracking-tight">{t("play.finalScores")}</h2>
         <p className="mt-1 text-stone-500 dark:text-stone-400">{quiz.title}</p>
 
@@ -1496,7 +1537,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                 style={{ animationDelay: `${rank * 0.12}s` }}
               >
                 {rank === 0 && hasWinner && (
-                  <span className="mb-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-amber-900">
+                  <span className="mb-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-amber-900 xmas:mb-6">
                     {t("play.winner")}
                   </span>
                 )}
@@ -1562,29 +1603,41 @@ export default function PlayView({ game, setGame, onExit, room }) {
     const T = TYPES[round.type];
     const Icon = T.icon;
     return (
-      <div className={`mx-auto px-6 pb-32 pt-6 ${pres ? "max-w-4xl qn-present" : "max-w-2xl"}`}>
+      <div className={`mx-auto px-6 pb-32 pt-6 xmas:pt-10 ${pres ? "max-w-4xl qn-present" : "max-w-2xl"}`}>
         {Header}
         <div className="qn-fade-up mt-10 text-center">
-          <div
-            className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl shadow-sm ${accentFor(round.type).soft}`}
-          >
-            <Icon size={28} />
-          </div>
-          <p className="text-sm font-medium uppercase tracking-widest text-stone-400">
-            {t("play.round", { n: game.ri + 1 })}
-          </p>
-          <h2 className="mt-2 text-4xl font-bold tracking-tight">{round.title || t(`round.${round.type}.label`)}</h2>
-          <p className="mx-auto mt-4 max-w-md text-stone-500 dark:text-stone-400">{t(`round.${round.type}.desc`)}</p>
-          {timerSecs > 0 && (
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-300">
-              <TimerReset size={13} /> {t("play.perQuestion", { n: timerSecs })}
-            </p>
+          {xmas ? (
+            <AdventDoor type={round.type} n={game.ri + 1} />
+          ) : (
+            <div
+              className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl shadow-sm ${accentFor(round.type).soft}`}
+            >
+              <Icon size={28} />
+            </div>
           )}
+          {/* at Christmas the title waits until the door is open */}
+          <div key={game.ri} className={xmas ? "qn-after-door mt-6" : ""}>
+            <p className="text-sm font-medium uppercase tracking-widest text-stone-400">
+              {t("play.round", { n: game.ri + 1 })}
+            </p>
+            <h2 className="mt-2 text-4xl font-bold tracking-tight">{round.title || t(`round.${round.type}.label`)}</h2>
+            <p className="mx-auto mt-4 max-w-md text-stone-500 dark:text-stone-400">{t(`round.${round.type}.desc`)}</p>
+            {timerSecs > 0 && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-300">
+                <TimerReset size={13} /> {t("play.perQuestion", { n: timerSecs })}
+              </p>
+            )}
+          </div>
           <div>
             <Button className="mt-8 px-6 py-3.5 text-base" onClick={beginRound}>
               {t("play.startRound")} <ArrowRight size={18} />
             </Button>
           </div>
+          {xmas && (
+            <div className="mt-10">
+              <AdventCalendar current={game.ri} total={quiz.rounds.length} />
+            </div>
+          )}
         </div>
         <ScoreBar players={game.players} active={false} value={0} awarded={{}} onAward={() => {}} />
       </div>
@@ -1593,49 +1646,13 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
   /* ---- jeopardy board ---- */
   if (game.stage === "board") {
-    const boardDone = round.categories.every((c, ci) =>
-      c.questions.every((_, qi) => game.used[`${game.ri}-${ci}-${qi}`]),
-    );
-    const maxRows = Math.max(...round.categories.map((c) => c.questions.length), 0);
+    const board = jeopardyBoard(game);
     return (
-      <div className={`mx-auto px-6 pb-32 pt-6 ${pres ? "max-w-5xl qn-present" : "max-w-3xl"}`}>
+      <div className={`mx-auto px-6 pb-32 pt-6 xmas:pt-10 ${pres ? "max-w-5xl qn-present" : "max-w-3xl"}`}>
         {Header}
         <h2 className="mb-6 text-center text-2xl font-bold tracking-tight">{round.title || t("play.pickTile")}</h2>
-        <div
-          className="grid gap-2"
-          style={{ gridTemplateColumns: `repeat(${round.categories.length}, minmax(0,1fr))` }}
-        >
-          {round.categories.map((c) => (
-            <div
-              key={c.id}
-              className="flex items-center justify-center rounded-xl bg-stone-900 px-2 py-3 text-center text-xs font-semibold uppercase tracking-wide text-white dark:bg-stone-700 md:text-sm"
-            >
-              {c.name || "—"}
-            </div>
-          ))}
-          {Array.from({ length: maxRows }).map((_, qi) =>
-            round.categories.map((c, ci) => {
-              const q = c.questions[qi];
-              if (!q) return <div key={c.id + "-" + qi} />;
-              const used = game.used[`${game.ri}-${ci}-${qi}`];
-              return (
-                <button
-                  key={c.id + "-" + qi}
-                  disabled={used}
-                  onClick={() => upd({ tile: { ci, qi }, stage: "question", revealed: false, awarded: {} })}
-                  className={`flex h-16 items-center justify-center rounded-xl border text-xl font-bold transition active:scale-95 md:h-20 md:text-2xl ${FOCUS} ${
-                    used
-                      ? "border-stone-100 bg-stone-50 text-stone-200 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-700"
-                      : "border-stone-200 bg-white text-indigo-600 hover:-translate-y-0.5 hover:border-indigo-400 hover:bg-indigo-50 hover:shadow-md dark:border-stone-700 dark:bg-stone-800 dark:text-indigo-300 dark:hover:border-indigo-500 dark:hover:bg-stone-700"
-                  }`}
-                >
-                  {used ? "" : q.points}
-                </button>
-              );
-            }),
-          )}
-        </div>
-        {boardDone && (
+        <JeopardyBoard board={board} onPick={openTile} />
+        {boardDone(board) && (
           <div className="mt-8 text-center">
             <Button className="px-6 py-3.5 text-base" onClick={endRound}>
               {t("play.continue")} <ArrowRight size={18} />
@@ -1688,6 +1705,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
      pass has no timer — the answers are already locked) */
   const TimerPill = timerSecs > 0 && !game.revealed && !reviewing && (
     <div className="mb-5 flex items-center justify-center gap-2">
+      {xmas && <Candle left={timeLeft / timerSecs} hurry={timeLeft <= 10} />}
       <span
         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold tabular-nums transition-colors ${
           timeLeft === 0
@@ -1720,7 +1738,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
   );
 
   const Shortcuts = (
-    <p className="mt-8 hidden text-center text-xs text-stone-300 dark:text-stone-600 md:block">
+    <p className={`mt-8 hidden text-center text-xs text-stone-300 dark:text-stone-600 md:block ${ON_SCENE}`}>
       {t("play.shortcuts", {
         keys: [
           // During a pub-quiz collect pass R does nothing — N locks the answers instead.
@@ -1875,7 +1893,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
             {t("play.worth", { value })}
           </span>
         </div>
-        <div className="mx-auto max-w-xl space-y-2 text-left">
+        <div className={`mx-auto space-y-2 text-left ${pres ? "max-w-4xl" : "max-w-xl"}`}>
           {shown.map((h, i) => (
             <div
               key={i}
@@ -1927,7 +1945,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
           </span>
         </div>
         {/* clues as a revealed grid (a SET to link), distinct from the hint ladder */}
-        <div className="mx-auto grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className={`mx-auto grid grid-cols-1 gap-3 sm:grid-cols-2 ${pres ? "max-w-4xl" : "max-w-2xl"}`}>
           {shown.map((c, i) => (
             <div
               key={i}
@@ -2110,7 +2128,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
             )}
           </div>
         </div>
-        <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
           <div className="w-full max-w-3xl">
             <MorphImage url={q.url} effect={q.effect} progress={reviewing ? 1 : morphP} revealed={game.revealed} />
           </div>
@@ -2159,7 +2177,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
             )}
           </div>
         </div>
-        <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
           <div className="w-full max-w-3xl">
             <FusionImage urlA={q.urlA} urlB={q.urlB} steps={q.steps} step={morphStep} revealed={game.revealed} />
           </div>
@@ -2212,14 +2230,14 @@ export default function PlayView({ game, setGame, onExit, room }) {
             <Radio size={14} /> {t("play.answersIn", { n: answered, total: game.players.length })}
           </p>
         )}
-        <div className="mx-auto mt-6 max-w-2xl space-y-2.5">
+        <div className={`mx-auto mt-6 space-y-2.5 ${pres ? "max-w-4xl" : "max-w-2xl"}`}>
           {(q.options || []).map((opt, oi) => {
             const won = winners.includes(oi);
             const pct = total ? Math.round((counts[oi] / total) * 100) : 0;
             return (
               <div
                 key={oi}
-                className={`relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition ${
+                className={`relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition xmas:bg-white xmas:dark:bg-stone-900 ${
                   game.revealed && !won ? "opacity-50" : ""
                 } ${won ? "border-rose-400 dark:border-rose-500/50" : "border-stone-200 dark:border-stone-800"}`}
               >
@@ -2231,7 +2249,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-100 text-sm font-bold text-stone-500 dark:bg-stone-700 dark:text-stone-200">
                     {letters[oi]}
                   </span>
-                  <span className="min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
+                  <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
                   {won && <Check size={18} className="text-rose-600 dark:text-rose-400" />}
                   {(buzzerOn || reviewing) && (
                     <span className="text-sm font-bold tabular-nums text-stone-400">{counts[oi]}</span>
@@ -2266,7 +2284,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
             <Radio size={14} /> {t("play.answersIn", { n: answered, total: game.players.length })}
           </p>
         )}
-        <div className="mx-auto mt-6 grid max-w-2xl gap-3 sm:grid-cols-2">
+        <div className={`mx-auto mt-6 grid gap-3 sm:grid-cols-2 ${pres ? "max-w-4xl" : "max-w-2xl"}`}>
           {options.map((opt, oi) => {
             const isCorrect = game.revealed && oi === q.correct;
             return (
@@ -2289,7 +2307,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                     {letters[oi]}
                   </span>
                 )}
-                <span className="min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
+                <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
                 {(buzzerOn || reviewing) && (
                   <span className="text-sm font-bold tabular-nums text-stone-400">{counts[oi]}</span>
                 )}
@@ -2299,7 +2317,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
           })}
         </div>
         {game.revealed && binary && q.note && (
-          <p className="mx-auto mt-4 max-w-xl text-sm text-stone-500 dark:text-stone-400">{q.note}</p>
+          <p className={`qn-read mx-auto mt-4 max-w-xl text-sm text-stone-500 dark:text-stone-400 ${ON_SCENE}`}>
+            {q.note}
+          </p>
         )}
         <div className="mt-6">{game.revealed ? NextBtn : RevealBtn}</div>
       </div>
@@ -2523,7 +2543,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
         <div className="shrink-0">
           {Progress}
           <h2 className="mx-auto max-w-2xl text-2xl font-bold leading-snug tracking-tight md:text-4xl">{q.q}</h2>
-          <p className="mt-1 text-sm text-stone-400 dark:text-stone-500">{t("play.wkTotal", { n: answers.length })}</p>
+          <p className={`mt-1 text-sm text-stone-400 dark:text-stone-500 ${ON_SCENE}`}>
+            {t("play.wkTotal", { n: answers.length })}
+          </p>
         </div>
 
         {wk.phase === "auction" && (
@@ -2568,7 +2590,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
         {(wk.phase === "answering" || wk.phase === "done") && (
           <>
-            <div className="mt-2 flex shrink-0 items-center justify-center gap-2 text-sm">
+            <div className={`mt-2 flex shrink-0 items-center justify-center gap-2 text-sm ${ON_SCENE}`}>
               {winner && (
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <Avatar color={colorFor(winner, winnerIdx)} emoji={winner.emoji} name={winner.name} size={22} />
@@ -2600,7 +2622,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                     className={`flex h-9 min-w-[3rem] items-center justify-center rounded-lg border px-2 text-sm font-semibold ${
                       pick != null
                         ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
-                        : "border-dashed border-stone-300 text-stone-300 dark:border-stone-700 dark:text-stone-600"
+                        : "border-dashed border-stone-300 text-stone-300 dark:border-stone-700 dark:text-stone-600 xmas:bg-white/70 xmas:text-stone-500 xmas:dark:border-stone-500 xmas:dark:bg-stone-900/80 xmas:dark:text-stone-400"
                     }`}
                   >
                     {pick != null ? answers[pick] : si + 1}
@@ -2611,7 +2633,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
             {wk.phase === "done" && (
               <p
-                className={`mt-3 shrink-0 text-xl font-bold ${
+                className={`mt-3 shrink-0 text-xl font-bold ${SCENE_PLATE} ${
                   wk.result === "deliver" ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
                 }`}
               >
@@ -2626,7 +2648,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
             {(wk.phase === "answering" || (wk.phase === "done" && wk.showAll)) && (
               <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
                 {wk.phase === "answering" && (
-                  <p className="mb-2 text-xs text-stone-400 dark:text-stone-500">{t("play.wkClickHint")}</p>
+                  <p className={`mb-2 text-xs text-stone-400 dark:text-stone-500 ${ON_SCENE}`}>
+                    {t("play.wkClickHint")}
+                  </p>
                 )}
                 <div className="mx-auto grid max-w-2xl gap-1.5 text-left sm:grid-cols-2">
                   {answers.map((ans, ai) => {
@@ -2861,7 +2885,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
               {t("play.topFound", { n: tl.found.length, total: entries.length })}
             </span>
           </div>
-          {!game.revealed && <p className="mt-1 text-xs text-stone-400 dark:text-stone-500">{t("play.topTapHint")}</p>}
+          {!game.revealed && (
+            <p className={`mt-1 text-xs text-stone-400 dark:text-stone-500 ${ON_SCENE}`}>{t("play.topTapHint")}</p>
+          )}
         </div>
 
         {/* the board — the HOST sees every entry (same trust model as whoknows);
@@ -3081,7 +3107,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
     // Viewport-fit column: header + scroll-free body that flexes to fill, with
     // the scoreboard as a footer. Adapts to phone / tablet / monitor / TV.
     <div className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""}`}>
-      <div className={`mx-auto w-full shrink-0 px-4 pt-3 ${stageW}`}>
+      <div className={`mx-auto w-full shrink-0 px-4 pt-3 xmas:pt-9 ${stageW}`}>
         {Header}
         {BuzzerBar}
       </div>

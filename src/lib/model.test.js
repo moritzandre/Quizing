@@ -36,6 +36,11 @@ import {
   normalizePresent,
   normalizeLive,
   recapStory,
+  RECAP_VARIANTS,
+  XMAS_RECAP_VARIANTS,
+  pickRecapVariant,
+  jeopardyBoard,
+  boardDone,
   summarizeGamesFromResults,
   mapillaryEmbedUrl,
   roundsFromImport,
@@ -1575,6 +1580,108 @@ describe("presenter payloads", () => {
   it("buildLive carries the recap variant only sanely (defaults bad input)", () => {
     expect(buildLive(game(), { recapVariant: "bricks" }).recapVariant).toBe("bricks");
     expect(buildLive(game(), { recapVariant: "nope" }).recapVariant).toBe("invaders");
+  });
+
+  it("the Christmas recaps reach the TV as well", () => {
+    for (const v of XMAS_RECAP_VARIANTS)
+      expect(normalizeLive(buildLive(game(), { recapVariant: v })).recapVariant).toBe(v);
+  });
+
+  it("pickRecapVariant stays within the edition and never repeats itself", () => {
+    for (const [edition, pool] of [
+      ["classic", RECAP_VARIANTS],
+      ["xmas", XMAS_RECAP_VARIANTS],
+    ]) {
+      let previous = null;
+      const seen = new Set();
+      for (let i = 0; i < 60; i++) {
+        const next = pickRecapVariant(edition, previous, () => ((i * 37) % 60) / 60);
+        expect(pool).toContain(next);
+        expect(next).not.toBe(previous);
+        seen.add((previous = next));
+      }
+      expect(seen.size).toBe(pool.length);
+    }
+    expect(pickRecapVariant("xmas", null, () => 0.999)).toBe(XMAS_RECAP_VARIANTS.at(-1));
+  });
+
+  describe("jeopardy board", () => {
+    const clue = (id, points) => ({ id, clue: `clue ${id}`, answer: `answer ${id}`, points });
+    const jeop = (over = {}) =>
+      game({
+        stage: "board",
+        ri: 1,
+        quiz: {
+          title: "Q",
+          rounds: [
+            { id: "r0", type: "classic", title: "", questions: [] },
+            {
+              id: "r1",
+              type: "jeopardy",
+              title: "Wall",
+              categories: [
+                { id: "c0", name: "Cookies", questions: [clue("a", 10), clue("b", 20)] },
+                { id: "c1", name: "Films", questions: [clue("c", 10)] },
+              ],
+            },
+          ],
+        },
+        ...over,
+      });
+
+    it("shows names, points and what's been played, but no clues or answers", () => {
+      const present = buildPresentQ(jeop({ used: { "0-0-0": true, "1-0-1": true, "1-0-0": true } }));
+      expect(present.board).toEqual({
+        cats: [
+          {
+            name: "Cookies",
+            tiles: [
+              { points: 10, used: true },
+              { points: 20, used: true },
+            ],
+          },
+          { name: "Films", tiles: [{ points: 10, used: false }] },
+        ],
+        last: "0-0", // the most recent one, and only of this round
+      });
+      expect(JSON.stringify(present)).not.toMatch(/clue|answer/);
+      expect(normalizePresent(present).board).toEqual(present.board);
+    });
+
+    it("is only sent while the board is up", () => {
+      expect(jeopardyBoard(jeop({ ri: 0 }))).toBeNull();
+      expect(buildPresentQ(jeop({ stage: "question", tile: { ci: 0, qi: 0 } })).board).toBeUndefined();
+      expect(normalizePresent(buildPresentQ(game())).board).toBeNull();
+    });
+
+    it("knows when every tile has been played", () => {
+      expect(boardDone(jeopardyBoard(jeop({ used: { "1-0-0": true, "1-0-1": true } })))).toBe(false);
+      expect(boardDone(jeopardyBoard(jeop({ used: { "1-0-0": true, "1-0-1": true, "1-1-0": true } })))).toBe(true);
+      expect(boardDone(null)).toBe(false);
+    });
+
+    it("defends the TV against junk", () => {
+      expect(normalizePresent({ board: "x" }).board).toBeNull();
+      expect(normalizePresent({ board: { cats: {} } }).board).toBeNull();
+      const { board } = normalizePresent({
+        board: {
+          cats: [null, { name: 5, tiles: "x" }, { name: "A", tiles: [null, { points: "30", used: 1 }] }],
+          last: "../",
+        },
+      });
+      expect(board.last).toBeNull();
+      expect(board.cats[0]).toEqual({ name: "", tiles: [] });
+      expect(board.cats[2].tiles).toEqual([
+        { points: 0, used: false },
+        { points: 30, used: true },
+      ]);
+      const huge = normalizePresent({
+        board: { cats: Array(500).fill({ name: "x".repeat(999), tiles: Array(500).fill({}) }) },
+      });
+      expect(huge.board.cats).toHaveLength(12);
+      expect(huge.board.cats[0].tiles).toHaveLength(12);
+      expect(huge.board.cats[0].name).toHaveLength(80);
+    });
   });
 
   it("buildLive/normalizeLive round-trip the recap round number (only when recapping)", () => {

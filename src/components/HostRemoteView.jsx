@@ -30,12 +30,19 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { usePresenterRoom } from "./useRoom.js";
-import { TYPES, FOCUS, Avatar } from "./ui.jsx";
-import { clipLadderActive } from "../lib/model.js";
+import { TYPES, FOCUS, PLATE, Avatar } from "./ui.jsx";
+import { boardDone, clipLadderActive } from "../lib/model.js";
 import { ANYTHINGLE_DB } from "../data/anythingle.js";
 import { CharacterField } from "./anythingleTraits.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { useFollowEdition } from "./EditionProvider.jsx";
+import Backdrop from "./Backdrop.jsx";
 import RoundBody from "./RoundBody.jsx";
+import JeopardyBoard from "./JeopardyBoard.jsx";
+
+// Outlined controls are see-through; on the Christmas scenery they need a ground.
+const GROUND = "xmas:bg-white/85 xmas:dark:bg-stone-900/85";
+const OUTLINE = `border border-stone-300 dark:border-stone-700 ${GROUND}`;
 
 /**
  * @param {object} props
@@ -43,7 +50,8 @@ import RoundBody from "./RoundBody.jsx";
  */
 export default function HostRemoteView({ code }) {
   const { t } = useI18n();
-  const { status, present, live, alive, hostAux, sendCtrl } = usePresenterRoom(code, { host: true });
+  const { status, present, live, alive, hostAux, sendCtrl, edition } = usePresenterRoom(code, { host: true });
+  useFollowEdition(edition); // the host's screen decides
   const [anyGuess, setAnyGuess] = useState(""); // anythingle: the name the host is naming
   const online = status === "connected";
   const stage = live?.stage || present?.stage || "idle";
@@ -77,10 +85,11 @@ export default function HostRemoteView({ code }) {
   const standings = live?.standings || [];
 
   const btn =
-    "flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-base font-semibold transition active:scale-[.97] disabled:opacity-30";
+    "flex items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-base font-semibold transition active:scale-[.97] disabled:opacity-30 xmas:disabled:opacity-100 xmas:disabled:contrast-50 xmas:disabled:grayscale";
 
   const Shell = (children) => (
-    <div className="qn-app-bg flex min-h-[100dvh] flex-col px-5 py-6 text-stone-900 antialiased dark:text-stone-100">
+    <div className="qn-app-bg flex min-h-[100dvh] flex-col px-5 py-6 text-stone-900 xmas:pt-10 antialiased dark:text-stone-100">
+      <Backdrop />
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <div className="mb-5 flex items-center justify-between">
           <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
@@ -172,16 +181,33 @@ export default function HostRemoteView({ code }) {
             >
               <Play size={18} /> {t("play.startRound")}
             </button>
-            <button
-              onClick={() => sendCtrl("skipRound")}
-              className={`col-span-2 border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
-            >
+            <button onClick={() => sendCtrl("skipRound")} className={`col-span-2 ${OUTLINE} ${btn} ${FOCUS}`}>
+              <SkipForward size={18} /> {t("host.skipRound")}
+            </button>
+          </>
+        )}
+        {stage === "board" && (
+          <>
+            {present.board && !live?.showRecap && (
+              <div className="col-span-2">
+                <JeopardyBoard board={present.board} size="remote" onPick={(ci, qi) => sendCtrl("tile", { ci, qi })} />
+              </div>
+            )}
+            {(live?.showRecap || boardDone(present.board)) && (
+              <button
+                onClick={() => sendCtrl("advance")}
+                className={`col-span-2 bg-indigo-600 text-white ${btn} ${FOCUS}`}
+              >
+                <ArrowRight size={18} /> {t("play.continue")}
+              </button>
+            )}
+            <button onClick={() => sendCtrl("skipRound")} className={`col-span-2 ${OUTLINE} ${btn} ${FOCUS}`}>
               <SkipForward size={18} /> {t("host.skipRound")}
             </button>
           </>
         )}
         {stage === "question" && type === "whoknows" && (
-          <div className="col-span-2 space-y-3">
+          <div className="col-span-2 space-y-3 xmas:rounded-2xl xmas:bg-white/80 xmas:p-3 xmas:dark:bg-stone-950/75">
             {/* AUCTION — pick the winner + their claim, then award the category */}
             {wkPhase === "auction" && (
               <>
@@ -194,7 +220,7 @@ export default function HostRemoteView({ code }) {
                       className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition active:scale-95 ${FOCUS} ${
                         wkk?.winnerId === s.id
                           ? "border-violet-400 bg-violet-50 text-violet-700 dark:border-violet-500/50 dark:bg-violet-500/10 dark:text-violet-300"
-                          : "border-stone-300 dark:border-stone-700"
+                          : `border-stone-300 dark:border-stone-700 ${GROUND}`
                       }`}
                     >
                       <Avatar color={s.color} emoji={s.emoji} name={s.name} size={20} /> {s.name}
@@ -260,7 +286,7 @@ export default function HostRemoteView({ code }) {
                 </div>
                 <button
                   onClick={() => sendCtrl("wkBust")}
-                  className={`w-full border border-red-300 text-red-600 dark:border-red-500/40 dark:text-red-300 ${btn} ${FOCUS}`}
+                  className={`w-full border border-red-300 text-red-600 dark:border-red-500/40 dark:text-red-300 ${GROUND} ${btn} ${FOCUS}`}
                 >
                   {t("play.wkEndTurn")}
                 </button>
@@ -272,7 +298,7 @@ export default function HostRemoteView({ code }) {
               <>
                 <button
                   onClick={() => sendCtrl("wkShowAll", { on: !wkk?.showAll })}
-                  className={`w-full border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
+                  className={`w-full ${OUTLINE} ${btn} ${FOCUS}`}
                 >
                   {wkk?.showAll ? t("play.wkHideAll") : t("play.wkShowAll")}
                 </button>
@@ -285,10 +311,7 @@ export default function HostRemoteView({ code }) {
               </>
             )}
 
-            <button
-              onClick={() => sendCtrl("skipRound")}
-              className={`w-full border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
-            >
+            <button onClick={() => sendCtrl("skipRound")} className={`w-full ${OUTLINE} ${btn} ${FOCUS}`}>
               <SkipForward size={18} /> {t("host.skipRound")}
             </button>
           </div>
@@ -321,10 +344,7 @@ export default function HostRemoteView({ code }) {
                 {t("play.anyGuess")}
               </button>
             </form>
-            <button
-              onClick={() => sendCtrl("anyAdvance")}
-              className={`w-full border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
-            >
+            <button onClick={() => sendCtrl("anyAdvance")} className={`w-full ${OUTLINE} ${btn} ${FOCUS}`}>
               <ArrowRight size={18} /> {t("play.anyAdvance")}
             </button>
             <p className="text-center text-[11px] text-stone-400 dark:text-stone-500">{t("play.anyRemoteHint")}</p>
@@ -354,10 +374,7 @@ export default function HostRemoteView({ code }) {
                 );
               })}
             </div>
-            <button
-              onClick={() => sendCtrl("topMiss")}
-              className={`w-full border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
-            >
+            <button onClick={() => sendCtrl("topMiss")} className={`w-full ${OUTLINE} ${btn} ${FOCUS}`}>
               <ArrowRight size={18} /> {t("play.topMiss")}
             </button>
             <p className="text-center text-[11px] text-stone-400 dark:text-stone-500">{t("play.topTapHint")}</p>
@@ -383,28 +400,22 @@ export default function HostRemoteView({ code }) {
             )}
             {!revealed && (type === "video" || type === "clip") && (
               <div className="col-span-2 grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => sendCtrl("media", { action: "play" })}
-                  className={`border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
-                >
+                <button onClick={() => sendCtrl("media", { action: "play" })} className={`${OUTLINE} ${btn} ${FOCUS}`}>
                   <Play size={16} /> {t("play.play")}
                 </button>
-                <button
-                  onClick={() => sendCtrl("media", { action: "pause" })}
-                  className={`border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
-                >
+                <button onClick={() => sendCtrl("media", { action: "pause" })} className={`${OUTLINE} ${btn} ${FOCUS}`}>
                   <Pause size={16} /> {t("play.pause")}
                 </button>
                 <button
                   onClick={() => sendCtrl("media", { action: "restart" })}
-                  className={`border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
+                  className={`${OUTLINE} ${btn} ${FOCUS}`}
                 >
                   <RotateCcw size={16} /> {t("play.restart")}
                 </button>
               </div>
             )}
             {!revealed && (type === "video" || type === "clip") && (
-              <label className="col-span-2 flex items-center gap-3 rounded-2xl border border-stone-300 px-4 py-2.5 dark:border-stone-700">
+              <label className={`col-span-2 flex items-center gap-3 rounded-2xl px-4 py-2.5 ${OUTLINE}`}>
                 {(live?.volume ?? 100) === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
                 <input
                   type="range"
@@ -439,29 +450,21 @@ export default function HostRemoteView({ code }) {
             )}
             <button
               onClick={() => sendCtrl("advance")}
-              className={`border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS} ${
-                !revealed && !hasLadder ? "col-span-2" : ""
-              }`}
+              className={`${OUTLINE} ${btn} ${FOCUS} ${!revealed && !hasLadder ? "col-span-2" : ""}`}
             >
               <ArrowRight size={18} /> {revealed ? t("host.next") : t("play.skipQuestion")}
             </button>
-            <button
-              onClick={() => sendCtrl("resetBuzz")}
-              className={`border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
-            >
+            <button onClick={() => sendCtrl("resetBuzz")} className={`${OUTLINE} ${btn} ${FOCUS}`}>
               <Bell size={18} /> {t("host.resetBuzz")}
             </button>
-            <button
-              onClick={() => sendCtrl("skipRound")}
-              className={`border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
-            >
+            <button onClick={() => sendCtrl("skipRound")} className={`${OUTLINE} ${btn} ${FOCUS}`}>
               <SkipForward size={18} /> {t("host.skipRound")}
             </button>
           </>
         )}
         <button
           onClick={() => sendCtrl("standings", { on: !live?.showStandings })}
-          className={`col-span-2 border border-stone-300 dark:border-stone-700 ${btn} ${FOCUS}`}
+          className={`col-span-2 ${OUTLINE} ${btn} ${FOCUS}`}
         >
           <BarChart3 size={18} /> {t("play.standings")}
         </button>
@@ -470,7 +473,7 @@ export default function HostRemoteView({ code }) {
           className={`col-span-2 border ${btn} ${FOCUS} ${
             live?.soundOnTv
               ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300"
-              : "border-stone-300 dark:border-stone-700"
+              : `border-stone-300 dark:border-stone-700 ${GROUND}`
           }`}
         >
           <Volume2 size={18} /> {t("play.soundOnTv")} {live?.soundOnTv ? "✓" : ""}
@@ -480,11 +483,13 @@ export default function HostRemoteView({ code }) {
       {/* award + adjust */}
       <div className="mt-5">
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-400 dark:text-stone-500">
+          <p className={`text-xs font-medium uppercase tracking-wide text-stone-400 dark:text-stone-500 ${PLATE}`}>
             {t("host.award", { n: value })}
           </p>
           {live?.allowNegative && (
-            <div className="inline-flex overflow-hidden rounded-lg border border-stone-200 text-xs font-semibold dark:border-stone-700">
+            <div
+              className={`inline-flex overflow-hidden rounded-lg border border-stone-200 text-xs font-semibold dark:border-stone-700 ${GROUND}`}
+            >
               <button
                 onClick={() => sendCtrl("sign", { sign: 1 })}
                 className="px-2 py-1 text-emerald-600 dark:text-emerald-400"

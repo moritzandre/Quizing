@@ -3,11 +3,14 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import Root from "./App.jsx";
 import { I18nProvider } from "./i18n/I18nProvider.jsx";
+import { EditionProvider } from "./components/EditionProvider.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <I18nProvider>
-      <Root />
+      <EditionProvider>
+        <Root />
+      </EditionProvider>
     </I18nProvider>
   </StrictMode>,
 );

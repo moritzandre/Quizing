@@ -26,6 +26,7 @@ import {
   UserPlus,
   LayoutDashboard,
   Loader2,
+  CloudOff,
 } from "lucide-react";
 import { storage, loadJSON, saveJSON, removeKey, loadWithLegacy } from "./lib/storage.js";
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
@@ -43,6 +44,7 @@ import {
 import { SAMPLE } from "./data/sampleQuiz.js";
 import { NERD_QUIZ } from "./data/nerdQuiz.js";
 import { NFL_QUIZ } from "./data/nflQuiz.js";
+import { XMAS_QUIZZES } from "./data/xmasQuiz.js";
 import { QUIZ_TEMPLATES, AI_SCHEMA_HELP } from "./data/templates.js";
 import {
   FOCUS,
@@ -53,9 +55,17 @@ import {
   TypeBadge,
   ConfirmDelete,
   ThemeToggle,
+  EditionSwitch,
+  ON_SCENE,
   colorAt,
   emojiAt,
 } from "./components/ui.jsx";
+import { SantaHat } from "./components/pixelAvatar.jsx";
+import Ornament from "./components/xmas/Ornament.jsx";
+import Backdrop from "./components/Backdrop.jsx";
+import { XmasFx } from "./components/xmas/extras.jsx";
+import { useEdition } from "./components/EditionProvider.jsx";
+import { seasonGreeting } from "./lib/edition.js";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { useHostRoom, loadSavedRoomCode } from "./components/useRoom.js";
 import { useAdmin } from "./components/useAdmin.js";
@@ -95,7 +105,7 @@ const parseHash = () => {
 
 const modalWrap = "fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 backdrop-blur-sm sm:items-center";
 const modalCard =
-  "w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-stone-800 dark:bg-stone-900";
+  "w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-xl dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100";
 
 /** Pick a whole-quiz starter template, then open it in the builder. */
 function TemplateModal({ onClose, onPick, t }) {
@@ -398,10 +408,53 @@ function AdminGrantModal({ admin, onClose, t }) {
   );
 }
 
-/** Player-facing landing shown when Supabase is configured but the visitor isn't a signed-in admin. */
-function LockedLanding({ onSignIn, t }) {
+/** The app's name as a headline, `px` tall. In the Christmas Edition the Q wears a Santa hat. */
+function Wordmark({ px }) {
+  const { t } = useI18n();
+  const { xmas } = useEdition();
+  return (
+    <>
+      <h1 className="font-bold leading-none tracking-tight" style={{ fontSize: px }}>
+        <span className="relative">
+          Q
+          {xmas && (
+            <span aria-hidden className="absolute" style={{ left: px * -0.08, top: px * 0.12 }}>
+              <SantaHat size={px * 0.78} />
+            </span>
+          )}
+        </span>
+        uiz Night<span className="text-indigo-600 dark:text-indigo-400">.</span>
+      </h1>
+      {xmas && (
+        <p className="mt-2 font-pixel text-[10px] uppercase text-red-700 dark:text-amber-300">{t("xmas.edition")}</p>
+      )}
+    </>
+  );
+}
+
+/** The countdown to Christmas Eve, or a greeting on the holidays. */
+function SeasonGreeting() {
+  const { t } = useI18n();
+  const { xmas } = useEdition();
+  const greeting = xmas && seasonGreeting();
+  if (!greeting) return null;
+  return (
+    <p className="mt-4 inline-flex items-center gap-2.5 rounded-lg bg-white/80 px-3 py-2 text-sm font-semibold text-red-800 shadow-sm dark:bg-stone-900/80 dark:text-amber-200">
+      <Ornament name="holly" size={14} />
+      {t(greeting.key, greeting.vars)}
+    </p>
+  );
+}
+
+/**
+ * Player-facing landing shown when Supabase is configured but the visitor isn't a
+ * signed-in admin. With the backend unreachable, sign-in can't succeed, so the
+ * host gets a way past it (`onHostOffline`) instead of a dead end.
+ */
+function LockedLanding({ onSignIn, onHostOffline, t }) {
   return (
     <div className="qn-app-bg min-h-screen font-sans text-stone-900 antialiased transition-colors dark:text-stone-100">
+      <Backdrop />
       <div className="fixed right-4 top-4 flex items-center gap-1">
         <LanguageToggle />
         <ThemeToggle />
@@ -410,13 +463,24 @@ function LockedLanding({ onSignIn, t }) {
         <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
           <Lock size={28} />
         </div>
-        <h1 className="text-3xl font-bold tracking-tight">
-          Quiz Night<span className="text-indigo-600 dark:text-indigo-400">.</span>
-        </h1>
+        <Wordmark px={30} />
         <p className="mt-3 text-stone-500 dark:text-stone-400">{t("admin.lockedBody")}</p>
-        <Button variant="outline" className="mt-6" onClick={onSignIn}>
-          <LogIn size={16} /> {t("admin.hostSignIn")}
-        </Button>
+        {onHostOffline ? (
+          <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left dark:border-amber-500/40 dark:bg-amber-500/10">
+            <p className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
+              <CloudOff size={16} className="shrink-0" /> {t("admin.offlineTitle")}
+            </p>
+            <p className="mt-1 text-sm text-amber-900/80 dark:text-amber-100/70">{t("admin.offlineBody")}</p>
+            <Button className="mt-3 w-full" onClick={onHostOffline}>
+              <Play size={16} /> {t("admin.hostOffline")}
+            </Button>
+          </div>
+        ) : (
+          <Button variant="outline" className="mt-6" onClick={onSignIn}>
+            <LogIn size={16} /> {t("admin.hostSignIn")}
+          </Button>
+        )}
+        <EditionSwitch className="mt-8" />
       </div>
     </div>
   );
@@ -442,11 +506,17 @@ function App() {
   const [aiOpen, setAiOpen] = useState(false);
   const [adminLoginOpen, setAdminLoginOpen] = useState(false);
   const [grantOpen, setGrantOpen] = useState(false);
+  const [offlineHost, setOfflineHost] = useState(false); // chose to host without the player database
   const fileRef = useRef(null);
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { edition, xmas } = useEdition();
 
   const room = useHostRoom();
   const admin = useAdmin();
+
+  // Phones, TV and host remote wear whatever edition this screen wears.
+  const { setEdition: setRoomEdition } = room;
+  useEffect(() => setRoomEdition(edition), [edition, setRoomEdition]);
 
   /* initial load (with migration from the first artifact version's keys) */
   useEffect(() => {
@@ -459,11 +529,12 @@ function App() {
       if (Array.isArray(p) && p.length) setLastPlayers(p.map((x) => str(x)));
       const lb = await loadJSON("leaderboard", []);
       setLeaderboard(Array.isArray(lb) ? lb : []);
+      setOfflineHost((await loadJSON("offlineHost", false)) === true);
       setLoaded(true);
     })();
   }, []);
 
-  const allQuizzes = [SAMPLE, NERD_QUIZ, NFL_QUIZ, ...quizzes];
+  const allQuizzes = [...(xmas ? [XMAS_QUIZZES[lang]] : []), SAMPLE, NERD_QUIZ, NFL_QUIZ, ...quizzes];
 
   /* refs so the hash resolver reads the latest data without re-subscribing */
   const gameRef = useRef(game);
@@ -509,7 +580,8 @@ function App() {
         // longer "in progress" — match the home screen's resume gating.
         setView(gameRef.current && gameRef.current.stage !== "end" ? { name: "play" } : { name: "home" });
       } else if (seg === "setup") {
-        const quiz = [SAMPLE, NERD_QUIZ, NFL_QUIZ, ...quizzesRef.current].find((q) => q.id === arg);
+        const builtIn = [...Object.values(XMAS_QUIZZES), SAMPLE, NERD_QUIZ, NFL_QUIZ];
+        const quiz = [...builtIn, ...quizzesRef.current].find((q) => q.id === arg);
         setView(quiz ? { name: "setup", quiz } : { name: "home" });
       } else if (seg === "leaderboard") {
         setView({ name: "leaderboard" });
@@ -532,7 +604,12 @@ function App() {
     setQuizzes(list);
     saveJSON("quizzes", list);
   };
-  const persistGame = (g) => {
+  const persistGame = (next) => {
+    // PlayView also passes updater functions. They are resolved right here, because
+    // the game itself has to be saved (a function would be stored as nothing, and a
+    // reload would lose the game) and because a quick second tap builds on the first.
+    const g = typeof next === "function" ? next(gameRef.current) : next;
+    gameRef.current = g;
     setGame(g);
     if (g && g.stage !== "end") saveJSON("game", g);
     else removeKey("game");
@@ -587,7 +664,7 @@ function App() {
           name: p.name,
           score: 0,
           color: p.color || colorAt(i),
-          emoji: p.emoji || emojiAt(i),
+          emoji: p.emoji || emojiAt(i, xmas),
           ...(p.profileId ? { profileId: p.profileId } : {}),
         };
         if (deviceIds.length) base.deviceIds = deviceIds;
@@ -683,6 +760,7 @@ function App() {
 
   const loadingFallback = (
     <div className="qn-app-bg flex min-h-screen items-center justify-center font-sans text-stone-400 dark:text-stone-500">
+      <Backdrop />
       {t("home.loading")}
     </div>
   );
@@ -725,24 +803,38 @@ function App() {
   // ONLY when Supabase is configured. Unconfigured (offline/LAN) stays fully
   // open, exactly as before — the SDK is tree-shaken out and admin is dormant.
   if (isSupabaseConfigured && !admin.ready) return loadingFallback; // brief: avoids flashing host UI
-  if (isSupabaseConfigured && !admin.isAdmin)
+  // The remembered "host without it" choice only counts while the backend is
+  // unreachable: once it answers again, the sign-in gate is back in force.
+  const backendDown = isSupabaseConfigured && !admin.reachable;
+  if (isSupabaseConfigured && !admin.isAdmin && !(backendDown && offlineHost))
     return (
       <>
-        <LockedLanding onSignIn={() => setAdminLoginOpen(true)} t={t} />
+        <LockedLanding
+          onSignIn={() => setAdminLoginOpen(true)}
+          onHostOffline={
+            backendDown
+              ? () => {
+                  setOfflineHost(true);
+                  saveJSON("offlineHost", true);
+                }
+              : null
+          }
+          t={t}
+        />
         {adminLoginOpen && <AdminLoginModal admin={admin} onClose={() => setAdminLoginOpen(false)} t={t} />}
       </>
     );
 
   return (
     <div className="qn-app-bg min-h-screen font-sans text-stone-900 antialiased transition-colors dark:text-stone-100">
+      <Backdrop />
       {view.name === "home" && (
         <div className="mx-auto max-w-2xl px-6 pb-16 pt-12">
           <div className="flex items-start justify-between">
             <div>
-              <h1 className="text-5xl font-bold tracking-tight">
-                Quiz Night<span className="text-indigo-600 dark:text-indigo-400">.</span>
-              </h1>
+              <Wordmark px={48} />
               <p className="mt-2 text-stone-500 dark:text-stone-400">{t("home.tagline")}</p>
+              <SeasonGreeting />
             </div>
             <div className="flex items-center gap-1">
               <IconButton label={t("home.leaderboard")} onClick={() => go({ name: "leaderboard" })}>
@@ -765,6 +857,7 @@ function App() {
               <ThemeToggle />
             </div>
           </div>
+          <EditionSwitch className="mt-5" />
 
           {game && game.stage !== "end" && (
             <div className="mt-8 flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-4 dark:border-indigo-500/30 dark:bg-indigo-500/10">
@@ -854,7 +947,7 @@ function App() {
             ))}
             <button
               onClick={() => go({ name: "builder", draft: { id: uid(), title: "", rounds: [] } })}
-              className={`flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 px-4 py-5 font-medium text-stone-500 transition hover:border-stone-400 hover:text-stone-700 dark:border-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200 ${FOCUS}`}
+              className={`flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 px-4 py-5 font-medium text-stone-500 transition hover:border-stone-400 hover:text-stone-700 dark:border-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200 xmas:bg-white/60 xmas:dark:bg-stone-900/70 ${FOCUS}`}
             >
               <Plus size={18} /> {t("home.newQuiz")}
             </button>
@@ -868,11 +961,12 @@ function App() {
             </div>
           </div>
 
-          <p className="mt-10 text-center text-xs text-stone-300 dark:text-stone-600">
+          <p className={`mt-10 text-center text-xs text-stone-300 dark:text-stone-600 ${ON_SCENE}`}>
             v{APP_VERSION} · {storage.name === "claude" && t("home.storageClaude")}
             {storage.name === "local" && t("home.storageLocal")}
             {storage.name === "memory" && <span className="font-medium text-amber-500">{t("home.storageMemory")}</span>}
             {admin.isAdmin && admin.email && <> · {t("admin.signedInAs", { email: admin.email })}</>}
+            {backendDown && !admin.isAdmin && <> · {t("admin.offlineNote")}</>}
           </p>
 
           {tplOpen && <TemplateModal onClose={() => setTplOpen(false)} onPick={newFromTemplate} t={t} />}
@@ -920,11 +1014,13 @@ function App() {
   );
 }
 
-/** App entry: the shell wrapped in the error boundary. */
+/** App entry: the shell wrapped in the error boundary, plus the edition's effects on top. */
 export default function Root() {
+  const { xmas } = useEdition();
   return (
     <ErrorBoundary>
       <App />
+      {xmas && <XmasFx />}
     </ErrorBoundary>
   );
 }

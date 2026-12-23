@@ -24,6 +24,7 @@ export default function BlockStackerRecap({ entities = [], present = false, prog
   const { ranked, topMoverId, maxTo } = rankRecap(entities);
   const n = ranked.length;
   const areaH = present ? 230 : 165;
+  const headroom = present ? 64 : 48; // the avatar and score on top of a full-height tower
   const sfx = useRecapSfx(!present);
 
   let totalLanded = 0;
@@ -58,15 +59,12 @@ export default function BlockStackerRecap({ entities = [], present = false, prog
       <p className={`relative mb-3 text-center font-pixel text-emerald-300 ${present ? "text-base" : "text-[10px]"}`}>
         {t("recap.stacker")}
       </p>
-      <div
-        className="relative flex items-end justify-center gap-2 overflow-x-auto border-b-2 border-emerald-400/30 pb-1"
-        style={{ minHeight: areaH + 52 }}
-      >
+      <div className="relative flex items-end justify-center-safe gap-2 overflow-x-auto border-b-2 border-emerald-400/30 pb-1">
         {cols.map(({ entity, score, glyphs, blockH, landed, baseH, towerH }) => {
           const color = entity.color || "#6366f1";
           return (
-            <div key={entity.id} className="flex w-16 shrink-0 flex-col items-center sm:w-20">
-              <div className="flex flex-col items-center justify-end" style={{ height: areaH + 8 }}>
+            <div key={entity.id} className="flex min-w-11 max-w-16 flex-1 flex-col items-center sm:max-w-20">
+              <div className="flex flex-col items-center justify-end" style={{ height: areaH + headroom }}>
                 <Avatar color={entity.color} emoji={entity.emoji} name={entity.name} size={present ? 32 : 24} />
                 <span className={`mb-0.5 mt-0.5 font-pixel text-emerald-300 ${present ? "text-sm" : "text-[10px]"}`}>
                   {score}

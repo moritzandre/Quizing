@@ -1182,7 +1182,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
         </p>
       )}
       <input
-        className="w-full border-0 bg-transparent text-3xl font-bold tracking-tight placeholder-stone-300 focus:outline-none dark:placeholder-stone-600"
+        className="w-full border-0 bg-transparent text-3xl font-bold tracking-tight placeholder-stone-300 focus:outline-none dark:placeholder-stone-600 xmas:placeholder-stone-500 xmas:dark:placeholder-stone-400"
         placeholder={t("builder.quizTitle")}
         value={quiz.title}
         onChange={(e) => setQuiz({ ...quiz, title: e.target.value })}
@@ -2793,7 +2793,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
         ) : (
           <button
             onClick={() => setPicker(true)}
-            className={`flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 px-4 py-4 font-medium text-stone-500 transition hover:border-stone-400 hover:text-stone-700 dark:border-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200 ${FOCUS}`}
+            className={`flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 px-4 py-4 font-medium text-stone-500 transition hover:border-stone-400 hover:text-stone-700 dark:border-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200 xmas:bg-white/60 xmas:dark:bg-stone-900/70 ${FOCUS}`}
           >
             <Plus size={18} /> {t("builder.addRound")}
           </button>

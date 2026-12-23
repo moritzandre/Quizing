@@ -33,7 +33,7 @@ export default [
   // Shared/hook/provider modules legitimately export non-components alongside
   // components (style tokens, palettes, helpers); fast-refresh granularity N/A.
   {
-    files: ["**/useRoom.js", "**/I18nProvider.jsx", "**/ui.jsx"],
+    files: ["**/useRoom.js", "**/I18nProvider.jsx", "**/EditionProvider.jsx", "**/ui.jsx"],
     rules: { "react-refresh/only-export-components": "off" },
   },
   prettier,

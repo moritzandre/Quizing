@@ -12,11 +12,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { connectRoom, roomTopics, newRoomCode } from "../lib/realtime.js";
 import { uid, str, normalizePresent, normalizeLive, normalizeHostAux, normalizePhoneScores } from "../lib/model.js";
 import { createPlayer, isSupabaseConfigured } from "../lib/supabase.js";
-import { PLAYER_COLORS, PLAYER_SPRITES } from "./ui.jsx";
+import { EDITIONS } from "../lib/edition.js";
+import { PLAYER_COLORS, ALL_SPRITES } from "./ui.jsx";
 
 /** Keep only a palette sprite-key/color from an (untrusted) phone join message. */
-const safeSprite = (e) => (typeof e === "string" && PLAYER_SPRITES.includes(e) ? e : null);
+const safeSprite = (e) => (typeof e === "string" && ALL_SPRITES.includes(e) ? e : null);
 const safeColor = (c) => (typeof c === "string" && PLAYER_COLORS.includes(c) ? c : null);
+/** The skin the host is wearing, from an (untrusted) state message; null when it says nothing valid. */
+const hostEdition = (msg) => (EDITIONS.includes(msg?.edition) ? msg.edition : null);
 
 /** Phone phases that accept a submitted `answer` (used to drop post-reveal/idle taps). */
 const ANSWER_PHASES = ["choice", "number", "text", "slider"];
@@ -73,6 +76,7 @@ export function useHostRoom() {
   const lockedRef = useRef(null);
   const scoresRef = useRef(null); // latest standings to mirror onto phones
   const endInfoRef = useRef(null); // {gameId, quizTitle, mode} while the game is over, for phone stat-writing
+  const editionRef = useRef(null); // the skin this host wears, so phones and TV can match it
   const roomPassRef = useRef(null); // optional join passphrase (host-set, never broadcast)
   const admittedRef = useRef(new Set()); // deviceIds that passed the passphrase
   const rejectedRef = useRef(new Set()); // deviceIds that sent a wrong passphrase
@@ -89,7 +93,9 @@ export function useHostRoom() {
       conn.topics.state,
       {
         ...phaseRef.current,
+        here: Object.keys(participantsRef.current), // who we know; a phone missing here joins again
         lockedBy: lockedRef.current,
+        ...(editionRef.current ? { edition: editionRef.current } : {}),
         ...(scoresRef.current ? { scores: scoresRef.current } : {}),
         ...(endInfoRef.current ? { ended: true, ...endInfoRef.current } : {}),
         // never broadcast the passphrase itself — only that one is required, plus
@@ -106,10 +112,20 @@ export function useHostRoom() {
   }, []);
   const pushStateRef = useRef(pushState);
   pushStateRef.current = pushState;
+  // Confirm joins and leaves (pushState does nothing while the room is closed).
+  useEffect(() => {
+    pushStateRef.current();
+  }, [participants]);
   // Mirror the live standings onto phones (so each player sees their own score
   // + rank). Re-asserts the retained state with the latest scores attached.
   const pushScores = useCallback((standings) => {
     scoresRef.current = Array.isArray(standings) ? standings : null;
+    pushStateRef.current();
+  }, []);
+  // Tell the room which edition (classic / xmas) to wear.
+  const setEdition = useCallback((edition) => {
+    if (editionRef.current === edition) return;
+    editionRef.current = edition;
     pushStateRef.current();
   }, []);
   // Flag the game as over on the retained state so phones can write their own
@@ -250,7 +266,6 @@ export function useHostRoom() {
               profileId: typeof msg.profileId === "string" ? msg.profileId : null,
             },
           }));
-          pushStateRef.current();
         } else if (msg.type === "leave") {
           // Defer removal: a reload fires `leave` then immediately re-`join`s, so
           // a short grace period lets the re-join cancel the removal (above).
@@ -262,7 +277,6 @@ export function useHostRoom() {
               delete n[msg.deviceId];
               return n;
             });
-            pushStateRef.current();
           }, 3000);
         } else if (msg.type === "buzz") {
           // The host is the single arbiter — first message wins, no clock sync.
@@ -502,6 +516,7 @@ export function useHostRoom() {
     pushLive,
     pushHost,
     pushScores,
+    setEdition,
     setEnded,
     setRoomPass,
     setKnownDevices,
@@ -521,6 +536,8 @@ export function usePresenterRoom(code, opts = {}) {
   const [live, setLive] = useState(null);
   const [alive, setAlive] = useState(true);
   const [hostAux, setHostAux] = useState(null); // host-remote only (whoknows answer list, …)
+  const [edition, setEdition] = useState(null); // the host's skin (kept while the host is briefly gone)
+  const [lockedBy, setLockedBy] = useState(null); // who holds the buzzer (a deviceId)
   const connRef = useRef(null);
   const id = useRef(deviceId());
 
@@ -543,9 +560,11 @@ export function usePresenterRoom(code, opts = {}) {
       onMessage: (topic, msg) => {
         if (topic === topics.present) setPresent(msg ? normalizePresent(msg) : null);
         else if (topic === topics.live) setLive(msg ? normalizeLive(msg) : null);
-        else if (topic === topics.state)
+        else if (topic === topics.state) {
           setAlive(!!msg); // empty retained body = host gone
-        else if (topic === topics.host) setHostAux(msg ? normalizeHostAux(msg) : null);
+          setLockedBy(typeof msg?.lockedBy === "string" ? msg.lockedBy : null);
+          setEdition((was) => hostEdition(msg) || was);
+        } else if (topic === topics.host) setHostAux(msg ? normalizeHostAux(msg) : null);
       },
     });
     connRef.current = conn;
@@ -555,11 +574,12 @@ export function usePresenterRoom(code, opts = {}) {
   // Host-remote: send a control command up to the host (ignored by the TV view).
   const sendCtrl = useCallback((action, args) => {
     const conn = connRef.current;
-    if (conn && typeof action === "string")
-      conn.publish(conn.topics.up, { type: "ctrl", action, args: args || {}, deviceId: id.current });
+    if (!conn || typeof action !== "string") return;
+    const key = action === "volume" ? action : undefined; // a dragged slider: only the last position counts
+    conn.publish(conn.topics.up, { type: "ctrl", action, args: args || {}, deviceId: id.current }, { key });
   }, []);
 
-  return { status, present, live, alive, hostAux, sendCtrl };
+  return { status, present, live, alive, hostAux, edition, lockedBy, sendCtrl };
 }
 
 /** Phone-side room: join, buzz, submit a pin; mirrors the host's state. */
@@ -568,9 +588,11 @@ export function usePlayerRoom(code) {
   const [state, setState] = useState(null); // { phase, qKey, lockedBy }
   const stateRef = useRef(null);
   stateRef.current = state;
+  const [edition, setEdition] = useState(null); // the host's skin (kept while the host is briefly gone)
   const [name, setName] = useState("");
   const [created, setCreated] = useState(null); // relayed player-creation result { reqId, id } | null
   const pendingCreateRef = useRef(null); // reqId we're awaiting back from the host
+  const joinRef = useRef(null); // our join message while we are in, null before and after
   const connRef = useRef(null);
   const id = useRef(deviceId());
 
@@ -589,10 +611,12 @@ export function usePlayerRoom(code) {
       // null = cleared retained state (host left) → fall back to the lobby screen.
       onMessage: (_topic, msg) => {
         const obj = msg && typeof msg === "object" && !Array.isArray(msg) ? msg : null;
+        setEdition((was) => hostEdition(obj) || was);
         setState(
           obj
             ? {
                 phase: str(obj.phase) || "idle",
+                here: Array.isArray(obj.here) ? obj.here.map(str) : null,
                 qKey: obj.qKey ?? null,
                 lockedBy: obj.lockedBy ?? null,
                 teams: Array.isArray(obj.teams) ? obj.teams : null,
@@ -635,11 +659,20 @@ export function usePlayerRoom(code) {
     if (conn) conn.publish(conn.topics.up, { ...obj, deviceId: id.current });
   }, []);
 
+  // The host lists who it knows. When we have joined but are missing there, our join got
+  // lost (the host was not listening yet, or it was reloaded since): say it again.
+  useEffect(() => {
+    if (!joinRef.current || !state?.here || state.here.includes(id.current)) return;
+    if (state.needsPass && !state.admitted.includes(id.current)) return; // the passphrase comes first
+    const timer = setTimeout(() => joinRef.current && send(joinRef.current), 1000);
+    return () => clearTimeout(timer);
+  }, [state, send]);
+
   const join = useCallback(
     (n, teamId, avatar, profileId = null, pass = null) => {
       const clean = str(n).trim() || "Player";
       setName(clean);
-      send({
+      joinRef.current = {
         type: "join",
         name: clean,
         teamId: teamId || null,
@@ -647,7 +680,8 @@ export function usePlayerRoom(code) {
         color: avatar?.color || null,
         profileId: profileId || null, // links this phone to a persistent player profile (optional)
         pass: pass || null, // optional room passphrase (no-login join gate)
-      });
+      };
+      send(joinRef.current);
     },
     [send],
   );
@@ -659,7 +693,14 @@ export function usePlayerRoom(code) {
     (value) => send({ type: "answer", value, qKey: stateRef.current?.qKey ?? null }),
     [send],
   );
-  const leave = useCallback(() => send({ type: "leave" }), [send]);
+  // `mayReturn`: the page is only being hidden. If it comes back, it joins again by itself.
+  const leave = useCallback(
+    ({ mayReturn = false } = {}) => {
+      if (!mayReturn) joinRef.current = null;
+      send({ type: "leave" });
+    },
+    [send],
+  );
 
   // Ask the (admin-authed) host to create a player on our behalf — the only path
   // that can create a profile when the admin gate is on. The PIN is set later,
@@ -681,5 +722,18 @@ export function usePlayerRoom(code) {
     [send],
   );
 
-  return { status, state, name, deviceId: id.current, created, join, buzz, sendPin, sendAnswer, leave, requestCreate };
+  return {
+    status,
+    state,
+    edition,
+    name,
+    deviceId: id.current,
+    created,
+    join,
+    buzz,
+    sendPin,
+    sendAnswer,
+    leave,
+    requestCreate,
+  };
 }

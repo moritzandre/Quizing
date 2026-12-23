@@ -6,7 +6,8 @@
    auto-demorph. Five effects: blur, pixelate (canvas), tiles + slices
    (cover pieces that lift away), zoom. The morphed end is intentionally
    HARD (heavy blur, chunky pixels, many small tiles). `revealed` forces
-   the clean image.
+   the clean image. Its height keeps to the nearest size container (cqh),
+   so it never grows over the heading; without one, to the window.
    ==================================================================== */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -103,12 +104,16 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
   }
 
   const frame =
-    "mx-auto max-h-[58vh] w-full overflow-hidden rounded-2xl border border-stone-200 bg-stone-100 dark:border-stone-800 dark:bg-stone-800";
+    "mx-auto max-h-[max(10rem,min(58vh,100cqh))] w-full overflow-hidden rounded-2xl border border-stone-200 bg-stone-100 dark:border-stone-800 dark:bg-stone-800";
 
   if (clear) {
     return (
       <div className={frame}>
-        <img src={url} alt="Reveal" className="qn-pop mx-auto max-h-[58vh] w-full object-contain" />
+        <img
+          src={url}
+          alt="Reveal"
+          className="qn-pop mx-auto max-h-[max(10rem,min(58vh,100cqh))] w-full object-contain"
+        />
       </div>
     );
   }
@@ -118,7 +123,7 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
       <div className={frame}>
         <canvas
           ref={canvasRef}
-          className="mx-auto max-h-[58vh] w-full object-contain"
+          className="mx-auto max-h-[max(10rem,min(58vh,100cqh))] w-full object-contain"
           style={{ imageRendering: "pixelated" }}
         />
       </div>
@@ -130,7 +135,7 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
     const hidden = new Set(tileOrder.slice(revealedCount));
     return (
       <div className={`relative ${frame}`}>
-        <img src={url} alt="" className="mx-auto max-h-[58vh] w-full object-contain" />
+        <img src={url} alt="" className="mx-auto max-h-[max(10rem,min(58vh,100cqh))] w-full object-contain" />
         <div
           className="absolute inset-0 grid"
           style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)`, gridTemplateRows: `repeat(${ROWS}, 1fr)` }}
@@ -152,7 +157,7 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
         <img
           src={url}
           alt=""
-          className="mx-auto max-h-[58vh] w-full object-contain transition-transform duration-300"
+          className="mx-auto max-h-[max(10rem,min(58vh,100cqh))] w-full object-contain transition-transform duration-300"
           style={{ transform: `scale(${lerp(5, 1, t)})` }}
         />
       </div>
@@ -164,7 +169,7 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
     const hidden = new Set(sliceOrder.slice(revealedCount));
     return (
       <div className={`relative ${frame}`}>
-        <img src={url} alt="" className="mx-auto max-h-[58vh] w-full object-contain" />
+        <img src={url} alt="" className="mx-auto max-h-[max(10rem,min(58vh,100cqh))] w-full object-contain" />
         <div className="absolute inset-0 grid" style={{ gridTemplateRows: `repeat(${SLICES}, 1fr)` }}>
           {Array.from({ length: SLICES }).map((_, i) => (
             <div
@@ -184,7 +189,7 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
       <img
         src={url}
         alt=""
-        className="mx-auto max-h-[58vh] w-full scale-110 object-contain transition-[filter] duration-300"
+        className="mx-auto max-h-[max(10rem,min(58vh,100cqh))] w-full scale-110 object-contain transition-[filter] duration-300"
         style={{ filter: `blur(${blurPx}px)` }}
       />
     </div>

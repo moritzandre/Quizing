@@ -6,6 +6,7 @@
    incl. the centre) and mirrored to a full 11-wide row at render time.
    Pixel chars: 'W' white, 'K' near-black, 'D' a dark shade of the tile
    colour, 'L' a light shade, ' ' transparent (the tile shows through).
+   The Christmas characters also use the fixed colours of FESTIVE.
    The renderer (PixelSprite) lives in pixelAvatar.jsx.
    ==================================================================== */
 
@@ -24,6 +25,156 @@ export const SPRITES = {
 };
 
 export const SPRITE_KEYS = Object.keys(SPRITES);
+
+/** Fixed colours for the Christmas artwork (avatars, hats, ornaments, scenery). */
+export const FESTIVE = {
+  W: "#ffffff", // snow
+  w: "#cfe3f7", // snow in the shade
+  K: "#1c1917", // near-black
+  R: "#dc2626", // Santa red
+  r: "#991b1b",
+  G: "#16a34a", // fir green
+  g: "#166534",
+  Y: "#fbbf24", // gold
+  y: "#b45309",
+  B: "#7c4a21", // wood
+  b: "#b9793f", // gingerbread, fur
+  S: "#f6c9a0", // skin
+  O: "#f97316", // carrot, flame
+  C: "#7dd3fc", // ice
+  M: "#94a3b8", // metal
+  m: "#475569",
+};
+
+// Christmas characters. They are a separate list so the default avatars that are
+// dealt out by index in the classic edition don't shift.
+// One row per line, so the drawings stay drawings:
+// prettier-ignore
+export const XMAS_SPRITES = {
+  santa: [
+    "    RR",
+    "   RRR",
+    "  RRRR",
+    " WWWWW",
+    " WSSSS",
+    " WSKSS",
+    " WSSSO",
+    " WWWWW",
+    " WWWWr",
+    "  WWWW",
+    "   WWW",
+  ],
+  reindeer: [
+    " B B  ",
+    " BB   ",
+    "  BB  ",
+    "   bbb",
+    " bbbbb",
+    "  bbbb",
+    "  bKbb",
+    "  bbbb",
+    "  bbRR",
+    "  bbRR",
+    "   bbb",
+  ],
+  snowman: [
+    "   KKK",
+    "   KKK",
+    "  RRRR",
+    " KKKKK",
+    "  WWWW",
+    "  WKWW",
+    "  WWWO",
+    "  GGGG",
+    " WWWWK",
+    " WWWWW",
+    "  WWWK",
+  ],
+  elf: [
+    "     Y",
+    "    GG",
+    "   GGG",
+    "  GGGG",
+    " RRRRR",
+    "S SSSS",
+    "SSSKSS",
+    "  SSSS",
+    "  SSSr",
+    "  GGGG",
+    " GGGGY",
+  ],
+  ginger: [
+    "   bbb",
+    "  bbbb",
+    "  bbbb",
+    "  bKbb",
+    "  bbWW",
+    "Wbbbbb",
+    "WbbbbR",
+    "   bbb",
+    "   bbG",
+    "  bbbb",
+    "  WW  ",
+  ],
+  tree: [
+    "     Y",
+    "    YY",
+    "     G",
+    "    GG",
+    "   GGR",
+    "    GG",
+    "   GGG",
+    "  GYGG",
+    "   GGG",
+    "  GGGR",
+    " GRGGG",
+    "     B",
+  ],
+  penguin: [
+    "   KKK",
+    "  KKKK",
+    "  KKKK",
+    "  KWKK",
+    "  KWOO",
+    " KKWWO",
+    " KWWWW",
+    "KKWWWW",
+    "K WWWW",
+    "  KWWW",
+    "  OO  ",
+  ],
+  gift: [
+    "  YY  ",
+    "  Y YY",
+    "   YYY",
+    "RRRRRY",
+    "RRRRRY",
+    " rrrrY",
+    " RRRRY",
+    " YYYYY",
+    " RRRRY",
+    " RRRRY",
+  ],
+};
+
+export const XMAS_SPRITE_KEYS = Object.keys(XMAS_SPRITES);
+
+/** Characters that already wear something on their head: no Santa hat for them. */
+export const BARE_HEADED = new Set(["santa", "reindeer", "snowman", "elf", "tree", "gift"]);
+
+// The Santa hat every other avatar wears in the Christmas Edition: full rows (not
+// mirrored), brim on the left, the tip flopping over to a pompom on the right.
+export const SANTA_HAT = [
+  "    RRRR     ",
+  "   RRRRRRR   ",
+  "  RRRRRRRRR  ",
+  "  RRRRRRrRRR ",
+  " RRRRRRr rRRR",
+  " RRRRRRr  WWW",
+  "WWWWWWWWW WWW",
+  "WWWWWWWWW wWw",
+  " wwwwwww     ",
+];
 
 /** Lighten (amt>0, toward white) or darken (amt<0, toward black) a #rrggbb colour. */
 export function shade(hex, amt) {

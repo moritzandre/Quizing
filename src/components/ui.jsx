@@ -6,8 +6,11 @@
    ==================================================================== */
 
 import { useState, useEffect, useRef } from "react";
-import { PixelSprite } from "./pixelAvatar.jsx";
-import { SPRITE_KEYS } from "./pixelSprites.js";
+import { PixelSprite, SantaHat } from "./pixelAvatar.jsx";
+import { SPRITE_KEYS, XMAS_SPRITE_KEYS, BARE_HEADED } from "./pixelSprites.js";
+import { pixelUri } from "./pixelArt.js";
+import { ORNAMENTS, ORNAMENT_KEYS } from "./xmas/art.js";
+import { useEdition } from "./EditionProvider.jsx";
 import {
   MessageSquare,
   LayoutGrid,
@@ -34,6 +37,8 @@ import {
   Moon,
   Volume2,
   VolumeX,
+  Rocket,
+  TreePine,
 } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { isMuted, setMuted, playSound } from "../lib/sound.js";
@@ -245,23 +250,48 @@ export const PLAYER_COLORS = [
 // aliases of the sprite list/cycler (the value is a sprite key, not an emoji).
 export const PLAYER_SPRITES = SPRITE_KEYS;
 export const PLAYER_EMOJI = SPRITE_KEYS;
+/** Every character an avatar can be, whichever edition is on (a Santa picked in December stays one). */
+export const ALL_SPRITES = [...SPRITE_KEYS, ...XMAS_SPRITE_KEYS];
+/** The characters to offer: the Christmas Edition puts its own first. */
+export const spritesFor = (xmas) => (xmas ? [...XMAS_SPRITE_KEYS, ...SPRITE_KEYS] : SPRITE_KEYS);
 export const colorAt = (i) => PLAYER_COLORS[((i % PLAYER_COLORS.length) + PLAYER_COLORS.length) % PLAYER_COLORS.length];
-export const spriteAt = (i) => SPRITE_KEYS[((i % SPRITE_KEYS.length) + SPRITE_KEYS.length) % SPRITE_KEYS.length];
+export const spriteAt = (i, xmas = false) => {
+  const keys = spritesFor(xmas);
+  return keys[((i % keys.length) + keys.length) % keys.length];
+};
 export const emojiAt = spriteAt;
 
-/** Player avatar: a pixel-art character (sprite key in `emoji`) on a colored tile, else the name's initial. */
+/**
+ * Player avatar: a pixel-art character (sprite key in `emoji`) on a colored tile,
+ * else the name's initial. In the Christmas Edition everyone gets a Santa hat.
+ */
 export function Avatar({ color, emoji, name, size = 28, className = "" }) {
+  const { xmas } = useEdition();
+  const hat = xmas && !BARE_HEADED.has(emoji);
   const tile = color || "#78716c";
-  const base = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full leading-none shadow-sm ring-2 ring-white/70 dark:ring-white/15 ${className}`;
-  return (
+  const base = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full leading-none shadow-sm ring-2 ring-white/70 dark:ring-white/15 ${hat ? "" : className}`;
+  const disc = (
     <span aria-hidden className={base} style={{ width: size, height: size, backgroundColor: tile }}>
-      {SPRITE_KEYS.includes(emoji) ? (
+      {ALL_SPRITES.includes(emoji) ? (
         <PixelSprite name={emoji} color={tile} size={Math.round(size * 0.82)} />
       ) : (
         <span className="font-semibold text-white" style={{ fontSize: Math.round(size * 0.5) }}>
           {name ? name.trim().charAt(0).toUpperCase() : "?"}
         </span>
       )}
+    </span>
+  );
+  if (!hat) return disc;
+  // The hat overhangs the round tile, so it lives in a wrapper that doesn't clip
+  // (and carries `className`, so hops and shadows move both together).
+  return (
+    <span
+      aria-hidden
+      className={`relative inline-flex shrink-0 rounded-full ${className}`}
+      style={{ width: size, height: size }}
+    >
+      {disc}
+      <SantaHat size={size} />
     </span>
   );
 }
@@ -322,24 +352,34 @@ export const FOCUS =
 export const inputCls =
   "w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 transition focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder-stone-500 dark:focus:border-stone-500";
 
-/** Shared card surface (border + background, both themes). */
-export const cardCls = "rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900";
+/** Shared card surface (border + background, both themes). Snow settles on it in the Christmas Edition. */
+export const cardCls =
+  "qn-snowcap rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900";
+
+const PLATE_BG = "xmas:w-fit xmas:rounded-2xl xmas:bg-white/80 xmas:px-3 xmas:py-1 xmas:dark:bg-stone-950/70";
+/** Small print that lies directly on the Christmas scenery gets a plate, so it stays readable. */
+export const PLATE = `${PLATE_BG} xmas:text-stone-600 xmas:dark:text-stone-200`;
+/** The same, centered. */
+export const ON_SCENE = `xmas:mx-auto ${PLATE}`;
+/** A centered plate under text that keeps its own color. */
+export const SCENE_PLATE = `xmas:mx-auto ${PLATE_BG}`;
 
 /** Standard button with dark / accent / outline / ghost / danger variants.
-    Subtly 8-bit: blocky corners + a hard "arcade" shadow that presses flat. */
+    Subtly 8-bit: blocky corners + a hard "arcade" shadow that presses flat.
+    The Christmas Edition paints them Santa red / fir green with snow on top. */
 export function Button({ variant = "dark", className = "", children, ...props }) {
   const variants = {
-    dark: "bg-stone-900 text-white shadow-[0_2px_0_0_rgba(0,0,0,0.4)] hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:shadow-[0_2px_0_0_rgba(0,0,0,0.35)] dark:hover:bg-white",
+    dark: "qn-snowcap bg-stone-900 text-white shadow-[0_2px_0_0_rgba(0,0,0,0.4)] hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:shadow-[0_2px_0_0_rgba(0,0,0,0.35)] dark:hover:bg-white xmas:bg-red-700 xmas:text-white xmas:shadow-[0_3px_0_0_#7f1d1d] xmas:hover:bg-red-600",
     accent:
-      "bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-[0_3px_0_0_#3730a3] hover:from-indigo-400 hover:to-violet-500",
+      "qn-snowcap bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-[0_3px_0_0_#3730a3] hover:from-indigo-400 hover:to-violet-500 xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_3px_0_0_#14532d] xmas:hover:from-green-500 xmas:hover:to-green-700",
     outline:
-      "border border-stone-300 text-stone-900 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-100 dark:hover:bg-stone-800",
+      "border border-stone-300 text-stone-900 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-100 dark:hover:bg-stone-800 xmas:bg-white/80 xmas:hover:bg-white xmas:dark:bg-stone-900/80 xmas:dark:hover:bg-stone-800",
     ghost: "text-stone-500 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200",
     danger: "bg-red-600 text-white shadow-[0_3px_0_0_#7f1d1d] hover:bg-red-500",
   };
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition duration-100 motion-safe:active:translate-y-[2px] active:shadow-none disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-30 ${FOCUS} ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition duration-100 motion-safe:active:translate-y-[2px] active:shadow-none disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-30 xmas:disabled:opacity-100 xmas:disabled:contrast-50 xmas:disabled:grayscale ${FOCUS} ${variants[variant]} ${className}`}
       {...props}
     >
       {children}
@@ -457,6 +497,48 @@ export function ThemeToggle({ className = "" }) {
   );
 }
 
+/** The versions of the app, as they appear in the switch. */
+const VERSIONS = [
+  { key: "classic", icon: Rocket },
+  { key: "xmas", icon: TreePine },
+];
+
+/** Switches between the standard version and the Christmas Edition; the highlight slides across. */
+export function EditionSwitch({ className = "" }) {
+  const { t } = useI18n();
+  const { edition, setEdition } = useEdition();
+  const at = VERSIONS.findIndex((v) => v.key === edition);
+  return (
+    <div
+      role="group"
+      aria-label={t("edition.label")}
+      className={`relative inline-grid grid-cols-2 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-700 dark:bg-stone-800 ${className}`}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-indigo-600 transition-transform duration-300 ease-out xmas:bg-red-700"
+        style={{ transform: `translateX(${at * 100}%)` }}
+      />
+      {VERSIONS.map(({ key, icon: Icon }) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={edition === key}
+          onClick={() => setEdition(key)}
+          className={`relative inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-300 ${FOCUS} ${
+            edition === key
+              ? "text-white"
+              : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"
+          }`}
+        >
+          <Icon size={16} className="shrink-0" />
+          {t(`edition.${key}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ---- confetti ---- */
 
 const CONFETTI_COLORS = [
@@ -474,11 +556,13 @@ const CONFETTI_COLORS = [
 
 /**
  * One-shot confetti burst. Renders `count` pieces with deterministic-enough
- * spread; pieces fall once via CSS and fade out (no cleanup needed).
+ * spread; pieces fall once via CSS and fade out (no cleanup needed). In the
+ * Christmas Edition it rains snowflakes, gifts, bells and candy canes instead.
  * @param {object} props
  * @param {number} [props.count] Number of pieces.
  */
 export function Confetti({ count = 120 }) {
+  const { xmas } = useEdition();
   const [pieces] = useState(() =>
     Array.from({ length: count }, (_, i) => ({
       left: (i / count) * 100 + (((i * 53) % 17) - 8),
@@ -491,6 +575,24 @@ export function Confetti({ count = 120 }) {
   );
   // The fall animation owns `transform` (translate + spin), so size variety is
   // baked into width/height — an inline transform here would be overridden.
+  const look = (p, i) => {
+    if (!xmas)
+      return {
+        width: `${Math.round(10 * p.scale)}px`,
+        height: `${Math.round(14 * p.scale)}px`,
+        backgroundColor: p.color,
+        borderRadius: p.round ? "50%" : "2px",
+      };
+    // every other piece is a snowflake, the rest go through the ornaments
+    const art = ORNAMENTS[i % 2 ? "flake" : ORNAMENT_KEYS[(i / 2) % ORNAMENT_KEYS.length]];
+    const px = p.scale * (i % 2 ? 1.7 : 2.4); // one art pixel in CSS px
+    return {
+      width: `${Math.round(art[0].length * px)}px`,
+      height: `${Math.round(art.length * px)}px`,
+      background: `url("${pixelUri(art)}") center / contain no-repeat`,
+      borderRadius: 0,
+    };
+  };
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
       {pieces.map((p, i) => (
@@ -499,10 +601,7 @@ export function Confetti({ count = 120 }) {
           className="qn-confetti-piece"
           style={{
             left: `${p.left}%`,
-            width: `${Math.round(10 * p.scale)}px`,
-            height: `${Math.round(14 * p.scale)}px`,
-            backgroundColor: p.color,
-            borderRadius: p.round ? "50%" : "2px",
+            ...look(p, i),
             animationDelay: `${p.delay}s`,
             animationDuration: `${p.duration}s`,
           }}

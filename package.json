@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "nfl:refresh": "node scripts/nfl-refresh.mjs"
+    "nfl:refresh": "node scripts/nfl-refresh.mjs",
+    "xmas:assets": "node scripts/xmas-assets.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",

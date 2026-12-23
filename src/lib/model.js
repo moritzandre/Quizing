@@ -260,6 +260,23 @@ export const ANYTHINGLE_TRAITS = [
 /** Between-rounds recap minigame skins; the host picks one at random per round. */
 export const RECAP_VARIANTS = ["invaders", "race", "stacker", "pellet", "bricks"];
 
+/** The Christmas Edition's own recap minigames. */
+export const XMAS_RECAP_VARIANTS = ["sleigh", "tree", "snowman"];
+
+const recapVariantOr = (v) => (RECAP_VARIANTS.includes(v) || XMAS_RECAP_VARIANTS.includes(v) ? v : RECAP_VARIANTS[0]);
+
+/**
+ * The next recap minigame: random among the edition's own, never the same one
+ * twice in a row.
+ * @param {string} edition "classic" | "xmas"
+ * @param {string|null} [previous] The skin shown after the last round.
+ * @param {() => number} [rnd] Random source (0..1), replaceable in tests.
+ */
+export function pickRecapVariant(edition, previous = null, rnd = Math.random) {
+  const pool = (edition === "xmas" ? XMAS_RECAP_VARIANTS : RECAP_VARIANTS).filter((v) => v !== previous);
+  return pool[Math.floor(rnd() * pool.length)];
+}
+
 /** Reveal effects for the morph round. */
 export const MORPH_EFFECTS = ["blur", "pixelate", "tiles", "zoom", "slices"];
 
@@ -1775,6 +1792,47 @@ function currentQuestion(game) {
 }
 
 /**
+ * The current round's jeopardy board as the screens draw it (never clues or
+ * answers), or null in any other round. `last` is the tile played most recently.
+ * @param {object} game A valid game.
+ * @returns {{cats: Array<{name: string, tiles: Array<{points: number, used: boolean}>}>, last: (string|null)}|null}
+ */
+export function jeopardyBoard(game) {
+  const round = game.quiz?.rounds?.[game.ri];
+  if (round?.type !== "jeopardy") return null;
+  const used = game.used || {};
+  const prefix = `${num(game.ri, 0)}-`;
+  const played = Object.keys(used).filter((k) => used[k] && k.startsWith(prefix));
+  return {
+    cats: (Array.isArray(round.categories) ? round.categories : []).map((c, ci) => ({
+      name: str(c?.name),
+      tiles: (Array.isArray(c?.questions) ? c.questions : []).map((q, qi) => ({
+        points: num(q?.points, 0),
+        used: !!used[`${prefix}${ci}-${qi}`],
+      })),
+    })),
+    last: played.length ? played[played.length - 1].slice(prefix.length) : null,
+  };
+}
+
+/** True once every tile of a `jeopardyBoard` has been played. */
+export const boardDone = (board) => !!board && board.cats.every((c) => c.tiles.every((tile) => tile.used));
+
+/** Validate an incoming jeopardy board (untrusted). */
+function normalizeBoard(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.cats)) return null;
+  return {
+    cats: raw.cats.slice(0, 12).map((c) => ({
+      name: str(c?.name).slice(0, 80),
+      tiles: (Array.isArray(c?.tiles) ? c.tiles : [])
+        .slice(0, 12)
+        .map((x) => ({ points: num(x?.points, 0), used: !!x?.used })),
+    })),
+    last: typeof raw.last === "string" && /^\d+-\d+$/.test(raw.last) ? raw.last : null,
+  };
+}
+
+/**
  * Build the heavy, static-per-question presenter payload (topic: present).
  * @param {object} game A valid game.
  */
@@ -1797,6 +1855,7 @@ export function buildPresentQ(game) {
     const q = currentQuestion(game);
     if (q) base.q = presentQ(round.type, q);
   }
+  if (game.stage === "board") base.board = jeopardyBoard(game);
   return base;
 }
 
@@ -1956,7 +2015,7 @@ export function buildLive(game, opts = {}) {
     allowNegative: !!opts.allowNegative,
     showRecap: !!opts.recap,
     recapFrom: opts.recap ? scoreMap(opts.recapFrom) : null,
-    recapVariant: RECAP_VARIANTS.includes(opts.recapVariant) ? opts.recapVariant : RECAP_VARIANTS[0],
+    recapVariant: recapVariantOr(opts.recapVariant),
     recapRound: opts.recap ? Math.max(0, Math.round(num(opts.recapRound, 0))) : 0,
     recapTotal: opts.recap ? Math.max(0, Math.round(num(opts.recapTotal, 0))) : 0,
     // Remote media transport (the TV/host followers play/pause/restart from this).
@@ -2020,6 +2079,7 @@ export function normalizePresent(raw) {
     roundType: ROUND_TYPES.includes(raw.roundType) ? raw.roundType : null,
     roundTitle: str(raw.roundTitle),
     roundReveal: raw.roundReveal === "end" ? "end" : "each",
+    board: normalizeBoard(raw.board),
   };
   if (raw.q && typeof raw.q === "object" && !Array.isArray(raw.q)) {
     const q = raw.q;
@@ -2097,7 +2157,7 @@ export function normalizeLive(raw) {
     allowNegative: !!raw.allowNegative,
     showRecap: !!raw.showRecap,
     recapFrom: raw.showRecap ? scoreMap(raw.recapFrom) : null,
-    recapVariant: RECAP_VARIANTS.includes(raw.recapVariant) ? raw.recapVariant : RECAP_VARIANTS[0],
+    recapVariant: recapVariantOr(raw.recapVariant),
     recapRound: raw.showRecap ? Math.max(0, Math.round(num(raw.recapRound, 0))) : 0,
     recapTotal: raw.showRecap ? Math.max(0, Math.round(num(raw.recapTotal, 0))) : 0,
     transport:

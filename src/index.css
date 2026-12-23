@@ -1,10 +1,15 @@
 @import url("https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap");
 @import "tailwindcss";
+@import "./xmas.css";
 
 /* Manual (class-based) dark mode: `dark:` applies under <html class="dark">
    instead of following the OS preference, so the in-app toggle controls it. */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Christmas Edition: `xmas:` applies under <html class="xmas"> and outranks
+   `dark:` (combine as `xmas:dark:` where the two themes need to differ). */
+@custom-variant xmas (&:where(.xmas, .xmas *));
 
 /* Register the 8-bit accent face as a Tailwind font utility so it stays usable
    inline (`font-pixel`). Used on scores, ranks, and short arcade labels — never
@@ -21,13 +26,20 @@ h2 {
   letter-spacing: -0.01em;
 }
 
-/* Presentation/projector mode: blow up the question text for across-the-room reading. */
+/* Presentation/projector mode: blow up the text for across-the-room reading. Bound to
+   the height too, so a small TV browser (960x540) shows the same picture as full HD. */
 .qn-present h2 {
-  font-size: clamp(2.25rem, 5.5vw, 5rem);
+  font-size: clamp(2.25rem, min(5.5vw, 7.4vh), 5rem);
   line-height: 1.05;
+  text-wrap: balance;
 }
 .qn-present .qn-answer {
-  font-size: clamp(1.75rem, 4.5vw, 3.5rem);
+  font-size: clamp(1.75rem, min(4.5vw, 5.2vh), 3.5rem);
+}
+/* …and everything else that has to be read from the sofa (options, hints, notes). */
+.qn-present .qn-read {
+  font-size: clamp(1rem, min(1.6vw, 2.8vh), 2rem);
+  line-height: 1.35;
 }
 
 /* Playful multi-hue gradient backdrop — warm, lively, never clinical. */

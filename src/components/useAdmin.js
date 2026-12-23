@@ -8,11 +8,14 @@
    to a signed-in admin — a real email/password auth user on the server
    allow-list (public.admins). Players never see any of this; their join
    flow is untouched. Never throws — failures degrade to "not an admin".
+   `reachable` is false while the backend doesn't answer at all, which is
+   the one case where App offers to host without it.
    ==================================================================== */
 
 import { useCallback, useEffect, useState } from "react";
 import {
   isSupabaseConfigured,
+  isSupabaseReachable,
   getAuthUser,
   signInAdmin,
   signUpAdmin,
@@ -25,6 +28,7 @@ import {
 export function useAdmin() {
   const [configured] = useState(isSupabaseConfigured);
   const [ready, setReady] = useState(!isSupabaseConfigured); // unconfigured → ready at once
+  const [reachable, setReachable] = useState(true); // false = the backend doesn't answer
   const [isAdmin, setIsAdmin] = useState(false);
   const [email, setEmail] = useState(null); // the signed-in admin email (null = anon/none)
 
@@ -42,8 +46,14 @@ export function useAdmin() {
     if (!configured) return;
     let alive = true;
     (async () => {
-      await refresh();
-      if (alive) setReady(true);
+      // Side by side, so the healthy path costs no extra round trip, and a dead
+      // backend doesn't leave the host waiting on the SDK's token-refresh retries.
+      const session = refresh();
+      const up = await isSupabaseReachable();
+      if (up) await session;
+      if (!alive) return;
+      setReachable(up);
+      setReady(true);
     })();
     return () => {
       alive = false;
@@ -81,5 +91,5 @@ export function useAdmin() {
   /** Admin-only: add another admin by email. Returns true on success. */
   const grantAdmin = useCallback(async (mail) => grantAdminRpc(mail), []);
 
-  return { configured, ready, isAdmin, email, signIn, signUp, signOut, claimFirst, grantAdmin, refresh };
+  return { configured, ready, reachable, isAdmin, email, signIn, signUp, signOut, claimFirst, grantAdmin, refresh };
 }

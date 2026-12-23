@@ -15,7 +15,7 @@ const en = {
   "common.done": "Done",
   "common.next": "Next",
 
-  "home.tagline": "One screen, one host, fourteen round formats. Phones can buzz in. You tap to score.",
+  "home.tagline": "One screen, one host, twenty round formats. Phones can buzz in. You tap to score.",
   "home.leaderboard": "Leaderboard",
   "home.gameInProgress": "Game in progress",
   "home.roundOf": "{title} · Round {n} of {total}",
@@ -149,6 +149,9 @@ const en = {
   "recap.stacker": "▲ TOWER OF POINTS ▲",
   "recap.pellet": "● CHOMP CHOMP ●",
   "recap.bricks": "▮ WALL BUSTERS ▮",
+  "recap.sleigh": "★ SLEIGH RIDE ★",
+  "recap.tree": "▲ TRIM THE TREE ▲",
+  "recap.snowman": "● SNOWMAN SHOWDOWN ●",
   "recapShow.results": "RESULTS",
   "recapShow.round": "ROUND {n}",
   "recapShow.roundOf": "ROUND {n} / {total}",
@@ -444,6 +447,11 @@ const en = {
   "admin.signedInAs": "signed in as {email}",
   "admin.lockedBody": "This is a private Quiz Night. Ask the host for the QR code or join link to play.",
   "admin.hostSignIn": "Host sign-in",
+  "admin.offlineTitle": "The player database isn't answering",
+  "admin.offlineBody":
+    "Nobody can sign in until it's back. You can still host: the game runs on this device and phones join by name. Player profiles and online stats are paused meanwhile.",
+  "admin.hostOffline": "Host without it",
+  "admin.offlineNote": "player database offline, stats stay on this device",
   "admin.addTitle": "Add admin",
   "admin.addIntro": "Add another host by their email. They must have created an account first.",
   "admin.add": "Add",
@@ -545,6 +553,22 @@ const en = {
   "theme.toLight": "Switch to light mode",
   "theme.toDark": "Switch to dark mode",
   "lang.switch": "Sprache: Deutsch",
+
+  // The versions of the app
+  "edition.label": "Version",
+  "edition.classic": "Standard",
+  "edition.xmas": "Christmas",
+
+  // Christmas Edition
+  "xmas.edition": "Christmas Edition",
+  "xmas.daysLeft": "{n} days until Christmas Eve",
+  "xmas.dayLeft": "Tomorrow is Christmas Eve",
+  "xmas.eve": "It's Christmas Eve!",
+  "xmas.merry": "Merry Christmas!",
+  "xmas.newYearsEve": "One last quiz this year?",
+  "xmas.newYear": "Happy New Year!",
+  "xmas.shakeGlobe": "Shake the snow globe",
+  "xmas.shakeHint": "Go on, give it a shake!",
 
   "round.classic.label": "Classic",
   "round.classic.desc":
@@ -735,8 +759,7 @@ const de = {
   "common.done": "Fertig",
   "common.next": "Weiter",
 
-  "home.tagline":
-    "Ein Bildschirm, ein Moderator, vierzehn Rundenformate. Handys können buzzern. Du tippst zum Punkten.",
+  "home.tagline": "Ein Bildschirm, ein Moderator, zwanzig Rundenformate. Handys können buzzern. Du tippst zum Punkten.",
   "home.leaderboard": "Bestenliste",
   "home.gameInProgress": "Spiel läuft",
   "home.roundOf": "{title} · Runde {n} von {total}",
@@ -874,6 +897,9 @@ const de = {
   "recap.stacker": "▲ PUNKTETURM ▲",
   "recap.pellet": "● MAMPF MAMPF ●",
   "recap.bricks": "▮ MAUERBRECHER ▮",
+  "recap.sleigh": "★ SCHLITTENFAHRT ★",
+  "recap.tree": "▲ BAUMSCHMUCK ▲",
+  "recap.snowman": "● SCHNEEMANN-DUELL ●",
   "recapShow.results": "ERGEBNISSE",
   "recapShow.round": "RUNDE {n}",
   "recapShow.roundOf": "RUNDE {n} / {total}",
@@ -1173,6 +1199,11 @@ const de = {
   "admin.lockedBody":
     "Dies ist ein privates Quiz Night. Frag den Host nach QR-Code oder Beitritts-Link, um mitzuspielen.",
   "admin.hostSignIn": "Host-Anmeldung",
+  "admin.offlineTitle": "Die Spielerdatenbank antwortet nicht",
+  "admin.offlineBody":
+    "Bis sie wieder da ist, kann sich niemand anmelden. Du kannst trotzdem hosten: Das Spiel läuft auf diesem Gerät und Handys treten per Name bei. Spielerprofile und Online-Statistiken pausieren solange.",
+  "admin.hostOffline": "Ohne Datenbank hosten",
+  "admin.offlineNote": "Spielerdatenbank offline, Statistiken bleiben auf diesem Gerät",
   "admin.addTitle": "Admin hinzufügen",
   "admin.addIntro": "Füge einen weiteren Host per E-Mail hinzu. Die Person muss vorher ein Konto erstellt haben.",
   "admin.add": "Hinzufügen",
@@ -1274,6 +1305,22 @@ const de = {
   "theme.toLight": "Zu hellem Modus wechseln",
   "theme.toDark": "Zu dunklem Modus wechseln",
   "lang.switch": "Language: English",
+
+  // Die Versionen der App
+  "edition.label": "Version",
+  "edition.classic": "Standard",
+  "edition.xmas": "Weihnachten",
+
+  // Weihnachts-Edition
+  "xmas.edition": "Weihnachts-Edition",
+  "xmas.daysLeft": "Noch {n} Tage bis Heiligabend",
+  "xmas.dayLeft": "Morgen ist Heiligabend",
+  "xmas.eve": "Heute ist Heiligabend!",
+  "xmas.merry": "Frohe Weihnachten!",
+  "xmas.newYearsEve": "Noch ein letztes Quiz dieses Jahr?",
+  "xmas.newYear": "Frohes neues Jahr!",
+  "xmas.shakeGlobe": "Schneekugel schütteln",
+  "xmas.shakeHint": "Na los, einmal kräftig schütteln!",
 
   "round.classic.label": "Klassisch",
   "round.classic.desc":

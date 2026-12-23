@@ -30,12 +30,17 @@ import {
 } from "lucide-react";
 import { usePlayerRoom } from "./useRoom.js";
 import { usePlayerbase } from "./usePlayerbase.js";
-import { FOCUS, inputCls, Button, Avatar, AnimatedNumber, PLAYER_COLORS, PLAYER_SPRITES } from "./ui.jsx";
+import { FOCUS, ON_SCENE, inputCls, Button, Avatar, AnimatedNumber, PLAYER_COLORS, spritesFor } from "./ui.jsx";
 import { buildResultRow } from "../lib/model.js";
 import { loadJSON, saveJSON, removeKey } from "../lib/storage.js";
 import { playSound } from "../lib/sound.js";
 import LeafletMap from "./LeafletMap.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { useEdition, useFollowEdition } from "./EditionProvider.jsx";
+import Backdrop from "./Backdrop.jsx";
+import BaubleBuzzer from "./xmas/BaubleBuzzer.jsx";
+import Ornament from "./xmas/Ornament.jsx";
+import { SnowGlobe } from "./xmas/extras.jsx";
 
 /** Stable small hash → spread default avatars so unconfigured phones still differ. */
 const hashIdx = (s, n) => {
@@ -52,10 +57,13 @@ const hashIdx = (s, n) => {
 export default function JoinView({ code }) {
   const { t } = useI18n();
   const room = usePlayerRoom(code);
+  useFollowEdition(room.edition); // the phone wears what the host's screen wears
+  const { xmas } = useEdition();
   const pb = usePlayerbase(); // optional shared playerbase (Supabase, gated)
   const [draftName, setDraftName] = useState("");
   const [teamId, setTeamId] = useState(null);
-  const [pickedEmoji, setPickedEmoji] = useState(() => PLAYER_SPRITES[hashIdx(room.deviceId, PLAYER_SPRITES.length)]);
+  const sprites = spritesFor(xmas);
+  const [pickedEmoji, setPickedEmoji] = useState(() => sprites[hashIdx(room.deviceId, sprites.length)]);
   const [pickedColor, setPickedColor] = useState(() => PLAYER_COLORS[hashIdx(room.deviceId, PLAYER_COLORS.length)]);
   const [joined, setJoined] = useState(false);
   const [lastJoin, setLastJoin] = useState(null); // cached join for reconnect-on-reload
@@ -123,7 +131,7 @@ export default function JoinView({ code }) {
   leaveRef.current = room.leave;
   useEffect(() => {
     if (!joined) return;
-    const onHide = () => leaveRef.current?.();
+    const onHide = () => leaveRef.current?.({ mayReturn: true });
     window.addEventListener("pagehide", onHide);
     return () => window.removeEventListener("pagehide", onHide);
   }, [joined]);
@@ -178,8 +186,13 @@ export default function JoinView({ code }) {
   }, [joined, pb.configured, pb.currentId, room.state, room.deviceId, code]);
 
   const iLocked = lockedBy && lockedBy === room.deviceId;
+  useEffect(() => {
+    if (iLocked) playSound("first");
+  }, [iLocked]);
   const online = room.status === "connected";
   const needsTeam = !!teams;
+  // Our avatar: the team's in team mode, else the one we picked.
+  const look = { color: myEntity?.color || pickedColor, emoji: needsTeam ? myEntity?.emoji : pickedEmoji };
   // Optional no-login join gate: the host set a passphrase; we must enter it.
   const needsPass = !!room.state?.needsPass;
   const admitted = (room.state?.admitted || []).includes(room.deviceId);
@@ -388,8 +401,8 @@ export default function JoinView({ code }) {
         <p className="text-sm font-medium text-stone-600 dark:text-stone-300">{t("join.pickAvatar")}</p>
       </div>
       {/* pixel-character grid — each tile previews the sprite in the chosen colour */}
-      <div className="flex flex-wrap gap-1.5">
-        {PLAYER_SPRITES.map((key) => (
+      <div className="flex flex-wrap gap-1.5 xmas:gap-y-2.5">
+        {sprites.map((key) => (
           <button
             type="button"
             key={key}
@@ -636,7 +649,8 @@ export default function JoinView({ code }) {
   };
 
   return (
-    <div className="qn-app-bg flex h-[100dvh] flex-col overflow-hidden px-5 py-6 font-sans text-stone-900 antialiased dark:text-stone-100">
+    <div className="qn-app-bg flex h-[100dvh] flex-col overflow-hidden px-5 py-6 font-sans text-stone-900 antialiased xmas:pt-10 dark:text-stone-100">
+      <Backdrop />
       <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-y-auto">
         <div className="mb-6 flex items-center justify-between">
           <h1 className="font-pixel text-sm leading-tight text-stone-900 dark:text-stone-50">
@@ -738,12 +752,7 @@ export default function JoinView({ code }) {
             {/* persistent arcade HUD: avatar + name, plus live score + rank once
                 the host has started scoring (a "+N" floats up on every gain) */}
             <div className="relative mb-5 flex items-center gap-3 overflow-hidden rounded-2xl border-2 border-stone-200 bg-white/70 px-3.5 py-2.5 dark:border-stone-800 dark:bg-stone-900/60">
-              <Avatar
-                color={myEntity?.color || pickedColor}
-                emoji={needsTeam ? myEntity?.emoji : pickedEmoji}
-                name={room.name}
-                size={40}
-              />
+              <Avatar {...look} name={room.name} size={40} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold text-stone-800 dark:text-stone-100">{room.name}</p>
                 <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-400 dark:text-stone-500">
@@ -784,9 +793,15 @@ export default function JoinView({ code }) {
               <div className="flex flex-1 flex-col items-center justify-center">
                 {iLocked ? (
                   <div className="text-center">
-                    <div className="mx-auto mb-4 flex h-28 w-28 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg">
-                      <Check size={56} />
-                    </div>
+                    {xmas ? (
+                      <div className="qn-ring mx-auto mb-6 w-fit drop-shadow-[0_0_26px_rgb(251_191_36/0.8)]">
+                        <Ornament name="bell" size={135} />
+                      </div>
+                    ) : (
+                      <div className="mx-auto mb-4 flex h-28 w-28 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg">
+                        <Check size={56} />
+                      </div>
+                    )}
                     <p className="text-2xl font-bold">{t("join.youreInFirst")}</p>
                     <p className="mt-1 text-stone-500 dark:text-stone-400">{t("join.answerOutLoud")}</p>
                   </div>
@@ -797,6 +812,8 @@ export default function JoinView({ code }) {
                     </p>
                     <p className="mt-1 text-sm text-stone-400 dark:text-stone-500">{t("join.waitNext")}</p>
                   </div>
+                ) : xmas ? (
+                  <BaubleBuzzer color={look.color} label={t("join.buzz")} onClick={buzz} />
                 ) : (
                   <button
                     onClick={buzz}
@@ -823,7 +840,7 @@ export default function JoinView({ code }) {
                   />
                 </div>
                 <p
-                  className={`mt-2 shrink-0 text-center text-sm ${pinSent ? "text-emerald-600 dark:text-emerald-400" : "text-stone-400"}`}
+                  className={`mt-2 shrink-0 text-center text-sm ${pinSent ? "text-emerald-600 dark:text-emerald-400" : "text-stone-400"} ${ON_SCENE}`}
                 >
                   {pinSent ? t("join.pinSent") : t("join.noPin")}
                 </p>
@@ -864,7 +881,7 @@ export default function JoinView({ code }) {
                   })}
                 </div>
                 <p
-                  className={`mt-4 text-center text-sm ${answerSent ? "text-emerald-600 dark:text-emerald-400" : "text-stone-400"}`}
+                  className={`mt-4 text-center text-sm ${answerSent ? "text-emerald-600 dark:text-emerald-400" : "text-stone-400"} ${ON_SCENE}`}
                 >
                   {answerSent ? t("join.submitted") : t("join.tapAnswer")}
                 </p>
@@ -990,6 +1007,11 @@ export default function JoinView({ code }) {
               phase !== "slider" &&
               (sorted.length > 0 ? (
                 <div className="flex min-h-0 flex-1 flex-col">
+                  {xmas && room.state?.ended && (
+                    <div className="mb-3 shrink-0 text-center">
+                      <SnowGlobe color={sorted[0].color} emoji={sorted[0].emoji} name={sorted[0].name} zoom={2} />
+                    </div>
+                  )}
                   <p className="mb-3 flex shrink-0 items-center justify-center gap-2 font-pixel text-xs uppercase tracking-widest text-stone-500 dark:text-stone-400">
                     <Trophy size={14} className="text-amber-500" /> {t("join.leaderboard")}
                   </p>
@@ -1034,18 +1056,29 @@ export default function JoinView({ code }) {
                       <Check size={12} /> {t("stats.savedToStats")} · {t("stats.viewMine")}
                     </a>
                   ) : (
-                    <p className="mt-3 shrink-0 text-center text-xs text-stone-400 dark:text-stone-500">
+                    <p className={`mt-3 shrink-0 text-center text-xs text-stone-400 dark:text-stone-500 ${ON_SCENE}`}>
                       {t("join.watchScreen")}
                     </p>
                   )}
                 </div>
               ) : (
-                <div className="flex flex-1 flex-col items-center justify-center text-center">
-                  <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
-                    <Radio size={34} className="text-stone-400" />
-                  </div>
+                <div className="flex flex-1 flex-col items-center justify-center text-center xmas:justify-start">
+                  {!xmas && (
+                    <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
+                      <Radio size={34} className="text-stone-400" />
+                    </div>
+                  )}
                   <p className="text-lg font-semibold">{t("join.youreIn")}</p>
                   <p className="mt-1 text-stone-500 dark:text-stone-400">{t("join.watchScreen")}</p>
+                  {xmas && (
+                    // something to play with until the quiz starts
+                    <div className="mt-5">
+                      <SnowGlobe {...look} name={room.name} />
+                      <p className="mt-1 text-sm font-medium text-stone-500 dark:text-stone-400">
+                        {t("xmas.shakeHint")}
+                      </p>
+                    </div>
+                  )}
                 </div>
               ))}
           </div>
