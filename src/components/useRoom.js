@@ -19,7 +19,9 @@ import {
   normalizeLive,
   normalizeHostAux,
   normalizePhoneScores,
+  momentOf,
 } from "../lib/model.js";
+import { holdRoom, isRoomHeld } from "../lib/roomTab.js";
 import { createPlayer, isSupabaseConfigured } from "../lib/supabase.js";
 import { EDITIONS } from "../lib/edition.js";
 import { PLAYER_COLORS, ALL_SPRITES } from "./ui.jsx";
@@ -32,12 +34,29 @@ const hostEdition = (msg) => (EDITIONS.includes(msg?.edition) ? msg.edition : nu
 
 /** How long (ms) a buzz or a command of the remote is worth sending again: later it would only surprise. */
 const TAP_LIFE = 4000;
+/** An answer or a pin counts for as long as its question is open, and only for that one (the host sees to it). */
+const ANSWER_LIFE = 600_000;
+/** After this long (ms) without a confirmation, the phone says that it is still on its way. */
+const LATE = 2500;
 
 /** Phone phases that accept a submitted `answer` (used to drop post-reveal/idle taps). */
 const ANSWER_PHASES = ["choice", "number", "text", "slider"];
+/** All the phases in which a phone has something to do. */
+const PHASES = ["buzz", "map", ...ANSWER_PHASES];
+
+/** What somebody on a phone goes by (untrusted). */
+const safeName = (raw) => str(raw).trim().slice(0, 40) || "Player";
 
 /** An (untrusted) answer from a phone: a number or a short text, else null. */
 const safeAnswer = (v) => (Number.isFinite(v) ? v : typeof v === "string" ? v.slice(0, 200) : null);
+
+/** The teams to pick from, from an (untrusted) state message; null = everybody plays alone. */
+const safeTeams = (raw) =>
+  Array.isArray(raw)
+    ? raw
+        .filter((tm) => str(tm?.id) && str(tm.name))
+        .map(({ id, name, color }) => ({ id, name, color: str(color) || null }))
+    : null;
 
 const joinLink = (code) => `${window.location.origin}${window.location.pathname}#/join/${code}`;
 
@@ -55,23 +74,30 @@ function deviceId() {
   }
 }
 
-/** The last host room code (so a host reload can re-open the SAME room). */
-export function loadSavedRoomCode() {
+/** A room code is part of an MQTT topic, so only a safe alphabet will do. */
+const safeCode = (c) => (typeof c === "string" && /^[A-Za-z0-9]{3,12}$/.test(c) ? c : null);
+
+/* What this browser remembers about the room it has open: in localStorage for all of its tabs, in
+   sessionStorage for this very one. (Without storage, a reload closes the room.) */
+const ROOM = "quiznight.roomCode";
+const PASS = "quiznight.roomPass"; // a room that was closed to strangers stays closed
+const keep = (key, value, where = "localStorage") => {
   try {
-    const c = localStorage.getItem("quiznight.roomCode");
-    return typeof c === "string" && /^[A-Za-z0-9]{3,12}$/.test(c) ? c : null;
+    if (value) window[where].setItem(key, value);
+    else window[where].removeItem(key);
+  } catch {}
+};
+const recall = (key, where = "localStorage") => {
+  try {
+    return window[where].getItem(key) || null;
   } catch {
     return null;
   }
-}
-function saveRoomCode(code) {
-  try {
-    if (code) localStorage.setItem("quiznight.roomCode", code);
-    else localStorage.removeItem("quiznight.roomCode");
-  } catch {
-    /* storage unavailable — reopen just won't be possible */
-  }
-}
+};
+const keepRoom = (code) => ["localStorage", "sessionStorage"].forEach((where) => keep(ROOM, code, where));
+
+/** The room that was open last, if it still is one to come back to: in this browser, or (`here`) in this very tab. */
+export const lastRoom = ({ here = false } = {}) => safeCode(recall(ROOM, here ? "sessionStorage" : "localStorage"));
 
 /** Host-side room: roster, first-buzz arbitration, pin collection. */
 export function useHostRoom() {
@@ -85,6 +111,7 @@ export function useHostRoom() {
   const [commands, setCommands] = useState([]); // FIFO of { id, action, args } from a host-remote phone
 
   const connRef = useRef(null);
+  const letGoRef = useRef(null); // other tabs may have the room from now on
   const cmdIdRef = useRef(0);
   const leaveTimersRef = useRef({}); // deviceId -> pending-leave timer (grace period vs reload races)
   const phaseRef = useRef({ phase: "idle", qKey: null });
@@ -170,6 +197,7 @@ export function useHostRoom() {
     // without editing it) must NOT wipe the already-joined roster.
     if (p === (roomPassRef.current || "")) return;
     roomPassRef.current = p || null;
+    keep(PASS, p);
     admittedRef.current = new Set();
     rejectedRef.current = new Set();
     // Setting a passphrase mid-lobby: nobody is admitted any more, so clear the
@@ -180,6 +208,13 @@ export function useHostRoom() {
     // leaves the roster intact — already-joined players stay.)
     if (p) setParticipants({});
     pushStateRef.current();
+  }, []);
+
+  /* Take phones off the list. One that is still there notices, and joins again by itself. */
+  const forget = useCallback((ids) => {
+    setParticipants((p) =>
+      ids.some((d) => d in p) ? Object.fromEntries(Object.entries(p).filter(([d]) => !ids.includes(d))) : p,
+    );
   }, []);
 
   /* The buzzer is open again, to all but those in `ids`. */
@@ -201,8 +236,11 @@ export function useHostRoom() {
     (reuseCode) => {
       if (connRef.current) return;
       // Reuse a prior code (a host-reload reopen) so connected phones reconnect; else mint one.
-      const c = typeof reuseCode === "string" && /^[A-Za-z0-9]{3,12}$/.test(reuseCode) ? reuseCode : newRoomCode();
-      saveRoomCode(c);
+      const again = safeCode(reuseCode);
+      const c = again || newRoomCode();
+      if (!again) keep(PASS, null);
+      keepRoom(c);
+      letGoRef.current = holdRoom(c);
       setCode(c);
       setEnabled(true);
       setStatus("connecting");
@@ -210,7 +248,7 @@ export function useHostRoom() {
       missesRef.current = 0;
       scoresRef.current = null;
       endInfoRef.current = null;
-      roomPassRef.current = null;
+      roomPassRef.current = again ? recall(PASS) : null;
       admittedRef.current = new Set();
       rejectedRef.current = new Set();
       createdRef.current = {};
@@ -255,12 +293,7 @@ export function useHostRoom() {
             if (roomPassRef.current && str(msg.pass) !== roomPassRef.current) {
               admittedRef.current.delete(msg.deviceId);
               rejectedRef.current.add(msg.deviceId);
-              setParticipants((p) => {
-                if (!(msg.deviceId in p)) return p;
-                const n = { ...p };
-                delete n[msg.deviceId];
-                return n;
-              });
+              forget([msg.deviceId]);
               pushStateRef.current();
               return;
             }
@@ -277,7 +310,7 @@ export function useHostRoom() {
             setParticipants((p) => ({
               ...p,
               [msg.deviceId]: {
-                name: str(msg.name) || "Player",
+                name: safeName(msg.name),
                 teamId: msg.teamId ? str(msg.teamId) : null,
                 emoji: safeSprite(msg.emoji),
                 color: safeColor(msg.color),
@@ -290,17 +323,13 @@ export function useHostRoom() {
             if (leaveTimersRef.current[msg.deviceId]) clearTimeout(leaveTimersRef.current[msg.deviceId]);
             leaveTimersRef.current[msg.deviceId] = setTimeout(() => {
               delete leaveTimersRef.current[msg.deviceId];
-              setParticipants((p) => {
-                const n = { ...p };
-                delete n[msg.deviceId];
-                return n;
-              });
+              forget([msg.deviceId]);
             }, 3000);
           } else if (msg.type === "buzz") {
             // The host is the single arbiter — first message wins, no clock sync.
             if (phase === "buzz" && isCurrent && !lockedRef.current && !outRef.current.includes(msg.deviceId)) {
               lockedRef.current = msg.deviceId;
-              const name = participantsRef.current[msg.deviceId]?.name || str(msg.name) || "Player";
+              const name = participantsRef.current[msg.deviceId]?.name || safeName(msg.name);
               setBuzz({ deviceId: msg.deviceId, name });
               pushStateRef.current();
             }
@@ -340,6 +369,7 @@ export function useHostRoom() {
               id: cmdIdRef.current,
               action: msg.action,
               args: msg.args && typeof msg.args === "object" ? msg.args : {},
+              seen: str(msg.seen),
             };
             setCommands((cs) => [...cs, cmd].slice(-50)); // bounded so it can't grow unbounded
           } else if (msg.type === "createPlayer" && isSupabaseConfigured) {
@@ -365,7 +395,7 @@ export function useHostRoom() {
               // (real id, or an explicit failure) is ever broadcast.
               inFlightCreatesRef.current = { ...inFlightCreatesRef.current, [dev]: reqId };
               const fields = {
-                name: str(msg.name).trim() || "Player",
+                name: safeName(msg.name),
                 emoji: safeSprite(msg.emoji),
                 color: safeColor(msg.color),
               };
@@ -391,12 +421,21 @@ export function useHostRoom() {
       });
       pushStateRef.current(); // (goes out as soon as the connection is up)
     },
-    [openBuzzer],
+    [openBuzzer, forget],
+  );
+  /* Bring back a room that was open before: whoever was in it finds their way back by themselves. */
+  const reopen = useCallback(
+    async (lastCode) => {
+      if (lastCode && !connRef.current && !(await isRoomHeld(lastCode))) enable(lastCode);
+    },
+    [enable],
   );
 
   const disable = useCallback(() => {
     connRef.current?.close();
-    saveRoomCode(null);
+    letGoRef.current?.();
+    keepRoom(null);
+    keep(PASS, null);
     connRef.current = null;
     phaseRef.current = { phase: "idle", qKey: null };
     missesRef.current = 0;
@@ -425,6 +464,7 @@ export function useHostRoom() {
     () => () => {
       Object.values(leaveTimersRef.current).forEach(clearTimeout);
       connRef.current?.close();
+      letGoRef.current?.();
     },
     [],
   );
@@ -509,6 +549,14 @@ export function useHostRoom() {
     },
     [pushState],
   );
+  // The teams phones can pick from while a game is running (null = everybody plays alone).
+  const setTeams = useCallback(
+    (teams) => {
+      phaseRef.current = { ...phaseRef.current, teams: teams || null };
+      pushState();
+    },
+    [pushState],
+  );
   const idle = useCallback(() => {
     phaseRef.current = { phase: "idle", qKey: null, teams: phaseRef.current.teams || null };
     missesRef.current = 0;
@@ -526,6 +574,7 @@ export function useHostRoom() {
     enabled,
     code,
     link: code ? joinLink(code) : "",
+    pass: roomPassRef.current || "",
     status,
     participants,
     buzz,
@@ -534,7 +583,9 @@ export function useHostRoom() {
     answers,
     commands,
     enable,
+    reopen,
     disable,
+    forget,
     arm,
     resetBuzz,
     passBuzz,
@@ -543,6 +594,7 @@ export function useHostRoom() {
     clearPins,
     collectAnswers,
     lobby,
+    setTeams,
     idle,
     pushPresent,
     pushLive,
@@ -575,9 +627,11 @@ export function usePresenterRoom(code, opts = {}) {
   const [out, setOut] = useState([]); // the players or teams that were wrong and have to wait (ids) …
   const [misses, setMisses] = useState(0); // … and how many wrong answers there were to this question
   const connRef = useRef(null);
+  const liveRef = useRef(null);
+  liveRef.current = live;
   const id = useRef(deviceId());
 
-  const validCode = typeof code === "string" && /^[A-Za-z0-9]{3,12}$/.test(code) ? code : null;
+  const validCode = safeCode(code);
 
   useEffect(() => {
     if (!validCode) {
@@ -609,11 +663,16 @@ export function usePresenterRoom(code, opts = {}) {
     return () => conn.close();
   }, [validCode, isHost]);
 
-  // Host-remote: send a control command up to the host (ignored by the TV view).
+  // Host-remote: send a control command up to the host (ignored by the TV view), and what was to
+  // be seen here when it was tapped.
   const sendCtrl = useCallback((action, args) => {
     if (typeof action !== "string") return;
     const key = action === "volume" ? action : undefined; // a dragged slider: only the last position counts
-    connRef.current?.say({ type: "ctrl", action, args: args || {}, deviceId: id.current }, { key, life: TAP_LIFE });
+    const seen = liveRef.current ? momentOf(liveRef.current) : null;
+    connRef.current?.say(
+      { type: "ctrl", action, args: args || {}, seen, deviceId: id.current },
+      { key, life: TAP_LIFE },
+    );
   }, []);
 
   return { status, present, live, alive, hostAux, edition, lockedBy, buzzer, out, misses, sendCtrl };
@@ -627,14 +686,14 @@ export function usePlayerRoom(code) {
   stateRef.current = state;
   const [edition, setEdition] = useState(null); // the host's skin (kept while the host is briefly gone)
   const [name, setName] = useState("");
+  const [team, setTeam] = useState(null); // the id of the one we have joined
   const [created, setCreated] = useState(null); // relayed player-creation result { reqId, id } | null
   const pendingCreateRef = useRef(null); // reqId we're awaiting back from the host
   const joinRef = useRef(null); // our join message while we are in, null before and after
   const connRef = useRef(null);
   const id = useRef(deviceId());
 
-  // A room code is used as an MQTT topic segment — only allow the safe alphabet.
-  const validCode = typeof code === "string" && /^[A-Za-z0-9]{3,12}$/.test(code) ? code : null;
+  const validCode = safeCode(code);
 
   useEffect(() => {
     if (!validCode) {
@@ -651,18 +710,18 @@ export function usePlayerRoom(code) {
         setState(
           obj
             ? {
-                phase: str(obj.phase) || "idle",
+                phase: PHASES.includes(obj.phase) ? obj.phase : "idle",
                 here: Array.isArray(obj.here) ? strings(obj.here) : null,
                 round: Number.isInteger(obj.round) && obj.round >= 0 ? obj.round : 0,
-                qKey: obj.qKey ?? null,
+                qKey: str(obj.qKey) || null,
                 asked: str(obj.asked),
                 quick: !!obj.quick,
-                lockedBy: obj.lockedBy ?? null,
+                lockedBy: str(obj.lockedBy) || null,
                 out: strings(obj.out),
                 misses: num(obj.misses, 0),
                 retry: !!obj.retry,
-                teams: Array.isArray(obj.teams) ? obj.teams : null,
-                options: Array.isArray(obj.options) ? obj.options : null,
+                teams: safeTeams(obj.teams),
+                options: strings(obj.options),
                 mapTile: obj.mapTile === "satellite" ? "satellite" : "map",
                 scores: normalizePhoneScores(obj.scores),
                 ended: !!obj.ended,
@@ -705,7 +764,8 @@ export function usePlayerRoom(code) {
   // lost (the host was not listening yet, or it was reloaded since): say it again.
   useEffect(() => {
     if (!joinRef.current || !state?.here || state.here.includes(id.current)) return;
-    if (state.needsPass && !state.admitted.includes(id.current)) return; // the passphrase comes first
+    // (Without the passphrase there is no way in. A host that was loaded anew has to check ours once more.)
+    if (state.needsPass && (!joinRef.current.pass || state.rejected.includes(id.current))) return;
     const timer = setTimeout(() => joinRef.current && send(joinRef.current), 1000);
     return () => clearTimeout(timer);
   }, [state, send]);
@@ -714,6 +774,7 @@ export function usePlayerRoom(code) {
     (n, teamId, avatar, profileId = null, pass = null) => {
       const clean = str(n).trim() || "Player";
       setName(clean);
+      setTeam(teamId || null);
       joinRef.current = {
         type: "join",
         name: clean,
@@ -731,8 +792,24 @@ export function usePlayerRoom(code) {
   // a stale redelivery or a late tap that lands after the question already moved on.
   const reply = useCallback((obj, opts) => send({ ...obj, qKey: stateRef.current?.qKey ?? null }, opts), [send]);
   const buzz = useCallback(() => reply({ type: "buzz", name }, { life: TAP_LIFE }), [reply, name]);
-  const sendPin = useCallback((lat, lng) => reply({ type: "pin", lat, lng }), [reply]);
-  const sendAnswer = useCallback((value) => reply({ type: "answer", value }), [reply]);
+  // An answer or a pin is there in no time. If it isn't, the phone says so (and goes on trying).
+  const [late, setLate] = useState(false);
+  const lateTimer = useRef(0);
+  const submit = useCallback(
+    (obj) => {
+      const onArrived = () => {
+        clearTimeout(lateTimer.current);
+        setLate(false);
+      };
+      onArrived(); // (whatever was under way before doesn't matter any more)
+      lateTimer.current = setTimeout(() => setLate(true), LATE);
+      reply(obj, { life: ANSWER_LIFE, onArrived });
+    },
+    [reply],
+  );
+  useEffect(() => () => clearTimeout(lateTimer.current), []);
+  const sendPin = useCallback((lat, lng) => submit({ type: "pin", lat, lng }), [submit]);
+  const sendAnswer = useCallback((value) => submit({ type: "answer", value }), [submit]);
   // `mayReturn`: the page is only being hidden. If it comes back, it joins again by itself.
   const leave = useCallback(
     ({ mayReturn = false } = {}) => {
@@ -767,8 +844,10 @@ export function usePlayerRoom(code) {
     state,
     edition,
     name,
+    team,
     deviceId: id.current,
     created,
+    late,
     join,
     buzz,
     sendPin,

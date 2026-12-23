@@ -62,6 +62,7 @@ import { useI18n } from "../i18n/I18nProvider.jsx";
 import { ROUND_TEMPLATES, roundCreatorPrompt } from "../data/templates.js";
 import LeafletMap from "./LeafletMap.jsx";
 import LettersField from "./LettersField.jsx";
+import NumberField from "./NumberField.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
 import NflWizardModal from "./NflWizardModal.jsx";
 
@@ -99,6 +100,7 @@ const rowLabelCls = "mb-1 flex items-center justify-between text-xs text-stone-4
  * the buttons work everywhere (incl. touch, where native HTML5 drag does not).
  */
 function DragHandle({ up, down, moveTo, index, count, duplicate, ...gripProps }) {
+  const { t } = useI18n();
   const arrowCls = `rounded p-0.5 text-stone-300 transition hover:bg-stone-100 hover:text-stone-500 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-stone-300 dark:text-stone-600 dark:hover:bg-stone-800 ${FOCUS}`;
   const iconBtn = `rounded p-1 text-stone-300 transition hover:bg-stone-100 hover:text-stone-500 dark:text-stone-600 dark:hover:bg-stone-800 ${FOCUS}`;
   // "Move to position": type a 1-based target index to jump the item there.
@@ -106,10 +108,22 @@ function DragHandle({ up, down, moveTo, index, count, duplicate, ...gripProps })
   return (
     <span className="inline-flex items-center">
       <span className="flex flex-col">
-        <button type="button" onClick={up || undefined} disabled={!up} aria-label="Move up" className={arrowCls}>
+        <button
+          type="button"
+          onClick={up || undefined}
+          disabled={!up}
+          aria-label={t("builder.rowUp")}
+          className={arrowCls}
+        >
           <ChevronUp size={13} />
         </button>
-        <button type="button" onClick={down || undefined} disabled={!down} aria-label="Move down" className={arrowCls}>
+        <button
+          type="button"
+          onClick={down || undefined}
+          disabled={!down}
+          aria-label={t("builder.rowDown")}
+          className={arrowCls}
+        >
           <ChevronDown size={13} />
         </button>
       </span>
@@ -126,8 +140,8 @@ function DragHandle({ up, down, moveTo, index, count, duplicate, ...gripProps })
           min="1"
           max={count}
           value={index + 1}
-          aria-label="Move to position"
-          title="Move to position"
+          aria-label={t("builder.rowTo")}
+          title={t("builder.rowTo")}
           onChange={(e) => {
             const to = Math.max(1, Math.min(count, Math.round(+e.target.value) || 1)) - 1;
             if (to !== index) moveTo(to);
@@ -136,7 +150,13 @@ function DragHandle({ up, down, moveTo, index, count, duplicate, ...gripProps })
         />
       )}
       {duplicate && (
-        <button type="button" onClick={duplicate} aria-label="Duplicate" title="Duplicate" className={iconBtn}>
+        <button
+          type="button"
+          onClick={duplicate}
+          aria-label={t("builder.duplicate")}
+          title={t("builder.duplicate")}
+          className={iconBtn}
+        >
           <Copy size={14} />
         </button>
       )}
@@ -469,7 +489,7 @@ function ImageField({ value, onChange }) {
         <div className="relative mt-2">
           <img
             src={value}
-            alt="Preview"
+            alt={t("builder.picturePreview")}
             className="max-h-56 w-full rounded-xl border border-stone-200 bg-white object-contain dark:border-stone-700 dark:bg-stone-900"
             onError={() => setErr(t("builder.imageLoadErr"))}
           />
@@ -1995,15 +2015,11 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                             <div className="mt-2 flex flex-wrap items-end gap-2">
                               <label className="flex-1 text-xs font-medium text-stone-500 dark:text-stone-400">
                                 {t("builder.numberAnswer")}
-                                <input
-                                  type="number"
-                                  step="any"
-                                  className={`${inputCls} mt-1`}
+                                <NumberField
+                                  className="mt-1"
                                   placeholder={t("builder.numberAnswer")}
-                                  value={item.answer ?? ""}
-                                  onChange={(e) =>
-                                    qRow(r, item, { answer: e.target.value === "" ? null : +e.target.value })
-                                  }
+                                  value={item.answer}
+                                  onChange={(answer) => qRow(r, item, { answer })}
                                 />
                               </label>
                               <label className="w-28 text-xs font-medium text-stone-500 dark:text-stone-400">

@@ -5,10 +5,10 @@
    among the players (SetupView).
    ==================================================================== */
 
-import { useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
+import { useRef, useState } from "react";
 import { AlertTriangle, Loader2, Lock, Radio, Smartphone, X } from "lucide-react";
 import { cardCls, inputCls, Button, IconButton } from "./ui.jsx";
+import { useQr } from "./useQr.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 
 const STATUS_KEY = {
@@ -25,33 +25,42 @@ const isLocalhost = () => {
   return h === "" || h === "localhost" || h === "0.0.0.0" || h === "::1" || h.startsWith("127.");
 };
 
+/** The optional passphrase that players have to know (a gate without any login). */
+function PassField({ room }) {
+  const { t } = useI18n();
+  const [pass, setPass] = useState(room.pass);
+  const applyLater = useRef(0);
+  // It takes effect once the typing pauses: half a passphrase must not turn anybody away.
+  const change = (value) => {
+    setPass(value);
+    clearTimeout(applyLater.current);
+    applyLater.current = setTimeout(() => room.setRoomPass(value), 700);
+  };
+  return (
+    <div className="mt-4 border-t border-stone-200 pt-4 dark:border-stone-800">
+      <label className="flex items-center gap-2 text-sm font-medium text-stone-500 dark:text-stone-400">
+        <Lock size={13} /> {t("buzzer.passLabel")}
+      </label>
+      <input
+        type="text"
+        value={pass}
+        onChange={(e) => change(e.target.value)}
+        onBlur={() => room.setRoomPass(pass)}
+        placeholder={t("buzzer.passPlaceholder")}
+        className={`${inputCls} mt-1.5`}
+      />
+      <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">{t("buzzer.passHint")}</p>
+    </div>
+  );
+}
+
 /**
  * @param {object} props
  * @param {object} props.room The useHostRoom() handle.
  */
 export default function BuzzerPanel({ room }) {
   const { t } = useI18n();
-  const [qr, setQr] = useState("");
-  const [pass, setPass] = useState(""); // optional join passphrase
-  const applyLater = useRef(0);
-  // It takes effect once the typing pauses: half a passphrase must not turn anybody away.
-  const changePass = (value) => {
-    setPass(value);
-    clearTimeout(applyLater.current);
-    applyLater.current = setTimeout(() => room.setRoomPass(value), 700);
-  };
-
-  useEffect(() => {
-    if (!room.link) return setQr("");
-    let alive = true;
-    QRCode.toDataURL(room.link, { margin: 1, width: 480 })
-      .then((url) => alive && setQr(url))
-      .catch(() => alive && setQr(""));
-    return () => {
-      alive = false;
-    };
-  }, [room.link]);
-
+  const qr = useQr(room.link, 480);
   const live = room.status === "connected";
   const joined = Object.keys(room.participants).length;
 
@@ -103,7 +112,7 @@ export default function BuzzerPanel({ room }) {
           <div className="mt-4 text-center">
             <div className="mx-auto flex aspect-square w-full max-w-64 items-center justify-center overflow-hidden rounded-2xl bg-white text-stone-400 shadow-md ring-1 ring-stone-900/10">
               {qr ? (
-                <img src={qr} alt="Join QR code" className="qn-pop size-full" />
+                <img src={qr} alt={room.link} className="qn-pop size-full" />
               ) : (
                 <Loader2 size={24} className="animate-spin" />
               )}
@@ -122,21 +131,7 @@ export default function BuzzerPanel({ room }) {
             </p>
           </div>
 
-          {/* optional no-login join gate: players must enter this passphrase to join */}
-          <div className="mt-4 border-t border-stone-200 pt-4 dark:border-stone-800">
-            <label className="flex items-center gap-2 text-sm font-medium text-stone-500 dark:text-stone-400">
-              <Lock size={13} /> {t("buzzer.passLabel")}
-            </label>
-            <input
-              type="text"
-              value={pass}
-              onChange={(e) => changePass(e.target.value)}
-              onBlur={() => room.setRoomPass(pass)}
-              placeholder={t("buzzer.passPlaceholder")}
-              className={`${inputCls} mt-1.5`}
-            />
-            <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">{t("buzzer.passHint")}</p>
-          </div>
+          <PassField room={room} />
         </>
       )}
     </div>

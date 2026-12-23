@@ -44,6 +44,9 @@ const answerIcon = () =>
     iconAnchor: [9, 9],
   });
 
+/** What a tooltip says. (Leaflet would read a string as HTML, and the names come from the phones.) */
+const label = (text) => Object.assign(document.createElement("span"), { textContent: text });
+
 const round4 = (n) => Math.round(n * 1e4) / 1e4;
 const wrapLng = (lng) => round4(((((lng + 180) % 360) + 360) % 360) - 180);
 
@@ -80,6 +83,7 @@ export default function LeafletMap({
   const tileLayerRef = useRef(tileLayer);
   tileLayerRef.current = tileLayer;
   const didCenterRef = useRef(false); // center once on mount; don't yank the view while picking
+  const freshRef = useRef(true); // a new map is where it should be at once, only later moves are to be seen
 
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -113,6 +117,7 @@ export default function LeafletMap({
     if (elRef.current.clientWidth < 480) map.attributionControl.getContainer().style.fontSize = "9px";
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
+    freshRef.current = true;
     applyTile();
 
     map.on("click", (e) => onPickRef.current?.(round4(e.latlng.lat), wrapLng(e.latlng.lng)));
@@ -136,6 +141,7 @@ export default function LeafletMap({
       map.remove();
       mapRef.current = null;
       tileRef.current = null; // so a remount re-adds the base layer instead of skipping it
+      didCenterRef.current = false; // … and looks at the pin again (StrictMode mounts everything twice)
     };
   }, []);
 
@@ -173,7 +179,7 @@ export default function LeafletMap({
           fillOpacity: 1,
         })
           .addTo(layer)
-          .bindTooltip(g.label || "", {
+          .bindTooltip(label(g.label || ""), {
             permanent: true,
             direction: "top",
             offset: [0, -8],
@@ -190,16 +196,18 @@ export default function LeafletMap({
       pts.push(ans);
       // Non-interactive while picking, so tapping the pin itself relocates it.
       const m = L.marker(ans, { icon: answerIcon(), interactive: !onPickRef.current && !!answer.label }).addTo(layer);
-      if (answer.label) m.bindTooltip(answer.label, { permanent: true, direction: "top", offset: [0, -10] });
+      if (answer.label) m.bindTooltip(label(answer.label), { permanent: true, direction: "top", offset: [0, -10] });
     }
 
     // On reveal, frame all the points. Otherwise only center once (initial load)
     // so the view doesn't jump while the user pans or places pins.
+    const move = freshRef.current ? { animate: false } : {};
+    freshRef.current = false;
     if (showLines && pts.length) {
-      map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 6 });
+      map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 6, ...move });
       didCenterRef.current = true;
     } else if (!didCenterRef.current && pts.length) {
-      map.setView(pts[0], Math.max(map.getZoom(), 4));
+      map.setView(pts[0], Math.max(map.getZoom(), 4), move);
       didCenterRef.current = true;
     }
   }, [answer, guesses, showLines]);
@@ -244,7 +252,7 @@ export default function LeafletMap({
     <div
       className={`relative w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${className}`}
     >
-      <div ref={elRef} role="application" aria-label="Interactive map" className="h-full w-full" />
+      <div ref={elRef} role="application" aria-label={t("map.label")} className="h-full w-full" />
 
       {search && (
         <div className="absolute left-1/2 top-2 z-[1000] w-[min(20rem,calc(100%-1rem))] -translate-x-1/2">

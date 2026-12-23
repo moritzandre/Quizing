@@ -30,7 +30,8 @@ import {
   Minus,
   X,
   Check,
-  Tv,
+  MonitorSmartphone,
+  Smartphone,
   BarChart3,
 } from "lucide-react";
 import {
@@ -40,6 +41,10 @@ import {
   HOST_RUN_TYPES,
   LADDER_TYPES,
   isBuzzRace,
+  admitPhones,
+  auctionOf,
+  withoutPlayer,
+  momentOf,
   fmtClock,
   morphValue,
   morphValueAt,
@@ -86,13 +91,16 @@ import {
   SCENE_PLATE,
   Button,
   IconButton,
+  ConfirmDelete,
   Avatar,
   AnimatedNumber,
   Words,
   accentFor,
   optionsFor,
   colorAt,
+  emojiAt,
   SoundToggle,
+  prefersReducedMotion,
 } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
@@ -103,7 +111,9 @@ import Swap from "./Swap.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
 import { emitCue } from "../lib/cues.js";
 import { playSound } from "../lib/sound.js";
-import QRCode from "qrcode";
+import { everySecond, ticking } from "../lib/ticker.js";
+import { useClickGuard } from "./useClickGuard.js";
+import { useQr } from "./useQr.js";
 import ScoreBar from "./ScoreBar.jsx";
 import FinalScores from "./FinalScores.jsx";
 import PodiumClimb from "./PodiumClimb.jsx";
@@ -118,6 +128,7 @@ import FusionImage from "./FusionImage.jsx";
 import QuizPicture from "./QuizPicture.jsx";
 import HintMedia from "./HintMedia.jsx";
 import LetterTiles from "./LetterTiles.jsx";
+import NumberField from "./NumberField.jsx";
 import NumberTiles from "./NumberTiles.jsx";
 import GuessTrack from "./GuessTrack.jsx";
 import SpectrumBar from "./SpectrumBar.jsx";
@@ -140,6 +151,9 @@ const MORPH_DEMORPH_MS = 24000; // full continuous demorph runs over ~24s (slow)
 const MORPH_TICK_MS = 200;
 const MORPH_RETRY = 0.2; // so much clearer the picture has to be before a wrong guesser may try again
 const FANFARE_MS = 900; // so long the song waits before it goes on after the answer
+const SAME_TAP_MS = 700; // twice on the same answer within this time counts as once
+/** Commands of the remote that are meant for the moment in which they were tapped. */
+const GOES_ON = ["startRound", "reveal", "advance", "skipRound"];
 
 /* ---- the parts of a question screen ---- */
 
@@ -163,41 +177,67 @@ const Question = ({ big = false, children }) => (
   </h2>
 );
 
-/** A hint or clue that has just been opened. It comes into view by itself. */
-function Opened({ className = "", children }) {
+/** How far down the page something belongs, wherever it may be flying right now. */
+const depth = (el) => (el ? el.offsetTop + depth(el.offsetParent) : 0);
+
+/** What has just been opened or revealed (`now`) comes into view by itself, above the button that is always
+    there: a new hint with as little scrolling as possible, the answer (`lead`) with as much as there is room
+    for of what follows it. */
+const InSight = ({ now = true, lead = false, as: Box = "div", ...rest }) => {
   const box = useRef(null);
   useEffect(() => {
-    box.current.scrollIntoView({ block: "nearest", behavior: "smooth" }); // (returns a promise nowadays)
-  }, []);
+    if (!now) return;
+    const it = box.current;
+    const pane = it.closest(".qn-swap-in");
+    const y = depth(it) - depth(pane);
+    pane.scrollTo({
+      top: lead ? y - 24 : Math.max(pane.scrollTop, y + it.offsetHeight + 80 - pane.clientHeight),
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }, [now, lead]);
+  return <Box ref={box} {...rest} />;
+};
+
+/** A link for another device, to be scanned or typed. */
+const WayIn = ({ title, url, children }) => {
+  const qr = useQr(url, 320);
   return (
-    <div ref={box} className={`qn-arrive ${className}`}>
-      {children}
+    <div>
+      <p className="mb-2 text-center text-sm font-semibold">{title}</p>
+      <div className="mx-auto size-44 overflow-hidden rounded-xl bg-white ring-1 ring-stone-900/10">
+        {qr && <img src={qr} alt="" className="qn-pop size-full" />}
+      </div>
+      <p className="mt-2 break-all rounded-lg bg-stone-100 px-3 py-2 text-center text-xs font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+        {url}
+      </p>
+      <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">{children}</p>
     </div>
   );
-}
+};
 
-/** The parts of a game that every round starts with. */
-const FRESH_ROUND = {
-  qi: 0,
+/** The parts of a game that every question starts with … */
+const FRESH_QUESTION = {
   revealed: false,
   hintsShown: 1,
   awarded: {},
-  tile: null,
   guesses: {},
-  batch: {},
-  reviewing: false,
   anythingle: null,
   toplist: null,
+  whoknows: null,
 };
+/** … and every round. */
+const FRESH_ROUND = { ...FRESH_QUESTION, qi: 0, tile: null, batch: {}, reviewing: false };
 
 /** Host-facing game screen; drives a game object via setGame (persisted by the app shell). */
 export default function PlayView({ game: saved, setGame, onExit, room }) {
   const { t } = useI18n();
-  const { edition } = useEdition();
+  const { edition, xmas } = useEdition();
   const game = { ...saved, players: dressed(saved.players) };
   const quiz = game.quiz;
   const round = quiz.rounds[game.ri];
-  const upd = (patch) => setGame({ ...game, ...patch });
+  // (On top of whatever the game is by now: after a dropout, several taps of the remote arrive at once,
+  // and "next" must not take back the points of the tap before it.)
+  const upd = (patch) => setGame((now) => now && { ...now, ...patch });
   const buzzerOn = !!room?.enabled;
 
   // Map a phone deviceId to its scoring entity (a solo player or a team).
@@ -245,22 +285,20 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   const [transport, setTransport] = useState({ n: 0, action: "idle", at: null });
   const [soundOnTv, setSoundOnTv] = useState(false);
   const [volume, setVolume] = useState(100); // clip/audio playback volume (0-100), applied to the stage player
-  const sendTransport = (action, at = null) => setTransport((tr) => ({ n: tr.n + 1, action, at }));
+  const goOn = useRef(0); // the timer after which a song goes on
+  const sendTransport = (action, at = null) => {
+    clearTimeout(goOn.current);
+    setTransport((tr) => ({ n: tr.n + 1, action, at }));
+  };
   // Extending the clip ladder replays from the start at the new (longer) length.
   const extendClip = (steps) => {
     setMorphStep((s) => Math.min(steps, s + 1));
     sendTransport("restart");
   };
 
-  /* "Who Knows More" live play state (UI-only): auction → answering → done */
-  const WK_INIT = { phase: "auction", winnerId: null, claimed: 1, picked: [], result: "", showAll: false };
-  const [wk, setWk] = useState(WK_INIT);
-  // Synchronous mirror of `wk`: the host-remote command drain applies a coalesced
-  // burst of taps in one tick, before React re-renders, so each wk handler reads/writes
-  // wkRef (not the stale render closure) — otherwise a delivered claim could be flipped
-  // into a bust that erases the winner's points.
-  const wkRef = useRef(wk);
-  wkRef.current = wk;
+  /* "Who Knows More": auction → answering → done. It is part of the game, so that a page that has been
+     loaded again doesn't auction (and pay) the same category twice. Only the clock starts anew. */
+  const wk = auctionOf(game);
   const [wkLeft, setWkLeft] = useState(0); // per-answer countdown (seconds)
   const wkSecs = round?.timer || WHOKNOWS_SECS; // seconds per answer for this round
 
@@ -295,12 +333,10 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   const [pres, setPres] = useState(false);
   const [editScores, setEditScores] = useState(false);
   const [nav, setNav] = useState(false);
-  const [streamTv, setStreamTv] = useState(false); // "Stream to TV" modal
+  const [linking, setLinking] = useState(false); // the links for phones, TV and remote
   const [showStandings, setShowStandings] = useState(false); // live podium overlay (host + TV)
   const [recap, setRecap] = useState(false); // between-rounds points-progression overlay
   const [recapVariant, setRecapVariant] = useState(null); // which 8-bit minigame skin
-  const [tvQr, setTvQr] = useState("");
-  const [hostQr, setHostQr] = useState("");
 
   /* countdown timer (UI-only; not persisted) */
   const [timeLeft, setTimeLeft] = useState(timerSecs);
@@ -308,16 +344,18 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   const held = paused || !!room?.buzz; // nobody has to answer against the clock once they have the buzzer
 
   /* current question value (points at stake) */
-  // Reset the morph clock SYNCHRONOUSLY when the question changes (render-time
-  // pattern), so the first paint of a new morph question never briefly shows the
-  // PREVIOUS question's progress — which flashed the fully-clear image for a
-  // moment before the post-paint reset effect ran.
-  const morphQKeyRef = useRef(qKey);
-  if (morphQKeyRef.current !== qKey) {
-    morphQKeyRef.current = qKey;
+  // Reset the morph clock and the transport SYNCHRONOUSLY when the question changes
+  // (render-time pattern). An effect would be too late: the new question would be painted
+  // once with the PREVIOUS question's progress (which flashed the fully-clear image), and
+  // its clip would find the last "play" on arrival and start by itself.
+  const shown = `${qKey}-${reviewing}`;
+  const shownRef = useRef(shown);
+  if (shownRef.current !== shown) {
+    shownRef.current = shown;
     if (morphP !== 0) setMorphP(0);
     if (morphStep !== 0) setMorphStep(0);
     if (morphRunning) setMorphRunning(false);
+    if (transport.n) setTransport({ n: 0, action: "idle", at: null });
   }
 
   const value = (() => {
@@ -349,11 +387,11 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     setMorphP(0);
     setMorphRunning(false);
     setTransport({ n: 0, action: "idle", at: null });
-    setWk(WK_INIT);
-    setWkLeft(0);
+    setWkLeft(wk.phase === "answering" ? wkSecs : 0);
     setStreetOn(false);
     setRecap(false);
-    setGuessFor(game.players[0]?.id ?? null);
+    // (in the review the pins are locked, but one from an answer on paper may still be added)
+    setGuessFor((reviewing ? game.players.find((p) => !given.pins[p.id]) : game.players[0])?.id ?? null);
     // Anythingle: clear the host input + per-round cache, and seed a fresh turn
     // order (by current standings) + empty board for this question.
     setAnyInput("");
@@ -363,7 +401,6 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     // reload/remount of the SAME question keeps the persisted board (guesses,
     // turn, solve) instead of wiping it. `qKey` rides game.anythingle/game.toplist
     // (and survives normalizeGame), so the restored board matches on remount.
-    // ONE combined patch — two upd() calls in the same tick would clobber.
     const patch = {};
     if (round?.type === "anythingle" && game.stage === "question") {
       if (game.anythingle?.qKey !== qKey)
@@ -422,14 +459,14 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     if (room?.buzz) sendTransport("pause");
   }, [room?.buzz?.deviceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Once the answer is out, the song goes on to its end. (Reversed, it plays forwards by itself.)
+  // Once the answer is out, the song goes on to its end, unless somebody operates it before.
   const wasOpen = useRef(false);
   useEffect(() => {
-    const goesOn = wasOpen.current && game.revealed && round?.type === "clip" && !q?.reverse;
+    const goesOn = wasOpen.current && game.revealed && round?.type === "clip";
     wasOpen.current = open;
     if (!goesOn) return;
-    const id = setTimeout(() => sendTransport("play"), FANFARE_MS);
-    return () => clearTimeout(id);
+    goOn.current = setTimeout(() => sendTransport("play"), FANFARE_MS);
+    return () => clearTimeout(goOn.current);
   }, [open, qKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Morph round: while the demorph is running, slowly reveal the image on a timer.
@@ -437,8 +474,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   // revealed or fully clear; clearing the buzzer resumes it.
   useEffect(() => {
     if (round?.type !== "morph" || !morphRunning || game.revealed || room?.buzz || morphP >= 1) return;
-    const id = setInterval(() => setMorphP((p) => Math.min(1, p + MORPH_TICK_MS / MORPH_DEMORPH_MS)), MORPH_TICK_MS);
-    return () => clearInterval(id);
+    return ticking(MORPH_TICK_MS, (passed) => setMorphP((p) => Math.min(1, p + passed / MORPH_DEMORPH_MS)));
   }, [round?.type, morphRunning, game.revealed, room?.buzz, morphP >= 1]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Whoever was wrong may try again as soon as there is something new to go by: the next hint, a
@@ -485,12 +521,23 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     }
   }, [buzzerOn, game.stage, game.revealed, reviewing, qKey, round?.type]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Tell the room which devices belong to a scoring entity, so it ignores buzz/pin/
-  // answer from any phone that joined AFTER Start (or a member on a swapped/wiped
-  // phone with a fresh deviceId) — which would otherwise hijack the buzzer or spam
-  // answers it can never be scored for. deviceIds are frozen at Start, so this is
-  // effectively one-shot; cleared when the buzzer is off / this view unmounts.
+  // Whoever joins while the game is running plays along from then on (see admitPhones).
   const deviceSig = game.players.map((p) => (p.deviceIds || []).join(".")).join("|");
+  useEffect(() => {
+    if (!buzzerOn || game.stage === "end") return;
+    setGame((g) => admitPhones(g, room.participants, (i) => ({ color: colorAt(i), emoji: emojiAt(i, xmas) })));
+  }, [buzzerOn, room?.participants, deviceSig, qKey, game.stage === "end"]); // eslint-disable-line react-hooks/exhaustive-deps
+  // In a team game they need to know the teams. (The room has forgotten them if this page was loaded anew.)
+  useEffect(() => {
+    if (!buzzerOn) return;
+    room.setTeams(
+      game.mode === "teams" ? game.players.map(({ id, name, color }) => ({ id, name, color: color || null })) : null,
+    );
+  }, [buzzerOn, game.players.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tell the room which devices belong to a player or team, so it ignores buzz/pin/answer from
+  // any other phone (one that hasn't picked a team, say), which could never be scored for them.
+  // Cleared when the buzzer is off / this view unmounts.
   useEffect(() => {
     if (!buzzerOn) return;
     room.setKnownDevices(game.players.flatMap((p) => p.deviceIds || []));
@@ -528,6 +575,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         secsLeft: wk.phase === "answering" ? wkLeft : 0,
       }
     : null;
+  const wkSig = wkQ ? JSON.stringify(wk) : "";
 
   // Stream the light, frequently-changing presenter payload (reveal/step/scores).
   const scoreSig = game.players.map((p) => `${p.id}:${p.score}:${p.name}:${p.color}:${p.emoji}`).join(",");
@@ -598,7 +646,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wk, wkLeft, crowdSig, answeredIds.join(), reviewing, held, laps]); // prettier-ignore
+  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), reviewing, held, laps]); // prettier-ignore
 
   // Mirror the standings onto phones so each player sees their own live score +
   // rank. deviceIds let a phone find its entity; pushed whenever scores change.
@@ -615,7 +663,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       })),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buzzerOn, scoreSig]);
+  }, [buzzerOn, scoreSig, deviceSig]);
 
   // Points fly to whoever has won them.
   const scoresBefore = useRef(null);
@@ -637,27 +685,6 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     room.setEnded(game.stage === "end" ? { gameId: game.id, quizTitle: game.quiz?.title, mode: game.mode } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buzzerOn, game.stage, game.id]);
-
-  // Build the TV (present) + host-remote (host) URLs and their QRs when the modal opens.
-  const roomBase =
-    room?.code && typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : "";
-  const presentUrl = roomBase ? `${roomBase}#/present/${room.code}` : "";
-  const hostUrl = roomBase ? `${roomBase}#/host/${room.code}` : "";
-  useEffect(() => {
-    if (!streamTv) return;
-    let alive = true;
-    if (presentUrl)
-      QRCode.toDataURL(presentUrl, { margin: 1, width: 320 })
-        .then((u) => alive && setTvQr(u))
-        .catch(() => alive && setTvQr(""));
-    if (hostUrl)
-      QRCode.toDataURL(hostUrl, { margin: 1, width: 320 })
-        .then((u) => alive && setHostQr(u))
-        .catch(() => alive && setHostQr(""));
-    return () => {
-      alive = false;
-    };
-  }, [streamTv, presentUrl, hostUrl]);
 
   // Let the scenery know that the game moved on (a gust of wind at Christmas), and where in
   // the quiz we are. A round's gate takes it there itself; the phones are told in any case.
@@ -681,19 +708,15 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
 
   useEffect(() => {
     if (!open || held || timerSecs <= 0 || timeLeft <= 0) return;
-    const id = setTimeout(() => setTimeLeft((t) => Math.max(0, t - 1)), 1000);
-    return () => clearTimeout(id);
-  }, [timeLeft, held, open, timerSecs, qKey]);
+    return everySecond((secs) => setTimeLeft((left) => Math.max(0, left - secs)));
+  }, [timeLeft > 0, held, open, timerSecs, qKey, laps]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sound the alarm once per question when its timer genuinely reaches 0
-  // (a ref keyed by qKey avoids re-firing on a stale 0 carried into the next question).
-  const timeupRef = useRef(null);
+  // The alarm, when the time has just run out. (At first, a new question still finds the zero of the last one.)
+  const ticked = useRef(false);
   useEffect(() => {
-    if (timerSecs > 0 && timeLeft === 0 && game.stage === "question" && !game.revealed && timeupRef.current !== qKey) {
-      timeupRef.current = qKey;
-      playSound("timeup");
-    }
-  }, [timeLeft, timerSecs, game.stage, game.revealed, qKey]);
+    if (ticked.current && open && timerSecs > 0 && timeLeft === 0) playSound("timeup");
+    ticked.current = open && timeLeft > 0;
+  }, [open, timerSecs, timeLeft]);
 
   // Keep presentation state in sync when the user leaves fullscreen via Esc.
   useEffect(() => {
@@ -705,8 +728,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   }, []);
 
   const toggleAward = (pid) => {
-    // Whoever lost the points of a right answer by mistake gets them back as they were.
-    const own = scoreAnswers(round, q, given)[pid];
+    // Whoever lost their points by mistake gets them back as they were: for their answer, or for all they found.
+    const hits = round.type === "toplist" ? (game.toplist?.found || []).filter((f) => f.by === pid).length : 0;
+    const own = scoreAnswers(round, q, given)[pid] ?? value * Math.max(1, hits);
     // Functional update so two coalesced host-remote award taps compose instead
     // of clobbering on a stale `game` closure.
     let sound = null;
@@ -718,7 +742,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         players = prev.players.map((p) => (p.id === pid ? { ...p, score: p.score - d } : p));
         delete a[pid];
       } else {
-        const delta = sign * (own ?? value);
+        const delta = sign * own;
         a[pid] = delta;
         players = prev.players.map((p) => (p.id === pid ? { ...p, score: p.score + delta } : p));
         sound = delta < 0 ? "wrong" : "correct";
@@ -753,9 +777,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
 
   /* Whoever has the buzzer has answered. Right: the answer comes out, and the points are theirs.
      Wrong: it costs nothing, but now the others may try. */
-  const judge = (right) => {
+  const judge = (right, id = null) => {
     const p = open && room?.buzz && entityForDevice(room.buzz.deviceId);
-    if (!p) return;
+    if (!p || (id && id !== p.id)) return; // (the remote meant somebody else)
     if (right) return settle({ [p.id]: value });
     playSound("wrong");
     retryAt.current = Math.min(1, morphP + MORPH_RETRY);
@@ -772,11 +796,12 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
      giving pays what the player's own answer earns, and taking it back takes all of that. */
   const adjustScore = (pid, delta) => {
     if (!game.revealed || game.stage !== "question" || Math.abs(delta) !== value) return pay({ [pid]: delta });
-    const own = scoreAnswers(round, q, given)[pid] ?? delta;
+    const own = scoreAnswers(round, q, given)[pid] ?? value;
     playSound(delta < 0 ? "wrong" : "correct");
     setGame((prev) => {
       const had = prev.awarded?.[pid] || 0;
-      const by = delta < 0 && had > 0 ? -had : delta > 0 && !had ? own : delta;
+      // (at a top list it can be several hits, of which one is taken back)
+      const by = delta < 0 ? (had === own ? -own : delta) : had ? delta : own;
       const awarded = { ...prev.awarded, [pid]: had + by };
       if (!awarded[pid]) delete awarded[pid];
       return {
@@ -892,61 +917,95 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   };
 
   /* ---- "Who Knows More" handlers ---- */
-  const wkSet = (patch) => {
-    wkRef.current = { ...wkRef.current, ...patch };
-    setWk(wkRef.current);
+  const wkMost = Math.max(1, wkQ?.answers?.length || 1); // nobody can claim more than there is
+  /* `change` gets the auction as it is by now (several taps of the remote may arrive at once) and says
+     what is new about it, if anything, and with `pays` who gets how much for it. */
+  const wkDo = (change) => {
+    let news = null;
+    setGame((now) => {
+      const auction = now && auctionOf(now);
+      news = auction && change(auction, now.players);
+      if (!news) return now;
+      const { pays = {}, ...patch } = news;
+      return {
+        ...now,
+        whoknows: { ...auction, ...patch },
+        players: now.players.map((p) => (pays[p.id] ? { ...p, score: p.score + pays[p.id] } : p)),
+      };
+    });
+    return news;
   };
-  // The auction: who bids the most, and how much. Nobody can claim more than there is.
-  const wkBid = (patch) => {
-    if (wkRef.current.phase !== "auction") return;
-    const most = Math.max(1, wkQ?.answers?.length || 1);
-    wkSet("claimed" in patch ? { claimed: Math.max(1, Math.min(most, Math.floor(+patch.claimed || 1))) } : patch);
-  };
+  // Who bids the most, and how much (`bid` gets the claim so far).
+  const wkBidder = (winnerId) => wkDo(({ phase }) => phase === "auction" && { winnerId });
+  const wkBid = (bid) =>
+    wkDo(
+      ({ phase, claimed }) =>
+        phase === "auction" && { claimed: Math.max(1, Math.min(wkMost, Math.floor(bid(claimed)) || 1)) },
+    );
   // Award the category to the auction winner and start their per-answer clock.
   const wkAward = () => {
-    const cur = wkRef.current;
-    if (cur.winnerId == null || cur.claimed < 1 || cur.phase !== "auction") return;
-    wkSet({ phase: "answering", picked: [], result: "" });
-    setWkLeft(wkSecs);
+    const sold = wkDo(({ phase, winnerId }) => phase === "auction" && winnerId && { phase: "answering", picked: [] });
+    if (sold) setWkLeft(wkSecs);
   };
-  // Host clicks a correct answer the player gave: fill a square, reset the clock,
-  // and deliver once they've reached their claim.
-  const wkPick = (ai) => {
-    const cur = wkRef.current;
-    if (cur.phase !== "answering" || cur.picked.includes(ai)) return;
-    const picked = [...cur.picked, ai];
-    setWkLeft(wkSecs);
-    if (picked.length < cur.claimed) return wkSet({ picked });
-    playSound("correct");
-    // Auto-reveal the full list at the end (got vs missed), no extra tap needed.
-    wkSet({ picked, phase: "done", result: "deliver", showAll: true });
-    pay({ [cur.winnerId]: cur.claimed * wkPer });
+  /* An answer was right: it fills a square and gives the clock back, and the last one delivers what was
+     claimed. With `on` = false it was a mistake. No `ai` = a right one that is missing on the list. */
+  const lastPick = useRef({});
+  const wkPick = (ai = null, on = true) => {
+    const at = performance.now();
+    if (lastPick.current.ai === ai && at - lastPick.current.at < SAME_TAP_MS) return;
+    const news = wkDo(({ phase, winnerId, claimed, picked }) => {
+      const i = ai ?? Math.max(wkMost - 1, ...picked) + 1;
+      if (phase !== "answering" || picked.includes(i) === on) return null;
+      if (!on) return { picked: picked.filter((other) => other !== i) };
+      const named = [...picked, i];
+      if (named.length < claimed) return { picked: named };
+      // (the whole list comes out by itself: what they had, and what else there was)
+      return { picked: named, phase: "done", result: "deliver", showAll: true, pays: { [winnerId]: claimed * wkPer } };
+    });
+    if (!news) return;
+    lastPick.current = { ai, at };
+    if (on) setWkLeft(wkSecs);
+    if (news.phase) playSound("correct");
   };
-  // A right answer that is missing on the list.
-  const wkExtra = () => wkPick(Math.max((wkQ?.answers || []).length - 1, ...wkRef.current.picked) + 1);
   // Bust: the winner gets nothing; every other player banks the points gained so far.
   const wkBustNow = () => {
-    const cur = wkRef.current;
-    if (cur.phase !== "answering") return;
+    const bust = wkDo(({ phase, winnerId, picked }, players) => {
+      const others = players.filter((p) => p.id !== winnerId);
+      const pays = Object.fromEntries(others.map((p) => [p.id, picked.length * wkPer]));
+      return phase === "answering" && { phase: "done", result: "bust", showAll: true, pays };
+    });
+    if (!bust) return;
     playSound("wrong");
-    wkSet({ phase: "done", result: "bust", showAll: true });
     setWkLeft(0);
-    const others = game.players.filter((p) => p.id !== cur.winnerId);
-    pay(Object.fromEntries(others.map((p) => [p.id, cur.picked.length * wkPer])));
   };
+  const wkShowAll = (showAll) => wkDo(({ phase }) => phase === "done" && { showAll });
   // Per-answer countdown: tick down while answering, then HOLD at zero ("time's
   // up"). We deliberately do NOT auto-bust — the host stays in control and can
   // still award one more answer (which regrants the clock) or end the turn.
+  // (Every answer starts it anew.)
   useEffect(() => {
     if (wk.phase !== "answering" || wkLeft <= 0) return;
-    const id = setTimeout(() => setWkLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearTimeout(id);
-  }, [wk.phase, wkLeft]);
+    return everySecond((secs) => setWkLeft((left) => Math.max(0, left - secs)));
+  }, [wk.phase, wkLeft > 0, wk.picked.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Somebody has gone home, or is in the game twice (another browser on the same phone, say). */
+  const removePlayer = ({ id, deviceIds = [] }) => {
+    room?.forget(deviceIds);
+    if (guessFor === id) setGuessFor(null);
+    setGame((prev) => withoutPlayer(prev, id));
+  };
 
   const jumpToRound = (ri) => {
-    if (!Number.isInteger(ri) || ri < 0 || ri >= quiz.rounds.length) return; // guard untrusted ctrl/jump input
-    upd({ ...FRESH_ROUND, ri, stage: "intro" });
+    // (the remote may send anything, and a round without questions has nothing to show)
+    if (!Number.isInteger(ri) || ri < 0 || nextNonEmpty(quiz, ri) !== ri) return;
     setNav(false);
+    if (ri !== game.ri) upd({ ...FRESH_ROUND, ri, stage: "intro" });
+  };
+
+  // On the TV the standings take the place of the question, and with it of a clip that plays there.
+  const openStandings = (on) => {
+    if (on && soundOnTv) sendTransport("pause");
+    setShowStandings(on);
   };
 
   // Toggle projector layout + browser fullscreen (called from the click for the gesture).
@@ -972,12 +1031,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   };
 
   const beginRound = () =>
-    upd({
+    setGame((now) => ({
+      ...now,
       ...FRESH_ROUND,
       stage: isJeop ? "board" : "question",
       // snapshot totals at round start so the recap can animate the round's gains
-      roundStartScores: Object.fromEntries(game.players.map((p) => [p.id, p.score])),
-    });
+      roundStartScores: Object.fromEntries(now.players.map((p) => [p.id, p.score])),
+    }));
 
   const goNextRound = () => {
     const j = nextNonEmpty(quiz, game.ri + 1);
@@ -987,6 +1047,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   // Show the between-rounds recap (with a little flourish); host confirms to advance.
   // Pick a random arcade skin and mirror it to the TV via the live payload.
   const endRound = () => {
+    sendTransport("pause"); // (the last song may still be playing)
     playSound("fanfare");
     setRecapVariant((previous) => pickRecapVariant(edition, previous));
     setRecap(true);
@@ -997,8 +1058,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   };
 
   const nextQuestion = () => {
-    if (game.qi + 1 < round.questions.length)
-      upd({ qi: game.qi + 1, revealed: false, hintsShown: 1, awarded: {}, guesses: {} });
+    if (game.qi + 1 < round.questions.length) upd({ ...FRESH_QUESTION, qi: game.qi + 1 });
     else endRound();
   };
 
@@ -1009,29 +1069,21 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     const batch = { ...(game.batch || {}), [game.qi]: { answers: given.answers, pins: given.pins } };
     playSound("select");
     if (game.qi + 1 < round.questions.length) {
-      upd({ batch, qi: game.qi + 1, revealed: false, hintsShown: 1, awarded: {}, guesses: {} });
+      upd({ ...FRESH_QUESTION, batch, qi: game.qi + 1 });
     } else {
       // All questions collected → replay them as the review pass (reveal + score).
-      upd({ batch, reviewing: true, qi: 0, revealed: false, hintsShown: 1, awarded: {}, guesses: {} });
+      upd({ ...FRESH_QUESTION, batch, reviewing: true, qi: 0 });
     }
   };
 
-  // Pub-quiz review pass: step through the same questions revealing each; after
-  // the last one the round ends into the usual recap. `guesses` resets so a
-  // host-placed review pin can't leak into the next question's map.
-  const nextReview = () => {
-    if (game.qi + 1 < round.questions.length) {
-      upd({ qi: game.qi + 1, revealed: false, hintsShown: 1, awarded: {}, guesses: {} });
-    } else endRound();
-  };
-
-  const openTile = (ci, qi) => upd({ tile: { ci, qi }, stage: "question", revealed: false, awarded: {} });
+  const openTile = (ci, qi) => upd({ ...FRESH_QUESTION, tile: { ci, qi }, stage: "question" });
   const backToBoard = () => {
     const key = `${game.ri}-${game.tile?.ci}-${game.tile?.qi}`;
-    upd({ used: { ...game.used, [key]: true }, tile: null, stage: "board", revealed: false, awarded: {} });
+    upd({ ...FRESH_QUESTION, used: { ...game.used, [key]: true }, tile: null, stage: "board" });
   };
 
-  const advance = isJeop ? backToBoard : batched ? (reviewing ? nextReview : lockAndNext) : nextQuestion;
+  // (the review pass of a pub-quiz round goes through the same questions once more, like any other round)
+  const advance = isJeop ? backToBoard : batched && !reviewing ? lockAndNext : nextQuestion;
   const scoreActive = game.stage === "question" && game.revealed;
 
   /* The way to an easier question that is worth less: the next hint or clue, a longer clip, the
@@ -1070,12 +1122,15 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     const pending = cmds.filter((c) => c.id > lastCmdRef.current);
     if (!pending.length) return;
     lastCmdRef.current = cmds[cmds.length - 1].id;
+    const now = momentOf(buildLive(game, { recap, review: reviewing }));
     // Drain the FIFO in order, so a coalesced burst of remote taps (two ctrl
     // messages in one tick) all apply instead of only the last surviving.
     for (const cmd of pending) {
       const a = cmd.args || {};
-      // While the recap is up, "advance" continues past it; ignore other actions.
-      if (recap) {
+      // Whoever taps "next" twice before the first tap got through wants to go on once.
+      if (GOES_ON.includes(cmd.action) && cmd.seen && cmd.seen !== now) continue;
+      // While the recap is up, "advance" continues past it. Corrections of the points are welcome, nothing else.
+      if (recap && cmd.action !== "adjust") {
         if (cmd.action === "advance") continueAfterRecap();
         continue;
       }
@@ -1129,40 +1184,41 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           goNextRound(); // jump straight to the next round (or the end)
           break;
         case "standings":
-          setShowStandings(!!a.on);
+          openStandings(!!a.on);
           break;
         case "resetBuzz":
           if (buzzerOn) room.resetBuzz();
           break;
         case "judge":
-          judge(!!a.right);
+          judge(!!a.right, a.id);
           break;
         case "pauseTimer":
           setPaused(!!a.on);
           break;
         // ---- Who Knows More (host remote drives the auction + answer reveal) ----
         case "wkWinner":
-          if (wkQ && a.id && game.players.some((p) => p.id === a.id)) wkBid({ winnerId: a.id });
+          if (wkQ && a.id && game.players.some((p) => p.id === a.id)) wkBidder(a.id);
           break;
         case "wkClaim":
           // (steps, not a number: quick taps would all start from the same one)
-          if (wkQ && Math.abs(a.by) === 1) wkBid({ claimed: wkRef.current.claimed + a.by });
+          if (wkQ && Math.abs(a.by) === 1) wkBid((claimed) => claimed + a.by);
           break;
         case "wkAward":
           if (wkQ) wkAward();
           break;
         case "wkPick":
-          // Guard the index against the current question's answer list.
-          if (wkQ && Number.isInteger(a.i) && a.i >= 0 && a.i < (wkQ.answers || []).length) wkPick(a.i);
+          // Guard the index against the current question's answer list. (Only taking back goes beyond it.)
+          if (wkQ && Number.isInteger(a.i) && a.i >= 0 && (a.on === false || a.i < (wkQ.answers || []).length))
+            wkPick(a.i, a.on !== false);
           break;
         case "wkExtra":
-          if (wkQ) wkExtra();
+          if (wkQ) wkPick();
           break;
         case "wkBust":
           if (wkQ) wkBustNow();
           break;
         case "wkShowAll":
-          if (wkQ) wkSet({ showAll: !!a.on });
+          if (wkQ) wkShowAll(!!a.on);
           break;
         // ---- Anythingle (host remote can name a guess / skip the turn) ----
         case "anyGuess":
@@ -1190,20 +1246,24 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   /* host keyboard shortcuts: R reveal · H hint · N/→ next · +/- right or wrong, then the sign · 1–9 award */
   const onKey = useRef(null);
   onKey.current = (e) => {
-    const el = e.target;
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+    // Not while something is typed or picked, or a dialog is open. Ctrl+R (load again) and Ctrl++ (zoom)
+    // are meant for the browser, and a key that is held down counts once.
+    if (nav || editScores || linking || e.target.closest?.("input, textarea, select")) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const k = e.key.toLowerCase();
+    const next = k === "n" || k === "arrowright";
     // While the between-rounds recap is up, N/→/Enter continues past it.
     if (recap) {
-      if (k === "n" || k === "arrowright" || k === "enter") continueAfterRecap();
+      if (next || k === "enter") continueAfterRecap();
       return;
     }
+    if (next && game.stage === "board" && boardDone(jeopardyBoard(game))) endRound();
     if (game.stage !== "question" || !q) return;
     const plus = e.key === "+" || e.key === "=";
     const minus = e.key === "-" || e.key === "_";
     if (k === "r")
       revealCurrent(); // no-op during a pub-quiz collect pass (nothing to reveal yet)
-    else if ((k === "n" || k === "arrowright") && over) advance();
+    else if (next && over) advance();
     else if (k === "h") nextStep();
     else if (open && (plus || minus)) judge(plus);
     else if (allowNegative && game.revealed && (plus || minus)) setSign(plus ? 1 : -1);
@@ -1217,6 +1277,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     window.addEventListener("keydown", listen);
     return () => window.removeEventListener("keydown", listen);
   }, []);
+
+  /* What the buttons on the screen are about. Whenever that changes, others take their place. */
+  const guard = useClickGuard(
+    [shown, game.stage, game.revealed, recap, wk.phase, game.hintsShown, morphStep, room?.buzz?.deviceId]
+      .concat(game.toplist?.turn, game.anythingle?.turn)
+      .join(),
+  );
 
   const stepperCls = `rounded-lg border border-stone-200 px-2 py-1 text-xs font-bold text-stone-600 transition hover:bg-stone-100 active:scale-95 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800 ${FOCUS}`;
   const Header = (
@@ -1242,13 +1309,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         </IconButton>
         <IconButton
           label={t("play.standings")}
-          onClick={() => setShowStandings((s) => !s)}
+          onClick={() => openStandings(!showStandings)}
           className={showStandings ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300" : ""}
         >
           <BarChart3 size={18} />
         </IconButton>
-        <IconButton label={t("play.streamToTv")} onClick={() => setStreamTv(true)}>
-          <Tv size={18} />
+        <IconButton label={t("play.devices")} onClick={() => setLinking(true)}>
+          <MonitorSmartphone size={18} />
         </IconButton>
         <IconButton label={pres ? t("play.exitPresentation") : t("play.presentation")} onClick={togglePres}>
           {pres ? <Minimize size={18} /> : <Maximize size={18} />}
@@ -1258,16 +1325,6 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     </div>
   );
 
-  const linkCard = (qr, url) => (
-    <>
-      {qr && (
-        <img src={qr} alt="" className="mx-auto h-40 w-40 rounded-xl border border-stone-200 dark:border-stone-700" />
-      )}
-      <p className="mt-2 break-all rounded-lg bg-stone-100 px-3 py-2 text-xs font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-        {url}
-      </p>
-    </>
-  );
   const Dialogs = (
     <>
       {editScores && (
@@ -1295,6 +1352,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                 <button onClick={() => adjustScore(p.id, 5)} className={stepperCls}>
                   +5
                 </button>
+                {game.mode !== "teams" && game.players.length > 1 && (
+                  <ConfirmDelete label={t("play.removePlayer", { name: p.name })} onConfirm={() => removePlayer(p)} />
+                )}
               </div>
             ))}
           </div>
@@ -1318,11 +1378,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             {quiz.rounds.map((r, ri) => (
               <button
                 key={r.id}
+                disabled={!roundCount(r)}
+                aria-current={ri === game.ri ? "step" : undefined}
                 onClick={() => jumpToRound(ri)}
-                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm transition ${FOCUS} ${
+                className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm transition disabled:opacity-40 ${FOCUS} ${
                   ri === game.ri
                     ? "border-indigo-400 bg-indigo-50 dark:border-indigo-500/50 dark:bg-indigo-500/10"
-                    : "border-stone-200 hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
+                    : "border-stone-200 enabled:hover:bg-stone-100 dark:border-stone-700 dark:enabled:hover:bg-stone-800"
                 }`}
               >
                 <span className="w-5 text-xs font-bold text-stone-400">{ri + 1}</span>
@@ -1335,39 +1397,49 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         </Modal>
       )}
 
-      {streamTv && (
-        <Modal title={t("play.streamToTv")} icon={Tv} className="max-w-md" onClose={() => setStreamTv(false)}>
-          {buzzerOn && presentUrl ? (
-            <div className="space-y-5">
-              <div className="text-center">
-                <p className="mb-1 text-sm font-semibold">{t("play.tvScreen")}</p>
-                {linkCard(tvQr, presentUrl)}
-                <p className="mt-2 text-left text-xs text-stone-500 dark:text-stone-400">{t("play.castTip")}</p>
+      {linking && (
+        <Modal
+          title={t("play.devices")}
+          icon={MonitorSmartphone}
+          className={buzzerOn ? "max-w-4xl" : "max-w-md"}
+          onClose={() => setLinking(false)}
+        >
+          {buzzerOn ? (
+            <>
+              <div className="qn-stagger grid gap-x-6 gap-y-8 md:grid-cols-3">
+                <WayIn title={t("play.joinScreen")} url={room.link}>
+                  {t("play.joinHint")}
+                  {room.pass && <b className="mt-1 block">{t("play.joinPass", { pass: room.pass })}</b>}
+                </WayIn>
+                <WayIn title={t("play.tvScreen")} url={room.link.replace("#/join/", "#/present/")}>
+                  {t("play.castTip")}
+                </WayIn>
+                <WayIn title={t("play.hostRemote")} url={room.link.replace("#/join/", "#/host/")}>
+                  <span className="text-amber-700 dark:text-amber-400">{t("play.hostRemoteHint")}</span>
+                </WayIn>
               </div>
-              <div className="border-t border-stone-200 pt-4 text-center dark:border-stone-800">
-                <p className="mb-1 text-sm font-semibold">{t("play.hostRemote")}</p>
-                {linkCard(hostQr, hostUrl)}
-                <p className="mt-2 text-left text-xs text-amber-600 dark:text-amber-400">{t("play.hostRemoteHint")}</p>
-              </div>
-              <div className="border-t border-stone-200 pt-4 dark:border-stone-800">
-                <label className="flex cursor-pointer items-center justify-between gap-3">
-                  <span className="text-sm">
-                    <span className="font-semibold">{t("play.soundOnTv")}</span>
-                    <span className="mt-0.5 block text-xs text-stone-500 dark:text-stone-400">
-                      {t("play.soundOnTvHint")}
-                    </span>
+              <label className="mt-5 flex cursor-pointer items-center justify-between gap-3 border-t border-stone-200 pt-4 dark:border-stone-800">
+                <span className="text-sm">
+                  <span className="font-semibold">{t("play.soundOnTv")}</span>
+                  <span className="mt-0.5 block text-xs text-stone-500 dark:text-stone-400">
+                    {t("play.soundOnTvHint")}
                   </span>
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5 shrink-0 rounded accent-indigo-600"
-                    checked={soundOnTv}
-                    onChange={(e) => setSoundOnTv(e.target.checked)}
-                  />
-                </label>
-              </div>
-            </div>
+                </span>
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 shrink-0 rounded accent-indigo-600"
+                  checked={soundOnTv}
+                  onChange={(e) => setSoundOnTv(e.target.checked)}
+                />
+              </label>
+            </>
           ) : (
-            <p className="py-4 text-center text-sm text-stone-500 dark:text-stone-400">{t("play.streamEnableFirst")}</p>
+            <div className="py-3 text-center">
+              <p className="text-sm text-stone-500 dark:text-stone-400">{t("play.devicesOff")}</p>
+              <Button variant="accent" className="mt-4" onClick={room.enable}>
+                <Smartphone size={18} /> {t("buzzer.enable")}
+              </Button>
+            </div>
           )}
         </Modal>
       )}
@@ -1429,7 +1501,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
      parts really stay. */
   const stageW = pres ? "max-w-7xl" : "max-w-6xl";
   const frame = (id, content, { width = stageW, hud = null, foot = null, scoring = {} } = {}) => (
-    <div className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""}`}>
+    <div onClickCapture={guard} className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""}`}>
       <Glide className={`z-10 mx-auto w-full shrink-0 px-4 pt-9 ${stageW}`}>
         {Header}
         {hud}
@@ -1465,7 +1537,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         roundStartScores: {},
       });
     return (
-      <div className="flex min-h-[100dvh] flex-col justify-center px-3 py-10 sm:px-8">
+      <div onClickCapture={guard} className="flex min-h-[100dvh] flex-col justify-center px-3 py-10 sm:px-8">
         <FinalScores standings={game.players} subtitle={quiz.title}>
           <div className="flex justify-center gap-3">
             <Button onClick={playAgain}>
@@ -1748,7 +1820,6 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       {t("play.worth", { value })}
     </span>
   );
-  const answerText = "qn-pop qn-answer font-bold text-indigo-600 dark:text-indigo-400";
   /* what the next step takes away */
   const Cost = ladder?.cost > 0 && <span className="text-sm text-stone-400">(−{ladder.cost})</span>;
   /* where the way on is: below everything else, but never out of sight */
@@ -1758,12 +1829,18 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       {NextBtn}
     </div>
   );
+  const Reveal = <div className={`mt-7 ${WAY_ON}`}>{RevealBtn}</div>;
+  const answerText = "qn-pop qn-answer font-bold text-indigo-600 dark:text-indigo-400";
   /* First the button that reveals the answer (and others next to it). Then the answer pops up,
      followed by what there is to say about it, and the way on. */
   const resolution = (text, { size = "text-2xl md:text-4xl", more = null, buttons = null } = {}) =>
     game.revealed ? (
       <>
-        {text != null && <p className={`${answerText} mt-8 ${size}`}>{text}</p>}
+        {text != null && (
+          <InSight as="p" lead className={`${answerText} mt-8 ${size}`}>
+            {text}
+          </InSight>
+        )}
         {more}
         {Onwards}
       </>
@@ -1778,7 +1855,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     <div className={FOOT}>
       {game.revealed ? (
         <>
-          <p className={`${answerText} text-2xl md:text-3xl`}>{text}</p>
+          <InSight as="p" className={`${answerText} text-2xl md:text-3xl`}>
+            {text}
+          </InSight>
           <div className="qn-pop" style={{ animationDelay: "0.4s" }}>
             {NextBtn}
           </div>
@@ -1813,7 +1892,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         {(!isJeop || q.clue) && <Question big>{isJeop ? q.clue : q.q}</Question>}
         {cards.map((media, i) => (
           <div key={i} className={`mt-6 w-full ${pres ? "max-w-4xl" : "max-w-2xl"}`}>
-            <HintMedia hint={media} size="solo" {...sound} />
+            <HintMedia hint={media} size="solo" place={game.revealed ? media.name : ""} {...sound} />
           </div>
         ))}
         {resolution(isJeop ? q.answer : q.a)}
@@ -1830,15 +1909,15 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         </div>
         <div className={`flex w-full flex-col gap-2 text-left ${pres ? "max-w-4xl" : "max-w-xl"}`}>
           {cards.map((h, i) => (
-            <Opened
+            <InSight
               key={i}
-              className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900"
+              className="qn-arrive flex items-start gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900"
             >
               <span className="mt-0.5 text-xs font-bold text-stone-400">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <HintMedia hint={h} n={i} {...sound} />
+                <HintMedia hint={h} n={i} place={game.revealed ? h.name : ""} {...sound} />
               </div>
-            </Opened>
+            </InSight>
           ))}
         </div>
         {resolution(q.answer, {
@@ -1862,17 +1941,17 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         {/* clues as a revealed grid (a SET to link), distinct from the hint ladder */}
         <div className={`grid w-full grid-cols-1 gap-3 sm:grid-cols-2 ${pres ? "max-w-4xl" : "max-w-2xl"}`}>
           {cards.map((c, i) => (
-            <Opened
+            <InSight
               key={i}
-              className="relative flex items-center rounded-xl border-2 border-blue-200 bg-white p-3 dark:border-blue-500/30 dark:bg-stone-900"
+              className="qn-arrive relative flex items-center rounded-xl border-2 border-blue-200 bg-white p-3 dark:border-blue-500/30 dark:bg-stone-900"
             >
               <span className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 font-pixel text-[10px] text-white shadow">
                 {i + 1}
               </span>
               <div className="w-full">
-                <HintMedia hint={c} n={i} {...sound} />
+                <HintMedia hint={c} n={i} place={game.revealed ? c.name : ""} {...sound} />
               </div>
-            </Opened>
+            </InSight>
           ))}
         </div>
         {game.revealed && (
@@ -1913,6 +1992,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             slices={parts ? { step: morphStep, parts, values: batched ? null : clipValues(q), end: q.end } : null}
             note={soundOnTv ? t("play.playingOnTv") : null}
             transport={transport}
+            onTransport={sendTransport}
             controls={false}
             volume={volume}
           />
@@ -2068,8 +2148,10 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             const won = winners.includes(oi);
             const pct = total ? Math.round((counts[oi] / total) * 100) : 0;
             return (
-              <div
+              <InSight
                 key={oi}
+                now={winners[0] === oi}
+                lead
                 className={`relative overflow-hidden rounded-2xl border bg-white px-4 py-3 text-left transition duration-500 dark:bg-stone-900 ${
                   won
                     ? "qn-win border-rose-400 dark:border-rose-500/50"
@@ -2091,7 +2173,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                     <AnimatedNumber value={counts[oi]} pop className="text-sm font-bold tabular-nums text-stone-400" />
                   )}
                 </div>
-              </div>
+              </InSight>
             );
           })}
         </div>
@@ -2103,7 +2185,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             {Onwards}
           </>
         ) : (
-          <div className="mt-7">{RevealBtn}</div>
+          Reveal
         )}
       </Glide>
     );
@@ -2124,8 +2206,10 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           {options.map((opt, oi) => {
             const isCorrect = game.revealed && oi === q.correct;
             return (
-              <div
+              <InSight
                 key={oi}
+                now={isCorrect}
+                lead
                 className={`flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition duration-500 ${
                   isCorrect
                     ? "qn-win border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
@@ -2149,7 +2233,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                   <AnimatedNumber value={votesFor(oi)} pop className="text-sm font-bold tabular-nums text-stone-400" />
                 )}
                 {isCorrect && <Check size={18} className="qn-pop text-emerald-600 dark:text-emerald-400" />}
-              </div>
+              </InSight>
             );
           })}
         </div>
@@ -2160,7 +2244,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             {Onwards}
           </>
         ) : (
-          <div className="mt-7">{RevealBtn}</div>
+          Reveal
         )}
       </Glide>
     );
@@ -2170,7 +2254,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     body = (
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
-        <NumberTiles key={qKey} value={game.revealed ? q.answer : null} unit={q.unit} className="mt-7 short:mt-4" />
+        <InSight now={game.revealed} lead className="mt-7 w-full short:mt-4">
+          <NumberTiles key={qKey} value={game.revealed ? q.answer : null} unit={q.unit} />
+        </InSight>
         {AnswersIn}
         {resolution(q.answer == null ? "—" : null, {
           more: (
@@ -2189,7 +2275,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
         {q.letters && (
-          <LetterTiles key={qKey} letters={q.letters} answer={game.revealed ? q.answer : null} className="mt-7" />
+          <InSight now={game.revealed} lead className="mt-7 w-full">
+            <LetterTiles key={qKey} letters={q.letters} answer={game.revealed ? q.answer : null} />
+          </InSight>
         )}
         {AnswersIn}
         {/* (tiles that spell the answer are enough) */}
@@ -2215,7 +2303,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
         {AnswersIn}
-        <div className="qn-arrive mt-8 w-full" style={{ "--after": "0.25s" }}>
+        <InSight now={game.revealed} lead className="qn-arrive mt-8 w-full" style={{ "--after": "0.25s" }}>
           <SpectrumBar
             left={q.left}
             right={q.right}
@@ -2224,7 +2312,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             marks={spectrumGuesses || []}
             revealed={game.revealed}
           />
-        </div>
+        </InSight>
         {game.revealed ? (
           <>
             <p className="qn-pop qn-answer mx-auto mt-6 text-xl font-semibold text-violet-600 dark:text-violet-400 md:text-2xl">
@@ -2234,7 +2322,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             {Onwards}
           </>
         ) : (
-          <div className="mt-7">{RevealBtn}</div>
+          Reveal
         )}
       </Glide>
     );
@@ -2243,6 +2331,17 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   if (round.type === "whoknows") {
     const answers = q.answers || [];
     const winner = wk.winnerId ? game.players.find((p) => p.id === wk.winnerId) : null;
+    const entry = (ai) => (ai < answers.length ? `${q.ordered ? `${ai + 1}. ` : ""}${answers[ai]}` : t("play.wkExtra"));
+    const claimStep = (by, Icon) => (
+      <button
+        aria-label={by < 0 ? "-1" : "+1"}
+        disabled={by < 0 ? wk.claimed <= 1 : wk.claimed >= wkMost}
+        onClick={() => wkBid((claimed) => claimed + by)}
+        className={`rounded-xl border border-stone-300 bg-white p-2.5 text-stone-600 transition active:scale-90 disabled:opacity-40 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 ${FOCUS}`}
+      >
+        <Icon size={16} />
+      </button>
+    );
     body = (
       <Glide className={FILLING}>
         <div className="shrink-0">
@@ -2252,12 +2351,12 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
 
         {wk.phase === "auction" && (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4">
-            <p className="text-lg font-semibold">{t("play.wkPickWinner")}</p>
+            <p className={`text-lg font-semibold ${ON_SCENE}`}>{t("play.wkPickWinner")}</p>
             <div className="qn-stagger flex max-w-2xl flex-wrap justify-center gap-2" style={{ "--after": "0.2s" }}>
               {game.players.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => wkBid({ winnerId: p.id })}
+                  onClick={() => wkBidder(p.id)}
                   className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition duration-300 ease-spring active:scale-90 ${FOCUS} ${
                     wk.winnerId === p.id
                       ? "scale-115 border-violet-400 bg-violet-50 text-violet-700 dark:border-violet-500/50 dark:bg-violet-500/10 dark:text-violet-300"
@@ -2270,14 +2369,15 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             </div>
             <div className="flex items-center gap-2">
               <span className={`text-sm font-medium ${PLATE}`}>{t("play.wkClaim")}</span>
-              <input
-                type="number"
-                min="1"
-                max={Math.max(1, answers.length)}
+              {claimStep(-1, Minus)}
+              <NumberField
+                aria-label={t("play.wkClaim")}
                 value={wk.claimed}
-                onChange={(e) => wkBid({ claimed: e.target.value })}
-                className="w-20 rounded-xl border border-stone-300 bg-white px-3 py-2 text-center text-lg font-bold dark:border-stone-700 dark:bg-stone-900"
+                onFocus={(e) => e.target.select()}
+                onChange={(n) => n != null && wkBid(() => n)}
+                className="w-20 px-3 py-2 text-center text-lg font-bold"
               />
+              {claimStep(1, Plus)}
             </div>
             <Button className="px-6 py-3.5 text-base" disabled={wk.winnerId == null} onClick={wkAward}>
               <Gavel size={18} /> {t("play.wkAward")}
@@ -2353,23 +2453,21 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                       : "max-w-2xl sm:grid-cols-2"
                   }`}
                 >
-                  {answers.map((ans, ai) => {
+                  {/* (while they are named, a second tap takes one back, also one that isn't on the list) */}
+                  {[...answers.keys(), ...(over ? [] : wk.picked.filter((ai) => ai >= answers.length))].map((ai) => {
                     const got = wk.picked.includes(ai);
                     return wk.phase === "answering" ? (
                       <button
                         key={ai}
-                        disabled={got}
-                        onClick={() => wkPick(ai)}
+                        aria-pressed={got}
+                        onClick={() => wkPick(ai, !got)}
                         className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition active:scale-[.99] ${FOCUS} ${
                           got
                             ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
                             : "border-stone-200 bg-white hover:border-violet-300 dark:border-stone-700 dark:bg-stone-800"
                         }`}
                       >
-                        <span>
-                          {q.ordered ? `${ai + 1}. ` : ""}
-                          {ans}
-                        </span>
+                        <span>{entry(ai)}</span>
                         {got && <Check size={15} className="shrink-0" />}
                       </button>
                     ) : (
@@ -2381,10 +2479,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                             : "border-red-200 bg-red-50 text-red-600 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300"
                         }`}
                       >
-                        <span>
-                          {q.ordered ? `${ai + 1}. ` : ""}
-                          {ans}
-                        </span>
+                        <span>{entry(ai)}</span>
                         {got ? (
                           <Check size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
                         ) : (
@@ -2400,7 +2495,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             <div className="mt-3 flex shrink-0 flex-wrap justify-center gap-2">
               {wk.phase === "answering" && (
                 <>
-                  <Button variant="outline" className="px-4 py-2.5" onClick={wkExtra}>
+                  <Button variant="outline" className="px-4 py-2.5" onClick={() => wkPick()}>
                     <Plus size={16} /> {t("play.wkExtra")}
                   </Button>
                   <Button variant="outline" className="px-4 py-2.5" onClick={wkBustNow}>
@@ -2409,7 +2504,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                 </>
               )}
               {wk.phase === "done" && (
-                <Button variant="outline" className="px-4 py-2.5" onClick={() => wkSet({ showAll: !wk.showAll })}>
+                <Button variant="outline" className="px-4 py-2.5" onClick={() => wkShowAll(!wk.showAll)}>
                   {wk.showAll ? t("play.wkHideAll") : t("play.wkShowAll")}
                 </Button>
               )}

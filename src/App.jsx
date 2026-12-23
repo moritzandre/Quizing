@@ -23,8 +23,9 @@ import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import HomeView from "./components/HomeView.jsx";
 import LockedLanding from "./components/LockedLanding.jsx";
 import Swap from "./components/Swap.jsx";
-import { useHostRoom, loadSavedRoomCode } from "./components/useRoom.js";
+import { useHostRoom, lastRoom } from "./components/useRoom.js";
 import { useAdmin } from "./components/useAdmin.js";
+import { useAwake } from "./components/useAwake.js";
 import { useI18n } from "./i18n/I18nProvider.jsx";
 
 // Lazy-loaded so the heavy libraries they pull in (Leaflet, the YouTube/canvas
@@ -41,6 +42,8 @@ const AdminView = lazy(() => import("./components/AdminView.jsx"));
 
 /** The pages of the host's screen between games. */
 const AT_HOME = ["home", "setup", "builder", "leaderboard", "admin"];
+/** Pages that are looked at for a long time without anybody touching them. (The phones see to it themselves.) */
+const WATCHED = ["setup", "play", "present", "host"];
 
 const hashFor = (v) => {
   if (v.name === "play") return "#/play";
@@ -112,16 +115,18 @@ function App() {
   quizzesRef.current = quizzes;
   viewRef.current = view;
 
-  // After a host reload mid-game, re-open the SAME room code so phones that cached it
-  // reconnect (their scoring is re-linked by the persisted deviceId) instead of being
-  // stranded on a dead room. Only when a game is still in progress and a room was open.
+  // The page was loaded again: the room comes back under the same code, and with it everybody's phone (their
+  // scores are bound to the deviceId). If this very tab had it open, it does so in any case; otherwise only
+  // along with its game. Every other tab of this browser knows both as well, the one with the TV page above
+  // all: none of them must become a second host.
+  const { reopen: reopenRoom } = room;
   useEffect(() => {
-    if (!loaded || room.enabled) return;
-    const g = gameRef.current;
-    const saved = loadSavedRoomCode();
-    if (g && g.stage !== "end" && saved) room.enable(saved);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+    if (!loaded) return;
+    const goesOn = parseHash().seg === "play" && gameRef.current && gameRef.current.stage !== "end";
+    reopenRoom(lastRoom({ here: true }) || (goesOn && lastRoom()));
+  }, [loaded, reopenRoom]);
+
+  useAwake(WATCHED.includes(view.name));
 
   // The rounds are stops of a journey; between games the scenery is where it starts.
   useEffect(() => {
@@ -219,6 +224,7 @@ function App() {
    */
   const startGame = (quiz, players, mode = "solo") => {
     const teams = mode === "teams";
+    if (!room.enabled) room.disable(); // (so that no room of another evening comes back with this game)
     // Only remember manually-typed solo names — phone players rejoin via the
     // room and teams are session-specific, so persisting them seeds dupes.
     const manualNames = teams ? [] : players.filter((p) => !p.deviceId).map((p) => p.name);
@@ -395,7 +401,10 @@ function App() {
               onEdit={editQuiz}
               onDuplicate={duplicateQuiz}
               onDelete={(quiz) => persistQuizzes(quizzes.filter((x) => x.id !== quiz.id))}
-              onResume={() => go({ name: "play" })}
+              onResume={() => {
+                reopenRoom(lastRoom());
+                go({ name: "play" });
+              }}
               onDiscard={() => persistGame(null)}
               onLeaderboard={() => go({ name: "leaderboard" })}
               onAdmin={() => go({ name: "admin" })}

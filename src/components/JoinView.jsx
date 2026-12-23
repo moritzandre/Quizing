@@ -49,7 +49,7 @@ import {
   PLAYER_COLORS,
   spritesFor,
 } from "./ui.jsx";
-import { buildResultRow, leadersOf, rankStandings } from "../lib/model.js";
+import { buildResultRow, leadersOf, normText, rankStandings } from "../lib/model.js";
 import { loadJSON, saveJSON, removeKey } from "../lib/storage.js";
 import { playSound } from "../lib/sound.js";
 import { emitCue } from "../lib/cues.js";
@@ -58,7 +58,9 @@ import Swap from "./Swap.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition, useFollowEdition } from "./EditionProvider.jsx";
+import { useAwake } from "./useAwake.js";
 import { AvatarGlobe, Backdrop, BigBuzzer, Confetti, FirstBadge } from "./kit.jsx";
+import NumberField from "./NumberField.jsx";
 
 /** Stable small hash → spread default avatars so unconfigured phones still differ. */
 const hashIdx = (s, n) => {
@@ -109,8 +111,13 @@ export default function JoinView({ code }) {
   const asked = room.state?.asked; // a new one whenever a question is put, even the same one again
   const mapTile = room.state?.mapTile === "satellite" ? "satellite" : "map";
   const lockedBy = room.state?.lockedBy || null;
-  const teams = room.state?.teams || null;
+  const teams = room.state?.teams || null; // (a list of them = this is a team game)
+  const team = teams?.find((tm) => tm.id === teamId)?.id || null; // the one we have picked, if it still is there
   const options = room.state?.options || [];
+  // Optional no-login join gate: the host set a passphrase; we must enter it.
+  const needsPass = !!room.state?.needsPass;
+  const admitted = (room.state?.admitted || []).includes(room.deviceId);
+  const rejected = (room.state?.rejected || []).includes(room.deviceId);
 
   // Live standings mirrored from the host: find our own entity (by deviceId) to
   // show score + rank, and the sorted list for the between-questions leaderboard.
@@ -120,13 +127,23 @@ export default function JoinView({ code }) {
   const myScore = myEntity ? myEntity.score : null;
   const myRank = myEntity ? myEntity.place + 1 : null;
 
-  // New question/round → clear our previous pin and answer.
+  // A new question: our last pin and answer are history. When it is the same one again, the host's
+  // page has been loaded anew and doesn't know them any more, so we tell it once more.
+  const askedOf = useRef(null);
   useEffect(() => {
+    if (!room.state || (needsPass && !admitted)) return; // the host is away for a moment, or has to let us in first
+    const again = qKey != null && askedOf.current === qKey;
+    askedOf.current = qKey;
+    if (again) {
+      if (pinSent) room.sendPin(myPin.lat, myPin.lng);
+      if (answerSent) room.sendAnswer(answer);
+      return;
+    }
     setMyPin(null);
     setPinSent(false);
     setAnswer(null);
     setAnswerSent(false);
-  }, [qKey, asked]);
+  }, [qKey, asked, needsPass, admitted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Celebrate a points gain: stars fly up to our score, and when they land it counts up
   // to a coin's sound (or a climb, if our rank improved). Tracks the previous score/rank
@@ -159,6 +176,9 @@ export default function JoinView({ code }) {
   useEffect(() => {
     if (won) playSound("win");
   }, [won]);
+
+  // Nobody wants to unlock their phone first when it's about being the fastest.
+  useAwake(joined && !ended);
 
   // Tell the host we're gone when the tab/app closes, so the roster shrinks.
   const leaveRef = useRef(room.leave);
@@ -231,14 +251,19 @@ export default function JoinView({ code }) {
   }, [iLocked]); // eslint-disable-line react-hooks/exhaustive-deps
   const online = room.status === "connected";
   const needsTeam = !!teams;
+  // In a team game without one of its teams: we were here before it became one, or ours is gone.
+  const stray = joined && needsTeam && !teams.some((tm) => tm.id === room.team || tm.id === myId);
   // Our avatar: the team's in team mode, else the one we picked.
   const look = { color: myEntity?.color || pickedColor, emoji: needsTeam ? myEntity?.emoji : pickedEmoji };
-  // Optional no-login join gate: the host set a passphrase; we must enter it.
-  const needsPass = !!room.state?.needsPass;
-  const admitted = (room.state?.admitted || []).includes(room.deviceId);
-  const rejected = (room.state?.rejected || []).includes(room.deviceId);
-  const canJoin = draftName.trim() && (!needsTeam || teamId) && (!needsPass || passInput.trim());
+  const pass = passInput.trim() || null;
+  const ready = (!needsTeam || !!team) && (!needsPass || !!pass); // we have what it takes to get in
+  const canJoin = !!draftName.trim() && ready;
 
+  /** Another answer, which hasn't been sent yet. */
+  const edit = (value) => {
+    setAnswer(value);
+    setAnswerSent(false);
+  };
   const placePin = (lat, lng) => {
     setMyPin({ lat, lng });
     setPinSent(true);
@@ -380,56 +405,31 @@ export default function JoinView({ code }) {
     setGuestNote(false);
     setCreating(false);
   };
-  const pass = passInput.trim() || null;
+  /** Join as somebody, and remember it for the next time. */
+  const enter = ({ name, emoji, color, id = null }) => {
+    saveJSON("lastJoin", { code, name, teamId: team, emoji, color, playerId: id || undefined, pass });
+    room.join(name, team, needsTeam ? null : { emoji, color }, id, pass);
+    setJoined(true);
+  };
   // Join as the chosen playerbase player.
   const joinAsCurrent = () => {
     const c = pb.current;
-    if (!c || (needsTeam && !teamId) || (needsPass && !pass)) return;
+    if (!c || !ready) return;
     setDraftName(c.name);
     setPickedEmoji(c.emoji);
     setPickedColor(c.color);
-    saveJSON("lastJoin", {
-      code,
-      name: c.name,
-      teamId: needsTeam ? teamId : null,
-      emoji: c.emoji,
-      color: c.color,
-      playerId: c.id,
-      pass,
-    });
-    room.join(c.name, teamId, needsTeam ? null : { emoji: c.emoji, color: c.color }, c.id, pass);
-    setJoined(true);
+    enter(c);
   };
   // Classic (unconfigured) join.
-  const joinClassic = (e) => {
-    e.preventDefault();
-    if (!canJoin) return;
-    saveJSON("lastJoin", {
-      code,
-      name: draftName.trim(),
-      teamId: needsTeam ? teamId : null,
-      emoji: pickedEmoji,
-      color: pickedColor,
-      pass,
-    });
-    room.join(draftName, teamId, needsTeam ? null : { emoji: pickedEmoji, color: pickedColor }, null, pass);
-    setJoined(true);
-  };
-  // Re-send the join with the current passphrase (after a "wrong passphrase" reject).
-  const retryPass = () => {
-    if (!pass) return;
-    const avatar = needsTeam ? null : { emoji: pickedEmoji, color: pickedColor };
-    saveJSON("lastJoin", {
-      code,
+  const joinClassic = () => canJoin && enter({ name: draftName.trim(), emoji: pickedEmoji, color: pickedColor });
+  // Something was missing: the right passphrase, or a team.
+  const joinAgain = () =>
+    enter({
       name: room.name || draftName.trim(),
-      teamId: needsTeam ? teamId : null,
       emoji: pickedEmoji,
       color: pickedColor,
-      playerId: pb.configured ? pb.currentId : undefined,
-      pass,
+      id: pb.configured ? pb.currentId : null,
     });
-    room.join(room.name || draftName.trim(), teamId, avatar, pb.configured ? pb.currentId : null, pass);
-  };
 
   const letters = ["A", "B", "C", "D", "E", "F"];
   /** A form that does this when it is sent, be it with the button or the keyboard. */
@@ -457,13 +457,24 @@ export default function JoinView({ code }) {
       )}
     </div>
   );
-  /** Whether our answer is on its way. */
+  /** Our answer hasn't got through to the host yet. */
+  const underWay = (
+    <>
+      <Loader2 size={15} className="mr-1.5 inline animate-spin" />
+      {t("join.underWay")}
+    </>
+  );
+  /** Whether our answer has been sent. */
   const sentNote = (sent, yes, no) => (
     <p
-      key={sent}
-      className={`mt-3 shrink-0 text-center text-sm ${sent ? "qn-pop font-semibold text-emerald-700 dark:text-emerald-300" : "text-stone-600 dark:text-stone-200"} ${SCENE_PLATE}`}
+      key={`${sent}-${room.late}`}
+      className={`mt-3 shrink-0 text-center text-sm ${
+        !sent
+          ? "text-stone-600 dark:text-stone-200"
+          : `qn-pop font-semibold ${room.late ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`
+      } ${SCENE_PLATE}`}
     >
-      {sent ? yes : no}
+      {!sent ? no : room.late ? underWay : yes}
     </p>
   );
   const roomLine = (
@@ -536,9 +547,21 @@ export default function JoinView({ code }) {
     </div>
   );
 
+  /** In a running game, a name that is in it already is the same player (somebody has another phone now). */
+  const nameNote = (name) => {
+    const taken = !needsTeam && ranked.find((e) => e !== myEntity && normText(e.name) === normText(name));
+    return (
+      taken && (
+        <p className="qn-pop mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+          {t("join.nameTaken", { name: taken.name })}
+        </p>
+      )
+    );
+  };
+
   const teamPicker = (
     <div className="mt-4">
-      <p className={field}>{t("join.pickTeam")}</p>
+      <p className={field}>{t(teams?.length ? "join.pickTeam" : "join.teamsSoon")}</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         {(teams || []).map((tm) => (
           <button
@@ -546,14 +569,14 @@ export default function JoinView({ code }) {
             key={tm.id}
             onClick={() => setTeamId(tm.id)}
             className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition duration-300 ease-spring active:scale-95 ${FOCUS} ${
-              teamId === tm.id
+              team === tm.id
                 ? "scale-[1.03] border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-300"
                 : "border-stone-200 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
             }`}
           >
             <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: tm.color || "#6366f1" }} />
             <span className="min-w-0 truncate">{tm.name}</span>
-            {teamId === tm.id && <Check size={15} className="ml-auto shrink-0" />}
+            {team === tm.id && <Check size={15} className="ml-auto shrink-0" />}
           </button>
         ))}
       </div>
@@ -578,14 +601,15 @@ export default function JoinView({ code }) {
 
   // ---- joining ----
   // Which step we are at. With a playerbase: enter a PIN, join as who we are, create
-  // somebody new, or say who we are; without one, just type a name.
+  // somebody new, or say who we are (which starts with places for those who are still
+  // being loaded); without one, just type a name.
   const step = !pb.configured
     ? "name"
     : pinFor
       ? "pin"
       : pb.current && !reselect
         ? "me"
-        : creating || pb.players.length === 0
+        : creating || (pb.ready && !pb.players.length)
           ? "new"
           : "who";
   const joinSteps = {
@@ -594,7 +618,7 @@ export default function JoinView({ code }) {
         <>
           {roomLine}
           <h2 className="mb-3 text-3xl font-bold tracking-tight">{t("join.whatsYourName")}</h2>
-          <form onSubmit={joinClassic}>
+          <form onSubmit={submit(joinClassic)}>
             <input
               className={`${inputCls} text-lg`}
               placeholder={t("join.namePlaceholder")}
@@ -603,6 +627,7 @@ export default function JoinView({ code }) {
               maxLength={24}
               onChange={(e) => setDraftName(e.target.value)}
             />
+            {nameNote(draftName)}
             {!needsTeam && avatarPicker}
             {needsTeam && teamPicker}
             {passField}
@@ -670,12 +695,13 @@ export default function JoinView({ code }) {
               {t("playerbase.guestFallback")}
             </p>
           )}
+          {nameNote(pb.current.name)}
           {needsTeam && teamPicker}
           {passField}
           <Button
             variant="accent"
             className="mt-4 w-full px-6 py-3.5 text-base"
-            disabled={(needsTeam && !teamId) || (needsPass && !passInput.trim())}
+            disabled={!ready}
             onClick={joinAsCurrent}
           >
             {t("join.joinGame")}
@@ -695,6 +721,7 @@ export default function JoinView({ code }) {
             maxLength={24}
             onChange={(e) => setDraftName(e.target.value)}
           />
+          {nameNote(draftName)}
           {avatarPicker}
           <div className="mt-4">
             <p className={field}>{t("playerbase.pinOptional")}</p>
@@ -726,7 +753,16 @@ export default function JoinView({ code }) {
         <>
           {roomLine}
           <h2 className="mb-3 shrink-0 text-2xl font-bold tracking-tight">{t("playerbase.whoPlaying")}</h2>
-          <div className="qn-stagger grid min-h-0 grid-cols-2 content-start gap-2 overflow-y-auto">
+          <div
+            aria-busy={!pb.ready}
+            className="qn-stagger grid min-h-0 grid-cols-2 content-start gap-2 overflow-y-auto"
+          >
+            {!pb.ready &&
+              Array.from({ length: 6 }, (_, i) => (
+                <div key={i}>
+                  <div className="h-14 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none dark:bg-stone-800" />
+                </div>
+              ))}
             {pb.players.map((p) => (
               <button
                 key={p.id}
@@ -767,7 +803,7 @@ export default function JoinView({ code }) {
           <Lock size={34} className={rejected ? "text-red-500" : "text-stone-400"} />
         </div>
         <p className="text-lg font-semibold">{rejected ? t("join.passWrong") : t("join.passChecking")}</p>
-        <form onSubmit={submit(retryPass)}>
+        <form onSubmit={submit(() => pass && joinAgain())}>
           <input
             type="text"
             value={passInput}
@@ -775,24 +811,39 @@ export default function JoinView({ code }) {
             placeholder={t("join.passPlaceholder")}
             className={`${inputCls} mt-4 text-center text-lg`}
           />
-          <Button
-            type="submit"
-            variant="accent"
-            className="mt-3 w-full px-6 py-3.5 text-base"
-            disabled={!passInput.trim()}
-          >
+          <Button type="submit" variant="accent" className="mt-3 w-full px-6 py-3.5 text-base" disabled={!pass}>
             {t("playerbase.unlock")}
           </Button>
         </form>
       </>,
       "text-center",
     );
+  // We are in already, but don't play for anybody (see `stray`).
+  const teamGate = () =>
+    card(
+      <>
+        <h2 className="text-2xl font-bold tracking-tight">{t("join.nowTeams")}</h2>
+        <form onSubmit={submit(() => team && joinAgain())}>
+          {teamPicker}
+          <Button type="submit" variant="accent" className="mt-5 w-full px-6 py-3.5 text-base" disabled={!team}>
+            {t("join.joinGame")}
+          </Button>
+        </form>
+      </>,
+    );
 
   // ---- playing: what the host's question asks of us ----
   const submitButton = (disabled, onClick) =>
     answerSent ? (
-      <p className="qn-pop mt-4 rounded-lg bg-emerald-100 px-4 py-3.5 text-center text-base font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-        {t("join.submitted")}
+      <p
+        key={room.late}
+        className={`qn-pop mt-4 rounded-lg px-4 py-3.5 text-center text-base font-semibold ${
+          room.late
+            ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+        }`}
+      >
+        {room.late ? underWay : t("join.submitted")}
       </p>
     ) : (
       <Button
@@ -805,27 +856,13 @@ export default function JoinView({ code }) {
         {t("join.submit")}
       </Button>
     );
-  const typed = (Icon, text, props, valid) => (
+  /** Something to type; `value` is what would be sent (null = nothing to send yet). */
+  const typed = (Icon, text, value, input) => (
     <div className="my-auto py-2">
       {task(Icon, text)}
-      <form
-        className={`${cardCls} p-4`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const v = valid(answer);
-          if (v != null) pick(v);
-        }}
-      >
-        <input
-          className={`${inputCls} text-center text-2xl font-bold`}
-          value={answer ?? ""}
-          onChange={(e) => {
-            setAnswer(e.target.value);
-            setAnswerSent(false);
-          }}
-          {...props}
-        />
-        {submitButton(valid(answer) == null)}
+      <form className={`${cardCls} p-4`} onSubmit={submit(() => value != null && pick(value))}>
+        {input}
+        {submitButton(value == null)}
       </form>
     </div>
   );
@@ -933,15 +970,24 @@ export default function JoinView({ code }) {
       typed(
         Hash,
         t("join.enterNumber"),
-        { type: "number", step: "any", inputMode: "decimal", placeholder: "0" },
-        (v) => (v === null || v === "" || !Number.isFinite(+v) ? null : +v),
+        answer,
+        <NumberField phone value={answer} onChange={edit} placeholder="0" aria-label={t("join.enterNumber")} />,
       ),
     text: () =>
       typed(
         Keyboard,
         t("join.typeAnswer"),
-        { type: "text", autoComplete: "off", autoCapitalize: "none", placeholder: "…" },
-        (v) => String(v ?? "").trim() || null,
+        String(answer ?? "").trim() || null,
+        <input
+          type="text"
+          autoComplete="off"
+          autoCapitalize="none"
+          placeholder="…"
+          aria-label={t("join.typeAnswer")}
+          className={`${inputCls} text-center text-2xl font-bold`}
+          value={answer ?? ""}
+          onChange={(e) => edit(e.target.value)}
+        />,
       ),
     slider: () => (
       <div className="my-auto py-2">
@@ -958,10 +1004,7 @@ export default function JoinView({ code }) {
             step="1"
             className="w-full accent-violet-500"
             value={answer ?? 50}
-            onChange={(e) => {
-              setAnswer(+e.target.value);
-              setAnswerSent(false);
-            }}
+            onChange={(e) => edit(+e.target.value)}
           />
           <p className="mt-2 text-center text-3xl font-bold tabular-nums text-violet-600 dark:text-violet-400">
             {answer ?? 50}
@@ -1046,11 +1089,14 @@ export default function JoinView({ code }) {
   );
 
   // What is on the screen, and its name for Swap: a new name flies in.
-  const playing = joined && (!needsPass || admitted);
+  const locked = needsPass && !admitted;
+  const playing = joined && !locked && !stray;
   const [id, content] = !joined
     ? [step, joinSteps[step]]
     : !playing
-      ? ["pass", passGate]
+      ? locked
+        ? ["pass", passGate]
+        : ["team", teamGate]
       : asks[phase]
         ? [`${phase}-${qKey}-${asked}-${iLocked ? "first" : lockedBy ? "late" : sitOut ? "out" : ""}`, asks[phase]]
         : ranked.length

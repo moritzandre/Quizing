@@ -313,7 +313,8 @@ function missedBy(type, q, said, pin) {
   }
   const truth = numOrNull(type === "number" ? q.answer : type === "spectrum" ? q.target : null);
   const guess = numOrNull(said);
-  return truth == null || guess == null ? null : Math.abs(guess - truth);
+  // (3.4 and 3.6 are equally far from 3.5, though a computer sees it differently some 16 digits down)
+  return truth == null || guess == null ? null : Math.round(Math.abs(guess - truth) * 1e6) / 1e6;
 }
 
 /**
@@ -1386,6 +1387,8 @@ export function normalizeGame(raw) {
   g.anythingle = normalizeAnyState(raw.anythingle, g.players);
   // Top-List round state (turn order + which slots are found, by whom). Additive.
   g.toplist = normalizeTopState(raw.toplist, g.players);
+  // Who Knows More: how far the auction is. Additive.
+  g.whoknows = normalizeAuction(raw.whoknows, g.players);
   // Pub-quiz round state (additive; {} / false on old saves): `batch` holds the
   // locked-in answers of the current batched round, keyed by question index —
   // { qi: { answers: {entityId: value}, pins: {entityId: {lat,lng}} } } — and
@@ -1399,6 +1402,122 @@ export function normalizeGame(raw) {
   // fall back to the board.
   if (g.quiz.rounds[g.ri]?.type === "jeopardy" && g.stage === "question" && !g.tile) g.stage = "board";
   return g;
+}
+
+/**
+ * Brings the players of a running game in line with the phones in the room. One that comes late
+ * plays along from then on: with the team it picked, as the player who goes by the same name
+ * (somebody has another phone now), or else as a new player without points. One that has joined
+ * again under another name takes its player along, or leaves the one it shared with another phone.
+ * @param {object} game A valid game.
+ * @param {Record<string, {name: string, teamId?: ?string, color?: ?string, emoji?: ?string, profileId?: ?string}>} phones
+ *   Who is in the room, by device.
+ * @param {(i: number) => {color?: string, emoji?: string}} [face] What the i-th player looks like
+ *   who hasn't picked anything.
+ * @returns {object} The same object if nothing changes.
+ */
+export function admitPhones(game, phones, face = () => ({})) {
+  const teams = game.mode === "teams";
+  const players = [...game.players];
+  const roundStartScores = { ...game.roundStartScores };
+  let changed = false;
+  for (const [deviceId, phone] of Object.entries(phones || {})) {
+    const { name, color, emoji, profileId } = phone;
+    const is = players.findIndex((p) => p.deviceIds?.includes(deviceId));
+    // (Two people may go by the same name. Whoever has a player keeps it, and a phone that is new here
+    // belongs to the one whose own is gone, if there is any.)
+    const fits = (p) => (teams ? p.id === phone.teamId : normText(p.name) === normText(name));
+    const lost = (p) => fits(p) && !p.deviceIds?.some((d) => phones[d]);
+    const goes = is >= 0 && fits(players[is]) ? is : players.indexOf(players.find(lost) || players.find(fits));
+    if (goes < 0 ? teams : goes === is) continue; // no such team, or already where it belongs
+    changed = true;
+    const who = { name, ...(color && { color }), ...(emoji && { emoji }), ...(profileId && { profileId }) };
+    if (is >= 0) {
+      const others = players[is].deviceIds.filter((d) => d !== deviceId);
+      if (goes < 0 && !others.length) {
+        players[is] = { ...players[is], ...who };
+        continue;
+      }
+      players[is] = { ...players[is], deviceIds: others };
+      if (teams) players[is].members = players[is].members?.filter((m) => m.name !== name);
+    }
+    if (goes >= 0) {
+      const { deviceIds = [], members = [], ...player } = players[goes];
+      players[goes] = {
+        ...player,
+        ...(!teams && !deviceIds.length && { ...who, name: player.name }),
+        deviceIds: [...deviceIds, deviceId],
+        ...(teams && { members: [...members, { name }] }),
+      };
+    } else {
+      const id = players.some((p) => p.id === deviceId) ? uid() : deviceId;
+      players.push({ id, score: 0, ...face(players.length), ...who, deviceIds: [deviceId] });
+      roundStartScores[id] = 0;
+    }
+  }
+  return changed ? { ...game, players, roundStartScores } : game;
+}
+
+/**
+ * A running game without one of its players (somebody has gone home, or was in it twice). Where they
+ * take turns, it stays the turn of whoever is on, or it is the next one's. What they have won at an
+ * auction is up for sale again, unless they were done.
+ * @param {object} game A valid game.
+ * @param {string} id
+ * @returns {object}
+ */
+export function withoutPlayer(game, id) {
+  const turns = (state) => {
+    if (!state?.order.includes(id)) return state;
+    const { order, turn } = state;
+    const at = turn % order.length;
+    const on = order[at] === id ? order[(at + 1) % order.length] : order[at];
+    const left = order.filter((other) => other !== id);
+    return { ...state, order: left, turn: Math.max(0, left.indexOf(on)) };
+  };
+  const auction = game.whoknows;
+  const theirs = auction?.winnerId === id;
+  return {
+    ...game,
+    players: game.players.filter((p) => p.id !== id),
+    anythingle: turns(game.anythingle),
+    toplist: turns(game.toplist),
+    whoknows: !theirs ? auction : auction.phase === "done" ? { ...auction, winnerId: null } : null,
+  };
+}
+
+/** The auction of a Who Knows More question that has just been put. */
+const NEW_AUCTION = { phase: "auction", winnerId: null, claimed: 1, picked: [], result: "", showAll: false };
+
+/**
+ * How far the auction of the current question is: who has won it with which claim, what they have named
+ * (`picked`, by its place on the list; places behind its end are right answers that are missing there),
+ * and how it ended.
+ * @param {object} game A valid game.
+ * @returns {{qKey: string, phase: "auction"|"answering"|"done", winnerId: string|null, claimed: number,
+ *   picked: number[], result: ""|"deliver"|"bust", showAll: boolean}}
+ */
+export function auctionOf(game) {
+  const qKey = questionKey(game);
+  return game.whoknows?.qKey === qKey ? game.whoknows : { ...NEW_AUCTION, qKey };
+}
+
+/** Validate a persisted auction. Null when there is none, or nobody left who could name the answers. */
+function normalizeAuction(raw, players) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const phase = ["auction", "answering", "done"].includes(raw.phase) ? raw.phase : "auction";
+  const winnerId = players.find((p) => p.id === raw.winnerId)?.id ?? null;
+  if (phase === "answering" && !winnerId) return null;
+  const picked = (Array.isArray(raw.picked) ? raw.picked : []).filter((i) => Number.isInteger(i) && i >= 0);
+  return {
+    qKey: str(raw.qKey), // which question it belongs to
+    phase,
+    winnerId,
+    claimed: Math.max(1, Math.round(num(raw.claimed, 1))),
+    picked: [...new Set(picked)].slice(0, 200),
+    result: ["deliver", "bust"].includes(raw.result) ? raw.result : "",
+    showAll: !!raw.showAll,
+  };
 }
 
 /** Validate the persisted pub-quiz batch (locked answers/pins per question index). */
@@ -1888,7 +2007,7 @@ export function summarizeForProfile(game, deviceId) {
 
 /* ---- presenter (TV) payloads ----
    The host streams a clean, read-only mirror of the game to a TV opened at
-   #/present/<code> over two retained MQTT topics:
+   #/present/<code> over two channels of the room:
      present  heavy + static-per-question (media, question text, options)
      live     light + frequently-changing (reveal, step, timer, standings)
    Answers and map coordinates live in `live` and are only sent once revealed,
@@ -1898,8 +2017,25 @@ export function summarizeForProfile(game, deviceId) {
 const questionKey = (game) =>
   [num(game.ri, 0), num(game.qi, 0), game.tile?.ci, game.tile?.qi].filter((n) => n != null).join("-");
 
+/**
+ * Which moment of a game a `live` payload shows. The host's remote stamps its taps with it: a
+ * second tap on "next", made before the first one got through, would skip a question.
+ * @param {{qKey: string, stage: string, revealed: boolean, review?: boolean, showRecap?: boolean}} live
+ */
+export const momentOf = ({ qKey, stage, revealed, review, showRecap }) =>
+  [qKey, stage, !!revealed, !!review, !!showRecap].join("|");
+
 /** A list of player ids (untrusted). */
 const idList = (raw) => strings(raw).filter(Boolean).slice(0, 50);
+
+/** A hint, clue or medium as it is shown first: which place a map is about is what they have to find out. */
+const unnamed = (card) => (card?.type === "map" ? { ...card, name: "" } : card);
+
+/** The names of the places on the maps among a question's cards, in their order (see openCards). */
+const placeNames = (type, q) => {
+  const names = openCards(type, q, Infinity).map((card) => (card.type === "map" ? str(card.name) : ""));
+  return names.some(Boolean) ? { places: names } : {};
+};
 
 /** Static, per-question display fields for the TV (never includes the answer). */
 function presentQ({ type, reveal }, q) {
@@ -1908,11 +2044,11 @@ function presentQ({ type, reveal }, q) {
       return { q: str(q.q), points: num(q.points, 10) };
     case "jeopardy":
       // media is part of the CLUE (shown pre-reveal by design); the answer stays in revealData.
-      return { clue: str(q.clue), points: num(q.points, 100), media: normalizeClueMedia(q.media) };
+      return { clue: str(q.clue), points: num(q.points, 100), media: unnamed(normalizeClueMedia(q.media)) };
     case "hints":
-      return { hints: (Array.isArray(q.hints) ? q.hints : []).map(normalizeHint) };
+      return { hints: (Array.isArray(q.hints) ? q.hints : []).map(normalizeHint).map(unnamed) };
     case "connect":
-      return { clues: (Array.isArray(q.clues) ? q.clues : []).map(normalizeHint) };
+      return { clues: (Array.isArray(q.clues) ? q.clues : []).map(normalizeHint).map(unnamed) };
     case "video":
       return {
         q: str(q.q),
@@ -2096,7 +2232,7 @@ function revealData(type, q) {
     case "hints":
     case "jeopardy":
     case "connect":
-      return { answer: str(q.answer) };
+      return { answer: str(q.answer), ...placeNames(type, q) };
     case "classic":
     case "image":
     case "video":
@@ -2370,9 +2506,8 @@ export function buildLive(game, opts = {}) {
   }));
   const live = {
     v: 1,
-    // The TV ignores a stale `reveal` (from the retained `live` topic) once this no
-    // longer matches the `present` question, so e.g. a map never re-frames the
-    // previous answer.
+    // The TV ignores a stale `reveal` once this no longer matches the `present` question
+    // (the two channels arrive in any order), so e.g. a map never re-frames the previous answer.
     qKey: questionKey(game),
     stage: ["intro", "question", "board", "end"].includes(game.stage) ? game.stage : "intro",
     revealed: !!game.revealed,
@@ -2494,6 +2629,7 @@ export function normalizeLive(raw) {
     if (Array.isArray(r.options)) reveal.options = strings(r.options).slice(0, 8);
     if (typeof r.unit === "string") reveal.unit = r.unit;
     if (typeof r.note === "string") reveal.note = r.note; // true/false + higher/lower reveal fact
+    if (Array.isArray(r.places)) reveal.places = strings(r.places).slice(0, 50); // what the maps have shown
     if (r.target != null) reveal.target = Math.max(0, Math.min(100, num(r.target, 50))); // spectrum hidden position
     if (r.band != null) reveal.band = Math.max(1, num(r.band, 15)); // spectrum bullseye half-width
     if (Array.isArray(r.guesses))

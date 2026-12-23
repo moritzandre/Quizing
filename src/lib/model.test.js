@@ -24,6 +24,10 @@ import {
   answerRows,
   roundRules,
   isBuzzRace,
+  admitPhones,
+  withoutPlayer,
+  auctionOf,
+  momentOf,
   fmtClock,
   batchAnswerText,
   BATCHABLE_TYPES,
@@ -867,6 +871,174 @@ describe("normalizeGame", () => {
     const g = normalizeGame({ quiz: baseQuiz, players: [{ id: "p1", name: "A", score: 0 }] });
     expect(g.mode).toBe("solo");
   });
+
+  describe("the auction of a Who Knows More question", () => {
+    const question = (id) => ({ id, q: "?", answers: ["x", "y", "z"], points: 1 });
+    const quiz = { rounds: [{ type: "whoknows", questions: [question("w1"), question("w2")] }] };
+    const players = ["a", "b"].map((id) => ({ id, name: id, score: 0 }));
+    const load = (whoknows) => normalizeGame({ quiz, players, stage: "question", whoknows });
+    const sold = {
+      qKey: "0-0",
+      phase: "answering",
+      winnerId: "b",
+      claimed: 3,
+      picked: [2, 0],
+      result: "",
+      showAll: false,
+    };
+    const fresh = { phase: "auction", winnerId: null, claimed: 1, picked: [], result: "", showAll: false };
+
+    it("survives a reload, so that nobody is paid twice", () => {
+      expect(load(sold).whoknows).toEqual(sold);
+      const done = { ...sold, phase: "done", picked: [2, 0, 5], result: "deliver", showAll: true };
+      expect(load(done).whoknows).toEqual(done);
+      expect(auctionOf(load(done))).toEqual(done);
+    });
+
+    it("is another one with the next question, and a new one in an old save", () => {
+      expect(auctionOf({ ...load(sold), qi: 1 })).toEqual({ ...fresh, qKey: "0-1" });
+      expect(load(undefined).whoknows).toBe(null);
+      expect(auctionOf(load(undefined))).toEqual({ ...fresh, qKey: "0-0" });
+    });
+
+    it("copes with junk", () => {
+      const junk = { ...sold, phase: "?", claimed: "many", picked: [1, 1, -1, "2", 0.5], result: 7, showAll: 1 };
+      expect(load(junk).whoknows).toEqual({ ...sold, phase: "auction", claimed: 1, picked: [1], showAll: true });
+      expect(load({ ...sold, winnerId: "x" }).whoknows).toBe(null); // nobody is left who could name anything
+      for (const bad of [null, "junk", 5, []]) expect(load(bad).whoknows).toBe(null);
+    });
+  });
+});
+
+describe("admitPhones (whoever comes late plays along)", () => {
+  const solo = {
+    mode: "solo",
+    players: [
+      { id: "d1", name: "Mia", score: 40, color: "#f00", deviceIds: ["d1"] },
+      { id: "p2", name: "Lea", score: 20, color: "#0f0" },
+    ],
+    roundStartScores: { d1: 30, p2: 20 },
+  };
+  const mia = { d1: { name: "Mia" } };
+
+  it("changes nothing as long as everybody is where they belong", () => {
+    expect(admitPhones(solo, mia)).toBe(solo);
+    expect(admitPhones(solo, {})).toBe(solo);
+    expect(admitPhones(solo, null)).toBe(solo);
+  });
+
+  it("a new name is a new player who starts at zero, in this round's recap as well", () => {
+    const ben = { name: "Ben", color: "#00f", emoji: "ghost", profileId: "u7", teamId: null };
+    const game = admitPhones(solo, { ...mia, d3: ben }, () => ({ color: "#123", emoji: "cat" }));
+    expect(game.players[2]).toEqual({
+      id: "d3",
+      name: "Ben",
+      score: 0,
+      color: "#00f",
+      emoji: "ghost",
+      profileId: "u7",
+      deviceIds: ["d3"],
+    });
+    expect(game.roundStartScores).toEqual({ d1: 30, p2: 20, d3: 0 });
+    expect(solo.players).toHaveLength(2);
+    expect(admitPhones(solo, { d3: { name: "Ben" } }, (i) => ({ color: `c${i}` })).players[2].color).toBe("c2");
+  });
+
+  it("a known name is the same person: with another phone, or with one at last", () => {
+    const game = admitPhones(solo, { ...mia, d8: { name: "mia ", color: "#fff" }, d9: { name: "LEA", color: "#00f" } });
+    expect(game.players).toEqual([
+      { id: "d1", name: "Mia", score: 40, color: "#f00", deviceIds: ["d1", "d8"] },
+      { id: "p2", name: "Lea", score: 20, color: "#00f", deviceIds: ["d9"] },
+    ]);
+  });
+
+  it("two people of the same name are two players, each with their own phone", () => {
+    const bens = [1, 2].map((n) => ({ id: `d${n}`, name: "Ben", score: n, deviceIds: [`d${n}`] }));
+    const game = { ...solo, players: bens };
+    const ben = { name: "Ben" };
+    expect(admitPhones(game, { d1: ben, d2: ben })).toBe(game);
+    expect(admitPhones(game, { d2: ben })).toBe(game);
+    // Another phone belongs to the one who has lost theirs …
+    expect(admitPhones(game, { d1: ben, d3: ben }).players.map((p) => p.deviceIds)).toEqual([["d1"], ["d2", "d3"]]);
+    // … or else it is a second one.
+    const both = { d1: ben, d2: ben, d3: ben };
+    expect(admitPhones(game, both).players.map((p) => p.deviceIds)).toEqual([["d1", "d3"], ["d2"]]);
+  });
+
+  it("joining again under another name: the player goes along, a shared one stays", () => {
+    expect(admitPhones(solo, { d1: { name: "Maja" } }).players[0]).toMatchObject({ id: "d1", name: "Maja", score: 40 });
+    const shared = { ...solo, players: [{ ...solo.players[0], deviceIds: ["d1", "d8"] }] };
+    const game = admitPhones(shared, { ...mia, d8: { name: "Mia 2" } });
+    expect(game.players.map((p) => [p.name, p.score, p.deviceIds])).toEqual([
+      ["Mia", 40, ["d1"]],
+      ["Mia 2", 0, ["d8"]],
+    ]);
+  });
+
+  it("in team mode it is the team that counts, and without one nobody gets in", () => {
+    const teams = {
+      mode: "teams",
+      players: [
+        { id: "t1", name: "Elche", score: 10, deviceIds: ["d1"], members: [{ name: "Mia" }] },
+        { id: "t2", name: "Wichtel", score: 5 },
+      ],
+      roundStartScores: {},
+    };
+    const phones = { d1: { name: "Mia", teamId: "t1" } };
+    expect(
+      admitPhones(teams, { ...phones, d2: { name: "Ben", teamId: null }, d3: { name: "Tom", teamId: "t9" } }),
+    ).toBe(teams);
+    const game = admitPhones(teams, { ...phones, d2: { name: "Ben", teamId: "t2" } });
+    expect(game.players[1]).toMatchObject({ score: 5, deviceIds: ["d2"], members: [{ name: "Ben" }] });
+    const moved = admitPhones(teams, { d1: { name: "Mia", teamId: "t2" } });
+    expect(moved.players.map((p) => [p.deviceIds, p.members])).toEqual([
+      [[], []],
+      [["d1"], [{ name: "Mia" }]],
+    ]);
+  });
+});
+
+describe("withoutPlayer (somebody has gone home)", () => {
+  const game = {
+    players: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), score: 10 })),
+    awarded: { a: 10 },
+    anythingle: null,
+    toplist: { order: ["b", "c", "a"], turn: 1, found: [] },
+  };
+
+  it("takes the player out and leaves everything else as it is", () => {
+    const left = withoutPlayer(game, "a");
+    expect(left.players.map((p) => p.id)).toEqual(["b", "c"]);
+    expect(left.players[0]).toBe(game.players[1]);
+    expect(left).toMatchObject({ awarded: { a: 10 }, anythingle: null });
+    expect(game.players).toHaveLength(3);
+  });
+
+  it("whoever is on stays on, wherever in the row somebody leaves", () => {
+    expect(withoutPlayer(game, "b").toplist).toEqual({ order: ["c", "a"], turn: 0, found: [] });
+    expect(withoutPlayer(game, "a").toplist).toEqual({ order: ["b", "c"], turn: 1, found: [] });
+    // the turn counts on and on, so it may be past the end of the row
+    expect(withoutPlayer({ ...game, toplist: { order: ["b", "c", "a"], turn: 7 } }, "b").toplist.turn).toBe(0);
+  });
+
+  it("if it is their turn, it is the next one's", () => {
+    expect(withoutPlayer(game, "c").toplist).toEqual({ order: ["b", "a"], turn: 1, found: [] });
+    const last = { ...game, toplist: null, anythingle: { order: ["b", "c", "a"], turn: 2, guesses: [] } };
+    expect(withoutPlayer(last, "a").anythingle).toEqual({ order: ["b", "c"], turn: 0, guesses: [] });
+  });
+
+  it("copes with somebody who isn't in the row, and with the last one", () => {
+    expect(withoutPlayer(game, "x").toplist).toBe(game.toplist);
+    expect(withoutPlayer({ ...game, toplist: { order: ["a"], turn: 3 } }, "a").toplist).toEqual({ order: [], turn: 0 });
+  });
+
+  it("what they have won at an auction is up for sale again, unless it is over", () => {
+    const whoknows = { phase: "answering", winnerId: "b", picked: [1] };
+    expect(withoutPlayer({ ...game, whoknows }, "a").whoknows).toBe(whoknows);
+    expect(withoutPlayer({ ...game, whoknows }, "b").whoknows).toBe(null);
+    const over = { ...whoknows, phase: "done" };
+    expect(withoutPlayer({ ...game, whoknows: over }, "b").whoknows).toEqual({ ...over, winnerId: null });
+  });
 });
 
 describe("nextNonEmpty", () => {
@@ -1327,6 +1499,13 @@ describe("scoreAnswers (what everybody's answer is worth)", () => {
     const pins = { a: { lat: 40, lng: 9 }, b: { lat: 48, lng: 11 }, c: { lat: 49, lng: 11 } };
     expect(score("map", { q: "?", lat: 48, lng: 11, points: 20 }, { pins })).toEqual({ b: 20, c: 10 });
     expect(score("map", { q: "?", lat: null, lng: null, points: 20 }, { pins })).toEqual({});
+  });
+  it("equally far away is the same place, with decimals, too", () => {
+    const close = (answer, a, b) => score("number", { q: "?", answer, points: 20 }, { answers: { a, b } });
+    expect(close(3.5, 3.4, 3.6)).toEqual({ a: 20, b: 20 });
+    expect(close(64.6, 64.5, 64.7)).toEqual({ a: 20, b: 20 });
+    expect(close(0.3, 0.1, 0.5)).toEqual({ a: 20, b: 20 });
+    expect(close(3.5, 3.4, 3.601)).toEqual({ a: 20, b: 10 });
   });
   it("the crowd and the spectrum score as before", () => {
     const vote = { q: "?", options: ["x", "y"], points: 10 };
@@ -1807,6 +1986,27 @@ describe("presenter payloads", () => {
     expect(buildLive(game()).reveal).toBeUndefined();
     const revealed = buildLive(game({ revealed: true }));
     expect(revealed.reveal.answer).toEqual({ lat: 48.85, lng: 2.35, name: "Paris" });
+  });
+
+  it("what a place on a map is called comes with the answer: the name could give it away", () => {
+    const map = { type: "map", lat: 48.85, lng: 2.35, name: "Paris" };
+    const cases = {
+      hints: [{ questions: [{ hints: ["It is large", "", map], answer: "France" }] }, ["", "Paris"]],
+      connect: [{ questions: [{ clues: [map, "Rome", map], answer: "Capitals" }] }, ["Paris", "", "Paris"]],
+      jeopardy: [{ categories: [{ questions: [{ clue: "Here", media: map, answer: "France" }] }] }, ["Paris"]],
+    };
+    for (const [type, [round, places]] of Object.entries(cases)) {
+      const g = game({ tile: { ci: 0, qi: 0 }, hintsShown: 9, quiz: { rounds: [{ type, ...round }] } });
+      const present = buildPresentQ(g);
+      expect(JSON.stringify([present, buildLive(g)]), type).not.toContain("Paris");
+      // the TV finds each name at the same place as the map it belongs to
+      const cards = openCards(type, normalizePresent(present).q, Infinity);
+      expect(cards.map((card) => card.type === "map" && card.lat === 48.85)).toEqual(places.map(Boolean));
+      expect(normalizeLive(buildLive({ ...g, revealed: true })).reveal.places, type).toEqual(places);
+    }
+    const plain = { rounds: [{ type: "hints", questions: [{ hints: ["x"], answer: "y" }] }] };
+    expect(buildLive(game({ quiz: plain, revealed: true })).reveal.places).toBeUndefined();
+    expect(normalizeLive({ reveal: { places: ["x", 5, null] } }).reveal.places).toEqual(["x", "", ""]);
   });
 
   it("buildLive sends map guess pins only after reveal (TV mirrors everyone's pins)", () => {
@@ -2360,6 +2560,31 @@ describe("presenter payloads", () => {
   it("normalizePresent ignores any incoming avatar photos", () => {
     const n = normalizePresent({ stage: "intro", photos: { a: "data:image/png;base64,Z" } });
     expect("photos" in n).toBe(false);
+  });
+});
+
+describe("momentOf (what the remote saw when it was tapped)", () => {
+  const quiz = normalizeQuiz({
+    title: "Q",
+    rounds: [{ type: "classic", questions: [{ q: "1", a: "1" }, { q: "2", a: "2" }] }], // prettier-ignore
+  });
+  const game = normalizeGame({ quiz, players: [{ id: "a", name: "A", score: 0 }], stage: "question" });
+  const seen = (more, opts) => momentOf(normalizeLive(buildLive({ ...game, ...more }, opts)));
+
+  it("is the same on both ends, and another one as soon as the game has moved on", () => {
+    expect(momentOf(buildLive(game))).toBe(seen({}));
+    const all = [
+      seen({}),
+      seen({ revealed: true }),
+      seen({ qi: 1 }),
+      seen({ stage: "end" }),
+      seen({}, { recap: true }),
+    ];
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("doesn't change with what doesn't matter for going on", () => {
+    expect(seen({ hintsShown: 3 }, { value: 7, step: 2, morphProgress: 0.4, showStandings: true })).toBe(seen({}));
   });
 });
 

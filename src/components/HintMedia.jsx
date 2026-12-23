@@ -7,6 +7,7 @@
    every clip they sound on one screen, and the others show that they do.
    ==================================================================== */
 
+import { onlyHeard } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import MediaPlayer from "./MediaPlayer.jsx";
@@ -31,6 +32,8 @@ const SIZES = {
  * @param {number} [props.n] This hint's place among them.
  * @param {(action: string, n: number) => void} [props.onTransport] For the host: puts buttons below a clip.
  * @param {number} [props.volume]
+ * @param {string} [props.place] What the place on a map is called. Only once the answer is out: the name
+ *   would often give it away.
  */
 export default function HintMedia({
   hint,
@@ -40,6 +43,7 @@ export default function HintMedia({
   n = 0,
   onTransport = null,
   volume = 100,
+  place = "",
 }) {
   const { t } = useI18n();
   if (typeof hint === "string") return <p className="qn-read text-base md:text-lg">{hint}</p>;
@@ -59,7 +63,7 @@ export default function HintMedia({
 
   if (hint.type === "video" || hint.type === "audio") {
     if (!hint.url) return null;
-    const heard = hint.type === "audio" || !stage;
+    const heard = !stage || onlyHeard({ url: hint.url, audioOnly: hint.type === "audio" }); // nothing to see
     // when another clip starts, this one stops
     const mine = !transport || transport.at == null || transport.at === n;
     return (
@@ -84,7 +88,7 @@ export default function HintMedia({
   if (hint.type === "map" && hint.lat != null && hint.lng != null) {
     return (
       <div style={{ height: picture }}>
-        <LeafletMap answer={{ lat: hint.lat, lng: hint.lng, label: hint.name || "" }} className="h-full" />
+        <LeafletMap answer={{ lat: hint.lat, lng: hint.lng, label: place }} className="h-full" />
       </div>
     );
   }

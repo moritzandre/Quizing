@@ -367,8 +367,11 @@ export function ScoreGain({ value, delay = 0, className = "" }) {
   useEffect(() => {
     const delta = value - before.current;
     before.current = value;
-    if (delta > 0) setGain((g) => ({ delta, n: (g?.n || 0) + 1 }));
-  }, [value]);
+    if (delta <= 0) return setGain(null);
+    setGain((g) => ({ delta, n: (g?.n || 0) + 1 }));
+    const id = setTimeout(() => setGain(null), delay + 2500); // (without motion it would stand there for good)
+    return () => clearTimeout(id);
+  }, [value, delay]);
   if (!gain) return null;
   return (
     <span
@@ -556,16 +559,17 @@ export function TypeBadge({ type }) {
 }
 
 /** Two-tap delete button: first tap arms it ("Sure?"), second confirms. */
-export function ConfirmDelete({ onConfirm, label = "Delete" }) {
+export function ConfirmDelete({ onConfirm, label }) {
+  const { t } = useI18n();
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
-    const t = setTimeout(() => setArmed(false), 2500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setArmed(false), 2500);
+    return () => clearTimeout(timer);
   }, [armed]);
   return (
     <button
-      aria-label={armed ? `Confirm: ${label}` : label}
+      aria-label={armed ? t("common.confirm", { what: label }) : label}
       title={label}
       onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}
       className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition active:scale-95 ${FOCUS} ${
@@ -575,7 +579,7 @@ export function ConfirmDelete({ onConfirm, label = "Delete" }) {
       }`}
     >
       <Trash2 size={14} />
-      {armed ? "Sure?" : ""}
+      {armed ? t("common.sure") : ""}
     </button>
   );
 }

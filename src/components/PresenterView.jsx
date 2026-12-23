@@ -262,15 +262,14 @@ export default function PresenterView({ code }) {
 
   // question stage
   const presentQKey = present.qKey;
-  // `live` can briefly lag a question behind `present`.
-  // Only honour its reveal when it describes THIS question, so the map (and any
-  // answer) never shows the previous question's result on the new one.
-  const liveCurrent = !live?.qKey || live.qKey === presentQKey;
-  const revealed = liveCurrent && !!live?.revealed;
+  // `live` can briefly lag a question behind `present`. It only counts when it is about THIS
+  // question, so that nothing of the previous one shows up on the new one: no result, no hints, no "play".
+  const now = !live?.qKey || live.qKey === presentQKey ? live : null;
+  const revealed = !!now?.revealed;
   return shell(
     `question-${presentQKey}`,
     <div className="flex h-full min-h-0 flex-col">
-      {liveCurrent && live?.review && (
+      {now?.review && (
         <p className="qn-pop mb-3 shrink-0 text-center">
           <span className="inline-flex items-center rounded-full bg-amber-100 px-4 py-1 text-sm font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
             {t("play.reviewBadge")}
@@ -282,21 +281,21 @@ export default function PresenterView({ code }) {
           type={present.roundType}
           q={present.q || {}}
           revealed={revealed}
-          hintsShown={live?.hintsShown || 1}
-          step={live?.step || 0}
-          morphProgress={live?.morphProgress || 0}
-          reveal={revealed ? live?.reveal || null : null}
-          transport={live?.transport || null}
+          hintsShown={now?.hintsShown || 1}
+          step={now?.step || 0}
+          morphProgress={now?.morphProgress || 0}
+          reveal={(revealed && now.reveal) || null}
+          transport={now?.transport || null}
           stage={!!live?.soundOnTv && soundOn}
           qKey={presentQKey}
           volume={live?.volume ?? 100}
-          whoknows={live?.whoknows || null}
-          anythingle={live?.anythingle || null}
-          toplist={liveCurrent ? live?.toplist || null : null}
-          tally={live?.tally || null}
-          review={liveCurrent && !!live?.review}
+          whoknows={now?.whoknows || null}
+          anythingle={now?.anythingle || null}
+          toplist={now?.toplist || null}
+          tally={now?.tally || null}
+          review={!!now?.review}
           players={standings}
-          value={liveCurrent ? live?.value : 0}
+          value={now?.value || 0}
         />
       </div>
     </div>,

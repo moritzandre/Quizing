@@ -147,7 +147,7 @@ export default function RoundBody({
   // The open hints or clues, or what comes with a jeopardy clue. (A pub-quiz review shows them all:
   // the guessing already happened.)
   const cards = openCards(type, q, review ? Infinity : hintsShown);
-  const sound = { stage, transport, volume };
+  const card = (i) => ({ n: i, place: (revealed && reveal?.places?.[i]) || "", stage, transport, volume });
 
   if (type === "classic" || type === "jeopardy") {
     return (
@@ -155,7 +155,7 @@ export default function RoundBody({
         {(type !== "jeopardy" || q.clue) && <Q>{type === "jeopardy" ? q.clue : q.q}</Q>}
         {cards.map((media, i) => (
           <div key={i} className={`mx-auto w-full max-w-6xl ${q.clue ? "mt-6" : ""}`}>
-            <HintMedia hint={media} size={compact ? "card" : "tv"} {...sound} />
+            <HintMedia hint={media} size={compact ? "card" : "tv"} {...card(i)} />
           </div>
         ))}
         {answer != null && <p className={answerCls}>{answer}</p>}
@@ -175,7 +175,7 @@ export default function RoundBody({
                 key={i}
                 className="qn-arrive rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
               >
-                <HintMedia hint={h} n={i} {...sound} />
+                <HintMedia hint={h} {...card(i)} />
               </div>
             ))}
           </div>
@@ -202,7 +202,7 @@ export default function RoundBody({
                   {i + 1}
                 </span>
                 <div className="w-full">
-                  <HintMedia hint={c} n={i} {...sound} />
+                  <HintMedia hint={c} {...card(i)} />
                 </div>
               </div>
             ))}
@@ -571,7 +571,7 @@ export default function RoundBody({
   }
 
   if (type === "whoknows") {
-    const wkk = whoknows || {};
+    const wkk = whoknows || { phase: "auction" }; // (a new question; how far it is comes a moment later)
     const picked = wkk.picked || [];
     const claimed = wkk.claimed || 0;
     const pickedIdx = new Set(picked.map((p) => p.i));

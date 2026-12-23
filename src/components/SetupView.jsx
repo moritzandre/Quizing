@@ -105,6 +105,15 @@ export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) 
         >
           <Avatar color={p.color || colorAt(i)} emoji={p.emoji || emojiAt(i, xmas)} name={p.name} size={26} />
           {p.name}
+          {/* whoever closes the page can't say goodbye, and somebody's second phone is one too many */}
+          <button
+            onClick={() => room.forget([p.deviceId])}
+            aria-label={t("setup.removePhone", { name: p.name })}
+            title={t("setup.removePhone", { name: p.name })}
+            className={`-ml-1 -mr-2 rounded-full p-1 text-stone-400 transition hover:bg-stone-200 hover:text-red-600 dark:hover:bg-stone-700 dark:hover:text-red-400 ${FOCUS}`}
+          >
+            <X size={13} />
+          </button>
         </span>
       ))}
     </Glide>

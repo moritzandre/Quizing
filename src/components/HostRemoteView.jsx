@@ -45,11 +45,12 @@ import {
   ScoreGain,
   Words,
 } from "./ui.jsx";
-import { boardDone, clipLadderActive, isBuzzRace, isClip, openCards } from "../lib/model.js";
+import { boardDone, clipLadderActive, isBuzzRace, isClip, momentOf, openCards } from "../lib/model.js";
 import { ANYTHINGLE_DB } from "../data/anythingle.js";
 import { CharacterField } from "./anythingleTraits.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useFollowEdition } from "./EditionProvider.jsx";
+import { useClickGuard } from "./useClickGuard.js";
 import { Backdrop } from "./kit.jsx";
 import Glide from "./Glide.jsx";
 import Swap from "./Swap.jsx";
@@ -91,32 +92,33 @@ export default function HostRemoteView({ code }) {
   const online = status === "connected";
   const stage = live?.stage || present?.stage || "idle";
   const type = present?.roundType;
-  // Only treat `live` as current when its qKey matches the present question (same guard
-  // the TV uses) — otherwise a just-changed question briefly shows the previous reveal.
+  // What `live` says about a question only counts when it is about the present one (same guard the TV
+  // uses) — otherwise a just-changed question briefly shows how the previous one came out.
   const presentQKey = present?.qKey || "";
-  const liveCurrent = !live?.qKey || live.qKey === presentQKey;
-  const revealed = liveCurrent && !!live?.revealed;
+  const now = !live?.qKey || live.qKey === presentQKey ? live : null;
+  const revealed = !!now?.revealed;
   // Pub-quiz round phases: collect (lock answers, no reveals) vs the review pass.
-  const reviewPass = liveCurrent && !!live?.review;
+  const reviewPass = !!now?.review;
   const batchCollect = present?.roundReveal === "end" && !reviewPass;
-  const value = live?.value || 0;
-  const morphRunning = !!live?.morphRunning; // mirrored auto-demorph clock (for the start/pause label below)
-  const morphProgress = (liveCurrent && live?.morphProgress) || 0;
-  const hintsShown = reviewPass ? Infinity : (liveCurrent && live?.hintsShown) || 1; // (the review shows them all)
+  const value = now?.value || 0;
+  const morphRunning = !!now?.morphRunning; // mirrored auto-demorph clock (for the start/pause label below)
+  const morphProgress = now?.morphProgress || 0;
+  const hintsShown = reviewPass ? Infinity : now?.hintsShown || 1; // (the review shows them all)
   // Who Knows More: the auction state rides `live`; the full answer list rides the
   // host-only topic (`hostAux`) so the host can tap correct answers from the phone.
-  const wkk = live?.whoknows || null;
+  const wkk = now?.whoknows || null;
   const wkPhase = wkk?.phase || "auction";
   const wkAnswers = hostAux?.whoknows?.answers || [];
-  const wkPickedIdx = new Set((wkk?.picked || []).map((p) => p.i));
+  const wkPicked = (wkk?.picked || []).map((p) => p.i);
+  // (right ones that aren't on the list come after it)
+  const wkRows = [...wkAnswers.keys(), ...wkPicked.filter((ai) => wkAnswers.length && ai >= wkAnswers.length)];
   const wkClaimed = wkk?.claimed ?? 1;
   // Another step that makes it easier: the next hint or clue, a longer clip, a defuse (via the
   // "hint" ctrl). A morph runs by itself; there it stops and goes on.
   const ladder = (() => {
     const { q } = present || {};
     if (type === "hints" || type === "connect") return openCards(type, q, Infinity).length > hintsShown;
-    if (type === "fusion" || (type === "clip" && clipLadderActive(q)))
-      return ((liveCurrent && live?.step) || 0) < (q?.steps || 0);
+    if (type === "fusion" || (type === "clip" && clipLadderActive(q))) return (now?.step || 0) < (q?.steps || 0);
     return type === "morph" && morphProgress < 1;
   })();
   // Something to play: the clip itself, or one among the open hints and clues.
@@ -132,8 +134,18 @@ export default function HostRemoteView({ code }) {
   );
   const players = [...standings].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 
+  /* What the buttons are about. Whenever that changes, others take their place. */
+  const guard = useClickGuard(
+    [live && momentOf(live), hintsShown, now?.step, wkPhase, buzzer?.id]
+      .concat(now?.toplist?.active?.name, now?.anythingle?.active?.name)
+      .join(),
+  );
+
   const shell = (children) => (
-    <div className="qn-app-bg flex min-h-[100dvh] flex-col px-4 pb-6 pt-9 text-stone-900 antialiased dark:text-stone-100">
+    <div
+      onClickCapture={guard}
+      className="qn-app-bg flex min-h-[100dvh] flex-col px-4 pb-6 pt-9 text-stone-900 antialiased dark:text-stone-100"
+    >
       <Backdrop />
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <div className={`mb-3 ${BAR}`}>
@@ -186,20 +198,20 @@ export default function HostRemoteView({ code }) {
       type={type}
       q={present.q}
       revealed={revealed}
-      hintsShown={live?.hintsShown || 1}
-      step={live?.step || 0}
+      hintsShown={now?.hintsShown || 1}
+      step={now?.step || 0}
       morphProgress={morphProgress}
-      reveal={live?.reveal || null}
-      transport={live?.transport || null}
+      reveal={now?.reveal || null}
+      transport={now?.transport || null}
       compact
       qKey={presentQKey}
       whoknows={wkk}
-      anythingle={live?.anythingle || null}
-      toplist={live?.toplist || null}
-      tally={live?.tally || null}
-      review={!!live?.review}
+      anythingle={now?.anythingle || null}
+      toplist={now?.toplist || null}
+      tally={now?.tally || null}
+      review={reviewPass}
       players={standings}
-      value={liveCurrent ? value : 0}
+      value={value}
     />
   ) : stage === "end" ? (
     <h2 className="py-4 text-center text-2xl font-bold">
@@ -232,13 +244,13 @@ export default function HostRemoteView({ code }) {
               {t("play.reviewBadge")}
             </span>
           )}
-          {asking && live?.clock && liveCurrent && (
+          {asking && now?.clock && (
             <button
-              onClick={() => sendCtrl("pauseTimer", { on: live.clock.run })}
-              aria-label={t(live.clock.run ? "play.pauseTimer" : "play.resumeTimer")}
+              onClick={() => sendCtrl("pauseTimer", { on: now.clock.run })}
+              aria-label={t(now.clock.run ? "play.pauseTimer" : "play.resumeTimer")}
               className={`rounded-full ${FOCUS}`}
             >
-              <LiveClock key={presentQKey} clock={live.clock} />
+              <LiveClock key={presentQKey} clock={now.clock} />
             </button>
           )}
           <span className="ml-auto shrink-0">
@@ -277,7 +289,7 @@ export default function HostRemoteView({ code }) {
               {[true, false].map((right) => (
                 <button
                   key={right}
-                  onClick={() => sendCtrl("judge", { right })}
+                  onClick={() => sendCtrl("judge", { right, id: buzzer.id })}
                   className={`flex items-center justify-center gap-2 rounded-xl py-4 text-lg font-bold transition duration-200 ease-spring active:scale-90 ${
                     right ? "bg-emerald-600" : "bg-red-600"
                   } ${FOCUS}`}
@@ -363,13 +375,13 @@ export default function HostRemoteView({ code }) {
                   <div
                     className={`qn-stagger grid gap-1.5 ${wkAnswers.length > 14 ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-2"}`}
                   >
-                    {wkAnswers.map((ans, ai) => {
-                      const got = wkPickedIdx.has(ai);
+                    {wkRows.map((ai) => {
+                      const got = wkPicked.includes(ai);
                       return (
                         <button
                           key={ai}
-                          disabled={got}
-                          onClick={() => sendCtrl("wkPick", { i: ai })}
+                          aria-pressed={got}
+                          onClick={() => sendCtrl("wkPick", { i: ai, on: !got })}
                           className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition duration-300 ease-spring active:scale-95 ${FOCUS} ${
                             got
                               ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
@@ -377,8 +389,8 @@ export default function HostRemoteView({ code }) {
                           }`}
                         >
                           <span>
-                            {wkk?.ordered ? `${ai + 1}. ` : ""}
-                            {ans}
+                            {wkk?.ordered && ai < wkAnswers.length ? `${ai + 1}. ` : ""}
+                            {wkAnswers[ai] ?? t("play.wkExtra")}
                           </span>
                           {got && <Check size={16} className="qn-pop shrink-0" />}
                         </button>
@@ -453,7 +465,7 @@ export default function HostRemoteView({ code }) {
               <p className={`text-center text-xs ${ON_SCENE}`}>{t("play.topTapHint")}</p>
               <div className="qn-stagger grid grid-cols-1 gap-1.5">
                 {(hostAux?.toplist?.entries || []).map((e, i) => {
-                  const isFound = (liveCurrent ? live?.toplist?.found || [] : []).some((f) => f.i === i);
+                  const isFound = (now?.toplist?.found || []).some((f) => f.i === i);
                   return (
                     <button
                       key={i}
@@ -585,7 +597,7 @@ export default function HostRemoteView({ code }) {
           <p className={`text-sm font-medium ${PLATE}`}>
             {awarding ? t("host.award", { n: value }) : t("host.scores")}
           </p>
-          {awarding && live?.allowNegative && (
+          {awarding && now?.allowNegative && (
             <div className="inline-flex shrink-0 overflow-hidden rounded-lg border border-stone-300 bg-white text-sm font-semibold dark:border-stone-600 dark:bg-stone-900">
               <button
                 onClick={() => sendCtrl("sign", { sign: 1 })}

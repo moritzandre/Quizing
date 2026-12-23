@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessSpots, numberGlyphs, writeNumber } from "./guess.js";
+import { guessSpots, numberGlyphs, plainNumber, readNumber, writeNumber } from "./guess.js";
 
 const spell = (value, lang) =>
   numberGlyphs(value, lang)
@@ -28,6 +28,52 @@ describe("writing numbers", () => {
     expect(numberGlyphs(NaN)).toEqual([]);
     expect(numberGlyphs(null)).toEqual([]);
     expect(writeNumber(undefined)).toBe("");
+  });
+});
+
+describe("reading numbers", () => {
+  it("four thousand is four thousand, whatever stands between its digits", () => {
+    for (const lang of ["de", "en"]) {
+      for (const text of ["4000", "4.000", "4,000", "4 000", "4'000", "4’000", " 4000 ", "+4000"])
+        expect(readNumber(text, lang), `${text} (${lang})`).toBe(4000);
+      expect(readNumber("1.234.567", lang)).toBe(1234567);
+      expect(readNumber("1,234,567", lang)).toBe(1234567);
+    }
+  });
+
+  it("knows decimals, with a comma or a point", () => {
+    for (const lang of ["de", "en"]) {
+      expect([",5", "3,5", "3.5", "0,125", "0.125", "64.60"].map((text) => readNumber(text, lang))).toEqual([
+        0.5, 3.5, 3.5, 0.125, 0.125, 64.6,
+      ]);
+      expect(readNumber("1.234,5", lang)).toBe(1234.5);
+      expect(readNumber("1,234.5", lang)).toBe(1234.5);
+      expect(readNumber("3,", lang)).toBe(3); // somebody is still typing
+    }
+  });
+
+  it("where it could be both, the language decides", () => {
+    expect([readNumber("3,142", "de"), readNumber("3.142", "de")]).toEqual([3.142, 3142]);
+    expect([readNumber("3,142", "en"), readNumber("3.142", "en")]).toEqual([3142, 3.142]);
+  });
+
+  it("goes below zero, with any kind of minus", () => {
+    expect(["-5", "−5", "– 5", "-1.500", "-0,5"].map((text) => readNumber(text, "de"))).toEqual([
+      -5, -5, -5, -1500, -0.5,
+    ]);
+  });
+
+  it("anything else is no number", () => {
+    for (const text of ["", " ", "-", ".", "abc", "12a", "1.2.3", "1,2,3", "--5", "5-", "1e5", null, undefined])
+      expect(readNumber(text), String(text)).toBe(null);
+  });
+
+  it("reads what plainNumber has written", () => {
+    expect([plainNumber(4000, "de"), plainNumber(64.6, "de"), plainNumber(-3.5)]).toEqual(["4000", "64,6", "-3.5"]);
+    expect([plainNumber(null), plainNumber(undefined), plainNumber(NaN)]).toEqual(["", "", ""]);
+    for (const lang of ["de", "en"])
+      for (const value of [0, 5, -5, 3.142, 12.345, 0.125, 1730, 4000, 12345.678, -1000.5, 1e9])
+        expect(readNumber(plainNumber(value, lang), lang), `${value} (${lang})`).toBe(value);
   });
 });
 
