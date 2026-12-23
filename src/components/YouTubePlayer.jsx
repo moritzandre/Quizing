@@ -29,7 +29,11 @@ function loadYouTubeAPI() {
     };
     const tag = document.createElement("script");
     tag.src = "https://www.youtube.com/iframe_api";
-    tag.onerror = () => reject(new Error("Could not load the YouTube player."));
+    tag.onerror = () => {
+      apiPromise = null; // (the next clip tries again)
+      tag.remove();
+      reject(new Error("Could not load the YouTube player."));
+    };
     document.head.appendChild(tag);
   });
   return apiPromise;

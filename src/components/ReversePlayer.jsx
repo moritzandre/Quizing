@@ -80,6 +80,7 @@ export default function ReversePlayer({
   }, [clock, silence]);
   const play = useCallback(
     (again = false) => {
+      if (node.current && !again) return; // it does already
       const heard = again || clock() >= part().long - 0.02 ? 0 : clock();
       silence();
       if (!sound.current) {

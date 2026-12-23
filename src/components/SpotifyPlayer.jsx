@@ -31,7 +31,11 @@ function loadSpotifyAPI() {
     const tag = document.createElement("script");
     tag.src = "https://open.spotify.com/embed/iframe-api/v1";
     tag.async = true;
-    tag.onerror = () => reject(new Error("Could not load the Spotify player."));
+    tag.onerror = () => {
+      spotifyApiPromise = null; // (the next clip tries again)
+      tag.remove();
+      reject(new Error("Could not load the Spotify player."));
+    };
     document.head.appendChild(tag);
   });
   return spotifyApiPromise;
@@ -119,7 +123,8 @@ export default function SpotifyPlayer({
             // Trim: stop at the out-point, which is rarely the moment of an update.
             clearTimeout(stopRef.current);
             const last = out();
-            if (last != null && !d.isPaused) stopRef.current = setTimeout(pause, Math.max(0, last - at) * 1000);
+            const runs = !d.isPaused && !d.isBuffering;
+            if (last != null && runs) stopRef.current = setTimeout(pause, Math.max(0, last - at) * 1000);
           });
           if (wantedRef.current) play(true);
         });
