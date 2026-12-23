@@ -250,6 +250,49 @@
     transform: translateY(-5%);
   }
 }
+/* letters that wait to be put in order: now and then a shiver runs through the row … */
+.qn-jumble {
+  animation: qn-jumble 5.4s calc(2s + var(--i, 0) * 0.07s) ease-in-out infinite;
+}
+@keyframes qn-jumble {
+  0%,
+  88%,
+  100% {
+    transform: none;
+  }
+  91% {
+    transform: translateY(-11%) rotate(-10deg);
+  }
+  94% {
+    transform: translateY(3%) rotate(8deg);
+  }
+  97% {
+    transform: rotate(-4deg);
+  }
+}
+/* … and once they may, they hop to their places (the way there is a transition of the tile's) */
+.qn-settle {
+  animation: qn-settle 1.1s calc(var(--i, 0) * 0.05s) backwards;
+}
+@keyframes qn-settle {
+  0% {
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  32% {
+    transform: translateY(-95%) rotate(-13deg) scale(1.1);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  66% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  76% {
+    transform: translateY(7%) scale(1.12, 0.86);
+  }
+  88% {
+    transform: translateY(-5%) scale(0.96, 1.05);
+  }
+}
 /* a light that looks for the hidden spot; it is as wide as its way */
 .qn-seek {
   animation: qn-seek 3.6s ease-in-out infinite alternate;
@@ -313,6 +356,8 @@
   .qn-win,
   .qn-win::after,
   .qn-float,
+  .qn-jumble,
+  .qn-settle,
   .qn-chase,
   .qn-beat,
   .qn-eyes {

@@ -117,6 +117,18 @@ const PlainStage = ({ playing }) => (
   </div>
 );
 
+const PlainLetter = ({ letter, solved }) => (
+  <span
+    className={`absolute inset-[4%] flex items-center justify-center rounded-[0.16em] border-[0.05em] transition-colors duration-500 ${
+      solved
+        ? "border-emerald-500 bg-emerald-100 text-emerald-800"
+        : "border-stone-400 bg-white text-stone-900 dark:bg-stone-100"
+    }`}
+  >
+    <span className="text-[0.62em] font-bold leading-none">{letter}</span>
+  </span>
+);
+
 const PlainDot = () => <span className="text-indigo-600 dark:text-indigo-400">.</span>;
 
 /** The living scenery behind a screen. Put it first inside every `.qn-app-bg` surface. */
@@ -147,6 +159,9 @@ export const SongStage = piece("SongStage", PlainStage);
     container; takes what PictureCanvas takes, except for the `look`:
     `{shape, img?, effect?, progress?, running?, revealed?, left?, value?, note?, children}`. */
 export const PictureStage = piece("PictureStage", PlainPicture);
+/** One tile of a word puzzle; it fills its (positioned) parent, which is 1em wide: `{letter, n, place,
+    solved}`, `n` = which tile it is, `place` = where in the word it lies now. */
+export const LetterTile = piece("LetterTile", PlainLetter);
 /** Rains down once when somebody has won: `{count?}`. */
 export const Confetti = piece("Confetti", PlainConfetti);
 /** The full stop after the app's name. */

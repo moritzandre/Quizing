@@ -9,8 +9,9 @@ import {
   buildPresentQ,
   clipEnd,
   countQuestions,
+  letterTiles,
+  matchTyped,
   mediaSource,
-  normText,
   normalizeHostAux,
   normalizePresent,
   normalizeQuiz,
@@ -68,11 +69,9 @@ describe.each(["de", "en"])("built-in Christmas quiz (%s)", (lang) => {
   });
 
   it("scrambles words without losing a letter", () => {
-    const letters = (s) => normText(s).match(/[a-z]/g).sort().join("");
     for (const q of quiz.rounds.find((r) => r.type === "typeit").questions) {
-      const [, mixed] = q.q.match(/[„“]([^“”]+)[“”]/);
-      expect(letters(mixed), q.id).toBe(letters(q.answer));
-      expect(normText(mixed), q.id).not.toBe(normText(q.answer));
+      expect(letterTiles(q.letters, q.answer).solved, q.id).toBe(true);
+      expect(matchTyped(q.letters, q.answer), q.id).toBe(false);
     }
   });
 

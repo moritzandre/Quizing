@@ -13,6 +13,9 @@ import {
   hintValue,
   crowdWinners,
   matchTyped,
+  letterTiles,
+  letterGaps,
+  shuffleLetters,
   spectrumScore,
   speedPoints,
   speedCounts,
@@ -1036,6 +1039,89 @@ describe("matchTyped (Type It grading)", () => {
   it("tolerates junk accept lists", () => {
     expect(matchTyped("x", "y", null)).toBe(false);
     expect(matchTyped("x", "y", "nope")).toBe(false);
+  });
+  it("doesn't mind what a phone's keyboard makes of it", () => {
+    expect(matchTyped("Santa’s Sleigh.", "Santa's sleigh")).toBe(true); // iPhones bend apostrophes
+    expect(matchTyped("Candy-Cane ", "candy cane")).toBe(true);
+    expect(matchTyped("Weihnachts Mann!", "Weihnachtsmann")).toBe(true);
+    expect(matchTyped("Nussstrasse", "Nussstraße")).toBe(true);
+    expect(matchTyped("Weihnachtsbaeume", "Weihnachtsbäume")).toBe(true);
+    expect(matchTyped("Weihnachtsbaume", "Weihnachtsbäume")).toBe(true);
+    expect(matchTyped("„Last Christmas“", "Last Christmas")).toBe(true);
+  });
+  it("keeps apart what means something else", () => {
+    expect(matchTyped("15", "1,5")).toBe(false);
+    expect(matchTyped("1.5", "1,5")).toBe(true);
+    expect(matchTyped("C#", "C++")).toBe(false);
+    expect(matchTyped("Baum", "Bäume")).toBe(false);
+    expect(matchTyped("?", "Fragezeichen", ["?"])).toBe(true);
+    expect(matchTyped("...", "Punkt")).toBe(false);
+  });
+});
+
+describe("letter tiles (word puzzles)", () => {
+  const spell = ({ tiles, words }) => words.map((w) => w.map((i) => tiles[i]).join("")).join(" ");
+
+  it("lays out what is given, without its punctuation", () => {
+    const puzzle = letterTiles("Wann nachts heim?");
+    expect(spell(puzzle)).toBe("WANN NACHTS HEIM");
+    expect(puzzle.tiles).toHaveLength(14);
+    expect(puzzle.solved).toBe(false);
+  });
+
+  it("spells the answer with the same tiles once it may be seen", () => {
+    const puzzle = letterTiles("Wann nachts heim?", "Weihnachtsmann");
+    expect(spell(puzzle)).toBe("WEIHNACHTSMANN");
+    expect(puzzle.solved).toBe(true);
+    expect(puzzle.words.flat().sort((a, b) => a - b)).toEqual(puzzle.tiles.map((_, i) => i));
+    expect(spell(letterTiles("CYAN DANCE", "Candy cane"))).toBe("CANDY CANE");
+    expect(spell(letterTiles("Paß", "Spaß"))).toBe("PASS"); // one is missing
+    expect(spell(letterTiles("aßp", "Paß"))).toBe("PASS");
+  });
+
+  it("leaves the tiles alone if they don't make up the answer", () => {
+    for (const answer of ["Rentiere", "Rentie", "Hirsch", "", null, undefined, 7]) {
+      const puzzle = letterTiles("TERRINE", answer);
+      expect(spell(puzzle)).toBe("TERRINE");
+      expect(puzzle.solved).toBe(false);
+    }
+    expect(letterTiles(null, "x")).toEqual({ tiles: [], words: [], solved: false });
+  });
+
+  it("says which letters are missing and which are too many", () => {
+    expect(letterGaps("TERRINE", "Rentier")).toEqual({ missing: [], extra: [] });
+    expect(letterGaps("TERRASSE", "Rentier")).toEqual({ missing: ["N", "I"], extra: ["A", "S", "S"] });
+    expect(letterGaps("", "Eis")).toEqual({ missing: ["E", "I", "S"], extra: [] });
+  });
+
+  it("shuffles an answer into words of the same length", () => {
+    const mixed = shuffleLetters("Candy cane");
+    expect(mixed).toMatch(/^[A-Z]{5} [A-Z]{4}$/);
+    expect(mixed).not.toBe("CANDY CANE");
+    expect(letterTiles(mixed, "Candy cane").solved).toBe(true);
+    expect(shuffleLetters("A")).toBe("A"); // nothing to shuffle, and no endless loop
+    expect(shuffleLetters("")).toBe("");
+  });
+
+  it("travels with the question, and only where there is one", () => {
+    const quiz = normalizeQuiz({
+      rounds: [
+        {
+          type: "typeit",
+          questions: [
+            { q: "?", answer: "Rentier", letters: "TERRINE" },
+            { q: "?", answer: "x" },
+          ],
+        },
+      ],
+    });
+    const [puzzle, plain] = quiz.rounds[0].questions;
+    expect(puzzle.letters).toBe("TERRINE");
+    expect(plain).not.toHaveProperty("letters"); // (older quizzes stay byte for byte what they are)
+    const game = { stage: "question", ri: 0, qi: 0, quiz, players: [] };
+    expect(normalizePresent(buildPresentQ(game)).q.letters).toBe("TERRINE");
+    expect(normalizePresent(buildPresentQ({ ...game, qi: 1 })).q).not.toHaveProperty("letters");
+    expect(JSON.stringify(buildPresentQ(game))).not.toContain("Rentier");
   });
 });
 

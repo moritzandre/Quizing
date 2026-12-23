@@ -42,10 +42,8 @@ const drawing = (id, file, effect, a) => ({
 /** The letters of the answer in another order. */
 const scrambled = (id, letters, answer, t) => ({
   id,
-  q: t(
-    `Schüttel die Buchstaben: Was wird aus „${letters}“?`,
-    `Shake up the letters: what does “${letters}” turn into?`,
-  ),
+  q: t("Was steckt in diesen Buchstaben?", "What is hiding in these letters?"),
+  letters,
   answer,
   points: 15,
 });

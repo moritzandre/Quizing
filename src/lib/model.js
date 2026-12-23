@@ -108,20 +108,114 @@ export function crowdWinners(counts, mode) {
 }
 
 /**
+ * A typed answer without anything a phone's keyboard adds or leaves out: capitals, accents,
+ * spaces, hyphens, quotes and apostrophes of any kind (iPhones turn ' into ’), full stops.
+ * "ß" is "ss". A comma or point between digits stays, 1.5 isn't 15.
+ */
+function foldTyped(s) {
+  const folded = normText(s).replace(/ß/g, "ss");
+  const bare = folded.replace(/(\d)[.,](?=\d)|[\s\p{Pd}\p{Ps}\p{Pe}\p{Pi}\p{Pf}'"`´.,:;!?¡¿…/]/gu, (_, digit) =>
+    digit ? `${digit}.` : "",
+  );
+  return bare || folded; // (an answer may be nothing but such signs)
+}
+
+/** How a player may write an answer: "Bäume" is "Baume" on some keyboards, and "Baeume" on others. */
+const spellings = (answer) =>
+  [answer, str(answer).normalize("NFC").replace(/[äöü]/gi, "$&e")].map((written) => foldTyped(written));
+
+/**
  * True if a typed Type-It guess matches the answer or any accepted alt spelling,
- * compared through normText (case/diacritic/punctuation/whitespace-insensitive).
- * A blank guess never matches. Pure — the single source of truth for grading.
+ * however it is written (see foldTyped). A blank guess never matches. Pure — the
+ * single source of truth for grading.
  * @param {string} guess The player's typed answer.
  * @param {string} answer The canonical answer.
  * @param {string[]} [accept] Additional accepted spellings/aliases.
  * @returns {boolean}
  */
 export function matchTyped(guess, answer, accept = []) {
-  const g = normText(guess);
+  const g = foldTyped(guess);
   if (!g) return false;
-  if (normText(answer) === g) return true;
-  return (Array.isArray(accept) ? accept : []).some((a) => normText(a) === g);
+  return [answer, ...(Array.isArray(accept) ? accept : [])].some((a) => spellings(a).includes(g));
 }
+
+/* ---- word puzzles ----
+   A question to type an answer to may come as letter tiles (`letters`): the answer in
+   another order, or something funny made of the same letters. */
+
+/** The words of a text as what is written on their tiles: letters and digits, all of them big. */
+const tileWords = (s) =>
+  text(s)
+    .normalize("NFC")
+    .toUpperCase() // (makes SS of ß)
+    .replace(/ẞ/g, "SS")
+    .split(/\s+/)
+    .map((word) => word.match(/[\p{L}\p{N}]/gu) || [])
+    .filter((word) => word.length);
+
+/**
+ * A word puzzle as tiles, and how they lie: as they are given, or, once the answer may be seen,
+ * so that they spell it. (If they can't, they stay as they are.)
+ * @param {string} letters
+ * @param {string|null} [answer]
+ * @returns {{tiles: string[], words: number[][], solved: boolean}} What is written on every tile, and
+ *   the words as numbers of tiles.
+ */
+export function letterTiles(letters, answer = null) {
+  const given = tileWords(letters);
+  const tiles = given.flat();
+  let n = 0;
+  const words = given.map((word) => word.map(() => n++));
+  const free = {};
+  tiles.forEach((letter, i) => (free[letter] ??= []).push(i));
+  const spelled = tileWords(answer).map((word) => word.map((letter) => free[letter]?.shift()));
+  const used = spelled.flat();
+  const solved = used.length > 0 && used.length === tiles.length && !used.includes(undefined);
+  return { tiles, words: solved ? spelled : words, solved };
+}
+
+/**
+ * What keeps the letters of a puzzle from being its answer: those that are missing, and those
+ * that are too many.
+ * @param {string} letters
+ * @param {string} answer
+ * @returns {{missing: string[], extra: string[]}}
+ */
+export function letterGaps(letters, answer) {
+  const extra = tileWords(letters).flat();
+  const missing = tileWords(answer)
+    .flat()
+    .filter((letter) => {
+      const at = extra.indexOf(letter);
+      if (at >= 0) extra.splice(at, 1);
+      return at < 0;
+    });
+  return { missing, extra };
+}
+
+/**
+ * The letters of an answer in another order, in words as long as its own.
+ * @param {string} answer
+ * @param {() => number} [random]
+ * @returns {string}
+ */
+export function shuffleLetters(answer, random = Math.random) {
+  const words = tileWords(answer);
+  const before = words.flat();
+  let letters = before;
+  for (let tries = 0; tries < 20 && letters.join("") === before.join(""); tries++) {
+    letters = [...before];
+    for (let i = letters.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [letters[i], letters[j]] = [letters[j], letters[i]];
+    }
+  }
+  let at = 0;
+  return words.map((word) => letters.slice(at, (at += word.length)).join("")).join(" ");
+}
+
+/** The most letters a puzzle may have: more don't fit on a screen. */
+const MOST_LETTERS = 40;
 
 /**
  * Graduated Spectrum score for a 0–100 slider guess vs a hidden target, on a
@@ -1166,7 +1260,7 @@ export function normalizeQuiz(raw) {
               unit: text(q?.unit),
               points: num(q?.points, 10),
             });
-          if (r.type === "typeit")
+          if (r.type === "typeit") {
             Object.assign(it, {
               q: text(q?.q),
               answer: text(q?.answer),
@@ -1176,6 +1270,9 @@ export function normalizeQuiz(raw) {
                 .slice(0, 12),
               points: num(q?.points, 10),
             });
+            // additive: only word puzzles have it
+            if (text(q?.letters).trim()) it.letters = text(q.letters).slice(0, MOST_LETTERS);
+          }
           if (r.type === "spectrum")
             Object.assign(it, {
               q: text(q?.q),
@@ -1857,7 +1954,7 @@ function presentQ({ type, reveal }, q) {
       return { q: str(q.q), unit: str(q.unit) };
     case "typeit":
       // Only the prompt — the answer/accept spellings stay in revealData (reveal-safety).
-      return { q: str(q.q), points: num(q.points, 10) };
+      return { q: str(q.q), points: num(q.points, 10), ...(str(q.letters) ? { letters: str(q.letters) } : {}) };
     case "spectrum":
       // Poles are safe to show; the hidden target/band stay in revealData (reveal-safety).
       return { q: str(q.q), left: str(q.left), right: str(q.right) };
@@ -2364,6 +2461,7 @@ export function normalizePresent(raw) {
     const o = { audioOnly: !!q.audioOnly, reverse: !!q.reverse };
     for (const k of ["q", "clue", "url", "urlA", "urlB", "unit", "street", "left", "right"])
       if (typeof q[k] === "string") o[k] = q[k];
+    if (typeof q.letters === "string") o.letters = q.letters.slice(0, MOST_LETTERS);
     if (CROWD_MODES.includes(q.mode)) o.mode = q.mode;
     if (typeof q.effect === "string") o.effect = MORPH_EFFECTS.includes(q.effect) ? q.effect : "blur";
     if (typeof q.tileLayer === "string") o.tileLayer = q.tileLayer === "satellite" ? "satellite" : "map";

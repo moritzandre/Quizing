@@ -61,6 +61,7 @@ import { ANYTHINGLE_DB, ANYTHINGLE_FRANCHISES, findAnyChar } from "../data/anyth
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { ROUND_TEMPLATES, roundCreatorPrompt } from "../data/templates.js";
 import LeafletMap from "./LeafletMap.jsx";
+import LettersField from "./LettersField.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
 import NflWizardModal from "./NflWizardModal.jsx";
 
@@ -2114,6 +2115,11 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                   <Plus size={13} /> {t("builder.addAccept")}
                                 </button>
                               )}
+                              <LettersField
+                                letters={item.letters}
+                                answer={item.answer}
+                                onChange={(letters) => qRow(r, item, { letters })}
+                              />
                             </div>
                           );
                         }}

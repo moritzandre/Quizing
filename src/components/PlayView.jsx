@@ -76,6 +76,7 @@ import {
   makeAnyChar,
   ANY_QUOTE_AFTER,
   ANY_COLORS_AFTER,
+  letterTiles,
 } from "../lib/model.js";
 import {
   FOCUS,
@@ -116,6 +117,7 @@ import MorphImage from "./MorphImage.jsx";
 import FusionImage from "./FusionImage.jsx";
 import QuizPicture from "./QuizPicture.jsx";
 import HintMedia from "./HintMedia.jsx";
+import LetterTiles from "./LetterTiles.jsx";
 import SpectrumBar from "./SpectrumBar.jsx";
 import { TraitForm, GuessGrid, TraitLegend, CharacterField, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
 
@@ -1757,7 +1759,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   const resolution = (text, { size = "text-2xl md:text-4xl", more = null, buttons = null } = {}) =>
     game.revealed ? (
       <>
-        <p className={`${answerText} mt-8 ${size}`}>{text}</p>
+        {text != null && <p className={`${answerText} mt-8 ${size}`}>{text}</p>}
         {more}
         {Onwards}
       </>
@@ -2184,8 +2186,12 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     body = (
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
+        {q.letters && (
+          <LetterTiles key={qKey} letters={q.letters} answer={game.revealed ? q.answer : null} className="mt-7" />
+        )}
         {AnswersIn}
-        {resolution(q.answer || "—", {
+        {/* (tiles that spell the answer are enough) */}
+        {resolution(q.letters && letterTiles(q.letters, q.answer).solved ? null : q.answer || "—", {
           size: "text-3xl md:text-5xl",
           more: (
             <>

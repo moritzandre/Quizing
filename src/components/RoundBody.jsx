@@ -9,7 +9,15 @@
    / LeafletMap). The host screen keeps its own interactive rendering.
    ==================================================================== */
 
-import { mapillaryEmbedUrl, clipEnd, clipLadderActive, crowdWinners, onlyHeard, openCards } from "../lib/model.js";
+import {
+  mapillaryEmbedUrl,
+  clipEnd,
+  clipLadderActive,
+  crowdWinners,
+  letterTiles,
+  onlyHeard,
+  openCards,
+} from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { accentFor, optionsFor, AnimatedNumber, Avatar, Words, ON_SCENE, SCENE_PLATE } from "./ui.jsx";
 import { GuessGrid, TraitLegend, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
@@ -20,6 +28,7 @@ import MorphImage from "./MorphImage.jsx";
 import FusionImage from "./FusionImage.jsx";
 import QuizPicture from "./QuizPicture.jsx";
 import HintMedia from "./HintMedia.jsx";
+import LetterTiles from "./LetterTiles.jsx";
 import MediaPlayer from "./MediaPlayer.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
@@ -448,7 +457,17 @@ export default function RoundBody({
     return (
       <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        {answer != null && <p className={answerCls}>{answer || "—"}</p>}
+        {q.letters && (
+          <LetterTiles
+            key={qKey}
+            letters={q.letters}
+            answer={answer}
+            compact={compact}
+            className={compact ? "mt-4" : "mt-8"}
+          />
+        )}
+        {/* (tiles that spell the answer are enough) */}
+        {answer != null && !letterTiles(q.letters, answer).solved && <p className={answerCls}>{answer || "—"}</p>}
         <Outcome {...how} />
       </Glide>
     );

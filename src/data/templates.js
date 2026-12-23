@@ -12,7 +12,7 @@
 
 import { NFL_QUIZ } from "./nflQuiz.js";
 
-/** One starter round per format. Pickers show `round.title` + the type icon. */
+/** At least one starter round per format. Pickers show `round.title` + the type icon. */
 export const ROUND_TEMPLATES = [
   {
     key: "classic-trivia",
@@ -267,6 +267,33 @@ export const ROUND_TEMPLATES = [
     },
   },
   {
+    key: "letter-tiles",
+    type: "typeit",
+    round: {
+      type: "typeit",
+      title: "Letter Tiles",
+      timer: 45,
+      questions: [
+        { q: "What is hiding in these letters?", letters: "DIRTY ROOM", answer: "Dormitory", accept: [], points: 10 },
+        { q: "What is hiding in these letters?", letters: "MOON STARER", answer: "Astronomer", accept: [], points: 10 },
+        {
+          q: "What is hiding in these letters?",
+          letters: "VOICES RANT ON",
+          answer: "Conversation",
+          accept: [],
+          points: 10,
+        },
+        {
+          q: "What is hiding in these letters?",
+          letters: "HERE COME DOTS",
+          answer: "The Morse code",
+          accept: ["Morse code"],
+          points: 10,
+        },
+      ],
+    },
+  },
+  {
     key: "spectrum-slider",
     type: "spectrum",
     round: {
@@ -514,7 +541,7 @@ const ROUND_SHAPES = {
     'questions: [{ "q": string, "points": number, "maxGuesses": number, "target": <CHAR>, "pool": [<CHAR>, ...] }]   // a Wordle x Guess-Who game for FICTIONAL characters. <CHAR> = { "name": string, "aliases": [string], "species": one of [Human,Humanoid,Animal,Creature/Monster,Robot/AI,Cyborg/Augmented,Alien,Deity/Spirit,Undead,Object/Other], "gender": one of [Male,Female,Non-binary/Fluid,None/Genderless], "alignment": one of [Hero/Good,Villain/Evil,Neutral/Anti-hero], "role": up to 3 of [Warrior,Royalty,Leader,Detective,Mage,Outlaw,Scientist,Student,Soldier,Adventurer,Pilot,Artist,Healer,Spy,Monster,Athlete,Worker,Politician,Mystic,Civilian], "powers": up to 3 of [None,Super strength,Super speed,Flight,Magic/Sorcery,Elemental,Electric/Lightning,Energy/Beams,Telepathy/Mind,Shapeshifting,Healing/Regeneration,Elasticity/Stretch,Stealth/Invisibility,Weapon mastery,Martial arts,Tech/Gadgets,Immortality,Summoning,Size-change,Peak human/Genius] (or ["None"]), "franchise": string (canonical name, or "Standalone"), "affiliation": string (in-story group/team e.g. "Avengers"/"Jedi Order", or "Independent"), "origin": string (the character home — a real nationality if real-world e.g. "British", else a fictional realm e.g. "Hyrule"), "medium": one of [Stage/Theatre,Novel/Prose,Comic (Western),Manga,Anime,Animation/Cartoon,Film/TV (live-action),Video game,Mythology/Folklore,Web/Other], "year": number (first appearance), "quote": { "en": string, "de": string } (an iconic in-character line shown as a hint after 4 wrong guesses — recognisable but WITHOUT naming the character or franchise; natural German, not a literal translation) }. "target" is the secret; "pool" is OPTIONAL pre-tagged likely guesses. Tag every trait ACCURATELY — a wrong value breaks the deduction.',
   number: 'questions: [{ "q": string, "answer": number, "unit": string, "points": number }]',
   typeit:
-    'questions: [{ "q": string, "answer": string (the canonical answer), "accept": [string,...] (alternative spellings/synonyms that also score — case & accents are ignored, so no need to list case variants), "points": number }]   // players type on their phones; EVERY correct speller scores (no buzzer race)',
+    'questions: [{ "q": string, "answer": string (the canonical answer), "accept": [string,...] (alternative spellings/synonyms that also score — case, accents, spaces & punctuation are ignored, so no need to list such variants), "points": number, "letters": string (OPTIONAL word puzzle: EXACTLY the letters of the answer in another order, ideally as funny new words, e.g. "WOLF SNAKE" for "Snowflake"; they lie on the screen as tiles and spell the answer on reveal) }]   // players type on their phones; EVERY correct speller scores (no buzzer race)',
   spectrum:
     'questions: [{ "q": string (the prompt/clue), "left": string (left-pole label), "right": string (right-pole label), "target": number 0-100 (the HIDDEN correct spot on the scale), "band": number 1-50 (half-width of the full-points zone), "points": number }]   // players slide 0-100 to guess the hidden target; graduated banded scoring (closer = more), several can score',
   toplist:
@@ -564,7 +591,7 @@ Round types and their question shapes:
 - "whoknows":  top-level may add "timer": number (seconds per answer). questions: [{ "q": string (the category prompt), "answers": [string, ...] (ALL correct answers), "ordered": boolean (true = ranked, shown numbered) }]   // an auction: the winner must name as many as they claim
 - "anythingle": questions: [{ "q": string, "points": number, "maxGuesses": number, "target": <CHAR>, "pool": [<CHAR>] }]   // Wordle x Guess-Who for FICTIONAL characters. <CHAR> = { name, aliases:[string], species (Human/Alien/Robot/AI/Creature/Monster/Cyborg/Augmented/Deity/Spirit/Animal/Humanoid/Undead/Object/Other), gender (Male/Female/Non-binary/Fluid/None/Genderless), alignment (Hero/Good, Villain/Evil, Neutral/Anti-hero), role (up to 3 of: Warrior, Royalty, Leader, Detective, Mage, Outlaw, Scientist, Student, Soldier, Adventurer, Pilot, Artist, Healer, Spy, Monster, Athlete, Worker, Politician, Mystic, Civilian), powers (up to 3 of: Magic/Sorcery, Super strength, Flight, Tech/Gadgets, Martial arts, Weapon mastery, Peak human/Genius, Energy/Beams, Telepathy/Mind, Elemental, Electric/Lightning, Healing/Regeneration, Shapeshifting, Elasticity/Stretch, Immortality, Summoning, Stealth/Invisibility, Super speed, Size-change — or ["None"]), franchise (canonical, or "Standalone"), affiliation (in-story group/team or "Independent"), origin (the character home: real nationality if real-world else fictional realm like "Hyrule"), medium (Manga/Anime/Film/TV (live-action)/Novel/Prose/Comic (Western)/Animation/Cartoon/Video game/Stage/Theatre/Mythology/Folklore/Web/Other), year (first appearance), quote {en, de} (iconic in-character line shown as a hint after 4 wrong guesses — recognisable but not naming the character/franchise; natural German) }. target = the secret; pool = optional likely guesses. Tag traits ACCURATELY.
 - "number":   questions: [{ "q": string, "answer": number, "unit": string, "points": number }]
-- "typeit":   questions: [{ "q": string, "answer": string, "accept": [string,...] (alt spellings/synonyms that also score; case & accents ignored), "points": number }]   // players type on their phones; every correct speller scores
+- "typeit":   questions: [{ "q": string, "answer": string, "accept": [string,...] (alt spellings/synonyms that also score; case, accents, spaces & punctuation ignored), "points": number, "letters": string (optional word puzzle: EXACTLY the letters of the answer in another order, e.g. "WOLF SNAKE" for "Snowflake"; shown as tiles that spell the answer on reveal) }]   // players type on their phones; every correct speller scores
 - "spectrum": questions: [{ "q": string, "left": string (left pole), "right": string (right pole), "target": number 0-100 (hidden spot), "band": number 1-50 (full-points half-width), "points": number }]   // players slide 0-100 to find the hidden target; closer scores more, several can score
 - "toplist":  questions: [{ "q": string (the list title), "entries": [{ "name": string, "aliases": [string,...], "value": string (shown on reveal) }, ...] (2-15, rank #1 first), "points": number (per found entry) }]   // Tenable-style hidden top board: turns, streaks, a miss passes the turn
 

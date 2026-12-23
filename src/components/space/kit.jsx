@@ -28,6 +28,7 @@ export const SongStage = (props) => <SongCanvas stage={GOLDEN_RECORD} {...props}
 /** The base's big screen, with somebody sitting on top of it. */
 export const PictureStage = (props) => <PictureCanvas look={BIG_SCREEN} {...props} />;
 
+export { default as LetterTile } from "./LetterTile.jsx";
 export { default as RoundGate } from "./WarpGate.jsx";
 export { default as RoundTrail } from "./RouteMap.jsx";
 export { default as TimerGauge } from "./FuelRocket.jsx";

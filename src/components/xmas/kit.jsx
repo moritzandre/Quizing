@@ -48,6 +48,7 @@ export const QuizEmblem = ({ n }) => {
   );
 };
 
+export { default as LetterTile } from "./LetterTile.jsx";
 export { default as RoundGate } from "./RoundGift.jsx";
 export { default as RoundTrail } from "./GiftTrail.jsx";
 export { default as TimerGauge } from "./Candle.jsx";
