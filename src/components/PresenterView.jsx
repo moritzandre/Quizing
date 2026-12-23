@@ -262,7 +262,7 @@ export default function PresenterView({ code }) {
 
   // question stage
   const presentQKey = present.qKey;
-  // The `live` topic is retained and can briefly lag a question behind `present`.
+  // `live` can briefly lag a question behind `present`.
   // Only honour its reveal when it describes THIS question, so the map (and any
   // answer) never shows the previous question's result on the new one.
   const liveCurrent = !live?.qKey || live.qKey === presentQKey;

@@ -1,48 +1,48 @@
 /* ====================================================================
-   REALTIME ROOM TRANSPORT
+   REALTIME ROOMS
    --------------------------------------------------------------------
-   Thin wrapper over MQTT-over-WebSocket against a free public broker, so
-   players' phones can reach the host screen with no backend of our own.
-   Framework-free (no React). The topics of a room are listed at roomTopics.
-   A short random room code in the topic is the only privacy boundary —
-   fine for a living-room game, not for anything sensitive. mqtt is loaded
-   dynamically so it stays out of the initial bundle until a room opens.
+   How players' phones, the TV and the host remote reach the host screen
+   with no backend of our own: over free public MQTT brokers. A short
+   random room code in the topic is the only privacy boundary: fine for a
+   living-room game, not for anything sensitive. Framework-free.
 
-   Two things the broker does not do for us (both measured 12/2026):
-   - It drops messages from a connection that sends too fast, so everything
-     goes out through the paced outbox.
-   - It does not always hand "retained" messages to later subscribers (for
-     minutes none arrived, soon after all did). So whoever connects says
-     hello, and the host repeats its latest topics.
+   Everybody is in the room over all of the brokers at the same time, and
+   a message counts once, whichever way it comes. So it doesn't matter if
+   one of them is down, or half deaf. (EMQX was, on 12/23/2026: two
+   machines behind one address, and one of them never heard what was said
+   on the other. Chance decides who ends up where, and in every third room
+   somebody's screen stayed frozen.) How the host and the guests make sure
+   that nothing gets lost is explained in roomHost.js and roomGuest.js.
    ==================================================================== */
 
-import { createOutbox } from "./outbox.js";
-
-/** Public broker (WSS). No account; uptime/privacy are best-effort. */
-export const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
-const TOPIC_ROOT = "quiznight";
-
-/** What a newly connected phone or TV sends to be told the current state. */
-const HELLO = '{"type":"hello"}';
+import { openLink } from "./link.js";
+import { hostSide } from "./roomHost.js";
+import { guestSide } from "./roomGuest.js";
 
 /**
- * Topics for a room code.
- * - state:   host → phones (lean lobby/question phase; retained)
- * - up:      phones → host (join / buzz / pin / answer / leave)
- * - present: host → TV (heavy per-question display payload; retained)
- * - live:    host → TV (light frequently-changing state: reveal/step/standings; retained)
- * - host:    host → host-remote ONLY (host-only reveal aids the TV must never see,
- *            e.g. the full Who-Knows-More answer list; retained). The presenter (TV)
- *            view never subscribes to this, so present/live stay leak-free.
+ * Public brokers, the best one first. No account; uptime and privacy are best-effort.
+ * `pace` (messages per 1.25 s) and `most` (characters) are what they were measured to take in 12/2026:
+ * HiveMQ took 50 messages at once and 8 MB, EMQX drops the eleventh within a second and hangs up at 1 MB.
+ */
+export const BROKERS = [
+  { url: "wss://broker.hivemq.com:8884/mqtt", pace: 30, most: 8_000_000 },
+  { url: "wss://broker.emqx.io:8084/mqtt", pace: 8, most: 1_000_000 },
+];
+const TOPIC_ROOT = "quiznight";
+
+/**
+ * The channels of a room. All but `up` belong to the host.
+ * - state:   for the phones (lean: lobby, question phase, standings)
+ * - present: for the TV (heavy: what the question shows)
+ * - live:    for the TV (light and frequent: reveal, step, standings)
+ * - host:    for the host remote ONLY (what the TV must never see, e.g. the full
+ *            Who-Knows-More answer list). The TV never listens to it.
+ * - beat:    the host's heartbeat (see roomHost.js)
+ * - up:      everybody to the host (join, buzz, pin, answer, leave, commands of the remote)
  */
 export function roomTopics(code) {
-  return {
-    state: `${TOPIC_ROOT}/${code}/state`,
-    up: `${TOPIC_ROOT}/${code}/up`,
-    present: `${TOPIC_ROOT}/${code}/present`,
-    live: `${TOPIC_ROOT}/${code}/live`,
-    host: `${TOPIC_ROOT}/${code}/host`,
-  };
+  const names = ["state", "present", "live", "host", "beat", "up"];
+  return Object.fromEntries(names.map((name) => [name, `${TOPIC_ROOT}/${code}/${name}`]));
 }
 
 /** Generate a short, unambiguous room code (no 0/O/1/I/L). */
@@ -53,112 +53,83 @@ export function newRoomCode() {
   return s;
 }
 
-/**
- * Connect to the broker and subscribe to topics. JSON messages are delivered
- * to onMessage(topic, obj); connection lifecycle to onStatus(status).
- *
- * publish(topic, obj, { retain, key }): a retained topic always ends on its latest
- * content, updates in between may be skipped, and it is repeated for late joiners.
- * Other messages all arrive in order, except that one with a `key` replaces a
- * waiting one with the same key.
- * @returns {{ topics: object, publish: Function, clearRetained: Function, close: Function }}
- */
-export function connectRoom({ code, subscribe = [], onMessage, onStatus, will }) {
-  const topics = roomTopics(code);
-  const clientId = `qn_${code}_${Math.random().toString(36).slice(2, 10)}`;
-  let client = null;
-  let closed = false;
-  const latest = new Map(); // retained topic -> what we say there right now
-  const heard = new Map(); // topic -> what we heard there last
-  const outbox = createOutbox(({ topic, payload, retain }) => {
-    try {
-      client.publish(topic, payload, { qos: 0, retain });
-    } catch {
-      /* transient — ignore */
-    }
-  });
-  const repeatLatest = () => {
-    for (const [topic, payload] of latest) outbox.add({ topic, payload, retain: true }, topic);
-  };
-  const report = (status) => {
-    if (!closed) onStatus?.(status);
-  };
+/** How often (ms) each side looks whether something is missing or due. */
+const TICK = 500;
 
-  import("mqtt")
-    .then(({ default: mqtt }) => {
-      if (closed) return;
-      client = mqtt.connect(BROKER_URL, {
-        clientId,
-        clean: true,
-        connectTimeout: 8000,
-        reconnectPeriod: 3000,
-        keepalive: 30,
-        // The broker publishes this on an ungraceful disconnect (tab closed/crash),
-        // so a stranded retained state self-heals to "cleared".
-        ...(will ? { will: { topic: will.topic, payload: will.payload ?? "", qos: 0, retain: true } } : {}),
-      });
-      client.on("connect", () => {
-        if (closed) return;
-        report("connected");
-        if (subscribe.length)
-          client.subscribe(subscribe, { qos: 0 }, () => {
-            // Everyone but the host (who listens to `up`) asks for the current state.
-            if (!subscribe.includes(topics.up))
-              outbox.add({ topic: topics.up, payload: HELLO, retain: false }, "hello");
-          });
-        // After a dropped connection nobody knows what got through, and the broker has
-        // published the will: say everything again.
-        repeatLatest();
-        outbox.open();
-      });
-      client.on("close", () => {
-        outbox.pause();
-        if (closed) client.end(true); // lost while saying goodbye: don't reconnect
-      });
-      client.on("reconnect", () => report("connecting"));
-      client.on("offline", () => report("offline"));
-      client.on("error", () => report("error"));
-      client.on("message", (topic, payload) => {
-        if (closed) return;
-        const text = payload.toString();
-        if (topic === topics.up) {
-          if (text === HELLO) return repeatLatest();
-        } else {
-          if (heard.get(topic) === text) return; // repeated because someone else asked
-          heard.set(topic, text);
-        }
-        if (!text) return onMessage?.(topic, null); // empty body = cleared retained message (reset signal)
-        let obj;
-        try {
-          obj = JSON.parse(text);
-        } catch {
-          return; // ignore non-JSON
-        }
-        onMessage?.(topic, obj);
-      });
-    })
-    .catch(() => report("error"));
+function connect({ code, side, listen, lastWord, onMessage, onStatus }) {
+  const topics = roomTopics(code);
+  const me = Math.random().toString(36).slice(2, 10);
+  const links = [];
+  let closed = false;
+  let status = null;
+
+  const report = () => {
+    if (closed) return;
+    const now = links.some((link) => link.up)
+      ? "connected"
+      : links.every((link) => link.failures > 1)
+        ? "error"
+        : "connecting";
+    if (now !== status) onStatus?.((status = now));
+  };
+  const talk = side({ topics, links, listen, me, onMessage: (name, msg) => closed || onMessage?.(name, msg) });
+
+  for (const broker of BROKERS) {
+    const link = openLink({
+      broker,
+      clientId: `qn_${code}_${me}`,
+      topics: listen.map((name) => topics[name]),
+      lastWord: lastWord && topics[lastWord],
+      onUp() {
+        report();
+        talk.up(link);
+      },
+      onDown: report,
+      onText: (topic, text) => closed || talk.hear(link, topic, text),
+    });
+    links.push(link);
+  }
+  const timer = setInterval(talk.tick, TICK);
 
   return {
-    topics,
-    publish(topic, obj, { retain = false, key } = {}) {
-      const payload = JSON.stringify(obj);
-      if (retain) latest.set(topic, payload);
-      outbox.add({ topic, payload, retain }, retain ? topic : key);
-    },
-    clearRetained(topic) {
-      latest.delete(topic);
-      outbox.add({ topic, payload: "", retain: true }, topic);
-    },
+    say: talk.say,
     close() {
+      if (closed) return;
       closed = true;
-      try {
-        // What is still waiting (clearing the room's topics) goes out first.
-        if (client?.connected) outbox.drain(() => client.end());
-        else client?.end(true);
-      } catch {
-        /* already closed */
-      }
+      clearInterval(timer);
+      talk.close?.();
+      links.forEach((link) => link.close());
     },
   };
+}
+
+/**
+ * Open a room as its host.
+ * @param {{ code: string, onMessage?: (message: object) => void, onStatus?: (status: string) => void }} room
+ *   onMessage gets what the guests send, every message once; onStatus "connecting", "connected" or "error".
+ * @returns {{ say: (channel: string, content: object | null) => void, close: () => void }}
+ *   `say` tells how things stand on a channel from now on. Contents in between may be skipped, but
+ *   whoever is in the room or comes later ends up with the latest one.
+ */
+export function openRoom({ code, onMessage, onStatus }) {
+  return connect({
+    code,
+    side: hostSide,
+    listen: ["up"],
+    lastWord: "state",
+    onMessage: (_name, msg) => onMessage?.(msg),
+    onStatus,
+  });
+}
+
+/**
+ * Enter a room as a phone, TV or host remote.
+ * @param {{ code: string, listen: string[], onMessage?: (channel: string, content: object | null) => void,
+ *   onStatus?: (status: string) => void }} room `listen`: the channels to follow. onMessage tells how
+ *   things stand there now (null = nothing, or the host is gone).
+ * @returns {{ say: (message: object, options?: { key?: string, life?: number }) => void, close: () => void }}
+ *   `say` sends the host a message (see roomGuest.js for the options).
+ */
+export function enterRoom({ code, listen, onMessage, onStatus }) {
+  return connect({ code, side: guestSide, listen: [...listen, "beat"], onMessage, onStatus });
 }

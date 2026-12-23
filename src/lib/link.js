@@ -1,0 +1,141 @@
+/* ====================================================================
+   ONE WAY INTO A ROOM
+   --------------------------------------------------------------------
+   A connection to one public broker (MQTT over WebSocket): dials, dials
+   again when it was cut off, and sends at the pace this broker puts up
+   with. What is said over it is none of its business (see roomHost.js and
+   roomGuest.js). mqtt is loaded dynamically, so it stays out of the
+   initial bundle until a room opens. Framework-free.
+   ==================================================================== */
+
+import { createOutbox } from "./outbox.js";
+
+/** Pauses (ms) before dialling again, for one failure after the other; the last one repeats. */
+const PAUSES = [300, 1000, 2000, 4000, 8000, 15000];
+/** A call that isn't through after this long (ms) is hung up. */
+const PATIENCE = 9000;
+
+let library = null;
+/** The MQTT library, loaded once for all links. */
+const loadMqtt = () =>
+  (library ??= import("mqtt").then(
+    (module) => module.default,
+    (error) => {
+      library = null; // (offline: try again next time)
+      throw error;
+    },
+  ));
+
+/**
+ * @param {object} way
+ * @param {{ url: string, pace?: number, most?: number }} way.broker Its address, how many messages it
+ *   takes per outbox.SPAN, and the longest message it takes (a longer one would get us thrown out).
+ * @param {string} way.clientId
+ * @param {string[]} way.topics What to listen to.
+ * @param {string} [way.lastWord] The topic on which the broker says "" for us when we are suddenly gone.
+ * @param {() => void} way.onUp Connected, and listening.
+ * @param {() => void} way.onDown Cut off, or not even through. It dials again by itself.
+ * @param {(topic: string, text: string) => void} way.onText
+ */
+export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onText }) {
+  let client = null;
+  let isUp = false;
+  let closed = false;
+  let failures = 0;
+  let pause = null; // timer: until the next call
+  let deadline = null; // timer: how long this call may take
+
+  const outbox = createOutbox(({ topic, text }) => {
+    try {
+      client.publish(topic, text, { qos: 0, retain: false });
+    } catch {
+      /* it is being cut off right now: onDown follows */
+    }
+  }, broker.pace);
+
+  /** Drop the present connection, whatever state it is in. (Its events don't count any more.) */
+  const hangUp = () => {
+    const old = client;
+    client = null;
+    isUp = false;
+    outbox.shut();
+    clearTimeout(deadline);
+    clearTimeout(pause);
+    pause = null;
+    old?.end(true);
+  };
+
+  const lost = () => {
+    hangUp();
+    if (closed) return;
+    pause = setTimeout(dial, PAUSES[Math.min(failures++, PAUSES.length - 1)]);
+    onDown();
+  };
+
+  async function dial() {
+    hangUp();
+    let mine;
+    try {
+      const mqtt = await loadMqtt();
+      if (closed || client) return;
+      mine = client = mqtt.connect(broker.url, {
+        clientId,
+        clean: true,
+        reconnectPeriod: 0, // we see to that ourselves
+        connectTimeout: PATIENCE,
+        keepalive: 30,
+        ...(lastWord ? { will: { topic: lastWord, payload: "", qos: 0, retain: false } } : {}),
+      });
+    } catch {
+      return lost();
+    }
+    deadline = setTimeout(lost, PATIENCE);
+    const on = (event, act) => mine.on(event, (...args) => mine === client && act(...args));
+    on("connect", () =>
+      mine.subscribe(topics, { qos: 0 }, (refused) => {
+        if (mine !== client) return;
+        if (refused) return lost();
+        clearTimeout(deadline);
+        failures = 0;
+        isUp = true;
+        outbox.open();
+        onUp();
+      }),
+    );
+    on("close", lost);
+    on("error", () => {}); // (a "close" follows; without a listener it would be thrown)
+    // What a broker has kept from earlier may belong to a game that is long over: only live words count.
+    on("message", (topic, payload, packet) => packet?.retain || onText(topic, payload.toString()));
+  }
+
+  dial();
+
+  return {
+    get up() {
+      return isUp;
+    },
+    /** How many calls in a row have failed. */
+    get failures() {
+      return failures;
+    },
+    /** Say something, if the line is up. With a `key` it replaces a waiting message with the same key. */
+    send(topic, text, key) {
+      if (isUp && text.length <= (broker.most ?? Infinity)) outbox.add({ topic, text }, key);
+    },
+    /** Call now, if it is only waiting to do so. */
+    hurry() {
+      if (pause) dial();
+    },
+    /** This line leads nowhere: hang up and call again (and maybe reach another of the broker's machines). */
+    again() {
+      dial();
+      onDown();
+    },
+    /** Say what is still waiting, then goodbye (or else the broker would say our last word). */
+    close() {
+      closed = true;
+      if (isUp) outbox.drain(() => client?.end());
+      else hangUp();
+    },
+  };
+}

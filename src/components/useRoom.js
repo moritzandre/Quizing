@@ -9,7 +9,7 @@
    ==================================================================== */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { connectRoom, roomTopics, newRoomCode } from "../lib/realtime.js";
+import { enterRoom, newRoomCode, openRoom } from "../lib/realtime.js";
 import {
   uid,
   num,
@@ -29,6 +29,9 @@ const safeSprite = (e) => (typeof e === "string" && ALL_SPRITES.includes(e) ? e 
 const safeColor = (c) => (typeof c === "string" && PLAYER_COLORS.includes(c) ? c : null);
 /** The skin the host is wearing, from an (untrusted) state message; null when it says nothing valid. */
 const hostEdition = (msg) => (EDITIONS.includes(msg?.edition) ? msg.edition : null);
+
+/** How long (ms) a buzz or a command of the remote is worth sending again: later it would only surprise. */
+const TAP_LIFE = 4000;
 
 /** Phone phases that accept a submitted `answer` (used to drop post-reveal/idle taps). */
 const ANSWER_PHASES = ["choice", "number", "text", "slider"];
@@ -103,31 +106,25 @@ export function useHostRoom() {
   participantsRef.current = participants;
 
   const pushState = useCallback(() => {
-    const conn = connRef.current;
-    if (!conn) return;
-    conn.publish(
-      conn.topics.state,
-      {
-        ...phaseRef.current,
-        here: Object.keys(participantsRef.current), // who we know; a phone missing here joins again
-        lockedBy: lockedRef.current,
-        ...(outRef.current.length ? { out: outRef.current } : {}),
-        ...(missesRef.current ? { misses: missesRef.current } : {}),
-        ...(editionRef.current ? { edition: editionRef.current } : {}),
-        round: roundRef.current,
-        ...(scoresRef.current ? { scores: scoresRef.current } : {}),
-        ...(endInfoRef.current ? { ended: true, ...endInfoRef.current } : {}),
-        // never broadcast the passphrase itself — only that one is required, plus
-        // which devices have been admitted/rejected (random deviceIds, not sensitive).
-        ...(roomPassRef.current
-          ? { needsPass: true, admitted: [...admittedRef.current], rejected: [...rejectedRef.current] }
-          : {}),
-        // results of relayed player-creation, keyed by the requesting deviceId
-        // (just { reqId, id } — no PII; the PIN never travels through the broker).
-        ...(Object.keys(createdRef.current).length ? { created: createdRef.current } : {}),
-      },
-      { retain: true },
-    );
+    connRef.current?.say("state", {
+      ...phaseRef.current,
+      here: Object.keys(participantsRef.current), // who we know; a phone missing here joins again
+      lockedBy: lockedRef.current,
+      ...(outRef.current.length ? { out: outRef.current } : {}),
+      ...(missesRef.current ? { misses: missesRef.current } : {}),
+      ...(editionRef.current ? { edition: editionRef.current } : {}),
+      round: roundRef.current,
+      ...(scoresRef.current ? { scores: scoresRef.current } : {}),
+      ...(endInfoRef.current ? { ended: true, ...endInfoRef.current } : {}),
+      // never broadcast the passphrase itself — only that one is required, plus
+      // which devices have been admitted/rejected (random deviceIds, not sensitive).
+      ...(roomPassRef.current
+        ? { needsPass: true, admitted: [...admittedRef.current], rejected: [...rejectedRef.current] }
+        : {}),
+      // results of relayed player-creation, keyed by the requesting deviceId
+      // (just { reqId, id } — no PII; the PIN never travels through the broker).
+      ...(Object.keys(createdRef.current).length ? { created: createdRef.current } : {}),
+    });
   }, []);
   const pushStateRef = useRef(pushState);
   pushStateRef.current = pushState;
@@ -135,8 +132,7 @@ export function useHostRoom() {
   useEffect(() => {
     pushStateRef.current();
   }, [participants]);
-  // Mirror the live standings onto phones (so each player sees their own score
-  // + rank). Re-asserts the retained state with the latest scores attached.
+  // Mirror the live standings onto phones (so each player sees their own score + rank).
   const pushScores = useCallback((standings) => {
     scoresRef.current = Array.isArray(standings) ? standings : null;
     pushStateRef.current();
@@ -153,8 +149,8 @@ export function useHostRoom() {
     roundRef.current = ri;
     pushStateRef.current();
   }, []);
-  // Flag the game as over on the retained state so phones can write their own
-  // stat row (they have no `game` object). Pass null when leaving the end stage.
+  // Tell the phones that the game is over, so they can write their own stat row
+  // (they have no `game` object). Pass null when leaving the end stage.
   const setEnded = useCallback((meta) => {
     endInfoRef.current =
       meta && meta.gameId
@@ -195,20 +191,11 @@ export function useHostRoom() {
   }, []);
 
   // Stream the clean TV mirror: present = heavy/per-question, live = light/frequent.
-  const pushPresent = useCallback((payload) => {
-    const conn = connRef.current;
-    if (conn) conn.publish(conn.topics.present, payload, { retain: true });
-  }, []);
-  const pushLive = useCallback((payload) => {
-    const conn = connRef.current;
-    if (conn) conn.publish(conn.topics.live, payload, { retain: true });
-  }, []);
-  // Host-only aux (e.g. the Who-Knows-More answer list) — only the host remote
-  // subscribes to this topic, never the TV, so present/live stay leak-free.
-  const pushHost = useCallback((payload) => {
-    const conn = connRef.current;
-    if (conn) conn.publish(conn.topics.host, payload, { retain: true });
-  }, []);
+  const pushPresent = useCallback((payload) => connRef.current?.say("present", payload), []);
+  const pushLive = useCallback((payload) => connRef.current?.say("live", payload), []);
+  // Host-only aux (e.g. the Who-Knows-More answer list): only the host remote
+  // listens to this channel, never the TV, so present/live stay leak-free.
+  const pushHost = useCallback((payload) => connRef.current?.say("host", payload), []);
 
   const enable = useCallback(
     (reuseCode) => {
@@ -233,18 +220,11 @@ export function useHostRoom() {
       openBuzzer();
       setPins({});
       setAnswers({});
-      connRef.current = connectRoom({
+      connRef.current = openRoom({
         code: c,
-        subscribe: [roomTopics(c).up],
-        // If the host tab closes ungracefully, the broker clears the retained
-        // state so late/returning phones don't see a dead question.
-        will: { topic: roomTopics(c).state, payload: "" },
-        onStatus: (s) => {
-          setStatus(s);
-          if (s === "connected") pushStateRef.current(); // (re)assert retained state once connected
-        },
-        onMessage: (_topic, msg) => {
-          if (!msg || !msg.deviceId) return;
+        onStatus: setStatus,
+        onMessage: (msg) => {
+          if (!msg.deviceId) return;
           // Optional passphrase gate: ignore player actions from devices that
           // haven't been admitted (joined with the correct passphrase).
           if (
@@ -409,19 +389,13 @@ export function useHostRoom() {
           }
         },
       });
+      pushStateRef.current(); // (goes out as soon as the connection is up)
     },
     [openBuzzer],
   );
 
   const disable = useCallback(() => {
-    const conn = connRef.current;
-    if (conn) {
-      conn.clearRetained(conn.topics.state);
-      conn.clearRetained(conn.topics.present);
-      conn.clearRetained(conn.topics.live);
-      conn.clearRetained(conn.topics.host);
-      conn.close();
-    }
+    connRef.current?.close();
     saveRoomCode(null);
     connRef.current = null;
     phaseRef.current = { phase: "idle", qKey: null };
@@ -447,18 +421,10 @@ export function useHostRoom() {
     cmdIdRef.current = 0;
   }, [openBuzzer]);
 
-  // Tear down on unmount — clear retained topics first so they don't strand phones/TVs.
   useEffect(
     () => () => {
       Object.values(leaveTimersRef.current).forEach(clearTimeout);
-      const c = connRef.current;
-      if (c) {
-        c.clearRetained(c.topics.state);
-        c.clearRetained(c.topics.present);
-        c.clearRetained(c.topics.live);
-        c.clearRetained(c.topics.host);
-        c.close();
-      }
+      connRef.current?.close();
     },
     [],
   );
@@ -591,9 +557,9 @@ export function useHostRoom() {
 }
 
 /**
- * TV-side room: read-only mirror of the host for #/present/<code>. Subscribes to
- * the present (heavy) + live (light) topics and the lean state topic — the
- * latter clearing (empty body) signals the host left, so the TV can wait.
+ * TV-side room: read-only mirror of the host for #/present/<code>. Follows the
+ * present (heavy) + live (light) channels and the lean state channel: when there
+ * is nothing on the latter, the host has left, and the TV can wait.
  * All payloads are validated; the broker is never trusted.
  */
 export function usePresenterRoom(code, opts = {}) {
@@ -618,20 +584,16 @@ export function usePresenterRoom(code, opts = {}) {
       setStatus("error");
       return;
     }
-    const topics = roomTopics(validCode);
-    // The host remote also reads the host-only topic (reveal aids the TV never sees).
-    const subscribe = isHost
-      ? [topics.present, topics.live, topics.state, topics.host]
-      : [topics.present, topics.live, topics.state];
-    const conn = connectRoom({
+    const conn = enterRoom({
       code: validCode,
-      subscribe,
+      // The host remote also reads the host-only channel (reveal aids the TV never sees).
+      listen: ["present", "live", "state", ...(isHost ? ["host"] : [])],
       onStatus: setStatus,
-      onMessage: (topic, msg) => {
-        if (topic === topics.present) setPresent(msg ? normalizePresent(msg) : null);
-        else if (topic === topics.live) setLive(msg ? normalizeLive(msg) : null);
-        else if (topic === topics.state) {
-          setAlive(!!msg); // empty retained body = host gone
+      onMessage: (channel, msg) => {
+        if (channel === "present") setPresent(msg ? normalizePresent(msg) : null);
+        else if (channel === "live") setLive(msg ? normalizeLive(msg) : null);
+        else if (channel === "state") {
+          setAlive(!!msg); // nothing = the host is gone
           const by = typeof msg?.lockedBy === "string" ? msg.lockedBy : null;
           const wrong = strings(msg?.out);
           const entities = by || wrong.length ? normalizePhoneScores(msg.scores) : [];
@@ -640,7 +602,7 @@ export function usePresenterRoom(code, opts = {}) {
           setOut(entities.filter((s) => s.deviceIds.some((d) => wrong.includes(d))).map((s) => s.id));
           setMisses(num(msg?.misses, 0));
           setEdition((was) => hostEdition(msg) || was);
-        } else if (topic === topics.host) setHostAux(msg ? normalizeHostAux(msg) : null);
+        } else if (channel === "host") setHostAux(msg ? normalizeHostAux(msg) : null);
       },
     });
     connRef.current = conn;
@@ -649,10 +611,9 @@ export function usePresenterRoom(code, opts = {}) {
 
   // Host-remote: send a control command up to the host (ignored by the TV view).
   const sendCtrl = useCallback((action, args) => {
-    const conn = connRef.current;
-    if (!conn || typeof action !== "string") return;
+    if (typeof action !== "string") return;
     const key = action === "volume" ? action : undefined; // a dragged slider: only the last position counts
-    conn.publish(conn.topics.up, { type: "ctrl", action, args: args || {}, deviceId: id.current }, { key });
+    connRef.current?.say({ type: "ctrl", action, args: args || {}, deviceId: id.current }, { key, life: TAP_LIFE });
   }, []);
 
   return { status, present, live, alive, hostAux, edition, lockedBy, buzzer, out, misses, sendCtrl };
@@ -680,13 +641,12 @@ export function usePlayerRoom(code) {
       setStatus("error");
       return;
     }
-    const conn = connectRoom({
+    const conn = enterRoom({
       code: validCode,
-      subscribe: [roomTopics(validCode).state],
+      listen: ["state"],
       onStatus: setStatus,
-      // null = cleared retained state (host left) → fall back to the lobby screen.
-      onMessage: (_topic, msg) => {
-        const obj = msg && typeof msg === "object" && !Array.isArray(msg) ? msg : null;
+      // null = the host has left → fall back to the lobby screen.
+      onMessage: (_channel, obj) => {
         setEdition((was) => hostEdition(obj) || was);
         setState(
           obj
@@ -736,9 +696,9 @@ export function usePlayerRoom(code) {
     return () => conn.close();
   }, [validCode]);
 
-  const send = useCallback((obj) => {
-    const conn = connRef.current;
-    if (conn) conn.publish(conn.topics.up, { ...obj, deviceId: id.current });
+  // Every kind of message has its own key: a newer one replaces one that is still under way.
+  const send = useCallback((obj, opts) => {
+    connRef.current?.say({ ...obj, deviceId: id.current }, { key: obj.type, ...opts });
   }, []);
 
   // The host lists who it knows. When we have joined but are missing there, our join got
@@ -769,15 +729,15 @@ export function usePlayerRoom(code) {
   );
   // Buzzes, pins and answers are stamped with the question they're for, so the host can drop
   // a stale redelivery or a late tap that lands after the question already moved on.
-  const reply = useCallback((obj) => send({ ...obj, qKey: stateRef.current?.qKey ?? null }), [send]);
-  const buzz = useCallback(() => reply({ type: "buzz", name }), [reply, name]);
+  const reply = useCallback((obj, opts) => send({ ...obj, qKey: stateRef.current?.qKey ?? null }, opts), [send]);
+  const buzz = useCallback(() => reply({ type: "buzz", name }, { life: TAP_LIFE }), [reply, name]);
   const sendPin = useCallback((lat, lng) => reply({ type: "pin", lat, lng }), [reply]);
   const sendAnswer = useCallback((value) => reply({ type: "answer", value }), [reply]);
   // `mayReturn`: the page is only being hidden. If it comes back, it joins again by itself.
   const leave = useCallback(
     ({ mayReturn = false } = {}) => {
       if (!mayReturn) joinRef.current = null;
-      send({ type: "leave" });
+      send({ type: "leave" }, { life: 0 }); // (only once: it must not arrive after we have come back)
     },
     [send],
   );

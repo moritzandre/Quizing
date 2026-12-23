@@ -181,7 +181,7 @@ export default function JoinView({ code }) {
   const autoRef = useRef(false);
   useEffect(() => {
     if (autoRef.current || joined || !lastJoin || lastJoin.code !== code) return;
-    if (!room.state) return; // wait for the host's retained state (= room alive)
+    if (!room.state) return; // wait until the host is heard (= room alive)
     if (pb.configured && (!pb.ready || !pb.current)) return; // configured: need our chosen player loaded
     const teamsList = room.state.teams;
     if (teamsList && !(lastJoin.teamId && teamsList.some((tm) => tm.id === lastJoin.teamId))) return;

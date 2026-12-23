@@ -66,7 +66,7 @@ npm run dev
 
 Open a game's setup screen and **Enable phone buzzers**. A QR code and 4-letter room code appear; players scan it to open the join page (`#/join/<code>`) on their phones, enter a name (and pick a team, in team mode), and they're in. Each question type drives the right phone screen: a big **Buzz** button on most rounds (first to tap locks the others out, and the host screen beeps and names them); a mini-map to drop a pin on map rounds; A/B/C/D buttons on multiple-choice rounds; a number pad on closest-number rounds.
 
-It works with **no backend**: phones and host talk over a free public MQTT-over-WebSocket broker, with the random room code as the only privacy boundary — fine for a living-room game, not for anything sensitive. Map tiles and the buzzer both need internet.
+It works with **no backend**: phones and host talk over two free public MQTT-over-WebSocket brokers at once (so it doesn't matter if one of them has a bad day), with the random room code as the only privacy boundary — fine for a living-room game, not for anything sensitive. Map tiles and the buzzer both need internet.
 
 **Using it on your home network (no deploy):** the QR encodes whatever URL the host opened, and `localhost` isn't reachable from a phone — so open the app via your machine's LAN address. `npm run dev` already binds to all interfaces and prints a **Network** URL (e.g. `http://192.168.1.23:5173/`); open _that_ on the host machine, and the QR will point phones to it. Phones must be on the same Wi-Fi. (BuzzerPanel shows a warning if you opened the app on `localhost`.) The deployed site works too.
 
@@ -105,9 +105,9 @@ A GitHub Actions workflow ([.github/workflows/deploy.yml](.github/workflows/depl
 
 The Vite `base` is relative and routing is hash-based, so the build also works under a custom domain or `npm run preview`. For Netlify/Vercel, point them at the `dist` output of `npm run build`.
 
-> **Cross-network play:** because the join QR encodes wherever the host loaded the app and the buzzer broker is public internet, players reach the host **from any network** when everyone uses the deployed URL (the same-Wi-Fi requirement only applies to the local `npm run dev` server, whose QR points at the host's LAN IP).
+> **Cross-network play:** because the join QR encodes wherever the host loaded the app and the buzzer brokers are public internet, players reach the host **from any network** when everyone uses the deployed URL (the same-Wi-Fi requirement only applies to the local `npm run dev` server, whose QR points at the host's LAN IP).
 
-> **Keeping a game private:** the host can set an optional **join passphrase** (in the buzzer panel) that players must enter to join — the host only admits correct-passphrase devices and ignores everyone else, and the passphrase is never put in the QR or broadcast (share it out loud). Note this is a _soft_ gate for a friends game, not hard security: the app itself is publicly loadable (any free static host is), and the passphrase rides the public broker in the join message, so a determined sniffer could capture it. For true access control you'd need gated hosting (e.g. Cloudflare Access) or real auth.
+> **Keeping a game private:** the host can set an optional **join passphrase** (in the buzzer panel) that players must enter to join — the host only admits correct-passphrase devices and ignores everyone else, and the passphrase is never put in the QR or broadcast (share it out loud). Note this is a _soft_ gate for a friends game, not hard security: the app itself is publicly loadable (any free static host is), and the passphrase rides the public brokers in the join message, so a determined sniffer could capture it. For true access control you'd need gated hosting (e.g. Cloudflare Access) or real auth.
 
 ## Persistent players + stats (optional)
 

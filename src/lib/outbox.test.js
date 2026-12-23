@@ -14,12 +14,12 @@ describe("createOutbox", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("holds everything back until the connection is up, then sends in order", async () => {
+  it("sends in order, and nothing before the connection is up", async () => {
     const { box, messages } = setup({ open: false });
-    ["a", "b", "c"].forEach((m) => box.add(m));
-    await tick(5000);
-    expect(messages()).toEqual([]);
+    box.add("too early");
     box.open();
+    ["a", "b", "c"].forEach((m) => box.add(m));
+    await tick();
     expect(messages()).toEqual(["a", "b", "c"]);
   });
 
@@ -52,15 +52,27 @@ describe("createOutbox", () => {
     for (let i = LIMIT; i < sent.length; i++) expect(sent[i].at - sent[i - LIMIT].at).toBeGreaterThanOrEqual(SPAN);
   });
 
-  it("collects while the connection is down and goes on afterwards", async () => {
-    const { box, messages } = setup();
-    box.pause();
-    box.add("old", "state");
-    box.add("new", "state");
-    await tick(3000);
-    expect(messages()).toEqual([]);
+  it("takes as many as the broker is known to take", async () => {
+    const sent = [];
+    const box = createOutbox((message) => sent.push(message), 30);
     box.open();
-    expect(messages()).toEqual(["new"]);
+    for (let i = 0; i < 40; i++) box.add(i);
+    await tick();
+    expect(sent).toHaveLength(30);
+    await tick(SPAN);
+    expect(sent).toHaveLength(40);
+  });
+
+  it("forgets what was waiting when the connection is lost", async () => {
+    const { box, messages } = setup();
+    for (let i = 0; i < LIMIT + 2; i++) box.add(i);
+    await tick();
+    box.shut();
+    await tick(SPAN);
+    box.open();
+    box.add("new");
+    await tick();
+    expect(messages()).toEqual([...Array(LIMIT).keys(), "new"]);
   });
 
   it("drain reports back only when the queue is empty", async () => {
