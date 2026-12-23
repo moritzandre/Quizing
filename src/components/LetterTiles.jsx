@@ -69,7 +69,7 @@ export default function LetterTiles({ letters, answer = null, compact = false, c
                   style={{ "--i": n }}
                   aria-hidden
                 >
-                  <LetterTile letter={letter} n={i} place={n} solved={solved} />
+                  <LetterTile letter={letter} n={i} solved={solved} delay={0.55 + n * 0.05} />
                 </span>
               </span>
             </span>

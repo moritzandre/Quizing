@@ -159,8 +159,8 @@ export const SongStage = piece("SongStage", PlainStage);
     container; takes what PictureCanvas takes, except for the `look`:
     `{shape, img?, effect?, progress?, running?, revealed?, left?, value?, note?, children}`. */
 export const PictureStage = piece("PictureStage", PlainPicture);
-/** One tile of a word puzzle; it fills its (positioned) parent, which is 1em wide: `{letter, n, place,
-    solved}`, `n` = which tile it is, `place` = where in the word it lies now. */
+/** One tile of a word puzzle or a number; it fills its (positioned) parent, which is 1em wide: `{letter,
+    n, solved, delay?}`, `n` = which tile it is, `delay` = when it lights up after it is solved (seconds). */
 export const LetterTile = piece("LetterTile", PlainLetter);
 /** Rains down once when somebody has won: `{count?}`. */
 export const Confetti = piece("Confetti", PlainConfetti);

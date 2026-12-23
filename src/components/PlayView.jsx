@@ -118,6 +118,8 @@ import FusionImage from "./FusionImage.jsx";
 import QuizPicture from "./QuizPicture.jsx";
 import HintMedia from "./HintMedia.jsx";
 import LetterTiles from "./LetterTiles.jsx";
+import NumberTiles from "./NumberTiles.jsx";
+import GuessTrack from "./GuessTrack.jsx";
 import SpectrumBar from "./SpectrumBar.jsx";
 import { TraitForm, GuessGrid, TraitLegend, CharacterField, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
 
@@ -143,7 +145,7 @@ const FANFARE_MS = 900; // so long the song waits before it goes on after the an
 
 /** Its layouts (of a Glide): everything in the middle of the screen, or around something that
     takes all the room there is. */
-const CENTERED = "flex flex-1 flex-col items-center justify-center pb-6 text-center";
+const CENTERED = "flex flex-1 flex-col items-center justify-center pb-6 text-center short:pb-2";
 const FILLING = "flex h-full min-h-0 flex-col pb-2 text-center";
 /** Below a picture or a clip there is room for the answer and a button from the start, so the
     picture doesn't have to move for them. On a laptop they stand side by side and leave more to it. */
@@ -154,7 +156,7 @@ const FOOT =
 const Question = ({ big = false, children }) => (
   <h2
     className={`mx-auto w-full max-w-[18em] shrink-0 text-balance font-bold leading-snug tracking-tight [.qn-present_&]:max-w-[12.8em] ${
-      big ? "text-3xl md:text-5xl" : "text-2xl md:text-4xl"
+      big ? "text-3xl md:text-5xl short:md:text-4xl" : "text-2xl md:text-4xl short:md:text-3xl"
     }`}
   >
     <Words text={children} />
@@ -1749,8 +1751,10 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   const answerText = "qn-pop qn-answer font-bold text-indigo-600 dark:text-indigo-400";
   /* what the next step takes away */
   const Cost = ladder?.cost > 0 && <span className="text-sm text-stone-400">(−{ladder.cost})</span>;
+  /* where the way on is: below everything else, but never out of sight */
+  const WAY_ON = "sticky bottom-2 z-10";
   const Onwards = (
-    <div className="qn-arrive mt-8" style={{ "--after": "0.4s" }}>
+    <div className={`qn-arrive mt-8 short:mt-5 ${WAY_ON}`} style={{ "--after": "0.4s" }}>
       {NextBtn}
     </div>
   );
@@ -1764,7 +1768,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         {Onwards}
       </>
     ) : (
-      <div className="mt-9 flex flex-wrap justify-center gap-3">
+      <div className={`mt-9 flex flex-wrap justify-center gap-3 short:mt-5 ${WAY_ON}`}>
         {buttons}
         {RevealBtn}
       </div>
@@ -2166,18 +2170,16 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     body = (
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
+        <NumberTiles key={qKey} value={game.revealed ? q.answer : null} unit={q.unit} className="mt-7 short:mt-4" />
         {AnswersIn}
-        {resolution(
-          q.answer != null ? (
+        {resolution(q.answer == null ? "—" : null, {
+          more: (
             <>
-              <AnimatedNumber value={q.answer} from={0} />
-              {q.unit ? ` ${q.unit}` : ""}
+              <GuessTrack {...how} answer={q.answer} className={`mt-3 ${rows.length > 4 ? "short:hidden" : ""}`} />
+              <OutcomeStrip {...how} brief={rows.length > 4} after="1.4s" className="mt-5 short:mt-3" />
             </>
-          ) : (
-            "—"
           ),
-          { size: "text-3xl md:text-5xl", more: <Outcome {...how} unit={q.unit} /> },
-        )}
+        })}
       </Glide>
     );
   }

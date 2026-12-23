@@ -28,10 +28,10 @@ const ICING = ["#fff7e6", "#ffc4dc", "#c9f3d6", "#fff7e6", "#ffe49a"];
 const baked = (icing) => pixelUri(COOKIE, { o: "#4f240c", l: "#e4a763", b: "#c07c3d", d: "#8f501e", w: icing });
 const GOLDEN = pixelUri(COOKIE, { o: "#6b3706", l: "#fff3b8", b: "#ffcb45", d: "#cf8a16", w: "#ffffff" });
 
-/** @param {{letter: string, n: number, place: number, solved: boolean}} props See `LetterTile` in ../kit.jsx. */
-export default function LetterTile({ letter, n, place, solved }) {
+/** @param {{letter: string, n: number, solved: boolean, delay?: number}} props See `LetterTile` in ../kit.jsx. */
+export default function LetterTile({ letter, n, solved, delay = 0 }) {
   const look = "absolute inset-[3%] h-[94%] w-[94%] max-w-none [image-rendering:pixelated]";
-  const settled = { transitionDelay: solved ? `${0.55 + place * 0.05}s` : "0s" };
+  const settled = { transitionDelay: solved ? `${delay}s` : "0s" };
   return (
     <>
       <img

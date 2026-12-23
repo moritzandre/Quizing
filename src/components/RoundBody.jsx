@@ -29,6 +29,8 @@ import FusionImage from "./FusionImage.jsx";
 import QuizPicture from "./QuizPicture.jsx";
 import HintMedia from "./HintMedia.jsx";
 import LetterTiles from "./LetterTiles.jsx";
+import NumberTiles from "./NumberTiles.jsx";
+import GuessTrack from "./GuessTrack.jsx";
 import MediaPlayer from "./MediaPlayer.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
@@ -439,16 +441,15 @@ export default function RoundBody({
     return (
       <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        {answer != null && (
-          <p className={`${answerCls} inline-flex items-center gap-2`}>
-            <Target size={28} />
-            <span>
-              {Number.isFinite(answer) ? <AnimatedNumber value={answer} from={0} /> : answer}
-              {reveal.unit ? ` ${reveal.unit}` : ""}
-            </span>
-          </p>
+        <NumberTiles key={qKey} value={answer} unit={q.unit} compact={compact} className={compact ? "mt-4" : "mt-8"} />
+        {compact ? (
+          <Outcome {...how} />
+        ) : (
+          <>
+            <GuessTrack {...how} answer={answer} className="mt-4" />
+            <OutcomeStrip {...how} brief={results.length > 4} after="1.4s" className="mt-[2.5vh]" />
+          </>
         )}
-        <Outcome {...how} unit={reveal?.unit} />
       </Glide>
     );
   }

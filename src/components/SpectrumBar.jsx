@@ -9,26 +9,10 @@
    caller passes `target`/`marks` only once revealed.
    ==================================================================== */
 
-import { Avatar, PLATE } from "./ui.jsx";
+import { PLATE } from "./ui.jsx";
+import ScaleMarks from "./ScaleMarks.jsx";
 
 const clamp = (n) => Math.max(0, Math.min(100, n));
-
-/**
- * Guesses that lie close together stand one behind the other: gives each its level.
- * @param {Array<{value:number}>} marks
- * @param {number} gap How far apart two need to be on the same level (0–100).
- */
-function levels(marks, gap) {
-  const last = []; // where the last one of each level stands
-  return [...marks]
-    .sort((a, b) => a.value - b.value)
-    .map((m) => {
-      let level = last.findIndex((at) => m.value - at >= gap);
-      if (level < 0) level = last.length;
-      last[level] = m.value;
-      return { ...m, level };
-    });
-}
 
 /**
  * @param {object} props
@@ -52,31 +36,12 @@ export default function SpectrumBar({
   const show = revealed && target != null;
   const lo = show ? clamp(target - band) : 0;
   const hi = show ? clamp(target + band) : 0;
-  const size = compact ? 22 : Math.max(32, Math.round(window.innerHeight * 0.042));
-  const placed = show ? levels(marks, compact ? 8 : 6) : [];
-  const top = Math.max(0, ...placed.map((m) => m.level));
-  const step = Math.min(size * 0.6, (size * 2.4) / Math.max(1, top)); // however many there are, it stays low
   return (
     <div className={`mx-auto w-full ${compact ? "max-w-md px-3" : "max-w-2xl xl:max-w-4xl"}`}>
-      {/* the guesses stand on the bar, so they never cover the target line */}
-      <div className="relative" style={{ height: size + 12 + top * step }}>
-        {placed.map((m, i) => (
-          <div
-            key={i}
-            className="absolute bottom-0 -translate-x-1/2"
-            style={{ left: `${clamp(m.value)}%`, zIndex: top - m.level }}
-            title={m.label}
-          >
-            <div className="qn-drop flex flex-col items-center" style={{ "--i": i, "--after": "0.25s" }}>
-              <Avatar color={m.color || "#6366f1"} emoji={m.emoji} name={m.label} size={size} />
-              <span
-                className="w-1 rounded-b-full"
-                style={{ height: 8 + m.level * step, background: m.color || "#6366f1" }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
+      <ScaleMarks
+        marks={show ? marks.map((m) => ({ ...m, value: clamp(m.value) })).sort((a, b) => a.value - b.value) : []}
+        compact={compact}
+      />
       <div
         className={`relative ${compact ? "h-6" : "h-9 md:h-11"} overflow-hidden rounded-full ring-2 ring-white/70 dark:ring-stone-950/60`}
       >

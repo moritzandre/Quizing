@@ -78,9 +78,40 @@
     transform: translateY(-90px);
   }
 }
+/* walks in from the end of a scale, `--way` away from where it will stand */
+.qn-walk {
+  --start: calc(var(--after, 0s) + var(--i, 0) * 0.16s);
+  transform-origin: 50% 100%;
+  animation:
+    qn-walk 1s var(--start) var(--ease-glide) backwards,
+    qn-waddle 1s var(--start) linear;
+}
+@keyframes qn-walk {
+  from {
+    opacity: 0;
+    translate: var(--way) 0;
+  }
+  15% {
+    opacity: 1;
+  }
+}
+@keyframes qn-waddle {
+  8% {
+    rotate: 11deg;
+  }
+  24% {
+    rotate: -10deg;
+  }
+  42% {
+    rotate: 7deg;
+  }
+  62% {
+    rotate: -4deg;
+  }
+}
 /* opens up to both sides (its transform-origin says from where) */
 .qn-widen {
-  animation: qn-widen 0.8s var(--ease-spring) backwards;
+  animation: qn-widen 0.8s var(--after, 0s) var(--ease-spring) backwards;
 }
 @keyframes qn-widen {
   from {
@@ -293,6 +324,21 @@
     transform: translateY(-5%) scale(0.96, 1.05);
   }
 }
+/* a reel that has stopped */
+.qn-thud {
+  animation: qn-thud 0.45s ease-out;
+}
+@keyframes qn-thud {
+  from {
+    transform: translateY(-8%) scale(0.95, 1.08);
+  }
+  35% {
+    transform: translateY(6%) scale(1.1, 0.88);
+  }
+  65% {
+    transform: translateY(-4%) scale(0.97, 1.04);
+  }
+}
 /* a light that looks for the hidden spot; it is as wide as its way */
 .qn-seek {
   animation: qn-seek 3.6s ease-in-out infinite alternate;
@@ -345,6 +391,7 @@
   .qn-stagger > *,
   .qn-word,
   .qn-drop,
+  .qn-walk,
   .qn-widen,
   .qn-rise,
   .qn-swap-in,
@@ -358,6 +405,7 @@
   .qn-float,
   .qn-jumble,
   .qn-settle,
+  .qn-thud,
   .qn-chase,
   .qn-beat,
   .qn-eyes {

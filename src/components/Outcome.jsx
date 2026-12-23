@@ -8,6 +8,7 @@
 
 import { Zap } from "lucide-react";
 import { PLACE_TYPES } from "../lib/model.js";
+import { writeNumber } from "../lib/guess.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { Avatar, Rank, colorAt } from "./ui.jsx";
 import Glide from "./Glide.jsx";
@@ -38,18 +39,22 @@ const Points = ({ pts, base }) => (
   </span>
 );
 
+/** Rounds where everybody answers with a number. */
+const isNumber = (type) => type === "number" || type === "spectrum";
+
 /** The numbers behind a row, in words. */
-function useWords(type, unit) {
+function useWords(type) {
   const { t, lang } = useI18n();
   const write = (n, digits) => n.toLocaleString(lang, { maximumFractionDigits: digits });
   return {
     said: ({ said }) => {
-      if (type === "number" || type === "spectrum") return said === "" ? "" : `${said}${unit ? ` ${unit}` : ""}`;
+      if (isNumber(type)) return said === "" ? "" : writeNumber(+said, lang);
       return typeof said === "string" && said ? t("play.said", { text: said }) : "";
     },
     aside: ({ off, ms }) => {
       if (type === "map") return off == null ? "" : `${write(off, off < 10 ? 1 : 0)} km`;
-      if (off != null) return off === 0 ? t("play.spotOn") : t("play.offBy", { n: write(off, 2) });
+      if (off != null)
+        return off === 0 ? t("play.spotOn") : t("play.offBy", { n: writeNumber(Math.round(off * 100) / 100, lang) });
       return ms == null ? "" : t("play.seconds", { n: (Math.round(ms / 100) / 10).toLocaleString(lang) });
     },
   };
@@ -68,15 +73,15 @@ const LOOK = {
  * @param {Array<object>} props.rows
  * @param {Array<{id: string, name: string, color?: string, emoji?: string}>} props.players
  * @param {number} [props.base] The question's points: whoever has more was quick.
- * @param {string} [props.unit] What a number counts.
+ * @param {string} [props.after] When the first row comes.
  * @param {string} [props.className]
  */
-export function Outcome({ type, rows, players, base = Infinity, unit = "", className = "" }) {
-  const { said, aside } = useWords(type, unit);
+export function Outcome({ type, rows, players, base = Infinity, after = "0.35s", className = "" }) {
+  const { said, aside } = useWords(type);
   const places = PLACE_TYPES.includes(type);
   if (!rows.length) return null;
   return (
-    <div className={`mx-auto mt-5 w-full ${className}`} style={{ "--after": "0.35s" }}>
+    <div className={`mx-auto mt-5 w-full ${className}`} style={{ "--after": after }}>
       <Glide
         className={`qn-stagger qn-read mx-auto grid gap-1.5 text-left text-sm ${
           rows.length > 4 ? "max-w-3xl sm:grid-cols-2 [.qn-present_&]:max-w-6xl" : "max-w-md [.qn-present_&]:max-w-3xl"
@@ -99,8 +104,15 @@ export function Outcome({ type, rows, players, base = Infinity, unit = "", class
               )}
               <Avatar color={p.color || colorAt(i)} emoji={p.emoji} name={p.name} size="1.8em" />
               <span className="max-w-[45%] shrink-0 truncate font-semibold">{p.name}</span>
-              <span className="min-w-0 flex-1 truncate text-stone-600 dark:text-stone-300">{said(row)}</span>
-              <span className="shrink-0 text-[0.85em] tabular-nums text-stone-500 dark:text-stone-400">
+              {/* if there isn't room for both: a number is short enough to be read as a whole */}
+              <span
+                className={`truncate text-stone-600 dark:text-stone-300 ${isNumber(type) ? "shrink-0 font-semibold tabular-nums" : "min-w-0 flex-1"}`}
+              >
+                {said(row)}
+              </span>
+              <span
+                className={`truncate text-right text-[0.85em] tabular-nums text-stone-500 dark:text-stone-400 ${isNumber(type) ? "min-w-0 flex-1" : "shrink-0"}`}
+              >
                 {aside(row)}
               </span>
               {row.pts !== 0 && <Points pts={row.pts} base={base} />}
@@ -113,14 +125,16 @@ export function Outcome({ type, rows, players, base = Infinity, unit = "", class
 }
 
 /**
- * The same in one line, below things that need the room (options, a map, a picture): the
- * answers themselves are to be seen there. Takes the props of `Outcome`.
+ * The same in one line, below things that need the room (options, a map, a track): the
+ * answers themselves are to be seen there. Takes the props of `Outcome`, and `brief` = without
+ * how far off or how quick it was.
  */
-export function OutcomeStrip({ type, rows, players, base = Infinity, className = "" }) {
-  const { said, aside } = useWords(type, "");
+export function OutcomeStrip({ type, rows, players, base = Infinity, brief = false, after = "0.35s", className = "" }) {
+  const { said, aside } = useWords(type);
+  const places = PLACE_TYPES.includes(type);
   if (!rows.length) return null;
   return (
-    <div className={`mx-auto w-full ${className}`} style={{ "--after": "0.35s" }}>
+    <div className={`mx-auto w-full ${className}`} style={{ "--after": after }}>
       <Glide className="qn-stagger qn-read flex flex-wrap items-center justify-center gap-1.5 text-sm">
         {rows.map((row) => {
           const i = players.findIndex((p) => p.id === row.id);
@@ -130,12 +144,15 @@ export function OutcomeStrip({ type, rows, players, base = Infinity, className =
               key={row.id}
               className={`inline-flex max-w-full items-center gap-[0.45em] rounded-full border py-[0.18em] pl-[0.25em] pr-[0.8em] text-[0.9em] transition-colors duration-500 ${LOOK[row.pts > 0 ? "scored" : "not"]}`}
             >
+              {places && row.pts > 0 && (
+                <Rank i={rows.filter((other) => other.pts > row.pts).length} className="size-[2.8em] text-[0.6em]" />
+              )}
               <Avatar color={p.color || colorAt(i)} emoji={p.emoji} name={p.name} size="1.75em" />
               <span className="max-w-[9em] truncate font-semibold">{p.name}</span>
               {said(row) && (
                 <span className="max-w-[12em] truncate text-stone-600 dark:text-stone-300">{said(row)}</span>
               )}
-              {aside(row) && (
+              {!brief && aside(row) && (
                 <span className="text-[0.85em] tabular-nums text-stone-500 dark:text-stone-400">{aside(row)}</span>
               )}
               {row.pts !== 0 && <Points pts={row.pts} base={base} />}
