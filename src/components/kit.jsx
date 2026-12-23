@@ -1,0 +1,134 @@
+/* ====================================================================
+   EDITION KIT — the pieces every edition brings in its own design
+   --------------------------------------------------------------------
+   The game asks for "the round gate" or "the buzzer" and gets an Advent
+   door and a bauble at Christmas, a warp gate and a planet otherwise. Each
+   edition exports the same names from its own kit (space/kit.jsx and
+   xmas/kit.jsx), which is one chunk that only that edition downloads.
+
+   A piece must never take the game down with it: until the chunk is there,
+   and for good when it can't be loaded (offline, or replaced by a new
+   deploy), decorations are simply missing and what the game needs has a
+   plain stand-in.
+   ==================================================================== */
+
+import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
+import { useEdition } from "./EditionProvider.jsx";
+import Rain from "./scene/Rain.jsx";
+import { Avatar, FOCUS, PLAYER_COLORS, TYPES, accentFor } from "./ui.jsx";
+
+const SOURCES = {
+  classic: () => import("./space/kit.jsx"),
+  xmas: () => import("./xmas/kit.jsx"),
+};
+
+const loading = {}; // edition → promise
+const kits = {}; // edition → its pieces, once they are here
+
+function load(edition) {
+  loading[edition] ??= SOURCES[edition]().then(
+    (kit) => (kits[edition] = kit),
+    () => (kits[edition] = {}),
+  );
+  return loading[edition];
+}
+
+/** The pieces of the edition that is on, or undefined while they are on their way. */
+function useKit() {
+  const { edition } = useEdition();
+  const [, arrived] = useState(null);
+  useEffect(() => {
+    if (kits[edition]) return;
+    let here = true;
+    load(edition).then(() => here && arrived(edition));
+    return () => {
+      here = false;
+    };
+  }, [edition]);
+  return kits[edition];
+}
+
+const Nothing = () => null;
+
+/** The piece of that name from whichever edition is on; `Plain` stands in for a missing one. */
+function piece(name, Plain = Nothing) {
+  return function Piece(props) {
+    const Version = useKit()?.[name] || Plain;
+    return <Version {...props} />;
+  };
+}
+
+const PlainBuzzer = ({ color = "#dc2626", label, onClick }) => (
+  <div className="flex w-full flex-1 items-center justify-center">
+    <button
+      onClick={onClick}
+      className={`h-60 w-60 rounded-full font-pixel text-2xl uppercase text-white shadow-2xl active:scale-95 ${FOCUS}`}
+      style={{ backgroundColor: color }}
+    >
+      {label}
+    </button>
+  </div>
+);
+
+const PlainFirst = () => (
+  <div className="mx-auto mb-4 flex h-28 w-28 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg">
+    <Check size={56} />
+  </div>
+);
+
+const PlainGate = ({ type }) => {
+  const Icon = TYPES[type]?.icon;
+  if (!Icon) return null;
+  return (
+    <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-3xl shadow-sm ${accentFor(type).soft}`}>
+      <Icon size={36} />
+    </div>
+  );
+};
+
+const PlainTile = ({ points, used }) => (
+  <span className="absolute inset-0 flex items-center justify-center rounded-xl border border-stone-200 bg-white text-xl font-bold text-indigo-600 dark:border-stone-700 dark:bg-stone-800 dark:text-indigo-300">
+    {!used && points}
+  </span>
+);
+
+const PlainGlobe = ({ color, emoji, name }) => <Avatar color={color} emoji={emoji} name={name} size={96} />;
+
+const paper = ({ i, scale }) => ({
+  width: `${Math.round(10 * scale)}px`,
+  height: `${Math.round(14 * scale)}px`,
+  backgroundColor: PLAYER_COLORS[i % PLAYER_COLORS.length],
+  borderRadius: i % 3 ? "2px" : "50%",
+});
+const PlainConfetti = ({ count }) => <Rain count={count} look={paper} />;
+
+const PlainDot = () => <span className="text-indigo-600 dark:text-indigo-400">.</span>;
+
+/** The living scenery behind a screen. Put it first inside every `.qn-app-bg` surface. */
+export const Backdrop = piece("Backdrop");
+/** Effects in front of everything, set off by the game's cues. Mounted once, at the root. */
+export const Fx = piece("Fx");
+/** Opens a round: `{type, n, present?}`. What follows it on screen wears `qn-after-gate`. */
+export const RoundGate = piece("RoundGate", PlainGate);
+/** How far the quiz has come: `{current, total, present?}`. */
+export const RoundTrail = piece("RoundTrail");
+/** The question timer as a thing: `{left, hurry}`, `left` = 1 → 0. */
+export const TimerGauge = piece("TimerGauge");
+/** A tile of the jeopardy board; it fills its (positioned) parent:
+    `{points, used, opening, ci, qi, size}`, `opening` = this one was just played. */
+export const BoardTile = piece("BoardTile", PlainTile);
+/** The phone's big button: `{color, label, onClick}`. */
+export const BigBuzzer = piece("BigBuzzer", PlainBuzzer);
+/** On the phone that buzzed first. */
+export const FirstBadge = piece("FirstBadge", PlainFirst);
+/** A player's avatar in a little world of its own: the winner's trophy, and a toy while a
+    phone waits (`toy.<edition>` says what it does). `{color, emoji, name, zoom?, wait?, every?}`;
+    it moves of its own accord after `wait` seconds, and then again `every` so many. */
+export const AvatarGlobe = piece("AvatarGlobe", PlainGlobe);
+/** Rains down once when somebody has won: `{count?}`. */
+export const Confetti = piece("Confetti", PlainConfetti);
+/** The full stop after the app's name. */
+export const TitleDot = piece("TitleDot", PlainDot);
+/** A picture for the `n`-th quiz in the list (0-based), about as big as its parent. */
+export const QuizEmblem = piece("QuizEmblem");

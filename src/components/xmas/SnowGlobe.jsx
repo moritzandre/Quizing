@@ -12,7 +12,7 @@ import { Avatar, FOCUS, prefersReducedMotion } from "../ui.jsx";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { playSound } from "../../lib/sound.js";
 import { createGlobe, FLOOR, GLOBE_H, GLOBE_W } from "./globeEngine.js";
-import { clamp } from "./sceneryPainter.js";
+import { clamp } from "../scene/pixelTools.js";
 
 const AVATAR = 33; // in art pixels
 const WOBBLE = [
@@ -38,9 +38,10 @@ function askForMotion() {
  * @param {string} [props.emoji] Avatar sprite key.
  * @param {string} [props.name] Engraved on the pedestal.
  * @param {number} [props.zoom] Screen pixels per art pixel (the globe is 84 wide).
+ * @param {number} [props.wait] Seconds until it does so for the first time.
  * @param {number} [props.every] Seconds between shakes of its own accord; 0 = only the first.
  */
-export default function SnowGlobe({ color, emoji, name, zoom = 3, every = 0 }) {
+export default function SnowGlobe({ color, emoji, name, zoom = 3, wait = 0.7, every = 0 }) {
   const { t } = useI18n();
   const back = useRef(null);
   const front = useRef(null);
@@ -56,7 +57,7 @@ export default function SnowGlobe({ color, emoji, name, zoom = 3, every = 0 }) {
 
   useEffect(() => {
     engine.current = createGlobe(back.current, front.current, prefersReducedMotion());
-    const first = setTimeout(wobble, 700);
+    const first = setTimeout(wobble, wait * 1000);
     const again = every ? setInterval(wobble, every * 1000) : null;
     const onMotion = (e) => {
       const x = e.acceleration?.x || 0;
@@ -71,7 +72,7 @@ export default function SnowGlobe({ color, emoji, name, zoom = 3, every = 0 }) {
       engine.current.destroy();
       engine.current = null;
     };
-  }, [every, wobble]);
+  }, [wait, every, wobble]);
 
   const onPointerDown = (e) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -100,7 +101,7 @@ export default function SnowGlobe({ color, emoji, name, zoom = 3, every = 0 }) {
     const dragged = drag.current?.far > 8;
     drag.current = null;
     askForMotion();
-    playSound("jingle");
+    playSound("toy");
     if (!dragged) wobble();
   };
 

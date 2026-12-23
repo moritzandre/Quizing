@@ -26,6 +26,23 @@ export const SPRITES = {
 
 export const SPRITE_KEYS = Object.keys(SPRITES);
 
+/** The rows in which black (K) means eyes, and what is there while they are closed. */
+export const EYES = {
+  ghost: { rows: [3, 4], lid: "W" },
+  invader: { rows: [3], lid: "W" },
+  robot: { rows: [3], lid: "W" },
+  alien: { rows: [3], lid: "W" },
+  slime: { rows: [3], lid: "W" },
+  skull: { rows: [3, 4], lid: "W" },
+  ufo: { rows: [3], lid: "L" }, // its portholes light up
+  mushroom: { rows: [5], lid: "W" },
+  santa: { rows: [5], lid: "S" },
+  reindeer: { rows: [6], lid: "b" },
+  snowman: { rows: [5], lid: "W" },
+  elf: { rows: [6], lid: "S" },
+  ginger: { rows: [3], lid: "b" },
+};
+
 /** Fixed colours for the Christmas artwork (avatars, hats, ornaments, scenery). */
 export const FESTIVE = {
   W: "#ffffff", // snow

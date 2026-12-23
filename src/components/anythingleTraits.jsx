@@ -12,7 +12,7 @@
 import { useState, useRef, useEffect, useId, useMemo } from "react";
 import { ArrowUp, ArrowDown, Check, Plus } from "lucide-react";
 import { ANYTHINGLE_TRAITS, normText, fileToDataUrl, extractColors } from "../lib/model.js";
-import { Avatar, inputCls, FOCUS } from "./ui.jsx";
+import { Avatar, inputCls, FOCUS, ON_SCENE } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 
 /** Cell tone by grade result (green = match, yellow = partial/close, grey = miss). */
@@ -274,17 +274,17 @@ export function GuessGrid({ guesses = [], big = false }) {
   // multi-value powers, media) fit on a line or two instead of being cramped.
   const template = big
     ? `minmax(9rem, 1.5fr) repeat(${cols.length}, minmax(6.5rem, 1fr))`
-    : `minmax(6.5rem, 1.3fr) repeat(${cols.length}, minmax(4.75rem, 1fr))`;
+    : `minmax(6.5rem, 1.3fr) repeat(${cols.length}, minmax(6rem, 1fr))`;
   return (
-    <div className="qn-scroll w-full overflow-x-auto">
-      <div className={`space-y-1.5 ${big ? "min-w-[80rem]" : "min-w-[58rem]"}`}>
+    <div className="qn-scroll w-full overflow-x-auto rounded-2xl border border-stone-200 bg-white/90 p-2.5 dark:border-stone-700 dark:bg-stone-900/90">
+      <div className={`space-y-1.5 ${big ? "min-w-[80rem]" : "min-w-[70rem]"}`}>
         {/* header */}
         <div className="grid items-end gap-1 text-center" style={{ gridTemplateColumns: template }}>
           <div />
           {cols.map((c) => (
             <div
               key={c.key}
-              className={`hyphens-auto break-words font-pixel uppercase leading-tight tracking-wide text-stone-400 dark:text-stone-500 ${
+              className={`hyphens-auto break-words font-pixel uppercase leading-tight tracking-wide text-stone-500 dark:text-stone-300 ${
                 big ? "text-[10px]" : "text-[8px]"
               }`}
             >
@@ -490,7 +490,7 @@ export function TraitLegend() {
     </span>
   );
   return (
-    <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-stone-500 dark:text-stone-400">
+    <div className={`flex flex-wrap items-center justify-center gap-3 text-xs ${ON_SCENE}`}>
       {item(CELL.green, t("play.anyHit"))}
       {item(CELL.yellow, t("play.anyPartial"))}
       {item(CELL.grey, t("play.anyMiss"))}

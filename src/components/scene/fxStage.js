@@ -1,0 +1,242 @@
+/* ====================================================================
+   FX STAGE — the engine for effects in front of the game
+   --------------------------------------------------------------------
+   Framework-free (the React side is FxCanvas.jsx). It listens to the game's
+   cues (lib/cues.js) and to presses of buttons, and draws in the scenery's
+   coarse pixels, on a canvas that covers the screen but never takes a tap.
+   Sparks are built in;
+   anything bigger is an "actor" an edition adds (snowballs, meteors, …).
+   The loop only runs while something is on screen, and never under reduced
+   motion.
+   ==================================================================== */
+
+import { onCue } from "../../lib/cues.js";
+import { TAU, between, oneOf } from "./pixelTools.js";
+import { artPixel, wantsStill } from "./stage.js";
+
+/**
+ * @typedef {object} Fx What an edition's effects work with. Lengths are in art pixels.
+ * @property {number} W Only right after `wake()` (which every other method calls, too).
+ * @property {number} H
+ * @property {() => void} wake Switches the canvas on and measures the screen.
+ * @property {(x: number, y: number, angle: number, speed: number, colors: string[], more?: object) => void} spark
+ * @property {(selector: string, count: number, colors: string[]) => void} burstFrom Sparks from
+ *   all around an element, flying outwards.
+ * @property {(from: {x:number,y:number}, to: {x:number,y:number}, count: number, colors: string[]) => void} stream
+ *   Sparks that fly over to another place on the screen.
+ * @property {(selector: string) => ({x: number, y: number, w: number, h: number}|null)} find Where an
+ *   element is right now (its centre and size), or null.
+ * @property {(actor: (ctx: CanvasRenderingContext2D, dt: number) => boolean) => void} add Draws every
+ *   frame until it returns false.
+ * @property {(ms: number, fn: () => void) => void} later
+ */
+
+/** Where the answer is once it's out: its text, or the right one of the options. */
+export const ANSWER = ".qn-answer, .qn-win";
+
+/**
+ * Play effects into a canvas that covers the screen.
+ * @param {HTMLCanvasElement} canvas
+ * @param {object} kit
+ * @param {Record<string, Array>} kit.sources Sparks that come out of an element on screen:
+ *   cue → [selector, sparks, colours, delay in ms]. The delay is there because a sound
+ *   comes a moment before React has drawn what it belongs to.
+ * @param {(kind: string, detail: any, fx: Fx) => void} kit.react
+ * @param {string[]} kit.tap The colours of the few sparks every press of a button makes.
+ * @returns {() => void} stop
+ */
+export function startFx(canvas, { sources, react, tap }) {
+  const ctx = canvas.getContext("2d");
+  const timers = new Set();
+  let px = 3; // screen pixels per art pixel
+  let raf = 0;
+  let last = 0;
+  let sparks = [];
+  let actors = [];
+
+  const wake = () => {
+    if (raf) return;
+    px = artPixel(window.innerWidth, window.innerHeight);
+    const sub = px >= 4 ? 2 : 1; // half pixels on big screens, so things glide
+    fx.W = Math.ceil(window.innerWidth / px);
+    fx.H = Math.ceil(window.innerHeight / px);
+    canvas.width = fx.W * sub;
+    canvas.height = fx.H * sub;
+    canvas.style.width = `${fx.W * px}px`;
+    canvas.style.height = `${fx.H * px}px`;
+    canvas.style.display = "block";
+    ctx.setTransform(sub, 0, 0, sub, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  };
+
+  const fx = {
+    W: 0,
+    H: 0,
+    wake,
+    find(selector) {
+      const rect = document.querySelector(selector)?.getBoundingClientRect();
+      if (!rect?.width) return null;
+      wake(); // the numbers below depend on the current size of an art pixel
+      return {
+        x: (rect.left + rect.width / 2) / px,
+        y: (rect.top + rect.height / 2) / px,
+        w: rect.width / px,
+        h: rect.height / px,
+      };
+    },
+    spark(x, y, angle, speed, colors, more) {
+      wake();
+      sparks.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        age: 0,
+        life: between(0.5, 1.2),
+        g: 90,
+        drag: 1.6,
+        color: oneOf(colors),
+        star: Math.random() < 0.55,
+        ...more,
+      });
+    },
+    burstFrom(selector, count, colors) {
+      const at = fx.find(selector);
+      if (!at) return;
+      // text can be a full-width line: don't let the sparks start far away from it
+      const rx = Math.min(at.w / 2, fx.W * 0.22);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * TAU + between(-0.1, 0.1);
+        const x = at.x + Math.cos(a) * rx * between(0.6, 1);
+        const y = at.y + Math.sin(a) * (at.h / 2) * between(0.6, 1);
+        fx.spark(x, y, a, between(25, 110), colors);
+      }
+    },
+    stream(from, to, count, colors) {
+      for (let i = 0; i < count; i++) {
+        // a curve that swings out to one side, a little different for every spark
+        const side = (i % 2 ? 1 : -1) * between(0.1, 0.45);
+        fx.spark(from.x, from.y, 0, 0, colors, {
+          age: -i * 0.035,
+          life: between(0.55, 0.75),
+          star: i % 3 === 0,
+          path: {
+            from,
+            to,
+            bend: { x: (from.x + to.x) / 2 - (to.y - from.y) * side, y: (from.y + to.y) / 2 + (to.x - from.x) * side },
+          },
+        });
+      }
+    },
+    add(actor) {
+      wake();
+      actors.push(actor);
+    },
+    later(ms, fn) {
+      const id = setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+    },
+  };
+
+  const move = (s, dt) => {
+    if (s.path) {
+      const { from, to, bend } = s.path;
+      const f = (s.age / s.life) ** 1.7; // slow to leave, fast to arrive
+      const k = 1 - f;
+      s.x = k * k * from.x + 2 * k * f * bend.x + f * f * to.x;
+      s.y = k * k * from.y + 2 * k * f * bend.y + f * f * to.y;
+      return;
+    }
+    const damp = Math.exp(-s.drag * dt);
+    s.vx *= damp;
+    s.vy = s.vy * damp + s.g * dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+  };
+
+  const drawSpark = (s) => {
+    const left = s.path ? 1 : 1 - s.age / s.life;
+    if (left < 0.4 && Math.random() > left * 2.4) return; // twinkle out
+    const x = Math.round(s.x * 2) / 2;
+    const y = Math.round(s.y * 2) / 2;
+    ctx.fillStyle = s.color;
+    if (s.star && left > 0.35) {
+      ctx.fillRect(x - 1, y, 3, 1);
+      ctx.fillRect(x, y - 1, 1, 3);
+    } else ctx.fillRect(x, y, 2, 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x, y, 1, 1);
+  };
+
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, fx.W, fx.H);
+    actors = actors.filter((actor) => {
+      const goesOn = actor(ctx, dt);
+      ctx.globalAlpha = 1;
+      return goesOn;
+    });
+    sparks = sparks.filter((s) => {
+      s.age += dt;
+      if (s.age < 0) return true;
+      if (s.age > s.life) return false;
+      move(s, dt);
+      drawSpark(s);
+      return true;
+    });
+    if (sparks.length || actors.length) raf = requestAnimationFrame(tick);
+    else {
+      raf = 0;
+      canvas.style.display = "none";
+    }
+  };
+
+  const off = onCue((kind, detail) => {
+    if (wantsStill()) return;
+    react(kind, detail, fx);
+    const source = sources[kind];
+    if (!source) return;
+    const [selector, count, colors, delay = 90] = source;
+    fx.later(delay, () => fx.burstFrom(selector, count, colors));
+  });
+
+  const onPress = (e) => {
+    if (wantsStill() || !e.target.closest?.("button:enabled, a[href], [role=button], label")) return;
+    wake();
+    for (let i = 0; i < 9; i++)
+      fx.spark(e.clientX / px, e.clientY / px, (i / 9) * TAU + between(-0.2, 0.2), between(28, 62), tap, {
+        life: between(0.25, 0.5),
+        g: 60,
+      });
+  };
+  window.addEventListener("pointerdown", onPress, { passive: true });
+
+  return () => {
+    off();
+    window.removeEventListener("pointerdown", onPress);
+    timers.forEach(clearTimeout);
+    cancelAnimationFrame(raf);
+  };
+}
+
+/** The points a player just won, as sparks from the answer to their score. */
+export function flyPoints({ id, delta }, fx, colors) {
+  // the score's own tile has to be there; it is drawn a moment after the cue
+  fx.later(60, () => {
+    const to = fx.find(`[data-entity="${CSS.escape(id)}"]`);
+    if (!to) return;
+    const from = fx.find(ANSWER) || { x: fx.W / 2, y: fx.H * 0.45 };
+    const n = Math.min(26, 9 + Math.abs(delta));
+    fx.stream(from, to, n, colors);
+    fx.later(620, () => {
+      for (let i = 0; i < 14; i++) fx.spark(to.x, to.y, (i / 14) * TAU, between(30, 75), colors, { life: 0.5 });
+    });
+  });
+}

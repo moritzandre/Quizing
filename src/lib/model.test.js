@@ -18,6 +18,8 @@ import {
   BATCHABLE_TYPES,
   clipLadderActive,
   clipEnd,
+  rankStandings,
+  leadersOf,
   summarizeGame,
   aggregateLeaderboard,
   normalizeProfile,
@@ -1217,6 +1219,33 @@ describe("clip ladder (video/audio)", () => {
   });
 });
 
+describe("rankStandings / leadersOf", () => {
+  const ranked = (...scores) => rankStandings(scores.map((score, i) => ({ id: `p${i}`, score })));
+  const places = (list) => list.map((e) => e.place);
+
+  it("sorts the best to the top and numbers the places", () => {
+    const list = ranked(10, 30, 20);
+    expect(list.map((e) => e.id)).toEqual(["p1", "p2", "p0"]);
+    expect(places(list)).toEqual([0, 1, 2]);
+  });
+
+  it("gives the same score the same place and leaves out the ones after it", () => {
+    expect(places(ranked(30, 30, 20, 10, 10, 10, 5))).toEqual([0, 0, 2, 3, 3, 3, 6]);
+  });
+
+  it("everybody with the top score leads, also below zero", () => {
+    expect(leadersOf(ranked(10, 30, 30)).map((e) => e.id)).toEqual(["p1", "p2"]);
+    expect(leadersOf(ranked(-5, -20)).map((e) => e.id)).toEqual(["p0"]);
+  });
+
+  it("a draw has no leader; alone it takes any points", () => {
+    expect(leadersOf(ranked(0, 0, 0))).toEqual([]);
+    expect(leadersOf(ranked(7))).toHaveLength(1);
+    expect(leadersOf(ranked(0))).toEqual([]);
+    expect(leadersOf(rankStandings(null))).toEqual([]);
+  });
+});
+
 describe("summarizeGame", () => {
   const mk = (scores) => ({
     quiz: { title: "Q" },
@@ -1578,7 +1607,7 @@ describe("presenter payloads", () => {
   });
 
   it("buildLive carries the recap variant only sanely (defaults bad input)", () => {
-    expect(buildLive(game(), { recapVariant: "bricks" }).recapVariant).toBe("bricks");
+    expect(buildLive(game(), { recapVariant: "whales" }).recapVariant).toBe("whales");
     expect(buildLive(game(), { recapVariant: "nope" }).recapVariant).toBe("invaders");
   });
 

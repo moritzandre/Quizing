@@ -8,21 +8,12 @@
    ==================================================================== */
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Trophy, Medal, Gamepad2 } from "lucide-react";
+import { Trophy, Medal, Gamepad2 } from "lucide-react";
 import { usePlayerbase } from "./usePlayerbase.js";
 import { summarizeResults, normalizeLeaderboard } from "../lib/model.js";
-import { cardCls, FOCUS, Avatar, ThemeToggle } from "./ui.jsx";
+import { cardCls, AnimatedNumber, Avatar, BackButton, ON_SCENE, PANE, Rank, ThemeToggle } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
-import Backdrop from "./Backdrop.jsx";
-
-const rankColor = (i) =>
-  i === 0
-    ? "text-amber-500"
-    : i === 1
-      ? "text-stone-400"
-      : i === 2
-        ? "text-orange-700 dark:text-orange-500"
-        : "text-stone-300 dark:text-stone-600";
+import { Backdrop } from "./kit.jsx";
 
 export default function StatsView() {
   const { t } = useI18n();
@@ -52,25 +43,24 @@ export default function StatsView() {
   const back = () => (window.history.length > 1 ? window.history.back() : (window.location.hash = "#/"));
 
   const stat = (label, value) => (
-    <div className="flex flex-col items-center rounded-xl border border-stone-200 bg-white px-2 py-3 dark:border-stone-800 dark:bg-stone-900">
-      <span className="font-pixel text-lg text-stone-900 dark:text-stone-50">{value}</span>
-      <span className="mt-1 font-pixel text-[8px] uppercase tracking-widest text-stone-400">{label}</span>
+    <div className="flex flex-col items-center rounded-xl border border-stone-200 bg-white px-2 py-3 dark:border-stone-700 dark:bg-stone-800">
+      <AnimatedNumber value={value} from={0} className="font-pixel text-lg text-stone-900 dark:text-stone-50" />
+      <span className="mt-1 font-pixel text-[8px] uppercase tracking-widest text-stone-500 dark:text-stone-400">
+        {label}
+      </span>
     </div>
   );
 
   return (
-    <div className="qn-app-bg flex min-h-[100dvh] flex-col px-5 py-6 text-stone-900 xmas:pt-10 antialiased dark:text-stone-100">
+    <div className="qn-app-bg flex min-h-[100dvh] flex-col px-5 py-6 pt-10 text-stone-900 antialiased dark:text-stone-100">
       <Backdrop />
       <div className="mx-auto w-full max-w-md flex-1">
-        <div className="mb-6 flex items-center justify-between">
-          <button
-            onClick={back}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-stone-500 transition hover:bg-stone-100 dark:hover:bg-stone-800 ${FOCUS}`}
-          >
-            <ChevronLeft size={16} /> {t("common.back")}
-          </button>
-          <h1 className="font-pixel text-sm leading-tight">{t("stats.title")}</h1>
-          <ThemeToggle />
+        <div className="mb-6 flex items-center justify-between gap-2">
+          <BackButton onClick={back} />
+          <h1 className={`font-pixel text-sm leading-tight ${ON_SCENE}`}>{t("stats.title")}</h1>
+          <span className={PANE}>
+            <ThemeToggle />
+          </span>
         </div>
 
         {!pb.configured ? (
@@ -79,12 +69,12 @@ export default function StatsView() {
             {t("stats.unavailable")}
           </div>
         ) : loading ? (
-          <div className="py-16 text-center font-pixel text-xs text-stone-400">…</div>
+          <p className={`animate-pulse py-3 font-pixel text-xs ${ON_SCENE}`}>…</p>
         ) : (
           <>
             {/* personal stats */}
             {me ? (
-              <div className={`${cardCls} mb-6 p-4`}>
+              <div className={`${cardCls} qn-arrive mb-6 p-4`}>
                 <div className="mb-4 flex items-center gap-3">
                   <Avatar color={me.color} emoji={me.emoji} name={me.name} size={48} />
                   <div className="min-w-0">
@@ -127,8 +117,10 @@ export default function StatsView() {
               </div>
             )}
 
-            <p className="mb-2 flex items-center gap-2 font-pixel text-xs uppercase tracking-widest text-stone-500 dark:text-stone-400">
-              <Trophy size={14} className="text-amber-500" /> {t("stats.global")}
+            <p
+              className={`mb-2 flex w-fit items-center gap-2 px-3 py-2 font-pixel text-xs uppercase text-stone-600 dark:text-stone-200 ${PANE}`}
+            >
+              <Trophy size={14} className="shrink-0 text-amber-500" /> {t("stats.global")}
             </p>
             {board.length === 0 ? (
               <div className={`${cardCls} p-6 text-center text-sm text-stone-500 dark:text-stone-400`}>
@@ -136,7 +128,7 @@ export default function StatsView() {
                 {t("stats.empty")}
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="qn-stagger space-y-1.5" style={{ "--after": "0.15s" }}>
                 {board.map((e, i) => {
                   const mine = me && e.id === me.id;
                   return (
@@ -145,10 +137,10 @@ export default function StatsView() {
                       className={`flex items-center gap-2.5 rounded-xl border-2 px-3 py-2 ${
                         mine
                           ? "border-indigo-400 bg-indigo-50 dark:border-indigo-500/50 dark:bg-indigo-500/10"
-                          : "border-stone-200 bg-white/70 dark:border-stone-800 dark:bg-stone-900/50"
+                          : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
                       }`}
                     >
-                      <span className={`w-6 shrink-0 text-center font-pixel text-xs ${rankColor(i)}`}>{i + 1}</span>
+                      <Rank i={i} />
                       <Avatar color={e.color} emoji={e.emoji} name={e.name} size={28} />
                       <span className="min-w-0 flex-1 truncate text-sm font-semibold">{e.name}</span>
                       <span className="shrink-0 text-right">

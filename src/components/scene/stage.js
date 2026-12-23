@@ -1,0 +1,201 @@
+/* ====================================================================
+   STAGE — the engine under a living landscape
+   --------------------------------------------------------------------
+   Framework-free (the React side is SceneCanvas.jsx). A stage takes care
+   of everything that isn't the picture itself: size, theme, the clock, the
+   game's cues, reduced motion, and the frame rate.
+
+   One stage serves every attached canvas. Screens stack (a recap covers
+   the question, say), so only the top-most canvas is drawn, while whatever
+   is flying around lives in the show and carries on from one to the next.
+
+   Art is painted in fat pixels, but the canvas is finer than that: a show
+   may place things on `1 / sub` of an art pixel, so they glide instead of
+   hopping. A device that can't keep up gets a coarser canvas.
+   ==================================================================== */
+
+import { onCue } from "../../lib/cues.js";
+import { clamp, makeCanvas } from "./pixelTools.js";
+
+/** Screens faster than ~110 Hz are drawn on every second frame (ms). */
+export const MIN_FRAME = 9;
+/** Slower than this (ms per frame, over a whole sample) and the canvas gets coarser. */
+const TOO_SLOW = 25;
+const SAMPLE = 80; // frames
+
+const isNight = () => document.documentElement.classList.contains("dark");
+export const wantsStill = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** How many screen pixels an art pixel covers on a box of this size. */
+export const artPixel = (w, h) => clamp(Math.round(Math.min(w, h) / 270), 2, 5);
+
+/**
+ * @param {object} show What is played on this stage. `W`×`H` is the size in art pixels.
+ * @param {(W: number, H: number, night: boolean) => object} show.paint Paints the still
+ *   parts and returns them with at least `{ W, H, night }`.
+ * @param {(scenery: object) => void} [show.populate] The size is new: scatter what moves.
+ * @param {(scenery: object, dt: number) => void} show.step Move everything by dt seconds.
+ * @param {(ctx: CanvasRenderingContext2D, scenery: object, tools: object) => void} show.draw
+ *   `tools.snap(v)` rounds to what the canvas can show; `tools.veil()` draws the old
+ *   theme on top while it dissolves (call it when the scenery is done, before the weather).
+ * @param {(kind: string, detail?: any) => void} [show.react] The game's cues.
+ * @param {(kind: string, detail?: any) => boolean} [show.settle] The same while nothing moves:
+ *   nothing is painted yet, or motion is reduced. True when the picture has to be another one now.
+ * @param {(scenery: object) => () => void} [show.pose] Reduced motion: arrange one good
+ *   still picture; returns the undo.
+ * @returns {{ attach: (canvas: HTMLCanvasElement) => () => void, repaint: () => void }}
+ */
+export function createStage(show) {
+  const layers = []; // attached canvases, top-most last
+  let scenery = null; // painted for the current size + theme
+  let fade = null; // the previous theme's picture, while it dissolves
+  let raf = 0;
+  let last = 0;
+  let shown = false;
+  let stopListening = null;
+  let coarser = 0; // how often the canvas had to get coarser
+  let frames = 0;
+  let spent = 0;
+
+  const top = () => layers[layers.length - 1];
+
+  const subFor = (px) => {
+    const steps = px >= 4 ? [px, 2, 1] : [px, 1];
+    return steps[Math.min(coarser, steps.length - 1)];
+  };
+
+  /** Match a canvas to its box, and (re)paint the scenery if size or theme changed. */
+  const fit = (layer) => {
+    const holder = layer.canvas.parentElement;
+    const cw = holder?.clientWidth;
+    const ch = holder?.clientHeight;
+    if (!cw || !ch) return false;
+    const px = artPixel(cw, ch);
+    const sub = subFor(px);
+    const W = Math.ceil(cw / px);
+    const H = Math.ceil(ch / px);
+    if (layer.W !== W || layer.H !== H || layer.sub !== sub || layer.px !== px) {
+      Object.assign(layer, { W, H, sub, px, drawn: false });
+      layer.canvas.width = W * sub;
+      layer.canvas.height = H * sub;
+      // whole multiples only, so every art pixel is the same size
+      layer.canvas.style.width = `${W * px}px`;
+      layer.canvas.style.height = `${H * px}px`;
+    }
+    const night = isNight();
+    if (scenery && scenery.W === W && scenery.H === H && scenery.night === night) return true;
+    const sameSize = scenery?.W === W && scenery?.H === H;
+    scenery = show.paint(W, H, night);
+    fade = null;
+    if (!sameSize) show.populate?.(scenery);
+    else if (layer.drawn) {
+      // the last frame of the old theme dissolves into the new one
+      const picture = makeCanvas(layer.canvas.width, layer.canvas.height);
+      picture.getContext("2d").drawImage(layer.canvas, 0, 0);
+      fade = { picture, left: 1 };
+    }
+    return true;
+  };
+
+  const draw = (layer) => {
+    const { ctx, sub, W, H } = layer;
+    layer.drawn = true;
+    ctx.setTransform(sub, 0, 0, sub, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = 1;
+    show.draw(ctx, scenery, {
+      sub,
+      snap: (v) => Math.round(v * sub) / sub,
+      veil() {
+        if (!fade) return;
+        ctx.globalAlpha = clamp(fade.left, 0, 1);
+        ctx.drawImage(fade.picture, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+      },
+    });
+  };
+
+  /** Give up some finesse when whole samples of frames come too late. */
+  const watchSpeed = (ms) => {
+    if (ms > 250) return; // the tab was asleep
+    spent += ms;
+    if (++frames < SAMPLE) return;
+    if (spent / frames > TOO_SLOW && top().sub > 1) coarser += 1;
+    frames = 0;
+    spent = 0;
+  };
+
+  const tick = (now) => {
+    raf = requestAnimationFrame(tick);
+    const ms = now - last;
+    if (ms < MIN_FRAME) return;
+    last = now;
+    watchSpeed(ms);
+    const layer = top();
+    if (!scenery || layer.W !== scenery.W || layer.H !== scenery.H || layer.sub !== subFor(layer.px)) {
+      if (!fit(layer)) return;
+    }
+    const dt = Math.min(0.1, ms / 1000);
+    if (fade && (fade.left -= dt * 1.6) <= 0) fade = null;
+    show.step(scenery, dt);
+    draw(layer);
+  };
+
+  const drawStill = () => {
+    const layer = top();
+    if (!layer || !fit(layer)) return;
+    fade = null;
+    const undo = show.pose?.(scenery);
+    draw(layer);
+    undo?.();
+  };
+
+  const repaint = () => {
+    const layer = top();
+    if (!layer) return;
+    if (wantsStill()) drawStill();
+    else fit(layer);
+  };
+
+  const start = () => {
+    const themeWatch = new MutationObserver(repaint);
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    const offCue = onCue((kind, detail) => {
+      if (scenery && !wantsStill()) show.react?.(kind, detail);
+      else if (show.settle?.(kind, detail)) {
+        scenery = null;
+        repaint();
+      }
+    });
+    stopListening = () => {
+      themeWatch.disconnect();
+      offCue();
+    };
+    last = performance.now();
+  };
+
+  /** Play into a canvas for as long as it is attached; it is sized to its parent element. */
+  const attach = (canvas) => {
+    const layer = { canvas, ctx: canvas.getContext("2d", { alpha: false }) };
+    layers.push(layer);
+    if (layers.length === 1) start();
+    const resize = new ResizeObserver(() => layer === top() && repaint());
+    resize.observe(canvas.parentElement);
+    repaint();
+    if (scenery && !wantsStill()) draw(layer); // no empty first frame under an overlay
+    cancelAnimationFrame(raf);
+    if (!wantsStill()) raf = requestAnimationFrame(tick);
+    if (!shown) canvas.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-out" });
+    shown = true;
+    return () => {
+      resize.disconnect();
+      layers.splice(layers.indexOf(layer), 1);
+      if (layers.length) return repaint();
+      cancelAnimationFrame(raf);
+      stopListening?.();
+      stopListening = null;
+    };
+  };
+
+  return { attach, repaint };
+}

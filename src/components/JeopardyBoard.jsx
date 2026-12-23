@@ -2,57 +2,24 @@
    JEOPARDY BOARD — categories and point values (host, TV, host remote)
    --------------------------------------------------------------------
    One board for three screens: host and remote can pick a tile, the TV
-   only shows it. The first time it appears, its values pop up one after
-   the other. In the Christmas Edition it is a wall of Advent doors: the
-   tile just played swings open and shows an ornament.
+   only shows it. The first time it appears, its tiles pop up one after
+   the other. What a tile looks like, and how it opens, is up to the
+   edition (kit.jsx): holograms in space, a wall of Advent doors at
+   Christmas.
    ==================================================================== */
 
+import { BoardTile } from "./kit.jsx";
 import { FOCUS } from "./ui.jsx";
-import { useEdition } from "./EditionProvider.jsx";
-import Ornament from "./xmas/Ornament.jsx";
-import { DOOR_INSIDE, ORNAMENT_KEYS, PLANKS } from "./xmas/art.js";
 
 const SIZES = {
-  host: {
-    grid: "gap-2",
-    head: "px-2 py-3 text-xs md:text-sm",
-    tile: "h-16 text-xl md:h-20 md:text-2xl",
-    door: "h-16 text-lg md:h-20 md:text-xl",
-    ornament: 32,
-  },
-  tv: {
-    grid: "mx-auto min-h-0 w-full max-w-6xl gap-3",
-    head: "px-3 py-4 text-xl",
-    tile: "min-h-0 text-5xl",
-    door: "min-h-0 text-4xl",
-    ornament: 60,
-  },
+  host: { grid: "gap-2", head: "px-2 py-3 text-xs md:text-sm", tile: "h-16 md:h-20" },
+  tv: { grid: "mx-auto min-h-0 w-full max-w-6xl gap-3", head: "px-3 py-4 text-xl", tile: "min-h-0" },
   remote: {
     grid: "gap-1.5",
     head: "px-1 py-2 text-[10px] leading-tight [overflow-wrap:anywhere]",
-    tile: "h-12 text-base",
-    door: "h-12 text-xs",
-    ornament: 22,
+    tile: "h-12",
   },
 };
-
-const CLOSED = "border-stone-200 bg-white text-indigo-600 dark:border-stone-700 dark:bg-stone-800 dark:text-indigo-300";
-const CLOSED_HOVER =
-  "hover:-translate-y-0.5 hover:border-indigo-400 hover:bg-indigo-50 hover:shadow-md dark:hover:border-indigo-500 dark:hover:bg-stone-700";
-const USED = "border-stone-100 bg-stone-50 dark:border-stone-800 dark:bg-stone-900";
-
-/** The shut door: planks in red or green, a gold number and a knob. */
-function DoorFront({ red, points }) {
-  return (
-    <span
-      className="absolute inset-0 flex items-center justify-center rounded-lg border-2 border-black/30 font-pixel text-amber-300 [text-shadow:0_2px_0_rgb(0_0_0/0.45)]"
-      style={{ background: `${PLANKS}, linear-gradient(${red ? "#c81e1e, #7f1d1d" : "#1d7a43, #14532d"})` }}
-    >
-      {points}
-      <span className="absolute right-[6%] top-[44%] aspect-square h-[12%] rounded-full bg-amber-300 shadow-[0_1px_0_0_#b45309]" />
-    </span>
-  );
-}
 
 /**
  * @param {object} props
@@ -62,7 +29,6 @@ function DoorFront({ red, points }) {
  * @param {"host"|"tv"|"remote"} [props.size]
  */
 export default function JeopardyBoard({ board, onPick, size = "host" }) {
-  const { xmas } = useEdition();
   const s = SIZES[size];
   const { cats, last } = board;
   const rows = Math.max(0, ...cats.map((c) => c.tiles.length));
@@ -70,41 +36,17 @@ export default function JeopardyBoard({ board, onPick, size = "host" }) {
 
   const tile = ({ points, used }, ci, qi) => {
     const key = `${ci}-${qi}`;
-    const red = (ci + qi) % 2 === 1;
     const Tag = onPick ? "button" : "div";
     return (
       <Tag
         key={key}
         {...(onPick ? { disabled: used, onClick: () => onPick(ci, qi) } : {})}
-        className={`relative flex items-center justify-center rounded-xl font-bold transition ${fresh ? "qn-pop" : ""} ${
+        className={`relative rounded-xl transition duration-200 ${s.tile} ${fresh ? "qn-pop" : ""} ${
           onPick ? `active:scale-95 ${FOCUS}` : ""
-        } ${
-          xmas
-            ? `${s.door} ${used ? "" : "shadow-md"} ${onPick && !used ? "hover:-translate-y-0.5 hover:brightness-110" : ""}`
-            : `border ${s.tile} ${used ? USED : `${CLOSED} ${onPick ? CLOSED_HOVER : ""}`}`
-        }`}
-        style={{
-          ...(fresh ? { animationDelay: `${((ci * 7 + qi * 5) % 13) * 60}ms` } : {}),
-          ...(xmas ? { perspective: 600 } : {}),
-        }}
+        } ${onPick && !used ? "hover:-translate-y-1 hover:brightness-110" : ""}`}
+        style={fresh ? { animationDelay: `${((ci * 7 + qi * 5) % 13) * 60}ms` } : undefined}
       >
-        {!xmas && !used && points}
-        {xmas && !used && <DoorFront red={red} points={points} />}
-        {xmas && used && (
-          <>
-            <span
-              className="absolute inset-0 flex items-center justify-center rounded-lg border-2 border-amber-500/60"
-              style={{ background: DOOR_INSIDE }}
-            >
-              <Ornament name={ORNAMENT_KEYS[(ci * 5 + qi * 3) % ORNAMENT_KEYS.length]} size={s.ornament} />
-            </span>
-            {key === last && (
-              <span className="qn-door-leaf absolute inset-0">
-                <DoorFront red={red} points={points} />
-              </span>
-            )}
-          </>
-        )}
+        <BoardTile points={points} used={used} opening={key === last} ci={ci} qi={qi} size={size} />
       </Tag>
     );
   };

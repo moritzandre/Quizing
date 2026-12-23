@@ -258,7 +258,7 @@ export const ANYTHINGLE_TRAITS = [
 ];
 
 /** Between-rounds recap minigame skins; the host picks one at random per round. */
-export const RECAP_VARIANTS = ["invaders", "race", "stacker", "pellet", "bricks"];
+export const RECAP_VARIANTS = ["invaders", "race", "stacker", "whales", "cows"];
 
 /** The Christmas Edition's own recap minigames. */
 export const XMAS_RECAP_VARIANTS = ["sleigh", "tree", "snowman"];
@@ -1365,6 +1365,33 @@ export const clipEnd = (q, step) => {
   return lo + span * Math.pow(k / (steps + 1), 2);
 };
 
+/* ---- places ---- */
+
+/**
+ * The standings, best first, each with its `place` (0 = first). The same score is the same
+ * place: with two at the top there is no second.
+ * @param {Array<{score:number}>} entities
+ */
+export function rankStandings(entities) {
+  const sorted = [...(entities || [])].sort((a, b) => b.score - a.score);
+  let place = 0;
+  return sorted.map((e, i) => {
+    if (i && e.score < sorted[i - 1].score) place = i;
+    return { ...e, place };
+  });
+}
+
+/**
+ * Who is ahead: everybody with the top score, as long as somebody has less (when playing
+ * alone, any points will do). Nobody in a draw.
+ * @param {Array<{score:number, place:number}>} ranked What rankStandings returned.
+ */
+export function leadersOf(ranked) {
+  const first = ranked.filter((e) => e.place === 0);
+  const decided = ranked.length > 1 ? first.length < ranked.length : ranked[0]?.score > 0;
+  return decided ? first : [];
+}
+
 /* ---- persistent leaderboard ---- */
 
 /**
@@ -2059,6 +2086,7 @@ export function buildLive(game, opts = {}) {
         .map((m) => ({
           value: Math.max(0, Math.min(100, num(m.value, 50))),
           color: typeof m.color === "string" ? m.color : null,
+          ...(typeof m.emoji === "string" ? { emoji: m.emoji } : {}),
           label: str(m.label),
         }))
         .slice(0, 64);
@@ -2135,6 +2163,7 @@ export function normalizeLive(raw) {
         .map((m) => ({
           value: Math.max(0, Math.min(100, num(m.value, 50))),
           color: typeof m.color === "string" ? m.color : null,
+          ...(typeof m.emoji === "string" ? { emoji: m.emoji } : {}),
           label: str(m.label),
         }))
         .slice(0, 64); // the spectrum round's revealed guess marks

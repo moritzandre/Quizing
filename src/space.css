@@ -1,0 +1,295 @@
+/* ====================================================================
+   STANDARD EDITION — space: tokens, panels and keyframes
+   --------------------------------------------------------------------
+   Everything here is scoped to <html class="space"> (EditionProvider).
+   Like xmas.css it re-tints Tailwind's palette variables, so most
+   components need no change; what else is here can't be said in utilities.
+   ==================================================================== */
+
+/* ---- palette: neutrals lean towards violet, the colour of the sky ---- */
+.space.dark {
+  --color-stone-300: #d6d0f0;
+  --color-stone-400: #aea6d4;
+  --color-stone-500: #938abe;
+  --color-stone-600: #675e95;
+  --color-stone-700: #403869;
+  --color-stone-800: #292249;
+  --color-stone-900: #191334;
+  --color-stone-950: #0d091f;
+}
+.space:not(.dark) {
+  --color-stone-50: #fbf9ff;
+  --color-stone-100: #f3effc;
+  --color-stone-200: #e3dcf3;
+  --color-stone-300: #c9bfe4;
+  --color-stone-400: #766b99;
+  --color-stone-500: #5a507d;
+  --color-stone-600: #483f68;
+  --color-stone-700: #372f53;
+  --color-stone-800: #271f40;
+  --color-stone-900: #1b1532;
+  --color-stone-950: #0f0b20;
+}
+
+/* The page surface: a plain sky until the painted scene behind it has loaded. */
+.space .qn-app-bg {
+  background: linear-gradient(to bottom, #a9b4ff 0%, #d3c8fd 34%, #fadff0 64%, #ffeedd 84%, #f6e4f2 100%);
+}
+.space.dark .qn-app-bg {
+  background: linear-gradient(to bottom, #07051a 0%, #150f3c 34%, #2d1a60 58%, #6a2f80 84%, #41367b 100%);
+}
+
+/* A revealed answer shines like a hologram. */
+.space .qn-answer {
+  color: #5b21b6;
+}
+.space.dark .qn-answer {
+  color: #8df1ff;
+  text-shadow: 0 0 24px rgb(56 189 248 / 0.55);
+}
+
+/* ---- panels: a display in the cockpit ----
+   Its corners are marked with brackets that open up under the pointer, and a light keeps
+   running along its upper edge. */
+.space .qn-panel {
+  --hud: rgb(124 58 237 / 0.55);
+  background-image: linear-gradient(to bottom, rgb(139 92 246 / 0.09), transparent 5rem);
+  border-color: rgb(139 92 246 / 0.28);
+}
+.space.dark .qn-panel {
+  --hud: #6fe9ff;
+  border-color: rgb(167 139 250 / 0.3);
+}
+.space .qn-panel::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--hud);
+  border-radius: inherit;
+  mask:
+    linear-gradient(#000 0 0) 0 0 / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) 100% 0 / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) 0 100% / 22px 22px no-repeat,
+    linear-gradient(#000 0 0) 100% 100% / 22px 22px no-repeat;
+  opacity: 0.75;
+  pointer-events: none;
+  transition:
+    inset 0.45s var(--ease-spring),
+    opacity 0.3s;
+}
+.space .qn-panel::after {
+  content: "";
+  position: absolute;
+  inset: -1px 22px auto;
+  height: 2px;
+  background: linear-gradient(to right, transparent, var(--hud), transparent) -40% 0 / 30% 100% no-repeat;
+  animation: qn-edge 7s calc(var(--i, 0) * 0.9s) var(--ease-glide) infinite;
+  pointer-events: none;
+}
+@keyframes qn-edge {
+  45%,
+  to {
+    background-position: 140% 0;
+  }
+}
+@media (hover: hover) {
+  .space .qn-panel:hover::before {
+    inset: -6px;
+    opacity: 1;
+  }
+}
+
+/* graph paper: the navigation screen (RouteMap.jsx) */
+.space .qn-chart {
+  background-image:
+    linear-gradient(rgb(139 92 246 / 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(139 92 246 / 0.16) 1px, transparent 1px);
+  background-position: center;
+  background-size: 20px 20px;
+}
+
+/* ---- the big buttons: a sheen passes over them every now and then ---- */
+.space .qn-key {
+  overflow: hidden;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
+}
+.space .qn-key:enabled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 36%, rgb(255 255 255 / 0.42) 50%, transparent 64%);
+  transform: translateX(-110%);
+  animation: qn-sheen 4.8s 1s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes qn-sheen {
+  28%,
+  to {
+    transform: translateX(110%);
+  }
+}
+
+/* the moon of the title's planet (TitleDot.jsx) */
+.qn-orbit {
+  animation: qn-orbit 5s ease-in-out infinite;
+}
+@keyframes qn-orbit {
+  0% {
+    z-index: 1;
+    transform: translate(-190%, 25%);
+  }
+  50% {
+    z-index: 1;
+    transform: translate(190%, -25%);
+  }
+  50.1% {
+    z-index: -1;
+    transform: translate(190%, -25%);
+  }
+  99.9% {
+    z-index: -1;
+    transform: translate(-190%, 25%);
+  }
+  100% {
+    transform: translate(-190%, 25%);
+  }
+}
+
+/* ---- the warp gate (WarpGate.jsx); its timing is in gateEngine.js ---- */
+.qn-gate {
+  animation: qn-gate-arrive 0.6s var(--ease-spring) both;
+}
+.qn-gate-number {
+  text-shadow:
+    0 0.07em 0 #120e2c,
+    0 0 0.5em rgb(111 233 255 / 0.9);
+  animation: qn-gate-number 0.5s 0.72s cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+.qn-gate-badge {
+  animation: qn-gate-badge 0.6s 1.3s var(--ease-spring) both;
+}
+@keyframes qn-gate-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) scale(0.7) rotate(-50deg);
+  }
+}
+/* the number flies off through the opening iris */
+@keyframes qn-gate-number {
+  to {
+    opacity: 0;
+    transform: scale(3.6);
+  }
+}
+@keyframes qn-gate-badge {
+  from {
+    opacity: 0;
+    transform: translateY(-60%) scale(0.2);
+  }
+}
+
+/* ---- light that never stands still ---- */
+/* a spark along the rail (LightRail.jsx) */
+.qn-runner {
+  animation: qn-runner 5s linear infinite;
+}
+@keyframes qn-runner {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(420%);
+  }
+}
+/* the dots of the route run ahead (RouteMap.jsx); 9 is their distance */
+.qn-flow {
+  animation: qn-flow 0.7s linear infinite;
+}
+@keyframes qn-flow {
+  to {
+    stroke-dashoffset: -9;
+  }
+}
+.qn-ping {
+  animation: qn-ping 1.8s ease-out infinite;
+}
+@keyframes qn-ping {
+  from {
+    opacity: 1;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+/* a scan line over the board's holograms, and a hologram sliding apart (HoloTile.jsx) */
+.qn-scan {
+  animation: qn-scan 6s linear infinite;
+}
+@keyframes qn-scan {
+  from {
+    transform: translateY(-110%);
+  }
+  40%,
+  to {
+    transform: translateY(210%);
+  }
+}
+.qn-holo-left,
+.qn-holo-right {
+  animation: qn-holo-left 0.7s 0.15s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.qn-holo-right {
+  animation-name: qn-holo-right;
+}
+@keyframes qn-holo-left {
+  to {
+    opacity: 0;
+    transform: translateX(-52%);
+  }
+}
+@keyframes qn-holo-right {
+  to {
+    opacity: 0;
+    transform: translateX(52%);
+  }
+}
+/* bubbles in the tank (FuelRocket.jsx) */
+.qn-bubble {
+  animation: qn-bubble 1.7s linear infinite;
+}
+@keyframes qn-bubble {
+  to {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .space .qn-panel::after,
+  .space .qn-key::after {
+    display: none !important;
+  }
+  .qn-orbit,
+  .qn-gate,
+  .qn-gate-badge,
+  .qn-runner,
+  .qn-flow,
+  .qn-ping,
+  .qn-bubble,
+  .qn-scan {
+    animation: none;
+  }
+  .qn-runner,
+  .qn-bubble,
+  .qn-scan,
+  .qn-holo-left,
+  .qn-holo-right {
+    display: none;
+  }
+  /* the gate stands open: the number has gone through already */
+  .qn-gate-number {
+    display: none;
+  }
+}

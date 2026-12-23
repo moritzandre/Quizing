@@ -77,6 +77,7 @@ export function useHostRoom() {
   const scoresRef = useRef(null); // latest standings to mirror onto phones
   const endInfoRef = useRef(null); // {gameId, quizTitle, mode} while the game is over, for phone stat-writing
   const editionRef = useRef(null); // the skin this host wears, so phones and TV can match it
+  const roundRef = useRef(0); // which round the game is in (0-based): the scenery travels along
   const roomPassRef = useRef(null); // optional join passphrase (host-set, never broadcast)
   const admittedRef = useRef(new Set()); // deviceIds that passed the passphrase
   const rejectedRef = useRef(new Set()); // deviceIds that sent a wrong passphrase
@@ -96,6 +97,7 @@ export function useHostRoom() {
         here: Object.keys(participantsRef.current), // who we know; a phone missing here joins again
         lockedBy: lockedRef.current,
         ...(editionRef.current ? { edition: editionRef.current } : {}),
+        round: roundRef.current,
         ...(scoresRef.current ? { scores: scoresRef.current } : {}),
         ...(endInfoRef.current ? { ended: true, ...endInfoRef.current } : {}),
         // never broadcast the passphrase itself — only that one is required, plus
@@ -126,6 +128,12 @@ export function useHostRoom() {
   const setEdition = useCallback((edition) => {
     if (editionRef.current === edition) return;
     editionRef.current = edition;
+    pushStateRef.current();
+  }, []);
+  // Tell phones which round it is (0-based), so their scenery comes along.
+  const setRound = useCallback((ri) => {
+    if (roundRef.current === ri) return;
+    roundRef.current = ri;
     pushStateRef.current();
   }, []);
   // Flag the game as over on the retained state so phones can write their own
@@ -517,6 +525,7 @@ export function useHostRoom() {
     pushHost,
     pushScores,
     setEdition,
+    setRound,
     setEnded,
     setRoomPass,
     setKnownDevices,
@@ -537,7 +546,8 @@ export function usePresenterRoom(code, opts = {}) {
   const [alive, setAlive] = useState(true);
   const [hostAux, setHostAux] = useState(null); // host-remote only (whoknows answer list, …)
   const [edition, setEdition] = useState(null); // the host's skin (kept while the host is briefly gone)
-  const [lockedBy, setLockedBy] = useState(null); // who holds the buzzer (a deviceId)
+  const [lockedBy, setLockedBy] = useState(null); // who holds the buzzer (a deviceId) …
+  const [buzzer, setBuzzer] = useState(null); // … and the player or team it scores for, from the standings
   const connRef = useRef(null);
   const id = useRef(deviceId());
 
@@ -562,7 +572,9 @@ export function usePresenterRoom(code, opts = {}) {
         else if (topic === topics.live) setLive(msg ? normalizeLive(msg) : null);
         else if (topic === topics.state) {
           setAlive(!!msg); // empty retained body = host gone
-          setLockedBy(typeof msg?.lockedBy === "string" ? msg.lockedBy : null);
+          const by = typeof msg?.lockedBy === "string" ? msg.lockedBy : null;
+          setLockedBy(by);
+          setBuzzer((by && normalizePhoneScores(msg.scores)?.find((s) => s.deviceIds.includes(by))) || null);
           setEdition((was) => hostEdition(msg) || was);
         } else if (topic === topics.host) setHostAux(msg ? normalizeHostAux(msg) : null);
       },
@@ -579,7 +591,7 @@ export function usePresenterRoom(code, opts = {}) {
     conn.publish(conn.topics.up, { type: "ctrl", action, args: args || {}, deviceId: id.current }, { key });
   }, []);
 
-  return { status, present, live, alive, hostAux, edition, lockedBy, sendCtrl };
+  return { status, present, live, alive, hostAux, edition, lockedBy, buzzer, sendCtrl };
 }
 
 /** Phone-side room: join, buzz, submit a pin; mirrors the host's state. */
@@ -617,6 +629,7 @@ export function usePlayerRoom(code) {
             ? {
                 phase: str(obj.phase) || "idle",
                 here: Array.isArray(obj.here) ? obj.here.map(str) : null,
+                round: Number.isInteger(obj.round) && obj.round >= 0 ? obj.round : 0,
                 qKey: obj.qKey ?? null,
                 lockedBy: obj.lockedBy ?? null,
                 teams: Array.isArray(obj.teams) ? obj.teams : null,

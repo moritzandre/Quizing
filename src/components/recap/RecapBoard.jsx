@@ -1,13 +1,20 @@
 /* ====================================================================
-   RECAP BOARD — the plain ranked standings (no animation)
+   RECAP BOARD — the standings at the end of a recap
    --------------------------------------------------------------------
-   Used as the reduced-motion fallback for every recap minigame: the
-   final order with each entity's round gain. Pure props.
+   First as they were before the round. A moment later the points come in,
+   and everybody climbs or drops to their new place. With reduced motion they
+   are there from the start. Pure props.
    ==================================================================== */
 
-import { Star } from "lucide-react";
-import { Avatar } from "../ui.jsx";
+import { useEffect, useState } from "react";
+import PodiumClimb from "../PodiumClimb.jsx";
+import { prefersReducedMotion } from "../ui.jsx";
 import { rankRecap } from "./recapShared.js";
+
+const BEFORE = 1200; // ms
+
+/** How many have more, by the score before (`from`) or after (`to`) the round. */
+const placeBy = (entities, key) => (e) => entities.filter((other) => other[key] > e[key]).length;
 
 /**
  * @param {object} props
@@ -15,38 +22,27 @@ import { rankRecap } from "./recapShared.js";
  * @param {boolean} [props.present] Larger sizing for the TV.
  */
 export default function RecapBoard({ entities = [], present = false }) {
-  const { ranked, topMoverId } = rankRecap(entities);
+  const [counted, setCounted] = useState(prefersReducedMotion);
+  useEffect(() => {
+    const timer = setTimeout(() => setCounted(true), BEFORE);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const { topMoverId } = rankRecap(entities);
+  const before = placeBy(entities, "from");
+  const after = placeBy(entities, "to");
+  const first = entities.every((e) => e.from === entities[0].from); // nobody had a place yet
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-2">
-      {ranked.map((e, rank) => {
-        const delta = e.to - e.from;
-        return (
-          <div
-            key={e.id}
-            className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2 ${
-              e.id === topMoverId
-                ? "border-amber-300 bg-amber-50/80 dark:border-amber-500/40 dark:bg-amber-500/10"
-                : "border-stone-200 bg-white/80 dark:border-stone-800 dark:bg-stone-900/70"
-            }`}
-          >
-            <span className={`w-6 shrink-0 text-center font-pixel ${present ? "text-sm" : "text-xs"} text-stone-400`}>
-              {rank + 1}
-            </span>
-            <Avatar color={e.color} emoji={e.emoji} name={e.name} size={present ? 38 : 28} />
-            <span className={`min-w-0 flex-1 truncate font-semibold ${present ? "text-xl" : "text-sm"}`}>
-              {e.name}
-              {e.id === topMoverId && <Star size={13} className="ml-1 inline fill-amber-400 text-amber-400" />}
-            </span>
-            {delta !== 0 && (
-              <span className={`shrink-0 font-pixel text-[10px] ${delta > 0 ? "text-emerald-500" : "text-red-500"}`}>
-                {delta > 0 ? "+" : "−"}
-                {Math.abs(delta)}
-              </span>
-            )}
-            <span className={`w-14 shrink-0 text-right font-pixel ${present ? "text-xl" : "text-sm"}`}>{e.to}</span>
-          </div>
-        );
-      })}
-    </div>
+    <PodiumClimb
+      present={present}
+      room={present ? 0.6 : 0.55}
+      standings={entities.map(({ from, to, ...e }) => ({
+        ...e,
+        score: counted ? to : from,
+        gain: counted ? Math.round(to - from) : 0,
+        climbed: counted && !first ? before({ from }) - after({ to }) : 0,
+        best: counted && e.id === topMoverId,
+      }))}
+    />
   );
 }

@@ -89,7 +89,7 @@ describe("Christmas drawings", () => {
   const drawings = [
     ...Object.entries(art.ORNAMENTS),
     ...art.REINDEER.map((rows, i) => [`reindeer ${i}`, rows]),
-    ...["SLEIGH", "EMPTY_SLEIGH", "CHIMNEY", "PINES", "SNOWBALL", "GARDEN_SNOWMAN"].map((k) => [k, art[k]]),
+    ["sleigh", art.SLEIGH],
     ...Object.entries(XMAS_SPRITES),
   ];
 

@@ -1,16 +1,19 @@
 /* ====================================================================
-   XMAS FX — the canvas in front of everything, for fxEngine.js
+   FX CANVAS — the canvas in front of everything, for fxStage.js
    --------------------------------------------------------------------
-   Mounted once at the app's root while the Christmas Edition is on. It
-   never takes a tap and is hidden while nothing is happening.
+   Mounted once at the app's root. It never takes a tap and is hidden while
+   nothing is happening.
    ==================================================================== */
 
 import { useEffect, useRef } from "react";
-import { startFx } from "./fxEngine.js";
 
-export default function XmasFx() {
+/**
+ * @param {object} props
+ * @param {(canvas: HTMLCanvasElement) => () => void} props.start An edition's effects.
+ */
+export default function FxCanvas({ start }) {
   const ref = useRef(null);
-  useEffect(() => startFx(ref.current), []);
+  useEffect(() => start(ref.current), [start]);
   return (
     <canvas
       ref={ref}

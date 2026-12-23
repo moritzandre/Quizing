@@ -10,7 +10,8 @@
 
 import { bayer } from "../pixelArt.js";
 import { FESTIVE } from "../pixelSprites.js";
-import { NIGHT, ball, box, clamp, gableHouse, makeCanvas, pick, pine, seeded } from "./sceneryPainter.js";
+import { TAU, ball, box, clamp, makeCanvas, pick, seeded } from "../scene/pixelTools.js";
+import { NIGHT, gableHouse, pine } from "./sceneryPainter.js";
 
 export const GLOBE_W = 84; // diameter of the glass, in art pixels
 export const GLOBE_H = 102; // with its pedestal
@@ -23,7 +24,6 @@ const LEFT = 11; // the floor's reach
 const RIGHT = GLOBE_W - 1 - LEFT;
 const FLAKES = 190;
 const SINK = 9; // how fast a flake falls in calm water (px/s)
-const TAU = Math.PI * 2;
 
 /** The floor is a gentle mound. */
 const floorAt = (x) => FLOOR + 1 - Math.round(2.4 * Math.cos(((x - MID) / 32) * (Math.PI / 2)));

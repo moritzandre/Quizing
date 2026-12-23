@@ -49,8 +49,10 @@ export default function FusionImage({ urlA, urlB, steps, step, revealed = false 
   }
 
   const mix = mixForStep(step, steps);
+  // As wide as the room around it is high (cqh): nothing in here is in the flow, so a box
+  // without a width of its own would shrink to nothing wherever its parent doesn't stretch it.
   return (
-    <div className={`relative mx-auto aspect-square max-h-[max(10rem,min(56vh,100cqh))] ${frame}`}>
+    <div className={`relative mx-auto aspect-square w-[min(100%,max(10rem,min(56vh,100cqh)))] ${frame}`}>
       <img src={urlA} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <img
         src={urlB}

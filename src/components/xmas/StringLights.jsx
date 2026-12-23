@@ -4,11 +4,11 @@
    Pixel bulbs on a sagging cable. They twinkle on their own and react to
    cues (lib/cues.js): a buzz makes them flash, a right answer sends a wave
    outwards, a miss trips the fuse, fanfares set off a chase. All motion is
-   CSS (xmas.css) keyed off `data-mode`; this file only places the bulbs.
+   CSS (scene.css) keyed off `data-mode`; this file only places the bulbs.
    ==================================================================== */
 
-import { useEffect, useRef, useState } from "react";
-import { onCue } from "../../lib/cues.js";
+import { useElementWidth } from "../scene/useElementWidth.js";
+import { lampVars, useLightShow } from "../scene/useLightShow.js";
 
 // [lit, unlit] per bulb colour
 const COLORS = [
@@ -19,59 +19,12 @@ const COLORS = [
   ["#ff8ad1", "#5c2a4a"],
 ];
 
-/** Which light show a cue sets off, and for how long (ms). */
-const SHOWS = {
-  buzz: ["buzz", 1300],
-  first: ["party", 2500],
-  reveal: ["good", 1700],
-  correct: ["good", 1700],
-  coin: ["good", 1700],
-  levelup: ["party", 2200],
-  wrong: ["bad", 2500],
-  timeup: ["bad", 2500],
-  door: ["good", 1700],
-  fanfare: ["party", 4500],
-  win: ["party", 9000],
-};
-
 const SAG = 13; // how far the cable hangs between two hooks (px)
 const PER_SPAN = 4; // bulbs between two hooks
 
-/** Follow the game: returns the current light show. */
-function useLightShow() {
-  const [mode, setMode] = useState("idle");
-  useEffect(() => {
-    let timer = null;
-    const off = onCue((kind) => {
-      const show = SHOWS[kind];
-      if (!show) return;
-      clearTimeout(timer);
-      setMode("idle"); // restart the animation even if the same show is on
-      requestAnimationFrame(() => setMode(show[0]));
-      timer = setTimeout(() => setMode("idle"), show[1]);
-    });
-    return () => {
-      off();
-      clearTimeout(timer);
-    };
-  }, []);
-  return mode;
-}
-
 export default function StringLights() {
-  const ref = useRef(null);
-  const [width, setWidth] = useState(0);
+  const [ref, width] = useElementWidth();
   const mode = useLightShow();
-
-  useEffect(() => {
-    const el = ref.current;
-    const measure = () => setWidth(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   const gap = width < 640 ? 34 : 56; // px between bulbs
   const spans = Math.max(1, Math.round(width / (gap * PER_SPAN)));
   const spanW = width / spans;
@@ -96,15 +49,7 @@ export default function StringLights() {
         <span
           key={i}
           className="qn-bulb absolute h-4 w-2.5"
-          style={{
-            left: b.x - 5,
-            top: b.y - 1,
-            "--d4": `${(i % 4) * -0.8}s`,
-            "--d3": `${(i % 3) * -0.2}s`,
-            "--d2": `${(i % 2) * -0.09}s`,
-            "--p": Math.abs((i + 0.5) / bulbs.length - 0.5) * 2,
-            "--r": ((i * 37) % 100) / 100,
-          }}
+          style={{ left: b.x - 5, top: b.y - 1, ...lampVars(i, bulbs.length) }}
         >
           <Bulb color={b.color[1]} />
           <span className="qn-lamp absolute inset-0">

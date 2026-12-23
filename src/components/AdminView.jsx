@@ -9,7 +9,7 @@
    ==================================================================== */
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Users, History, Pencil, BarChart3, Lock, Trophy, Loader2, X } from "lucide-react";
+import { Users, History, Pencil, BarChart3, Lock, Trophy, Loader2 } from "lucide-react";
 import {
   listPlayers,
   loadGlobalLeaderboard,
@@ -24,10 +24,14 @@ import {
   cardCls,
   inputCls,
   FOCUS,
+  BackButton,
   Button,
   IconButton,
   ConfirmDelete,
   Avatar,
+  ON_SCENE,
+  PANE,
+  Segments,
   ThemeToggle,
   PLAYER_COLORS,
   PLAYER_SPRITES,
@@ -35,15 +39,11 @@ import {
 } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
-import Backdrop from "./Backdrop.jsx";
+import Modal from "./Modal.jsx";
 
-const modalWrap = "fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 backdrop-blur-sm sm:items-center";
-const modalCard =
-  "max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-stone-800 dark:bg-stone-900";
-
-const fmtDate = (iso) => {
+const fmtDate = (iso, lang) => {
   try {
-    return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    return new Date(iso).toLocaleDateString(lang, { month: "short", day: "numeric", year: "numeric" });
   } catch {
     return "";
   }
@@ -90,85 +90,81 @@ function EditPlayerModal({ player, onClose, onChanged, t }) {
   };
 
   return (
-    <div className={modalWrap} onClick={onClose}>
-      <div className={modalCard} onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            <Pencil size={18} /> {t("admin.editTitle")}
-          </h3>
-          <IconButton label={t("common.cancel")} onClick={onClose}>
-            <X size={16} />
-          </IconButton>
-        </div>
-
-        <div className="mb-4 flex items-center gap-3">
-          <Avatar color={color} emoji={emoji} name={name} size={48} />
-          <input
-            className={`${inputCls}`}
-            value={name}
-            maxLength={24}
-            placeholder={t("admin.name")}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
-
-        <p className="mb-1.5 font-pixel text-[8px] uppercase tracking-widest text-stone-400">{t("admin.character")}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {spritesFor(xmas).map((key) => (
-            <button
-              type="button"
-              key={key}
-              onClick={() => setEmoji(key)}
-              aria-label={key}
-              aria-pressed={emoji === key}
-              className={`rounded-xl p-0.5 transition active:scale-90 ${FOCUS} ${
-                emoji === key
-                  ? "bg-stone-900 ring-2 ring-stone-900 dark:bg-stone-100 dark:ring-stone-100"
-                  : "bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700"
-              }`}
-            >
-              <Avatar color={color} emoji={key} name="" size={32} />
-            </button>
-          ))}
-        </div>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {PLAYER_COLORS.map((c) => (
-            <button
-              type="button"
-              key={c}
-              onClick={() => setColor(c)}
-              aria-label={c}
-              aria-pressed={color === c}
-              style={{ backgroundColor: c }}
-              className={`h-8 w-8 rounded-full transition active:scale-90 ${FOCUS} ${
-                color === c
-                  ? "ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-stone-100 dark:ring-offset-stone-950"
-                  : ""
-              }`}
-            />
-          ))}
-        </div>
-
-        <div className="mt-4 flex items-center gap-2">
-          {locked ? (
-            <Button variant="outline" onClick={unlock} disabled={busy}>
-              <Lock size={15} /> {t("admin.unlock")}
-            </Button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-sm text-stone-400">{t("admin.unlocked")}</span>
-          )}
-        </div>
-
-        {err && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{err}</p>}
-
-        <div className="mt-5 flex items-center justify-between gap-2 border-t border-stone-100 pt-4 dark:border-stone-800">
-          <ConfirmDelete label={t("admin.deletePlayer")} onConfirm={remove} />
+    <Modal
+      title={t("admin.editTitle")}
+      icon={Pencil}
+      onClose={onClose}
+      foot={
+        <>
+          <span className="mr-auto">
+            <ConfirmDelete label={t("admin.deletePlayer")} onConfirm={remove} />
+          </span>
           <Button onClick={save} disabled={busy || !name.trim()}>
             {busy ? <Loader2 size={16} className="animate-spin" /> : null} {t("admin.save")}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <div className="mb-4 flex items-center gap-3">
+        <Avatar color={color} emoji={emoji} name={name} size={48} />
+        <input
+          className={`${inputCls}`}
+          value={name}
+          maxLength={24}
+          placeholder={t("admin.name")}
+          onChange={(e) => setName(e.target.value)}
+        />
       </div>
-    </div>
+
+      <p className="mb-1.5 font-pixel text-[8px] uppercase tracking-widest text-stone-400">{t("admin.character")}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {spritesFor(xmas).map((key) => (
+          <button
+            type="button"
+            key={key}
+            onClick={() => setEmoji(key)}
+            aria-label={key}
+            aria-pressed={emoji === key}
+            className={`rounded-xl p-0.5 transition active:scale-90 ${FOCUS} ${
+              emoji === key
+                ? "bg-stone-900 ring-2 ring-stone-900 dark:bg-stone-100 dark:ring-stone-100"
+                : "bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700"
+            }`}
+          >
+            <Avatar color={color} emoji={key} name="" size={32} />
+          </button>
+        ))}
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {PLAYER_COLORS.map((c) => (
+          <button
+            type="button"
+            key={c}
+            onClick={() => setColor(c)}
+            aria-label={c}
+            aria-pressed={color === c}
+            style={{ backgroundColor: c }}
+            className={`h-8 w-8 rounded-full transition active:scale-90 ${FOCUS} ${
+              color === c
+                ? "ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-stone-100 dark:ring-offset-stone-950"
+                : ""
+            }`}
+          />
+        ))}
+      </div>
+
+      <div className="mt-4 flex items-center gap-2">
+        {locked ? (
+          <Button variant="outline" onClick={unlock} disabled={busy}>
+            <Lock size={15} /> {t("admin.unlock")}
+          </Button>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-sm text-stone-400">{t("admin.unlocked")}</span>
+        )}
+      </div>
+
+      {err && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{err}</p>}
+    </Modal>
   );
 }
 
@@ -190,51 +186,41 @@ function PlayerStatsModal({ player, onClose, t }) {
     </div>
   );
   return (
-    <div className={modalWrap} onClick={onClose}>
-      <div className={modalCard} onClick={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
-            <Avatar color={player.color} emoji={player.emoji} name={player.name} size={32} />
-            <span className="truncate">{player.name}</span>
-          </h3>
-          <IconButton label={t("common.done")} onClick={onClose}>
-            <X size={16} />
-          </IconButton>
-        </div>
-        {!s ? (
-          <div className="py-10 text-center font-pixel text-xs text-stone-400">…</div>
-        ) : (
-          <>
-            <div className="grid grid-cols-4 gap-2">
-              {tile(t("stats.games"), s.games)}
-              {tile(t("stats.wins"), s.wins)}
-              {tile(t("stats.best"), s.bestScore)}
-              {tile(t("stats.total"), s.totalScore)}
-            </div>
-            {s.recent.length > 0 && (
-              <div className="mt-4">
-                <p className="mb-2 font-pixel text-[8px] uppercase tracking-widest text-stone-400">
-                  {t("stats.recent")}
-                </p>
-                <div className="space-y-1">
-                  {s.recent.map((r, i) => (
-                    <div key={i} className="flex items-center gap-2 text-sm">
-                      {r.won ? (
-                        <Trophy size={13} className="shrink-0 text-amber-500" />
-                      ) : (
-                        <span className="w-[13px] shrink-0" />
-                      )}
-                      <span className="min-w-0 flex-1 truncate text-stone-600 dark:text-stone-300">{r.quiz_title}</span>
-                      <span className="shrink-0 font-pixel text-xs tabular-nums">{r.score}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
-        )}
+    <Modal title={player.name} icon={BarChart3} onClose={onClose}>
+      <div className="mb-4 flex justify-center pt-2">
+        <Avatar color={player.color} emoji={player.emoji} name={player.name} size={72} className="qn-pop" />
       </div>
-    </div>
+      {!s ? (
+        <div className="py-10 text-center font-pixel text-xs text-stone-400">…</div>
+      ) : (
+        <>
+          <div className="grid grid-cols-4 gap-2">
+            {tile(t("stats.games"), s.games)}
+            {tile(t("stats.wins"), s.wins)}
+            {tile(t("stats.best"), s.bestScore)}
+            {tile(t("stats.total"), s.totalScore)}
+          </div>
+          {s.recent.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 font-pixel text-[8px] uppercase tracking-widest text-stone-400">{t("stats.recent")}</p>
+              <div className="space-y-1">
+                {s.recent.map((r, i) => (
+                  <div key={i} className="flex items-center gap-2 text-sm">
+                    {r.won ? (
+                      <Trophy size={13} className="shrink-0 text-amber-500" />
+                    ) : (
+                      <span className="w-[13px] shrink-0" />
+                    )}
+                    <span className="min-w-0 flex-1 truncate text-stone-600 dark:text-stone-300">{r.quiz_title}</span>
+                    <span className="shrink-0 font-pixel text-xs tabular-nums">{r.score}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </Modal>
   );
 }
 
@@ -244,7 +230,7 @@ function PlayerStatsModal({ player, onClose, t }) {
  * @param {() => void} props.onBack
  */
 export default function AdminView({ admin, onBack }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [tab, setTab] = useState("players");
   const [players, setPlayers] = useState([]);
   const [boardById, setBoardById] = useState({});
@@ -291,44 +277,32 @@ export default function AdminView({ admin, onBack }) {
     .filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => (boardById[b.id]?.games || 0) - (boardById[a.id]?.games || 0) || a.name.localeCompare(b.name));
 
-  const tabBtn = (key, label, Icon) => (
-    <button
-      onClick={() => setTab(key)}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-pixel text-[10px] uppercase tracking-wide transition ${FOCUS} ${
-        tab === key
-          ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
-          : "text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
-      }`}
-    >
-      <Icon size={14} /> {label}
-    </button>
-  );
-
   return (
-    <div className="qn-app-bg min-h-screen px-6 pb-16 pt-8 font-sans text-stone-900 antialiased dark:text-stone-100">
-      <Backdrop />
+    <div className="px-5 pb-16 pt-10">
       <div className="mx-auto w-full max-w-2xl">
-        <div className="mb-6 flex items-center justify-between">
-          <button
-            onClick={onBack}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-stone-500 transition hover:bg-stone-100 dark:hover:bg-stone-800 ${FOCUS}`}
-          >
-            <ChevronLeft size={16} /> {t("common.back")}
-          </button>
-          <h1 className="font-pixel text-sm leading-tight">{t("admin.consoleTitle")}</h1>
-          <ThemeToggle />
+        <div className="mb-6 flex items-center justify-between gap-2">
+          <BackButton onClick={onBack} />
+          <h1 className={`font-pixel text-sm leading-tight ${ON_SCENE}`}>{t("admin.consoleTitle")}</h1>
+          <span className={PANE}>
+            <ThemeToggle />
+          </span>
         </div>
 
         {!ok ? (
           <div className={`${cardCls} p-8 text-center text-stone-500 dark:text-stone-400`}>{t("admin.notAdmin")}</div>
         ) : loading ? (
-          <div className="py-16 text-center font-pixel text-xs text-stone-400">…</div>
+          <p className={`animate-pulse py-3 font-pixel text-xs ${ON_SCENE}`}>…</p>
         ) : (
           <>
-            <div className="mb-4 flex gap-2">
-              {tabBtn("players", t("admin.tabPlayers"), Users)}
-              {tabBtn("games", t("admin.tabGames"), History)}
-            </div>
+            <Segments
+              options={[
+                { key: "players", icon: Users, label: t("admin.tabPlayers") },
+                { key: "games", icon: History, label: t("admin.tabGames") },
+              ]}
+              value={tab}
+              onChange={setTab}
+              className="mb-4"
+            />
 
             {tab === "players" ? (
               <>
@@ -343,7 +317,7 @@ export default function AdminView({ admin, onBack }) {
                     {t("admin.noPlayers")}
                   </div>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="qn-stagger space-y-1.5">
                     {filtered.map((p) => {
                       const b = boardById[p.id];
                       return (
@@ -380,7 +354,7 @@ export default function AdminView({ admin, onBack }) {
                 {t("admin.noGames")}
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="qn-stagger space-y-2">
                 {games.map((g) => {
                   const winner = g.entries.find((e) => e.won) || g.entries[0];
                   const wp = winner && namesById[winner.profileId];
@@ -391,7 +365,7 @@ export default function AdminView({ admin, onBack }) {
                           {g.quizTitle || t("admin.untitledQuiz")}
                         </p>
                         <span className="shrink-0 font-pixel text-[8px] uppercase tracking-widest text-stone-400">
-                          {fmtDate(g.playedAt)}
+                          {fmtDate(g.playedAt, lang)}
                         </span>
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500 dark:text-stone-400">

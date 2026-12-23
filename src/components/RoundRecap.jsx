@@ -1,51 +1,50 @@
 /* ====================================================================
-   ROUND RECAP — between-rounds points-progression (8-bit minigames)
+   ROUND RECAP — what the points of a round have changed
    --------------------------------------------------------------------
-   Dispatches to one of several arcade "skins" that animate each entity's
-   score from its start-of-round total to its end-of-round total using the
-   players' avatars as sprites. The host picks the `variant` at random and
-   mirrors it to the TV (live.recapVariant) so both screens play the same
-   one. Pure props; honors prefers-reduced-motion (static board).
+   Between two rounds a pixel minigame plays everybody's way from their
+   score before the round to the one after it, and then come the standings
+   (recap/RecapShow.jsx). The host draws the `variant` and passes it on to the
+   TV (live.recapVariant), so both show the same one. Pure props; with
+   reduced motion there are only the standings.
    ==================================================================== */
 
 import { lazy } from "react";
+import { XMAS_RECAP_VARIANTS } from "../lib/model.js";
 import { prefersReducedMotion } from "./ui.jsx";
 import RecapBoard from "./recap/RecapBoard.jsx";
 import RecapShow from "./recap/RecapShow.jsx";
-import SpaceInvadersRecap from "./recap/SpaceInvadersRecap.jsx";
-import RocketRaceRecap from "./recap/RocketRaceRecap.jsx";
-import BlockStackerRecap from "./recap/BlockStackerRecap.jsx";
-import PelletMuncherRecap from "./recap/PelletMuncherRecap.jsx";
-import BrickBreakerRecap from "./recap/BrickBreakerRecap.jsx";
 
-// Christmas Edition, loaded on demand. Should that fail, the plain board has to do.
-const board = () => ({ default: RecapBoard });
-const SleighRideRecap = lazy(() => import("./recap/SleighRideRecap.jsx").catch(board));
-const TreeTrimRecap = lazy(() => import("./recap/TreeTrimRecap.jsx").catch(board));
-const SnowmanRecap = lazy(() => import("./recap/SnowmanRecap.jsx").catch(board));
-
-const VARIANTS = {
-  invaders: SpaceInvadersRecap,
-  race: RocketRaceRecap,
-  stacker: BlockStackerRecap,
-  pellet: PelletMuncherRecap,
-  bricks: BrickBreakerRecap,
-  sleigh: SleighRideRecap,
-  tree: TreeTrimRecap,
-  snowman: SnowmanRecap,
-};
+/** The arcade machine with an edition's games, loaded on demand. Should that fail, the standings have to do. */
+const arcade = (load) =>
+  lazy(() =>
+    Promise.all([import("./recap/ArcadeRecap.jsx"), load()])
+      .then(([{ default: Arcade }, { CABINET }]) => ({
+        default: (props) => <Arcade cabinet={CABINET} {...props} />,
+      }))
+      .catch(() => ({ default: RecapBoard })),
+  );
+const SpaceArcade = arcade(() => import("./space/games/index.js"));
+const XmasArcade = arcade(() => import("./xmas/games/index.js"));
 
 /**
  * @param {object} props
  * @param {Array<{id:string,name:string,color?:string,emoji?:string,from:number,to:number}>} props.entities
  * @param {boolean} [props.present] Larger sizing for the TV.
  * @param {string} [props.variant] One of RECAP_VARIANTS / XMAS_RECAP_VARIANTS (model.js).
- * @param {number} [props.round] 1-based round number for the intro card (0 = unknown).
+ * @param {number} [props.round] 1-based round number for the title card (0 = unknown).
  * @param {number} [props.total] Total rounds (0 = unknown).
  */
 export default function RoundRecap({ entities = [], present = false, variant = "invaders", round = 0, total = 0 }) {
   if (!entities.length) return null;
   if (prefersReducedMotion()) return <RecapBoard entities={entities} present={present} />;
-  const Variant = VARIANTS[variant] || SpaceInvadersRecap;
-  return <RecapShow Variant={Variant} entities={entities} present={present} round={round} total={total} />;
+  return (
+    <RecapShow
+      Game={XMAS_RECAP_VARIANTS.includes(variant) ? XmasArcade : SpaceArcade}
+      variant={variant}
+      entities={entities}
+      present={present}
+      round={round}
+      total={total}
+    />
+  );
 }

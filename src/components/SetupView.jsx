@@ -3,44 +3,64 @@
    ==================================================================== */
 
 import { useState, useEffect } from "react";
-import { ChevronLeft, Users, X, Plus, Play, UserRound, Shield } from "lucide-react";
-import { FOCUS, inputCls, Button, IconButton, TypeBadge, Avatar, colorAt, emojiAt } from "./ui.jsx";
+import { X, Plus, Play, UserRound, Shield, Smartphone } from "lucide-react";
+import {
+  Avatar,
+  BackButton,
+  Button,
+  FOCUS,
+  IconButton,
+  Segments,
+  TypeBadge,
+  cardCls,
+  colorAt,
+  emojiAt,
+  inputCls,
+} from "./ui.jsx";
 import BuzzerPanel from "./BuzzerPanel.jsx";
+import Glide from "./Glide.jsx";
+import { QuizEmblem } from "./kit.jsx";
 import { uid } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
 
-/** Player-entry screen shown before a game starts. */
-export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
+const blank = (name = "") => ({ id: uid(), name });
+const addCls = `inline-flex items-center gap-1 self-start rounded-lg px-2 py-1.5 text-sm font-medium text-stone-500 transition hover:bg-stone-100 active:scale-95 dark:text-stone-300 dark:hover:bg-stone-800 ${FOCUS}`;
+
+/**
+ * Player-entry screen shown before a game starts.
+ * @param {object} props
+ * @param {object} props.quiz
+ * @param {number} props.n Its place on the home screen, for its picture.
+ * @param {string[]} props.defaults Who played last time.
+ * @param {object} props.room The useHostRoom() handle.
+ */
+export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) {
   const { t } = useI18n();
   const { xmas } = useEdition();
   const [mode, setMode] = useState("solo");
-  const [names, setNames] = useState(defaults.length ? defaults : ["", ""]);
-  const [teams, setTeams] = useState(() => [
-    { id: uid(), name: "" },
-    { id: uid(), name: "" },
-  ]);
+  const [names, setNames] = useState(() => (defaults.length ? defaults : ["", ""]).map(blank));
+  const [teams, setTeams] = useState(() => [blank(), blank()]);
 
   // Members who joined by phone, grouped by the team they picked.
   const roster = room?.enabled ? room.participants : {};
   const membersOf = (teamId) =>
     Object.entries(roster)
       .filter(([, p]) => p.teamId === teamId)
-      .map(([deviceId, p]) => ({ deviceId, name: p.name }));
+      .map(([deviceId, p]) => ({ deviceId, ...p }));
 
-  const phonePlayers = room?.enabled
-    ? Object.entries(roster).map(([deviceId, p]) => ({
-        name: p.name,
-        deviceId,
-        emoji: p.emoji,
-        color: p.color,
-        profileId: p.profileId,
-      }))
-    : [];
+  const phonePlayers = Object.entries(roster).map(([deviceId, p]) => ({
+    name: p.name,
+    deviceId,
+    emoji: p.emoji,
+    color: p.color,
+    profileId: p.profileId,
+  }));
+  // The phones come first; everyone gets the picture that is shown next to their name.
+  const face = (i) => ({ color: colorAt(i), emoji: emojiAt(i, xmas) });
   const manualPlayers = names
-    .map((n) => n.trim())
-    .filter(Boolean)
-    .map((name) => ({ name }));
+    .map((p, i) => ({ name: p.name.trim(), ...face(phonePlayers.length + i) }))
+    .filter((p) => p.name);
   const soloPlayers = [...phonePlayers, ...manualPlayers];
 
   const namedTeams = teams.filter((tm) => tm.name.trim());
@@ -48,7 +68,9 @@ export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
   // blank-named (a stale teamId). Both are silently excluded from teamEntities, so the
   // host must be warned — not just the teamId===null case.
   const namedTeamIds = new Set(namedTeams.map((tm) => tm.id));
-  const unassigned = Object.entries(roster).filter(([, p]) => !namedTeamIds.has(p.teamId));
+  const unassigned = Object.entries(roster)
+    .filter(([, p]) => !namedTeamIds.has(p.teamId))
+    .map(([deviceId, p]) => ({ deviceId, ...p }));
   const teamEntities = namedTeams.map((tm) => {
     const m = membersOf(tm.id);
     return {
@@ -60,7 +82,7 @@ export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
   });
 
   const isTeams = mode === "teams";
-  const canStart = isTeams ? teamEntities.length >= 1 : soloPlayers.length > 0;
+  const count = isTeams ? teamEntities.length : soloPlayers.length;
 
   // Publish the lobby so phones either see a plain name prompt (solo) or a
   // team picker (teams). Re-publish whenever the team roster/names change.
@@ -73,165 +95,152 @@ export default function SetupView({ quiz, defaults, room, onStart, onBack }) {
 
   const start = () => onStart(isTeams ? teamEntities : soloPlayers, isTeams ? "teams" : "solo");
 
-  return (
-    <div className="mx-auto max-w-md px-6 pb-16 pt-6 xmas:pt-10">
-      <button
-        onClick={onBack}
-        className={`mb-8 inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-stone-500 transition hover:bg-stone-100 dark:hover:bg-stone-800 ${FOCUS}`}
-      >
-        <ChevronLeft size={16} /> {t("common.back")}
-      </button>
-      <div className="mb-2 flex items-center gap-2 text-stone-400">
-        <Users size={18} />
-        <span className="text-sm font-medium uppercase tracking-wide">{t("setup.playersOrTeams")}</span>
-      </div>
-      <h2 className="text-3xl font-bold tracking-tight">{quiz.title}</h2>
-      <div className="mt-1 flex flex-wrap gap-1.5 pt-2">
-        {quiz.rounds.map((r) => (
-          <TypeBadge key={r.id} type={r.type} />
-        ))}
-      </div>
+  /** People on their phones, as chips that pop up when they join. */
+  const chips = (people) => (
+    <Glide className="flex flex-wrap gap-2">
+      {people.map((p, i) => (
+        <span
+          key={p.deviceId}
+          className="qn-pop inline-flex items-center gap-2 rounded-full bg-stone-100 py-1 pl-1 pr-3 text-sm font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-200"
+        >
+          <Avatar color={p.color || colorAt(i)} emoji={p.emoji || emojiAt(i, xmas)} name={p.name} size={26} />
+          {p.name}
+        </span>
+      ))}
+    </Glide>
+  );
 
-      {/* Solo / Teams mode toggle */}
-      <div className="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
-        {[
-          { k: "solo", icon: UserRound, label: t("setup.solo") },
-          { k: "teams", icon: Shield, label: t("setup.teams") },
-        ].map(({ k, icon: Icon, label }) => (
-          <button
-            key={k}
-            onClick={() => setMode(k)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${FOCUS} ${
-              mode === k
-                ? "bg-white text-stone-900 shadow-sm dark:bg-stone-700 dark:text-white"
-                : "text-stone-500 hover:text-stone-700 dark:hover:text-stone-300"
-            }`}
-          >
-            <Icon size={15} /> {label}
-          </button>
-        ))}
-      </div>
-
-      {room && (
-        <div className="mt-6">
-          <BuzzerPanel room={room} />
-        </div>
+  /** One name to type in, with a picture of who it will be. */
+  const nameRow = ({ list, setList, i, slot, placeholder, remove }) => (
+    <div className="flex items-center gap-2.5">
+      <Avatar {...face(slot)} name={list[i].name || `${i + 1}`} size={38} />
+      <input
+        className={inputCls}
+        placeholder={placeholder}
+        value={list[i].name}
+        onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+      />
+      {list.length > 1 && (
+        <IconButton
+          label={remove}
+          onClick={() => setList(list.filter((_, j) => j !== i))}
+          className="hover:text-red-600 dark:hover:text-red-400"
+        >
+          <X size={16} />
+        </IconButton>
       )}
+    </div>
+  );
 
-      {isTeams ? (
-        <div className="mt-6 space-y-3">
-          <p className="text-xs text-stone-400 dark:text-stone-500">{t("setup.teamsHint")}</p>
-          {teams.map((tm, i) => {
-            const m = membersOf(tm.id);
-            return (
-              <div key={tm.id} className="rounded-2xl border border-stone-200 p-3 dark:border-stone-800">
-                <div className="flex items-center gap-2">
-                  <Avatar color={colorAt(i)} emoji={emojiAt(i, xmas)} name={tm.name || `${i + 1}`} size={34} />
-                  <input
-                    className={inputCls}
-                    placeholder={t("setup.teamN", { n: i + 1 })}
-                    value={tm.name}
-                    onChange={(e) => setTeams(teams.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-                  />
-                  {teams.length > 1 && (
-                    <IconButton
-                      label={t("setup.removeTeam")}
-                      onClick={() => setTeams(teams.filter((_, j) => j !== i))}
-                      className="hover:text-red-600"
-                    >
-                      <X size={16} />
-                    </IconButton>
-                  )}
-                </div>
-                {m.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5 pl-1">
-                    {m.map((x) => (
-                      <span
-                        key={x.deviceId}
-                        className="inline-flex items-center rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300"
-                      >
-                        {x.name}
-                      </span>
-                    ))}
+  return (
+    <div className="mx-auto max-w-5xl px-5 pb-16 pt-10">
+      <BackButton onClick={onBack} />
+
+      <div
+        className={`${cardCls} qn-arrive mt-4 grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 p-5 shadow-sm md:grid-cols-[auto_1fr_auto]`}
+      >
+        <div className="size-16 sm:size-[86px]">
+          <QuizEmblem n={Math.max(0, n)} />
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-3xl font-bold leading-tight tracking-tight">{quiz.title}</h2>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {quiz.rounds.map((r) => (
+              <TypeBadge key={r.id} type={r.type} />
+            ))}
+          </div>
+        </div>
+        <Segments
+          label={t("setup.playersOrTeams")}
+          options={[
+            { key: "solo", icon: UserRound, label: t("setup.solo") },
+            { key: "teams", icon: Shield, label: t("setup.teams") },
+          ]}
+          value={mode}
+          onChange={setMode}
+          className="col-span-2 md:col-span-1"
+        />
+      </div>
+
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
+        {room && <BuzzerPanel room={room} />}
+
+        <div className={`${cardCls} qn-arrive p-5 shadow-sm`} style={{ "--i": 2 }}>
+          <Glide className="flex flex-col gap-3">
+            {isTeams
+              ? !room?.enabled && (
+                  <p key="hint" className="qn-arrive text-sm text-stone-500 dark:text-stone-400">
+                    {t("setup.teamsHint")}
+                  </p>
+                )
+              : phonePlayers.length > 0 && (
+                  <div key="phones" className="qn-arrive">
+                    <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-stone-500 dark:text-stone-400">
+                      <Smartphone size={15} /> {t("setup.joinedByPhone", { n: phonePlayers.length })}
+                    </p>
+                    {chips(phonePlayers)}
                   </div>
                 )}
-              </div>
-            );
-          })}
-          <button
-            onClick={() => setTeams([...teams, { id: uid(), name: "" }])}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-stone-500 transition hover:bg-stone-100 dark:hover:bg-stone-800 ${FOCUS}`}
-          >
-            <Plus size={15} /> {t("setup.addTeam")}
-          </button>
-          {unassigned.length > 0 && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">{t("setup.noTeam", { n: unassigned.length })}</p>
-          )}
-        </div>
-      ) : (
-        <div className="mt-6 space-y-2">
-          {phonePlayers.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-400 dark:text-stone-500">
-                {t("setup.joinedByPhone", { n: phonePlayers.length })}
-              </p>
-              <div className="mb-3 flex flex-wrap gap-1.5">
-                {phonePlayers.map((p, i) => (
-                  <span
-                    key={p.deviceId}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 py-1 pl-1 pr-3 text-sm font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-200"
-                  >
-                    <Avatar color={p.color || colorAt(i)} emoji={p.emoji || emojiAt(i, xmas)} name={p.name} size={24} />
-                    {p.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-          {names.map((n, i) => {
-            // Preview the color this player will actually get: phone players first,
-            // then non-blank manual names in order (mirrors startGame's seeding).
-            const slot = phonePlayers.length + names.slice(0, i).filter((x) => x.trim()).length;
-            return (
-              <div key={i} className="flex items-center gap-2">
-                <Avatar color={colorAt(slot)} emoji={emojiAt(slot, xmas)} name={n || `${i + 1}`} size={34} />
-                <input
-                  className={inputCls}
-                  placeholder={t("setup.playerN", { n: i + 1 })}
-                  value={n}
-                  onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
-                />
-                {names.length > 1 && (
-                  <IconButton
-                    label={t("setup.removePlayer")}
-                    onClick={() => setNames(names.filter((_, j) => j !== i))}
-                    className="hover:text-red-600"
-                  >
-                    <X size={16} />
-                  </IconButton>
-                )}
-              </div>
-            );
-          })}
-          <button
-            onClick={() => setNames([...names, ""])}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-stone-500 transition hover:bg-stone-100 dark:hover:bg-stone-800 ${FOCUS}`}
-          >
-            <Plus size={15} /> {t("setup.addPlayer")}
-          </button>
-        </div>
-      )}
 
-      <Button className="mt-8 w-full px-6 py-3.5 text-base" disabled={!canStart} onClick={start}>
-        <Play size={18} /> {t("setup.startGame")}
-        {isTeams
-          ? teamEntities.length
-            ? ` · ${teamEntities.length}`
-            : ""
-          : soloPlayers.length
-            ? ` · ${soloPlayers.length}`
-            : ""}
-      </Button>
+            {isTeams
+              ? teams.map((tm, i) => {
+                  const members = membersOf(tm.id);
+                  return (
+                    <div
+                      key={tm.id}
+                      className="qn-arrive rounded-2xl border border-stone-200 p-3 dark:border-stone-700"
+                      style={{ "--i": i }}
+                    >
+                      {nameRow({
+                        list: teams,
+                        setList: setTeams,
+                        i,
+                        slot: i,
+                        placeholder: t("setup.teamN", { n: i + 1 }),
+                        remove: t("setup.removeTeam"),
+                      })}
+                      {members.length > 0 && <div className="mt-3">{chips(members)}</div>}
+                    </div>
+                  );
+                })
+              : names.map((p, i) => (
+                  <div key={p.id} className="qn-arrive" style={{ "--i": i }}>
+                    {nameRow({
+                      list: names,
+                      setList: setNames,
+                      i,
+                      slot: phonePlayers.length + i,
+                      placeholder: t("setup.playerN", { n: i + 1 }),
+                      remove: t("setup.removePlayer"),
+                    })}
+                  </div>
+                ))}
+
+            {isTeams ? (
+              <button key="add-team" onClick={() => setTeams([...teams, blank()])} className={addCls}>
+                <Plus size={15} /> {t("setup.addTeam")}
+              </button>
+            ) : (
+              <button key="add-player" onClick={() => setNames([...names, blank()])} className={addCls}>
+                <Plus size={15} /> {t("setup.addPlayer")}
+              </button>
+            )}
+            {isTeams && unassigned.length > 0 && (
+              <div key="lost" className="qn-arrive">
+                <p className="mb-2 text-sm text-amber-700 dark:text-amber-300">
+                  {t("setup.noTeam", { n: unassigned.length })}
+                </p>
+                {chips(unassigned)}
+              </div>
+            )}
+
+            <Button key="start" className="mt-2 w-full px-6 py-4 text-lg" disabled={!count} onClick={start}>
+              <Play size={20} /> {t("setup.startGame")}
+              {count > 0 && ` · ${count}`}
+            </Button>
+          </Glide>
+        </div>
+      </div>
     </div>
   );
 }

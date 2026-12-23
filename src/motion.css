@@ -1,0 +1,325 @@
+/* ====================================================================
+   MOTION — how things arrive, win, wait and leave
+   --------------------------------------------------------------------
+   One vocabulary for the whole app, so that everything moves alike. What
+   arrives overshoots a little (--ease-spring), what travels comes to a
+   gentle stop (--ease-glide); both are defined in index.css.
+
+   Arrivals only have a start (`from` + `backwards`): once they are over,
+   hover, press and transition utilities have the element to themselves.
+
+   --i      its place in a sequence (.qn-stagger counts by itself)
+   --after  holds a whole sequence back
+   ==================================================================== */
+
+@property --i {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* ---- arriving ---- */
+.qn-arrive,
+.qn-stagger > * {
+  animation: qn-arrive 0.55s calc(var(--after, 0s) + var(--i, 0) * 0.06s) var(--ease-spring) backwards;
+}
+.qn-stagger > :nth-child(2) {
+  --i: 1;
+}
+.qn-stagger > :nth-child(3) {
+  --i: 2;
+}
+.qn-stagger > :nth-child(4) {
+  --i: 3;
+}
+.qn-stagger > :nth-child(5) {
+  --i: 4;
+}
+.qn-stagger > :nth-child(6) {
+  --i: 5;
+}
+.qn-stagger > :nth-child(7) {
+  --i: 6;
+}
+.qn-stagger > :nth-child(8) {
+  --i: 7;
+}
+.qn-stagger > :nth-child(9) {
+  --i: 8;
+}
+.qn-stagger > :nth-child(n + 10) {
+  --i: 9;
+}
+@keyframes qn-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.93);
+  }
+}
+/* The words of a question (Words in ui.jsx sets their delays). */
+.qn-word {
+  display: inline-block;
+  animation: qn-word 0.5s var(--ease-spring) backwards;
+}
+@keyframes qn-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em) rotate(5deg);
+  }
+}
+
+/* falls into place from above (the guesses on a scale) */
+.qn-drop {
+  animation: qn-drop 0.7s calc(var(--after, 0s) + var(--i, 0) * 0.09s) var(--ease-spring) backwards;
+}
+@keyframes qn-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-90px);
+  }
+}
+/* opens up to both sides (its transform-origin says from where) */
+.qn-widen {
+  animation: qn-widen 0.8s var(--ease-spring) backwards;
+}
+@keyframes qn-widen {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A step of the podium rises out of the ground; the parent hides what is below it. */
+.qn-rise {
+  animation: qn-rise 0.9s var(--ease-spring) backwards;
+}
+@keyframes qn-rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+/* ---- one question goes, the next one comes (Swap.jsx) ---- */
+.qn-swap-in {
+  animation: qn-swap-in 0.5s 0.05s var(--ease-glide) backwards;
+}
+.qn-swap-out {
+  animation: qn-swap-out 0.36s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+@keyframes qn-swap-in {
+  from {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+}
+/* in space it flies past the viewer … */
+@keyframes qn-swap-out {
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+/* … at Christmas the gust that comes with it blows it away */
+.xmas .qn-swap-in {
+  animation-name: qn-blow-in;
+}
+.xmas .qn-swap-out {
+  animation-name: qn-blow-out;
+}
+@keyframes qn-blow-in {
+  from {
+    opacity: 0;
+    transform: translateX(26vw) rotate(1.5deg);
+  }
+}
+@keyframes qn-blow-out {
+  to {
+    opacity: 0;
+    transform: translateX(-34vw) rotate(-3deg);
+  }
+}
+
+/* a small thing that is no longer needed (Glide.jsx) */
+.qn-leave {
+  animation: qn-leave 0.28s ease-in forwards;
+}
+@keyframes qn-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* A ghost (ghost.js) is what is left while something makes its exit: inside it, everything
+   stays as it was, and its margins are part of where it is already. */
+.qn-ghost > * {
+  width: 100%;
+  height: 100%;
+  margin: 0 !important;
+}
+.qn-ghost *,
+.qn-ghost *::before,
+.qn-ghost *::after {
+  animation-delay: -99s !important;
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* ---- dialogs (Modal.jsx) ---- */
+.qn-veil {
+  animation: qn-veil 0.25s ease-out backwards;
+}
+.qn-sheet {
+  animation: qn-sheet 0.5s var(--ease-spring) backwards;
+}
+.qn-close {
+  animation: qn-close 0.2s ease-in forwards;
+}
+.qn-close .qn-sheet {
+  transform: none;
+}
+@keyframes qn-veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes qn-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(48px) scale(0.92);
+  }
+}
+@keyframes qn-close {
+  to {
+    opacity: 0;
+    transform: scale(0.95) translateY(12px);
+  }
+}
+
+/* ---- the right answer ---- */
+.qn-win {
+  position: relative;
+  animation: qn-win 0.8s var(--ease-spring);
+}
+/* light runs across it and keeps coming back */
+.qn-win::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.55) 50%, transparent 58%) no-repeat;
+  background-size: 260% 100%;
+  animation: qn-sweep 2.6s 0.2s ease-in-out infinite both;
+  pointer-events: none;
+}
+.dark .qn-win::after {
+  background-image: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.22) 50%, transparent 58%);
+}
+@keyframes qn-win {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(52 211 153 / 0.8);
+  }
+  35% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 26px rgb(52 211 153 / 0);
+  }
+}
+@keyframes qn-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  45%,
+  to {
+    background-position: -30% 0;
+  }
+}
+
+/* ---- waiting ---- */
+.qn-float {
+  animation: qn-float 3.6s calc(var(--i, 0) * -0.7s) ease-in-out infinite;
+}
+@keyframes qn-float {
+  0%,
+  100% {
+    transform: translateY(3%);
+  }
+  50% {
+    transform: translateY(-5%);
+  }
+}
+/* a light that looks for the hidden spot; it is as wide as its way */
+.qn-seek {
+  animation: qn-seek 3.6s ease-in-out infinite alternate;
+}
+@keyframes qn-seek {
+  from {
+    transform: translateX(3%);
+  }
+  to {
+    transform: translateX(97%);
+  }
+}
+/* a row of lamps that take turns; its background repeats every 2em, with one that is on and one that is off */
+.qn-chase {
+  animation: qn-chase 1.1s steps(2) infinite;
+}
+@keyframes qn-chase {
+  to {
+    background-position-x: 2em;
+  }
+}
+/* the last seconds: one beat per tick */
+.qn-beat {
+  animation: qn-beat 0.6s var(--ease-spring);
+}
+@keyframes qn-beat {
+  from {
+    transform: scale(1.28);
+  }
+}
+/* an avatar closes its eyes (pixelAvatar.jsx) */
+.qn-eyes {
+  animation: qn-eyes 5.2s steps(1) infinite;
+}
+@keyframes qn-eyes {
+  0%,
+  4%,
+  52%,
+  56% {
+    opacity: 1;
+  }
+  2%,
+  54% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qn-arrive,
+  .qn-stagger > *,
+  .qn-word,
+  .qn-drop,
+  .qn-widen,
+  .qn-rise,
+  .qn-swap-in,
+  .qn-swap-out,
+  .qn-leave,
+  .qn-veil,
+  .qn-sheet,
+  .qn-close,
+  .qn-win,
+  .qn-win::after,
+  .qn-float,
+  .qn-chase,
+  .qn-beat,
+  .qn-eyes {
+    animation: none !important;
+  }
+  .qn-seek,
+  .qn-win::after {
+    display: none;
+  }
+}

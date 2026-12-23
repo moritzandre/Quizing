@@ -131,32 +131,22 @@ export const PLANKS = "repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 2px,
 /** Inside a small open door (a CSS background): warm, but dark enough for every ornament to stand out. */
 export const DOOR_INSIDE = "radial-gradient(circle at 50% 45%, #b45309, #4a1a08 85%)";
 
-/** A galloping reindeer (facing right), two frames. The leader's nose is red. */
+const DEER = [
+  "           B B B ",
+  "            BBB  ",
+  "            Bbb  ",
+  " w        bbbbKb ",
+  " wbbbbbbbbbb bbbR",
+  "  bbbbbbbbbb  bb ",
+  "  bbbbbbbbbb     ",
+];
+
+/** A galloping reindeer (facing right), four frames. The leader's nose is red. */
 export const REINDEER = [
-  [
-    "           B B B ",
-    "            BBB  ",
-    "            Bbb  ",
-    " w        bbbbKb ",
-    " wbbbbbbbbbb bbbR",
-    "  bbbbbbbbbb  bb ",
-    "  bbbbbbbbbb     ",
-    "  bbb    bbbb    ",
-    " bb        bbb   ",
-    "bB           bB  ",
-  ],
-  [
-    "           B B B ",
-    "            BBB  ",
-    "            Bbb  ",
-    " w        bbbbKb ",
-    " wbbbbbbbbbb bbbR",
-    "  bbbbbbbbbb  bb ",
-    "  bbbbbbbbbb     ",
-    "   bbb  bbb      ",
-    "    bB  bb       ",
-    "       bB        ",
-  ],
+  [...DEER, "  bbb    bbbb    ", " bb        bbb   ", "bB           bB  "],
+  [...DEER, "  bbb    bbb     ", "  bb      bb     ", "  B       bB     "],
+  [...DEER, "   bbb  bbb      ", "    bB  bb       ", "       bB        "],
+  [...DEER, "  bbb   bbbb     ", "  bb      bB     ", "   bB            "],
 ];
 
 /** Santa in his sleigh, sack in the back (facing right). */
@@ -174,82 +164,4 @@ export const SLEIGH = [
   " rRRRRRRRRRRRRR  ",
   "   y    y    y  y",
   " yyyyyyyyyyyyyyy ",
-];
-
-/** An empty sleigh, for a player to sit in (facing right). */
-export const EMPTY_SLEIGH = [
-  "Y             ",
-  "YY          YY",
-  "RRR        RR ",
-  "RRRRRRRRRRRRR ",
-  "RYRRYRRYRRYRR ",
-  "RRRRRRRRRRRR  ",
-  " rRRRRRRRRR   ",
-  "   y    y    y",
-  " yyyyyyyyyyyy ",
-];
-
-/** A cottage chimney waiting for the sleigh. */
-export const CHIMNEY = [
-  " WWWWWWWWW ",
-  "WWWWWWWWWWW",
-  " rRRrRRRrR ",
-  " RRrRRRrRR ",
-  " rRRRrRRRr ",
-  " RRrRRRrRR ",
-  " rRRRrRRRr ",
-  " RRrRRRrRR ",
-];
-
-/** A row of snowy firs; tiles sideways. */
-export const PINES = [
-  "    g                 g     ",
-  "   gGg               gGg    ",
-  "   WGg       g       WGg    ",
-  "  gGGGg     gGg     gGGGg   ",
-  "  WWGGg     WGg     WWGGg   ",
-  " gGGGGGg   gGGGg   gGGGGGg  ",
-  " WWWGGGg   WWGGg   WWWGGGg  ",
-  "    B        B        B     ",
-];
-
-/** A snowball, or one part of a snowman. */
-export const SNOWBALL = [
-  "    WWWW    ",
-  "  WWWWWWWW  ",
-  " WWWWWWWWWw ",
-  " WWWWWWWWWw ",
-  "WWWWWWWWWWww",
-  "WWWWWWWWWWww",
-  "WWWWWWWWWwww",
-  "WWWWWWWWWwww",
-  " WWWWWWWwww ",
-  " wWWWWwwwww ",
-  "  wwwwwwww  ",
-  "    wwww    ",
-];
-
-/** A snowman to stand in the garden. */
-export const GARDEN_SNOWMAN = [
-  "      KKKKKK      ",
-  "      KKKKKK      ",
-  "      RRRRRR      ",
-  "    KKKKKKKKKK    ",
-  "     WWWWWWWw     ",
-  "    WWKWWWKWWw    ",
-  "    WWWWOOOOww    ",
-  "    WWWWWWWWWw    ",
-  "     WKKKKWWw     ",
-  "    GGGGGGGGGG    ",
-  "B   GGgGGGGGgG   B",
-  " B  WWWWWGGWWw  B ",
-  "  BWWWWKWGGWWwwB  ",
-  "   WWWWWWGGWWww   ",
-  "  WWWWWKWWWWWwww  ",
-  "  WWWWWWWWWWWwww  ",
-  " WWWWWWKWWWWWwwww ",
-  " WWWWWWWWWWWWwwww ",
-  " WWWWWWWWWWWWwwww ",
-  "  WWWWWWWWWwwwww  ",
-  "   wwwwwwwwwwww   ",
 ];

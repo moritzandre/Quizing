@@ -1,124 +1,114 @@
 /* ====================================================================
-   RECAP SHOW — the broadcast wrapper around a recap minigame
+   RECAP SHOW — the programme between two rounds
    --------------------------------------------------------------------
-   Owns the single master clock and stages the recap as a little show:
-   a "ROUND N" intro splash → the chosen arcade minigame (driven by a
-   `progress` 0→1 for its play window) → and ALWAYS finishes on a ranked
-   leaderboard with confetti and a crowned winner before the host advances.
-   A live commentary caption reacts to the round (overtake / photo finish /
-   on-fire / winner). Pure props; only ever rendered when motion is allowed
-   (RoundRecap swaps in the static board for prefers-reduced-motion).
+   A title card ("ROUND 2 / 5"), the minigame, and always the standings to
+   finish on, with the winner of the round and confetti. Keeps the time for
+   all of them: a game asks `clock` how far it is and shows just that.
+   Only ever rendered when motion is allowed (see RoundRecap.jsx).
    ==================================================================== */
 
-import { Suspense, useEffect, useRef } from "react";
-import { Avatar, Confetti } from "../ui.jsx";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Crown } from "lucide-react";
+import { Avatar } from "../ui.jsx";
+import { Confetti } from "../kit.jsx";
+import Swap from "../Swap.jsx";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { recapStory } from "../../lib/model.js";
 import { playSound } from "../../lib/sound.js";
-import { useRecapProgress, rankRecap, recapDuration } from "./recapShared.js";
+import { playTime, rankRecap } from "./recapShared.js";
 import RecapBoard from "./RecapBoard.jsx";
 
-const PLAY_START = 0.12;
-const PLAY_END = 0.72; // minigame is done; the leaderboard finish takes over
+const TITLE = 1300; // ms
+const APPLAUSE = 1200; // the game is over, but still to be seen
 
 /**
  * @param {object} props
- * @param {React.ComponentType} props.Variant The chosen minigame component.
+ * @param {React.ComponentType} props.Game The minigame: `{variant, entities, present, round, caption, clock}`.
+ * @param {string} props.variant
  * @param {Array<{id,name,color?,emoji?,from,to}>} props.entities
  * @param {boolean} [props.present] Larger sizing for the TV.
  * @param {number} [props.round] 1-based round number (0 = unknown).
  * @param {number} [props.total] Total rounds (0 = unknown).
  */
-export default function RecapShow({ Variant, entities = [], present = false, round = 0, total = 0 }) {
+export default function RecapShow({ Game, variant, entities, present = false, round = 0, total = 0 }) {
   const { t } = useI18n();
-  // pace the whole recap by how many points were scored this round (slower + proportional)
-  const p = useRecapProgress(recapDuration(entities));
-  const { topMoverId } = rankRecap(entities);
-  const roundWinner = entities.find((e) => e.id === topMoverId) || null; // who scored most THIS round
-  const story = recapStory(entities);
-
-  const playP = Math.max(0, Math.min(1, (p - PLAY_START) / (PLAY_END - PLAY_START)));
-  const introOpacity = p < 0.07 ? 1 : p < 0.15 ? Math.max(0, (0.15 - p) / 0.08) : 0;
-  const showBoard = p >= PLAY_END; // the recap always ends on the standings
-
-  // Sparkle when the winner board lands — host only (the TV stays silent unless
-  // the viewer opted into sound), once per recap.
-  const dinged = useRef(false);
+  const [length] = useState(() => playTime(entities)); // a late change of a score doesn't shift the programme
+  const [act, setAct] = useState(0); // 0 = title card, 1 = game, 2 = with commentary, 3 = standings
+  const begun = useRef(0);
   useEffect(() => {
-    if (showBoard && !present && !dinged.current) {
-      dinged.current = true;
-      playSound("sparkle");
-    }
-  }, [showBoard, present]);
+    begun.current = performance.now();
+    const cuts = [TITLE, TITLE + length * 0.55, TITLE + length + APPLAUSE];
+    const timers = cuts.map((ms, i) => setTimeout(() => setAct(i + 1), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [length]);
+  const clock = useCallback(
+    () => (begun.current ? Math.max(0, Math.min(1, (performance.now() - begun.current - TITLE) / length)) : 0),
+    [length],
+  );
 
-  const introTitle =
-    round && total
+  const over = act === 3;
+  useEffect(() => {
+    if (over && !present) playSound("sparkle"); // the host makes the sounds
+  }, [over, present]);
+
+  const { topMoverId } = rankRecap(entities);
+  const best = entities.find((e) => e.id === topMoverId); // who scored most in this round
+  const { mid } = recapStory(entities);
+  const title = !round
+    ? t("recapShow.results")
+    : total
       ? t("recapShow.roundOf", { n: round, total })
-      : round
-        ? t("recapShow.round", { n: round })
-        : t("recapShow.results");
+      : t("recapShow.round", { n: round });
 
-  // ---- the leaderboard finish (always shown last) ----
-  if (showBoard) {
-    return (
-      <div className="relative mx-auto w-full max-w-2xl">
-        <Confetti count={present ? 140 : 80} />
-        {roundWinner && (
-          <div className="qn-pop mb-3 flex items-center justify-center gap-2">
-            <span className={`qn-bob ${present ? "text-2xl" : "text-base"}`}>👑</span>
-            <Avatar
-              color={roundWinner.color}
-              emoji={roundWinner.emoji}
-              name={roundWinner.name}
-              size={present ? 30 : 22}
-            />
-            <span className={`font-pixel text-amber-700 dark:text-amber-300 ${present ? "text-base" : "text-[10px]"}`}>
-              {t("recapStory.winner", {
-                name: roundWinner.name,
-                delta: Math.round(roundWinner.to - roundWinner.from),
-              })}
-            </span>
-          </div>
-        )}
-        <div className="qn-fade-up">
-          <RecapBoard entities={entities} present={present} />
-        </div>
-      </div>
-    );
-  }
-
-  // ---- the animated minigame (intro + play) ----
-  const caption = p >= 0.42 && story.mid ? t(story.mid.key, story.mid.vars) : null;
+  // on the TV everything has to fit, the host can scroll
+  const fill = `flex flex-1 flex-col ${present ? "min-h-0" : ""}`;
   return (
-    <div className={`relative mx-auto w-full max-w-2xl ${present ? "xmas:max-w-4xl" : ""}`}>
-      <Suspense fallback={<div className="h-72" />}>
-        <Variant entities={entities} present={present} progress={playP} />
-      </Suspense>
-
-      {/* live commentary caption */}
-      <div className={`mt-3 flex justify-center ${present ? "h-9" : "h-7"}`}>
-        {caption && (
-          <span
-            className={`qn-fade-up inline-block max-w-full truncate rounded-full border border-amber-500/40 bg-amber-100/90 px-3 py-1 text-center font-pixel text-amber-800 dark:border-amber-300/40 dark:bg-stone-950/70 dark:text-amber-300 ${
-              present ? "text-sm" : "text-[10px]"
-            }`}
-          >
-            {caption}
-          </span>
+    <div className={`relative w-full ${fill}`}>
+      <Swap id={over ? "standings" : "game"} box={fill} className={`justify-center ${fill}`}>
+        {over ? (
+          <>
+            {best && (
+              <p
+                className={`qn-pop mx-auto mb-3 flex w-fit max-w-full items-center justify-center gap-[0.7em] rounded-full border border-amber-400/60 bg-amber-50 px-[1.2em] py-[0.5em] font-pixel leading-snug text-amber-800 dark:bg-stone-950/80 dark:text-amber-300 ${
+                  present ? "text-[clamp(0.7rem,2dvh,1.3rem)]" : "text-[10px] sm:text-xs"
+                }`}
+              >
+                <Crown className="qn-bob size-[1.8em] shrink-0 fill-amber-400 text-amber-500" />
+                <Avatar
+                  color={best.color}
+                  emoji={best.emoji}
+                  name={best.name}
+                  size={present ? Math.round(window.innerHeight / 30) : 26}
+                />
+                {t("recapStory.winner", { name: best.name, delta: Math.round(best.to - best.from) })}
+              </p>
+            )}
+            <RecapBoard entities={entities} present={present} />
+          </>
+        ) : (
+          <Suspense fallback={<div className="min-h-72" />}>
+            <Game
+              variant={variant}
+              entities={entities}
+              present={present}
+              round={round}
+              caption={act === 2 && mid ? t(mid.key, mid.vars) : null}
+              clock={clock}
+            />
+          </Suspense>
         )}
-      </div>
+      </Swap>
+      {over && best && <Confetti count={present ? 140 : 80} />}
 
-      {/* "ROUND N" intro splash — fades out as the minigame begins */}
-      {introOpacity > 0 && (
-        <div
-          className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center"
-          style={{ opacity: introOpacity }}
-        >
-          <div className="qn-pop rounded-2xl border-2 border-indigo-400/60 bg-stone-950/85 px-8 py-5 text-center shadow-[0_0_40px_rgba(99,102,241,0.4)]">
-            <p className={`font-pixel text-indigo-300 ${present ? "text-2xl" : "text-base"}`}>{introTitle}</p>
-            <p className={`mt-2 font-pixel text-emerald-400 ${present ? "text-base" : "text-[10px]"}`}>
-              {t("recapShow.results")}
-            </p>
+      {act < 2 && (
+        <div className="pointer-events-none absolute -inset-x-6 inset-y-0 z-10 flex items-center justify-center overflow-x-clip">
+          <div
+            className={`rounded-2xl border-2 border-cyan-300/60 bg-stone-950/85 px-[2.2em] py-[1.4em] text-center font-pixel shadow-[0_0_3rem_rgb(56_189_248/0.4)] ${
+              act ? "qn-swap-out" : "qn-pop"
+            } ${present ? "text-[clamp(1.2rem,4dvh,2.6rem)]" : "text-lg sm:text-2xl"}`}
+          >
+            <p className="text-white">{title}</p>
+            {round > 0 && <p className="mt-[0.9em] text-[0.6em] text-cyan-300">{t("recapShow.results")}</p>}
           </div>
         </div>
       )}

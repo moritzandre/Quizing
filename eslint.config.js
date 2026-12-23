@@ -32,8 +32,9 @@ export default [
   },
   // Shared/hook/provider modules legitimately export non-components alongside
   // components (style tokens, palettes, helpers); fast-refresh granularity N/A.
+  // The kits export components that the plugin can't recognise as such.
   {
-    files: ["**/useRoom.js", "**/I18nProvider.jsx", "**/EditionProvider.jsx", "**/ui.jsx"],
+    files: ["**/useRoom.js", "**/I18nProvider.jsx", "**/EditionProvider.jsx", "**/ui.jsx", "**/kit.jsx", "**/Rain.jsx"],
     rules: { "react-refresh/only-export-components": "off" },
   },
   prettier,

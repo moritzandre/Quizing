@@ -2,14 +2,12 @@
    UI PRIMITIVES, THEME & ROUND-TYPE METADATA
    --------------------------------------------------------------------
    Multi-export module (the project's one default-export exception):
-   shared style constants, primitives, the theme toggle, and confetti.
+   shared style constants, primitives and the switches in the header.
    ==================================================================== */
 
 import { useState, useEffect, useRef } from "react";
 import { PixelSprite, SantaHat } from "./pixelAvatar.jsx";
 import { SPRITE_KEYS, XMAS_SPRITE_KEYS, BARE_HEADED } from "./pixelSprites.js";
-import { pixelUri } from "./pixelArt.js";
-import { ORNAMENTS, ORNAMENT_KEYS } from "./xmas/art.js";
 import { useEdition } from "./EditionProvider.jsx";
 import {
   MessageSquare,
@@ -33,6 +31,7 @@ import {
   SlidersHorizontal,
   ListOrdered,
   Trash2,
+  ChevronLeft,
   Sun,
   Moon,
   Volume2,
@@ -291,7 +290,7 @@ export function Avatar({ color, emoji, name, size = 28, className = "" }) {
       style={{ width: size, height: size }}
     >
       {disc}
-      <SantaHat size={size} />
+      <SantaHat />
     </span>
   );
 }
@@ -299,6 +298,9 @@ export function Avatar({ color, emoji, name, size = 28, className = "" }) {
 /** True when the user asked for reduced motion (so animations can no-op). */
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** How long the stars take that carry points to a score (ms): it starts counting when they land. */
+export const POINTS_FLIGHT = 650;
 
 /**
  * A number that smoothly counts to `value` whenever it changes (e.g. on a score
@@ -308,26 +310,32 @@ export const prefersReducedMotion = () =>
  * @param {number} props.value Target number.
  * @param {string} [props.className]
  * @param {boolean} [props.pop] Bounce on increase.
+ * @param {number} [props.delay] Wait this long (ms) before a gain counts up.
+ * @param {number} [props.from] Start here when it first appears.
  */
-export function AnimatedNumber({ value, className = "", pop = false }) {
-  const [display, setDisplay] = useState(value);
+export function AnimatedNumber({ value, className = "", pop = false, delay = 0, from: first = value }) {
+  const [display, setDisplay] = useState(first);
   const [popping, setPopping] = useState(false);
-  const prevRef = useRef(value);
+  const prevRef = useRef(first);
   useEffect(() => {
-    const prev = prevRef.current;
+    const gained = value > prevRef.current;
     prevRef.current = value;
-    if (pop && value > prev) setPopping(true);
     if (display === value) return;
     if (prefersReducedMotion()) return setDisplay(value);
     const from = display;
     let raf;
     let start;
-    const dur = 500;
+    const dur = 600;
+    const digits = 10 ** (String(value).split(".")[1] || "").length; // 3.14 counts in hundredths
     const tick = (now) => {
-      if (start == null) start = now;
-      const p = Math.min(1, (now - start) / dur);
-      setDisplay(Math.round(from + (value - from) * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
+      if (start == null) start = now + (gained ? delay : 0);
+      if (now >= start) {
+        const p = Math.min(1, (now - start) / dur);
+        if (pop && gained) setPopping(true);
+        if (p >= 1) return setDisplay(value);
+        setDisplay(Math.round((from + (value - from) * (1 - Math.pow(1 - p, 3))) * digits) / digits);
+      }
+      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -344,42 +352,96 @@ export function AnimatedNumber({ value, className = "", pop = false }) {
   );
 }
 
+/**
+ * A "+10" that floats up from a score whenever it grows. The parent has to be positioned.
+ * @param {object} props
+ * @param {number} props.value The score.
+ * @param {number} [props.delay] See AnimatedNumber.
+ * @param {string} [props.className] Where it starts, how big it is.
+ */
+export function ScoreGain({ value, delay = 0, className = "" }) {
+  const before = useRef(value);
+  const [gain, setGain] = useState(null);
+  useEffect(() => {
+    const delta = value - before.current;
+    before.current = value;
+    if (delta > 0) setGain((g) => ({ delta, n: (g?.n || 0) + 1 }));
+  }, [value]);
+  if (!gain) return null;
+  return (
+    <span
+      key={gain.n}
+      aria-hidden
+      className={`qn-float-up pointer-events-none absolute z-10 font-pixel text-emerald-600 dark:text-emerald-300 ${className}`}
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      +{gain.delta}
+    </span>
+  );
+}
+
+/** A headline whose words arrive one after the other (a long one takes no longer than a short one). */
+export function Words({ text }) {
+  const parts = String(text ?? "").split(/(\s+)/); // word, space, word, …
+  const step = Math.min(0.05, 1.2 / parts.length);
+  return parts.map((part, i) =>
+    i % 2 || !part ? (
+      part
+    ) : (
+      <span
+        key={i}
+        className="qn-word max-w-full"
+        style={{ animationDelay: `calc(var(--after, 0s) + ${((i / 2) * step).toFixed(3)}s)` }}
+      >
+        {part}
+      </span>
+    ),
+  );
+}
+
 /** Shared focus-visible ring classes for interactive elements. */
 export const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-stone-50 dark:focus-visible:ring-offset-stone-950";
 
-/** Shared text-input classes. */
+/** Shared text-input classes. An input may bring its own width, padding and size of type. */
 export const inputCls =
-  "w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 transition focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder-stone-500 dark:focus:border-stone-500";
+  "soft:w-full soft:px-3 soft:py-2 soft:text-sm rounded-xl border border-stone-200 bg-white text-stone-900 placeholder-stone-400 transition focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder-stone-500 dark:focus:border-stone-500";
 
-/** Shared card surface (border + background, both themes). Snow settles on it in the Christmas Edition. */
-export const cardCls =
-  "qn-snowcap rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900";
+/** Shared card surface (border + background, both themes). `qn-panel` is what an edition dresses
+    up further: corner brackets in space, a cap of snow at Christmas. */
+export const cardCls = "qn-panel rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900";
 
-const PLATE_BG = "xmas:w-fit xmas:rounded-2xl xmas:bg-white/80 xmas:px-3 xmas:py-1 xmas:dark:bg-stone-950/70";
-/** Small print that lies directly on the Christmas scenery gets a plate, so it stays readable. */
-export const PLATE = `${PLATE_BG} xmas:text-stone-600 xmas:dark:text-stone-200`;
+const PLATE_BG = "w-fit rounded-2xl bg-white/80 px-3 py-1 dark:bg-stone-950/70";
+/** Small print that lies directly on the scenery gets a plate, so it stays readable. Comes with its text color. */
+export const PLATE = `${PLATE_BG} text-stone-600 dark:text-stone-200`;
 /** The same, centered. */
-export const ON_SCENE = `xmas:mx-auto ${PLATE}`;
-/** A centered plate under text that keeps its own color. */
-export const SCENE_PLATE = `xmas:mx-auto ${PLATE_BG}`;
+export const ON_SCENE = `mx-auto ${PLATE}`;
+/** A centered plate under text that has its own color. */
+export const SCENE_PLATE = `mx-auto ${PLATE_BG}`;
+/** A pane of glass under controls that lie directly on the scenery. */
+export const PANE = "rounded-xl border border-stone-900/10 bg-white/80 dark:border-white/10 dark:bg-stone-950/75";
+/** The bar along the top of a screen: one pane under everything in it. */
+export const BAR = `flex items-center justify-between gap-2 px-1 py-0.5 sm:px-2 ${PANE}`;
 
 /** Standard button with dark / accent / outline / ghost / danger variants.
     Subtly 8-bit: blocky corners + a hard "arcade" shadow that presses flat.
-    The Christmas Edition paints them Santa red / fir green with snow on top. */
+    In space they glow violet / blue, at Christmas they are Santa red / fir green;
+    what else an edition does to them is in its style sheet (`qn-key`). */
 export function Button({ variant = "dark", className = "", children, ...props }) {
+  const off =
+    "disabled:bg-stone-200 disabled:bg-none disabled:text-stone-400 disabled:shadow-none dark:disabled:bg-stone-800 dark:disabled:text-stone-500";
   const variants = {
-    dark: "qn-snowcap bg-stone-900 text-white shadow-[0_2px_0_0_rgba(0,0,0,0.4)] hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:shadow-[0_2px_0_0_rgba(0,0,0,0.35)] dark:hover:bg-white xmas:bg-red-700 xmas:text-white xmas:shadow-[0_3px_0_0_#7f1d1d] xmas:hover:bg-red-600",
+    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d]",
     accent:
-      "qn-snowcap bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-[0_3px_0_0_#3730a3] hover:from-indigo-400 hover:to-violet-500 xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_3px_0_0_#14532d] xmas:hover:from-green-500 xmas:hover:to-green-700",
+      "qn-key text-white hover:brightness-115 bg-linear-to-b from-sky-500 to-blue-700 shadow-[0_4px_0_0_#173a8f] xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_4px_0_0_#14532d]",
     outline:
-      "border border-stone-300 text-stone-900 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-100 dark:hover:bg-stone-800 xmas:bg-white/80 xmas:hover:bg-white xmas:dark:bg-stone-900/80 xmas:dark:hover:bg-stone-800",
+      "border border-stone-300 bg-white/90 text-stone-900 hover:bg-white dark:border-stone-600 dark:bg-stone-900/90 dark:text-stone-100 dark:hover:bg-stone-800",
     ghost: "text-stone-500 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200",
-    danger: "bg-red-600 text-white shadow-[0_3px_0_0_#7f1d1d] hover:bg-red-500",
+    danger: "bg-red-600 text-white shadow-[0_4px_0_0_#7f1d1d] hover:bg-red-500",
   };
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition duration-100 motion-safe:active:translate-y-[2px] active:shadow-none disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-30 xmas:disabled:opacity-100 xmas:disabled:contrast-50 xmas:disabled:grayscale ${FOCUS} ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg soft:px-5 soft:py-3 soft:text-sm font-semibold transition-[translate,box-shadow,filter,background-color] duration-200 ease-spring [&>svg]:shrink-0 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-1 active:shadow-none active:duration-75 disabled:pointer-events-none ${off} ${FOCUS} ${variants[variant]} ${className}`}
       {...props}
     >
       {children}
@@ -393,13 +455,88 @@ export function IconButton({ label, className = "", children, ...props }) {
     <button
       aria-label={label}
       title={label}
-      className={`rounded-lg p-2 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 active:scale-95 dark:text-stone-500 dark:hover:bg-stone-800 dark:hover:text-stone-200 ${FOCUS} ${className}`}
+      className={`rounded-lg p-2 transition duration-200 ease-spring hover:scale-110 hover:bg-stone-100 active:scale-90 dark:hover:bg-stone-800 soft:text-stone-400 soft:hover:text-stone-700 soft:dark:text-stone-500 soft:dark:hover:text-stone-200 ${FOCUS} ${className}`}
       {...props}
     >
       {children}
     </button>
   );
 }
+
+/** The way back, at the top of a page. */
+export function BackButton({ onClick, children }) {
+  const { t } = useI18n();
+  return (
+    <button
+      onClick={onClick}
+      className={`group inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-stone-600 transition hover:text-stone-900 active:scale-95 dark:text-stone-200 dark:hover:text-white ${PANE} ${FOCUS}`}
+    >
+      <ChevronLeft
+        size={16}
+        className="transition-transform duration-300 ease-spring motion-safe:group-hover:-translate-x-1"
+      />
+      {children || t("common.back")}
+    </button>
+  );
+}
+
+/**
+ * A few options side by side; the highlight slides over to the one that is picked.
+ * @param {object} props
+ * @param {{key: string, label: string, icon?: React.ElementType}[]} props.options
+ * @param {string} props.value The key of the one that is on.
+ * @param {(key: string) => void} props.onChange
+ * @param {string} [props.label] What this is about, for screen readers.
+ * @param {string} [props.className]
+ */
+export function Segments({ options, value, onChange, label, className = "" }) {
+  const at = options.findIndex((o) => o.key === value);
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={`relative inline-grid auto-cols-fr grid-flow-col rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-700 dark:bg-stone-800 ${className}`}
+    >
+      <span
+        aria-hidden
+        className="absolute inset-y-1 left-1 rounded-lg bg-violet-600 transition-transform duration-500 ease-spring xmas:bg-red-700"
+        style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }}
+      />
+      {options.map(({ key, label: text, icon: Icon }) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={value === key}
+          onClick={() => onChange(key)}
+          className={`relative inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-300 ${FOCUS} ${
+            value === key
+              ? "text-white"
+              : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"
+          }`}
+        >
+          {Icon && <Icon size={16} className="shrink-0" />}
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const MEDALS = [
+  "bg-amber-400 text-amber-950 ring-amber-200",
+  "bg-slate-300 text-slate-800 ring-white",
+  "bg-orange-500 text-orange-950 ring-orange-300",
+];
+/** A place in a ranking (0 = first); the first three get a medal, unless nothing is decided yet (`plain`). */
+export const Rank = ({ i, plain = false, className = "size-7 text-[10px]" }) => (
+  <span
+    className={`inline-flex shrink-0 items-center justify-center rounded-full font-pixel tabular-nums ${className} ${
+      MEDALS[i] && !plain ? `shadow-sm ring-2 ring-inset ${MEDALS[i]}` : "text-stone-500 dark:text-stone-400"
+    }`}
+  >
+    {i + 1}
+  </span>
+);
 
 /** Blocky 8-bit tag showing a round type's accent pixel + localized label. */
 export function TypeBadge({ type }) {
@@ -503,110 +640,17 @@ const VERSIONS = [
   { key: "xmas", icon: TreePine },
 ];
 
-/** Switches between the standard version and the Christmas Edition; the highlight slides across. */
+/** Switches between the standard version and the Christmas Edition. */
 export function EditionSwitch({ className = "" }) {
   const { t } = useI18n();
   const { edition, setEdition } = useEdition();
-  const at = VERSIONS.findIndex((v) => v.key === edition);
   return (
-    <div
-      role="group"
-      aria-label={t("edition.label")}
-      className={`relative inline-grid grid-cols-2 rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-stone-700 dark:bg-stone-800 ${className}`}
-    >
-      <span
-        aria-hidden
-        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-indigo-600 transition-transform duration-300 ease-out xmas:bg-red-700"
-        style={{ transform: `translateX(${at * 100}%)` }}
-      />
-      {VERSIONS.map(({ key, icon: Icon }) => (
-        <button
-          key={key}
-          type="button"
-          aria-pressed={edition === key}
-          onClick={() => setEdition(key)}
-          className={`relative inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-300 ${FOCUS} ${
-            edition === key
-              ? "text-white"
-              : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"
-          }`}
-        >
-          <Icon size={16} className="shrink-0" />
-          {t(`edition.${key}`)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/* ---- confetti ---- */
-
-const CONFETTI_COLORS = [
-  "#6366f1",
-  "#f59e0b",
-  "#10b981",
-  "#f43f5e",
-  "#0ea5e9",
-  "#a855f7",
-  "#ec4899",
-  "#84cc16",
-  "#f97316",
-  "#14b8a6",
-];
-
-/**
- * One-shot confetti burst. Renders `count` pieces with deterministic-enough
- * spread; pieces fall once via CSS and fade out (no cleanup needed). In the
- * Christmas Edition it rains snowflakes, gifts, bells and candy canes instead.
- * @param {object} props
- * @param {number} [props.count] Number of pieces.
- */
-export function Confetti({ count = 120 }) {
-  const { xmas } = useEdition();
-  const [pieces] = useState(() =>
-    Array.from({ length: count }, (_, i) => ({
-      left: (i / count) * 100 + (((i * 53) % 17) - 8),
-      delay: ((i * 37) % 100) / 100,
-      duration: 2.4 + ((i * 29) % 20) / 10,
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-      round: i % 3 === 0, // mix discs in with the rectangles
-      scale: 0.7 + ((i * 19) % 10) / 10,
-    })),
-  );
-  // The fall animation owns `transform` (translate + spin), so size variety is
-  // baked into width/height — an inline transform here would be overridden.
-  const look = (p, i) => {
-    if (!xmas)
-      return {
-        width: `${Math.round(10 * p.scale)}px`,
-        height: `${Math.round(14 * p.scale)}px`,
-        backgroundColor: p.color,
-        borderRadius: p.round ? "50%" : "2px",
-      };
-    // every other piece is a snowflake, the rest go through the ornaments
-    const art = ORNAMENTS[i % 2 ? "flake" : ORNAMENT_KEYS[(i / 2) % ORNAMENT_KEYS.length]];
-    const px = p.scale * (i % 2 ? 1.7 : 2.4); // one art pixel in CSS px
-    return {
-      width: `${Math.round(art[0].length * px)}px`,
-      height: `${Math.round(art.length * px)}px`,
-      background: `url("${pixelUri(art)}") center / contain no-repeat`,
-      borderRadius: 0,
-    };
-  };
-  return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-      {pieces.map((p, i) => (
-        <span
-          key={i}
-          className="qn-confetti-piece"
-          style={{
-            left: `${p.left}%`,
-            ...look(p, i),
-            animationDelay: `${p.delay}s`,
-            animationDuration: `${p.duration}s`,
-          }}
-        />
-      ))}
-    </div>
+    <Segments
+      label={t("edition.label")}
+      options={VERSIONS.map((v) => ({ ...v, label: t(`edition.${v.key}`) }))}
+      value={edition}
+      onChange={setEdition}
+      className={className}
+    />
   );
 }

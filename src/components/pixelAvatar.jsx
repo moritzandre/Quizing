@@ -8,36 +8,29 @@
    rest of the app passes it through unchanged.
    ==================================================================== */
 
-import { SPRITES, SPRITE_KEYS, XMAS_SPRITES, FESTIVE, SANTA_HAT, shade, mirrorRow } from "./pixelSprites.js";
+import { EYES, SPRITES, SPRITE_KEYS, XMAS_SPRITES, FESTIVE, SANTA_HAT, shade, mirrorRow } from "./pixelSprites.js";
 import { pixelUri } from "./pixelArt.js";
 
 const DEFAULT_KEY = SPRITE_KEYS[0];
 
 /**
- * The Santa hat an avatar wears in the Christmas Edition. Sits on the upper rim
- * of a round tile of `size` px and overhangs it, so the parent must not clip.
+ * The Santa hat an avatar wears in the Christmas Edition. Sits on the upper rim of
+ * its parent, a square with a round tile in it, and overhangs it: nothing may clip.
  */
-export function SantaHat({ size }) {
+export function SantaHat() {
   return (
     <img
       src={pixelUri(SANTA_HAT)}
       alt=""
       draggable={false}
-      className="pointer-events-none absolute max-w-none select-none"
-      style={{
-        width: size * 0.92,
-        left: size * 0.1,
-        top: size * -0.33,
-        transform: "rotate(-9deg)",
-        imageRendering: "pixelated",
-      }}
+      className="pointer-events-none absolute -top-[33%] left-[10%] w-[92%] max-w-none -rotate-9 select-none [image-rendering:pixelated]"
     />
   );
 }
 
 /**
  * Render one pixel-art character as an SVG. Colours are derived from `color`
- * (the avatar tile) so the sprite reads on top of it.
+ * (the avatar tile) so the sprite reads on top of it. It blinks now and then.
  * @param {object} props
  * @param {string} props.name A key from SPRITE_KEYS or XMAS_SPRITE_KEYS.
  * @param {string} [props.color] The tile colour the sprite sits on.
@@ -50,13 +43,19 @@ export function PixelSprite({ name, color = "#6366f1", size = 24 }) {
   const h = rows.length;
   const fill = { ...FESTIVE, D: shade(color, -0.42), L: shade(color, 0.4) };
   const rects = [];
+  const eyes = [];
+  // a hair of overlap (1.02) avoids sub-pixel seams between rects
+  const dot = (x, y, f) => <rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill={f} />;
   rows.forEach((row, y) => {
     for (let x = 0; x < w; x++) {
-      const f = fill[row[x]];
-      // a hair of overlap (1.02) avoids sub-pixel seams between rects
-      if (f) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill={f} />);
+      const eye = row[x] === "K" && EYES[name]?.rows.includes(y);
+      const f = fill[eye ? EYES[name].lid : row[x]];
+      if (f) rects.push(dot(x, y, f));
+      if (eye) eyes.push(dot(x, y, fill.K));
     }
   });
+  // not all of them at the same moment
+  const blink = ((parseInt(color.slice(1), 16) + name.length * 7) % 53) / 10 || 0;
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
@@ -67,6 +66,9 @@ export function PixelSprite({ name, color = "#6366f1", size = 24 }) {
       style={{ display: "block" }}
     >
       {rects}
+      <g className="qn-eyes" style={{ animationDelay: `${-blink}s` }}>
+        {eyes}
+      </g>
     </svg>
   );
 }

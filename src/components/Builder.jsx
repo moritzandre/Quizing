@@ -4,7 +4,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  ChevronLeft,
   ChevronUp,
   ChevronDown,
   Plus,
@@ -39,7 +38,21 @@ import {
   anyCellValue,
   ANYTHINGLE_TRAITS,
 } from "../lib/model.js";
-import { TYPES, FOCUS, inputCls, cardCls, Button, IconButton, TypeBadge, ConfirmDelete, optionsFor } from "./ui.jsx";
+import {
+  TYPES,
+  FOCUS,
+  PANE,
+  inputCls,
+  cardCls,
+  BackButton,
+  Button,
+  TypeBadge,
+  ConfirmDelete,
+  optionsFor,
+} from "./ui.jsx";
+import Glide from "./Glide.jsx";
+import Modal from "./Modal.jsx";
+import PromptBox from "./PromptBox.jsx";
 import { TraitForm, LibraryPicker } from "./anythingleTraits.jsx";
 import { ANYTHINGLE_DB, ANYTHINGLE_FRANCHISES, findAnyChar } from "../data/anythingle.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -115,7 +128,7 @@ function DragHandle({ up, down, moveTo, index, count, duplicate, ...gripProps })
             const to = Math.max(1, Math.min(count, Math.round(+e.target.value) || 1)) - 1;
             if (to !== index) moveTo(to);
           }}
-          className={`w-9 rounded border border-transparent bg-transparent px-1 py-0.5 text-center text-xs tabular-nums text-stone-400 transition hover:border-stone-200 focus:border-stone-300 focus:outline-none dark:text-stone-500 dark:hover:border-stone-700 ${FOCUS}`}
+          className={`w-8 rounded border border-transparent bg-transparent px-1 py-0.5 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none text-center text-xs tabular-nums text-stone-400 transition hover:border-stone-200 focus:border-stone-300 focus:outline-none dark:text-stone-500 dark:hover:border-stone-700 ${FOCUS}`}
         />
       )}
       {duplicate && (
@@ -132,8 +145,12 @@ function DragHandle({ up, down, moveTo, index, count, duplicate, ...gripProps })
  * gated to the handle: `children(item, index, handleProps)` must spread
  * handleProps onto a DragHandle so a drag only starts from there.
  */
-function SortableList({ items, getKey, onReorder, onDuplicate, gap = "space-y-3", itemClassName = "", children }) {
+function SortableList({ items, getKey, onReorder, onDuplicate, gap = "gap-3", children }) {
   const { t } = useI18n();
+  const first = useRef(true); // the rows come in one after the other, later ones at once
+  useEffect(() => {
+    first.current = false;
+  }, []);
   const [dragIdx, setDragIdx] = useState(null);
   const [overIdx, setOverIdx] = useState(null);
   // A row is only draggable while its handle is held, so inputs inside the
@@ -159,10 +176,11 @@ function SortableList({ items, getKey, onReorder, onDuplicate, gap = "space-y-3"
     };
   }, [armedIdx]);
   return (
-    <div className={gap}>
+    <Glide className={`flex flex-col ${gap}`}>
       {items.map((item, i) => (
         <div
           key={getKey(item, i)}
+          style={{ "--i": first.current ? Math.min(i, 8) : 0 }}
           draggable={armedIdx === i}
           onDragStart={(e) => {
             if (armedIdx !== i) return e.preventDefault();
@@ -185,7 +203,7 @@ function SortableList({ items, getKey, onReorder, onDuplicate, gap = "space-y-3"
             reset();
           }}
           onDragEnd={reset}
-          className={`${itemClassName} transition ${dragIdx === i ? "opacity-40" : ""} ${
+          className={`qn-arrive transition ${dragIdx === i ? "opacity-40" : ""} ${
             overIdx === i && dragIdx !== null && dragIdx !== i ? "ring-2 ring-indigo-400" : ""
           }`}
         >
@@ -206,7 +224,7 @@ function SortableList({ items, getKey, onReorder, onDuplicate, gap = "space-y-3"
           })}
         </div>
       ))}
-    </div>
+    </Glide>
   );
 }
 
@@ -253,194 +271,116 @@ function CropModal({ src, onApply, onClose, t }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-2xl rounded-2xl border border-stone-200 bg-white p-4 shadow-xl dark:border-stone-800 dark:bg-stone-900"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            <CropIcon size={18} /> {t("builder.cropImage")}
-          </h3>
-          <IconButton label={t("common.cancel")} onClick={onClose}>
-            <ChevronLeft size={16} />
-          </IconButton>
-        </div>
-        <div className="relative max-h-[60vh] overflow-hidden rounded-xl bg-stone-100 dark:bg-stone-800">
-          <img ref={imgRef} src={src} alt="" className="block max-w-full" style={{ maxHeight: "60vh" }} />
-          {loading && (
-            <div className="absolute inset-0 flex items-center justify-center text-stone-400">
-              <Loader2 size={22} className="animate-spin" />
-            </div>
-          )}
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
+    <Modal
+      title={t("builder.cropImage")}
+      icon={CropIcon}
+      className="max-w-2xl"
+      onClose={onClose}
+      foot={
+        <>
           <Button variant="outline" onClick={onClose}>
             {t("common.cancel")}
           </Button>
           <Button onClick={apply} disabled={loading}>
             <CropIcon size={16} /> {t("builder.applyCrop")}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <div className="relative max-h-[60vh] overflow-hidden rounded-xl bg-stone-100 dark:bg-stone-800">
+        <img ref={imgRef} src={src} alt="" className="block max-w-full" style={{ maxHeight: "60vh" }} />
+        {loading && (
+          <div className="absolute inset-0 flex items-center justify-center text-stone-400">
+            <Loader2 size={22} className="animate-spin" />
+          </div>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }
 
-/** Import one or more rounds from pasted JSON or a .quiz.json file into the quiz. */
-function RoundImportModal({ onClose, onAdd, t }) {
-  const fileRef = useRef(null);
-  const [text, setText] = useState("");
-  const [err, setErr] = useState("");
-  let rounds = [];
-  if (text.trim()) {
-    try {
-      rounds = roundsFromImport(JSON.parse(text));
-    } catch {
-      rounds = [];
-    }
+/** What `parse` finds in a pasted text: a list, empty when it isn't JSON at all. */
+const found = (text, parse) => {
+  if (!text.trim()) return [];
+  try {
+    return parse(JSON.parse(text));
+  } catch {
+    return [];
   }
-  const onFile = (e) => {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = () => setText(String(r.result));
-    r.onerror = () => setErr(t("builder.importBad"));
-    r.readAsText(f);
-  };
+};
+
+/** Where JSON is pasted, with a line under it that says how much of it could be used. */
+function JsonBox({ text, onText, n, rows = 6 }) {
+  const { t } = useI18n();
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-stone-800 dark:bg-stone-900"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            <FileJson size={18} /> {t("builder.importRound")}
-          </h3>
-          <IconButton label={t("common.cancel")} onClick={onClose}>
-            <X size={16} />
-          </IconButton>
-        </div>
-        <p className="mb-2 text-sm text-stone-500 dark:text-stone-400">{t("builder.importRoundHint")}</p>
-        <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onFile} />
-        <Button variant="outline" className="mb-2 px-3 py-2" onClick={() => fileRef.current?.click()}>
-          <Upload size={15} /> {t("builder.importFile")}
-        </Button>
-        <textarea
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setErr("");
-          }}
-          placeholder={t("builder.importPaste")}
-          rows={6}
-          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono text-xs text-stone-900 placeholder-stone-400 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
-        />
-        {(err || text.trim()) && (
-          <p
-            className={`mt-2 text-sm ${rounds.length ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
-          >
-            {err || (rounds.length ? t("builder.importFound", { n: rounds.length }) : t("builder.importBad"))}
-          </p>
-        )}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button onClick={() => onAdd(rounds)} disabled={!rounds.length}>
-            <Plus size={16} /> {t("builder.importAdd", { n: rounds.length })}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <>
+      <textarea
+        value={text}
+        onChange={(e) => onText(e.target.value)}
+        placeholder={t("builder.importPaste")}
+        rows={rows}
+        className={`block font-mono ${inputCls}`}
+      />
+      {text.trim() && (
+        <p
+          className={`mt-2 text-sm ${n ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+        >
+          {n ? t("builder.importFound", { n }) : t("builder.importBad")}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The buttons under a dialog that adds `n` things. */
+function AddFoot({ n, onAdd, onClose }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <Button variant="outline" onClick={onClose}>
+        {t("common.cancel")}
+      </Button>
+      <Button onClick={onAdd} disabled={!n}>
+        <Plus size={16} /> {t("builder.importAdd", { n })}
+      </Button>
+    </>
   );
 }
 
 /**
- * Import individual QUESTION(s) into an existing round. Accepts a single question,
- * an array of questions, a round, or a quiz — pulling questions of `type` and
- * coercing them. Appends to the round (caller assigns fresh ids).
+ * Take over things from pasted JSON or a .quiz.json file.
+ * @param {object} props
+ * @param {(data: any) => object[]} props.parse Picks what can be used out of the parsed JSON.
+ * @param {(things: object[]) => void} props.onAdd
  */
-function QuestionImportModal({ type, onClose, onAdd, t }) {
+function ImportModal({ title, hint, parse, onAdd, onClose }) {
+  const { t } = useI18n();
   const fileRef = useRef(null);
   const [text, setText] = useState("");
-  const [err, setErr] = useState("");
-  let qs = [];
-  if (text.trim()) {
-    try {
-      qs = questionsFromImport(JSON.parse(text), type);
-    } catch {
-      qs = [];
-    }
-  }
+  const things = found(text, parse);
   const onFile = (e) => {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
     const r = new FileReader();
     r.onload = () => setText(String(r.result));
-    r.onerror = () => setErr(t("builder.importBad"));
+    r.onerror = () => setText("?"); // reads as "nothing usable in it"
     r.readAsText(f);
   };
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center"
-      onClick={onClose}
+    <Modal
+      title={title}
+      icon={FileJson}
+      onClose={onClose}
+      foot={<AddFoot n={things.length} onAdd={() => onAdd(things)} onClose={onClose} />}
     >
-      <div
-        className="w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-stone-800 dark:bg-stone-900"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            <FileJson size={18} /> {t("builder.importQuestions")}
-          </h3>
-          <IconButton label={t("common.cancel")} onClick={onClose}>
-            <X size={16} />
-          </IconButton>
-        </div>
-        <p className="mb-2 text-sm text-stone-500 dark:text-stone-400">
-          {t("builder.importQuestionsHint", { label: t(`round.${type}.label`) })}
-        </p>
-        <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onFile} />
-        <Button variant="outline" className="mb-2 px-3 py-2" onClick={() => fileRef.current?.click()}>
-          <Upload size={15} /> {t("builder.importFile")}
-        </Button>
-        <textarea
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setErr("");
-          }}
-          placeholder={t("builder.importPaste")}
-          rows={6}
-          className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono text-xs text-stone-900 placeholder-stone-400 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
-        />
-        {(err || text.trim()) && (
-          <p
-            className={`mt-2 text-sm ${qs.length ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
-          >
-            {err || (qs.length ? t("builder.importFound", { n: qs.length }) : t("builder.importBad"))}
-          </p>
-        )}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button onClick={() => onAdd(qs)} disabled={!qs.length}>
-            <Plus size={16} /> {t("builder.importAdd", { n: qs.length })}
-          </Button>
-        </div>
-      </div>
-    </div>
+      <p className="mb-3 text-sm text-stone-500 dark:text-stone-400">{hint}</p>
+      <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onFile} />
+      <Button variant="outline" className="mb-3 px-3 py-2" onClick={() => fileRef.current?.click()}>
+        <Upload size={15} /> {t("builder.importFile")}
+      </Button>
+      <JsonBox text={text} onText={setText} n={things.length} />
+    </Modal>
   );
 }
 
@@ -448,119 +388,32 @@ function QuestionImportModal({ type, onClose, onAdd, t }) {
 function RoundCreatorModal({ onClose, onAdd, t }) {
   const [type, setType] = useState("classic");
   const [text, setText] = useState("");
-  const [copied, setCopied] = useState(false);
-  // Auto-clear the "copied!" flag, cancelling the timer if the modal closes first.
-  useEffect(() => {
-    if (!copied) return;
-    const id = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(id);
-  }, [copied]);
-  const prompt = roundCreatorPrompt(type);
-  let rounds = [];
-  if (text.trim()) {
-    try {
-      rounds = roundsFromImport(JSON.parse(text));
-    } catch {
-      rounds = [];
-    }
-  }
-  // navigator.clipboard needs a secure context; fall back to execCommand over http.
-  const copy = async () => {
-    let ok = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(prompt);
-        ok = true;
-      }
-    } catch {
-      ok = false;
-    }
-    if (!ok) {
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = prompt;
-        ta.style.position = "fixed";
-        ta.style.top = "-1000px";
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        ok = document.execCommand("copy");
-        document.body.removeChild(ta);
-      } catch {
-        ok = false;
-      }
-    }
-    if (ok) setCopied(true);
-  };
+  const rounds = found(text, roundsFromImport);
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center"
-      onClick={onClose}
+    <Modal
+      title={t("builder.creatorRound")}
+      icon={Sparkles}
+      onClose={onClose}
+      foot={<AddFoot n={rounds.length} onAdd={() => onAdd(rounds)} onClose={onClose} />}
     >
-      <div
-        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-stone-800 dark:bg-stone-900"
-        onClick={(e) => e.stopPropagation()}
+      <p className="mb-2 text-sm text-stone-500 dark:text-stone-400">{t("builder.creatorRoundHint")}</p>
+      <select
+        value={type}
+        onChange={(e) => setType(e.target.value)}
+        className={`mb-2 ${inputCls}`}
+        aria-label={t("builder.roundType")}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            <Sparkles size={18} /> {t("builder.creatorRound")}
-          </h3>
-          <IconButton label={t("common.cancel")} onClick={onClose}>
-            <X size={16} />
-          </IconButton>
-        </div>
-        <p className="mb-2 text-sm text-stone-500 dark:text-stone-400">{t("builder.creatorRoundHint")}</p>
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-          className={inputCls}
-          aria-label={t("builder.roundType")}
-        >
-          {Object.keys(TYPES).map((k) => (
-            <option key={k} value={k}>
-              {t(`round.${k}.label`)}
-            </option>
-          ))}
-        </select>
-        <div className="relative mt-2">
-          <textarea
-            readOnly
-            value={prompt}
-            onFocus={(e) => e.target.select()}
-            rows={6}
-            className="w-full resize-none rounded-xl bg-stone-100 p-3 pr-20 font-mono text-xs leading-relaxed text-stone-600 focus:outline-none dark:bg-stone-800 dark:text-stone-300"
-          />
-          <button
-            onClick={copy}
-            className={`absolute right-2 top-2 rounded-lg bg-white px-2 py-1 text-xs font-medium text-stone-600 shadow-sm transition hover:text-indigo-600 dark:bg-stone-900 dark:text-stone-300 ${FOCUS}`}
-          >
-            {copied ? t("ai.copied") : t("ai.copyPrompt")}
-          </button>
-        </div>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={t("builder.importPaste")}
-          rows={5}
-          className="mt-3 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono text-xs text-stone-900 placeholder-stone-400 focus:border-stone-400 focus:outline-none dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
-        />
-        {text.trim() && (
-          <p
-            className={`mt-2 text-sm ${rounds.length ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
-          >
-            {rounds.length ? t("builder.importFound", { n: rounds.length }) : t("builder.importBad")}
-          </p>
-        )}
-        <div className="mt-3 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button onClick={() => onAdd(rounds)} disabled={!rounds.length}>
-            <Plus size={16} /> {t("builder.importAdd", { n: rounds.length })}
-          </Button>
-        </div>
+        {Object.keys(TYPES).map((k) => (
+          <option key={k} value={k}>
+            {t(`round.${k}.label`)}
+          </option>
+        ))}
+      </select>
+      <PromptBox text={roundCreatorPrompt(type)} />
+      <div className="mt-3">
+        <JsonBox text={text} onText={setText} n={rounds.length} rows={5} />
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -702,7 +555,7 @@ function ClueMediaField({ value, onChange, t }) {
           value={type}
           onChange={(e) => onChange(e.target.value === "none" ? null : makeHint(e.target.value))}
           aria-label={t("builder.clueMedia")}
-          className={`${inputCls} w-32 py-1`}
+          className={`${inputCls} w-auto py-1`}
         >
           <option value="none">{t("builder.clueMediaNone")}</option>
           {HINT_TYPES.filter((ty) => ty !== "text").map((ty) => (
@@ -807,7 +660,7 @@ function HintsField({ hints, onChange, t }) {
         items={hints}
         getKey={(_, i) => i}
         onReorder={(f, to) => onChange(moveItem(hints, f, to))}
-        gap="space-y-2"
+        gap="gap-2"
       >
         {(h, i, hp) => {
           const type = hintTypeOf(h);
@@ -989,7 +842,7 @@ function AnythingleQ({ q, onPatch }) {
           {t("builder.points")}
           <input
             type="number"
-            className={`${inputCls} mt-1 w-24`}
+            className={`${inputCls} mt-1 block w-24`}
             value={q.points ?? 30}
             onChange={(e) => onPatch({ points: Math.max(1, Math.floor(+e.target.value || 30)) })}
           />
@@ -998,7 +851,7 @@ function AnythingleQ({ q, onPatch }) {
           {t("builder.anyMaxGuesses")}
           <input
             type="number"
-            className={`${inputCls} mt-1 w-24`}
+            className={`${inputCls} mt-1 block w-24`}
             value={q.maxGuesses ?? 8}
             onChange={(e) => onPatch({ maxGuesses: Math.max(1, Math.min(20, Math.floor(+e.target.value || 8))) })}
           />
@@ -1161,39 +1014,40 @@ export default function Builder({ initial, note, onSave, onCancel }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-24 pt-6">
-      <div className="mb-6 flex items-center justify-between">
-        <button
-          onClick={onCancel}
-          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-stone-500 transition hover:bg-stone-100 dark:hover:bg-stone-800 ${FOCUS}`}
-        >
-          <ChevronLeft size={16} /> {t("common.cancel")}
-        </button>
+    <div className="mx-auto max-w-2xl px-5 pb-24 pt-10">
+      {/* stays in reach, however long the quiz gets */}
+      <div
+        className={`sticky top-3 z-20 mb-5 flex items-center justify-between bg-white/95 p-1.5 shadow-lg dark:bg-stone-950/95 ${PANE}`}
+      >
+        <BackButton onClick={onCancel}>{t("common.cancel")}</BackButton>
         <Button
-          className="px-5 py-2.5"
+          className="px-5 py-2"
           onClick={() => onSave({ ...quiz, title: quiz.title.trim() || t("builder.untitledQuiz") })}
         >
           {t("builder.saveQuiz")}
         </Button>
       </div>
       {note && (
-        <p className="mb-4 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+        <p className="qn-arrive mb-4 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-700 shadow-sm dark:bg-indigo-500/10 dark:text-indigo-300">
           {note}
         </p>
       )}
-      <input
-        className="w-full border-0 bg-transparent text-3xl font-bold tracking-tight placeholder-stone-300 focus:outline-none dark:placeholder-stone-600 xmas:placeholder-stone-500 xmas:dark:placeholder-stone-400"
-        placeholder={t("builder.quizTitle")}
-        value={quiz.title}
-        onChange={(e) => setQuiz({ ...quiz, title: e.target.value })}
-      />
+      <div className={`${cardCls} qn-arrive px-5 py-3 shadow-sm`}>
+        <input
+          className="w-full border-0 bg-transparent text-3xl font-bold tracking-tight placeholder-stone-400 focus:outline-none dark:placeholder-stone-500"
+          placeholder={t("builder.quizTitle")}
+          aria-label={t("builder.quizTitle")}
+          value={quiz.title}
+          onChange={(e) => setQuiz({ ...quiz, title: e.target.value })}
+        />
+      </div>
 
       <SortableList
         items={quiz.rounds}
         getKey={(r) => r.id}
         onReorder={reorderRounds}
         onDuplicate={dupRound}
-        gap="mt-8 space-y-6"
+        gap="mt-5 gap-5"
       >
         {(r, idx, handleProps) => {
           const timed = r.timer != null;
@@ -1282,16 +1136,18 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                       {BATCHABLE_TYPES.includes(r.type) && (
                         <>
                           <span className="text-stone-300 dark:text-stone-600">·</span>
-                          <span>{t("builder.revealMode")}</span>
-                          <select
-                            className={`${inputCls} w-auto py-1`}
-                            value={r.reveal === "end" ? "end" : "each"}
-                            onChange={(e) => setRound(r.id, { reveal: e.target.value === "end" ? "end" : "each" })}
-                            title={t(r.reveal === "end" ? "builder.revealEndHint" : "builder.revealEachHint")}
-                          >
-                            <option value="each">{t("builder.revealEach")}</option>
-                            <option value="end">{t("builder.revealEnd")}</option>
-                          </select>
+                          <label className="inline-flex items-center gap-2">
+                            {t("builder.revealMode")}
+                            <select
+                              className={`${inputCls} w-auto py-1`}
+                              value={r.reveal === "end" ? "end" : "each"}
+                              onChange={(e) => setRound(r.id, { reveal: e.target.value === "end" ? "end" : "each" })}
+                              title={t(r.reveal === "end" ? "builder.revealEndHint" : "builder.revealEachHint")}
+                            >
+                              <option value="each">{t("builder.revealEach")}</option>
+                              <option value="end">{t("builder.revealEnd")}</option>
+                            </select>
+                          </label>
                         </>
                       )}
                     </div>
@@ -1355,7 +1211,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                         getKey={(c) => c.id}
                         onReorder={(f, to) => reorderCategories(r, f, to)}
                         onDuplicate={(f) => dupCategory(r, f)}
-                        gap="space-y-4"
+                        gap="gap-4"
                       >
                         {(c, _ci, hp) => (
                           <div className={panelCls}>
@@ -2385,7 +2241,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                 items={entries}
                                 getKey={(_, ei) => ei}
                                 onReorder={(f, to) => qRow(r, item, { entries: moveItem(entries, f, to) })}
-                                gap="space-y-1.5"
+                                gap="gap-1.5"
                               >
                                 {(en, ei, ehp) => (
                                   <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-stone-200 p-1.5 dark:border-stone-700">
@@ -2525,7 +2381,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                 items={answers}
                                 getKey={(_, ai) => ai}
                                 onReorder={(f, to) => qRow(r, item, { answers: moveItem(answers, f, to) })}
-                                gap="mt-2 space-y-1.5"
+                                gap="mt-2 gap-1.5"
                               >
                                 {(ans, ai, ahp) => (
                                   <div className="flex items-center gap-1.5">
@@ -2724,9 +2580,9 @@ export default function Builder({ initial, note, onSave, onCancel }) {
         }}
       </SortableList>
 
-      <div className="mt-6">
+      <div className="mt-5">
         {picker ? (
-          <div className={`${cardCls} p-4`}>
+          <div className={`${cardCls} qn-arrive p-5 shadow-sm`}>
             <p className="mb-3 text-sm font-medium text-stone-500 dark:text-stone-400">{t("builder.chooseFormat")}</p>
             <div className="flex flex-wrap gap-2">
               {Object.entries(TYPES).map(([key, meta]) => {
@@ -2793,14 +2649,26 @@ export default function Builder({ initial, note, onSave, onCancel }) {
         ) : (
           <button
             onClick={() => setPicker(true)}
-            className={`flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-300 px-4 py-4 font-medium text-stone-500 transition hover:border-stone-400 hover:text-stone-700 dark:border-stone-700 dark:text-stone-400 dark:hover:border-stone-600 dark:hover:text-stone-200 xmas:bg-white/60 xmas:dark:bg-stone-900/70 ${FOCUS}`}
+            className={`group flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-stone-400 bg-white/85 px-4 py-4 font-semibold text-stone-600 transition hover:border-indigo-500 hover:text-indigo-700 active:scale-[0.99] dark:border-stone-600 dark:bg-stone-900/85 dark:text-stone-300 dark:hover:border-indigo-400 dark:hover:text-white ${FOCUS}`}
           >
-            <Plus size={18} /> {t("builder.addRound")}
+            <Plus
+              size={18}
+              className="transition-transform duration-500 ease-spring motion-safe:group-hover:rotate-180"
+            />{" "}
+            {t("builder.addRound")}
           </button>
         )}
       </div>
 
-      {importing && <RoundImportModal onClose={() => setImporting(false)} onAdd={addImportedRounds} t={t} />}
+      {importing && (
+        <ImportModal
+          title={t("builder.importRound")}
+          hint={t("builder.importRoundHint")}
+          parse={roundsFromImport}
+          onAdd={addImportedRounds}
+          onClose={() => setImporting(false)}
+        />
+      )}
       {creating && <RoundCreatorModal onClose={() => setCreating(false)} onAdd={addImportedRounds} t={t} />}
       {nflOpen && (
         <NflWizardModal
@@ -2818,11 +2686,12 @@ export default function Builder({ initial, note, onSave, onCancel }) {
           const r = quiz.rounds.find((x) => x.id === qImport);
           if (!r) return null;
           return (
-            <QuestionImportModal
-              type={r.type}
-              onClose={() => setQImport(null)}
+            <ImportModal
+              title={t("builder.importQuestions")}
+              hint={t("builder.importQuestionsHint", { label: t(`round.${r.type}.label`) })}
+              parse={(data) => questionsFromImport(data, r.type)}
               onAdd={(qs) => addImportedQuestions(r.id, qs)}
-              t={t}
+              onClose={() => setQImport(null)}
             />
           );
         })()}

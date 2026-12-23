@@ -37,12 +37,12 @@ export default function AdventDoor({ type, n, present = false }) {
   return (
     <div key={n} className={`qn-door relative mx-auto ${size}`} style={{ perspective: 900 }}>
       {/* the frame: a candy-cane border with snow on top */}
-      <div className="qn-snowcap h-full w-full rounded-lg p-2.5 shadow-xl" style={{ background: CANDY }}>
+      <div className="qn-panel h-full w-full rounded-lg p-2.5 shadow-xl" style={{ background: CANDY }}>
         <div className="relative h-full w-full">
           {/* what's behind the door */}
           <div className="absolute inset-0 overflow-hidden rounded-sm" style={{ background: "#3b1208" }}>
             <div className="qn-door-light absolute inset-0" style={{ background: LIGHT }}>
-              <div className="qn-rays absolute -inset-1/2" style={{ background: RAYS }} />
+              <div className="qn-spin absolute -inset-1/2" style={{ background: RAYS }} />
             </div>
             <div className="absolute inset-0 flex items-center justify-center">
               {Icon && (

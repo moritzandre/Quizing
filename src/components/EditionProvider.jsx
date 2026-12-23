@@ -5,9 +5,9 @@
    (quiznight.edition: classic | xmas, classic by default) and, on phones /
    TV / host remote, the edition the HOST broadcasts, which wins while in a
    room.
-   Puts the `xmas` class on <html> (like `dark`), so the `xmas:` variant
-   and the festive colour tokens in xmas.css apply, and picks the
-   matching sound set.
+   Puts the edition's class on <html> (like `dark`): `space` for the
+   standard one, `xmas` for Christmas. The variants of the same name and the
+   colours in space.css / xmas.css hang off it. Also picks the sound set.
    ==================================================================== */
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
@@ -39,6 +39,7 @@ export function EditionProvider({ children }) {
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("xmas", edition === "xmas");
+    document.documentElement.classList.toggle("space", edition !== "xmas");
     setSoundEdition(edition);
   }, [edition]);
 

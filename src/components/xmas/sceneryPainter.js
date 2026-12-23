@@ -14,6 +14,7 @@
 
 import { bayer } from "../pixelArt.js";
 import { FESTIVE } from "../pixelSprites.js";
+import { ball, box, clamp, makeCanvas, paintPixels, pick, ramp, seeded, stamp } from "../scene/pixelTools.js";
 import { ORNAMENTS } from "./art.js";
 
 export const NIGHT = {
@@ -21,7 +22,7 @@ export const NIGHT = {
   disc: ["#fffdf0", "#f8eec8", "#e0cf95"],
   crater: "#eadba6",
   peakLit: ["#7496ca", "#35568c"],
-  peakShade: ["#29436f", "#2e4c7d"],
+  peakShade: ["#1b2f55", "#27426f"],
   hill: ["#43679f", "#2a477a"],
   hillCrest: "#6d92c9",
   ground: ["#5f86bd", "#3d6199", "#27447a"],
@@ -96,81 +97,6 @@ const BULBS = [
   ["#ff9be0", "#5c2a4a"],
 ];
 const BAUBLES = ["#e23b3b", "#f2b632", "#5aa9f0", "#c86be0", "#f5f5f5"];
-
-/* ---- small tools (also used by winterScene.js, globeEngine.js and fxEngine.js) ---- */
-
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-export function makeCanvas(w, h) {
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, w);
-  c.height = Math.max(1, h);
-  return c;
-}
-
-/** Fill a rectangle, snapped to whole pixels. */
-export function box(ctx, x, y, w, h, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-}
-
-/** Draw a character grid (see art.js) with its top-left corner at x/y. */
-export function stamp(ctx, rows, x, y, palette = FESTIVE) {
-  rows.forEach((row, j) => {
-    for (let i = 0; i < row.length; i++) {
-      const color = palette[row[i]];
-      if (color) box(ctx, x + i, y + j, 1, 1, color);
-    }
-  });
-}
-
-/** Seeded random numbers, so the village looks the same on every visit. */
-export function seeded(seed) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** `n` colours between the given stops, as the integers an ImageData buffer wants. */
-function ramp(stops, n) {
-  const rgb = stops.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
-  return Array.from({ length: n }, (_, i) => {
-    const f = (i / (n - 1)) * (rgb.length - 1);
-    const at = Math.min(rgb.length - 2, Math.floor(f));
-    const [r, g, b] = rgb[at].map((v, k) => Math.round(v + (rgb[at + 1][k] - v) * (f - at)));
-    return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
-  });
-}
-
-/** The colour at position f (0..1) of a ramp, dithered between its neighbours. */
-export const pick = (colors, f, x, y) =>
-  colors[clamp(Math.floor(f * (colors.length - 1) + bayer(x, y)), 0, colors.length - 1)];
-
-/** Paint per pixel; `colorAt` returns 0 where the layer should stay transparent. */
-function paintPixels(ctx, W, H, colorAt) {
-  const layer = makeCanvas(W, H);
-  const lc = layer.getContext("2d");
-  const img = lc.createImageData(W, H);
-  const buf = new Uint32Array(img.data.buffer);
-  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) buf[i] = colorAt(x, y);
-  lc.putImageData(img, 0, 0);
-  ctx.drawImage(layer, 0, 0);
-}
-
-/** A shaded ball. `tones` run from light to dark, `sun` is the side the light comes from. */
-export function ball(ctx, cx, cy, r, tones, sun = 1) {
-  for (let y = -r; y <= r; y++)
-    for (let x = -r; x <= r; x++) {
-      if (x * x + y * y > r * r + r * 0.7) continue;
-      const shade = clamp(0.32 + (x * -sun * 0.6 + y * 0.7) / (r * 1.9), 0, 0.999);
-      const i = clamp(Math.floor(shade * (tones.length - 1) + bayer(cx + x, cy + y)), 0, tones.length - 1);
-      box(ctx, cx + x, cy + y, 1, 1, tones[i]);
-    }
-}
 
 /* ---- sky and land ---- */
 
@@ -464,11 +390,13 @@ function snowman(ctx, { P, u }, cx, base) {
   box(ctx, cx - hatW, brim - hatH - 1, hatW * 2, 1, tones[0]);
 }
 
-/** The big fir. Decorated, its bulbs and star are animated by winterScene.js. */
-function firTree(ctx, scene, cx, base, h, rnd, decorated = true) {
+/**
+ * The big fir, `reach` = half its width. Decorated, its bulbs and star are brought
+ * to life by sceneryLife.js.
+ */
+export function firTree(ctx, scene, cx, base, h, rnd, { decorated = true, reach = h * 0.355 } = {}) {
   const { P } = scene;
   const tiers = 6;
-  const reach = h * 0.355;
   const top = base - h;
   const leaves = h * 0.95;
   box(ctx, cx - 3, base - h * 0.07, 7, h * 0.07 + 1, FESTIVE.B);
@@ -525,15 +453,66 @@ function firTree(ctx, scene, cx, base, h, rnd, decorated = true) {
   scene.treeStar = { x: cx, y: Math.round(top) - 3 };
 }
 
-/** An undecorated fir as an image URL, for the tree-trimming recap (painted once). */
-let bareTree = null;
-export function bareTreeUri() {
-  if (!bareTree) {
-    const c = makeCanvas(84, 108);
-    firTree(c.getContext("2d"), { P: NIGHT, lights: [] }, 41, 106, 105, seeded(5), false);
-    bareTree = c.toDataURL();
+/* ---- for the minigames between the rounds ---- */
+
+/**
+ * A winter night to play in front of: sky, moon, mountains and a hazy wood, and in
+ * front of them snow to stand on, `ground` high; with a `village` behind it.
+ * @returns {{canvas, stars, moon, P, windows, chimneys, lights}} What moves in it is
+ *   drawn by sceneryLife.js.
+ */
+export function paintNight(W, H, { ground = 0, village = false } = {}) {
+  const u = Math.min(W, H);
+  const rnd = seeded(41);
+  const P = NIGHT;
+  const canvas = makeCanvas(W, H);
+  const ctx = canvas.getContext("2d");
+  const moon = { x: Math.round(W * 0.84), y: Math.round(H * 0.2), r: Math.round(u * 0.085) };
+  const scene = { W, H, u, P, canvas, moon, windows: [], chimneys: [], lights: [], treeStar: null };
+  paintSky(ctx, scene);
+  scene.stars = scatterStars(scene, rnd).filter((s) => s.y < H * 0.5);
+  const hillTop = paintFarLand(ctx, scene, rnd);
+  for (let x = 1; x < W; x += 2 + Math.floor(rnd() * 5))
+    pine(ctx, x, hillTop[x] + 1 + Math.floor(rnd() * 4), Math.round(5 + rnd() * 7), P.farPine);
+  if (!ground) return scene;
+
+  const groundTop = Array.from({ length: W }, (_, x) => Math.round(H - ground + 0.8 * Math.sin(x * 0.05 + 1)));
+  const horizon = H - ground + 1;
+  const k = clamp(H / 110, 1, 1.7);
+  if (village) {
+    const size = (n) => Math.round(n * k);
+    for (let x = size(5), i = 0; x < W - size(24); i++) {
+      const w = size(8 + rnd() * 2) * 2 + 1;
+      if (i % 3 === 2) longHouse(ctx, scene, x, horizon, w + size(8), size(10), P.walls[i % 4], rnd);
+      else gableHouse(ctx, scene, x, horizon, w, size(11), P.walls[i % 4], rnd);
+      x += w + size(i % 3 === 2 ? 20 : 12 + rnd() * 16);
+      pine(ctx, x - size(6), horizon, size(14 + rnd() * 6), P.pine, P.snow, -1);
+    }
   }
-  return bareTree;
+  paintGround(ctx, scene, groundTop);
+  return scene;
+}
+
+/** Snowy roofs to fly over: a strip of S × h art pixels that repeats sideways. */
+export function paintRoofs(S, h) {
+  const rnd = seeded(12);
+  const canvas = makeCanvas(S, h);
+  const ctx = canvas.getContext("2d");
+  const P = NIGHT;
+  const scene = { P, canvas, windows: [], chimneys: [], lights: [] };
+  const firs = (gap, low, high) => {
+    for (let x = 6 + rnd() * gap; x < S - 8; x += gap * (0.6 + rnd()))
+      pine(ctx, Math.round(x), h + 1, Math.round(h * (low + rnd() * (high - low))), P.pine, P.snow, -1);
+  };
+  firs(9, 0.4, 0.75);
+  for (let x = 4, i = 0; ; i++) {
+    const w = Math.round(h * (0.32 + rnd() * 0.1)) * 2 + 1;
+    if (x + w > S - 5) break;
+    gableHouse(ctx, scene, Math.round(x), h + Math.round(h * 0.2), w, Math.round(h * 0.42), P.walls[i % 4], rnd);
+    x += w + h * (0.5 + rnd() * 0.9);
+  }
+  firs(26, 0.3, 0.5);
+  return scene;
 }
 
 /* ---- the whole picture ---- */

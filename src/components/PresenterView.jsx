@@ -3,27 +3,29 @@
    --------------------------------------------------------------------
    Opened on a TV/second screen at #/present/<code> on the same Wi-Fi. It
    subscribes to the host's present/live MQTT topics and renders a clean,
-   enlarged, audience-facing view: question + media, the answer once the
-   host reveals, a live score strip, and the animated podium. Map pins stay
-   hidden until reveal, then everyone's pins + guess→answer lines are shown
-   (coords aren't sent until reveal). No controls, no answers early.
+   enlarged, audience-facing view: question + media, who buzzed first, the
+   answer once the host reveals, a live score strip, and the animated podium.
+   Map pins stay hidden until reveal, then everyone's pins + guess→answer
+   lines are shown (coords aren't sent until reveal). No controls, no answers
+   early.
    ==================================================================== */
 
 import { useState } from "react";
-import { Trophy, Wifi, WifiOff, Tv, Volume2 } from "lucide-react";
+import { Wifi, WifiOff, Tv, Volume2 } from "lucide-react";
 import { usePresenterRoom } from "./useRoom.js";
 import { useLiveCues } from "./useLiveCues.js";
-import { useEdition, useFollowEdition } from "./EditionProvider.jsx";
-import { TYPES, accentFor, ThemeToggle, Confetti, Avatar, AnimatedNumber, ON_SCENE } from "./ui.jsx";
+import { useFollowEdition } from "./EditionProvider.jsx";
+import { ThemeToggle, Avatar, AnimatedNumber, ScoreGain, Words, FOCUS, ON_SCENE, POINTS_FLIGHT } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { leadersOf, rankStandings } from "../lib/model.js";
+import Glide from "./Glide.jsx";
+import Swap from "./Swap.jsx";
 import RoundBody from "./RoundBody.jsx";
+import FinalScores from "./FinalScores.jsx";
 import PodiumClimb from "./PodiumClimb.jsx";
 import RoundRecap from "./RoundRecap.jsx";
 import JeopardyBoard from "./JeopardyBoard.jsx";
-import Backdrop from "./Backdrop.jsx";
-import AdventDoor from "./xmas/AdventDoor.jsx";
-import AdventCalendar from "./xmas/AdventCalendar.jsx";
-import { SnowGlobe } from "./xmas/extras.jsx";
+import { Backdrop, RoundGate, RoundTrail } from "./kit.jsx";
 
 /**
  * @param {object} props
@@ -31,26 +33,26 @@ import { SnowGlobe } from "./xmas/extras.jsx";
  */
 export default function PresenterView({ code }) {
   const { t } = useI18n();
-  const { status, present, live, alive, edition, lockedBy } = usePresenterRoom(code);
+  const { status, present, live, alive, edition, lockedBy, buzzer } = usePresenterRoom(code);
   useFollowEdition(edition); // the host decides what the TV wears
   useLiveCues(present, live, lockedBy);
-  const { xmas } = useEdition();
   const online = status === "connected";
   // Browsers block audio autoplay until the page is interacted with. When the
   // host routes clip sound to the TV, we show a one-time tap to unlock audio.
   const [soundOn, setSoundOn] = useState(false);
   const needsSound = !!live?.soundOnTv && !soundOn;
   const standings = live?.standings || [];
-  const sortedStandings = [...standings].sort((a, b) => b.score - a.score);
+  const ranked = rankStandings(standings);
+  const leaders = leadersOf(ranked);
   // A persistent score strip during play (the host has one at the bottom too);
   // hidden on the screens that already show full standings (recap/standings/end).
   const showScoreStrip =
-    !!present && present.stage !== "end" && !live?.showRecap && !live?.showStandings && sortedStandings.length > 0;
+    !!present && present.stage !== "end" && !live?.showRecap && !live?.showStandings && ranked.length > 0;
 
-  // A plain function (not a component) so children reconcile by type instead of
-  // remounting the map/player subtree on every live update.
-  const shell = (children) => (
-    <div className="qn-app-bg qn-present flex h-[100dvh] flex-col overflow-hidden px-6 py-5 text-stone-900 xmas:pt-10 antialiased dark:text-stone-100">
+  // A plain function (not a component) so that what stays on screen from one stage to the
+  // next really stays: only what's in the middle flies out and in, whenever `id` changes.
+  const shell = (id, children) => (
+    <div className="qn-app-bg qn-present relative flex h-[100dvh] flex-col overflow-hidden px-6 py-5 pt-10 text-stone-900 antialiased dark:text-stone-100">
       <Backdrop />
       <div className="mb-4 flex items-center justify-between">
         <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
@@ -70,31 +72,60 @@ export default function PresenterView({ code }) {
           <ThemeToggle />
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col justify-center">{children}</div>
+      <Swap id={id} className="flex min-h-0 flex-1 flex-col justify-center">
+        {children}
+      </Swap>
       {showScoreStrip && (
-        <div className="mt-3 flex shrink-0 flex-wrap items-center justify-center gap-2">
-          {sortedStandings.map((s, i) => (
+        <Glide className="qn-stagger mt-3 flex shrink-0 flex-wrap items-center justify-center gap-2">
+          {ranked.map((s) => (
             <span
               key={s.id}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-[0.7em] py-[0.25em] text-[clamp(0.8rem,min(1.05vw,1.9vh),1.25rem)] ${
-                i === 0
+              data-entity={s.id}
+              className={`relative inline-flex items-center gap-1.5 rounded-full border px-[0.7em] py-[0.25em] text-[clamp(0.8rem,min(1.05vw,1.9vh),1.25rem)] transition-colors duration-500 ${
+                leaders.includes(s)
                   ? "border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10"
-                  : "border-stone-200 bg-white/70 dark:border-stone-800 dark:bg-stone-900/60"
+                  : "border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900"
               }`}
             >
               <Avatar color={s.color} emoji={s.emoji} name={s.name} size={window.innerHeight < 900 ? 22 : 28} />
               <span className="max-w-[8rem] truncate font-medium">{s.name}</span>
-              <AnimatedNumber value={s.score} className="font-pixel text-[0.8em] tabular-nums" />
+              <AnimatedNumber
+                value={s.score}
+                pop
+                delay={POINTS_FLIGHT}
+                className="font-pixel text-[0.8em] tabular-nums"
+              />
+              <ScoreGain value={s.score} delay={POINTS_FLIGHT} className="-top-[1.2em] right-[0.6em] text-[1.1em]" />
             </span>
           ))}
-        </div>
+        </Glide>
       )}
+      {/* who buzzed first, in front of the scores: nobody looks at those now */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10">
+        <Glide className="flex justify-center">
+          {buzzer && present?.stage === "question" && !live?.revealed && (
+            <div
+              key={buzzer.id}
+              className="qn-pop flex items-center gap-[0.5em] rounded-full border-4 border-white bg-indigo-600 py-[0.2em] pl-[0.25em] pr-[0.8em] text-[clamp(1.5rem,5vh,3.25rem)] font-bold leading-none text-white shadow-2xl dark:border-stone-900"
+            >
+              <Avatar
+                color={buzzer.color}
+                emoji={buzzer.emoji}
+                name={buzzer.name}
+                size={Math.round(window.innerHeight * 0.08)}
+                className="qn-hop"
+              />
+              {t("play.buzzedFirst", { name: buzzer.name })}
+            </div>
+          )}
+        </Glide>
+      </div>
       {needsSound && (
         <button
           onClick={() => setSoundOn(true)}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-stone-900/95 text-white backdrop-blur"
+          className={`qn-veil fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-stone-900/95 text-white ${FOCUS}`}
         >
-          <div className="flex h-24 w-24 items-center justify-center rounded-full bg-white/10">
+          <div className="qn-pulse flex h-24 w-24 items-center justify-center rounded-full bg-white/10">
             <Volume2 size={48} />
           </div>
           <p className="text-2xl font-bold">{t("play.tapForSound")}</p>
@@ -106,12 +137,15 @@ export default function PresenterView({ code }) {
   // Waiting: not connected yet, host gone (state cleared), or no payload yet.
   if (!online || !alive || !present) {
     return shell(
+      "waiting",
       <div className="text-center">
-        <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
+        <div className="qn-float mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
           <Tv size={36} className="text-stone-400" />
         </div>
-        <h2 className="text-3xl font-bold">{online ? t("present.waiting") : t("present.connecting")}</h2>
-        <p className={`mt-2 text-stone-500 dark:text-stone-400 ${ON_SCENE}`}>{t("present.roomCode", { code })}</p>
+        <h2 className="text-3xl font-bold">
+          <Words text={online ? t("present.waiting") : t("present.connecting")} />
+        </h2>
+        <p className={`mt-2 ${ON_SCENE}`}>{t("present.roomCode", { code })}</p>
       </div>,
     );
   }
@@ -120,8 +154,11 @@ export default function PresenterView({ code }) {
   if (live?.showRecap) {
     const from = live.recapFrom || {};
     return shell(
+      `recap-${live.recapRound}`,
       <>
-        <h2 className="mb-6 text-center text-3xl font-bold">{t("play.roundRecap")}</h2>
+        <h2 className="mb-6 text-center text-3xl font-bold">
+          <Words text={t("play.roundRecap")} />
+        </h2>
         <RoundRecap
           present
           variant={live.recapVariant}
@@ -143,45 +180,25 @@ export default function PresenterView({ code }) {
   // Live standings overlay (host pressed the standings button).
   if (live?.showStandings) {
     return shell(
+      "standings",
       <>
-        <h2 className="mb-6 text-center text-3xl font-bold">{t("present.standings")}</h2>
+        <h2 className="mb-6 text-center text-3xl font-bold">
+          <Words text={t("present.standings")} />
+        </h2>
         <PodiumClimb standings={standings} present />
       </>,
     );
   }
 
-  if (present.stage === "end") {
-    const sorted = [...standings].sort((a, b) => b.score - a.score);
-    const hasWinner = sorted.length > 1 ? sorted[0]?.score > sorted[sorted.length - 1]?.score : sorted[0]?.score > 0;
-    const [first] = sorted;
-    const globe = xmas && hasWinner;
-    return shell(
-      <>
-        {hasWinner && <Confetti />}
-        {/* the winner's snow globe needs room, so the list stands beside it */}
-        <div className={globe ? "flex flex-col items-center justify-center gap-6 lg:flex-row lg:gap-24" : ""}>
-          <div className={globe ? "shrink-0 text-center" : "mb-6 text-center"}>
-            {globe ? (
-              <SnowGlobe color={first.color} emoji={first.emoji} name={first.name} zoom={4} every={12} />
-            ) : (
-              <Trophy className="mx-auto mb-2 text-amber-500" size={48} />
-            )}
-            <h2 className="text-4xl font-bold tracking-tight">{t("play.finalScores")}</h2>
-          </div>
-          <div className={globe ? "w-full max-w-2xl" : ""}>
-            <PodiumClimb standings={standings} present />
-          </div>
-        </div>
-      </>,
-    );
-  }
+  if (present.stage === "end") return shell("end", <FinalScores standings={standings} present />);
 
   // Jeopardy: the players choose from the board, so the TV shows it too.
   if (present.stage === "board" && present.board) {
     return shell(
+      `board-${present.ri}`,
       <>
         <h2 className="mb-6 shrink-0 text-center text-3xl font-bold tracking-tight">
-          {present.roundTitle || t("play.pickTile")}
+          <Words text={present.roundTitle || t("play.pickTile")} />
         </h2>
         <JeopardyBoard board={present.board} size="tv" />
       </>,
@@ -190,36 +207,22 @@ export default function PresenterView({ code }) {
 
   if (present.stage === "intro" || present.stage === "board") {
     const type = present.roundType;
-    const T = type ? TYPES[type] : null;
-    const Icon = T?.icon;
     return shell(
-      <div className="qn-fade-up text-center">
-        {xmas && Icon && <AdventDoor type={type} n={present.ri + 1} present />}
-        {!xmas && Icon && (
-          <div
-            className={`mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl shadow-sm ${accentFor(type).soft}`}
-          >
-            <Icon size={36} />
-          </div>
-        )}
-        <div key={present.ri} className={xmas ? "qn-after-door mt-8" : ""}>
-          <p className="text-sm font-medium uppercase tracking-widest text-stone-400">
+      `intro-${present.ri}`,
+      <div className="text-center">
+        {type && <RoundGate type={type} n={present.ri + 1} present />}
+        <div className="qn-after-gate mt-8" style={{ "--after": "1.45s" }}>
+          <p className={`text-sm font-medium uppercase tracking-widest ${ON_SCENE}`}>
             {t("play.round", { n: present.ri + 1 })}
           </p>
           <h2 className="mt-2 text-5xl font-bold tracking-tight">
-            {present.roundTitle || (type ? t(`round.${type}.label`) : "")}
+            <Words text={present.roundTitle || (type ? t(`round.${type}.label`) : "")} />
           </h2>
-          {type && (
-            <p className={`qn-read mx-auto mt-4 max-w-xl text-stone-500 dark:text-stone-400 xl:max-w-4xl ${ON_SCENE}`}>
-              {t(`round.${type}.desc`)}
-            </p>
-          )}
+          {type && <p className={`qn-read mt-4 max-w-xl xl:max-w-4xl ${ON_SCENE}`}>{t(`round.${type}.desc`)}</p>}
         </div>
-        {xmas && (
-          <div className="mt-10">
-            <AdventCalendar current={present.ri} total={present.total} present />
-          </div>
-        )}
+        <div className="mt-8">
+          <RoundTrail current={present.ri} total={present.total} present />
+        </div>
       </div>,
     );
   }
@@ -232,9 +235,10 @@ export default function PresenterView({ code }) {
   const liveCurrent = !live?.qKey || live.qKey === presentQKey;
   const revealed = liveCurrent && !!live?.revealed;
   return shell(
+    `question-${presentQKey}`,
     <div className="flex h-full min-h-0 flex-col">
       {liveCurrent && live?.review && (
-        <p className="mb-3 shrink-0 text-center">
+        <p className="qn-pop mb-3 shrink-0 text-center">
           <span className="inline-flex items-center rounded-full bg-amber-100 px-4 py-1 text-sm font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
             {t("play.reviewBadge")}
           </span>

@@ -20,7 +20,6 @@ import {
   Keyboard,
   SlidersHorizontal,
   Loader2,
-  X,
   Trophy,
   LogOut,
   Lock,
@@ -30,17 +29,34 @@ import {
 } from "lucide-react";
 import { usePlayerRoom } from "./useRoom.js";
 import { usePlayerbase } from "./usePlayerbase.js";
-import { FOCUS, ON_SCENE, inputCls, Button, Avatar, AnimatedNumber, PLAYER_COLORS, spritesFor } from "./ui.jsx";
-import { buildResultRow } from "../lib/model.js";
+import {
+  FOCUS,
+  BAR,
+  ON_SCENE,
+  PLATE,
+  SCENE_PLATE,
+  POINTS_FLIGHT,
+  inputCls,
+  cardCls,
+  Button,
+  Avatar,
+  AnimatedNumber,
+  Rank,
+  ScoreGain,
+  Words,
+  PLAYER_COLORS,
+  spritesFor,
+} from "./ui.jsx";
+import { buildResultRow, leadersOf, rankStandings } from "../lib/model.js";
 import { loadJSON, saveJSON, removeKey } from "../lib/storage.js";
 import { playSound } from "../lib/sound.js";
+import { emitCue } from "../lib/cues.js";
+import Glide from "./Glide.jsx";
+import Swap from "./Swap.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition, useFollowEdition } from "./EditionProvider.jsx";
-import Backdrop from "./Backdrop.jsx";
-import BaubleBuzzer from "./xmas/BaubleBuzzer.jsx";
-import Ornament from "./xmas/Ornament.jsx";
-import { SnowGlobe } from "./xmas/extras.jsx";
+import { AvatarGlobe, Backdrop, BigBuzzer, Confetti, FirstBadge } from "./kit.jsx";
 
 /** Stable small hash → spread default avatars so unconfigured phones still differ. */
 const hashIdx = (s, n) => {
@@ -58,7 +74,7 @@ export default function JoinView({ code }) {
   const { t } = useI18n();
   const room = usePlayerRoom(code);
   useFollowEdition(room.edition); // the phone wears what the host's screen wears
-  const { xmas } = useEdition();
+  const { edition, xmas } = useEdition();
   const pb = usePlayerbase(); // optional shared playerbase (Supabase, gated)
   const [draftName, setDraftName] = useState("");
   const [teamId, setTeamId] = useState(null);
@@ -95,11 +111,11 @@ export default function JoinView({ code }) {
 
   // Live standings mirrored from the host: find our own entity (by deviceId) to
   // show score + rank, and the sorted list for the between-questions leaderboard.
-  const standings = room.state?.scores || [];
-  const sorted = [...standings].sort((a, b) => b.score - a.score);
-  const myEntity = standings.find((e) => (e.deviceIds || []).includes(room.deviceId)) || null;
+  const ranked = rankStandings(room.state?.scores);
+  const leaders = leadersOf(ranked);
+  const myEntity = ranked.find((e) => (e.deviceIds || []).includes(room.deviceId)) || null;
   const myScore = myEntity ? myEntity.score : null;
-  const myRank = myEntity ? sorted.findIndex((e) => e.id === myEntity.id) + 1 : null;
+  const myRank = myEntity ? myEntity.place + 1 : null;
 
   // New question/round → clear our previous pin and answer.
   useEffect(() => {
@@ -109,22 +125,37 @@ export default function JoinView({ code }) {
     setAnswerSent(false);
   }, [qKey]);
 
-  // Celebrate a points gain: float a "+N" and play a coin (or a climb if our rank
-  // improved). Tracks the previous score/rank across renders.
+  // Celebrate a points gain: stars fly up to our score, and when they land it counts up
+  // to a coin's sound (or a climb, if our rank improved). Tracks the previous score/rank
+  // across renders.
   const prevRef = useRef({ score: null, rank: null });
-  const gainKey = useRef(0);
-  const [gain, setGain] = useState(null);
+  const myId = myEntity?.id;
   useEffect(() => {
     if (myScore == null) return;
     const prev = prevRef.current;
     const climbed = prev.rank != null && myRank != null && myRank < prev.rank;
-    if (prev.score != null && myScore > prev.score) {
-      gainKey.current += 1;
-      setGain({ delta: myScore - prev.score, key: gainKey.current });
-      playSound(climbed ? "levelup" : "coin");
-    }
     prevRef.current = { score: myScore, rank: myRank };
-  }, [myScore, myRank]);
+    if (prev.score == null || myScore <= prev.score) return;
+    emitCue("points", { id: myId, delta: myScore - prev.score });
+    setTimeout(() => playSound(climbed ? "levelup" : "coin"), POINTS_FLIGHT);
+  }, [myScore, myRank, myId]);
+
+  // The scenery travels along with the host's: there at once when we tune in, then with a
+  // flight from round to round.
+  const world = room.state?.round;
+  const worldRef = useRef(null);
+  useEffect(() => {
+    if (world == null) return;
+    emitCue(worldRef.current == null ? "here" : "warp", { n: world });
+    worldRef.current = world;
+  }, [world]);
+
+  // The winner's phone celebrates with them.
+  const ended = !!room.state?.ended;
+  const won = ended && ranked.length > 1 && leaders.includes(myEntity);
+  useEffect(() => {
+    if (won) playSound("win");
+  }, [won]);
 
   // Tell the host we're gone when the tab/app closes, so the roster shrinks.
   const leaveRef = useRef(room.leave);
@@ -392,12 +423,62 @@ export default function JoinView({ code }) {
   };
 
   const letters = ["A", "B", "C", "D", "E", "F"];
+  /** A form that does this when it is sent, be it with the button or the keyboard. */
+  const submit = (fn) => (e) => {
+    e.preventDefault();
+    fn();
+  };
 
-  // ---- shared form fragments ----
+  // Who was faster than us. In team mode that can be our own team.
+  const faster = (lockedBy && !iLocked && ranked.find((e) => (e.deviceIds || []).includes(lockedBy))) || null;
+  const ours = !!faster && faster.id === myId;
+
+  // ---- shared fragments ----
+  const field = "mb-1 text-sm font-medium text-stone-600 dark:text-stone-300";
+  /** What to do here, on a plate over the scenery. */
+  const task = (Icon, text) => (
+    <p className={`mb-3 flex shrink-0 items-center gap-2 text-sm font-medium ${PLATE}`}>
+      <Icon size={16} className="shrink-0" /> {text}
+    </p>
+  );
+  /** Whether our answer is on its way. */
+  const sentNote = (sent, yes, no) => (
+    <p
+      key={sent}
+      className={`mt-3 shrink-0 text-center text-sm ${sent ? "qn-pop font-semibold text-emerald-700 dark:text-emerald-300" : "text-stone-600 dark:text-stone-200"} ${SCENE_PLATE}`}
+    >
+      {sent ? yes : no}
+    </p>
+  );
+  const roomLine = (
+    <div className="mb-1 flex shrink-0 items-center gap-2 text-stone-500 dark:text-stone-400">
+      <Radio size={18} />
+      <span className="text-sm font-medium uppercase tracking-wide">{t("join.joinRoom", { code })}</span>
+    </div>
+  );
+  /** One step of joining: a card in the middle of the screen. */
+  const card = (children, cls = "") => <div className={`${cardCls} my-auto p-5 ${cls}`}>{children}</div>;
+  const backLink = (onClick) => (
+    <button
+      onClick={onClick}
+      className={`-ml-2 mb-3 inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-stone-500 dark:text-stone-300 ${FOCUS}`}
+    >
+      <ChevronLeft size={16} /> {t("playerbase.back")}
+    </button>
+  );
+
   const avatarPicker = (
     <div className="mt-5">
       <div className="mb-3 flex items-center gap-3">
-        <Avatar color={pickedColor} emoji={pickedEmoji} name={draftName} size={48} className="shadow-sm" />
+        {/* it hops whenever it gets a new look */}
+        <Avatar
+          key={pickedEmoji + pickedColor}
+          color={pickedColor}
+          emoji={pickedEmoji}
+          name={draftName}
+          size={52}
+          className="qn-hop shadow-sm"
+        />
         <p className="text-sm font-medium text-stone-600 dark:text-stone-300">{t("join.pickAvatar")}</p>
       </div>
       {/* pixel-character grid — each tile previews the sprite in the chosen colour */}
@@ -409,9 +490,9 @@ export default function JoinView({ code }) {
             onClick={() => setPickedEmoji(key)}
             aria-label={key}
             aria-pressed={pickedEmoji === key}
-            className={`rounded-xl p-0.5 transition active:scale-90 ${FOCUS} ${
+            className={`rounded-xl p-0.5 transition duration-300 ease-spring active:scale-75 ${FOCUS} ${
               pickedEmoji === key
-                ? "bg-stone-900 ring-2 ring-stone-900 dark:bg-stone-100 dark:ring-stone-100"
+                ? "scale-110 bg-stone-900 ring-2 ring-stone-900 dark:bg-stone-100 dark:ring-stone-100"
                 : "bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700"
             }`}
           >
@@ -419,7 +500,7 @@ export default function JoinView({ code }) {
           </button>
         ))}
       </div>
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
+      <div className="mt-3 flex flex-wrap gap-1.5">
         {PLAYER_COLORS.map((c, i) => (
           <button
             type="button"
@@ -428,9 +509,9 @@ export default function JoinView({ code }) {
             aria-label={t("join.colorN", { n: i + 1 })}
             aria-pressed={pickedColor === c}
             style={{ backgroundColor: c }}
-            className={`h-9 w-9 rounded-full transition active:scale-90 ${FOCUS} ${
+            className={`h-9 w-9 rounded-full transition duration-300 ease-spring active:scale-75 ${FOCUS} ${
               pickedColor === c
-                ? "ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-stone-100 dark:ring-offset-stone-950"
+                ? "scale-105 ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-stone-100 dark:ring-offset-stone-900"
                 : ""
             }`}
           />
@@ -441,17 +522,17 @@ export default function JoinView({ code }) {
 
   const teamPicker = (
     <div className="mt-4">
-      <p className="mb-2 text-sm font-medium text-stone-600 dark:text-stone-300">{t("join.pickTeam")}</p>
-      <div className="grid grid-cols-2 gap-2">
+      <p className={field}>{t("join.pickTeam")}</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
         {(teams || []).map((tm) => (
           <button
             type="button"
             key={tm.id}
             onClick={() => setTeamId(tm.id)}
-            className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition ${FOCUS} ${
+            className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition duration-300 ease-spring active:scale-95 ${FOCUS} ${
               teamId === tm.id
-                ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-300"
-                : "border-stone-200 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+                ? "scale-[1.03] border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-300"
+                : "border-stone-200 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
             }`}
           >
             <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: tm.color || "#6366f1" }} />
@@ -466,7 +547,7 @@ export default function JoinView({ code }) {
   // optional room passphrase field (shown only when the host set one)
   const passField = needsPass && (
     <div className="mt-4">
-      <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-stone-600 dark:text-stone-300">
+      <label className={`flex items-center gap-1.5 ${field}`}>
         <Lock size={14} /> {t("join.passLabel")}
       </label>
       <input
@@ -479,65 +560,87 @@ export default function JoinView({ code }) {
     </div>
   );
 
-  // ---- the configured (playerbase) pre-join flow ----
-  const renderPlayerbaseJoin = () => {
-    if (pinFor) {
-      return (
-        <div className="flex flex-1 flex-col justify-center">
-          <button
-            onClick={() => setPinFor(null)}
-            className={`mb-4 inline-flex items-center gap-1 self-start rounded-lg px-2 py-1.5 text-sm text-stone-500 ${FOCUS}`}
-          >
-            <ChevronLeft size={16} /> {t("playerbase.back")}
-          </button>
+  // ---- joining ----
+  // Which step we are at. With a playerbase: enter a PIN, join as who we are, create
+  // somebody new, or say who we are; without one, just type a name.
+  const step = !pb.configured
+    ? "name"
+    : pinFor
+      ? "pin"
+      : pb.current && !reselect
+        ? "me"
+        : creating || pb.players.length === 0
+          ? "new"
+          : "who";
+  const joinSteps = {
+    name: () =>
+      card(
+        <>
+          {roomLine}
+          <h2 className="mb-3 text-3xl font-bold tracking-tight">{t("join.whatsYourName")}</h2>
+          <form onSubmit={joinClassic}>
+            <input
+              className={`${inputCls} text-lg`}
+              placeholder={t("join.namePlaceholder")}
+              value={draftName}
+              autoFocus
+              maxLength={24}
+              onChange={(e) => setDraftName(e.target.value)}
+            />
+            {!needsTeam && avatarPicker}
+            {needsTeam && teamPicker}
+            {passField}
+            <Button type="submit" variant="accent" className="mt-5 w-full px-6 py-3.5 text-base" disabled={!canJoin}>
+              {t("join.joinGame")}
+            </Button>
+          </form>
+        </>,
+      ),
+    pin: () =>
+      card(
+        <>
+          {backLink(() => setPinFor(null))}
           <div className="mb-4 flex items-center gap-3">
             <Avatar color={pinFor.color} emoji={pinFor.emoji} name={pinFor.name} size={44} />
             <h2 className="text-xl font-bold tracking-tight">{t("playerbase.enterPin", { name: pinFor.name })}</h2>
           </div>
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={8}
-            autoFocus
-            value={pinInput}
-            onChange={(e) => {
-              setPinInput(e.target.value.replace(/\D/g, ""));
-              setPinError(false);
-            }}
-            className={`${inputCls} text-center font-pixel text-2xl tracking-[0.4em]`}
-            placeholder="••••••"
-          />
-          {pinError && (
-            <p className="mt-2 text-sm font-medium text-red-600 dark:text-red-400">{t("playerbase.wrongPin")}</p>
-          )}
-          <Button
-            variant="accent"
-            className="mt-4 w-full px-6 py-3.5 text-base"
-            disabled={!pinInput}
-            onClick={confirmPin}
-          >
-            <Lock size={16} /> {t("playerbase.unlock")}
-          </Button>
-        </div>
-      );
-    }
-
-    if (pb.current && !reselect) {
-      const c = pb.current;
-      return (
-        <div className="flex flex-1 flex-col justify-center">
-          <div className="mb-2 flex items-center gap-2 text-stone-400">
-            <Radio size={18} />
-            <span className="text-sm font-medium uppercase tracking-wide">{t("join.joinRoom", { code })}</span>
-          </div>
-          <div className="mb-5 flex items-center gap-3 rounded-2xl border-2 border-stone-200 bg-white/70 p-3 dark:border-stone-800 dark:bg-stone-900/60">
-            <Avatar color={c.color} emoji={c.emoji} name={c.name} size={48} />
+          <form onSubmit={submit(confirmPin)}>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={8}
+              autoFocus
+              value={pinInput}
+              onChange={(e) => {
+                setPinInput(e.target.value.replace(/\D/g, ""));
+                setPinError(false);
+              }}
+              className={`${inputCls} text-center font-pixel text-2xl tracking-[0.4em] ${pinError ? "qn-shake" : ""}`}
+              placeholder="••••••"
+            />
+            {pinError && (
+              <p className="qn-pop mt-2 text-sm font-medium text-red-600 dark:text-red-400">
+                {t("playerbase.wrongPin")}
+              </p>
+            )}
+            <Button type="submit" variant="accent" className="mt-4 w-full px-6 py-3.5 text-base" disabled={!pinInput}>
+              <Lock size={16} /> {t("playerbase.unlock")}
+            </Button>
+          </form>
+        </>,
+      ),
+    me: () =>
+      card(
+        <>
+          {roomLine}
+          <div className="mb-4 mt-3 flex items-center gap-3">
+            <Avatar color={pb.current.color} emoji={pb.current.emoji} name={pb.current.name} size={56} />
             <div className="min-w-0 flex-1">
-              <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-400">
+              <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-500 dark:text-stone-400">
                 {t("playerbase.playingAs")}
               </p>
-              <p className="truncate text-lg font-bold">{c.name}</p>
+              <p className="truncate text-xl font-bold">{pb.current.name}</p>
             </div>
             <button
               onClick={() => setReselect(true)}
@@ -561,22 +664,13 @@ export default function JoinView({ code }) {
           >
             {t("join.joinGame")}
           </Button>
-        </div>
-      );
-    }
-
-    if (creating || pb.players.length === 0) {
-      return (
-        <div className="flex flex-1 flex-col justify-center">
-          {pb.players.length > 0 && (
-            <button
-              onClick={cancelCreate}
-              className={`mb-3 inline-flex items-center gap-1 self-start rounded-lg px-2 py-1.5 text-sm text-stone-500 ${FOCUS}`}
-            >
-              <ChevronLeft size={16} /> {t("playerbase.back")}
-            </button>
-          )}
-          <h2 className="mb-1 text-2xl font-bold tracking-tight">{t("playerbase.createTitle")}</h2>
+        </>,
+      ),
+    new: () =>
+      card(
+        <>
+          {pb.players.length > 0 && backLink(cancelCreate)}
+          <h2 className="mb-2 text-2xl font-bold tracking-tight">{t("playerbase.createTitle")}</h2>
           <input
             className={`${inputCls} text-lg`}
             placeholder={t("join.namePlaceholder")}
@@ -587,7 +681,7 @@ export default function JoinView({ code }) {
           />
           {avatarPicker}
           <div className="mt-4">
-            <p className="mb-1 text-sm font-medium text-stone-600 dark:text-stone-300">{t("playerbase.pinOptional")}</p>
+            <p className={field}>{t("playerbase.pinOptional")}</p>
             <input
               type="text"
               inputMode="numeric"
@@ -598,7 +692,7 @@ export default function JoinView({ code }) {
               className={`${inputCls} font-pixel tracking-[0.3em]`}
               placeholder={t("playerbase.pinPlaceholder")}
             />
-            <p className="mt-1 text-xs text-stone-400 dark:text-stone-500">{t("playerbase.pinHint")}</p>
+            <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{t("playerbase.pinHint")}</p>
           </div>
           <Button
             variant="accent"
@@ -608,55 +702,340 @@ export default function JoinView({ code }) {
           >
             {createBusy ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} {t("playerbase.create")}
           </Button>
-        </div>
-      );
-    }
-
-    // directory of existing players
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="mb-2 flex shrink-0 items-center gap-2 text-stone-400">
-          <Radio size={18} />
-          <span className="text-sm font-medium uppercase tracking-wide">{t("join.joinRoom", { code })}</span>
-        </div>
-        <h2 className="mb-4 shrink-0 text-2xl font-bold tracking-tight">{t("playerbase.whoPlaying")}</h2>
-        <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-2 overflow-y-auto">
-          {pb.players.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => selectExisting(p)}
-              className={`flex items-center gap-2 rounded-xl border-2 border-stone-200 bg-white px-3 py-2.5 text-left transition active:scale-[.98] dark:border-stone-700 dark:bg-stone-900 ${FOCUS}`}
-            >
-              <Avatar color={p.color} emoji={p.emoji} name={p.name} size={32} />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
-              {p.locked && <Lock size={13} className="shrink-0 text-stone-400" />}
-            </button>
-          ))}
-        </div>
-        <Button
-          variant="outline"
-          className="mt-3 w-full shrink-0 px-6 py-3 text-base"
-          onClick={() => {
-            setDraftName("");
-            setNewPin("");
-            setCreating(true);
-          }}
-        >
-          <Plus size={16} /> {t("playerbase.newPlayer")}
-        </Button>
-      </div>
-    );
+        </>,
+      ),
+    // the directory of players: the list scrolls, the button stays
+    who: () =>
+      card(
+        <>
+          {roomLine}
+          <h2 className="mb-3 shrink-0 text-2xl font-bold tracking-tight">{t("playerbase.whoPlaying")}</h2>
+          <div className="qn-stagger grid min-h-0 grid-cols-2 content-start gap-2 overflow-y-auto">
+            {pb.players.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => selectExisting(p)}
+                className={`flex items-center gap-2 rounded-xl border-2 border-stone-200 bg-white px-3 py-2.5 text-left transition duration-300 ease-spring active:scale-95 dark:border-stone-700 dark:bg-stone-800 ${FOCUS}`}
+              >
+                <Avatar color={p.color} emoji={p.emoji} name={p.name} size={32} />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</span>
+                {p.locked && <Lock size={13} className="shrink-0 text-stone-400" />}
+              </button>
+            ))}
+          </div>
+          <Button
+            variant="outline"
+            className="mt-3 w-full shrink-0 px-6 py-3 text-base"
+            onClick={() => {
+              setDraftName("");
+              setNewPin("");
+              setCreating(true);
+            }}
+          >
+            <Plus size={16} /> {t("playerbase.newPlayer")}
+          </Button>
+        </>,
+        "flex max-h-full min-h-0 flex-col",
+      ),
   };
 
+  // Passphrase gate: we sent a join but the host hasn't admitted us yet (wrong
+  // passphrase, or still checking). Let the player re-enter.
+  const passGate = () =>
+    card(
+      <>
+        <div
+          key={rejected}
+          className={`mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800 ${rejected ? "qn-shake" : "qn-float"}`}
+        >
+          <Lock size={34} className={rejected ? "text-red-500" : "text-stone-400"} />
+        </div>
+        <p className="text-lg font-semibold">{rejected ? t("join.passWrong") : t("join.passChecking")}</p>
+        <form onSubmit={submit(retryPass)}>
+          <input
+            type="text"
+            value={passInput}
+            onChange={(e) => setPassInput(e.target.value)}
+            placeholder={t("join.passPlaceholder")}
+            className={`${inputCls} mt-4 text-center text-lg`}
+          />
+          <Button
+            type="submit"
+            variant="accent"
+            className="mt-3 w-full px-6 py-3.5 text-base"
+            disabled={!passInput.trim()}
+          >
+            {t("playerbase.unlock")}
+          </Button>
+        </form>
+      </>,
+      "text-center",
+    );
+
+  // ---- playing: what the host's question asks of us ----
+  const submitButton = (disabled, onClick) =>
+    answerSent ? (
+      <p className="qn-pop mt-4 rounded-lg bg-emerald-100 px-4 py-3.5 text-center text-base font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+        {t("join.submitted")}
+      </p>
+    ) : (
+      <Button
+        type={onClick ? "button" : "submit"}
+        variant="accent"
+        className="mt-4 w-full px-6 py-3.5 text-base"
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {t("join.submit")}
+      </Button>
+    );
+  const typed = (Icon, text, props, valid) => (
+    <div className="my-auto py-2">
+      {task(Icon, text)}
+      <form
+        className={`${cardCls} p-4`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = valid(answer);
+          if (v != null) pick(v);
+        }}
+      >
+        <input
+          className={`${inputCls} text-center text-2xl font-bold`}
+          value={answer ?? ""}
+          onChange={(e) => {
+            setAnswer(e.target.value);
+            setAnswerSent(false);
+          }}
+          {...props}
+        />
+        {submitButton(valid(answer) == null)}
+      </form>
+    </div>
+  );
+  const asks = {
+    buzz: () =>
+      iLocked ? (
+        <div className="m-auto py-2 text-center">
+          <FirstBadge />
+          <h2 className="text-3xl font-bold">
+            <Words text={t("join.youreInFirst")} />
+          </h2>
+          <p className={`mt-2 ${ON_SCENE}`}>{t("join.answerOutLoud")}</p>
+        </div>
+      ) : lockedBy ? (
+        <div className="m-auto py-2 text-center">
+          {faster && (
+            <div className="qn-float mb-4">
+              <Avatar color={faster.color} emoji={faster.emoji} name={faster.name} size={104} className="qn-hop" />
+            </div>
+          )}
+          <h2 className="text-2xl font-bold">
+            <Words
+              text={
+                ours
+                  ? t("join.teamFirst")
+                  : faster
+                    ? t("join.fasterName", { name: faster.name })
+                    : t("join.someoneBuzzed")
+              }
+            />
+          </h2>
+          <p className={`mt-2 text-sm ${ON_SCENE}`}>{t(ours ? "join.answerOutLoud" : "join.waitNext")}</p>
+        </div>
+      ) : (
+        <div className="m-auto py-2">
+          <BigBuzzer color={look.color} label={t("join.buzz")} onClick={buzz} />
+        </div>
+      ),
+    map: () => (
+      <>
+        {task(MapPin, t("join.tapMap"))}
+        <div className="min-h-0 flex-1">
+          <LeafletMap
+            key={qKey}
+            answer={myPin ? { lat: myPin.lat, lng: myPin.lng, label: room.name } : undefined}
+            onPick={placePin}
+            tileLayer={mapTile}
+            className="h-full w-full"
+          />
+        </div>
+        {sentNote(pinSent, t("join.pinSent"), t("join.noPin"))}
+      </>
+    ),
+    choice: () => (
+      <div className="my-auto py-2">
+        {task(ListChecks, t("join.tapAnswer"))}
+        <div className="qn-stagger grid gap-2.5" style={{ "--after": "0.15s" }}>
+          {options.map((opt, oi) => {
+            const selected = answer === oi;
+            return (
+              <button
+                key={oi}
+                onClick={() => pick(oi)}
+                className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-4 text-left text-lg font-medium transition duration-300 ease-spring active:scale-95 ${FOCUS} ${
+                  selected
+                    ? "scale-[1.03] border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-100"
+                    : "border-stone-200 bg-white text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                }`}
+              >
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-pixel text-xs transition-colors ${
+                    selected
+                      ? "bg-indigo-600 text-white"
+                      : "bg-stone-100 text-stone-500 dark:bg-stone-700 dark:text-stone-200"
+                  }`}
+                >
+                  {letters[oi]}
+                </span>
+                <span className="min-w-0 flex-1">{opt}</span>
+                {selected && <Check size={20} className="qn-pop shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+        {sentNote(answerSent, t("join.submitted"), t("join.tapAnswer"))}
+      </div>
+    ),
+    number: () =>
+      typed(
+        Hash,
+        t("join.enterNumber"),
+        { type: "number", step: "any", inputMode: "decimal", placeholder: "0" },
+        (v) => (v === null || v === "" || !Number.isFinite(+v) ? null : +v),
+      ),
+    text: () =>
+      typed(
+        Keyboard,
+        t("join.typeAnswer"),
+        { type: "text", autoComplete: "off", autoCapitalize: "none", placeholder: "…" },
+        (v) => String(v ?? "").trim() || null,
+      ),
+    slider: () => (
+      <div className="my-auto py-2">
+        {task(SlidersHorizontal, t("join.slideGuess"))}
+        <div className={`${cardCls} p-4`}>
+          <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold text-stone-600 dark:text-stone-300">
+            <span className="min-w-0 flex-1 truncate text-left">◂ {options[0] || ""}</span>
+            <span className="min-w-0 flex-1 truncate text-right">{options[1] || ""} ▸</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            className="w-full accent-violet-500"
+            value={answer ?? 50}
+            onChange={(e) => {
+              setAnswer(+e.target.value);
+              setAnswerSent(false);
+            }}
+          />
+          <p className="mt-2 text-center text-3xl font-bold tabular-nums text-violet-600 dark:text-violet-400">
+            {answer ?? 50}
+          </p>
+          {submitButton(false, () => pick(answer ?? 50))}
+        </div>
+      </div>
+    ),
+  };
+
+  // ---- between the questions: the standings, or a toy until the quiz starts ----
+  const leaderboard = () => (
+    <>
+      {ended && leaders.length > 0 && leaders.length < 4 && (
+        <div className="mb-3 flex shrink-0 justify-center">
+          {leaders.map((e) => (
+            <AvatarGlobe
+              key={e.id}
+              color={e.color}
+              emoji={e.emoji}
+              name={e.name}
+              zoom={leaders.length < 3 ? 2 : 4 / 3}
+            />
+          ))}
+        </div>
+      )}
+      <p
+        className={`mb-3 flex shrink-0 items-center justify-center gap-2 font-pixel text-xs uppercase tracking-widest ${ON_SCENE}`}
+      >
+        <Trophy size={14} className="text-amber-500" /> {t(ended ? "play.finalScores" : "join.leaderboard")}
+      </p>
+      <Glide className="qn-stagger flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+        {ranked.map((e) => {
+          const mine = e.id === myId;
+          return (
+            <div
+              key={e.id}
+              className={`flex shrink-0 items-center gap-2.5 rounded-xl border-2 px-3 py-2 transition-colors duration-500 ${
+                mine
+                  ? "border-indigo-400 bg-indigo-50 dark:border-indigo-400/70 dark:bg-indigo-500/10"
+                  : "border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900"
+              }`}
+            >
+              <Rank i={e.place} plain={!leaders.length} />
+              <Avatar color={e.color} emoji={e.emoji} name={e.name} size={26} />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800 dark:text-stone-100">
+                {e.name}
+                {mine && <span className="ml-1 text-indigo-600 dark:text-indigo-300">{t("join.youTag")}</span>}
+              </span>
+              <AnimatedNumber
+                value={e.score}
+                pop
+                delay={POINTS_FLIGHT}
+                className="shrink-0 font-pixel text-sm text-stone-700 dark:text-stone-200"
+              />
+            </div>
+          );
+        })}
+      </Glide>
+      {!ended && <p className={`mt-3 shrink-0 text-center text-xs ${ON_SCENE}`}>{t("join.watchScreen")}</p>}
+      {savedStats && (
+        <a
+          href="#/me"
+          className={`mt-3 inline-flex shrink-0 items-center justify-center gap-1 text-center text-xs font-medium text-indigo-700 dark:text-indigo-300 ${SCENE_PLATE}`}
+        >
+          <Check size={12} /> {t("stats.savedToStats")} · {t("stats.viewMine")}
+        </a>
+      )}
+    </>
+  );
+  const lobby = () => (
+    <div className="my-auto py-2 text-center">
+      <h2 className="text-3xl font-bold">
+        <Words text={t("join.youreIn")} />
+      </h2>
+      <p className={`mt-1 text-sm ${ON_SCENE}`}>{t("join.watchScreen")}</p>
+      <div className="mt-5">
+        <AvatarGlobe {...look} name={room.name} />
+        <p className={`mt-2 text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>
+      </div>
+    </div>
+  );
+
+  // What is on the screen, and its name for Swap: a new name flies in.
+  const playing = joined && (!needsPass || admitted);
+  const [id, content] = !joined
+    ? [step, joinSteps[step]]
+    : !playing
+      ? ["pass", passGate]
+      : asks[phase]
+        ? [`${phase}-${qKey}-${iLocked ? "first" : lockedBy ? "late" : ""}`, asks[phase]]
+        : ranked.length
+          ? [ended ? "end" : "board", leaderboard]
+          : ["lobby", lobby];
+
+  const headIcon = `rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-100 hover:text-stone-700 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100 ${FOCUS}`;
   return (
-    <div className="qn-app-bg flex h-[100dvh] flex-col overflow-hidden px-5 py-6 font-sans text-stone-900 antialiased xmas:pt-10 dark:text-stone-100">
+    <div className="qn-app-bg flex h-[100dvh] flex-col overflow-hidden pt-9 font-sans text-stone-900 antialiased dark:text-stone-100">
       <Backdrop />
-      <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-y-auto">
-        <div className="mb-6 flex items-center justify-between">
-          <h1 className="font-pixel text-sm leading-tight text-stone-900 dark:text-stone-50">
-            QUIZ<span className="text-indigo-600 dark:text-indigo-400"> NIGHT</span>
+      {won && <Confetti />}
+      <div className="mx-auto mb-3 w-full max-w-md shrink-0 px-4">
+        <div className={BAR}>
+          <h1 className="px-1.5 py-1.5 font-pixel text-xs leading-tight text-stone-900 dark:text-stone-50">
+            QUIZ<span className="text-indigo-600 dark:text-indigo-300"> NIGHT</span>
           </h1>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${
                 online
@@ -668,12 +1047,7 @@ export default function JoinView({ code }) {
               {online ? t("join.connected") : t("join.connecting")}
             </span>
             {pb.configured && (
-              <a
-                href="#/me"
-                aria-label={t("stats.title")}
-                title={t("stats.title")}
-                className={`rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200 ${FOCUS}`}
-              >
+              <a href="#/me" aria-label={t("stats.title")} title={t("stats.title")} className={headIcon}>
                 <BarChart3 size={16} />
               </a>
             )}
@@ -682,7 +1056,7 @@ export default function JoinView({ code }) {
                 onClick={switchPlayer}
                 aria-label={t("profile.switch")}
                 title={t("profile.switch")}
-                className={`rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200 ${FOCUS}`}
+                className={headIcon}
               >
                 <LogOut size={16} />
               </button>
@@ -690,400 +1064,49 @@ export default function JoinView({ code }) {
           </div>
         </div>
 
-        {!joined ? (
-          pb.configured ? (
-            renderPlayerbaseJoin()
-          ) : (
-            <div className="flex flex-1 flex-col justify-center">
-              <div className="mb-2 flex items-center gap-2 text-stone-400">
-                <Radio size={18} />
-                <span className="text-sm font-medium uppercase tracking-wide">{t("join.joinRoom", { code })}</span>
-              </div>
-              <h2 className="mb-4 text-3xl font-bold tracking-tight">{t("join.whatsYourName")}</h2>
-              <form onSubmit={joinClassic}>
-                <input
-                  className={`${inputCls} text-lg`}
-                  placeholder={t("join.namePlaceholder")}
-                  value={draftName}
-                  autoFocus
-                  maxLength={24}
-                  onChange={(e) => setDraftName(e.target.value)}
-                />
-                {!needsTeam && avatarPicker}
-                {needsTeam && teamPicker}
-                {passField}
-                <Button
-                  type="submit"
-                  variant="accent"
-                  className="mt-4 w-full px-6 py-3.5 text-base"
-                  disabled={!canJoin}
-                >
-                  {t("join.joinGame")}
-                </Button>
-              </form>
+        {/* persistent arcade HUD: avatar + name, plus live score + rank once the host has
+            started scoring; the points fly to the avatar */}
+        {playing && (
+          <div className={`qn-arrive mt-3 flex items-center gap-3 px-3.5 py-2.5 ${cardCls}`}>
+            <span data-entity={myId} className="inline-flex shrink-0 rounded-full">
+              <Avatar key={myScore} {...look} name={room.name} size={44} className={myScore ? "qn-hop" : ""} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-stone-800 dark:text-stone-100">{room.name}</p>
+              <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-500 dark:text-stone-400">
+                {t("join.score")}
+              </p>
+              <AnimatedNumber
+                value={myScore ?? 0}
+                pop
+                delay={POINTS_FLIGHT}
+                className={`font-pixel text-xl leading-tight ${myScore == null ? "text-stone-300 dark:text-stone-600" : "text-stone-900 dark:text-stone-50"}`}
+              />
             </div>
-          )
-        ) : needsPass && !admitted ? (
-          // passphrase gate: we sent a join but the host hasn't admitted us yet
-          // (wrong passphrase, or still checking). Let the player re-enter.
-          <div className="flex flex-1 flex-col justify-center text-center">
-            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
-              <Lock size={34} className={rejected ? "text-red-500" : "text-stone-400"} />
-            </div>
-            <p className="text-lg font-semibold">{rejected ? t("join.passWrong") : t("join.passChecking")}</p>
-            <input
-              type="text"
-              value={passInput}
-              onChange={(e) => setPassInput(e.target.value)}
-              placeholder={t("join.passPlaceholder")}
-              className={`${inputCls} mt-4 text-center text-lg`}
-            />
-            <Button
-              variant="accent"
-              className="mt-3 w-full px-6 py-3.5 text-base"
-              disabled={!passInput.trim()}
-              onClick={retryPass}
-            >
-              {t("playerbase.unlock")}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-1 flex-col">
-            {/* persistent arcade HUD: avatar + name, plus live score + rank once
-                the host has started scoring (a "+N" floats up on every gain) */}
-            <div className="relative mb-5 flex items-center gap-3 overflow-hidden rounded-2xl border-2 border-stone-200 bg-white/70 px-3.5 py-2.5 dark:border-stone-800 dark:bg-stone-900/60">
-              <Avatar {...look} name={room.name} size={40} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-stone-800 dark:text-stone-100">{room.name}</p>
-                <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-400 dark:text-stone-500">
-                  {t("join.score")}
+            <ScoreGain value={myScore ?? 0} delay={POINTS_FLIGHT} className="left-[45%] top-5 text-2xl" />
+            {myRank != null && (
+              <div className="shrink-0 text-right">
+                <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-500 dark:text-stone-400">
+                  {t("join.rank")}
                 </p>
-                {myScore != null ? (
-                  <AnimatedNumber
-                    value={myScore}
-                    pop
-                    className="font-pixel text-lg leading-tight text-stone-900 dark:text-stone-50"
-                  />
-                ) : (
-                  <span className="font-pixel text-lg leading-tight text-stone-300 dark:text-stone-600">0</span>
-                )}
-              </div>
-              {myRank != null && (
-                <div className="shrink-0 text-right">
-                  <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-400 dark:text-stone-500">
-                    {t("join.rank")}
-                  </p>
-                  <p className="font-pixel text-lg leading-tight text-indigo-600 dark:text-indigo-400">
+                <p className="font-pixel text-xl leading-tight text-indigo-600 dark:text-indigo-300">
+                  <span key={myRank} className="qn-pop inline-block">
                     {myRank}
-                    <span className="text-[10px] text-stone-400">/{sorted.length}</span>
-                  </p>
-                </div>
-              )}
-              {gain && (
-                <span
-                  key={gain.key}
-                  className="qn-float-up pointer-events-none absolute left-14 top-1.5 font-pixel text-sm text-emerald-500"
-                >
-                  +{gain.delta}
-                </span>
-              )}
-            </div>
-
-            {phase === "buzz" && (
-              <div className="flex flex-1 flex-col items-center justify-center">
-                {iLocked ? (
-                  <div className="text-center">
-                    {xmas ? (
-                      <div className="qn-ring mx-auto mb-6 w-fit drop-shadow-[0_0_26px_rgb(251_191_36/0.8)]">
-                        <Ornament name="bell" size={135} />
-                      </div>
-                    ) : (
-                      <div className="mx-auto mb-4 flex h-28 w-28 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg">
-                        <Check size={56} />
-                      </div>
-                    )}
-                    <p className="text-2xl font-bold">{t("join.youreInFirst")}</p>
-                    <p className="mt-1 text-stone-500 dark:text-stone-400">{t("join.answerOutLoud")}</p>
-                  </div>
-                ) : lockedBy ? (
-                  <div className="text-center">
-                    <p className="text-xl font-semibold text-stone-500 dark:text-stone-400">
-                      {t("join.someoneBuzzed")}
-                    </p>
-                    <p className="mt-1 text-sm text-stone-400 dark:text-stone-500">{t("join.waitNext")}</p>
-                  </div>
-                ) : xmas ? (
-                  <BaubleBuzzer color={look.color} label={t("join.buzz")} onClick={buzz} />
-                ) : (
-                  <button
-                    onClick={buzz}
-                    className={`flex h-56 w-56 items-center justify-center rounded-full border-4 border-indigo-800 bg-indigo-600 font-pixel text-xl uppercase tracking-wider text-white shadow-[0_8px_0_0_#3730a3] transition hover:bg-indigo-500 active:translate-y-2 active:shadow-[0_2px_0_0_#3730a3] ${FOCUS} dark:border-indigo-300/40`}
-                  >
-                    <span className="qn-blink">{t("join.buzz")}</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {phase === "map" && (
-              <div className="flex min-h-0 flex-1 flex-col">
-                <div className="mb-2 flex shrink-0 items-center gap-2 text-sm font-medium text-stone-600 dark:text-stone-300">
-                  <MapPin size={16} /> {t("join.tapMap")}
-                </div>
-                <div className="min-h-0 flex-1">
-                  <LeafletMap
-                    key={qKey}
-                    answer={myPin ? { lat: myPin.lat, lng: myPin.lng, label: room.name } : undefined}
-                    onPick={placePin}
-                    tileLayer={mapTile}
-                    className="h-full w-full"
-                  />
-                </div>
-                <p
-                  className={`mt-2 shrink-0 text-center text-sm ${pinSent ? "text-emerald-600 dark:text-emerald-400" : "text-stone-400"} ${ON_SCENE}`}
-                >
-                  {pinSent ? t("join.pinSent") : t("join.noPin")}
+                  </span>
+                  <span className="text-[10px] text-stone-500 dark:text-stone-400">/{ranked.length}</span>
                 </p>
               </div>
             )}
-
-            {phase === "choice" && (
-              <div className="flex flex-1 flex-col justify-center">
-                <div className="mb-3 flex items-center gap-2 text-sm font-medium text-stone-600 dark:text-stone-300">
-                  <ListChecks size={16} /> {t("join.tapAnswer")}
-                </div>
-                <div className="grid gap-2.5">
-                  {options.map((opt, oi) => {
-                    const selected = answer === oi;
-                    return (
-                      <button
-                        key={oi}
-                        onClick={() => pick(oi)}
-                        className={`flex items-center gap-3 rounded-2xl border px-4 py-4 text-left text-lg font-medium transition active:scale-[0.99] ${FOCUS} ${
-                          selected
-                            ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-200"
-                            : "border-stone-200 bg-white text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
-                        }`}
-                      >
-                        <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-pixel text-xs ${
-                            selected
-                              ? "bg-indigo-600 text-white"
-                              : "bg-stone-100 text-stone-500 dark:bg-stone-700 dark:text-stone-200"
-                          }`}
-                        >
-                          {letters[oi]}
-                        </span>
-                        <span className="min-w-0 flex-1">{opt}</span>
-                        {selected && <Check size={18} className="shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p
-                  className={`mt-4 text-center text-sm ${answerSent ? "text-emerald-600 dark:text-emerald-400" : "text-stone-400"} ${ON_SCENE}`}
-                >
-                  {answerSent ? t("join.submitted") : t("join.tapAnswer")}
-                </p>
-              </div>
-            )}
-
-            {phase === "number" && (
-              <div className="flex flex-1 flex-col justify-center">
-                <div className="mb-3 flex items-center gap-2 text-sm font-medium text-stone-600 dark:text-stone-300">
-                  <Hash size={16} /> {t("join.enterNumber")}
-                </div>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const v = +answer;
-                    if (answer === null || answer === "" || !Number.isFinite(v)) return;
-                    pick(v);
-                  }}
-                >
-                  <input
-                    type="number"
-                    step="any"
-                    inputMode="decimal"
-                    className={`${inputCls} text-center text-2xl font-bold`}
-                    placeholder="0"
-                    value={answer ?? ""}
-                    onChange={(e) => {
-                      setAnswer(e.target.value);
-                      setAnswerSent(false);
-                    }}
-                  />
-                  <Button
-                    type="submit"
-                    variant="accent"
-                    className="mt-4 w-full px-6 py-3.5 text-base"
-                    disabled={answer === null || answer === "" || answerSent}
-                  >
-                    {answerSent ? t("join.submitted") : t("join.submit")}
-                  </Button>
-                </form>
-              </div>
-            )}
-
-            {phase === "text" && (
-              <div className="flex flex-1 flex-col justify-center">
-                <div className="mb-3 flex items-center gap-2 text-sm font-medium text-stone-600 dark:text-stone-300">
-                  <Keyboard size={16} /> {t("join.typeAnswer")}
-                </div>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const v = (answer ?? "").trim();
-                    if (!v) return;
-                    pick(v);
-                  }}
-                >
-                  <input
-                    type="text"
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    className={`${inputCls} text-center text-2xl font-bold`}
-                    placeholder="…"
-                    value={answer ?? ""}
-                    onChange={(e) => {
-                      setAnswer(e.target.value);
-                      setAnswerSent(false);
-                    }}
-                  />
-                  <Button
-                    type="submit"
-                    variant="accent"
-                    className="mt-4 w-full px-6 py-3.5 text-base"
-                    disabled={!(answer ?? "").trim() || answerSent}
-                  >
-                    {answerSent ? t("join.submitted") : t("join.submit")}
-                  </Button>
-                </form>
-              </div>
-            )}
-
-            {phase === "slider" && (
-              <div className="flex flex-1 flex-col justify-center">
-                <div className="mb-3 flex items-center gap-2 text-sm font-medium text-stone-600 dark:text-stone-300">
-                  <SlidersHorizontal size={16} /> {t("join.slideGuess")}
-                </div>
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-700 dark:bg-stone-900">
-                  <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold text-stone-600 dark:text-stone-300">
-                    <span className="min-w-0 flex-1 truncate text-left">◀ {options[0] || ""}</span>
-                    <span className="min-w-0 flex-1 truncate text-right">{options[1] || ""} ▶</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="1"
-                    className="w-full accent-violet-500"
-                    value={answer ?? 50}
-                    onChange={(e) => {
-                      setAnswer(+e.target.value);
-                      setAnswerSent(false);
-                    }}
-                  />
-                  <p className="mt-2 text-center text-2xl font-bold text-violet-600 dark:text-violet-400">
-                    {answer ?? 50}
-                  </p>
-                </div>
-                <Button
-                  variant="accent"
-                  className="mt-4 w-full px-6 py-3.5 text-base"
-                  disabled={answerSent}
-                  onClick={() => pick(answer ?? 50)}
-                >
-                  {answerSent ? t("join.submitted") : t("join.submit")}
-                </Button>
-              </div>
-            )}
-
-            {phase !== "buzz" &&
-              phase !== "map" &&
-              phase !== "choice" &&
-              phase !== "number" &&
-              phase !== "text" &&
-              phase !== "slider" &&
-              (sorted.length > 0 ? (
-                <div className="flex min-h-0 flex-1 flex-col">
-                  {xmas && room.state?.ended && (
-                    <div className="mb-3 shrink-0 text-center">
-                      <SnowGlobe color={sorted[0].color} emoji={sorted[0].emoji} name={sorted[0].name} zoom={2} />
-                    </div>
-                  )}
-                  <p className="mb-3 flex shrink-0 items-center justify-center gap-2 font-pixel text-xs uppercase tracking-widest text-stone-500 dark:text-stone-400">
-                    <Trophy size={14} className="text-amber-500" /> {t("join.leaderboard")}
-                  </p>
-                  <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
-                    {sorted.map((e, i) => {
-                      const mine = myEntity && e.id === myEntity.id;
-                      return (
-                        <div
-                          key={e.id}
-                          className={`flex items-center gap-2.5 rounded-xl border-2 px-3 py-2 transition ${
-                            mine
-                              ? "border-indigo-400 bg-indigo-50 dark:border-indigo-500/50 dark:bg-indigo-500/10"
-                              : "border-stone-200 bg-white/70 dark:border-stone-800 dark:bg-stone-900/50"
-                          }`}
-                        >
-                          <span
-                            className={`w-6 shrink-0 text-center font-pixel text-xs ${
-                              i === 0 ? "text-amber-500" : "text-stone-400 dark:text-stone-500"
-                            }`}
-                          >
-                            {i + 1}
-                          </span>
-                          <Avatar color={e.color} emoji={e.emoji} name={e.name} size={26} />
-                          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800 dark:text-stone-100">
-                            {e.name}
-                            {mine && <span className="ml-1 text-indigo-500">{t("join.youTag")}</span>}
-                          </span>
-                          <AnimatedNumber
-                            value={e.score}
-                            pop
-                            className="shrink-0 font-pixel text-sm text-stone-700 dark:text-stone-200"
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {savedStats ? (
-                    <a
-                      href="#/me"
-                      className="mt-3 inline-flex shrink-0 items-center justify-center gap-1 text-center text-xs font-medium text-indigo-600 dark:text-indigo-400"
-                    >
-                      <Check size={12} /> {t("stats.savedToStats")} · {t("stats.viewMine")}
-                    </a>
-                  ) : (
-                    <p className={`mt-3 shrink-0 text-center text-xs text-stone-400 dark:text-stone-500 ${ON_SCENE}`}>
-                      {t("join.watchScreen")}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="flex flex-1 flex-col items-center justify-center text-center xmas:justify-start">
-                  {!xmas && (
-                    <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
-                      <Radio size={34} className="text-stone-400" />
-                    </div>
-                  )}
-                  <p className="text-lg font-semibold">{t("join.youreIn")}</p>
-                  <p className="mt-1 text-stone-500 dark:text-stone-400">{t("join.watchScreen")}</p>
-                  {xmas && (
-                    // something to play with until the quiz starts
-                    <div className="mt-5">
-                      <SnowGlobe {...look} name={room.name} />
-                      <p className="mt-1 text-sm font-medium text-stone-500 dark:text-stone-400">
-                        {t("xmas.shakeHint")}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ))}
           </div>
         )}
       </div>
+
+      <Swap
+        id={id}
+        className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-5 pt-1"
+      >
+        {content()}
+      </Swap>
     </div>
   );
 }

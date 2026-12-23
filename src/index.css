@@ -1,21 +1,66 @@
 @import url("https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap");
 @import "tailwindcss";
+@import "./motion.css";
+@import "./scene.css";
+@import "./space.css";
 @import "./xmas.css";
 
 /* Manual (class-based) dark mode: `dark:` applies under <html class="dark">
    instead of following the OS preference, so the in-app toggle controls it. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Christmas Edition: `xmas:` applies under <html class="xmas"> and outranks
+/* Editions: <html> wears `space` (the standard one) or `xmas`. Their variants outrank
    `dark:` (combine as `xmas:dark:` where the two themes need to differ). */
+@custom-variant space (&:where(.space, .space *));
 @custom-variant xmas (&:where(.xmas, .xmas *));
+
+/* A default that gives way: `soft:w-full` only counts on an element that brings no width of its own.
+   (Of two plain utilities for one property the later in the style sheet wins, not the later class.) */
+@custom-variant soft (:where(&));
 
 /* Register the 8-bit accent face as a Tailwind font utility so it stays usable
    inline (`font-pixel`). Used on scores, ranks, and short arcade labels — never
    body text (Press Start 2P is wide + hard to read at length). */
 @theme {
   --font-pixel: "Press Start 2P", ui-monospace, "Courier New", monospace;
+  /* The app moves in two ways: things that arrive overshoot a little and settle
+     (`ease-spring`), everything else starts fast and comes to a gentle stop (`ease-glide`). */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-glide: cubic-bezier(0.21, 1, 0.4, 1);
+}
+/* A real spring, where the browser can draw one. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.009,
+      0.035 2.1%,
+      0.141,
+      0.281 6.7%,
+      0.723 12.9%,
+      0.938 16.7%,
+      1.017,
+      1.077,
+      1.121,
+      1.149 24.3%,
+      1.159,
+      1.163,
+      1.161,
+      1.154 29.9%,
+      1.129 32.8%,
+      1.051 39.6%,
+      1.017 43.1%,
+      0.991,
+      0.977 51%,
+      0.974 53.8%,
+      0.975 57.1%,
+      0.997 69.8%,
+      1.003 76.9%,
+      1.004 83.8%,
+      1
+    );
+  }
 }
 
 /* Friendly rounded display face for headings — warms up the look without
@@ -42,20 +87,13 @@ h2 {
   line-height: 1.35;
 }
 
-/* Playful multi-hue gradient backdrop — warm, lively, never clinical. */
-.qn-app-bg {
-  background:
-    radial-gradient(900px 420px at 12% -8%, rgba(99, 102, 241, 0.14), transparent 60%),
-    radial-gradient(820px 420px at 92% 4%, rgba(236, 72, 153, 0.12), transparent 60%),
-    radial-gradient(1000px 520px at 50% 108%, rgba(16, 185, 129, 0.1), transparent 62%),
-    linear-gradient(to bottom, #fff7ed 0%, #faf5ff 30%, #fafaf9 100%);
+/* What the browser draws itself (scroll bars, number fields) goes with the theme; players and
+   maps in an <iframe> keep their own. */
+.dark {
+  color-scheme: dark;
 }
-.dark .qn-app-bg {
-  background:
-    radial-gradient(900px 420px at 12% -8%, rgba(99, 102, 241, 0.24), transparent 60%),
-    radial-gradient(820px 420px at 92% 4%, rgba(236, 72, 153, 0.16), transparent 60%),
-    radial-gradient(1000px 520px at 50% 108%, rgba(20, 184, 166, 0.14), transparent 62%),
-    linear-gradient(to bottom, #1e1b2e 0%, #0c0a13 34%, #0a0a0a 100%);
+.dark iframe {
+  color-scheme: normal;
 }
 
 /* Animations that pure utilities can't express. Kept here (not as extracted
@@ -63,25 +101,14 @@ h2 {
 @keyframes qn-fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(16px);
   }
 }
 
 @keyframes qn-pop {
-  0% {
+  from {
     opacity: 0;
-    transform: scale(0.96);
-  }
-  60% {
-    transform: scale(1.01);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
+    transform: scale(0.55);
   }
 }
 
@@ -203,67 +230,7 @@ h2 {
   }
 }
 
-/* ---- recap minigame scenery + juice ---- */
-/* Twinkling starfield dots behind a recap scene. */
-@keyframes qn-twinkle {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.2;
-  }
-}
-
-/* Slow parallax drift (planets / clouds / asteroids gliding across a scene). */
-@keyframes qn-drift {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-140%);
-  }
-}
-
-/* Flickering rocket / jet flame. */
-@keyframes qn-flicker {
-  0%,
-  100% {
-    opacity: 0.9;
-    transform: scaleY(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scaleY(0.7);
-  }
-}
-
-/* One-shot particle burst — explosions, shatter shards, landing dust. */
-@keyframes qn-burst {
-  0% {
-    opacity: 0.95;
-    transform: scale(0.4);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.9);
-  }
-}
-
-/* A block squashing as it lands on the tower. */
-@keyframes qn-squash {
-  0% {
-    transform: scaleY(0.5) scaleX(1.2);
-  }
-  55% {
-    transform: scaleY(1.08) scaleX(0.95);
-  }
-  100% {
-    transform: scaleY(1) scaleX(1);
-  }
-}
-
-/* Gentle idle bob — waiting invaders, a chasing ghost, the winner's crown. */
+/* Gentle idle bob (the winner's crown). */
 @keyframes qn-bob {
   0%,
   100% {
@@ -274,7 +241,7 @@ h2 {
   }
 }
 
-/* Soft glow pulse for the leader spotlight / finale highlight. */
+/* Soft glow pulse for the leader spotlight. */
 @keyframes qn-pulse {
   0%,
   100% {
@@ -292,12 +259,8 @@ h2 {
   animation: qn-eq 0.8s ease-in-out infinite;
 }
 
-.qn-fade-up {
-  animation: qn-fade-up 0.32s cubic-bezier(0.21, 1, 0.4, 1) both;
-}
-
 .qn-pop {
-  animation: qn-pop 0.28s cubic-bezier(0.21, 1, 0.4, 1) both;
+  animation: qn-pop 0.6s var(--ease-spring) backwards;
 }
 
 .qn-hop {
@@ -305,7 +268,7 @@ h2 {
 }
 
 .qn-score-pop {
-  animation: qn-score-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: qn-score-pop 0.5s var(--ease-glide) both;
 }
 
 .qn-float-up {
@@ -320,24 +283,6 @@ h2 {
   animation: qn-shake 0.4s ease-in-out both;
 }
 
-/* recap scenery + juice (durations/delays often overridden inline per sprite) */
-.qn-twinkle {
-  animation: qn-twinkle 1.6s ease-in-out infinite;
-}
-.qn-drift {
-  animation: qn-drift 9s linear infinite;
-}
-.qn-flicker {
-  animation: qn-flicker 0.16s steps(2) infinite;
-  transform-origin: top center;
-}
-.qn-burst {
-  animation: qn-burst 0.45s ease-out forwards;
-}
-.qn-squash {
-  animation: qn-squash 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  transform-origin: bottom;
-}
 .qn-bob {
   animation: qn-bob 0.9s ease-in-out infinite;
 }
@@ -354,13 +299,9 @@ h2 {
   }
 }
 
-/* Rows slide to their new rank as scores change (FLIP-lite). PodiumClimb moves
-   them via `top`; RoundRecap (animated every frame) via `transform` to avoid
-   per-frame layout — transition both so each works. */
+/* Rows slide to their new rank as scores change (PodiumClimb). */
 .qn-climb-row {
-  transition:
-    top 0.6s cubic-bezier(0.34, 1.3, 0.5, 1),
-    transform 0.6s cubic-bezier(0.34, 1.3, 0.5, 1);
+  transition: transform 0.9s var(--ease-spring);
 }
 
 .qn-confetti-piece {
@@ -374,7 +315,6 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qn-fade-up,
   .qn-pop,
   .qn-confetti-piece,
   .qn-eq-bar,
@@ -383,11 +323,6 @@ h2 {
   .qn-float-up,
   .qn-blink,
   .qn-shake,
-  .qn-twinkle,
-  .qn-drift,
-  .qn-flicker,
-  .qn-burst,
-  .qn-squash,
   .qn-bob,
   .qn-pulse {
     animation: none;

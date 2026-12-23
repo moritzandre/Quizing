@@ -42,13 +42,14 @@ function audioCtx() {
   return ctx;
 }
 
-/** Schedule one tone. */
-function tone(ac, { freq, start = 0, dur = 0.18, type = "sine", gain = 0.16 }) {
+/** Schedule one tone; it can glide from `freq` to `to`. */
+function tone(ac, { freq, to, start = 0, dur = 0.18, type = "sine", gain = 0.16 }) {
   const t0 = ac.currentTime + start;
   const osc = ac.createOscillator();
   const g = ac.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t0);
+  if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(gain, t0 + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
@@ -146,14 +147,36 @@ const SEQUENCES = {
     { freq: 540, dur: 0.04, type: "square", gain: 0.06 },
     { freq: 230, start: 0.02, dur: 0.06, type: "square", gain: 0.06 },
   ],
-  chomp: [{ freq: 300, dur: 0.05, type: "square", gain: 0.08 }],
   thud: [{ freq: 140, dur: 0.09, type: "square", gain: 0.09 }],
+  // a cow on its way up into a flying saucer
+  moo: [
+    { freq: 116, to: 170, dur: 0.17, type: "sawtooth", gain: 0.06 },
+    { freq: 170, to: 124, start: 0.14, dur: 0.32, type: "sawtooth", gain: 0.06 },
+  ],
   // A bright sparkle when the round winner is crowned at the recap finale.
   sparkle: [
     { freq: 988, dur: 0.08, type: "triangle", gain: 0.13 },
     { freq: 1319, start: 0.08, dur: 0.08, type: "triangle", gain: 0.13 },
     { freq: 1568, start: 0.16, dur: 0.28, type: "triangle", gain: 0.14 },
   ],
+  // The gate opens and the base jumps: engines, a rush of stars, arrival.
+  warp: [
+    { voice: "noise", dur: 0.95, gain: 0.07, filter: "bandpass", freq: 260, to: 5200 },
+    { freq: 70, to: 420, dur: 0.85, type: "sawtooth", gain: 0.05 },
+    { freq: 392, start: 0.85, dur: 0.16, type: "triangle", gain: 0.12 },
+    { freq: 587, start: 0.97, dur: 0.16, type: "triangle", gain: 0.12 },
+    { freq: 784, start: 1.09, dur: 0.5, type: "triangle", gain: 0.13 },
+    { freq: 1175, start: 1.09, dur: 0.6, gain: 0.05 },
+  ],
+  // This phone won the buzzer race: touchdown, and up goes the flag.
+  first: [
+    { freq: 180, to: 720, dur: 0.16, type: "square", gain: 0.1 },
+    { freq: 784, start: 0.16, dur: 0.09, type: "square", gain: 0.11 },
+    { freq: 1047, start: 0.25, dur: 0.09, type: "square", gain: 0.11 },
+    { freq: 1568, start: 0.34, dur: 0.3, type: "square", gain: 0.12 },
+  ],
+  // The waiting toy is played with: a jump where there is little gravity.
+  toy: [{ freq: 260, to: 780, dur: 0.22, type: "triangle", gain: 0.12 }],
 };
 
 /* ---- Christmas Edition ---- */
@@ -192,6 +215,7 @@ const XMAS_SEQUENCES = {
   sparkle: chime(["E6", "G6", "C7", "E7"], 0.06, 0.6, 0.09),
   door: [...chime(["C5", "E5", "G5", "C6", "E6"], 0.09, 0.8, 0.09), ...sleighBells(4, 0.09, 0.03, 0.36)],
   jingle: sleighBells(2, 0.05, 0.05),
+  toy: sleighBells(3, 0.05, 0.05),
   first: [...chime(["C6", "G6", "C7", "E7"], 0.06, 0.7, 0.11), ...sleighBells(8, 0.07, 0.05, 0.1)],
 };
 
@@ -203,12 +227,14 @@ export function setSoundEdition(next) {
 
 /**
  * Play a named cue. Silent when muted or WebAudio is unavailable, but always
- * announced to the scenery. "door", "jingle" and "first" (this phone won the
- * buzzer race) only sound in the Christmas set.
- * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"chomp"|"thud"|"sparkle"|"door"|"jingle"|"first"} kind
+ * announced to the scenery. A round opens with "warp" (space) or "door"
+ * (Christmas); "first" = this phone won the buzzer race; "toy" = somebody plays
+ * with what's on the waiting screen.
+ * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"sparkle"|"door"|"jingle"|"warp"|"toy"|"first"} kind
+ * @param {any} [detail] For the scenery only, see lib/cues.js.
  */
-export function playSound(kind) {
-  emitCue(kind);
+export function playSound(kind, detail) {
+  emitCue(kind, detail);
   if (muted) return;
   const seq = (edition === "xmas" && XMAS_SEQUENCES[kind]) || SEQUENCES[kind];
   if (!seq) return;

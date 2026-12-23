@@ -11,9 +11,10 @@
 
 import { hintHasContent, mapillaryEmbedUrl, clipEnd, crowdWinners } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
-import { optionsFor, Avatar, ON_SCENE, SCENE_PLATE } from "./ui.jsx";
+import { optionsFor, AnimatedNumber, Avatar, Words, ON_SCENE, SCENE_PLATE, cardCls } from "./ui.jsx";
 import { GuessGrid, TraitLegend, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
-import { Check, X, Target, Volume2 } from "lucide-react";
+import { Check, X, Target } from "lucide-react";
+import Glide from "./Glide.jsx";
 import MorphImage from "./MorphImage.jsx";
 import FusionImage from "./FusionImage.jsx";
 import HintMedia from "./HintMedia.jsx";
@@ -23,18 +24,52 @@ import MapillaryEmbed from "./MapillaryEmbed.jsx";
 import SpectrumBar from "./SpectrumBar.jsx";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
-const answerCls = "qn-pop qn-answer mt-6 text-3xl font-bold text-indigo-600 dark:text-indigo-400 md:text-4xl";
+const answerLook = "qn-pop qn-answer text-3xl font-bold text-indigo-600 dark:text-indigo-400 md:text-4xl";
+const answerCls = `${answerLook} mx-auto mt-6`;
 
 /** Hints / clues are anchored at the bottom: nobody scrolls a TV, so when a long
     ladder outgrows the screen it's the oldest hint that leaves, not the newest. */
 const ladderCls = "mx-auto flex h-full min-h-0 w-full flex-col-reverse overflow-y-auto";
 
+/** Everything else sits in the middle; what is too tall for that starts at the top. */
+const centeredCls = "flex h-full min-h-0 flex-col items-center justify-center-safe text-center";
+
 /** Question heading (module-scope so it reconciles by type, not remounts per live update).
     Its width follows the font size, so a line never runs into the Christmas moon. */
 const Q = ({ children }) => (
   <h2 className="mx-auto max-w-3xl text-balance text-2xl font-bold leading-snug tracking-tight md:max-w-[12.8em] md:text-4xl">
-    {children}
+    <Words text={children} />
   </h2>
+);
+
+/** Below a picture or a clip there is room for the answer from the start, so the picture
+    doesn't have to shrink for it. */
+const Slot = ({ compact, children }) => (
+  <div className={`flex shrink-0 items-center justify-center ${compact ? "min-h-14" : "min-h-[max(4.5rem,11vh)]"}`}>
+    {children != null && children !== false && <p className={answerLook}>{children}</p>}
+  </div>
+);
+
+/** All the room there is between the heading and the answer: a picture sizes itself to it (cqh). */
+const Room = ({ width = "max-w-4xl", children }) => (
+  <div className="mt-3 flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+    <div className={`w-full ${width}`}>{children}</div>
+  </div>
+);
+
+/** Stands in for a clip that plays on another screen: its waves move as long as it runs. */
+const Waves = ({ playing, compact }) => (
+  <div aria-hidden className={`flex items-end ${compact ? "h-9 gap-1.5" : "h-[16vh] gap-[1.4vh]"}`}>
+    {[40, 65, 100, 75, 90, 50, 30].map((height, i) => (
+      <span
+        key={i}
+        className={`origin-bottom rounded-full bg-rose-500 dark:bg-rose-400 ${compact ? "w-1.5" : "w-[2.2vh]"} ${
+          playing ? "qn-eq-bar" : "scale-y-[0.35]"
+        }`}
+        style={{ height: `${height}%`, animationDelay: `${i * -0.17}s` }}
+      />
+    ))}
+  </div>
 );
 
 /** The letter in front of an option (A, B, C…). */
@@ -83,19 +118,19 @@ export default function RoundBody({
   const { t } = useI18n();
   // Options sit in boxes that grow with the TV; the phone mirror keeps its fixed padding.
   const row = compact ? "px-4 py-3" : "qn-read px-[0.55em] py-[0.4em]";
-
+  const answer = revealed && reveal?.answer != null ? reveal.answer : null;
   if (type === "classic" || type === "jeopardy") {
     const clueMedia = type === "jeopardy" && q.media && hintHasContent(q.media) ? q.media : null;
     return (
-      <div className="flex h-full min-h-0 flex-col items-center justify-center text-center">
+      <Glide className={centeredCls}>
         {(type !== "jeopardy" || q.clue) && <Q>{type === "jeopardy" ? q.clue : q.q}</Q>}
         {clueMedia && (
           <div className={`mx-auto w-full max-w-2xl ${q.clue ? "mt-6" : ""}`}>
             <HintMedia hint={clueMedia} />
           </div>
         )}
-        {revealed && reveal?.answer != null && <p className={answerCls}>{reveal.answer}</p>}
-      </div>
+        {answer != null && <p className={answerCls}>{answer}</p>}
+      </Glide>
     );
   }
 
@@ -104,21 +139,22 @@ export default function RoundBody({
     // A pub-quiz review shows the full ladder — the guessing already happened.
     const shown = review ? all : all.slice(0, Math.max(1, hintsShown));
     return (
-      <div className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
-        <div className="my-auto shrink-0">
-          <div className="space-y-3">
+      <Glide className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
+        <div className="my-auto shrink-0 text-center">
+          {!compact && <Q>{t("play.whoOrWhat")}</Q>}
+          <div className={`space-y-3 text-left ${compact ? "" : "mt-5"}`}>
             {shown.map((h, i) => (
               <div
                 key={i}
-                className="qn-fade-up rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
+                className="qn-arrive rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
               >
                 <HintMedia hint={h} />
               </div>
             ))}
           </div>
-          {revealed && reveal?.answer != null && <p className={`${answerCls} text-center`}>{reveal.answer}</p>}
+          {answer != null && <p className={answerCls}>{answer}</p>}
         </div>
-      </div>
+      </Glide>
     );
   }
 
@@ -126,14 +162,15 @@ export default function RoundBody({
     const all = (Array.isArray(q.clues) ? q.clues : []).filter(hintHasContent);
     const shown = review ? all : all.slice(0, Math.max(1, hintsShown));
     return (
-      <div className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
+      <Glide className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
         {/* the padding keeps the number badges inside the scroll box */}
-        <div className="my-auto shrink-0 pl-2 pt-2">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="my-auto shrink-0 pl-2 pt-2 text-center">
+          {!compact && <Q>{t("play.whatConnects")}</Q>}
+          <div className={`grid grid-cols-1 gap-3 text-left sm:grid-cols-2 ${compact ? "" : "mt-6"}`}>
             {shown.map((c, i) => (
               <div
                 key={i}
-                className="qn-fade-up relative rounded-2xl border-2 border-blue-200 bg-white p-4 dark:border-blue-500/30 dark:bg-stone-900"
+                className="qn-arrive relative rounded-2xl border-2 border-blue-200 bg-white p-4 dark:border-blue-500/30 dark:bg-stone-900"
               >
                 <span className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 font-pixel text-[10px] text-white shadow">
                   {i + 1}
@@ -142,9 +179,9 @@ export default function RoundBody({
               </div>
             ))}
           </div>
-          {revealed && reveal?.answer != null && <p className={`${answerCls} mt-4 text-center`}>{reveal.answer}</p>}
+          {answer != null && <p className={answerCls}>{answer}</p>}
         </div>
-      </div>
+      </Glide>
     );
   }
 
@@ -156,7 +193,7 @@ export default function RoundBody({
             <Q>{q.q}</Q>
           </div>
         )}
-        <div className="relative mt-4 min-h-0 flex-1">
+        <div className="relative mt-4 flex min-h-0 flex-1 items-center justify-center">
           {stage ? (
             <div className="absolute inset-0 m-auto aspect-video max-h-full max-w-full">
               <MediaPlayer
@@ -173,13 +210,15 @@ export default function RoundBody({
               />
             </div>
           ) : (
-            <div className="absolute inset-0 m-auto flex aspect-video max-h-full max-w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-stone-300 text-stone-400 dark:border-stone-700 dark:text-stone-500 xmas:bg-white/70 xmas:dark:bg-stone-950/60">
-              <Volume2 size={compact ? 28 : 44} />
+            <div
+              className={`flex flex-col items-center text-stone-600 dark:text-stone-300 ${cardCls} ${compact ? "gap-3 px-6 py-5" : "gap-[3vh] px-[5vh] py-[4vh]"}`}
+            >
+              <Waves playing={["play", "restart"].includes(transport?.action)} compact={compact} />
               <p className="qn-read text-sm font-medium">{t("play.clipElsewhere")}</p>
             </div>
           )}
         </div>
-        {revealed && reveal?.answer != null && <p className={`${answerCls} shrink-0`}>{reveal.answer}</p>}
+        <Slot compact={compact}>{answer}</Slot>
       </div>
     );
   }
@@ -192,7 +231,7 @@ export default function RoundBody({
             <Q>{q.q}</Q>
           </div>
         )}
-        <div className="mt-4 flex min-h-0 flex-1 items-center justify-center">
+        <div className="qn-arrive mt-4 flex min-h-0 flex-1 items-center justify-center" style={{ "--after": "0.15s" }}>
           {q.url ? (
             <img
               src={q.url}
@@ -201,25 +240,31 @@ export default function RoundBody({
             />
           ) : null}
         </div>
-        {revealed && reveal?.answer != null && <p className={`${answerCls} shrink-0`}>{reveal.answer}</p>}
+        <Slot compact={compact}>{answer}</Slot>
       </div>
     );
   }
 
   if (type === "morph") {
     return (
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col items-center justify-center text-center">
-        <MorphImage url={q.url} effect={q.effect} progress={review ? 1 : morphProgress} revealed={revealed} />
-        {revealed && reveal?.answer != null && <p className={`${answerCls} shrink-0`}>{reveal.answer}</p>}
+      <div className="flex h-full min-h-0 flex-col items-center text-center">
+        {!compact && <Q>{t("play.whatIsThis")}</Q>}
+        <Room>
+          <MorphImage url={q.url} effect={q.effect} progress={review ? 1 : morphProgress} revealed={revealed} />
+        </Room>
+        <Slot compact={compact}>{answer}</Slot>
       </div>
     );
   }
 
   if (type === "fusion") {
     return (
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col items-center justify-center text-center">
-        <FusionImage urlA={q.urlA} urlB={q.urlB} steps={q.steps} step={step} revealed={revealed} />
-        {revealed && reveal?.answer != null && <p className={`${answerCls} shrink-0`}>{reveal.answer}</p>}
+      <div className="flex h-full min-h-0 flex-col items-center text-center">
+        {!compact && <Q>{t("play.whoOrWhat")}</Q>}
+        <Room width={revealed ? "max-w-7xl" : undefined}>
+          <FusionImage urlA={q.urlA} urlB={q.urlB} steps={q.steps} step={step} revealed={revealed} />
+        </Room>
+        <Slot compact={compact}>{answer}</Slot>
       </div>
     );
   }
@@ -252,7 +297,7 @@ export default function RoundBody({
             />
           )}
         </div>
-        {ans?.name && <p className={`${answerCls} shrink-0`}>{ans.name}</p>}
+        <Slot compact={compact}>{ans?.name || null}</Slot>
       </div>
     );
   }
@@ -261,37 +306,36 @@ export default function RoundBody({
     const options = optionsFor(type, q, t);
     const binary = type !== "choice";
     return (
-      <div className="flex h-full min-h-0 flex-col justify-center overflow-y-auto text-center">
+      <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        <div className="mx-auto mt-6 grid w-full max-w-2xl gap-3 sm:grid-cols-2 xl:max-w-5xl">
+        <div
+          className="qn-stagger mx-auto mt-6 grid w-full max-w-2xl gap-3 sm:grid-cols-2 xl:max-w-5xl"
+          style={{ "--after": "0.3s" }}
+        >
           {options.map((opt, oi) => {
             const correct = revealed && reveal?.correct === oi;
             return (
               <div
                 key={oi}
-                className={`flex items-center gap-3 rounded-2xl border text-left ${row} ${
+                className={`flex items-center gap-3 rounded-2xl border text-left transition duration-500 ${row} ${
                   correct
-                    ? "border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
-                    : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+                    ? "qn-win border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
+                    : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${revealed ? "scale-95 opacity-60" : ""}`
                 }`}
               >
                 {!binary && <Letter on={correct}>{LETTERS[oi]}</Letter>}
                 <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
                 {correct && (
-                  <Check size={compact ? 18 : 26} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <Check size={compact ? 18 : 26} className="qn-pop shrink-0 text-emerald-600 dark:text-emerald-400" />
                 )}
               </div>
             );
           })}
         </div>
         {revealed && binary && reveal?.note && (
-          <p
-            className={`qn-read mx-auto mt-4 max-w-xl text-sm text-stone-500 dark:text-stone-400 md:text-lg xl:max-w-4xl ${ON_SCENE}`}
-          >
-            {reveal.note}
-          </p>
+          <p className={`qn-arrive qn-read mt-4 max-w-xl text-sm md:text-lg xl:max-w-4xl ${ON_SCENE}`}>{reveal.note}</p>
         )}
-      </div>
+      </Glide>
     );
   }
 
@@ -303,70 +347,77 @@ export default function RoundBody({
     const capKey =
       q.mode === "minority" ? "play.crowdMinority" : q.mode === "poll" ? "play.crowdPoll" : "play.crowdMajority";
     return (
-      <div className="flex h-full min-h-0 flex-col justify-center overflow-y-auto text-center">
+      <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        <div className="mx-auto mt-6 w-full max-w-2xl space-y-2 xl:max-w-4xl">
+        <div className="qn-stagger mx-auto mt-6 w-full max-w-2xl space-y-2 xl:max-w-4xl" style={{ "--after": "0.3s" }}>
           {options.map((opt, oi) => {
             const won = winners.includes(oi);
             const pct = total ? Math.round((counts[oi] / total) * 100) : 0;
             return (
               <div
                 key={oi}
-                className={`relative overflow-hidden rounded-2xl border text-left transition ${row} ${
-                  revealed && !won ? "opacity-50" : ""
-                } ${
+                className={`relative overflow-hidden rounded-2xl border text-left transition duration-500 ${row} ${
                   won
-                    ? "border-rose-400 bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10"
-                    : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+                    ? "qn-win border-rose-400 bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10"
+                    : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${revealed ? "scale-[0.97] opacity-60" : ""}`
                 }`}
               >
                 <div
-                  className="absolute inset-y-0 left-0 bg-rose-100 transition-[width] duration-500 dark:bg-rose-500/15"
+                  className="absolute inset-y-0 left-0 bg-rose-100 transition-[width] duration-1000 ease-glide dark:bg-rose-500/15"
                   style={{ width: `${pct}%` }}
                 />
                 <div className="relative flex items-center gap-3">
                   <Letter>{LETTERS[oi]}</Letter>
                   <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
-                  {won && <Check size={compact ? 18 : 26} className="shrink-0 text-rose-600 dark:text-rose-400" />}
-                  <span className="qn-read text-sm font-bold tabular-nums text-stone-400">{counts[oi]}</span>
+                  {won && (
+                    <Check size={compact ? 18 : 26} className="qn-pop shrink-0 text-rose-600 dark:text-rose-400" />
+                  )}
+                  <AnimatedNumber
+                    value={counts[oi]}
+                    pop
+                    className="qn-read text-sm font-bold tabular-nums text-stone-400"
+                  />
                 </div>
               </div>
             );
           })}
         </div>
         {revealed && <p className={`${answerCls} md:text-3xl`}>{t(capKey)}</p>}
-      </div>
+      </Glide>
     );
   }
 
   if (type === "number") {
     return (
-      <div className="flex h-full min-h-0 flex-col items-center justify-center text-center">
+      <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        {revealed && reveal?.answer != null && (
+        {answer != null && (
           <p className={`${answerCls} inline-flex items-center gap-2`}>
-            <Target size={28} /> {reveal.answer}
-            {reveal.unit ? ` ${reveal.unit}` : ""}
+            <Target size={28} />
+            <span>
+              {Number.isFinite(answer) ? <AnimatedNumber value={answer} from={0} /> : answer}
+              {reveal.unit ? ` ${reveal.unit}` : ""}
+            </span>
           </p>
         )}
-      </div>
+      </Glide>
     );
   }
 
   if (type === "typeit") {
     return (
-      <div className="flex h-full min-h-0 flex-col items-center justify-center text-center">
+      <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        {revealed && reveal?.answer != null && <p className={answerCls}>{reveal.answer || "—"}</p>}
-      </div>
+        {answer != null && <p className={answerCls}>{answer || "—"}</p>}
+      </Glide>
     );
   }
 
   if (type === "spectrum") {
     return (
-      <div className="flex h-full min-h-0 flex-col items-center justify-center text-center">
+      <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        <div className="mt-8 w-full">
+        <div className="qn-arrive mt-8 w-full" style={{ "--after": "0.3s" }}>
           <SpectrumBar
             left={q.left}
             right={q.right}
@@ -380,7 +431,7 @@ export default function RoundBody({
         {revealed && reveal?.target != null && (
           <p className={`${answerCls} md:text-3xl`}>{t("play.spectrumTargetAt", { n: reveal.target })}</p>
         )}
-      </div>
+      </Glide>
     );
   }
 
@@ -389,17 +440,24 @@ export default function RoundBody({
     const foundMap = new Map((Array.isArray(tll.found) ? tll.found : []).map((f) => [f.i, f]));
     const full = revealed && Array.isArray(reveal?.entries) ? reveal.entries : null;
     const n = full ? full.length : Math.max(q.count || 0, foundMap.size);
+    const newest = (Array.isArray(tll.found) ? tll.found : []).at(-1)?.i;
     return (
       <div className="flex h-full min-h-0 flex-col text-center">
         <Q>{q.q}</Q>
+        {/* (on the host's phone the list to tap is right below) */}
         {!revealed && tll.active && (
-          <p className="qn-read mt-2 inline-flex items-center justify-center gap-2 text-sm font-semibold text-yellow-600 dark:text-yellow-400">
+          <p
+            key={tll.active.name}
+            className={`qn-pop qn-read mt-2 flex items-center justify-center gap-2 text-sm font-semibold ${SCENE_PLATE} text-yellow-700 dark:text-yellow-300`}
+          >
             <Avatar color={tll.active.color} emoji={tll.active.emoji} name={tll.active.name} size={compact ? 20 : 34} />
             {t("play.anyTurn", { name: tll.active.name })}
           </p>
         )}
-        <div className="qn-scroll mx-auto mt-5 min-h-0 w-full max-w-3xl flex-1 overflow-y-auto xl:max-w-6xl">
-          <div className="grid gap-2 sm:grid-cols-2">
+        <div
+          className={`qn-scroll mx-auto mt-5 min-h-0 w-full max-w-3xl flex-1 overflow-y-auto xl:max-w-6xl ${compact && !revealed ? "hidden" : ""}`}
+        >
+          <div className="qn-stagger grid gap-2 sm:grid-cols-2" style={{ "--after": "0.3s" }}>
             {Array.from({ length: n }, (_, i) => {
               const f = foundMap.get(i);
               const entry = f || (full ? full[i] : null);
@@ -407,9 +465,9 @@ export default function RoundBody({
               return (
                 <div
                   key={i}
-                  className={`flex items-center gap-3 rounded-2xl border text-left ${row} ${
+                  className={`flex items-center gap-3 rounded-2xl border text-left transition duration-500 ${row} ${
                     f
-                      ? "qn-fade-up border-yellow-400 bg-yellow-50 dark:border-yellow-500/50 dark:bg-yellow-500/10"
+                      ? `border-yellow-400 bg-yellow-50 dark:border-yellow-500/50 dark:bg-yellow-500/10 ${i === newest ? "qn-win" : ""}`
                       : missed
                         ? "border-stone-200 bg-white opacity-70 dark:border-stone-800 dark:bg-stone-900"
                         : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
@@ -452,13 +510,13 @@ export default function RoundBody({
     const claimed = wkk.claimed || 0;
     const pickedIdx = new Set(picked.map((p) => p.i));
     return (
-      <div className="flex h-full min-h-0 flex-col items-center justify-center text-center">
+      <div className={centeredCls}>
         <Q>{q.q}</Q>
-        <p className={`qn-read mt-1 text-sm text-stone-400 dark:text-stone-500 xmas:mt-3 ${ON_SCENE}`}>
-          {t("play.wkTotal", { n: wkk.total || 0 })}
-        </p>
+        <p className={`qn-read mt-3 text-sm ${ON_SCENE}`}>{t("play.wkTotal", { n: wkk.total || 0 })}</p>
         {wkk.phase === "auction" ? (
-          <p className="mt-8 text-3xl font-bold text-violet-600 dark:text-violet-400 xmas:dark:text-amber-300">
+          <p
+            className={`qn-arrive mt-8 text-3xl font-bold ${SCENE_PLATE} text-violet-700 dark:text-violet-300 xmas:dark:text-amber-300`}
+          >
             {t("play.wkAuctionTitle")}
           </p>
         ) : (
@@ -479,7 +537,8 @@ export default function RoundBody({
               <span className="text-stone-500 dark:text-stone-400">{t("play.wkClaimsN", { n: claimed })}</span>
               {wkk.phase === "answering" && (
                 <span
-                  className={`ml-1 rounded-full px-3 py-0.5 font-bold tabular-nums ${
+                  key={wkk.secsLeft <= 5 ? wkk.secsLeft : "calm"}
+                  className={`${wkk.secsLeft <= 5 ? "qn-beat" : ""} ml-1 inline-block rounded-full px-3 py-0.5 font-bold tabular-nums ${
                     wkk.secsLeft <= 5
                       ? "bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-300"
                       : "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
@@ -498,7 +557,7 @@ export default function RoundBody({
                     className={`qn-read flex h-[1.9em] min-h-9 min-w-[2.6em] items-center justify-center rounded-xl border px-[0.6em] text-lg font-semibold ${
                       p
                         ? "qn-pop border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
-                        : "border-dashed border-stone-300 text-stone-300 dark:border-stone-700 dark:text-stone-600 xmas:bg-white/70 xmas:text-stone-500 xmas:dark:border-stone-500 xmas:dark:bg-stone-900/80 xmas:dark:text-stone-400"
+                        : "border-dashed border-stone-300 bg-white/70 text-stone-500 dark:border-stone-500 dark:bg-stone-900/80 dark:text-stone-400"
                     }`}
                   >
                     {p ? p.text : si + 1}
@@ -509,7 +568,9 @@ export default function RoundBody({
             {wkk.phase === "done" && (
               <p
                 className={`mt-5 font-bold ${compact ? "text-xl" : "text-[clamp(1.5rem,3.4vh,2.25rem)]"} ${SCENE_PLATE} ${
-                  wkk.result === "deliver" ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"
+                  wkk.result === "deliver"
+                    ? "qn-pop text-emerald-600 dark:text-emerald-400"
+                    : "qn-shake text-red-600 dark:text-red-400"
                 }`}
               >
                 {wkk.result === "deliver"
@@ -519,7 +580,7 @@ export default function RoundBody({
             )}
             {wkk.showAll && (wkk.answers || []).length > 0 && (
               // chips as wide as their text: the most answers on one screen, none cut short
-              <div className="mt-5 flex max-h-[34vh] max-w-3xl flex-wrap justify-center gap-1.5 overflow-y-auto text-left xl:max-w-6xl">
+              <div className="qn-stagger mt-5 flex max-h-[34vh] max-w-3xl flex-wrap justify-center gap-1.5 overflow-y-auto text-left xl:max-w-6xl">
                 {wkk.answers.map((ans, ai) => (
                   <div
                     key={ai}
@@ -560,7 +621,10 @@ export default function RoundBody({
         <div className="w-full shrink-0">
           <Q>{q.q}</Q>
           {a.active && !revealed && !solved && (
-            <p className="mt-2 inline-flex items-center gap-2 text-lg font-semibold text-pink-600 dark:text-pink-400">
+            <p
+              key={a.active.name}
+              className={`qn-pop mt-2 flex items-center gap-2 text-lg font-semibold ${SCENE_PLATE} text-pink-600 dark:text-pink-300`}
+            >
               <Avatar color={a.active.color} emoji={a.active.emoji} name={a.active.name} size={26} />
               {t("play.anyTurn", { name: a.active.name })}
             </p>
@@ -583,7 +647,7 @@ export default function RoundBody({
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center">
-            <p className={`text-stone-400 dark:text-stone-500 ${ON_SCENE}`}>{t("play.anyNoGuesses")}</p>
+            <p className={ON_SCENE}>{t("play.anyNoGuesses")}</p>
           </div>
         )}
         {(revealed || solved) && a.target?.name && (
