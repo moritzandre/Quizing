@@ -278,12 +278,21 @@ export function answerRows(round, q, { ids, answers = {}, pins = {}, took = {}, 
     .sort((a, b) => b.pts - a.pts || (a.off ?? 0) - (b.off ?? 0) || (a.ms ?? 0) - (b.ms ?? 0));
 }
 
+/** Rounds that are run by the host alone: the phones only watch. */
+export const HOST_RUN_TYPES = ["whoknows", "anythingle", "toplist"];
+
+/** True if the players race for the buzzer: the first to press answers out loud. */
+export const isBuzzRace = (round) => !!round && !answersTogether(round) && !HOST_RUN_TYPES.includes(round.type);
+
+/** Seconds as a clock shows them: 65 → "1:05". */
+export const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
 /** Seconds per answer in a Who Knows More round without a timer of its own. */
 export const WHOKNOWS_SECS = 20;
 
 /** Rounds whose question is worth less with every step that makes it easier. */
-const LADDER_TYPES = ["hints", "connect", "clip", "morph", "fusion"];
-const RULE_KEYS = ["perQuestion", "perAnswer", "speed", "places", "closest", "ladder", "batch"];
+export const LADDER_TYPES = ["hints", "connect", "clip", "morph", "fusion"];
+const RULE_KEYS = ["perQuestion", "perAnswer", "speed", "places", "closest", "ladder", "sitOut", "passOn", "batch"];
 
 /**
  * How time and points work in a round, for its intro: keys below "rule." in the string
@@ -299,8 +308,11 @@ export function roundRules(round) {
   else if (secs > 0) rules.push({ key: "perQuestion", n: secs });
   if (speedCounts(round)) rules.push({ key: "speed", n: SPEED_BONUS * 100 });
   if (PLACE_TYPES.includes(round?.type)) rules.push({ key: round.flat ? "closest" : "places", n: 0 });
-  if (LADDER_TYPES.includes(round?.type) && !batch) rules.push({ key: "ladder", n: 0 });
+  const ladder = LADDER_TYPES.includes(round?.type);
   if (batch) rules.push({ key: "batch", n: 0 });
+  else if (ladder) rules.push({ key: "ladder", n: 0 });
+  // A race for the buzzer: a wrong answer is the chance of the others.
+  if (isBuzzRace(round)) rules.push({ key: ladder ? "sitOut" : "passOn", n: 0 });
   return rules;
 }
 
@@ -2197,9 +2209,18 @@ function buildTopLive(game) {
 }
 
 /**
+ * Validate the countdown for the TV (host <-> TV): `left` of `secs` seconds. It is only sent when
+ * something else changes, too: while it runs, the TV counts by itself.
+ */
+function liveClock(raw) {
+  const secs = Math.min(3600, num(raw?.secs, 0));
+  return secs > 0 ? { secs, left: Math.max(0, Math.min(secs, num(raw.left, secs))), run: !!raw.run } : null;
+}
+
+/**
  * Build the light, frequently-changing presenter payload (topic: live).
  * @param {object} game A valid game.
- * @param {{step?:number, showStandings?:boolean, value?:number, allowNegative?:boolean, recap?:boolean, recapFrom?:object, recapVariant?:string, recapRound?:number, recapTotal?:number, transport?:object, soundOnTv?:boolean, results?:Array<object>, answered?:string[]}} [opts]
+ * @param {{step?:number, showStandings?:boolean, value?:number, allowNegative?:boolean, recap?:boolean, recapFrom?:object, recapVariant?:string, recapRound?:number, recapTotal?:number, transport?:object, soundOnTv?:boolean, results?:Array<object>, answered?:string[], clock?:{secs:number, left:number, run:boolean}}} [opts]
  *   `results` = the question's `answerRows`; they only travel once the answer is out. `answered` = the ids of
  *   those who have answered already (not what).
  */
@@ -2248,6 +2269,7 @@ export function buildLive(game, opts = {}) {
     // Pub-quiz end-of-round review pass (so the TV/host remote can badge it).
     review: !!opts.review,
     answered: idList(opts.answered),
+    clock: liveClock(opts.clock),
     standings,
   };
   if (game.revealed && game.stage === "question" && round) {
@@ -2398,6 +2420,7 @@ export function normalizeLive(raw) {
     tally: Array.isArray(raw.tally) ? raw.tally.slice(0, 8).map((n) => Math.max(0, Math.round(num(n, 0)))) : null,
     review: !!raw.review,
     answered: idList(raw.answered),
+    clock: liveClock(raw.clock),
     standings: (Array.isArray(raw.standings) ? raw.standings : []).slice(0, 50).map((p) => ({
       id: str(p?.id) || str(p?.name) || "p",
       name: str(p?.name) || "Player",

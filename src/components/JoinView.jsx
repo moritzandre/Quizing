@@ -27,6 +27,7 @@ import {
   BarChart3,
   ChevronLeft,
   Zap,
+  X,
 } from "lucide-react";
 import { usePlayerRoom } from "./useRoom.js";
 import { usePlayerbase } from "./usePlayerbase.js";
@@ -219,9 +220,15 @@ export default function JoinView({ code }) {
   }, [joined, pb.configured, pb.currentId, room.state, room.deviceId, code]);
 
   const iLocked = lockedBy && lockedBy === room.deviceId;
+  // We (or our team) were wrong: the others may try first.
+  const sitOut = !lockedBy && !!room.state?.out.includes(room.deviceId);
+  const misses = room.state?.misses || 0;
+  const hadIt = useRef(false);
   useEffect(() => {
     if (iLocked) playSound("first");
-  }, [iLocked]);
+    else if (hadIt.current && misses) playSound("wrong");
+    hadIt.current = !!iLocked;
+  }, [iLocked]); // eslint-disable-line react-hooks/exhaustive-deps
   const online = room.status === "connected";
   const needsTeam = !!teams;
   // Our avatar: the team's in team mode, else the one we picked.
@@ -852,6 +859,22 @@ export default function JoinView({ code }) {
           </h2>
           <p className={`mt-2 text-sm ${ON_SCENE}`}>{t(ours ? "join.answerOutLoud" : "join.waitNext")}</p>
         </div>
+      ) : sitOut ? (
+        <div className="m-auto py-2 text-center">
+          <div className="qn-shake relative mx-auto mb-4 w-fit">
+            <Avatar {...look} name={room.name} size={104} className="opacity-60 grayscale" />
+            <span className="absolute -bottom-2 -right-3 rounded-full border-4 border-white bg-red-600 p-1.5 text-white dark:border-stone-900">
+              <X size={26} strokeWidth={4} />
+            </span>
+          </div>
+          <h2 className="text-2xl font-bold">
+            <Words text={t("join.wasWrong")} />
+          </h2>
+          <p className={`mt-2 text-sm ${ON_SCENE}`}>
+            {t("join.othersTry")}
+            {room.state.retry && ` ${t("join.backSoon")}`}
+          </p>
+        </div>
       ) : (
         <div className="m-auto py-2">
           <BigBuzzer color={look.color} label={t("join.buzz")} onClick={buzz} />
@@ -1029,7 +1052,7 @@ export default function JoinView({ code }) {
     : !playing
       ? ["pass", passGate]
       : asks[phase]
-        ? [`${phase}-${qKey}-${asked}-${iLocked ? "first" : lockedBy ? "late" : ""}`, asks[phase]]
+        ? [`${phase}-${qKey}-${asked}-${iLocked ? "first" : lockedBy ? "late" : sitOut ? "out" : ""}`, asks[phase]]
         : ranked.length
           ? [ended ? "end" : "board", leaderboard]
           : ["lobby", lobby];

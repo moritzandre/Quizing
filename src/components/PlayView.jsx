@@ -37,6 +37,10 @@ import {
   uid,
   nextNonEmpty,
   WHOKNOWS_SECS,
+  HOST_RUN_TYPES,
+  LADDER_TYPES,
+  isBuzzRace,
+  fmtClock,
   morphValue,
   morphValueAt,
   hintValue,
@@ -119,13 +123,13 @@ const roundCount = (r) =>
     ? (r.categories || []).reduce((n, c) => n + (c.questions?.length || 0), 0)
     : r.questions?.length || 0;
 
-const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 // Blank lines in the hints textarea aren't real hint steps; ignore them so the
 // value math and the displayed ladder match the builder's hint count.
 const realHints = (hints) => (hints || []).filter(hintHasContent);
 const ptsOr = (n, d) => (Number.isFinite(n) ? n : d);
 const MORPH_DEMORPH_MS = 24000; // full continuous demorph runs over ~24s (slow); buzzing pauses it
 const MORPH_TICK_MS = 200;
+const MORPH_RETRY = 0.2; // so much clearer the picture has to be before a wrong guesser may try again
 
 /* ---- the parts of a question screen ---- */
 
@@ -160,9 +164,6 @@ function Opened({ className = "", children }) {
     </div>
   );
 }
-
-/** Rounds that are run by the host alone: the phones only watch. */
-const HOST_RUN = ["whoknows", "anythingle", "toplist"];
 
 /** The parts of a game that every round starts with. */
 const FRESH_ROUND = {
@@ -292,6 +293,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   /* countdown timer (UI-only; not persisted) */
   const [timeLeft, setTimeLeft] = useState(timerSecs);
   const [paused, setPaused] = useState(false);
+  const held = paused || !!room?.buzz; // nobody has to answer against the clock once they have the buzzer
 
   /* current question value (points at stake) */
   // Reset the morph clock SYNCHRONOUSLY when the question changes (render-time
@@ -328,6 +330,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   useEffect(() => {
     setSign(1);
     watch.current = { ms: 0, since: null };
+    setLaps((n) => n + 1);
     setTimeLeft(timerSecs);
     setPaused(false);
     setMorphStep(0);
@@ -416,6 +419,16 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     return () => clearInterval(id);
   }, [round?.type, morphRunning, game.revealed, room?.buzz, morphP >= 1]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Whoever was wrong may try again as soon as there is something new to go by: the next hint, a
+  // longer clip, a picture that has become a good deal clearer.
+  const retryAt = useRef(0);
+  useEffect(() => {
+    if (buzzerOn) room.freeBuzz();
+  }, [game.hintsShown, morphStep]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (buzzerOn && round?.type === "morph" && morphP >= retryAt.current) room.freeBuzz();
+  }, [morphP]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Buzzer/pin orchestration: tell phones what to show for the current question.
   useEffect(() => {
     if (!buzzerOn) return;
@@ -438,7 +451,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     } else if (round?.type === "spectrum") {
       // Slider phase — the poles ride in `options` so the phone can label the ends.
       room.collectAnswers(qKey, { phase: "slider", options: [q?.left || "", q?.right || ""] });
-    } else if (HOST_RUN.includes(round?.type)) {
+    } else if (HOST_RUN_TYPES.includes(round?.type)) {
       room.idle(); // host-driven rounds — phones aren't used for input
     } else if (batched) {
       // Pub-quiz collect pass for the buzz-style types (classic/hints/connect/
@@ -446,7 +459,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       // auto-graded against batchAnswerText at the review.
       room.collectAnswers(qKey, { phase: "text" });
     } else {
-      room.arm(qKey);
+      room.arm(qKey, { retry: LADDER_TYPES.includes(round?.type) });
     }
   }, [buzzerOn, game.stage, game.revealed, reviewing, qKey, round?.type]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -558,11 +571,12 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         spectrumGuesses,
         results: rows,
         answered: reviewing ? [] : answeredIds,
+        clock: open && timerSecs > 0 ? { secs: timerSecs, left: timeLeft, run: !held } : null,
         review: reviewing,
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wk, wkLeft, crowdSig, answeredIds.join(), reviewing]); // prettier-ignore
+  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wk, wkLeft, crowdSig, answeredIds.join(), reviewing, held, laps]); // prettier-ignore
 
   // Mirror the standings onto phones so each player sees their own live score +
   // rank. deviceIds let a phone find its entity; pushed whenever scores change.
@@ -644,10 +658,10 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   }, [room?.buzz]);
 
   useEffect(() => {
-    if (game.stage !== "question" || game.revealed || paused || timerSecs <= 0 || timeLeft <= 0) return;
+    if (!open || held || timerSecs <= 0 || timeLeft <= 0) return;
     const id = setTimeout(() => setTimeLeft((t) => Math.max(0, t - 1)), 1000);
     return () => clearTimeout(id);
-  }, [timeLeft, paused, game.revealed, game.stage, timerSecs, qKey]);
+  }, [timeLeft, held, open, timerSecs, qKey]);
 
   // Sound the alarm once per question when its timer genuinely reaches 0
   // (a ref keyed by qKey avoids re-firing on a stale 0 carried into the next question).
@@ -694,10 +708,10 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
 
   /* The one way an answer comes out (button, keyboard, host remote). Where everybody answers at
      once, whoever was right gets the points along with it; otherwise the host hands them out. In
-     the first pass of a pub-quiz round, nothing may come out yet. */
-  const revealCurrent = () => {
+     the first pass of a pub-quiz round, nothing may come out yet. `won` = who gets how much for it. */
+  const settle = (won) => {
     if (!q || !open || (batched && !reviewing)) return;
-    const earned = scoreAnswers(round, q, given);
+    const earned = { ...scoreAnswers(round, q, given), ...won };
     playSound(Object.keys(earned).length ? "correct" : "reveal");
     setGame((prev) =>
       prev.revealed
@@ -711,6 +725,19 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             ...(round.type === "map" ? { guesses: given.pins } : {}),
           },
     );
+  };
+
+  const revealCurrent = () => settle({});
+
+  /* Whoever has the buzzer has answered. Right: the answer comes out, and the points are theirs.
+     Wrong: it costs nothing, but now the others may try. */
+  const judge = (right) => {
+    const p = open && room?.buzz && entityForDevice(room.buzz.deviceId);
+    if (!p) return;
+    if (right) return settle({ [p.id]: value });
+    playSound("wrong");
+    retryAt.current = Math.min(1, morphP + MORPH_RETRY);
+    room.passBuzz(p.deviceIds);
   };
 
   /** Adds points to scores, by player. */
@@ -1078,6 +1105,12 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         case "resetBuzz":
           if (buzzerOn) room.resetBuzz();
           break;
+        case "judge":
+          judge(!!a.right);
+          break;
+        case "pauseTimer":
+          setPaused(!!a.on);
+          break;
         // ---- Who Knows More (host remote drives the auction + answer reveal) ----
         case "wkWinner":
           if (wkQ && a.id && game.players.some((p) => p.id === a.id)) wkBid({ winnerId: a.id });
@@ -1122,32 +1155,36 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     }
   }, [room?.commands]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* host keyboard shortcuts: R reveal · H hint · N/→ next · +/- sign · 1–9 award */
+  /* host keyboard shortcuts: R reveal · H hint · N/→ next · +/- right or wrong, then the sign · 1–9 award */
+  const onKey = useRef(null);
+  onKey.current = (e) => {
+    const el = e.target;
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+    const k = e.key.toLowerCase();
+    // While the between-rounds recap is up, N/→/Enter continues past it.
+    if (recap) {
+      if (k === "n" || k === "arrowright" || k === "enter") continueAfterRecap();
+      return;
+    }
+    if (game.stage !== "question" || !q) return;
+    const plus = e.key === "+" || e.key === "=";
+    const minus = e.key === "-" || e.key === "_";
+    if (k === "r")
+      revealCurrent(); // no-op during a pub-quiz collect pass (nothing to reveal yet)
+    else if ((k === "n" || k === "arrowright") && (game.revealed || (batched && !reviewing))) advance();
+    else if (k === "h") nextStep();
+    else if (open && (plus || minus)) judge(plus);
+    else if (allowNegative && game.revealed && (plus || minus)) setSign(plus ? 1 : -1);
+    else if (game.revealed && /^[1-9]$/.test(e.key)) {
+      const p = game.players[+e.key - 1];
+      if (p) toggleAward(p.id);
+    }
+  };
   useEffect(() => {
-    const onKey = (e) => {
-      const el = e.target;
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
-      const k = e.key.toLowerCase();
-      // While the between-rounds recap is up, N/→/Enter continues past it.
-      if (recap) {
-        if (k === "n" || k === "arrowright" || k === "enter") continueAfterRecap();
-        return;
-      }
-      if (game.stage !== "question" || !q) return;
-      if (k === "r")
-        revealCurrent(); // no-op during a pub-quiz collect pass (nothing to reveal yet)
-      else if ((k === "n" || k === "arrowright") && (game.revealed || (batched && !reviewing))) advance();
-      else if (k === "h") nextStep();
-      else if (allowNegative && game.revealed && (e.key === "-" || e.key === "_")) setSign(-1);
-      else if (allowNegative && game.revealed && (e.key === "+" || e.key === "=")) setSign(1);
-      else if (game.revealed && /^[1-9]$/.test(e.key)) {
-        const p = game.players[+e.key - 1];
-        if (p) toggleAward(p.id);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+    const listen = (e) => onKey.current(e);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
 
   const stepperCls = `rounded-lg border border-stone-200 px-2 py-1 text-xs font-bold text-stone-600 transition hover:bg-stone-100 active:scale-95 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800 ${FOCUS}`;
   const Header = (
@@ -1560,43 +1597,63 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     </div>
   );
 
-  /* who buzzed first, with re-arm/reset (only for buzz rounds — never in a
-     pub-quiz round, where phones type/tap instead of racing) */
+  /* who buzzed first, and whether they were right (only where they race for the buzzer: never in a
+     pub-quiz round, where phones type or tap instead) */
   const buzzed = room?.buzz && entityForDevice(room.buzz.deviceId);
-  const BuzzerState = buzzerOn &&
-    !game.revealed &&
-    !batched &&
-    !answersTogether(round) &&
-    !HOST_RUN.includes(round.type) && (
-      <div className="flex items-center gap-2">
-        {room.buzz ? (
-          <span
-            key={room.buzz.deviceId}
-            className="qn-pop inline-flex items-center gap-2 rounded-full bg-indigo-600 py-1 pl-1.5 pr-4 text-base font-bold text-white shadow-lg"
-          >
-            {buzzed ? (
-              <Avatar color={buzzed.color} emoji={buzzed.emoji} name={buzzed.name} size={30} className="qn-hop" />
-            ) : (
-              <Bell size={16} className="ml-2" />
-            )}
-            {t("play.buzzedFirst", { name: buzzed?.name || room.buzz.name })}
-          </span>
-        ) : (
-          <span
-            key="armed"
-            className="qn-pop inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-1.5 text-sm font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-300"
-          >
-            <Radio size={14} className="qn-pulse" /> {t("play.buzzArmed")}
-          </span>
-        )}
+  const racing = isBuzzRace(round);
+  const verdict = (right, Icon, look) => (
+    <button
+      onClick={() => judge(right)}
+      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-white shadow-lg transition duration-200 ease-spring hover:scale-105 active:scale-90 ${look} ${FOCUS}`}
+    >
+      <Icon size={16} strokeWidth={3} /> {t(right ? "play.right" : "play.wrong")}
+    </button>
+  );
+  const BuzzerState = buzzerOn && !game.revealed && racing && (
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      {room.buzz ? (
+        <span
+          key={room.buzz.deviceId}
+          className="qn-pop inline-flex items-center gap-2 rounded-full bg-indigo-600 py-1 pl-1.5 pr-4 text-base font-bold text-white shadow-lg"
+        >
+          {buzzed ? (
+            <Avatar color={buzzed.color} emoji={buzzed.emoji} name={buzzed.name} size={30} className="qn-hop" />
+          ) : (
+            <Bell size={16} className="ml-2" />
+          )}
+          {t("play.buzzedFirst", { name: buzzed?.name || room.buzz.name })}
+        </span>
+      ) : (
+        <span
+          key="armed"
+          className="qn-pop inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-1.5 text-sm font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-300"
+        >
+          <Radio size={14} className="qn-pulse" /> {t("play.buzzArmed")}
+        </span>
+      )}
+      {buzzed && (
+        <span key="verdict" className="qn-pop inline-flex gap-2">
+          {verdict(true, Check, "bg-emerald-600")}
+          {verdict(false, X, "bg-red-600")}
+        </span>
+      )}
+      {/* those who have been wrong and let the others try */}
+      {room.out.length > 0 && !room.buzz && (
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 py-1 pl-2.5 pr-1.5 text-stone-500 dark:bg-stone-800 dark:text-stone-300">
+          <X size={14} strokeWidth={3} className="text-red-500" />
+          <Faces of={(p) => p.deviceIds?.some((d) => room.out.includes(d))} players={game.players} />
+        </span>
+      )}
+      {(room.buzz || room.out.length > 0) && (
         <button
           onClick={room.resetBuzz}
-          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 ${FOCUS}`}
+          className={`inline-flex items-center gap-1 text-xs font-medium transition hover:text-stone-900 dark:hover:text-white ${PLATE} ${FOCUS}`}
         >
           <RotateCcw size={13} /> {t("play.rearm")}
         </button>
-      </div>
-    );
+      )}
+    </div>
+  );
 
   const Hud = (
     <Glide
@@ -1619,8 +1676,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           round.type === "morph" ? t("play.scDemorph") : null,
           round.type === "fusion" ? t("play.scDefuse") : null,
           round.type === "clip" && clipLadderActive(q) ? t("play.scExtend") : null,
+          open && buzzerOn && racing ? t("play.scJudge") : null,
           t("play.scNext"),
-          allowNegative ? t("play.scSign") : null,
+          game.revealed && allowNegative ? t("play.scSign") : null,
           t("play.scAward"),
         ]
           .filter(Boolean)

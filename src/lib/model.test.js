@@ -20,6 +20,8 @@ import {
   scoreAnswers,
   answerRows,
   roundRules,
+  isBuzzRace,
+  fmtClock,
   batchAnswerText,
   BATCHABLE_TYPES,
   clipLadderActive,
@@ -1300,9 +1302,18 @@ describe("roundRules (what the intro says about time and points)", () => {
     expect(keys({ type: "choice", timer: null, flat: true })).toEqual([]);
     expect(keys({ type: "number", timer: 45 })).toEqual(["perQuestion", "places"]);
     expect(keys({ type: "map", flat: true })).toEqual(["closest"]);
-    expect(keys({ type: "morph" })).toEqual(["ladder"]);
+    expect(keys({ type: "morph" })).toEqual(["ladder", "sitOut"]);
+    expect(keys({ type: "classic", timer: 30 })).toEqual(["perQuestion", "passOn"]);
     expect(keys({ type: "clip", reveal: "end" })).toEqual(["batch"]);
     expect(roundRules({ type: "whoknows", timer: null })).toEqual([{ key: "perAnswer", n: 20 }]);
+  });
+  it("knows where the players race for the buzzer", () => {
+    const races = ROUND_TYPES.filter((type) => isBuzzRace({ type }));
+    expect(races.sort()).toEqual(
+      ["classic", "clip", "connect", "fusion", "hints", "image", "jeopardy", "morph", "video"].sort(),
+    );
+    expect(isBuzzRace({ type: "hints", reveal: "end" })).toBe(false); // everybody types an answer
+    expect(isBuzzRace(undefined)).toBe(false);
   });
   it("reaches the TV with the intro, and only what is known", () => {
     const game = { stage: "intro", ri: 0, quiz: { rounds: [{ type: "typeit", timer: 30, questions: [] }] } };
@@ -1748,6 +1759,16 @@ describe("presenter payloads", () => {
     expect(normalizeLive(live).answered).toEqual(["a", "b"]);
     expect(buildLive(game()).answered).toEqual([]);
     expect(normalizeLive({ answered: "junk" }).answered).toEqual([]);
+  });
+
+  it("the countdown reaches the TV, and nothing that isn't one", () => {
+    const clock = { secs: 30, left: 12, run: true };
+    expect(normalizeLive(buildLive(game(), { clock })).clock).toEqual(clock);
+    expect(buildLive(game()).clock).toBe(null);
+    expect(normalizeLive({ clock: { secs: 30, left: 99 } }).clock).toEqual({ secs: 30, left: 30, run: false });
+    expect(normalizeLive({ clock: { secs: 0, left: 5 } }).clock).toBe(null);
+    expect(normalizeLive({ clock: "junk" }).clock).toBe(null);
+    expect([0, 9, 65, 600].map(fmtClock)).toEqual(["0:00", "0:09", "1:05", "10:00"]);
   });
 
   it("everything a question shows arrives on the TV, whatever the round type", () => {

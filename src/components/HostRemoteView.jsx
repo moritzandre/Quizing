@@ -27,6 +27,7 @@ import {
   Gamepad2,
   Gavel,
   Check,
+  X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { usePresenterRoom } from "./useRoom.js";
@@ -44,7 +45,7 @@ import {
   ScoreGain,
   Words,
 } from "./ui.jsx";
-import { boardDone, clipLadderActive } from "../lib/model.js";
+import { boardDone, clipLadderActive, isBuzzRace } from "../lib/model.js";
 import { ANYTHINGLE_DB } from "../data/anythingle.js";
 import { CharacterField } from "./anythingleTraits.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -54,6 +55,7 @@ import Glide from "./Glide.jsx";
 import Swap from "./Swap.jsx";
 import RoundBody from "./RoundBody.jsx";
 import RoundRules from "./RoundRules.jsx";
+import LiveClock from "./LiveClock.jsx";
 import JeopardyBoard from "./JeopardyBoard.jsx";
 
 /** Rounds whose question is nothing but text need less room for it. */
@@ -81,11 +83,10 @@ const Step = ({ label, className = "", children, ...props }) => (
  */
 export default function HostRemoteView({ code }) {
   const { t } = useI18n();
-  const { status, present, live, alive, hostAux, sendCtrl, edition, lockedBy, buzzer } = usePresenterRoom(code, {
-    host: true,
-  });
-  useFollowEdition(edition); // the host's screen decides
-  useLiveCues(present, live, lockedBy); // the scenery travels along
+  const room = usePresenterRoom(code, { host: true });
+  const { status, present, live, alive, hostAux, sendCtrl, buzzer } = room;
+  useFollowEdition(room.edition); // the host's screen decides
+  useLiveCues(room); // the scenery travels along
   const [anyGuess, setAnyGuess] = useState(""); // anythingle: the name the host is naming
   const online = status === "connected";
   const stage = live?.stage || present?.stage || "idle";
@@ -169,6 +170,7 @@ export default function HostRemoteView({ code }) {
   const roundLabel = type ? t(`round.${type}.label`) : "";
   const TypeIcon = type ? TYPES[type]?.icon : null;
   const asking = stage === "question" && !!present.q && !!type;
+  const racing = asking && !revealed && isBuzzRace({ type, reveal: present.roundReveal });
   // Points are handed out once the answer is known, as on the main screen. (Never in a
   // whoknows round: it isn't revealed, and does its own scoring.)
   const awarding = asking && revealed && value > 0;
@@ -226,6 +228,15 @@ export default function HostRemoteView({ code }) {
               {t("play.reviewBadge")}
             </span>
           )}
+          {asking && live?.clock && liveCurrent && (
+            <button
+              onClick={() => sendCtrl("pauseTimer", { on: live.clock.run })}
+              aria-label={t(live.clock.run ? "play.pauseTimer" : "play.resumeTimer")}
+              className={`rounded-full ${FOCUS}`}
+            >
+              <LiveClock key={presentQKey} clock={live.clock} />
+            </button>
+          )}
           <span className="ml-auto shrink-0">
             {t("play.roundProgress", { n: (present.ri || 0) + 1, total: present.total || 1 })}
           </span>
@@ -248,14 +259,30 @@ export default function HostRemoteView({ code }) {
       </div>
 
       <Glide className="flex flex-col">
-        {/* who it is that wants to answer */}
+        {/* who it is that wants to answer, and whether they were right */}
         {buzzer && stage === "question" && !revealed && (
           <div
             key={buzzer.id}
-            className="qn-pop mb-3 flex items-center gap-3 rounded-2xl border-4 border-white bg-indigo-600 px-2 py-1.5 text-lg font-bold leading-tight text-white shadow-xl dark:border-stone-900"
+            className="qn-pop mb-3 rounded-2xl border-4 border-white bg-indigo-600 p-2 text-white shadow-xl dark:border-stone-900"
           >
-            <Avatar color={buzzer.color} emoji={buzzer.emoji} name={buzzer.name} size={44} className="qn-hop" />
-            {t("play.buzzedFirst", { name: buzzer.name })}
+            <div className="flex items-center gap-3 text-lg font-bold leading-tight">
+              <Avatar color={buzzer.color} emoji={buzzer.emoji} name={buzzer.name} size={44} className="qn-hop" />
+              {t("play.buzzedFirst", { name: buzzer.name })}
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {[true, false].map((right) => (
+                <button
+                  key={right}
+                  onClick={() => sendCtrl("judge", { right })}
+                  className={`flex items-center justify-center gap-2 rounded-xl py-4 text-lg font-bold transition duration-200 ease-spring active:scale-90 ${
+                    right ? "bg-emerald-600" : "bg-red-600"
+                  } ${FOCUS}`}
+                >
+                  {right ? <Check size={22} strokeWidth={3} /> : <X size={22} strokeWidth={3} />}
+                  {t(right ? "play.right" : "play.wrong")}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -509,13 +536,13 @@ export default function HostRemoteView({ code }) {
             <Button
               key={revealed ? "next" : "skip"}
               variant={revealed ? "dark" : "outline"}
-              className={revealed ? WIDE : HALF}
+              className={racing ? HALF : WIDE}
               onClick={() => sendCtrl("advance")}
             >
               <ArrowRight size={18} /> {revealed ? t("host.next") : t("play.skipQuestion")}
             </Button>
           )}
-          {stage === "question" && type !== "whoknows" && !revealed && (
+          {racing && (
             <Button key="resetBuzz" variant="outline" className={HALF} onClick={() => sendCtrl("resetBuzz")}>
               <Bell size={18} /> {t("host.resetBuzz")}
             </Button>
@@ -587,7 +614,13 @@ export default function HostRemoteView({ code }) {
                 size={28}
                 className={s.score ? "qn-hop" : ""}
               />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.name}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                {s.name}
+                {/* wrong just now: the others may try */}
+                {asking && !revealed && room.out.includes(s.id) && (
+                  <X size={16} strokeWidth={4} className="qn-pop ml-1 inline text-red-500" />
+                )}
+              </span>
               <AnimatedNumber value={s.score} pop className="min-w-7 shrink-0 text-center font-pixel text-sm" />
               <ScoreGain value={s.score} className="-top-1 left-1/2 text-base" />
               {/* fine tweak ±1 */}

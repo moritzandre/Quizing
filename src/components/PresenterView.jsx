@@ -11,7 +11,7 @@
    ==================================================================== */
 
 import { useState } from "react";
-import { Check, Wifi, WifiOff, Tv, Volume2 } from "lucide-react";
+import { Check, Wifi, WifiOff, Tv, Volume2, X } from "lucide-react";
 import { usePresenterRoom } from "./useRoom.js";
 import { useLiveCues } from "./useLiveCues.js";
 import { useFollowEdition } from "./EditionProvider.jsx";
@@ -25,6 +25,7 @@ import FinalScores from "./FinalScores.jsx";
 import PodiumClimb from "./PodiumClimb.jsx";
 import RoundRecap from "./RoundRecap.jsx";
 import RoundRules from "./RoundRules.jsx";
+import LiveClock from "./LiveClock.jsx";
 import JeopardyBoard from "./JeopardyBoard.jsx";
 import { Backdrop, RoundGate, RoundTrail } from "./kit.jsx";
 
@@ -34,9 +35,10 @@ import { Backdrop, RoundGate, RoundTrail } from "./kit.jsx";
  */
 export default function PresenterView({ code }) {
   const { t } = useI18n();
-  const { status, present, live, alive, edition, lockedBy, buzzer } = usePresenterRoom(code);
-  useFollowEdition(edition); // the host decides what the TV wears
-  useLiveCues(present, live, lockedBy);
+  const room = usePresenterRoom(code);
+  const { status, present, live, alive, buzzer } = room;
+  useFollowEdition(room.edition); // the host decides what the TV wears
+  useLiveCues(room);
   const online = status === "connected";
   // Browsers block audio autoplay until the page is interacted with. When the
   // host routes clip sound to the TV, we show a one-time tap to unlock audio.
@@ -46,6 +48,7 @@ export default function PresenterView({ code }) {
   const ranked = rankStandings(standings);
   const leaders = leadersOf(ranked);
   const asking = present?.stage === "question" && live?.qKey === present.qKey && !live.revealed;
+  const timed = present?.stage === "question" && present.rules.some((r) => r.key === "perQuestion");
   // A persistent score strip during play (the host has one at the bottom too);
   // hidden on the screens that already show full standings (recap/standings/end).
   const showScoreStrip =
@@ -56,11 +59,22 @@ export default function PresenterView({ code }) {
   const shell = (id, children) => (
     <div className="qn-app-bg qn-present relative flex h-[100dvh] flex-col overflow-hidden px-6 py-5 pt-10 text-stone-900 antialiased dark:text-stone-100">
       <Backdrop />
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
-          <Tv size={20} /> {present?.quizTitle || "Quiz Night"}
+      {/* (the room for the clock stays, so that nothing moves when it goes) */}
+      <div className={`mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4 ${timed ? "min-h-20" : ""}`}>
+        <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight">
+          <Tv size={20} className="shrink-0" /> <span className="truncate">{present?.quizTitle || "Quiz Night"}</span>
         </h1>
-        <div className="flex items-center gap-2">
+        <Glide className="flex">
+          {asking && live.clock && (
+            <LiveClock
+              key={present.qKey}
+              clock={live.clock}
+              gauge
+              className="qn-pop text-[clamp(1.25rem,3.6vh,2.75rem)]"
+            />
+          )}
+        </Glide>
+        <div className="flex items-center justify-end gap-2">
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${
               online
@@ -91,10 +105,18 @@ export default function PresenterView({ code }) {
             >
               <span className="relative inline-flex">
                 <Avatar color={s.color} emoji={s.emoji} name={s.name} size={window.innerHeight < 900 ? 22 : 28} />
-                {/* whoever has answered already */}
-                {asking && live.answered.includes(s.id) && (
-                  <span className="qn-pop absolute -bottom-1 -right-1.5 rounded-full bg-emerald-500 p-0.5 text-white">
-                    <Check strokeWidth={4} className="size-[0.7em]" />
+                {/* whoever has answered already, or was wrong and has to wait */}
+                {asking && (live.answered.includes(s.id) || room.out.includes(s.id)) && (
+                  <span
+                    className={`qn-pop absolute -bottom-1 -right-1.5 rounded-full p-0.5 text-white ${
+                      room.out.includes(s.id) ? "bg-red-600" : "bg-emerald-500"
+                    }`}
+                  >
+                    {room.out.includes(s.id) ? (
+                      <X strokeWidth={4} className="size-[0.7em]" />
+                    ) : (
+                      <Check strokeWidth={4} className="size-[0.7em]" />
+                    )}
                   </span>
                 )}
               </span>

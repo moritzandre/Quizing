@@ -2,7 +2,7 @@
    ROUND RULES — time and points at a glance, under a round's title (host + TV)
    ==================================================================== */
 
-import { ListChecks, Medal, Target, TimerReset, TrendingDown, Zap } from "lucide-react";
+import { Hourglass, ListChecks, Medal, Repeat2, Target, TimerReset, TrendingDown, Zap } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 
 const ICONS = {
@@ -12,6 +12,8 @@ const ICONS = {
   places: Medal,
   closest: Target,
   ladder: TrendingDown,
+  sitOut: Hourglass,
+  passOn: Repeat2,
   batch: ListChecks,
 };
 
