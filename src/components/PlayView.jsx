@@ -727,7 +727,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     );
   };
 
-  const revealCurrent = () => settle({});
+  const revealCurrent = () => round.type !== "whoknows" && settle({}); // (an auction shows its answers itself)
 
   /* Whoever has the buzzer has answered. Right: the answer comes out, and the points are theirs.
      Wrong: it costs nothing, but now the others may try. */
@@ -1155,6 +1155,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     }
   }, [room?.commands]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* The question is done, and N goes on to the next one. (In the first pass of a pub-quiz round it locks the answers.) */
+  const over = game.revealed || (batched && !reviewing) || (round?.type === "whoknows" && wk.phase === "done");
+
   /* host keyboard shortcuts: R reveal · H hint · N/→ next · +/- right or wrong, then the sign · 1–9 award */
   const onKey = useRef(null);
   onKey.current = (e) => {
@@ -1171,7 +1174,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     const minus = e.key === "-" || e.key === "_";
     if (k === "r")
       revealCurrent(); // no-op during a pub-quiz collect pass (nothing to reveal yet)
-    else if ((k === "n" || k === "arrowright") && (game.revealed || (batched && !reviewing))) advance();
+    else if ((k === "n" || k === "arrowright") && over) advance();
     else if (k === "h") nextStep();
     else if (open && (plus || minus)) judge(plus);
     else if (allowNegative && game.revealed && (plus || minus)) setSign(plus ? 1 : -1);
@@ -1665,12 +1668,15 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     </Glide>
   );
 
+  const auction = round.type === "whoknows";
   const Shortcuts = (
-    <p className={`mb-2 mt-1 hidden shrink-0 text-center text-xs md:block ${ON_SCENE}`}>
+    <p
+      className={`mb-2 mt-1 hidden shrink-0 text-center text-xs md:block ${ON_SCENE} ${auction && !over ? "invisible" : ""}`}
+    >
       {t("play.shortcuts", {
         keys: [
           // During a pub-quiz collect pass R does nothing — N locks the answers instead.
-          batched && !reviewing ? t("play.scLock") : t("play.scReveal"),
+          auction ? null : batched && !reviewing ? t("play.scLock") : t("play.scReveal"),
           round.type === "hints" ? t("play.scHint") : null,
           round.type === "connect" ? t("play.scClue") : null,
           round.type === "morph" ? t("play.scDemorph") : null,
@@ -1679,7 +1685,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           open && buzzerOn && racing ? t("play.scJudge") : null,
           t("play.scNext"),
           game.revealed && allowNegative ? t("play.scSign") : null,
-          t("play.scAward"),
+          auction ? null : t("play.scAward"),
         ]
           .filter(Boolean)
           .join(" · "),
@@ -1831,12 +1837,14 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           {shown.map((c, i) => (
             <Opened
               key={i}
-              className="relative rounded-xl border-2 border-blue-200 bg-white p-3 dark:border-blue-500/30 dark:bg-stone-900"
+              className="relative flex items-center rounded-xl border-2 border-blue-200 bg-white p-3 dark:border-blue-500/30 dark:bg-stone-900"
             >
               <span className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 font-pixel text-[10px] text-white shadow">
                 {i + 1}
               </span>
-              <HintMedia hint={c} />
+              <div className="w-full">
+                <HintMedia hint={c} />
+              </div>
             </Opened>
           ))}
         </div>
@@ -2300,7 +2308,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             {(wk.phase === "answering" || (wk.phase === "done" && wk.showAll)) && (
               <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
                 {wk.phase === "answering" && <p className={`mb-2 text-xs ${ON_SCENE}`}>{t("play.wkClickHint")}</p>}
-                <div className="qn-stagger mx-auto grid max-w-2xl gap-1.5 text-left sm:grid-cols-2">
+                <div
+                  className={`qn-stagger mx-auto grid gap-1.5 text-left ${
+                    answers.length > 14
+                      ? "max-w-6xl grid-cols-2 md:grid-cols-4 lg:grid-cols-5"
+                      : "max-w-2xl sm:grid-cols-2"
+                  }`}
+                >
                   {answers.map((ans, ai) => {
                     const got = wk.picked.includes(ai);
                     return wk.phase === "answering" ? (
@@ -2545,7 +2559,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
 
         {/* the board — the HOST sees every entry (same trust model as whoknows);
             tap = the active player named it; found slots show the finder */}
-        <div className="qn-scroll mx-auto mt-4 w-full max-w-2xl min-h-0 flex-1 overflow-y-auto">
+        <div className="qn-scroll mx-auto mt-4 min-h-0 w-full max-w-3xl flex-1 overflow-y-auto">
           <div className="qn-stagger grid gap-2 sm:grid-cols-2">
             {entries.map((e, i) => {
               const isFound = foundBy.has(i);
@@ -2560,7 +2574,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                     isFound
                       ? `border-yellow-400 bg-yellow-50 dark:border-yellow-500/50 dark:bg-yellow-500/10 ${tl.found.at(-1).i === i ? "qn-win" : ""}`
                       : missed
-                        ? "border-stone-200 bg-white opacity-60 dark:border-stone-800 dark:bg-stone-900"
+                        ? "border-stone-200 bg-white text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300"
                         : "border-stone-200 bg-white hover:border-yellow-400 active:scale-[0.99] dark:border-stone-800 dark:bg-stone-900 dark:hover:border-yellow-500/60"
                   }`}
                 >

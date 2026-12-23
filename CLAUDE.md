@@ -48,7 +48,7 @@ src/i18n/strings.js          en/de string catalogs + translate(); LANGS. Framewo
 src/i18n/I18nProvider.jsx    I18nContext + I18nProvider + useI18n() (lang/setLang/t) + LanguageToggle; persists quiznight.lang
 src/data/sampleQuiz.js       built-in "Friday Night Sampler"
 src/data/nerdQuiz.js         built-in "Nexus Nights" (LoL/nerd; demos morph/fusion/picture/media-hints/map/choice/number)
-src/data/xmasQuiz.js         built-in Christmas quiz in ten rounds, XMAS_QUIZZES = {de, en} (each language has its own content; listed on the home screen in the Christmas Edition only)
+src/data/xmasQuiz.js         built-in Christmas quiz in twelve rounds, each of another type (no opinions), XMAS_QUIZZES = {de, en} (each language has its own content; listed on the home screen in the Christmas Edition only)
 src/data/carols.js           public-domain carols as note tables: fanfares for lib/sound.js + source of the quiz clips
 scripts/xmas-assets.mjs      bakes public/xmas/*.wav and *.png (plain node, no dependencies, same output on every run)
 src/data/templates.js        ROUND_TEMPLATES (per-type starters) + QUIZ_TEMPLATES + AI_SCHEMA_HELP + roundCreatorPrompt(type) (per-type LLM prompt)

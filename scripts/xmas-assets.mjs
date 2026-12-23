@@ -351,6 +351,75 @@ function iceSkate() {
   return p.px;
 }
 
+function fireplace() {
+  const p = picture("5", "b", 28);
+  for (let x = 2; x < W; x += 6) p.rect(x, 0, 1, 28, "6"); // striped wallpaper
+  p.rect(0, 28, W, 1, "L");
+  // the chimney breast, brick by brick
+  p.rect(7, 8, 34, 20, "L");
+  for (let y = 8, row = 0; y < 28; y += 3, row++) {
+    p.rect(7, y + 2, 34, 1, "B");
+    for (let x = 9 + (row % 2) * 3; x < 41; x += 6) p.rect(x, y, 1, 2, "B");
+  }
+  // the hearth: a round arch, logs and a good fire
+  p.stamp(
+    [
+      "   gggggggg",
+      "  ggKKKKKKK",
+      " ggKKKKKKKK",
+      " gKKKKKKKKK",
+      " gKKKKKKKKK",
+      " gKKKKKKKKK",
+      " gKKKKKKKKK",
+      " gKKKKKKKKK",
+      " gKKKKKKKKK",
+      " gKKKKKKKKK",
+      " gKKKKKKKKK",
+    ],
+    13,
+    17,
+    true,
+  );
+  p.stamp(
+    [
+      "      R       ",
+      "  R  RyR   R  ",
+      " RyR RyyR RyR ",
+      " RyyRyYyR RyyR",
+      "RyYyRyYYyRyYyR",
+      "RyYYyYWYyyYYyR",
+      "RyYWYYWWYYWYyR",
+      " DLDDLDDDLDDL ",
+      "LDDDLDDDDDLDDD",
+    ],
+    17,
+    19,
+  );
+  // a mantelpiece with fir green, berries and lights
+  p.rect(3, 6, 42, 1, "W");
+  p.rect(3, 7, 42, 1, "s");
+  const rnd = seeded(12);
+  for (let x = 4; x < W - 4; x++) {
+    const high = 2 + Math.round(1.2 * Math.abs(Math.sin(x * 0.42)));
+    for (let y = 6 - high; y < 6; y++) p.set(x, y, rnd() < 0.55 ? "N" : "n");
+  }
+  for (const x of [7, 15, 23, 31, 39]) p.stamp(["RR", "Rr"], x, 4);
+  for (const x of [11, 19, 27, 35]) p.set(x + 1, 4, "Y");
+  // and the stockings
+  const sock = (x, c, dark) =>
+    p.stamp(
+      ["WWWWW", "WWWWW", "ccccd", "ccccd", "ccccd", "ccccdd", "cccccccd", " ccccccd", "  ddddd"].map((row) =>
+        row.replaceAll("c", c).replaceAll("d", dark),
+      ),
+      x,
+      8,
+    );
+  sock(8, "R", "r");
+  sock(21, "N", "n");
+  sock(33, "R", "r");
+  return p.px;
+}
+
 function rockingHorse() {
   const p = picture("4", "b", 27);
   for (let y = 0; y < 27; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < W; x += 6) p.set(x + 2, y + 2, "P");
@@ -433,6 +502,7 @@ const files = {
   "advent-wreath.png": png(adventWreath()),
   "ice-skate.png": png(iceSkate()),
   "rocking-horse.png": png(rockingHorse()),
+  "fireplace.png": png(fireplace()),
 };
 for (const [name, data] of Object.entries(files)) {
   writeFileSync(path.join(OUT, name), data);

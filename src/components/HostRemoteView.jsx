@@ -356,7 +356,9 @@ export default function HostRemoteView({ code }) {
               {wkPhase === "answering" && (
                 <div key="answering" className="flex flex-col gap-3">
                   <p className="text-center text-xs text-stone-600 dark:text-stone-300">{t("play.wkClickHint")}</p>
-                  <div className="qn-stagger grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <div
+                    className={`qn-stagger grid gap-1.5 ${wkAnswers.length > 14 ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-2"}`}
+                  >
                     {wkAnswers.map((ans, ai) => {
                       const got = wkPickedIdx.has(ai);
                       return (

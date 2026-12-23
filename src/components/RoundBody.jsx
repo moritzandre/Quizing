@@ -194,16 +194,18 @@ export default function RoundBody({
         {/* the padding keeps the number badges inside the scroll box */}
         <div className="my-auto shrink-0 pl-2 pt-2 text-center">
           {heading(t("play.whatConnects"))}
-          <div className={`grid grid-cols-1 gap-3 text-left sm:grid-cols-2 ${compact ? "" : "mt-6"}`}>
+          <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${compact ? "" : "mt-6"}`}>
             {shown.map((c, i) => (
               <div
                 key={i}
-                className="qn-arrive relative rounded-2xl border-2 border-blue-200 bg-white p-4 dark:border-blue-500/30 dark:bg-stone-900"
+                className="qn-arrive relative flex items-center rounded-2xl border-2 border-blue-200 bg-white p-4 dark:border-blue-500/30 dark:bg-stone-900"
               >
                 <span className="absolute -left-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 font-pixel text-[10px] text-white shadow">
                   {i + 1}
                 </span>
-                <HintMedia hint={c} />
+                <div className="w-full">
+                  <HintMedia hint={c} />
+                </div>
               </div>
             ))}
           </div>
@@ -503,7 +505,7 @@ export default function RoundBody({
           </p>
         )}
         <div
-          className={`qn-scroll mx-auto mt-5 min-h-0 w-full max-w-3xl flex-1 overflow-y-auto xl:max-w-6xl ${compact && !revealed ? "hidden" : ""}`}
+          className={`qn-scroll mx-auto mt-5 min-h-0 w-full max-w-3xl flex-1 overflow-y-auto xl:max-w-7xl ${compact && !revealed ? "hidden" : ""}`}
         >
           <div className="qn-stagger grid gap-2 sm:grid-cols-2" style={{ "--after": "0.3s" }}>
             {Array.from({ length: n }, (_, i) => {
@@ -517,7 +519,7 @@ export default function RoundBody({
                     f
                       ? `border-yellow-400 bg-yellow-50 dark:border-yellow-500/50 dark:bg-yellow-500/10 ${i === newest ? "qn-win" : ""}`
                       : missed
-                        ? "border-stone-200 bg-white opacity-70 dark:border-stone-800 dark:bg-stone-900"
+                        ? "border-stone-200 bg-white text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300"
                         : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
                   }`}
                 >
@@ -532,7 +534,11 @@ export default function RoundBody({
                   </span>
                   {entry ? (
                     <span className="qn-read min-w-0 flex-1 md:text-lg">
-                      <span className="block truncate font-medium">{entry.name}</span>
+                      <span
+                        className={`block truncate font-medium ${entry.name.length > 32 ? "text-[0.84em] leading-[1.78]" : ""}`}
+                      >
+                        {entry.name}
+                      </span>
                       {entry.value && (
                         <span className="block truncate text-[max(0.75rem,0.6em)] text-stone-400">{entry.value}</span>
                       )}
@@ -647,8 +653,12 @@ export default function RoundBody({
                 {wkk.answers.map((ans, ai) => (
                   <div
                     key={ai}
-                    className={`flex max-w-full items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm ${
-                      wkk.answers.length > 24 ? "" : "qn-read"
+                    className={`flex max-w-full items-center gap-1.5 rounded-lg border px-3 py-1.5 ${
+                      compact
+                        ? "text-sm"
+                        : wkk.answers.length > 24
+                          ? "text-[clamp(0.875rem,1.9vh,1.5rem)]"
+                          : "qn-read text-sm"
                     } ${
                       pickedIdx.has(ai)
                         ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300"

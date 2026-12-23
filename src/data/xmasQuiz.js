@@ -1,14 +1,16 @@
 /* ====================================================================
    CHRISTMAS QUIZ (read-only built-in, listed in the Christmas Edition)
    --------------------------------------------------------------------
-   Ten rounds in ten presents, in German and in English. Quiz content
-   is not translated by the i18n catalogs, so both languages live here side
-   by side: `t(german, english)` picks one while building, and a few
-   questions simply differ (films, song lines, the last category).
+   Twelve rounds in twelve presents, each of them another kind of round,
+   in German and in English. Quiz content is not translated by the i18n
+   catalogs, so both languages live here side by side: `t(german, english)`
+   picks one while building, and some questions simply differ (song lines,
+   scrambled letters, the last categories).
 
-   The carols and the drawings are files of our own, baked into
-   public/xmas/ by scripts/xmas-assets.mjs: they work offline and nothing
-   can be blocked or taken down. Song lines are public domain.
+   Rounds on the phones and rounds with the buzzer take turns, and the big
+   points come late. The carols and the drawings are files of our own,
+   baked into public/xmas/ by scripts/xmas-assets.mjs: they work offline and
+   nothing can be blocked or taken down. Song lines are public domain.
    ==================================================================== */
 
 const FILES = "xmas/";
@@ -37,6 +39,58 @@ const drawing = (id, file, effect, a) => ({
   minPoints: 5,
 });
 
+/** The letters of the answer in another order. */
+const scrambled = (id, letters, answer, t) => ({
+  id,
+  q: t(
+    `Schüttel die Buchstaben: Was wird aus „${letters}“?`,
+    `Shake up the letters: what does “${letters}” turn into?`,
+  ),
+  answer,
+  points: 15,
+});
+
+/** Four things that have something in common; the last one nearly gives it away. */
+const linked = (id, clues, answer) => ({ id, clues, answer, points: 30, minPoints: 9 });
+
+/** A picture or a sound as a clue. */
+const picture = (file) => ({ type: "image", url: `${FILES}${file}.png` });
+const sound = (file, end) => ({ type: "audio", url: `${FILES}${file}.wav`, start: 0, end });
+
+/** The words of a long list, written in one line. */
+const words = (line) => line.split(", ");
+
+/** A list to find, from the top: [name, what is shown with it]. */
+const ranking = (rows) => rows.map(([name, value]) => ({ name, aliases: [], value }));
+
+/** Most-streamed Christmas songs on Spotify, 30 November 2026. */
+const SONGS = [
+  ["All I Want for Christmas Is You", "Mariah Carey"],
+  ["Last Christmas", "Wham!"],
+  ["Santa Tell Me", "Ariana Grande"],
+  ["Snowman", "Sia"],
+  ["Jingle Bell Rock", "Bobby Helms"],
+  ["Rockin' Around the Christmas Tree", "Brenda Lee"],
+  ["It's Beginning to Look a Lot Like Christmas", "Michael Bublé"],
+  ["It's the Most Wonderful Time of the Year", "Andy Williams"],
+  ["Mistletoe", "Justin Bieber"],
+  ["Underneath the Tree", "Kelly Clarkson"],
+];
+
+/** Highest-grossing Christmas films worldwide, December 2026: [German title, English title, year, millions of dollars]. */
+const FILMS = [
+  ["Der Grinch (Zeichentrick)", "The Grinch", 2018, 553],
+  ["Kevin – Allein zu Haus", "Home Alone", 1990, 477],
+  ["Alvin und die Chipmunks", "Alvin and the Chipmunks", 2007, 365],
+  ["Kevin – Allein in New York", "Home Alone 2: Lost in New York", 1992, 359],
+  ["Der Grinch (mit Jim Carrey)", "How the Grinch Stole Christmas", 2000, 350],
+  ["Der Polarexpress", "The Polar Express", 2004, 336],
+  ["Disneys Eine Weihnachtsgeschichte", "A Christmas Carol", 2009, 325],
+  ["Batmans Rückkehr", "Batman Returns", 1992, 267],
+  ["Tatsächlich… Liebe", "Love Actually", 2003, 245],
+  ["Stirb langsam 2", "Die Hard 2", 1990, 240],
+];
+
 /** @param {"de"|"en"} lang */
 function build(lang) {
   const de = lang === "de";
@@ -46,7 +100,7 @@ function build(lang) {
   return {
     id: `xmas-${lang}`,
     sample: true,
-    title: t("Weihnachten in zehn Päckchen", "Christmas in Ten Presents"),
+    title: t("Weihnachten in zwölf Päckchen", "Christmas in Twelve Presents"),
     rounds: [
       {
         id: "x1",
@@ -56,7 +110,10 @@ function build(lang) {
         questions: [
           {
             id: "x1a",
-            q: t("Woraus wird Zimt gemacht?", "What is cinnamon made from?"),
+            q: t(
+              "Ohne Zimt kein Zimtstern. Woraus wird er gemacht?",
+              "Christmas smells of cinnamon. What is it made from?",
+            ),
             options: [
               t("Aus Wurzeln", "Roots"),
               t("Aus Baumrinde", "Tree bark"),
@@ -69,7 +126,7 @@ function build(lang) {
           {
             id: "x1b",
             q: t(
-              "In welcher Stadt findet der Striezelmarkt statt?",
+              "Der Striezelmarkt ist einer der ältesten Weihnachtsmärkte Deutschlands. In welcher Stadt findet er statt?",
               "The Striezelmarkt is one of Germany's oldest Christmas markets. Which city is it in?",
             ),
             options: [t("Nürnberg", "Nuremberg"), t("Köln", "Cologne"), "Dresden", t("München", "Munich")],
@@ -90,8 +147,16 @@ function build(lang) {
           },
           {
             id: "x1d",
-            q: t("Wie viele Arme hat ein Schneekristall?", "How many arms does a snow crystal have?"),
-            options: ["4", "5", "6", "8"],
+            q: t(
+              "Im schwedischen Gävle steht jeden Advent ein riesiger Ziegenbock aus Stroh. Was passiert ihm immer wieder?",
+              "Every Advent, the Swedish town of Gävle puts up a giant goat made of straw. What keeps happening to it?",
+            ),
+            options: [
+              t("Elche fressen ihn auf", "Moose eat it"),
+              t("Er wird nach Norwegen verschenkt", "It is given away to Norway"),
+              t("Er wird angezündet", "It gets set on fire"),
+              t("Kinder verkleiden ihn als Rentier", "Children dress it up as a reindeer"),
+            ],
             correct: 2,
             points: 10,
           },
@@ -221,246 +286,107 @@ function build(lang) {
       },
       {
         id: "x4",
-        type: "crowdsays",
-        title: t("Der Familienrat tagt", "The Family Council"),
-        timer: 25,
-        questions: [
-          {
-            id: "x4a",
-            q: t("Was gehört an Heiligabend auf den Tisch?", "What belongs on the Christmas table?"),
-            options: [
-              t("Kartoffelsalat mit Würstchen", "Turkey"),
-              t("Gans oder Ente", "Goose or duck"),
-              t("Raclette oder Fondue", "Raclette or fondue"),
-              t("Etwas ganz ohne Fleisch", "Something without any meat"),
-            ],
-            points: 10,
-            mode: "majority",
-          },
-          {
-            id: "x4b",
-            q: t("Ab wann darf „Last Christmas“ laufen?", "When may “Last Christmas” be played?"),
-            options: [
-              t("Ab Oktober", "From October"),
-              t("Ab dem 1. Advent", "From the first of December"),
-              t("Nur an Weihnachten", "Only at Christmas"),
-              t("Nie wieder", "Never again"),
-            ],
-            points: 10,
-            mode: "majority",
-          },
-          {
-            id: "x4c",
-            q: t("Wann werden die Geschenke ausgepackt?", "When do you unwrap the presents?"),
-            options: [
-              t("Vor dem Essen", "Before dinner"),
-              t("Nach dem Essen", "After dinner"),
-              t("Erst am nächsten Morgen", "On Christmas morning"),
-              t("Heimlich schon vorher", "Secretly, days before"),
-            ],
-            points: 10,
-            mode: "majority",
-          },
-          {
-            id: "x4d",
-            q: t("Was passiert nach dem Festessen zuerst?", "What happens first after the big dinner?"),
-            options: [
-              t("Jemand schläft ein", "Someone falls asleep"),
-              t("Jemand holt den Nachtisch", "Someone fetches dessert"),
-              t("Jemand will etwas spielen", "Someone wants to play a game"),
-              t("Jemand fängt mit dem Abwasch an", "Someone starts on the dishes"),
-            ],
-            points: 10,
-            mode: "majority",
-          },
-          {
-            id: "x4e",
-            q: t(
-              "Gedanken lesen: Welches Türchen nimmt sonst kaum jemand?",
-              "Mind reading: which door will hardly anyone else pick?",
-            ),
-            options: ["6", "13", "17", "24"],
-            points: 10,
-            mode: "minority",
-          },
-        ],
-      },
-      {
-        id: "x5",
-        type: "jeopardy",
-        title: t("Die große Adventswand", "The Big Advent Board"),
-        timer: null,
-        categories: [
-          {
-            id: "x5a",
-            name: t("Plätzchen & Punsch", "Cookies & Punch"),
-            questions: de
-              ? [
-                  clue(
-                    "x5a1",
-                    10,
-                    "Kleine Halbmonde aus Mandeln oder Nüssen, noch warm in Vanillezucker gewälzt.",
-                    "Vanillekipferl",
-                  ),
-                  clue("x5a2", 20, "Diese Hansestadt ist weltberühmt für ihr Marzipan.", "Lübeck"),
-                  clue("x5a3", 30, "So heißt Glühwein in Schweden, dort gern mit Mandeln und Rosinen.", "Glögg"),
-                  clue(
-                    "x5a4",
-                    40,
-                    "Dieses Triebmittel für Lebkuchen wurde früher wirklich aus Geweihen gewonnen.",
-                    "Hirschhornsalz",
-                  ),
-                ]
-              : [
-                  clue(
-                    "x5a1",
-                    10,
-                    "This sweet runaway shouts “You can't catch me!” until he meets a fox.",
-                    "The Gingerbread Man",
-                  ),
-                  clue("x5a2", 20, "Fruit bread from Dresden, hidden under a thick layer of icing sugar.", "Stollen"),
-                  clue("x5a3", 30, "Swedish mulled wine, often served with almonds and raisins.", "Glögg"),
-                  clue("x5a4", 40, "This city in northern Germany is world-famous for its marzipan.", "Lübeck"),
-                ],
-          },
-          {
-            id: "x5b",
-            name: t("Film ab!", "Movie Night"),
-            questions: [
-              clue(
-                "x5b1",
-                10,
-                t(
-                  "Kevin bleibt allein zu Haus. In diese Stadt fliegt seine Familie ohne ihn.",
-                  "Kevin is home alone. This is the city his family flies to without him.",
-                ),
-                "Paris",
-              ),
-              clue(
-                "x5b2",
-                20,
-                t(
-                  "Weihnachtsfeier im Hochhaus und John McClane ohne Schuhe: So heißt dieser Film von 1988.",
-                  "A Christmas party in a skyscraper, and John McClane has no shoes: name this 1988 film.",
-                ),
-                t("Stirb langsam", "Die Hard"),
-              ),
-              clue(
-                "x5b3",
-                30,
-                t("So heißt der treue Hund des Grinch.", "This is the name of the Grinch's loyal dog."),
-                "Max",
-              ),
-              de
-                ? clue(
-                    "x5b4",
-                    40,
-                    "Auf der Treppe dieses sächsischen Schlosses verliert das Aschenbrödel mit den drei Haselnüssen seinen Schuh.",
-                    "Schloss Moritzburg",
-                  )
-                : clue(
-                    "x5b4",
-                    40,
-                    "An angel named Clarence has to help George Bailey to earn his wings in this 1946 film.",
-                    "It's a Wonderful Life",
-                  ),
-            ],
-          },
-          {
-            id: "x5c",
-            name: t("Andere Länder", "Around the World"),
-            questions: [
-              clue(
-                "x5c1",
-                10,
-                t(
-                  "In Spanien kommen viele Geschenke erst am 6. Januar. Sie bringen sie.",
-                  "In Spain, many presents only arrive on 6 January. They bring them.",
-                ),
-                t("Die Heiligen Drei Könige", "The Three Kings"),
-              ),
-              clue(
-                "x5c2",
-                20,
-                t(
-                  "In Schweden trägt am 13. Dezember ein Mädchen Kerzen auf dem Kopf. So heißt sie.",
-                  "On 13 December a girl in Sweden wears a crown of candles. This is her name.",
-                ),
-                "Lucia",
-              ),
-              clue(
-                "x5c3",
-                30,
-                t(
-                  "Diese freundliche Hexe füllt italienischen Kindern in der Nacht zum 6. Januar die Strümpfe.",
-                  "This kind witch fills Italian children's stockings on the night before 6 January.",
-                ),
-                "La Befana",
-              ),
-              clue(
-                "x5c4",
-                40,
-                t(
-                  "Das schenkt man sich in Island an Heiligabend am liebsten. Danach wird es sehr still im Haus.",
-                  "Icelanders love to give each other these on Christmas Eve. After that, the house goes very quiet.",
-                ),
-                t(
-                  "Bücher („Jólabókaflóð“, die Weihnachtsbücherflut)",
-                  "Books (“Jólabókaflóð”, the Christmas book flood)",
-                ),
-              ),
-            ],
-          },
-          {
-            id: "x5d",
-            name: t("Sing weiter!", "Finish the Line"),
-            questions: de
-              ? [
-                  clue("x5d1", 10, "„Lasst mich ein, ihr Kinder, ist so kalt der …“", "Winter („Kling, Glöckchen“)"),
-                  clue(
-                    "x5d2",
-                    20,
-                    "„Still und starr ruht der See, weihnachtlich glänzet der …“",
-                    "Wald („Leise rieselt der Schnee“)",
-                  ),
-                  clue(
-                    "x5d3",
-                    30,
-                    "„O Tannenbaum, o Tannenbaum, wie … sind deine Blätter!“ Und nein, nicht „grün“.",
-                    "treu",
-                  ),
-                  clue(
-                    "x5d4",
-                    40,
-                    "„Einmal werden wir noch wach, …, dann ist Weihnachtstag!“",
-                    "heißa („Morgen, Kinder, wird's was geben“)",
-                  ),
-                ]
-              : [
-                  clue("x5d1", 10, "“Deck the halls with boughs of …”", "holly"),
-                  clue("x5d2", 20, "“Good King Wenceslas looked out on the feast of …”", "Stephen"),
-                  clue("x5d3", 30, "“God rest ye merry, gentlemen, let nothing you …”", "dismay"),
-                  clue(
-                    "x5d4",
-                    40,
-                    "“In the bleak midwinter, frosty wind made …”",
-                    "moan (from “In the Bleak Midwinter”)",
-                  ),
-                ],
-          },
-        ],
-      },
-      {
-        id: "x6",
         type: "morph",
         title: t("Was taut denn da auf?", "What Is Thawing Out?"),
         timer: null,
         questions: [
-          drawing("x6a", "gingerbread-house", "tiles", t("Ein Lebkuchenhaus", "A gingerbread house")),
-          drawing("x6b", "ice-skate", "slices", t("Ein Schlittschuh", "An ice skate")),
-          drawing("x6c", "advent-wreath", "blur", t("Ein Adventskranz", "An Advent wreath")),
-          drawing("x6d", "snow-globe", "zoom", t("Eine Schneekugel", "A snow globe")),
-          drawing("x6e", "rocking-horse", "pixelate", t("Ein Schaukelpferd", "A rocking horse")),
+          drawing("x4a", "gingerbread-house", "tiles", t("Ein Lebkuchenhaus", "A gingerbread house")),
+          drawing(
+            "x4b",
+            "fireplace",
+            "slices",
+            t("Ein Kamin mit Weihnachtssocken", "A fireplace with Christmas stockings"),
+          ),
+          drawing("x4c", "advent-wreath", "blur", t("Ein Adventskranz", "An Advent wreath")),
+          drawing("x4d", "snow-globe", "zoom", t("Eine Schneekugel", "A snow globe")),
+          drawing("x4e", "rocking-horse", "pixelate", t("Ein Schaukelpferd", "A rocking horse")),
+        ],
+      },
+      {
+        id: "x5",
+        type: "typeit",
+        title: t("Buchstabensalat mit Würstchen", "Christmas Alphabet Soup"),
+        timer: 45,
+        questions: de
+          ? [
+              scrambled("x5a", "TERRINE", "Rentier", t),
+              scrambled("x5b", "SOLLTEN", "Stollen", t),
+              scrambled("x5c", "BATMAN NEUN", "Tannenbaum", t),
+              scrambled("x5d", "BUSCHREGEN", "Bescherung", t),
+              scrambled("x5e", "NASCH, MENNE!", "Schneemann", t),
+              scrambled("x5f", "WANN NACHTS HEIM?", "Weihnachtsmann", t),
+            ]
+          : [
+              scrambled("x5a", "LISTEN", "Tinsel", t),
+              scrambled("x5b", "KING COTS", "Stocking", t),
+              scrambled("x5c", "WOLF SNAKE", "Snowflake", t),
+              scrambled("x5d", "CYAN DANCE", "Candy cane", t),
+              scrambled("x5e", "BARGED REIGN", "Gingerbread", t),
+              scrambled("x5f", "RICH FAT HAMSTERS", "Father Christmas", t),
+            ],
+      },
+      {
+        id: "x6",
+        type: "connect",
+        title: t("Der rote Faden im Lametta", "The Thread in the Tinsel"),
+        timer: null,
+        questions: [
+          de
+            ? linked(
+                "x6a",
+                ["Der deutsche Michel", "Ein Gartenzwerg", "Ein Schlumpf", "Der Weihnachtsmann"],
+                "Sie tragen eine Zipfelmütze",
+              )
+            : linked(
+                "x6a",
+                ["One of Snow White's friends", "A garden gnome", "A Smurf", "Santa Claus"],
+                "They wear a floppy, pointed hat",
+              ),
+          de
+            ? linked(
+                "x6b",
+                ["Eine Wahrsagerin", "Eine Eisdiele", "Eine Bowlingbahn", "Ein Weihnachtsbaum"],
+                "Kugeln (aus Glas, aus Eis, zum Rollen, zum Aufhängen)",
+              )
+            : linked(
+                "x6b",
+                ["A sheriff", "A very good restaurant", "A pavement in Hollywood", "The top of the Christmas tree"],
+                "Stars",
+              ),
+          linked(
+            "x6c",
+            [
+              t("Ein Taucher", "A boxing match"),
+              t("Quasimodo", "Quasimodo"),
+              t("Eine Kuh auf der Alm", "Big Ben"),
+              sound("jingle", 8.9),
+            ],
+            t("Glocken", "Bells"),
+          ),
+          linked(
+            "x6d",
+            [
+              t("Reines Gold", "Pure gold"),
+              t("Agent Jack Bauer", "Agent Jack Bauer"),
+              t("Ein ganzer Tag", "One whole day"),
+              t("Ein Adventskalender", "An Advent calendar"),
+            ],
+            t(
+              "Die Zahl 24 (Karat, die Serie, Stunden, Türchen)",
+              "The number 24 (carats, the TV series, hours, doors)",
+            ),
+          ),
+          de
+            ? linked(
+                "x6e",
+                ["Ein Schaukelstuhl", "Ein Hubschrauber", picture("ice-skate"), "Der Schlitten vom Weihnachtsmann"],
+                "Kufen",
+              )
+            : linked(
+                "x6e",
+                ["A power cut", "A romantic dinner", "A birthday cake", picture("advent-wreath")],
+                "Candles",
+              ),
         ],
       },
       {
@@ -522,92 +448,175 @@ function build(lang) {
       },
       {
         id: "x8",
-        type: "hints",
-        title: t("Wer oder was bin ich?", "Who or What Am I?"),
+        type: "jeopardy",
+        title: t("Die große Adventswand", "The Big Advent Board"),
         timer: null,
-        questions: [
+        categories: [
           {
             id: "x8a",
-            answer: t("Rudolph mit der roten Nase", "Rudolph the Red-Nosed Reindeer"),
-            points: 50,
-            minPoints: 10,
-            hints: de
+            name: t("Plätzchen & Punsch", "Cookies & Punch"),
+            questions: de
               ? [
-                  "Ich wurde 1939 für ein Werbeheft erfunden, das ein Kaufhaus verschenkte.",
-                  "Meine Kollegen haben mich lange ausgelacht.",
-                  "Bei Nebel darf ich ganz nach vorne.",
-                  "Ich bin die Nummer neun im Team.",
-                  "Meine Nase leuchtet.",
+                  clue(
+                    "x8a1",
+                    5,
+                    "Kleine Halbmonde aus Mandeln oder Nüssen, noch warm in Vanillezucker gewälzt.",
+                    "Vanillekipferl",
+                  ),
+                  clue(
+                    "x8a2",
+                    10,
+                    "Marzipankartoffeln auf dem bunten Teller? Für Marzipan ist diese Hansestadt weltberühmt.",
+                    "Lübeck",
+                  ),
+                  clue("x8a3", 15, "So heißt Glühwein in Schweden, dort gern mit Mandeln und Rosinen.", "Glögg"),
+                  clue(
+                    "x8a4",
+                    20,
+                    "Dieses Triebmittel für Lebkuchen wurde früher wirklich aus Geweihen gewonnen.",
+                    "Hirschhornsalz",
+                  ),
                 ]
               : [
-                  "I was invented in 1939 for a booklet that a department store gave away.",
-                  "My colleagues used to laugh at me.",
-                  "When it is foggy, I go right to the front.",
-                  "I am number nine on the team.",
-                  "My nose glows.",
+                  clue(
+                    "x8a1",
+                    5,
+                    "This sweet runaway shouts “You can't catch me!” until he meets a fox.",
+                    "The Gingerbread Man",
+                  ),
+                  clue("x8a2", 10, "Fruit bread from Dresden, hidden under a thick layer of icing sugar.", "Stollen"),
+                  clue("x8a3", 15, "Swedish mulled wine, often served with almonds and raisins.", "Glögg"),
+                  clue(
+                    "x8a4",
+                    20,
+                    "Marzipan is a Christmas treat, and this city in northern Germany is world-famous for it.",
+                    "Lübeck",
+                  ),
                 ],
           },
           {
             id: "x8b",
-            answer: t("Der Nussknacker", "The Nutcracker"),
-            points: 50,
-            minPoints: 10,
-            hints: de
-              ? [
-                  "Ich habe kräftige Zähne und war noch nie beim Zahnarzt.",
-                  "Ich trage Uniform und komme oft aus dem Erzgebirge.",
-                  "E. T. A. Hoffmann ließ mich gegen den Mäusekönig kämpfen.",
-                  "Tschaikowski schrieb die Musik zu meinem Ballett.",
-                  "Leg mir eine Walnuss in den Mund und drück den Hebel.",
-                ]
-              : [
-                  "I have strong teeth and have never seen a dentist.",
-                  "I wear a uniform and often come from the Ore Mountains in Germany.",
-                  "E. T. A. Hoffmann made me fight the Mouse King.",
-                  "Tchaikovsky wrote the music for my ballet.",
-                  "Put a walnut in my mouth and push the lever.",
-                ],
+            name: t("Film ab!", "Movie Night"),
+            questions: [
+              clue(
+                "x8b1",
+                5,
+                t(
+                  "Kevin bleibt allein zu Haus. In diese Stadt fliegt seine Familie ohne ihn.",
+                  "Kevin is home alone. This is the city his family flies to without him.",
+                ),
+                "Paris",
+              ),
+              clue(
+                "x8b2",
+                10,
+                t(
+                  "Weihnachtsfeier im Hochhaus und John McClane ohne Schuhe: So heißt dieser Film von 1988.",
+                  "A Christmas party in a skyscraper, and John McClane has no shoes: name this 1988 film.",
+                ),
+                t("Stirb langsam", "Die Hard"),
+              ),
+              clue(
+                "x8b3",
+                15,
+                t("So heißt der treue Hund des Grinch.", "This is the name of the Grinch's loyal dog."),
+                "Max",
+              ),
+              de
+                ? clue(
+                    "x8b4",
+                    20,
+                    "Auf der Treppe dieses sächsischen Schlosses verliert das Aschenbrödel mit den drei Haselnüssen seinen Schuh.",
+                    "Schloss Moritzburg",
+                  )
+                : clue(
+                    "x8b4",
+                    20,
+                    "An angel named Clarence has to help George Bailey to earn his wings in this 1946 film.",
+                    "It's a Wonderful Life",
+                  ),
+            ],
           },
           {
             id: "x8c",
-            answer: t("Der Mistelzweig", "Mistletoe"),
-            points: 50,
-            minPoints: 10,
-            hints: de
-              ? [
-                  "Ich wachse hoch oben in den Bäumen und habe keine Wurzeln in der Erde.",
-                  "In der Biologie nennt man mich einen Halbschmarotzer.",
-                  "Miraculix schneidet mich mit einer goldenen Sichel.",
-                  "Meine Beeren sind weiß, klebrig und nichts zum Naschen.",
-                  "Wer sich unter mir trifft, darf sich küssen.",
-                ]
-              : [
-                  "I grow high up in the trees and have no roots in the ground.",
-                  "Biologists call me a hemiparasite.",
-                  "Getafix, the druid in the Asterix comics, cuts me with a golden sickle.",
-                  "My berries are white, sticky and not for eating.",
-                  "People who meet under me may kiss.",
-                ],
+            name: t("Andere Länder", "Around the World"),
+            questions: [
+              clue(
+                "x8c1",
+                5,
+                t(
+                  "In Spanien kommen viele Geschenke erst am 6. Januar. Sie bringen sie.",
+                  "In Spain, many presents only arrive on 6 January. They bring them.",
+                ),
+                t("Die Heiligen Drei Könige", "The Three Kings"),
+              ),
+              clue(
+                "x8c2",
+                10,
+                t(
+                  "In Schweden trägt am 13. Dezember ein Mädchen Kerzen auf dem Kopf. So heißt sie.",
+                  "On 13 December a girl in Sweden wears a crown of candles. This is her name.",
+                ),
+                "Lucia",
+              ),
+              clue(
+                "x8c3",
+                15,
+                t(
+                  "Diese freundliche Hexe füllt italienischen Kindern in der Nacht zum 6. Januar die Strümpfe.",
+                  "This kind witch fills Italian children's stockings on the night before 6 January.",
+                ),
+                "La Befana",
+              ),
+              clue(
+                "x8c4",
+                20,
+                t(
+                  "Das schenkt man sich in Island an Heiligabend am liebsten. Danach wird es sehr still im Haus.",
+                  "Icelanders love to give each other these on Christmas Eve. After that, the house goes very quiet.",
+                ),
+                t(
+                  "Bücher („Jólabókaflóð“, die Weihnachtsbücherflut)",
+                  "Books (“Jólabókaflóð”, the Christmas book flood)",
+                ),
+              ),
+            ],
           },
           {
             id: "x8d",
-            answer: "Ebenezer Scrooge",
-            points: 50,
-            minPoints: 10,
-            hints: de
+            name: t("Sing weiter!", "Finish the Line"),
+            questions: de
               ? [
-                  "Ich habe ein Büro in London und zähle dort jedes Stück Kohle.",
-                  "Zu Weihnachten fällt mir nur ein Wort ein: „Humbug!“",
-                  "Charles Dickens hat mich 1843 erfunden.",
-                  "In einer einzigen Nacht besuchen mich drei Geister.",
-                  "Auf Englisch hat Dagobert Duck meinen Nachnamen als Vornamen.",
+                  clue("x8d1", 5, "„Lasst mich ein, ihr Kinder, ist so kalt der …“", "Winter („Kling, Glöckchen“)"),
+                  clue(
+                    "x8d2",
+                    10,
+                    "„Still und starr ruht der See, weihnachtlich glänzet der …“",
+                    "Wald („Leise rieselt der Schnee“)",
+                  ),
+                  clue(
+                    "x8d3",
+                    15,
+                    "„O Tannenbaum, o Tannenbaum, wie … sind deine Blätter!“ Und nein, nicht „grün“.",
+                    "treu",
+                  ),
+                  clue(
+                    "x8d4",
+                    20,
+                    "„Einmal werden wir noch wach, …, dann ist Weihnachtstag!“",
+                    "heißa („Morgen, Kinder, wird's was geben“)",
+                  ),
                 ]
               : [
-                  "I have an office in London, where I count every single lump of coal.",
-                  "All I have to say about Christmas is one word: “Humbug!”",
-                  "Charles Dickens invented me in 1843.",
-                  "Three spirits visit me in a single night.",
-                  "A very rich cartoon duck has my last name as his first name.",
+                  clue("x8d1", 5, "“Deck the halls with boughs of …”", "holly"),
+                  clue("x8d2", 10, "“Good King Wenceslas looked out on the feast of …”", "Stephen"),
+                  clue("x8d3", 15, "“God rest ye merry, gentlemen, let nothing you …”", "dismay"),
+                  clue(
+                    "x8d4",
+                    20,
+                    "“In the bleak midwinter, frosty wind made …”",
+                    "moan (from “In the Bleak Midwinter”)",
+                  ),
                 ],
           },
         ],
@@ -631,8 +640,8 @@ function build(lang) {
           {
             id: "x9b",
             q: t(
-              "Wie viele Kilometer sind es vom Nordpol bis nach Berlin?",
-              "How many kilometres is it from the North Pole to London?",
+              "Der Schlitten startet am Nordpol und fliegt geradewegs nach Berlin. Wie viele Kilometer sind das?",
+              "The sleigh takes off at the North Pole and flies straight to London. How many kilometres is that?",
             ),
             answer: de ? 4180 : 4290,
             unit: "km",
@@ -672,57 +681,152 @@ function build(lang) {
       },
       {
         id: "x10",
-        type: "whoknows",
-        title: t("Das große Finale", "The Grand Finale"),
-        timer: 15,
+        type: "hints",
+        title: t("Wer oder was bin ich?", "Who or What Am I?"),
+        timer: null,
         questions: [
           {
             id: "x10a",
-            q: t("Die Rentiere des Weihnachtsmanns", "Santa's reindeer"),
-            answers: ["Dasher", "Dancer", "Prancer", "Vixen", "Comet", "Cupid", "Donner", "Blitzen", "Rudolph"],
-            ordered: false,
-            points: 5,
+            answer: t("Rudolph mit der roten Nase", "Rudolph the Red-Nosed Reindeer"),
+            points: 50,
+            minPoints: 10,
+            hints: de
+              ? [
+                  "Ich wurde 1939 für ein Werbeheft erfunden, das ein Kaufhaus verschenkte.",
+                  "Meine Kollegen haben mich lange ausgelacht.",
+                  "Bei Nebel darf ich ganz nach vorne.",
+                  "Ich bin die Nummer neun im Team.",
+                  "Meine Nase leuchtet.",
+                ]
+              : [
+                  "I was invented in 1939 for a booklet that a department store gave away.",
+                  "My colleagues used to laugh at me.",
+                  "When it is foggy, I go right to the front.",
+                  "I am number nine on the team.",
+                  "My nose glows.",
+                ],
           },
           {
             id: "x10b",
-            q: t("Länder, durch die der nördliche Polarkreis verläuft", "Countries crossed by the Arctic Circle"),
-            answers: de
+            answer: t("Der Nussknacker", "The Nutcracker"),
+            points: 50,
+            minPoints: 10,
+            hints: de
               ? [
-                  "Norwegen",
-                  "Schweden",
-                  "Finnland",
-                  "Russland",
-                  "USA (Alaska)",
-                  "Kanada",
-                  "Dänemark (Grönland)",
-                  "Island",
+                  "Ich habe kräftige Zähne und war noch nie beim Zahnarzt.",
+                  "Ich trage Uniform und komme oft aus dem Erzgebirge.",
+                  "E. T. A. Hoffmann ließ mich gegen den Mäusekönig kämpfen.",
+                  "Tschaikowski schrieb die Musik zu meinem Ballett.",
+                  "Leg mir eine Walnuss in den Mund und drück den Hebel.",
                 ]
-              : ["Norway", "Sweden", "Finland", "Russia", "USA (Alaska)", "Canada", "Denmark (Greenland)", "Iceland"],
+              : [
+                  "I have strong teeth and have never seen a dentist.",
+                  "I wear a uniform and often come from the Ore Mountains in Germany.",
+                  "E. T. A. Hoffmann made me fight the Mouse King.",
+                  "Tchaikovsky wrote the music for my ballet.",
+                  "Put a walnut in my mouth and push the lever.",
+                ],
+          },
+          {
+            id: "x10c",
+            answer: t("Der Mistelzweig", "Mistletoe"),
+            points: 50,
+            minPoints: 10,
+            hints: de
+              ? [
+                  "Ich wachse hoch oben in den Bäumen und habe keine Wurzeln in der Erde.",
+                  "In der Biologie nennt man mich einen Halbschmarotzer.",
+                  "Miraculix schneidet mich mit einer goldenen Sichel.",
+                  "Meine Beeren sind weiß, klebrig und nichts zum Naschen.",
+                  "Wer sich unter mir trifft, darf sich küssen.",
+                ]
+              : [
+                  "I grow high up in the trees and have no roots in the ground.",
+                  "Biologists call me a hemiparasite.",
+                  "Getafix, the druid in the Asterix comics, cuts me with a golden sickle.",
+                  "My berries are white, sticky and not for eating.",
+                  "People who meet under me may kiss.",
+                ],
+          },
+          {
+            id: "x10d",
+            answer: "Ebenezer Scrooge",
+            points: 50,
+            minPoints: 10,
+            hints: de
+              ? [
+                  "Ich habe ein Büro in London und zähle dort jedes Stück Kohle.",
+                  "Zu Weihnachten fällt mir nur ein Wort ein: „Humbug!“",
+                  "Charles Dickens hat mich 1843 erfunden.",
+                  "In einer einzigen Nacht besuchen mich drei Geister.",
+                  "Auf Englisch hat Dagobert Duck meinen Nachnamen als Vornamen.",
+                ]
+              : [
+                  "I have an office in London, where I count every single lump of coal.",
+                  "All I have to say about Christmas is one word: “Humbug!”",
+                  "Charles Dickens invented me in 1843.",
+                  "Three spirits visit me in a single night.",
+                  "A very rich cartoon duck has my last name as his first name.",
+                ],
+          },
+        ],
+      },
+      {
+        id: "x11",
+        type: "toplist",
+        title: t("Die Weihnachts-Charts", "The Christmas Charts"),
+        timer: null,
+        questions: [
+          {
+            id: "x11a",
+            q: t(
+              "Die zehn meistgestreamten Weihnachtslieder auf Spotify",
+              "The ten most-streamed Christmas songs on Spotify",
+            ),
+            points: 10,
+            entries: ranking(SONGS),
+          },
+          {
+            id: "x11b",
+            q: t(
+              "Die zehn erfolgreichsten Weihnachtsfilme an den Kinokassen der Welt",
+              "The ten highest-grossing Christmas films at the world's box office",
+            ),
+            points: 10,
+            entries: ranking(
+              FILMS.map(([german, english, year, takings]) => [
+                t(german, english),
+                `${year} · ${t(`${takings} Mio. $`, `$${takings}m`)}`,
+              ]),
+            ),
+          },
+        ],
+      },
+      {
+        id: "x12",
+        type: "whoknows",
+        title: t("Die große Bescherung", "The Big Unwrapping"),
+        timer: 15,
+        questions: [
+          {
+            id: "x12a",
+            q: t("Die Rentiere des Weihnachtsmanns", "Santa's reindeer"),
+            answers: ["Dasher", "Dancer", "Prancer", "Vixen", "Comet", "Cupid", "Donner", "Blitzen", "Rudolph"],
             ordered: false,
-            points: 5,
+            points: 10,
           },
           de
             ? {
-                id: "x10c",
-                q: "Gewürze, die in Lebkuchengewürz stecken können",
-                answers: [
-                  "Zimt",
-                  "Nelken",
-                  "Ingwer",
-                  "Kardamom",
-                  "Koriander",
-                  "Piment",
-                  "Muskatnuss",
-                  "Muskatblüte (Macis)",
-                  "Anis",
-                  "Sternanis",
-                  "Fenchel",
-                ],
+                id: "x12b",
+                q: "Figuren in der Weihnachtskrippe",
+                answers: words(
+                  "Maria, Josef, Jesuskind, Ochse, Esel, Schaf, Hirte, Engel, Caspar, Melchior, Balthasar, Kamel",
+                ),
                 ordered: false,
-                points: 5,
+                points: 10,
               }
             : {
-                id: "x10c",
+                id: "x12b",
                 q: "The gifts from “The Twelve Days of Christmas”",
                 answers: [
                   "A partridge in a pear tree",
@@ -739,8 +843,19 @@ function build(lang) {
                   "Drummers drumming",
                 ],
                 ordered: true,
-                points: 5,
+                points: 10,
               },
+          {
+            id: "x12c",
+            q: t("Wörter, die mit „Weihnachts…“ anfangen", "Words that follow “Christmas …”"),
+            answers: words(
+              de
+                ? "…abend, …bäckerei, …baum, …beleuchtung, …brief, …dekoration, …engel, …essen, …feier, …ferien, …fest, …film, …gans, …gebäck, …geld, …geschenk, …geschichte, …gruß, …insel, …karte, …kugel, …lied, …mann, …markt, …musik, …mütze, …oratorium, …papier, …plätzchen, …post, …pullover, …pyramide, …schmuck, …stern, …stimmung, …tag, …teller, …wunder, …wunsch, …zeit"
+                : "album, baubles, bonus, cactus, cake, card, carol, concert, cookies, cracker, Day, decorations, dinner, Eve, film, gift, holidays, Island, jumper, lights, market, miracle, morning, movie, music, ornament, party, play, present, pudding, shopping, song, spirit, star, stocking, story, sweater, time, tree, wreath",
+            ),
+            ordered: false,
+            points: 5,
+          },
         ],
       },
     ],

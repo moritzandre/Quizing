@@ -13,7 +13,7 @@
    ==================================================================== */
 
 import { Component, createRef } from "react";
-import { sendOff } from "./ghost.js";
+import { sendOff, whereabouts } from "./ghost.js";
 import { prefersReducedMotion } from "./ui.jsx";
 
 const TIMING = { duration: 650, easing: "cubic-bezier(0.21, 1, 0.4, 1)", composite: "add" }; // --ease-glide
@@ -26,7 +26,7 @@ export default class Glide extends Component {
     if (prefersReducedMotion()) return null;
     return [...this.root.current.children]
       .filter((el) => !el.classList.contains("qn-ghost"))
-      .map((el) => ({ el, x: el.offsetLeft, y: el.offsetTop, box: el.getBoundingClientRect() }));
+      .map((el) => ({ el, x: el.offsetLeft, y: el.offsetTop, box: whereabouts(el) }));
   }
 
   componentDidUpdate(_props, _state, before) {

@@ -31,10 +31,22 @@ export function copyOf(el) {
 }
 
 /**
+ * Where something is on the screen, in its real size: one that is still popping up looks smaller
+ * than it is, and its text would no longer fit.
+ */
+export function whereabouts(el) {
+  const box = el.getBoundingClientRect();
+  const { width, height } = getComputedStyle(el);
+  const w = parseFloat(width) || box.width;
+  const h = parseFloat(height) || box.height;
+  return new DOMRect(box.x + (box.width - w) / 2, box.y + (box.height - h) / 2, w, h);
+}
+
+/**
  * Let something make its exit.
  * @param {HTMLElement} body Its copy, or the element itself once React has let go of it.
  * @param {object} was What it was like before.
- * @param {DOMRect} was.box Where it was on the screen.
+ * @param {DOMRect} was.box Where it was on the screen (`whereabouts`).
  * @param {number} [was.scroll] How far it was scrolled.
  * @param {string} exit The class of its exit.
  * @param {HTMLElement} home The element it is put in. It has to be positioned; without

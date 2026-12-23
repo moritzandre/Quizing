@@ -2,7 +2,19 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { XMAS_QUIZZES } from "./xmasQuiz.js";
 import { CAROLS, carolNotes, noteHz, parseBars } from "./carols.js";
-import { BINARY_TYPES, ROUND_TYPES, clipEnd, countQuestions, mediaSource, normalizeQuiz } from "../lib/model.js";
+import {
+  BINARY_TYPES,
+  ROUND_TYPES,
+  buildHostAux,
+  buildPresentQ,
+  clipEnd,
+  countQuestions,
+  mediaSource,
+  normText,
+  normalizeHostAux,
+  normalizePresent,
+  normalizeQuiz,
+} from "../lib/model.js";
 import { FESTIVE, SPRITES, XMAS_SPRITES, mirrorRow } from "../components/pixelSprites.js";
 import * as art from "../components/xmas/art.js";
 import { THEME_KEYS } from "../components/xmas/giftThemes.js";
@@ -19,8 +31,14 @@ describe.each(["de", "en"])("built-in Christmas quiz (%s)", (lang) => {
 
   it("survives normalizeQuiz with nothing lost or changed", () => {
     expect(normalizeQuiz(structuredClone(quiz))).toMatchObject(quiz);
-    expect(quiz.rounds).toHaveLength(10);
-    expect(countQuestions(quiz)).toBeGreaterThan(50);
+    expect(quiz.rounds).toHaveLength(12);
+    expect(countQuestions(quiz)).toBeGreaterThan(60);
+  });
+
+  it("brings a different kind of round every time, and none that is a matter of opinion", () => {
+    const types = quiz.rounds.map((r) => r.type);
+    expect(new Set(types).size).toBe(types.length);
+    for (const type of ["crowdsays", "spectrum"]) expect(types).not.toContain(type);
   });
 
   it("has unique ids everywhere", () => {
@@ -40,7 +58,7 @@ describe.each(["de", "en"])("built-in Christmas quiz (%s)", (lang) => {
         else if (BINARY_TYPES.includes(round.type)) expect([0, 1], where).toContain(q.correct);
         else if (round.type === "number") expect(Number.isFinite(q.answer), where).toBe(true);
         else if (round.type === "whoknows") expect(new Set(q.answers).size, where).toBe(q.answers.length);
-        else if (round.type === "crowdsays") expect(q.options.length, where).toBeGreaterThan(1);
+        else if (round.type === "toplist") expect(new Set(q.entries.map((e) => e.name)).size, where).toBe(10);
         else if (round.type === "map") {
           expect(Math.abs(q.lat), where).toBeLessThanOrEqual(90);
           expect(Math.abs(q.lng), where).toBeLessThanOrEqual(180);
@@ -49,7 +67,31 @@ describe.each(["de", "en"])("built-in Christmas quiz (%s)", (lang) => {
       }
   });
 
+  it("scrambles words without losing a letter", () => {
+    const letters = (s) => normText(s).match(/[a-z]/g).sort().join("");
+    for (const q of quiz.rounds.find((r) => r.type === "typeit").questions) {
+      const [, mixed] = q.q.match(/[„“]([^“”]+)[“”]/);
+      expect(letters(mixed), q.id).toBe(letters(q.answer));
+      expect(normText(mixed), q.id).not.toBe(normText(q.answer));
+    }
+  });
+
+  it("the whole of a long list reaches the host remote, and only that", () => {
+    const ri = quiz.rounds.findIndex((r) => r.type === "whoknows");
+    quiz.rounds[ri].questions.forEach((q, qi) => {
+      const game = { stage: "question", ri, qi, quiz, players: [] };
+      expect(normalizeHostAux(buildHostAux(game)).whoknows.answers).toEqual(q.answers);
+      expect(JSON.stringify(normalizePresent(buildPresentQ(game)))).not.toContain(q.answers[3]);
+    });
+  });
+
   it("ships every file it plays or shows", () => {
+    for (const { clues } of quiz.rounds.find((r) => r.type === "connect").questions)
+      for (const clue of clues.filter((c) => c.url)) {
+        const file = read(clue.url);
+        if (clue.type === "image") expect(file.subarray(1, 4).toString()).toBe("PNG");
+        else expect(wavSeconds(file)).toBeGreaterThanOrEqual(clue.end);
+      }
     for (const round of quiz.rounds.filter((r) => ["clip", "morph"].includes(r.type)))
       for (const q of round.questions) {
         const file = read(q.url);

@@ -11,7 +11,7 @@
    ==================================================================== */
 
 import { Component, createRef } from "react";
-import { copyOf, sendOff } from "./ghost.js";
+import { copyOf, sendOff, whereabouts } from "./ghost.js";
 import { prefersReducedMotion } from "./ui.jsx";
 
 /**
@@ -29,7 +29,7 @@ export default class Swap extends Component {
     const el = this.content.current;
     const copy = copyOf(el);
     for (const veil of copy.querySelectorAll(".qn-veil")) veil.remove(); // a dialog goes at once
-    return { copy, box: el.getBoundingClientRect(), scroll: el.scrollTop };
+    return { copy, box: whereabouts(el), scroll: el.scrollTop };
   }
 
   componentDidUpdate(before, _state, old) {
