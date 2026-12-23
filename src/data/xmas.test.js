@@ -2,9 +2,10 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { XMAS_QUIZZES } from "./xmasQuiz.js";
 import { CAROLS, carolNotes, noteHz, parseBars } from "./carols.js";
-import { BINARY_TYPES, clipEnd, countQuestions, mediaSource, normalizeQuiz } from "../lib/model.js";
+import { BINARY_TYPES, ROUND_TYPES, clipEnd, countQuestions, mediaSource, normalizeQuiz } from "../lib/model.js";
 import { FESTIVE, SPRITES, XMAS_SPRITES, mirrorRow } from "../components/pixelSprites.js";
 import * as art from "../components/xmas/art.js";
+import { THEME_KEYS } from "../components/xmas/giftThemes.js";
 
 const read = (file) => readFileSync(new URL(`../../public/${file}`, import.meta.url));
 
@@ -96,6 +97,10 @@ describe("Christmas drawings", () => {
   it.each(drawings)("%s is a clean rectangle in known colours", (_, rows) => {
     expect(new Set(rows.map((r) => r.length)).size).toBe(1);
     for (const ch of new Set(rows.join(""))) expect(ch === " " || ch in FESTIVE, `"${ch}"`).toBe(true);
+  });
+
+  it("there is something in the present of every type of round", () => {
+    expect([...THEME_KEYS].sort()).toEqual([...ROUND_TYPES].sort());
   });
 
   it("every avatar is drawn as a left half, which gets mirrored", () => {

@@ -1,10 +1,10 @@
 /* ====================================================================
    CHRISTMAS QUIZ (read-only built-in, listed in the Christmas Edition)
    --------------------------------------------------------------------
-   Ten rounds behind ten Advent doors, in German and in English. Quiz
-   content is not translated by the i18n catalogs, so both languages live
-   here side by side: `t(german, english)` picks one while building, and a
-   few questions simply differ (films, song lines, the last category).
+   Ten rounds in ten presents, in German and in English. Quiz content
+   is not translated by the i18n catalogs, so both languages live here side
+   by side: `t(german, english)` picks one while building, and a few
+   questions simply differ (films, song lines, the last category).
 
    The carols and the drawings are files of our own, baked into
    public/xmas/ by scripts/xmas-assets.mjs: they work offline and nothing
@@ -46,7 +46,7 @@ function build(lang) {
   return {
     id: `xmas-${lang}`,
     sample: true,
-    title: t("Weihnachten in zehn Türchen", "Christmas in Ten Doors"),
+    title: t("Weihnachten in zehn Päckchen", "Christmas in Ten Presents"),
     rounds: [
       {
         id: "x1",

@@ -38,8 +38,8 @@ export const QuizEmblem = ({ n }) => {
   );
 };
 
-export { default as RoundGate } from "./AdventDoor.jsx";
-export { default as RoundTrail } from "./AdventCalendar.jsx";
+export { default as RoundGate } from "./RoundGift.jsx";
+export { default as RoundTrail } from "./GiftTrail.jsx";
 export { default as TimerGauge } from "./Candle.jsx";
 export { default as BigBuzzer } from "./BaubleBuzzer.jsx";
 export { default as AvatarGlobe } from "./SnowGlobe.jsx";

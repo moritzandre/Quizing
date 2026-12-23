@@ -5,7 +5,7 @@
    a space is transparent. Rows of one drawing are all the same length.
    ==================================================================== */
 
-/** Small motifs: behind the calendar doors, in the confetti, on the tree. */
+/** Small motifs: behind the calendar doors, in the little presents, in the confetti, on the tree. */
 // One row per line, so the drawings stay drawings:
 // prettier-ignore
 export const ORNAMENTS = {

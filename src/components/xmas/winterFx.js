@@ -2,17 +2,21 @@
    WINTER FX — snowballs, frost and sparkles in front of the game
    --------------------------------------------------------------------
    Framework-free; played by scene/fxStage.js.
-     reveal            gold sparks fly off the answer
-     correct           two cannons of stars from the bottom corners
-     points            stars fly from the answer to whoever scored
-     wrong             snowballs hit the screen and slide down
-     timeup            frost creeps in from the edges, then melts
-     door/first/buzz … a burst from the thing that caused it
+     unwrap       the lid of a present sails off, its theme rains down
+     reveal       gold sparks fly off the answer
+     correct      two cannons of stars from the bottom corners
+     points       stars fly from the answer to whoever scored
+     wrong        snowballs hit the screen and slide down
+     timeup       frost creeps in from the edges, then melts
+     first/buzz … a burst from the thing that caused it
    ==================================================================== */
 
 import { bayer } from "../pixelArt.js";
 import { ANSWER, flyPoints, startFx } from "../scene/fxStage.js";
-import { TAU, between, box, clamp, makeCanvas, valueNoise } from "../scene/pixelTools.js";
+import { TAU, between, box, clamp, makeCanvas, oneOf, valueNoise } from "../scene/pixelTools.js";
+import { lidOf } from "./giftArt.js";
+import { GIFT, OPENING } from "./giftEngine.js";
+import { themeOf } from "./giftThemes.js";
 
 const GOLD = ["#ffe28a", "#fbbf24", "#ffffff"];
 const SNOW = ["#ffffff", "#dcebff", "#a9cbf2"];
@@ -23,13 +27,81 @@ const FROST = { grow: 0.8, hold: 1.7, melt: 2.7 }; // seconds
 const SOURCES = {
   reveal: [ANSWER, 46, GOLD],
   correct: [ANSWER, 46, GOLD],
-  door: [".qn-door", 60, GOLD, 420], // it needs time to swing open
   first: [".qn-ring", 70, PARTY],
   buzz: [".qn-bauble", 40, SNOW],
   coin: [".qn-float-up", 16, GOLD],
   levelup: [".qn-float-up", 30, PARTY],
   sparkle: [".qn-crown", 34, GOLD],
 };
+
+/** The present of round `n` bursts open (giftEngine.js draws the rest of it). */
+function unpack(fx, { type, n }) {
+  const gift = fx.find(".qn-gift");
+  if (!gift) return;
+  const zoom = gift.h / GIFT.room; // one pixel of the present, in pixels of the effects
+  const x = gift.x;
+  const y = gift.y + gift.h * (OPENING - 0.5);
+
+  // the lid turns over in the air, comes closer and falls out of the picture
+  const lid = lidOf(n);
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const up = fx.H * 0.72;
+  const away = Math.max(fx.W * 0.17, zoom * 60); // on a phone it would cover the title otherwise
+  let age = 0;
+  fx.add((ctx, dt) => {
+    age += dt;
+    const size = zoom * (1 + age * 0.55);
+    const height = y - 8 * zoom - up * age + fx.H * 0.6 * age * age;
+    ctx.save();
+    ctx.translate(x + side * away * (0.65 * (1 - Math.exp(-7 * age)) + age), height);
+    ctx.rotate(side * (0.25 + age * 4.6));
+    ctx.drawImage(lid, (-lid.width / 2) * size, (-lid.height / 2) * size, lid.width * size, lid.height * size);
+    ctx.restore();
+    return height < fx.H + lid.width * size;
+  });
+
+  // like out of a party popper: they shoot off to all sides, then flutter down
+  const { bits } = themeOf(type);
+  let things = Array.from({ length: 34 }, () => {
+    const angle = -TAU / 4 + between(-1.25, 1.25);
+    const speed = fx.H * between(0.8, 2.5);
+    return {
+      picture: oneOf(bits),
+      size: Math.max(1, Math.round(zoom * between(0.7, 1.3))),
+      x: x + between(-14, 14) * zoom,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      turn: Math.random() * TAU,
+      spin: between(4, 11),
+      left: between(1.6, 3),
+    };
+  });
+  fx.add((ctx, dt) => {
+    things = things.filter((o) => {
+      const damp = Math.exp(-2.6 * dt);
+      o.left -= dt;
+      o.vx *= damp;
+      o.vy = o.vy * damp + fx.H * 0.85 * dt;
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
+      o.turn += o.spin * dt;
+      if (o.left > 0.45 || Math.floor(o.left * 16) % 2) {
+        const w = Math.max(1, Math.abs(Math.cos(o.turn)) * o.picture.width * o.size);
+        const h = o.picture.height * o.size;
+        ctx.drawImage(o.picture, o.x - w / 2, o.y - h / 2, w, h);
+      }
+      return o.left > 0 && o.y < fx.H + 20;
+    });
+    return things.length > 0;
+  });
+
+  for (let i = 0; i < 44; i++)
+    fx.spark(x + between(-16, 16) * zoom, y, -TAU / 4 + between(-1.3, 1.3), fx.H * between(0.15, 0.75), GOLD, {
+      life: between(0.5, 1.3),
+      g: fx.H * 0.4,
+    });
+}
 
 function cannons(fx) {
   fx.wake();
@@ -158,7 +230,8 @@ export const startWinterFx = (canvas) =>
     sources: SOURCES,
     tap: SNOW,
     react(kind, detail, fx) {
-      if (kind === "correct") cannons(fx);
+      if (kind === "unwrap") unpack(fx, detail);
+      else if (kind === "correct") cannons(fx);
       else if (kind === "points") flyPoints(detail, fx, GOLD);
       else if (kind === "wrong") throwSnowballs(fx);
       else if (kind === "timeup") freeze(fx);

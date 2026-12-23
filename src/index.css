@@ -19,6 +19,9 @@
    (Of two plain utilities for one property the later in the style sheet wins, not the later class.) */
 @custom-variant soft (:where(&));
 
+/* A low window (a small laptop, the browser's bars taken off): decorations give way to what has to be tapped. */
+@custom-variant short (@media (max-height: 740px));
+
 /* Register the 8-bit accent face as a Tailwind font utility so it stays usable
    inline (`font-pixel`). Used on scores, ranks, and short arcade labels — never
    body text (Press Start 2P is wide + hard to read at length). */

@@ -79,8 +79,10 @@ function launchSleigh(gifts = false) {
 /** The game speaks, the weather answers. */
 function react(kind) {
   const t = sim.t;
-  if (kind === "advance" || kind === "door") sim.gust = -9;
-  else if (kind === "buzz" || kind === "first") sim.waves.push({ born: t });
+  if (kind === "advance") sim.gust = -9;
+  else if (kind === "buzz" || kind === "first") sim.waves.push({ born: t, from: 0.55 });
+  else if (kind === "unwrap")
+    sim.waves.push({ born: t, from: 0.3 }); // the present is further up
   else if (kind === "wrong" || kind === "timeup") sim.darkUntil = t + 1.6;
   else if (kind === "fanfare") launchSleigh(true);
   else if (kind === "win") {
@@ -98,10 +100,10 @@ function moveSnow(dt) {
   const reach = Math.hypot(W, H);
   for (const f of sim.flakes) {
     const d = DEPTHS[f.depth];
-    // a buzz sends a ring outwards that knocks the flakes aside
+    // a bang sends a ring outwards that knocks the flakes aside
     for (const w of sim.waves) {
       const dx = f.x - W / 2;
-      const dy = f.y - H * 0.55;
+      const dy = f.y - H * w.from;
       const dist = Math.hypot(dx, dy) || 1;
       if (Math.abs(dist - (sim.t - w.born) * reach * 0.8) < reach * 0.05) {
         const push = (2 + f.depth) * 55 * dt * k;

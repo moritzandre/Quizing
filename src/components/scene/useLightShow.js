@@ -19,7 +19,7 @@ const SHOWS = {
   levelup: ["party", 2200],
   wrong: ["bad", 2500],
   timeup: ["bad", 2500],
-  door: ["good", 1700],
+  unwrap: ["party", 1600],
   warp: ["party", 1600],
   fanfare: ["party", 4500],
   win: ["party", 9000],

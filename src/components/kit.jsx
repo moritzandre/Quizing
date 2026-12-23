@@ -1,8 +1,8 @@
 /* ====================================================================
    EDITION KIT — the pieces every edition brings in its own design
    --------------------------------------------------------------------
-   The game asks for "the round gate" or "the buzzer" and gets an Advent
-   door and a bauble at Christmas, a warp gate and a planet otherwise. Each
+   The game asks for "the round gate" or "the buzzer" and gets a present
+   and a bauble at Christmas, a warp gate and a planet otherwise. Each
    edition exports the same names from its own kit (space/kit.jsx and
    xmas/kit.jsx), which is one chunk that only that edition downloads.
 

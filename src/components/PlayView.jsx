@@ -1538,7 +1538,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
   const stageW = pres ? "max-w-7xl" : "max-w-6xl";
   const frame = (id, content, { width = stageW, hud = null, foot = null, scoring = {} } = {}) => (
     <div className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""}`}>
-      <Glide className={`mx-auto w-full shrink-0 px-4 pt-9 ${stageW}`}>
+      <Glide className={`z-10 mx-auto w-full shrink-0 px-4 pt-9 ${stageW}`}>
         {Header}
         {hud}
       </Glide>
@@ -1598,10 +1598,10 @@ export default function PlayView({ game, setGame, onExit, room }) {
   if (game.stage === "intro")
     return frame(
       `intro-${game.ri}`,
-      <div className="my-auto py-4 text-center">
+      <div className="my-auto py-4 text-center short:py-1">
         <RoundGate type={round.type} n={game.ri + 1} />
         {/* the title waits until the gate is open */}
-        <div className="qn-after-gate mt-7" style={{ "--after": "1.45s" }}>
+        <div className="qn-after-gate mt-7 short:mt-5" style={{ "--after": "1.45s" }}>
           <p className={`text-sm font-medium uppercase tracking-widest ${ON_SCENE}`}>
             {t("play.round", { n: game.ri + 1 })}
           </p>
@@ -1616,14 +1616,15 @@ export default function PlayView({ game, setGame, onExit, room }) {
             </p>
           )}
         </div>
-        <Button className="mt-6 px-6 py-3.5 text-base" onClick={beginRound}>
+        <Button className="mt-6 px-6 py-3.5 text-base short:mt-4" onClick={beginRound}>
           {t("play.startRound")} <ArrowRight size={18} />
         </Button>
-        <div className="mt-7">
+        <div className="mt-7 short:hidden">
           <RoundTrail current={game.ri} total={quiz.rounds.length} />
         </div>
       </div>,
-      { width: pres ? "max-w-5xl" : "max-w-3xl" },
+      // reaches up behind the header, so that nothing is cut off when it jumps out of its present
+      { width: `-mt-20 pt-20 ${pres ? "max-w-5xl" : "max-w-3xl"}` },
     );
 
   /* ---- jeopardy board ---- */

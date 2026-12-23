@@ -182,8 +182,8 @@ const SEQUENCES = {
 /* ---- Christmas Edition ---- */
 
 /** Bells rung one after another, `step` seconds apart. */
-const chime = (names, step, dur, gain = 0.11) =>
-  names.map((n, i) => ({ voice: "bell", freq: noteHz(n), start: i * step, dur, gain }));
+const chime = (names, step, dur, gain = 0.11, start = 0) =>
+  names.map((n, i) => ({ voice: "bell", freq: noteHz(n), start: start + i * step, dur, gain }));
 /** `n` shakes of the sleigh bells, every second one lighter. */
 const sleighBells = (n, step, gain = 0.04, start = 0) =>
   Array.from({ length: n }, (_, i) => ({ voice: "noise", start: start + i * step, gain: i % 2 ? gain * 0.55 : gain }));
@@ -213,7 +213,22 @@ const XMAS_SEQUENCES = {
   select: chime(["C6"], 0, 0.18, 0.09),
   coin: chime(["E6", "B6"], 0.07, 0.45, 0.12),
   sparkle: chime(["E6", "G6", "C7", "E7"], 0.06, 0.6, 0.09),
-  door: [...chime(["C5", "E5", "G5", "C6", "E6"], 0.09, 0.8, 0.09), ...sleighBells(4, 0.09, 0.03, 0.36)],
+  // A present lands in the snow, and something in it wants out …
+  rattle: [
+    { freq: 130, to: 52, dur: 0.2, type: "triangle", gain: 0.2 },
+    { voice: "noise", dur: 0.14, gain: 0.12, filter: "lowpass", freq: 1100, to: 200 },
+    ...[0.14, 0.235, 0.33, 0.425, 0.52].flatMap((start, i) => [
+      { freq: 200 + i * 24, start, dur: 0.05, type: "square", gain: 0.04 + i * 0.01 },
+      { voice: "noise", start, dur: 0.08, gain: 0.07 + i * 0.025 },
+    ]),
+  ],
+  // … until the lid pops off and the paper tears.
+  unwrap: [
+    { freq: 210, to: 980, dur: 0.1, type: "triangle", gain: 0.24 },
+    { voice: "noise", start: 0.02, dur: 0.26, gain: 0.09, filter: "bandpass", freq: 1500, to: 5600 },
+    ...chime(["C5", "E5", "G5", "C6", "E6"], 0.08, 0.8, 0.07, 0.1),
+    ...sleighBells(5, 0.09, 0.035, 0.4),
+  ],
   jingle: sleighBells(2, 0.05, 0.05),
   toy: sleighBells(3, 0.05, 0.05),
   first: [...chime(["C6", "G6", "C7", "E7"], 0.06, 0.7, 0.11), ...sleighBells(8, 0.07, 0.05, 0.1)],
@@ -227,10 +242,10 @@ export function setSoundEdition(next) {
 
 /**
  * Play a named cue. Silent when muted or WebAudio is unavailable, but always
- * announced to the scenery. A round opens with "warp" (space) or "door"
- * (Christmas); "first" = this phone won the buzzer race; "toy" = somebody plays
- * with what's on the waiting screen.
- * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"sparkle"|"door"|"jingle"|"warp"|"toy"|"first"} kind
+ * announced to the scenery. A round opens with "warp" (space), or with "rattle"
+ * and "unwrap" (Christmas); "first" = this phone won the buzzer race; "toy" =
+ * somebody plays with what's on the waiting screen.
+ * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"sparkle"|"rattle"|"unwrap"|"jingle"|"warp"|"toy"|"first"} kind
  * @param {any} [detail] For the scenery only, see lib/cues.js.
  */
 export function playSound(kind, detail) {
