@@ -34,7 +34,7 @@ export function SantaHat() {
  * @param {object} props
  * @param {string} props.name A key from SPRITE_KEYS or XMAS_SPRITE_KEYS.
  * @param {string} [props.color] The tile colour the sprite sits on.
- * @param {number} [props.size]
+ * @param {number|string} [props.size] Pixels or a CSS length.
  */
 export function PixelSprite({ name, color = "#6366f1", size = 24 }) {
   const grid = SPRITES[name] || XMAS_SPRITES[name] || SPRITES[DEFAULT_KEY];
@@ -59,11 +59,9 @@ export function PixelSprite({ name, color = "#6366f1", size = 24 }) {
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      width={size}
-      height={size}
       shapeRendering="crispEdges"
       aria-hidden="true"
-      style={{ display: "block" }}
+      style={{ display: "block", width: size, height: size }}
     >
       {rects}
       <g className="qn-eyes" style={{ animationDelay: `${-blink}s` }}>

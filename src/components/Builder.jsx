@@ -34,6 +34,9 @@ import {
   MORPH_EFFECTS,
   HINT_TYPES,
   BATCHABLE_TYPES,
+  SPEED_TYPES,
+  SPEED_BONUS,
+  PLACE_TYPES,
   makeAnyChar,
   anyCellValue,
   ANYTHINGLE_TRAITS,
@@ -1147,6 +1150,27 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                               <option value="each">{t("builder.revealEach")}</option>
                               <option value="end">{t("builder.revealEnd")}</option>
                             </select>
+                          </label>
+                        </>
+                      )}
+                      {/* what comes on top of the points; nobody races in a pub-quiz round */}
+                      {(PLACE_TYPES.includes(r.type) || (SPEED_TYPES.includes(r.type) && r.reveal !== "end")) && (
+                        <>
+                          <span className="text-stone-300 dark:text-stone-600">·</span>
+                          <label
+                            className="inline-flex cursor-pointer select-none items-center gap-2"
+                            title={t(
+                              SPEED_TYPES.includes(r.type) ? "builder.speedBonusHint" : "builder.paidPlacesHint",
+                              { n: SPEED_BONUS * 100 },
+                            )}
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 rounded accent-indigo-600"
+                              checked={!r.flat}
+                              onChange={(e) => setRound(r.id, { flat: e.target.checked ? undefined : true })}
+                            />
+                            {t(SPEED_TYPES.includes(r.type) ? "builder.speedBonus" : "builder.paidPlaces")}
                           </label>
                         </>
                       )}

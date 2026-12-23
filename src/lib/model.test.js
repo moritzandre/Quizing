@@ -14,6 +14,12 @@ import {
   crowdWinners,
   matchTyped,
   spectrumScore,
+  speedPoints,
+  speedCounts,
+  placePoints,
+  scoreAnswers,
+  answerRows,
+  roundRules,
   batchAnswerText,
   BATCHABLE_TYPES,
   clipLadderActive,
@@ -58,6 +64,8 @@ import {
   ANYTHINGLE_TRAITS,
   ANY_QUOTE_AFTER,
   ANY_COLORS_AFTER,
+  ROUND_TYPES,
+  makeQuestion,
 } from "./model.js";
 import { ANYTHINGLE_DB, findAnyChar } from "../data/anythingle.js";
 
@@ -324,10 +332,10 @@ describe("normalizeQuiz", () => {
   it("coerces corrupt question fields", () => {
     const q = normalizeQuiz({
       rounds: [
-        { type: "classic", questions: [{ q: 7, a: null, points: "abc" }] },
+        { type: "classic", questions: [{ q: ["7"], a: null, points: "abc" }] },
         { type: "hints", questions: [{ answer: "X", hints: "not-an-array" }] },
         { type: "map", questions: [{ q: "W?", lat: "12.5", lng: "" }] },
-        { type: "jeopardy", categories: [{ name: 3, questions: [{ clue: "C", points: NaN }] }] },
+        { type: "jeopardy", categories: [{ name: [3], questions: [{ clue: "C", points: NaN }] }] },
       ],
     });
     expect(q.rounds[0].questions[0]).toMatchObject({ q: "", a: "", points: 10 });
@@ -427,7 +435,7 @@ describe("normalizeQuiz", () => {
   it("normalizes choice rounds: clamps correct, coerces options, defaults", () => {
     const q = normalizeQuiz({
       rounds: [
-        { type: "choice", questions: [{ q: "Q", options: ["a", 7, "c"], correct: 9 }] },
+        { type: "choice", questions: [{ q: "Q", options: ["a", {}, "c"], correct: 9 }] },
         { type: "choice", questions: [{}] },
       ],
     });
@@ -550,12 +558,32 @@ describe("normalizeQuiz", () => {
     });
     expect(q.rounds[0].questions[0]).toMatchObject({
       q: "Pizza topping?",
-      options: ["a", "", "c"],
+      options: ["a", "7", "c"],
       mode: "minority",
       points: 15,
     });
     expect(q.rounds[1].questions[0]).toMatchObject({ options: ["", "", "", ""], mode: "majority", points: 10 });
     expect(q.rounds[2].questions[0].options).toEqual(["a", "b", "c", "d", "e", "f"]); // capped at 6
+  });
+
+  it("a number is an answer like any other (an AI writes a year without quotes)", () => {
+    const questions = [
+      ["classic", { q: 1, a: 1989 }, { q: "1", a: "1989" }],
+      ["choice", { q: "?", options: [1984, 1986, "1988"] }, { options: ["1984", "1986", "1988"] }],
+      ["typeit", { q: "?", answer: 4711, accept: [4712] }, { answer: "4711", accept: ["4712"] }],
+      ["hints", { answer: 7, hints: [3, "+", { type: "text", text: 4 }] }, { answer: "7", hints: ["3", "+", "4"] }],
+      ["toplist", { q: "?", entries: [{ name: 300, value: 2006 }] }, { entries: [{ name: "300", value: "2006" }] }],
+      ["whoknows", { q: "?", answers: [2, 3, NaN, null] }, { answers: ["2", "3"] }],
+    ];
+    for (const [type, given, wanted] of questions)
+      expect(normalizeQuiz({ rounds: [{ type, questions: [given] }] }).rounds[0].questions[0], type).toMatchObject(
+        wanted,
+      );
+    const board = { type: "jeopardy", categories: [{ name: 1990, questions: [{ clue: 1, answer: 2, points: 10 }] }] };
+    expect(normalizeQuiz({ rounds: [board] }).rounds[0].categories[0]).toMatchObject({
+      name: "1990",
+      questions: [{ clue: "1", answer: "2" }],
+    });
   });
 
   it("normalizes typeit rounds: coerces answer, drops blank accepts, caps at 12", () => {
@@ -675,7 +703,7 @@ describe("normalizeQuiz", () => {
                 { type: "image", url: 5 },
                 { type: "map", lat: "1.5", lng: "x", name: 9 },
                 { type: "bogus", text: "t" },
-                42,
+                true,
               ],
             },
           ],
@@ -687,7 +715,7 @@ describe("normalizeQuiz", () => {
     expect(hints[1]).toEqual({ type: "image", url: "" });
     expect(hints[2]).toEqual({ type: "map", lat: 1.5, lng: null, name: "" });
     expect(hints[3]).toBe("t"); // unknown type → text → str(h.text)
-    expect(hints[4]).toBe(""); // non-string/object → ""
+    expect(hints[4]).toBe(""); // neither a text nor an object
   });
 
   it("normalizes video trim (start/end) and map tileLayer with safe defaults", () => {
@@ -1121,6 +1149,180 @@ describe("spectrumScore (Spectrum bands)", () => {
   });
 });
 
+describe("speedPoints (a quick right answer earns extra)", () => {
+  it("pays half as much again at first, then less and less, but never below the points", () => {
+    expect(speedPoints(10, 0, 20)).toBe(15);
+    expect(speedPoints(10, 2000, 20)).toBe(15); // reading time
+    expect(speedPoints(10, 11000, 20)).toBe(13);
+    expect(speedPoints(10, 20000, 20)).toBe(10);
+    expect(speedPoints(10, 999999, 20)).toBe(10); // answered after the timer
+    const all = Array.from({ length: 30 }, (_, s) => speedPoints(20, s * 1000, 25));
+    expect(all).toEqual([...all].sort((a, b) => b - a));
+  });
+  it("a longer timer leaves more time for the bonus; without one it takes twenty seconds", () => {
+    expect(speedPoints(10, 15000, 60)).toBeGreaterThan(speedPoints(10, 15000, 20));
+    expect(speedPoints(10, 15000, null)).toBe(speedPoints(10, 15000, 20));
+    expect(speedPoints(10, 1000, 1)).toBe(15); // shorter than the reading time
+  });
+  it("an unknown time earns no bonus", () => {
+    expect(speedPoints(10, undefined, 20)).toBe(10);
+    expect(speedPoints(undefined, NaN)).toBe(10);
+  });
+  it("counts where everybody answers at once, unless the round is flat or a pub quiz", () => {
+    expect(speedCounts({ type: "choice" })).toBe(true);
+    expect(speedCounts({ type: "typeit", reveal: "each" })).toBe(true);
+    expect(speedCounts({ type: "choice", reveal: "end" })).toBe(false);
+    expect(speedCounts({ type: "truefalse", flat: true })).toBe(false);
+    expect(speedCounts({ type: "classic" })).toBe(false);
+    expect(speedCounts(undefined)).toBe(false);
+  });
+});
+
+describe("placePoints (guesses are paid by place)", () => {
+  const guesses = (...offs) => offs.map((off, i) => ({ id: "abcdefgh"[i], off }));
+  it("pays the better half, three at the most", () => {
+    expect(placePoints(guesses(5, 1, 9, 3, 7, 2), 20)).toEqual({ b: 20, f: 10, d: 5 });
+    expect(placePoints(guesses(5, 1, 9), 20)).toEqual({ b: 20, a: 10 });
+    expect(placePoints(guesses(5, 1), 20)).toEqual({ b: 20 });
+    expect(placePoints(guesses(5), 20)).toEqual({ a: 20 });
+    expect(placePoints([], 20)).toEqual({});
+  });
+  it("goes by how many play along, not by how many guessed", () => {
+    expect(placePoints(guesses(5, 1), 20, { players: 6 })).toEqual({ b: 20, a: 10 });
+  });
+  it("equally close is the same place, and the one after it stays empty", () => {
+    expect(placePoints(guesses(2, 2, 3, 4, 5, 6), 20)).toEqual({ a: 20, b: 20, c: 5 });
+    expect(placePoints(guesses(1, 2, 2, 2, 5, 6), 20)).toEqual({ a: 20, b: 10, c: 10, d: 10 });
+  });
+  it("a flat round only pays the closest", () => {
+    expect(placePoints(guesses(5, 1, 9, 3), 20, { flat: true })).toEqual({ b: 20 });
+  });
+  it("leaves out whoever didn't guess and never rounds down to nothing", () => {
+    expect(placePoints([{ id: "a", off: NaN }, { id: "b", off: 4 }, null], 20, { players: 3 })).toEqual({ b: 20 });
+    expect(placePoints(guesses(1, 2, 3, 4, 5, 6), 1)).toEqual({ a: 1, b: 1, c: 1 });
+  });
+});
+
+describe("scoreAnswers (what everybody's answer is worth)", () => {
+  const ids = ["a", "b", "c", "d"];
+  const quiz = (type, q, extra = {}) => {
+    const round = normalizeQuiz({ rounds: [{ type, questions: [q], ...extra }] }).rounds[0];
+    return [round, round.questions[0]];
+  };
+  const score = (type, q, given, extra) => scoreAnswers(...quiz(type, q, extra), { ids, ...given });
+
+  it("a tapped option: right is right, and quick is more", () => {
+    const q = { q: "?", options: ["x", "y", "z"], correct: 1, points: 10 };
+    const given = { answers: { a: 1, b: 1, c: 0 }, took: { a: 1000, b: 11000, c: 500 } };
+    expect(score("choice", q, given, { timer: 20 })).toEqual({ a: 15, b: 13 });
+    expect(score("choice", q, given, { timer: 20, flat: true })).toEqual({ a: 10, b: 10 });
+    expect(score("choice", q, given, { timer: 20, reveal: "end" })).toEqual({ a: 10, b: 10 });
+    expect(score("choice", q, { answers: { a: 1 } })).toEqual({ a: 10 }); // nobody knows how long it took
+    expect(score("truefalse", { q: "?", correct: 0, points: 4 }, { answers: { a: 0, b: 1 }, took: { a: 0 } })).toEqual({
+      a: 6,
+    });
+  });
+  it("a typed answer scores in every accepted spelling", () => {
+    const q = { q: "?", answer: "Père Noël", accept: ["Weihnachtsmann"], points: 10 };
+    const answers = { a: "pere noel", b: "weihnachtsmann ", c: "Osterhase", d: "" };
+    expect(score("typeit", q, { answers })).toEqual({ a: 10, b: 10 });
+  });
+  it("guesses and pins are paid by place, and a blank one is no guess", () => {
+    const answers = { a: 90, b: 111, c: "", d: null };
+    expect(score("number", { q: "?", answer: 100, points: 20 }, { answers })).toEqual({ a: 20, b: 10 });
+    expect(score("number", { q: "?", answer: 100, points: 20 }, { answers }, { flat: true })).toEqual({ a: 20 });
+    expect(score("number", { q: "?", answer: null, points: 20 }, { answers })).toEqual({});
+    const pins = { a: { lat: 40, lng: 9 }, b: { lat: 48, lng: 11 }, c: { lat: 49, lng: 11 } };
+    expect(score("map", { q: "?", lat: 48, lng: 11, points: 20 }, { pins })).toEqual({ b: 20, c: 10 });
+    expect(score("map", { q: "?", lat: null, lng: null, points: 20 }, { pins })).toEqual({});
+  });
+  it("the crowd and the spectrum score as before", () => {
+    const vote = { q: "?", options: ["x", "y"], points: 10 };
+    const answers = { a: 0, b: 0, c: 1 };
+    expect(score("crowdsays", { ...vote, mode: "majority" }, { answers })).toEqual({ a: 10, b: 10 });
+    expect(score("crowdsays", { ...vote, mode: "minority" }, { answers })).toEqual({ c: 10 });
+    expect(score("crowdsays", { ...vote, mode: "poll" }, { answers })).toEqual({});
+    const scale = { q: "?", left: "l", right: "r", target: 50, band: 10, points: 10 };
+    expect(score("spectrum", scale, { answers: { a: 55, b: 65, c: 99, d: "" } })).toEqual({ a: 10, b: 6 });
+  });
+  it("in a pub quiz the buzzer rounds are typed too; otherwise the host scores them", () => {
+    const q = { q: "?", a: "Rudolph", points: 10 };
+    expect(score("classic", q, { answers: { a: "rudolph" } }, { reveal: "end" })).toEqual({ a: 10 });
+    expect(score("classic", q, { answers: { a: "rudolph" } })).toEqual({});
+    expect(scoreAnswers({ type: "choice" }, undefined, { ids })).toEqual({});
+  });
+  it("a question worth nothing gives nothing", () => {
+    expect(score("number", { q: "?", answer: 1, points: 0 }, { answers: { a: 1 } })).toEqual({});
+    expect(score("choice", { q: "?", options: ["x"], correct: 0, points: 0 }, { answers: { a: 0 } })).toEqual({});
+  });
+});
+
+describe("answerRows (who answered what, and what it earned)", () => {
+  const ids = ["a", "b", "c", "d"];
+  it("the best first: by points, then by how close, then by how quick", () => {
+    const number = { type: "number", timer: null };
+    const answers = { a: 90, b: 101, c: 300, d: "" };
+    expect(answerRows(number, { answer: 100 }, { ids, answers, awarded: { a: 10, b: 20 } })).toEqual([
+      { id: "b", pts: 20, said: 101, off: 1, ms: null },
+      { id: "a", pts: 10, said: 90, off: 10, ms: null },
+      { id: "c", pts: 0, said: 300, off: 200, ms: null },
+    ]);
+    const choice = { type: "choice", timer: 20 };
+    const taps = { answers: { a: 0, b: 1, c: 1 }, took: { a: 900, b: 5000, c: 3000 }, awarded: {} };
+    expect(answerRows(choice, { correct: 1 }, { ids, ...taps }).map((r) => [r.id, r.ms])).toEqual([
+      ["a", 900],
+      ["c", 3000],
+      ["b", 5000],
+    ]);
+    expect(answerRows({ ...choice, flat: true }, { correct: 1 }, { ids, ...taps })[0].ms).toBeNull();
+  });
+  it("on a map it's the distance that tells, never the coordinates", () => {
+    const pins = { a: { lat: 48, lng: 11 }, b: { lat: 50, lng: 11 } };
+    const [first, second] = answerRows({ type: "map" }, { lat: 48, lng: 11 }, { ids, pins, awarded: { a: 20 } });
+    expect(first).toEqual({ id: "a", pts: 20, said: "", off: 0, ms: null });
+    expect(Math.round(second.off)).toBe(222);
+  });
+  it("lists whoever the host gave points, and is empty where the buzzer decides", () => {
+    expect(answerRows({ type: "typeit" }, { answer: "x" }, { ids, awarded: { d: 5 } })).toEqual([
+      { id: "d", pts: 5, said: "", off: null, ms: null },
+    ]);
+    expect(answerRows({ type: "classic", reveal: "each" }, {}, { ids, answers: { a: "x" } })).toEqual([]);
+  });
+});
+
+describe("roundRules (what the intro says about time and points)", () => {
+  const keys = (round) => roundRules(round).map((r) => r.key);
+  it("names what matters in this round", () => {
+    expect(roundRules({ type: "choice", timer: 25 })).toEqual([
+      { key: "perQuestion", n: 25 },
+      { key: "speed", n: 50 },
+    ]);
+    expect(keys({ type: "choice", timer: null, flat: true })).toEqual([]);
+    expect(keys({ type: "number", timer: 45 })).toEqual(["perQuestion", "places"]);
+    expect(keys({ type: "map", flat: true })).toEqual(["closest"]);
+    expect(keys({ type: "morph" })).toEqual(["ladder"]);
+    expect(keys({ type: "clip", reveal: "end" })).toEqual(["batch"]);
+    expect(roundRules({ type: "whoknows", timer: null })).toEqual([{ key: "perAnswer", n: 20 }]);
+  });
+  it("reaches the TV with the intro, and only what is known", () => {
+    const game = { stage: "intro", ri: 0, quiz: { rounds: [{ type: "typeit", timer: 30, questions: [] }] } };
+    const sent = buildPresentQ(game);
+    expect(normalizePresent(sent).rules).toEqual(roundRules(game.quiz.rounds[0]));
+    expect(normalizePresent({ rules: [{ key: "<b>" }, null, { key: "speed", n: "x" }] }).rules).toEqual([
+      { key: "speed", n: 0 },
+    ]);
+    expect(normalizePresent({ rules: "junk" }).rules).toEqual([]);
+  });
+  it("a round is only stored as flat where that means something", () => {
+    const flat = (type, value) => normalizeQuiz({ rounds: [{ type, flat: value, questions: [] }] }).rounds[0].flat;
+    expect(flat("choice", true)).toBe(true);
+    expect(flat("map", true)).toBe(true);
+    expect(flat("choice", "yes")).toBeUndefined();
+    expect(flat("classic", true)).toBeUndefined();
+    expect("flat" in normalizeQuiz({ rounds: [{ type: "choice", questions: [] }] }).rounds[0]).toBe(false);
+  });
+});
+
 describe("pub-quiz batch state (normalizeGame + buildLive)", () => {
   const batchedQuiz = {
     rounds: [{ type: "choice", reveal: "end", questions: [{ q: "Q1", options: ["a", "b"], correct: 0 }] }],
@@ -1469,6 +1671,22 @@ describe("presenter payloads", () => {
     expect(revealed.reveal.guesses).toEqual([{ lat: 1, lng: 2, color: "#6366f1", label: "Ann" }]);
   });
 
+  it("who said what reaches the TV only after the reveal, and cleaned up", () => {
+    const results = [
+      { id: "a", pts: 12, said: 2, ms: 4200 },
+      { id: "b", pts: 0, said: "x".repeat(200), off: 3.5 },
+      { pts: 5 },
+      "junk",
+    ];
+    expect(buildLive(game(), { results }).reveal).toBeUndefined();
+    const live = normalizeLive(buildLive(game({ revealed: true }), { results }));
+    expect(live.reveal.results).toEqual([
+      { id: "a", pts: 12, said: 2, off: null, ms: 4200 },
+      { id: "b", pts: 0, said: "x".repeat(60), off: 3.5, ms: null },
+    ]);
+    expect(normalizeLive({ reveal: { results: "junk" } }).reveal.results).toEqual([]);
+  });
+
   it("buildLive strips standings to id/name/score/color/emoji", () => {
     const live = buildLive(game());
     expect(live.standings).toEqual([
@@ -1510,6 +1728,43 @@ describe("presenter payloads", () => {
     expect(buildLive(g).qKey).toBe("1-2");
     expect(normalizeLive({ qKey: "3-4" }).qKey).toBe("3-4");
     expect(normalizeLive({}).qKey).toBe("");
+  });
+
+  it("the clues of a jeopardy board have a key each, the same in both payloads", () => {
+    const clue = (id) => ({ id, clue: id, answer: id, points: 10 });
+    const quiz = { rounds: [{ type: "jeopardy", categories: [{ questions: [clue("a"), clue("b")] }] }] };
+    const keys = [0, 1].map((qi) => {
+      const g = game({ quiz, tile: { ci: 0, qi } });
+      expect(buildLive(g).qKey).toBe(buildPresentQ(g).qKey);
+      return normalizePresent(buildPresentQ(g)).qKey;
+    });
+    expect(new Set(keys).size).toBe(2);
+    expect(normalizePresent({ ri: 1, qi: 2 }).qKey).toBe("1-2"); // a host of the previous version
+  });
+
+  it("the TV learns who has answered, but not what", () => {
+    const live = buildLive(game(), { answered: ["a", "", 5, null, "b"] });
+    expect(live.answered).toEqual(["a", "b"]);
+    expect(normalizeLive(live).answered).toEqual(["a", "b"]);
+    expect(buildLive(game()).answered).toEqual([]);
+    expect(normalizeLive({ answered: "junk" }).answered).toEqual([]);
+  });
+
+  it("everything a question shows arrives on the TV, whatever the round type", () => {
+    // no field at its default, so that one which gets lost on the way is noticed
+    const set = {
+      ...{ q: "?", clue: "c", url: "https://x.y/z.mp3", urlA: "a", urlB: "b", unit: "km", left: "l", right: "r" },
+      ...{ audioOnly: true, reverse: true, start: 3, end: 9, steps: 2, points: 35, effect: "zoom", mode: "minority" },
+      ...{ tileLayer: "satellite", street: "123", options: ["x", "y"], hints: ["h", "i"], clues: ["j", "k"] },
+      ...{ media: { type: "image", url: "https://x.y/z.png" }, entries: [{ name: "n" }, { name: "m" }] },
+    };
+    for (const type of ROUND_TYPES) {
+      const q = { ...makeQuestion(type), ...set };
+      const round = type === "jeopardy" ? { type, categories: [{ questions: [q] }] } : { type, questions: [q] };
+      const sent = buildPresentQ(game({ tile: { ci: 0, qi: 0 }, quiz: { rounds: [round] } }));
+      expect(Object.keys(sent.q).length, type).toBeGreaterThan(0);
+      expect(normalizePresent(sent).q, type).toMatchObject(sent.q);
+    }
   });
 
   it("normalizeLive validates the transport action + soundOnTv + volume against junk", () => {
@@ -1874,8 +2129,7 @@ describe("presenter payloads", () => {
     const aux = buildHostAux(g);
     expect(aux.whoknows).toEqual({ answers: ["Lion", "Tiger", "Puma"], ordered: true });
     // The TV-facing present payload must NOT carry the answers (only the count).
-    expect(buildPresentQ(g).q).toMatchObject({ total: 3 });
-    expect(buildPresentQ(g).q.answers).toBeUndefined();
+    expect(buildPresentQ(g).q).toEqual({ q: "Cats" });
   });
 
   it("buildHostAux is empty for non-whoknows rounds and off the question stage", () => {
@@ -2180,11 +2434,10 @@ describe("Anythingle", () => {
       ...over,
     });
 
-  it("present payload carries only the prompt + pool size, never the secret", () => {
+  it("present payload carries only the prompt, never the secret", () => {
     const g = anyGame();
     const present = buildPresentQ(g);
-    expect(present.q.poolSize).toBe(1);
-    expect("target" in present.q).toBe(false);
+    expect(present.q).toEqual({ q: g.quiz.rounds[0].questions[0].q });
     expect(JSON.stringify(present)).not.toContain("Luke Skywalker");
   });
 

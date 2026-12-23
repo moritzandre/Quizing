@@ -53,6 +53,7 @@ import { Backdrop } from "./kit.jsx";
 import Glide from "./Glide.jsx";
 import Swap from "./Swap.jsx";
 import RoundBody from "./RoundBody.jsx";
+import RoundRules from "./RoundRules.jsx";
 import JeopardyBoard from "./JeopardyBoard.jsx";
 
 /** Rounds whose question is nothing but text need less room for it. */
@@ -91,7 +92,7 @@ export default function HostRemoteView({ code }) {
   const type = present?.roundType;
   // Only treat `live` as current when its qKey matches the present question (same guard
   // the TV uses) — otherwise a just-changed question briefly shows the previous reveal.
-  const presentQKey = present ? `${present.ri ?? 0}-${present.qi ?? 0}` : "";
+  const presentQKey = present?.qKey || "";
   const liveCurrent = !live?.qKey || live.qKey === presentQKey;
   const revealed = liveCurrent && !!live?.revealed;
   // Pub-quiz round phases: collect (lock answers, no reveals) vs the review pass.
@@ -191,6 +192,8 @@ export default function HostRemoteView({ code }) {
       toplist={live?.toplist || null}
       tally={live?.tally || null}
       review={!!live?.review}
+      players={standings}
+      value={liveCurrent ? value : 0}
     />
   ) : stage === "end" ? (
     <h2 className="py-4 text-center text-2xl font-bold">
@@ -202,7 +205,10 @@ export default function HostRemoteView({ code }) {
         <Words text={present.roundTitle || roundLabel} />
       </h2>
       {stage === "intro" && type && (
-        <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">{t(`round.${type}.desc`)}</p>
+        <>
+          <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">{t(`round.${type}.desc`)}</p>
+          <RoundRules rules={present.rules} />
+        </>
       )}
     </div>
   );
@@ -294,11 +300,7 @@ export default function HostRemoteView({ code }) {
                   </div>
                   <div className="flex items-center justify-center gap-3">
                     <span className="text-sm font-medium text-stone-600 dark:text-stone-300">{t("play.wkClaim")}</span>
-                    <Step
-                      label="-1"
-                      className="p-2.5"
-                      onClick={() => sendCtrl("wkClaim", { n: Math.max(1, wkClaimed - 1) })}
-                    >
+                    <Step label="-1" className="p-2.5" onClick={() => sendCtrl("wkClaim", { by: -1 })}>
                       <Minus size={16} />
                     </Step>
                     <span
@@ -311,7 +313,7 @@ export default function HostRemoteView({ code }) {
                       label="+1"
                       className="p-2.5"
                       disabled={wkAnswers.length > 0 && wkClaimed >= wkAnswers.length}
-                      onClick={() => sendCtrl("wkClaim", { n: wkClaimed + 1 })}
+                      onClick={() => sendCtrl("wkClaim", { by: 1 })}
                     >
                       <Plus size={16} />
                     </Step>
@@ -350,6 +352,9 @@ export default function HostRemoteView({ code }) {
                       );
                     })}
                   </div>
+                  <Button variant="outline" className={BIG} onClick={() => sendCtrl("wkExtra")}>
+                    <Plus size={18} /> {t("play.wkExtra")}
+                  </Button>
                   <Button variant="danger" className={BIG} onClick={() => sendCtrl("wkBust")}>
                     {t("play.wkEndTurn")}
                   </Button>

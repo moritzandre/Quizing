@@ -26,6 +26,7 @@ import {
   Plus,
   BarChart3,
   ChevronLeft,
+  Zap,
 } from "lucide-react";
 import { usePlayerRoom } from "./useRoom.js";
 import { usePlayerbase } from "./usePlayerbase.js";
@@ -104,6 +105,7 @@ export default function JoinView({ code }) {
 
   const phase = room.state?.phase || "idle";
   const qKey = room.state?.qKey;
+  const asked = room.state?.asked; // a new one whenever a question is put, even the same one again
   const mapTile = room.state?.mapTile === "satellite" ? "satellite" : "map";
   const lockedBy = room.state?.lockedBy || null;
   const teams = room.state?.teams || null;
@@ -123,7 +125,7 @@ export default function JoinView({ code }) {
     setPinSent(false);
     setAnswer(null);
     setAnswerSent(false);
-  }, [qKey]);
+  }, [qKey, asked]);
 
   // Celebrate a points gain: stars fly up to our score, and when they land it counts up
   // to a coin's sound (or a climb, if our rank improved). Tracks the previous score/rank
@@ -435,11 +437,18 @@ export default function JoinView({ code }) {
 
   // ---- shared fragments ----
   const field = "mb-1 text-sm font-medium text-stone-600 dark:text-stone-300";
-  /** What to do here, on a plate over the scenery. */
+  /** What to do here, on a plate over the scenery, and whether it pays to be quick. */
   const task = (Icon, text) => (
-    <p className={`mb-3 flex shrink-0 items-center gap-2 text-sm font-medium ${PLATE}`}>
-      <Icon size={16} className="shrink-0" /> {text}
-    </p>
+    <div className="mb-3 flex shrink-0 flex-wrap items-center gap-1.5">
+      <p className={`flex items-center gap-2 text-sm font-medium ${PLATE}`}>
+        <Icon size={16} className="shrink-0" /> {text}
+      </p>
+      {room.state?.quick && !answerSent && (
+        <p className={`qn-pop flex items-center gap-1 text-sm font-semibold ${PLATE}`}>
+          <Zap size={15} className="shrink-0 fill-amber-400 text-amber-500" /> {t("join.quick")}
+        </p>
+      )}
+    </div>
   );
   /** Whether our answer is on its way. */
   const sentNote = (sent, yes, no) => (
@@ -853,7 +862,7 @@ export default function JoinView({ code }) {
         {task(MapPin, t("join.tapMap"))}
         <div className="min-h-0 flex-1">
           <LeafletMap
-            key={qKey}
+            key={`${qKey}-${asked}`}
             answer={myPin ? { lat: myPin.lat, lng: myPin.lng, label: room.name } : undefined}
             onPick={placePin}
             tileLayer={mapTile}
@@ -1020,7 +1029,7 @@ export default function JoinView({ code }) {
     : !playing
       ? ["pass", passGate]
       : asks[phase]
-        ? [`${phase}-${qKey}-${iLocked ? "first" : lockedBy ? "late" : ""}`, asks[phase]]
+        ? [`${phase}-${qKey}-${asked}-${iLocked ? "first" : lockedBy ? "late" : ""}`, asks[phase]]
         : ranked.length
           ? [ended ? "end" : "board", leaderboard]
           : ["lobby", lobby];

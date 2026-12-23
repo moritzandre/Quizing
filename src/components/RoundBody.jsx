@@ -9,10 +9,11 @@
    / LeafletMap). The host screen keeps its own interactive rendering.
    ==================================================================== */
 
-import { hintHasContent, mapillaryEmbedUrl, clipEnd, crowdWinners } from "../lib/model.js";
+import { hintHasContent, mapillaryEmbedUrl, clipEnd, clipLadderActive, crowdWinners } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
-import { optionsFor, AnimatedNumber, Avatar, Words, ON_SCENE, SCENE_PLATE, cardCls } from "./ui.jsx";
+import { accentFor, optionsFor, AnimatedNumber, Avatar, Words, ON_SCENE, SCENE_PLATE, cardCls } from "./ui.jsx";
 import { GuessGrid, TraitLegend, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
+import { Faces, Outcome, OutcomeStrip } from "./Outcome.jsx";
 import { Check, X, Target } from "lucide-react";
 import Glide from "./Glide.jsx";
 import MorphImage from "./MorphImage.jsx";
@@ -95,6 +96,8 @@ const Letter = ({ on = false, children }) => (
  * @param {boolean} [props.stage] This screen is the audio/video stage — render the real player (else a placeholder).
  * @param {boolean} [props.compact] Smaller media heights (for the host phone mirror).
  * @param {string} [props.qKey] Stable per-question key so the player remounts on a new question (even same URL).
+ * @param {Array<object>} [props.players] The standings, to show who answered what.
+ * @param {number} [props.value] What the question is still worth, shown where that goes down.
  */
 export default function RoundBody({
   type,
@@ -114,11 +117,34 @@ export default function RoundBody({
   toplist = null,
   tally = null,
   review = false,
+  players = [],
+  value = 0,
 }) {
   const { t } = useI18n();
   // Options sit in boxes that grow with the TV; the phone mirror keeps its fixed padding.
   const row = compact ? "px-4 py-3" : "qn-read px-[0.55em] py-[0.4em]";
   const answer = revealed && reveal?.answer != null ? reveal.answer : null;
+  // Who answered what, and what it earned them. (Only sent once the answer is out.)
+  const results = (revealed && reveal?.results) || [];
+  const how = { type, rows: results, players, base: q.points };
+  const said = Object.fromEntries(results.map((r) => [r.id, r.said]));
+  const worth = !revealed && !review && value > 0 && (
+    <span
+      key={value}
+      className={`qn-beat qn-read shrink-0 rounded-full px-[0.8em] py-[0.25em] text-sm font-bold ${accentFor(type).soft}`}
+    >
+      {t("play.worth", { value })}
+    </span>
+  );
+  /** The question of a round whose points melt away, and how many are left. */
+  const heading = (text) =>
+    (!compact || worth) && (
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-5 gap-y-1">
+        {!compact && text && <Q>{text}</Q>}
+        {worth}
+      </div>
+    );
+
   if (type === "classic" || type === "jeopardy") {
     const clueMedia = type === "jeopardy" && q.media && hintHasContent(q.media) ? q.media : null;
     return (
@@ -130,6 +156,7 @@ export default function RoundBody({
           </div>
         )}
         {answer != null && <p className={answerCls}>{answer}</p>}
+        <OutcomeStrip {...how} className="mt-5" />
       </Glide>
     );
   }
@@ -141,7 +168,7 @@ export default function RoundBody({
     return (
       <Glide className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
         <div className="my-auto shrink-0 text-center">
-          {!compact && <Q>{t("play.whoOrWhat")}</Q>}
+          {heading(t("play.whoOrWhat"))}
           <div className={`space-y-3 text-left ${compact ? "" : "mt-5"}`}>
             {shown.map((h, i) => (
               <div
@@ -153,6 +180,7 @@ export default function RoundBody({
             ))}
           </div>
           {answer != null && <p className={answerCls}>{answer}</p>}
+          <OutcomeStrip {...how} className="mt-5" />
         </div>
       </Glide>
     );
@@ -165,7 +193,7 @@ export default function RoundBody({
       <Glide className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
         {/* the padding keeps the number badges inside the scroll box */}
         <div className="my-auto shrink-0 pl-2 pt-2 text-center">
-          {!compact && <Q>{t("play.whatConnects")}</Q>}
+          {heading(t("play.whatConnects"))}
           <div className={`grid grid-cols-1 gap-3 text-left sm:grid-cols-2 ${compact ? "" : "mt-6"}`}>
             {shown.map((c, i) => (
               <div
@@ -180,6 +208,7 @@ export default function RoundBody({
             ))}
           </div>
           {answer != null && <p className={answerCls}>{answer}</p>}
+          <OutcomeStrip {...how} className="mt-5" />
         </div>
       </Glide>
     );
@@ -188,9 +217,10 @@ export default function RoundBody({
   if (type === "video" || type === "clip") {
     return (
       <div className="flex h-full min-h-0 flex-col text-center">
-        {q.q && (
-          <div className="shrink-0">
-            <Q>{q.q}</Q>
+        {(q.q || worth) && (
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-5 gap-y-1">
+            {q.q && <Q>{q.q}</Q>}
+            {clipLadderActive(q) && worth}
           </div>
         )}
         <div className="relative mt-4 flex min-h-0 flex-1 items-center justify-center">
@@ -219,6 +249,7 @@ export default function RoundBody({
           )}
         </div>
         <Slot compact={compact}>{answer}</Slot>
+        <OutcomeStrip {...how} className="mt-3" />
       </div>
     );
   }
@@ -241,6 +272,7 @@ export default function RoundBody({
           ) : null}
         </div>
         <Slot compact={compact}>{answer}</Slot>
+        <OutcomeStrip {...how} className="mt-3" />
       </div>
     );
   }
@@ -248,11 +280,12 @@ export default function RoundBody({
   if (type === "morph") {
     return (
       <div className="flex h-full min-h-0 flex-col items-center text-center">
-        {!compact && <Q>{t("play.whatIsThis")}</Q>}
+        {heading(t("play.whatIsThis"))}
         <Room>
           <MorphImage url={q.url} effect={q.effect} progress={review ? 1 : morphProgress} revealed={revealed} />
         </Room>
         <Slot compact={compact}>{answer}</Slot>
+        <OutcomeStrip {...how} className="mt-3" />
       </div>
     );
   }
@@ -260,11 +293,12 @@ export default function RoundBody({
   if (type === "fusion") {
     return (
       <div className="flex h-full min-h-0 flex-col items-center text-center">
-        {!compact && <Q>{t("play.whoOrWhat")}</Q>}
+        {heading(t("play.whoOrWhat"))}
         <Room width={revealed ? "max-w-7xl" : undefined}>
           <FusionImage urlA={q.urlA} urlB={q.urlB} steps={q.steps} step={step} revealed={revealed} />
         </Room>
         <Slot compact={compact}>{answer}</Slot>
+        <OutcomeStrip {...how} className="mt-3" />
       </div>
     );
   }
@@ -297,7 +331,15 @@ export default function RoundBody({
             />
           )}
         </div>
-        <Slot compact={compact}>{ans?.name || null}</Slot>
+        {/* there is room for who was how close from the start, so that the map stays as it is */}
+        <div
+          className={`flex shrink-0 flex-col items-center justify-center gap-2 pt-2 ${
+            compact ? "min-h-14" : players.length > 5 ? "min-h-[max(8rem,20vh)]" : "min-h-[max(6rem,15.5vh)]"
+          }`}
+        >
+          {ans?.name && <p className={answerLook}>{ans.name}</p>}
+          <OutcomeStrip {...how} />
+        </div>
       </div>
     );
   }
@@ -325,6 +367,7 @@ export default function RoundBody({
               >
                 {!binary && <Letter on={correct}>{LETTERS[oi]}</Letter>}
                 <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
+                <Faces of={(p) => said[p.id] === oi} players={players} />
                 {correct && (
                   <Check size={compact ? 18 : 26} className="qn-pop shrink-0 text-emerald-600 dark:text-emerald-400" />
                 )}
@@ -332,6 +375,7 @@ export default function RoundBody({
             );
           })}
         </div>
+        <OutcomeStrip {...how} rows={results.filter((r) => r.pts)} className="mt-6" />
         {revealed && binary && reveal?.note && (
           <p className={`qn-arrive qn-read mt-4 max-w-xl text-sm md:text-lg xl:max-w-4xl ${ON_SCENE}`}>{reveal.note}</p>
         )}
@@ -369,6 +413,7 @@ export default function RoundBody({
                 <div className="relative flex items-center gap-3">
                   <Letter>{LETTERS[oi]}</Letter>
                   <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
+                  <Faces of={(p) => said[p.id] === oi} players={players} />
                   {won && (
                     <Check size={compact ? 18 : 26} className="qn-pop shrink-0 text-rose-600 dark:text-rose-400" />
                   )}
@@ -400,6 +445,7 @@ export default function RoundBody({
             </span>
           </p>
         )}
+        <Outcome {...how} unit={reveal?.unit} />
       </Glide>
     );
   }
@@ -409,6 +455,7 @@ export default function RoundBody({
       <Glide className={centeredCls}>
         <Q>{q.q}</Q>
         {answer != null && <p className={answerCls}>{answer || "—"}</p>}
+        <Outcome {...how} />
       </Glide>
     );
   }
@@ -431,6 +478,7 @@ export default function RoundBody({
         {revealed && reveal?.target != null && (
           <p className={`${answerCls} md:text-3xl`}>{t("play.spectrumTargetAt", { n: reveal.target })}</p>
         )}
+        <Outcome {...how} />
       </Glide>
     );
   }
@@ -450,7 +498,7 @@ export default function RoundBody({
             key={tll.active.name}
             className={`qn-pop qn-read mt-2 flex items-center justify-center gap-2 text-sm font-semibold ${SCENE_PLATE} text-yellow-700 dark:text-yellow-300`}
           >
-            <Avatar color={tll.active.color} emoji={tll.active.emoji} name={tll.active.name} size={compact ? 20 : 34} />
+            <Avatar color={tll.active.color} emoji={tll.active.emoji} name={tll.active.name} size="1.5em" />
             {t("play.anyTurn", { name: tll.active.name })}
           </p>
         )}
@@ -494,7 +542,7 @@ export default function RoundBody({
                       · · ·
                     </span>
                   )}
-                  {f?.by && <Avatar color={f.by.color} emoji={f.by.emoji} name={f.by.name} size={compact ? 24 : 34} />}
+                  {f?.by && <Avatar color={f.by.color} emoji={f.by.emoji} name={f.by.name} size="1.5em" />}
                 </div>
               );
             })}
@@ -514,22 +562,39 @@ export default function RoundBody({
         <Q>{q.q}</Q>
         <p className={`qn-read mt-3 text-sm ${ON_SCENE}`}>{t("play.wkTotal", { n: wkk.total || 0 })}</p>
         {wkk.phase === "auction" ? (
-          <p
-            className={`qn-arrive mt-8 text-3xl font-bold ${SCENE_PLATE} text-violet-700 dark:text-violet-300 xmas:dark:text-amber-300`}
-          >
-            {t("play.wkAuctionTitle")}
-          </p>
+          <Glide className="mt-[4vh] flex flex-col items-center gap-[3vh]">
+            <p
+              className={`qn-arrive text-3xl font-bold ${SCENE_PLATE} text-violet-700 dark:text-violet-300 xmas:dark:text-amber-300`}
+            >
+              {t("play.wkAuctionTitle")}
+            </p>
+            {/* the highest bid so far: it jumps with every new one */}
+            {wkk.winner && (
+              <div
+                key={`${wkk.winnerId}-${claimed}`}
+                className={`qn-pop flex items-center rounded-full border-4 border-white bg-violet-600 font-bold leading-none text-white shadow-2xl dark:border-stone-900 ${
+                  compact
+                    ? "gap-2 py-1 pl-1.5 pr-4 text-xl"
+                    : "gap-[0.4em] py-[0.15em] pl-[0.2em] pr-[0.6em] text-[clamp(2rem,8vh,5.5rem)]"
+                }`}
+              >
+                <Avatar
+                  color={wkk.winner.color}
+                  emoji={wkk.winner.emoji}
+                  name={wkk.winner.name}
+                  size={compact ? 32 : Math.round(window.innerHeight * 0.11)}
+                  className="qn-hop"
+                />
+                {t("play.wkBids", { name: wkk.winner.name, n: claimed })}
+              </div>
+            )}
+          </Glide>
         ) : (
           <>
             <div className={`qn-read mt-4 flex items-center justify-center gap-2 text-lg ${ON_SCENE}`}>
               {wkk.winner && (
                 <span className="inline-flex items-center gap-2 font-semibold">
-                  <Avatar
-                    color={wkk.winner.color}
-                    emoji={wkk.winner.emoji}
-                    name={wkk.winner.name}
-                    size={compact ? 28 : 38}
-                  />
+                  <Avatar color={wkk.winner.color} emoji={wkk.winner.emoji} name={wkk.winner.name} size="1.5em" />
                   {wkk.winner.name}
                 </span>
               )}
@@ -573,9 +638,7 @@ export default function RoundBody({
                     : "qn-shake text-red-600 dark:text-red-400"
                 }`}
               >
-                {wkk.result === "deliver"
-                  ? t("play.wkDelivered", { n: claimed })
-                  : t("play.wkBust", { n: picked.length })}
+                {t(wkk.result === "deliver" ? "play.wkDelivered" : "play.wkBust", { n: picked.length * wkk.per })}
               </p>
             )}
             {wkk.showAll && (wkk.answers || []).length > 0 && (
@@ -625,7 +688,7 @@ export default function RoundBody({
               key={a.active.name}
               className={`qn-pop mt-2 flex items-center gap-2 text-lg font-semibold ${SCENE_PLATE} text-pink-600 dark:text-pink-300`}
             >
-              <Avatar color={a.active.color} emoji={a.active.emoji} name={a.active.name} size={26} />
+              <Avatar color={a.active.color} emoji={a.active.emoji} name={a.active.name} size="1.5em" />
               {t("play.anyTurn", { name: a.active.name })}
             </p>
           )}

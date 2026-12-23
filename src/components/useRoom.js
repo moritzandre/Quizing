@@ -24,6 +24,9 @@ const hostEdition = (msg) => (EDITIONS.includes(msg?.edition) ? msg.edition : nu
 /** Phone phases that accept a submitted `answer` (used to drop post-reveal/idle taps). */
 const ANSWER_PHASES = ["choice", "number", "text", "slider"];
 
+/** An (untrusted) answer from a phone: a number or a short text, else null. */
+const safeAnswer = (v) => (Number.isFinite(v) ? v : typeof v === "string" ? v.slice(0, 200) : null);
+
 const joinLink = (code) => `${window.location.origin}${window.location.pathname}#/join/${code}`;
 
 /** Persisted per-device id so a phone keeps its identity across reloads. */
@@ -238,6 +241,10 @@ export function useHostRoom() {
           (msg.type === "buzz" || msg.type === "pin" || msg.type === "answer")
         )
           return;
+        // What a phone sends is meant for the question it sees: a stale redelivery, or a late tap
+        // that lands after the host moved on, must not count for the next one.
+        const { phase, qKey } = phaseRef.current;
+        const isCurrent = msg.qKey == null || str(msg.qKey) === qKey;
         if (msg.type === "join") {
           // Passphrase check: a wrong passphrase is rejected — drop from admitted
           // AND from the roster, so a device that lost access (e.g. the host
@@ -288,7 +295,7 @@ export function useHostRoom() {
           }, 3000);
         } else if (msg.type === "buzz") {
           // The host is the single arbiter — first message wins, no clock sync.
-          if (phaseRef.current.phase === "buzz" && !lockedRef.current) {
+          if (phase === "buzz" && isCurrent && !lockedRef.current) {
             lockedRef.current = msg.deviceId;
             const name = participantsRef.current[msg.deviceId]?.name || str(msg.name) || "Player";
             setBuzz({ deviceId: msg.deviceId, name });
@@ -296,8 +303,8 @@ export function useHostRoom() {
           }
         } else if (
           msg.type === "pin" &&
-          typeof msg.lat === "number" &&
-          typeof msg.lng === "number" &&
+          phase === "map" &&
+          isCurrent &&
           Number.isFinite(msg.lat) &&
           Number.isFinite(msg.lng)
         ) {
@@ -310,17 +317,14 @@ export function useHostRoom() {
             n[msg.deviceId] = { lat: msg.lat, lng: msg.lng };
             return n;
           });
-        } else if (msg.type === "answer" && typeof msg.value !== "undefined") {
-          // Drop answers that aren't for the question currently collecting: a stale
-          // redelivery, or a late team tap arriving after reveal (which would otherwise
-          // mutate a Crowd Says tally post-reveal or bleed into the next question).
-          if (!ANSWER_PHASES.includes(phaseRef.current.phase)) return;
-          if (msg.qKey != null && phaseRef.current.qKey != null && str(msg.qKey) !== phaseRef.current.qKey) return;
+        } else if (msg.type === "answer" && ANSWER_PHASES.includes(phase) && isCurrent) {
+          const value = safeAnswer(msg.value);
+          if (value == null) return;
           // Re-insert at the end so a team's LAST-to-act answer wins (see the pin note).
           setAnswers((a) => {
             const n = { ...a };
             delete n[msg.deviceId];
-            n[msg.deviceId] = msg.value;
+            n[msg.deviceId] = value;
             return n;
           });
         } else if (msg.type === "ctrl" && typeof msg.action === "string") {
@@ -438,7 +442,7 @@ export function useHostRoom() {
     (qKey) => {
       // Carry the team list forward (like idle) so a phone joining mid-game in a teams
       // game still gets the picker and joined phones keep their team identity/avatar.
-      phaseRef.current = { phase: "buzz", qKey, teams: phaseRef.current.teams || null };
+      phaseRef.current = { phase: "buzz", qKey, asked: uid(), teams: phaseRef.current.teams || null };
       lockedRef.current = null;
       setBuzz(null);
       pushState();
@@ -452,10 +456,13 @@ export function useHostRoom() {
   }, [pushState]);
   const collectPins = useCallback(
     (qKey, opts = {}) => {
-      // mapTile = which base layer the players' phone pin map should show.
+      // mapTile = which base layer the players' phone pin map should show. `asked` is new every
+      // time a question is put, even the same one again (a host that was reloaded has lost the
+      // answers), so that no phone believes its old answer still counts.
       phaseRef.current = {
         phase: "map",
         qKey,
+        asked: uid(),
         mapTile: opts.mapTile === "satellite" ? "satellite" : "map",
         teams: phaseRef.current.teams || null,
       };
@@ -466,12 +473,15 @@ export function useHostRoom() {
   );
   const clearPins = useCallback(() => setPins({}), []);
   // Collect typed phone answers (choice index / number); `opts` may carry the
-  // phase ("choice"|"number") and the option labels phones should render.
+  // phase ("choice"|"number"), the option labels phones should render, and `quick`
+  // when a quick answer earns extra.
   const collectAnswers = useCallback(
     (qKey, opts = {}) => {
       phaseRef.current = {
         phase: opts.phase || "choice",
         qKey,
+        asked: uid(),
+        quick: !!opts.quick,
         options: opts.options || null,
         teams: phaseRef.current.teams || null,
       };
@@ -631,6 +641,8 @@ export function usePlayerRoom(code) {
                 here: Array.isArray(obj.here) ? obj.here.map(str) : null,
                 round: Number.isInteger(obj.round) && obj.round >= 0 ? obj.round : 0,
                 qKey: obj.qKey ?? null,
+                asked: str(obj.asked),
+                quick: !!obj.quick,
                 lockedBy: obj.lockedBy ?? null,
                 teams: Array.isArray(obj.teams) ? obj.teams : null,
                 options: Array.isArray(obj.options) ? obj.options : null,
@@ -698,14 +710,12 @@ export function usePlayerRoom(code) {
     },
     [send],
   );
-  const buzz = useCallback(() => send({ type: "buzz", name }), [send, name]);
-  const sendPin = useCallback((lat, lng) => send({ type: "pin", lat, lng }), [send]);
-  // Stamp the answer with the question it's for, so the host can drop a stale
-  // redelivery or a late tap that lands after the question already moved on.
-  const sendAnswer = useCallback(
-    (value) => send({ type: "answer", value, qKey: stateRef.current?.qKey ?? null }),
-    [send],
-  );
+  // Buzzes, pins and answers are stamped with the question they're for, so the host can drop
+  // a stale redelivery or a late tap that lands after the question already moved on.
+  const reply = useCallback((obj) => send({ ...obj, qKey: stateRef.current?.qKey ?? null }), [send]);
+  const buzz = useCallback(() => reply({ type: "buzz", name }), [reply, name]);
+  const sendPin = useCallback((lat, lng) => reply({ type: "pin", lat, lng }), [reply]);
+  const sendAnswer = useCallback((value) => reply({ type: "answer", value }), [reply]);
   // `mayReturn`: the page is only being hidden. If it comes back, it joins again by itself.
   const leave = useCallback(
     ({ mayReturn = false } = {}) => {

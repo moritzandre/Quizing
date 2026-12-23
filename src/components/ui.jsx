@@ -263,8 +263,10 @@ export const emojiAt = spriteAt;
 /**
  * Player avatar: a pixel-art character (sprite key in `emoji`) on a colored tile,
  * else the name's initial. In the Christmas Edition everyone gets a Santa hat.
+ * `size` is a number of pixels, or a CSS length for one that grows with the text ("1.6em").
  */
 export function Avatar({ color, emoji, name, size = 28, className = "" }) {
+  const part = (share) => (typeof size === "number" ? Math.round(size * share) : `calc(${size} * ${share})`);
   const { xmas } = useEdition();
   const hat = xmas && !BARE_HEADED.has(emoji);
   const tile = color || "#78716c";
@@ -272,9 +274,9 @@ export function Avatar({ color, emoji, name, size = 28, className = "" }) {
   const disc = (
     <span aria-hidden className={base} style={{ width: size, height: size, backgroundColor: tile }}>
       {ALL_SPRITES.includes(emoji) ? (
-        <PixelSprite name={emoji} color={tile} size={Math.round(size * 0.82)} />
+        <PixelSprite name={emoji} color={tile} size={part(0.82)} />
       ) : (
-        <span className="font-semibold text-white" style={{ fontSize: Math.round(size * 0.5) }}>
+        <span className="font-semibold text-white" style={{ fontSize: part(0.5) }}>
           {name ? name.trim().charAt(0).toUpperCase() : "?"}
         </span>
       )}

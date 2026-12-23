@@ -107,6 +107,10 @@ export default function LeafletMap({
       [20, 0],
       2,
     );
+    // The sources stay readable, but nothing in them is a link: a finger that misses the map
+    // would leave the game. On a small map they get by with one line.
+    map.attributionControl.setPrefix(false);
+    if (elRef.current.clientWidth < 480) map.attributionControl.getContainer().style.fontSize = "9px";
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
     applyTile();

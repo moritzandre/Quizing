@@ -146,6 +146,164 @@ export function spectrumScore(guess, target, points, band) {
   return 0;
 }
 
+/* ---- what an answer is worth when everybody answers at once ----
+   Being right pays the question's points in full, however long it took: whoever thinks
+   longer still scores. Being quick pays something on top, never more than half as much
+   again, so one slow evening player is never out of reach. Guesses are paid by place, so
+   a round isn't lost by being second. A round can switch both off (`flat`). */
+
+/** Rounds where everybody answers at the same time and a quick right answer earns extra. */
+export const SPEED_TYPES = ["choice", "truefalse", "higherlower", "typeit"];
+
+/** Rounds where the closest guesses are paid by place. */
+export const PLACE_TYPES = ["number", "map"];
+
+/** What the quickest right answer earns on top, as a share of the question's points. */
+export const SPEED_BONUS = 0.5;
+const SPEED_GRACE = 2000; // ms: nobody has to race the first two seconds …
+const SPEED_WINDOW = 20000; // … and without a timer, the bonus is gone after twenty
+
+/** What the closest, the second and the third closest guess get, as shares of the points. */
+const PLACE_SHARES = [1, 0.5, 0.25];
+
+/** True if a quick answer earns extra in this round (never in a pub-quiz round, where nobody races). */
+export const speedCounts = (round) => SPEED_TYPES.includes(round?.type) && round.reveal !== "end" && !round.flat;
+
+/**
+ * What a right answer is worth `ms` milliseconds after the question appeared: always the full
+ * points, plus a bonus that shrinks while the timer runs.
+ * @param {number} points The question's points.
+ * @param {number} ms How long the answer took.
+ * @param {number|null} [timer] The round's timer in seconds.
+ */
+export function speedPoints(points, ms, timer) {
+  const base = Math.max(0, num(points, 10));
+  const span = (num(timer, 0) > 0 ? num(timer, 0) * 1000 : SPEED_WINDOW) - SPEED_GRACE;
+  const late = Math.max(0, Math.min(1, (num(ms, Infinity) - SPEED_GRACE) / Math.max(1, span)));
+  return base + Math.round(base * SPEED_BONUS * (1 - late));
+}
+
+/**
+ * Points for guesses, by how close they are. The better half scores, three at the most; equally
+ * close is the same place and the same points, and the place after a tie stays empty.
+ * @param {Array<{id: string, off: number}>} guesses `off` = how far from the truth, in any unit.
+ * @param {number} points What the closest guess gets.
+ * @param {{players?: number, flat?: boolean}} [opts] How many play along (default: how many guessed);
+ *   `flat` = only the closest guess scores.
+ * @returns {Record<string, number>} Points by id, without those who get none.
+ */
+export function placePoints(guesses, points, { players, flat = false } = {}) {
+  const best = num(points, 10);
+  if (best <= 0) return {};
+  const valid = (Array.isArray(guesses) ? guesses : []).filter((g) => Number.isFinite(g?.off));
+  const sorted = valid.sort((a, b) => a.off - b.off);
+  const paid = flat ? 1 : Math.min(PLACE_SHARES.length, Math.ceil(num(players, sorted.length) / 2));
+  const out = {};
+  let place = 0;
+  sorted.forEach((g, i) => {
+    if (i && g.off > sorted[i - 1].off) place = i;
+    if (place < paid) out[g.id] = Math.max(1, Math.round(best * PLACE_SHARES[place]));
+  });
+  return out;
+}
+
+/** True if a round has everybody answer at once, on their phones, instead of racing for the buzzer. */
+export const answersTogether = (round) =>
+  BATCH_NATIVE_INPUT.includes(round?.type) || (round?.reveal === "end" && BATCHABLE_TYPES.includes(round.type));
+
+/** How far an answer is from the truth, in the question's own unit (km on a map); null if there is nothing to compare. */
+function missedBy(type, q, said, pin) {
+  if (type === "map") {
+    const placed = pin && numOrNull(q.lat) != null && numOrNull(q.lng) != null;
+    return placed ? haversineKm(pin.lat, pin.lng, q.lat, q.lng) : null;
+  }
+  const truth = numOrNull(type === "number" ? q.answer : type === "spectrum" ? q.target : null);
+  const guess = numOrNull(said);
+  return truth == null || guess == null ? null : Math.abs(guess - truth);
+}
+
+/**
+ * What everybody's answer to a question is worth: points by player id, without those who get
+ * none. In rounds the host scores by hand, that's nobody.
+ * @param {object} round
+ * @param {object} q One of its questions.
+ * @param {{ids: string[], answers?: object, pins?: object, took?: object}} given Who plays along, and
+ *   by id: what they answered, where they put their pin, how many ms they took.
+ * @returns {Record<string, number>}
+ */
+export function scoreAnswers(round, q, { ids, answers = {}, pins = {}, took = {} }) {
+  if (!q || !answersTogether(round)) return {};
+  const { type } = round;
+  const worth = num(q.points, 10);
+  if (PLACE_TYPES.includes(type)) {
+    const guesses = ids.map((id) => ({ id, off: missedBy(type, q, answers[id], pins[id]) }));
+    return placePoints(guesses, worth, { players: ids.length, flat: round.flat });
+  }
+  const quick = speedCounts(round);
+  const full = (id) => (quick ? speedPoints(worth, took[id], round.timer) : worth);
+  const votes = (q.options || []).map((_, i) => ids.filter((id) => answers[id] === i).length);
+  const crowd = type === "crowdsays" ? crowdWinners(votes, q.mode) : [];
+  const typed = type === "typeit" ? q.answer : batchAnswerText(type, q);
+  const earned = (id) => {
+    const said = answers[id];
+    if (BINARY_TYPES.includes(type)) return said === q.correct ? full(id) : 0;
+    if (type === "crowdsays") return crowd.includes(said) ? worth : 0;
+    if (type === "spectrum") return numOrNull(said) == null ? 0 : spectrumScore(said, q.target, worth, q.band);
+    return matchTyped(said, typed, q.accept) ? full(id) : 0;
+  };
+  return Object.fromEntries(ids.map((id) => [id, earned(id)]).filter(([, pts]) => pts > 0));
+}
+
+/**
+ * Who answered what and what it has earned them, the best first: for the host's screen, and for
+ * `buildLive`, which passes it on to the TV once the answer is out.
+ * @param {object} round
+ * @param {object} q One of its questions.
+ * @param {{ids: string[], answers?: object, pins?: object, took?: object, awarded?: object}} given As for
+ *   scoreAnswers, and the points handed out so far (the host has the last word on those).
+ * @returns {Array<{id: string, pts: number, said: string|number, off: number|null, ms: number|null}>}
+ */
+export function answerRows(round, q, { ids, answers = {}, pins = {}, took = {}, awarded = {} }) {
+  if (!q || !answersTogether(round)) return [];
+  const quick = speedCounts(round);
+  return ids
+    .map((id) => ({
+      id,
+      pts: num(awarded[id], 0),
+      said: round.type === "map" ? "" : (answers[id] ?? ""),
+      off: missedBy(round.type, q, answers[id], pins[id]),
+      ms: quick && answers[id] != null ? numOrNull(took[id]) : null,
+    }))
+    .filter((r) => r.pts || r.said !== "" || r.off != null)
+    .sort((a, b) => b.pts - a.pts || (a.off ?? 0) - (b.off ?? 0) || (a.ms ?? 0) - (b.ms ?? 0));
+}
+
+/** Seconds per answer in a Who Knows More round without a timer of its own. */
+export const WHOKNOWS_SECS = 20;
+
+/** Rounds whose question is worth less with every step that makes it easier. */
+const LADDER_TYPES = ["hints", "connect", "clip", "morph", "fusion"];
+const RULE_KEYS = ["perQuestion", "perAnswer", "speed", "places", "closest", "ladder", "batch"];
+
+/**
+ * How time and points work in a round, for its intro: keys below "rule." in the string
+ * catalogs, some of them with a number.
+ * @param {object} round A valid round.
+ * @returns {Array<{key: string, n: number}>}
+ */
+export function roundRules(round) {
+  const secs = num(round?.timer, 0);
+  const batch = round?.reveal === "end";
+  const rules = [];
+  if (round?.type === "whoknows") rules.push({ key: "perAnswer", n: secs || WHOKNOWS_SECS });
+  else if (secs > 0) rules.push({ key: "perQuestion", n: secs });
+  if (speedCounts(round)) rules.push({ key: "speed", n: SPEED_BONUS * 100 });
+  if (PLACE_TYPES.includes(round?.type)) rules.push({ key: round.flat ? "closest" : "places", n: 0 });
+  if (LADDER_TYPES.includes(round?.type) && !batch) rules.push({ key: "ladder", n: 0 });
+  if (batch) rules.push({ key: "batch", n: 0 });
+  return rules;
+}
+
 /* ---- Anythingle (Wordle x Guess-Who) — fictional-character trait matrix ----
    A secret fictional character is broken down across a fixed, objective 8-column
    matrix; a guessed character is graded trait-by-trait against the secret. Every
@@ -305,10 +463,9 @@ export function makeHint(type) {
 
 /** Coerce one hint into a valid string (text) or typed media object. */
 function normalizeHint(h) {
-  if (typeof h === "string") return h;
-  if (!h || typeof h !== "object") return "";
+  if (!h || typeof h !== "object") return text(h);
   const type = HINT_TYPES.includes(h.type) ? h.type : "text";
-  if (type === "text") return str(h.text);
+  if (type === "text") return text(h.text);
   if (type === "map") return { type: "map", lat: numOrNull(h.lat), lng: numOrNull(h.lng), name: str(h.name) };
   if (type === "image") return { type: "image", url: str(h.url) };
   // audio / video: keep an optional trim window (start/end seconds)
@@ -342,6 +499,12 @@ export const deepClone = (x) => JSON.parse(JSON.stringify(x));
 
 /** Coerce to string, with default. */
 export const str = (v, d = "") => (typeof v === "string" ? v : d);
+
+/** Text of a quiz. It may come as a number: whoever writes JSON (an AI, above all) leaves a year without quotes. */
+const text = (v) => (Number.isFinite(v) ? String(v) : str(v));
+
+/** A list of strings (untrusted): whatever else is in it becomes "". */
+export const strings = (raw) => (Array.isArray(raw) ? raw : []).map((v) => str(v));
 
 /** Coerce to finite number, with default. */
 export const num = (v, d) => (Number.isFinite(+v) ? +v : d);
@@ -871,30 +1034,32 @@ export function normalizeQuiz(raw) {
   const rounds = raw.rounds
     .map((r) => {
       if (!r || !ROUND_TYPES.includes(r.type)) return null;
-      const base = { id: str(r.id) || uid(), type: r.type, title: str(r.title), timer: numOrNull(r.timer) };
+      const base = { id: str(r.id) || uid(), type: r.type, title: text(r.title), timer: numOrNull(r.timer) };
       // Pub-quiz mode: a batchable round may defer all reveals to an end-of-round review.
       if (r.type !== "jeopardy") base.reveal = BATCHABLE_TYPES.includes(r.type) && r.reveal === "end" ? "end" : "each";
+      // The same points for everybody who is right, and only the closest guess counts (see speedCounts, placePoints).
+      if (r.flat === true && (SPEED_TYPES.includes(r.type) || PLACE_TYPES.includes(r.type))) base.flat = true;
       if (r.type === "jeopardy") {
         base.categories = (Array.isArray(r.categories) ? r.categories : []).map((c) => ({
           id: str(c?.id) || uid(),
-          name: str(c?.name),
+          name: text(c?.name),
           questions: (Array.isArray(c?.questions) ? c.questions : []).map((q) => ({
             id: str(q?.id) || uid(),
-            clue: str(q?.clue),
+            clue: text(q?.clue),
             media: normalizeClueMedia(q?.media), // optional image/audio/video/map beside (or instead of) the text clue
-            answer: str(q?.answer),
+            answer: text(q?.answer),
             points: num(q?.points, 100),
           })),
         }));
       } else {
         base.questions = (Array.isArray(r.questions) ? r.questions : []).map((q) => {
           const it = { id: str(q?.id) || uid() };
-          if (r.type === "classic") Object.assign(it, { q: str(q?.q), a: str(q?.a), points: num(q?.points, 10) });
+          if (r.type === "classic") Object.assign(it, { q: text(q?.q), a: text(q?.a), points: num(q?.points, 10) });
           if (r.type === "hints") {
             const hints = (Array.isArray(q?.hints) ? q.hints : [""]).map(normalizeHint);
             const real = Math.max(1, hints.filter(hintHasContent).length);
             Object.assign(it, {
-              answer: str(q?.answer),
+              answer: text(q?.answer),
               hints,
               // base points (first clue) decaying to minPoints (all clues); the
               // default reproduces the old count×10 ladder for existing quizzes.
@@ -906,7 +1071,7 @@ export function normalizeQuiz(raw) {
             const clues = (Array.isArray(q?.clues) ? q.clues : [""]).map(normalizeHint);
             const real = Math.max(1, clues.filter(hintHasContent).length);
             Object.assign(it, {
-              answer: str(q?.answer),
+              answer: text(q?.answer),
               clues,
               points: num(q?.points, real * 10),
               minPoints: Math.max(1, num(q?.minPoints, 10)),
@@ -915,8 +1080,8 @@ export function normalizeQuiz(raw) {
           if (r.type === "video")
             Object.assign(it, {
               url: str(q?.url),
-              q: str(q?.q),
-              a: str(q?.a),
+              q: text(q?.q),
+              a: text(q?.a),
               points: num(q?.points, 10),
               audioOnly: !!q?.audioOnly,
               reverse: !!q?.reverse,
@@ -926,8 +1091,8 @@ export function normalizeQuiz(raw) {
           if (r.type === "clip")
             Object.assign(it, {
               url: str(q?.url),
-              q: str(q?.q),
-              a: str(q?.a),
+              q: text(q?.q),
+              a: text(q?.a),
               points: num(q?.points, 10),
               audioOnly: !!q?.audioOnly,
               reverse: !!q?.reverse,
@@ -937,11 +1102,11 @@ export function normalizeQuiz(raw) {
               minPoints: Math.max(1, num(q?.minPoints, 1)),
             });
           if (r.type === "image")
-            Object.assign(it, { url: str(q?.url), q: str(q?.q), a: str(q?.a), points: num(q?.points, 10) });
+            Object.assign(it, { url: str(q?.url), q: text(q?.q), a: text(q?.a), points: num(q?.points, 10) });
           if (r.type === "morph")
             Object.assign(it, {
               url: str(q?.url),
-              a: str(q?.a),
+              a: text(q?.a),
               points: num(q?.points, 30),
               effect: MORPH_EFFECTS.includes(q?.effect) ? q.effect : "blur",
               steps: Math.max(1, Math.min(8, num(q?.steps, 4))),
@@ -951,25 +1116,25 @@ export function normalizeQuiz(raw) {
             Object.assign(it, {
               urlA: str(q?.urlA),
               urlB: str(q?.urlB),
-              a: str(q?.a),
+              a: text(q?.a),
               points: num(q?.points, 40),
               steps: Math.max(1, Math.min(8, num(q?.steps, 4))),
               minPoints: Math.max(1, num(q?.minPoints, 1)),
             });
           if (r.type === "choice") {
             // Cap at 6 options — the UI labels them A–F (Builder caps at 6 too).
-            const options = (Array.isArray(q?.options) ? q.options.slice(0, 6) : ["", "", "", ""]).map((o) => str(o));
+            const options = (Array.isArray(q?.options) ? q.options.slice(0, 6) : ["", "", "", ""]).map(text);
             Object.assign(it, {
-              q: str(q?.q),
+              q: text(q?.q),
               options,
               correct: Math.max(0, Math.min(options.length - 1, num(q?.correct, 0))),
               points: num(q?.points, 10),
             });
           }
           if (r.type === "crowdsays") {
-            const options = (Array.isArray(q?.options) ? q.options.slice(0, 6) : ["", "", "", ""]).map((o) => str(o));
+            const options = (Array.isArray(q?.options) ? q.options.slice(0, 6) : ["", "", "", ""]).map(text);
             Object.assign(it, {
-              q: str(q?.q),
+              q: text(q?.q),
               options,
               points: num(q?.points, 10),
               mode: CROWD_MODES.includes(q?.mode) ? q.mode : "majority",
@@ -977,64 +1142,62 @@ export function normalizeQuiz(raw) {
           }
           if (r.type === "truefalse" || r.type === "higherlower")
             Object.assign(it, {
-              q: str(q?.q),
+              q: text(q?.q),
               correct: num(q?.correct, 0) === 1 ? 1 : 0, // 0 = True/Higher, 1 = False/Lower
               points: num(q?.points, 10),
-              note: str(q?.note),
+              note: text(q?.note),
             });
           if (r.type === "number")
             Object.assign(it, {
-              q: str(q?.q),
+              q: text(q?.q),
               answer: numOrNull(q?.answer),
-              unit: str(q?.unit),
+              unit: text(q?.unit),
               points: num(q?.points, 10),
             });
           if (r.type === "typeit")
             Object.assign(it, {
-              q: str(q?.q),
-              answer: str(q?.answer),
+              q: text(q?.q),
+              answer: text(q?.answer),
               accept: (Array.isArray(q?.accept) ? q.accept : [])
-                .map((a) => (typeof a === "number" ? String(a) : str(a)))
+                .map(text)
                 .filter((a) => a.trim() !== "")
                 .slice(0, 12),
               points: num(q?.points, 10),
             });
           if (r.type === "spectrum")
             Object.assign(it, {
-              q: str(q?.q),
-              left: str(q?.left),
-              right: str(q?.right),
+              q: text(q?.q),
+              left: text(q?.left),
+              right: text(q?.right),
               target: Math.max(0, Math.min(100, Math.round(num(q?.target, 50)))),
               band: Math.max(1, Math.min(50, Math.round(num(q?.band, 15)))),
               points: num(q?.points, 10),
             });
           if (r.type === "toplist")
             Object.assign(it, {
-              q: str(q?.q),
+              q: text(q?.q),
               // entries[0] = rank #1; 2..15 slots, each with alt spellings like typeit's accept.
               entries: (Array.isArray(q?.entries) ? q.entries : []).slice(0, 15).map((e) => ({
-                name: str(e?.name),
+                name: text(e?.name),
                 aliases: (Array.isArray(e?.aliases) ? e.aliases : [])
-                  .map((a) => (typeof a === "number" ? String(a) : str(a)))
+                  .map(text)
                   .filter((a) => a.trim() !== "")
                   .slice(0, 8),
-                value: typeof e?.value === "number" ? String(e.value) : str(e?.value),
+                value: text(e?.value),
               })),
               points: num(q?.points, 10),
             });
           if (r.type === "whoknows")
             Object.assign(it, {
-              q: str(q?.q),
-              answers: (Array.isArray(q?.answers) ? q.answers : [])
-                .map((a) => (typeof a === "number" ? String(a) : str(a)))
-                .filter((a) => a.trim() !== ""),
+              q: text(q?.q),
+              answers: (Array.isArray(q?.answers) ? q.answers : []).map(text).filter((a) => a.trim() !== ""),
               ordered: !!q?.ordered,
               points: Math.max(1, num(q?.points, 1)), // points per correct answer
             });
           if (r.type === "map")
             Object.assign(it, {
-              q: str(q?.q),
-              name: str(q?.name),
+              q: text(q?.q),
+              name: text(q?.name),
               lat: numOrNull(q?.lat),
               lng: numOrNull(q?.lng),
               points: num(q?.points, 10),
@@ -1045,7 +1208,7 @@ export function normalizeQuiz(raw) {
             });
           if (r.type === "anythingle")
             Object.assign(it, {
-              q: str(q?.q) || "Guess the secret character.",
+              q: text(q?.q) || "Guess the secret character.",
               target: normalizeAnyChar(q?.target) || makeAnyChar(),
               // pool is a comparison/warm-cache set, NOT a closed guess-list — empty is fine.
               pool: (Array.isArray(q?.pool) ? q.pool : []).map(normalizeAnyChar).filter(Boolean).slice(0, 300),
@@ -1058,7 +1221,7 @@ export function normalizeQuiz(raw) {
       return base;
     })
     .filter(Boolean);
-  return { id: str(raw.id) || uid(), title: str(raw.title) || "Untitled quiz", sample: !!raw.sample, rounds };
+  return { id: str(raw.id) || uid(), title: text(raw.title) || "Untitled quiz", sample: !!raw.sample, rounds };
 }
 
 /**
@@ -1159,7 +1322,7 @@ function normalizeAnyState(raw, players) {
   const ids = new Set((Array.isArray(players) ? players : []).map((p) => p.id));
   return {
     qKey: str(raw.qKey), // which question this board belongs to (so a reload keeps it)
-    order: (Array.isArray(raw.order) ? raw.order : []).map(str).filter((id) => ids.has(id)),
+    order: strings(raw.order).filter((id) => ids.has(id)),
     turn: Math.max(0, num(raw.turn, 0)),
     guesses: (Array.isArray(raw.guesses) ? raw.guesses : [])
       .slice(0, 80)
@@ -1189,7 +1352,7 @@ function normalizeTopState(raw, players) {
   const seen = new Set();
   return {
     qKey: str(raw.qKey), // which question this board belongs to (so a reload keeps it)
-    order: (Array.isArray(raw.order) ? raw.order : []).map(str).filter((id) => ids.has(id)),
+    order: strings(raw.order).filter((id) => ids.has(id)),
     turn: Math.max(0, num(raw.turn, 0)),
     found: (Array.isArray(raw.found) ? raw.found : [])
       .slice(0, 30)
@@ -1595,6 +1758,13 @@ export function summarizeForProfile(game, deviceId) {
    Answers and map coordinates live in `live` and are only sent once revealed,
    so the TV can never leak them (and map pins stay hidden until reveal). */
 
+/** Which question a payload is about (at jeopardy, that includes the open tile). */
+const questionKey = (game) =>
+  [num(game.ri, 0), num(game.qi, 0), game.tile?.ci, game.tile?.qi].filter((n) => n != null).join("-");
+
+/** A list of player ids (untrusted). */
+const idList = (raw) => strings(raw).filter(Boolean).slice(0, 50);
+
 /** Static, per-question display fields for the TV (never includes the answer). */
 function presentQ(type, q) {
   switch (type) {
@@ -1635,23 +1805,19 @@ function presentQ(type, q) {
     case "map":
       return { q: str(q.q), tileLayer: q.tileLayer === "satellite" ? "satellite" : "map", street: str(q.street) };
     case "choice":
-      return { q: str(q.q), options: (Array.isArray(q.options) ? q.options : []).map(str) };
+      return { q: str(q.q), options: strings(q.options), points: num(q.points, 10) };
     case "crowdsays":
       // No secret to hide (there's no author key) — options + mode are safe to send.
-      return {
-        q: str(q.q),
-        options: (Array.isArray(q.options) ? q.options : []).map(str),
-        mode: str(q.mode) || "majority",
-      };
+      return { q: str(q.q), options: strings(q.options), mode: str(q.mode) || "majority" };
     case "truefalse":
     case "higherlower":
       // Options are fixed UI labels (synthesized per locale); the answer/note stay in revealData.
-      return { q: str(q.q) };
+      return { q: str(q.q), points: num(q.points, 10) };
     case "number":
       return { q: str(q.q), unit: str(q.unit) };
     case "typeit":
       // Only the prompt — the answer/accept spellings stay in revealData (reveal-safety).
-      return { q: str(q.q) };
+      return { q: str(q.q), points: num(q.points, 10) };
     case "spectrum":
       // Poles are safe to show; the hidden target/band stay in revealData (reveal-safety).
       return { q: str(q.q), left: str(q.left), right: str(q.right) };
@@ -1660,14 +1826,14 @@ function presentQ(type, q) {
       // themselves ride live.toplist as they're found, and revealData at the end.
       return { q: str(q.q), count: (Array.isArray(q.entries) ? q.entries : []).length, points: num(q.points, 10) };
     case "whoknows":
-      // The full answer list is NEVER sent here (it would leak); the picked /
-      // showcased answers travel in the live payload (whoknows) instead.
-      return { q: str(q.q), total: (Array.isArray(q.answers) ? q.answers : []).length, ordered: !!q.ordered };
+      // The answers are NEVER sent here (they would leak); how many there are and those
+      // that were named travel in the live payload (whoknows) instead.
+      return { q: str(q.q) };
     case "anythingle":
-      // REVEAL-SAFE: only the prompt + pool size. The secret target + its traits
-      // ride the host-only aux topic; the matrix columns are a shared constant
-      // (ANYTHINGLE_TRAITS) so they need not be sent. Guesses + grades travel in live.
-      return { q: str(q.q), poolSize: (Array.isArray(q.pool) ? q.pool : []).length };
+      // REVEAL-SAFE: only the prompt. The secret target + its traits ride the host-only
+      // aux topic; the matrix columns are a shared constant (ANYTHINGLE_TRAITS) so they
+      // need not be sent. Guesses + grades travel in live.
+      return { q: str(q.q) };
     default:
       return {};
   }
@@ -1704,6 +1870,7 @@ function normalizeWhoknows(raw) {
         : [],
     ordered: !!raw.ordered,
     total: Math.max(0, num(raw.total, 0)),
+    per: Math.max(1, num(raw.per, 1)), // points per answer
     secsLeft: Math.max(0, num(raw.secsLeft, 0)),
   };
 }
@@ -1770,6 +1937,22 @@ function normalizeTopLive(raw) {
   };
 }
 
+/**
+ * Validate who said what and what it earned (host → TV, only after the reveal): `said` is an
+ * option's index, a number or a text, `off` how far it was from the truth, `ms` how long it took.
+ */
+const outcomeRows = (raw) =>
+  (Array.isArray(raw) ? raw : [])
+    .filter((r) => r && typeof r === "object" && str(r.id))
+    .slice(0, 50)
+    .map((r) => ({
+      id: str(r.id),
+      pts: Math.round(num(r.pts, 0)),
+      said: typeof r.said === "number" ? num(r.said, 0) : str(r.said).slice(0, 60),
+      off: numOrNull(r.off),
+      ms: numOrNull(r.ms),
+    }));
+
 /** The answer/reveal fields for the TV (only emitted once the host reveals). */
 function revealData(type, q) {
   switch (type) {
@@ -1787,7 +1970,7 @@ function revealData(type, q) {
     case "map":
       return { answer: { lat: numOrNull(q.lat), lng: numOrNull(q.lng), name: str(q.name) } };
     case "choice":
-      return { correct: num(q.correct, 0), options: (Array.isArray(q.options) ? q.options : []).map(str) };
+      return { correct: num(q.correct, 0), options: strings(q.options) };
     case "truefalse":
     case "higherlower":
       return { correct: num(q.correct, 0) === 1 ? 1 : 0, note: str(q.note) };
@@ -1868,6 +2051,7 @@ export function buildPresentQ(game) {
   const round = quiz?.rounds?.[game.ri];
   const base = {
     v: 1,
+    qKey: questionKey(game),
     stage: ["intro", "question", "board", "end"].includes(game.stage) ? game.stage : "intro",
     ri: num(game.ri, 0),
     qi: num(game.qi, 0),
@@ -1878,6 +2062,7 @@ export function buildPresentQ(game) {
     // Pub-quiz flag so the host remote can label its primary button ("lock" vs "reveal").
     roundReveal: round?.reveal === "end" ? "end" : "each",
   };
+  if (game.stage === "intro" && round) base.rules = roundRules(round);
   if (game.stage === "question" && round) {
     const q = currentQuestion(game);
     if (q) base.q = presentQ(round.type, q);
@@ -1922,11 +2107,6 @@ export function recapStory(entities) {
   return { mid, winner };
 }
 
-/**
- * Build the light, frequently-changing presenter payload (topic: live).
- * @param {object} game A valid game.
- * @param {{step?:number, showStandings?:boolean, value?:number, allowNegative?:boolean, recap?:boolean, recapFrom?:object, recapVariant?:string, recapRound?:number, recapTotal?:number, transport?:object, soundOnTv?:boolean}} [opts]
- */
 /**
  * Build the Anythingle live sub-payload for the TV (host → present/live). Carries
  * the active player, the shared graded guess board (names + colour/arrow codes —
@@ -2016,6 +2196,13 @@ function buildTopLive(game) {
   };
 }
 
+/**
+ * Build the light, frequently-changing presenter payload (topic: live).
+ * @param {object} game A valid game.
+ * @param {{step?:number, showStandings?:boolean, value?:number, allowNegative?:boolean, recap?:boolean, recapFrom?:object, recapVariant?:string, recapRound?:number, recapTotal?:number, transport?:object, soundOnTv?:boolean, results?:Array<object>, answered?:string[]}} [opts]
+ *   `results` = the question's `answerRows`; they only travel once the answer is out. `answered` = the ids of
+ *   those who have answered already (not what).
+ */
 export function buildLive(game, opts = {}) {
   const round = game.quiz?.rounds?.[game.ri];
   const standings = (Array.isArray(game.players) ? game.players : []).map((p) => ({
@@ -2027,10 +2214,10 @@ export function buildLive(game, opts = {}) {
   }));
   const live = {
     v: 1,
-    // Which question this payload describes — the TV ignores a stale `reveal`
-    // (from the retained `live` topic) once it no longer matches the current
-    // `present` question, so e.g. a map never re-frames the previous answer.
-    qKey: `${num(game.ri, 0)}-${num(game.qi, 0)}`,
+    // The TV ignores a stale `reveal` (from the retained `live` topic) once this no
+    // longer matches the `present` question, so e.g. a map never re-frames the
+    // previous answer.
+    qKey: questionKey(game),
     stage: ["intro", "question", "board", "end"].includes(game.stage) ? game.stage : "intro",
     revealed: !!game.revealed,
     hintsShown: Math.max(1, num(game.hintsShown, 1)),
@@ -2060,11 +2247,12 @@ export function buildLive(game, opts = {}) {
     tally: Array.isArray(opts.tally) ? opts.tally.map((n) => Math.max(0, Math.round(num(n, 0)))) : null,
     // Pub-quiz end-of-round review pass (so the TV/host remote can badge it).
     review: !!opts.review,
+    answered: idList(opts.answered),
     standings,
   };
   if (game.revealed && game.stage === "question" && round) {
     const q = currentQuestion(game);
-    if (q) live.reveal = revealData(round.type, q);
+    if (q) live.reveal = { ...revealData(round.type, q), results: outcomeRows(opts.results) };
     // On a revealed map round, also send everyone's pins (coords are safe now)
     // so the TV can show where each player guessed + draw the lines.
     if (round.type === "map" && live.reveal) {
@@ -2099,6 +2287,7 @@ export function buildLive(game, opts = {}) {
 export function normalizePresent(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const out = {
+    qKey: str(raw.qKey) || `${num(raw.ri, 0)}-${num(raw.qi, 0)}`,
     stage: ["intro", "question", "board", "end"].includes(raw.stage) ? raw.stage : "intro",
     ri: num(raw.ri, 0),
     qi: num(raw.qi, 0),
@@ -2107,13 +2296,18 @@ export function normalizePresent(raw) {
     roundType: ROUND_TYPES.includes(raw.roundType) ? raw.roundType : null,
     roundTitle: str(raw.roundTitle),
     roundReveal: raw.roundReveal === "end" ? "end" : "each",
+    rules: (Array.isArray(raw.rules) ? raw.rules : [])
+      .filter((r) => RULE_KEYS.includes(r?.key))
+      .slice(0, RULE_KEYS.length)
+      .map((r) => ({ key: r.key, n: num(r.n, 0) })),
     board: normalizeBoard(raw.board),
   };
   if (raw.q && typeof raw.q === "object" && !Array.isArray(raw.q)) {
     const q = raw.q;
-    const o = { audioOnly: !!q.audioOnly };
+    const o = { audioOnly: !!q.audioOnly, reverse: !!q.reverse };
     for (const k of ["q", "clue", "url", "urlA", "urlB", "unit", "street", "left", "right"])
       if (typeof q[k] === "string") o[k] = q[k];
+    if (CROWD_MODES.includes(q.mode)) o.mode = q.mode;
     if (typeof q.effect === "string") o.effect = MORPH_EFFECTS.includes(q.effect) ? q.effect : "blur";
     if (typeof q.tileLayer === "string") o.tileLayer = q.tileLayer === "satellite" ? "satellite" : "map";
     if (q.steps != null) o.steps = num(q.steps, 4);
@@ -2121,7 +2315,7 @@ export function normalizePresent(raw) {
     if (q.count != null) o.count = Math.max(0, Math.min(15, Math.round(num(q.count, 0)))); // top-list slot count
     if (q.start != null) o.start = numOrNull(q.start);
     if (q.end != null) o.end = numOrNull(q.end);
-    if (Array.isArray(q.options)) o.options = q.options.map(str).slice(0, 8);
+    if (Array.isArray(q.options)) o.options = strings(q.options).slice(0, 8);
     if (Array.isArray(q.hints)) o.hints = q.hints.map(normalizeHint);
     if (Array.isArray(q.clues)) o.clues = q.clues.map(normalizeHint);
     if (q.media != null) o.media = normalizeClueMedia(q.media); // jeopardy clue-media attachment
@@ -2136,12 +2330,12 @@ export function normalizeLive(raw) {
   let reveal = null;
   if (raw.reveal && typeof raw.reveal === "object" && !Array.isArray(raw.reveal)) {
     const r = raw.reveal;
-    reveal = {};
+    reveal = { results: outcomeRows(r.results) };
     if (typeof r.answer === "string" || typeof r.answer === "number") reveal.answer = r.answer;
     else if (r.answer && typeof r.answer === "object" && !Array.isArray(r.answer))
       reveal.answer = { lat: numOrNull(r.answer.lat), lng: numOrNull(r.answer.lng), name: str(r.answer.name) };
     if (r.correct != null) reveal.correct = num(r.correct, 0);
-    if (Array.isArray(r.options)) reveal.options = r.options.map(str).slice(0, 8);
+    if (Array.isArray(r.options)) reveal.options = strings(r.options).slice(0, 8);
     if (typeof r.unit === "string") reveal.unit = r.unit;
     if (typeof r.note === "string") reveal.note = r.note; // true/false + higher/lower reveal fact
     if (r.target != null) reveal.target = Math.max(0, Math.min(100, num(r.target, 50))); // spectrum hidden position
@@ -2203,6 +2397,7 @@ export function normalizeLive(raw) {
     toplist: normalizeTopLive(raw.toplist),
     tally: Array.isArray(raw.tally) ? raw.tally.slice(0, 8).map((n) => Math.max(0, Math.round(num(n, 0)))) : null,
     review: !!raw.review,
+    answered: idList(raw.answered),
     standings: (Array.isArray(raw.standings) ? raw.standings : []).slice(0, 50).map((p) => ({
       id: str(p?.id) || str(p?.name) || "p",
       name: str(p?.name) || "Player",
@@ -2229,7 +2424,7 @@ export function buildHostAux(game) {
     const q = currentQuestion(game);
     if (q)
       out.whoknows = {
-        answers: (Array.isArray(q.answers) ? q.answers : []).map(str).slice(0, 200),
+        answers: strings(q.answers).slice(0, 200),
         ordered: !!q.ordered,
       };
   }

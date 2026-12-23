@@ -20,12 +20,16 @@ export function useLiveCues(present, live, lockedBy) {
   useEffect(() => {
     if (!present || !live) return;
     const now = {
-      at: `${present.stage}:${present.ri ?? 0}-${present.qi ?? 0}`,
+      at: `${present.stage}:${present.qKey}`,
       ri: present.ri ?? 0,
       stage: present.stage,
       revealed: !!live.revealed,
       recap: !!live.showRecap,
       buzz: lockedBy,
+      bust: live.whoknows?.result === "bust",
+      // whose turn it is in a top list, and how many entries are found
+      turn: live.toplist?.turn ?? 0,
+      hits: live.toplist?.found.length ?? 0,
       scores: Object.fromEntries((live.standings || []).map((s) => [s.id, s.score])),
     };
     const was = before.current;
@@ -40,7 +44,9 @@ export function useLiveCues(present, live, lockedBy) {
     if (now.at !== was.at) return emitCue("advance");
     if (now.buzz && now.buzz !== was.buzz) emitCue("buzz");
     const changes = Object.entries(now.scores).map(([id, score]) => ({ id, delta: score - (was.scores[id] ?? score) }));
-    if (changes.some((c) => c.delta > 0)) emitCue("correct");
+    // (after a bust the others gain, and still it is one)
+    if (now.bust ? !was.bust : now.turn > was.turn && now.hits === was.hits) emitCue("wrong");
+    else if (changes.some((c) => c.delta > 0)) emitCue("correct");
     else if (changes.some((c) => c.delta < 0)) emitCue("wrong");
     else if (now.revealed && !was.revealed) emitCue("reveal");
     for (const c of changes) if (c.delta > 0) emitCue("points", c);

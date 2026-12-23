@@ -11,7 +11,7 @@
    ==================================================================== */
 
 import { useState } from "react";
-import { Wifi, WifiOff, Tv, Volume2 } from "lucide-react";
+import { Check, Wifi, WifiOff, Tv, Volume2 } from "lucide-react";
 import { usePresenterRoom } from "./useRoom.js";
 import { useLiveCues } from "./useLiveCues.js";
 import { useFollowEdition } from "./EditionProvider.jsx";
@@ -24,6 +24,7 @@ import RoundBody from "./RoundBody.jsx";
 import FinalScores from "./FinalScores.jsx";
 import PodiumClimb from "./PodiumClimb.jsx";
 import RoundRecap from "./RoundRecap.jsx";
+import RoundRules from "./RoundRules.jsx";
 import JeopardyBoard from "./JeopardyBoard.jsx";
 import { Backdrop, RoundGate, RoundTrail } from "./kit.jsx";
 
@@ -44,6 +45,7 @@ export default function PresenterView({ code }) {
   const standings = live?.standings || [];
   const ranked = rankStandings(standings);
   const leaders = leadersOf(ranked);
+  const asking = present?.stage === "question" && live?.qKey === present.qKey && !live.revealed;
   // A persistent score strip during play (the host has one at the bottom too);
   // hidden on the screens that already show full standings (recap/standings/end).
   const showScoreStrip =
@@ -87,7 +89,15 @@ export default function PresenterView({ code }) {
                   : "border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900"
               }`}
             >
-              <Avatar color={s.color} emoji={s.emoji} name={s.name} size={window.innerHeight < 900 ? 22 : 28} />
+              <span className="relative inline-flex">
+                <Avatar color={s.color} emoji={s.emoji} name={s.name} size={window.innerHeight < 900 ? 22 : 28} />
+                {/* whoever has answered already */}
+                {asking && live.answered.includes(s.id) && (
+                  <span className="qn-pop absolute -bottom-1 -right-1.5 rounded-full bg-emerald-500 p-0.5 text-white">
+                    <Check strokeWidth={4} className="size-[0.7em]" />
+                  </span>
+                )}
+              </span>
               <span className="max-w-[8rem] truncate font-medium">{s.name}</span>
               <AnimatedNumber
                 value={s.score}
@@ -219,6 +229,7 @@ export default function PresenterView({ code }) {
             <Words text={present.roundTitle || (type ? t(`round.${type}.label`) : "")} />
           </h2>
           {type && <p className={`qn-read mt-4 max-w-xl xl:max-w-4xl ${ON_SCENE}`}>{t(`round.${type}.desc`)}</p>}
+          <RoundRules rules={present.rules} />
         </div>
         <div className="mt-8">
           <RoundTrail current={present.ri} total={present.total} present />
@@ -228,7 +239,7 @@ export default function PresenterView({ code }) {
   }
 
   // question stage
-  const presentQKey = `${present.ri ?? 0}-${present.qi ?? 0}`;
+  const presentQKey = present.qKey;
   // The `live` topic is retained and can briefly lag a question behind `present`.
   // Only honour its reveal when it describes THIS question, so the map (and any
   // answer) never shows the previous question's result on the new one.
@@ -262,6 +273,8 @@ export default function PresenterView({ code }) {
           toplist={liveCurrent ? live?.toplist || null : null}
           tally={live?.tally || null}
           review={liveCurrent && !!live?.review}
+          players={standings}
+          value={liveCurrent ? live?.value : 0}
         />
       </div>
     </div>,

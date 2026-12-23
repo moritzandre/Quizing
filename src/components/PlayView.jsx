@@ -19,7 +19,6 @@ import {
   Volume2,
   VolumeX,
   Gavel,
-  Target,
   Radio,
   Bell,
   Maximize,
@@ -37,13 +36,16 @@ import {
 import {
   uid,
   nextNonEmpty,
-  haversineKm,
+  WHOKNOWS_SECS,
   morphValue,
   morphValueAt,
   hintValue,
   crowdWinners,
-  matchTyped,
-  spectrumScore,
+  answersTogether,
+  speedCounts,
+  scoreAnswers,
+  answerRows,
+  roundRules,
   clipLadderActive,
   clipEnd,
   hintHasContent,
@@ -55,7 +57,6 @@ import {
   BINARY_TYPES,
   BATCHABLE_TYPES,
   BATCH_NATIVE_INPUT,
-  batchAnswerText,
   pickRecapVariant,
   mapillaryEmbedUrl,
   anyTurnOrder,
@@ -98,6 +99,8 @@ import ScoreBar from "./ScoreBar.jsx";
 import FinalScores from "./FinalScores.jsx";
 import PodiumClimb from "./PodiumClimb.jsx";
 import RoundRecap from "./RoundRecap.jsx";
+import RoundRules from "./RoundRules.jsx";
+import { Faces, Outcome, OutcomeStrip } from "./Outcome.jsx";
 import JeopardyBoard from "./JeopardyBoard.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import MediaPlayer from "./MediaPlayer.jsx";
@@ -107,8 +110,8 @@ import HintMedia from "./HintMedia.jsx";
 import SpectrumBar from "./SpectrumBar.jsx";
 import { TraitForm, GuessGrid, TraitLegend, CharacterField, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
 
-/** Map marker color for a player (their chosen color, else by index). */
-const colorFor = (p, i) => p?.color || colorAt(i);
+/** Everybody has a colour: the one they picked on their phone, else the next one of the palette. */
+const dressed = (players) => players.map((p, i) => (p.color ? p : { ...p, color: colorAt(i) }));
 
 /** Number of questions in a round (jeopardy counts clues across categories). */
 const roundCount = (r) =>
@@ -117,13 +120,13 @@ const roundCount = (r) =>
     : r.questions?.length || 0;
 
 const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-const fmtKm = (km, lang) => `${km.toLocaleString(lang, { maximumFractionDigits: km < 10 ? 1 : 0 })} km`;
 // Blank lines in the hints textarea aren't real hint steps; ignore them so the
 // value math and the displayed ladder match the builder's hint count.
 const realHints = (hints) => (hints || []).filter(hintHasContent);
 const ptsOr = (n, d) => (Number.isFinite(n) ? n : d);
 const MORPH_DEMORPH_MS = 24000; // full continuous demorph runs over ~24s (slow); buzzing pauses it
 const MORPH_TICK_MS = 200;
+
 /* ---- the parts of a question screen ---- */
 
 /** Its layouts (of a Glide): everything in the middle of the screen, or around something that
@@ -158,63 +161,28 @@ function Opened({ className = "", children }) {
   );
 }
 
-/** The faces of some of the players, popping up one after the other. */
-const Faces = ({ of, players, size = 26 }) => (
-  <span className="qn-stagger flex shrink-0 -space-x-1.5">
-    {players.map((p, i) =>
-      of(p) ? (
-        <span key={p.id}>
-          <Avatar color={colorFor(p, i)} emoji={p.emoji} name={p.name} size={size} />
-        </span>
-      ) : null,
-    )}
-  </span>
-);
+/** Rounds that are run by the host alone: the phones only watch. */
+const HOST_RUN = ["whoknows", "anythingle", "toplist"];
 
-/** How everybody did, one row per player (`Result`). */
-const Results = ({ className = "", children }) => (
-  <div
-    className={`qn-stagger mx-auto mt-5 w-full max-w-md space-y-1.5 text-left ${className}`}
-    style={{ "--after": "0.35s" }}
-  >
-    {children}
-  </div>
-);
-const Result = ({ p, i, good = false, said = "", tag = null, children }) => (
-  <div
-    className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${
-      good
-        ? "border-emerald-300 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/10"
-        : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
-    }`}
-  >
-    <span className="flex min-w-0 items-center gap-2 font-medium">
-      <Avatar color={colorFor(p, i)} emoji={p.emoji} name={p.name} size={22} />
-      <span className="shrink-0">{p.name}</span>
-      {said && <span className="min-w-0 truncate text-stone-400">{said}</span>}
-      {tag && (
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-          <Target size={12} /> {tag}
-        </span>
-      )}
-    </span>
-    {children}
-  </div>
-);
-/** Was it right? (typed answers) */
-const Verdict = ({ ok, t }) =>
-  ok ? (
-    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-      <Check size={14} /> {t("play.typeGotIt")}
-    </span>
-  ) : (
-    <span className="shrink-0 text-xs text-stone-400 dark:text-stone-500">{t("play.typeMissed")}</span>
-  );
+/** The parts of a game that every round starts with. */
+const FRESH_ROUND = {
+  qi: 0,
+  revealed: false,
+  hintsShown: 1,
+  awarded: {},
+  tile: null,
+  guesses: {},
+  batch: {},
+  reviewing: false,
+  anythingle: null,
+  toplist: null,
+};
 
 /** Host-facing game screen; drives a game object via setGame (persisted by the app shell). */
-export default function PlayView({ game, setGame, onExit, room }) {
-  const { t, lang } = useI18n();
+export default function PlayView({ game: saved, setGame, onExit, room }) {
+  const { t } = useI18n();
   const { edition } = useEdition();
+  const game = { ...saved, players: dressed(saved.players) };
   const quiz = game.quiz;
   const round = quiz.rounds[game.ri];
   const upd = (patch) => setGame({ ...game, ...patch });
@@ -233,6 +201,8 @@ export default function PlayView({ game, setGame, onExit, room }) {
   };
 
   const isJeop = round?.type === "jeopardy";
+  // The question that is on (at jeopardy: the one behind the open tile).
+  const q = isJeop ? round.categories?.[game.tile?.ci]?.questions?.[game.tile?.qi] : round?.questions?.[game.qi];
   // Pub-quiz round: collect every answer first (no reveals), then a review pass
   // re-iterates the questions revealing + scoring from the locked-in batch.
   const batched = !isJeop && round?.reveal === "end" && BATCHABLE_TYPES.includes(round?.type);
@@ -279,7 +249,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
   const wkRef = useRef(wk);
   wkRef.current = wk;
   const [wkLeft, setWkLeft] = useState(0); // per-answer countdown (seconds)
-  const wkSecs = round?.timer || 20; // seconds per answer for this round
+  const wkSecs = round?.timer || WHOKNOWS_SECS; // seconds per answer for this round
 
   /* map round: show the Mapillary street view instead of the map (UI-only) */
   const [streetOn, setStreetOn] = useState(false);
@@ -337,29 +307,27 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }
 
   const value = (() => {
-    if (!round) return 0;
-    if (round.type === "jeopardy") {
-      if (!game.tile) return 0;
-      const q = round.categories[game.tile.ci]?.questions[game.tile.qi];
-      return ptsOr(q?.points, 100);
-    }
-    const q = round.questions[game.qi];
     if (!q) return 0;
-    // Pub-quiz rounds award flat base points at review — the buzz-race ladders
-    // (hints/morph/clip decay) don't apply when everyone answers in parallel.
-    if (batched) return ptsOr(q.points, 10);
+    const worth = ptsOr(q.points, isJeop ? 100 : round.type === "anythingle" ? 30 : 10);
+    // In a pub-quiz round everybody answers at once, so nothing gets cheaper on the way.
+    if (batched) return worth;
     if (round.type === "hints") return hintValue(q.points, q.minPoints, game.hintsShown, realHints(q.hints).length);
     if (round.type === "connect") return hintValue(q.points, q.minPoints, game.hintsShown, realHints(q.clues).length);
     if (round.type === "morph") return morphValueAt(q.points, morphP, q.minPoints);
-    if (round.type === "fusion") return morphValue(q.points, q.steps, morphStep, q.minPoints);
-    if ((round.type === "video" || round.type === "clip") && clipLadderActive(q))
+    if (round.type === "fusion" || ((round.type === "video" || round.type === "clip") && clipLadderActive(q)))
       return morphValue(q.points, q.steps, morphStep, q.minPoints);
-    if (round.type === "anythingle") return ptsOr(q.points, 30);
-    return ptsOr(q.points, 10);
+    return worth;
   })();
 
+  /* How long everybody took to answer: a quick right answer earns extra. The stopwatch runs while
+     the question is open, and stands still with the timer. */
+  const watch = useRef({ ms: 0, since: null });
+  const [laps, setLaps] = useState(0); // it was set back to zero this often
+  const [took, setTook] = useState({ said: {}, ms: {} }); // by player: the answer, and when it came
+  const open = game.stage === "question" && !game.revealed;
   useEffect(() => {
     setSign(1);
+    watch.current = { ms: 0, since: null };
     setTimeLeft(timerSecs);
     setPaused(false);
     setMorphStep(0);
@@ -394,7 +362,45 @@ export default function PlayView({ game, setGame, onExit, room }) {
       patch.toplist = null;
     }
     if (Object.keys(patch).length) upd(patch);
-  }, [qKey, timerSecs]); // eslint-disable-line react-hooks/exhaustive-deps
+    // (the stage is part of it: the first question of a round has the same key as its intro)
+  }, [qKey, timerSecs, reviewing, game.stage === "question"]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open || paused) return;
+    const w = watch.current;
+    w.since = performance.now();
+    return () => {
+      w.ms += performance.now() - w.since;
+      w.since = null;
+    };
+  }, [open, paused, qKey, laps]);
+  // Only a new answer costs time: tapping the same one again doesn't. In a team, the last one to act counts.
+  useEffect(() => {
+    if (!open) return;
+    const { ms, since } = watch.current;
+    const now = ms + (since == null ? 0 : performance.now() - since);
+    setTook((was) => {
+      const said = mapByEntity(room?.answers);
+      return {
+        said,
+        ms: Object.fromEntries(Object.keys(said).map((id) => [id, said[id] === was.said[id] ? was.ms[id] : now])),
+      };
+    });
+  }, [room?.answers]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Everybody's answers, by player: live from the phones, or what was locked in for the review. */
+  const locked = reviewing ? game.batch?.[game.qi] || {} : null;
+  const given = {
+    ids: game.players.map((p) => p.id),
+    answers: locked ? locked.answers || {} : mapByEntity(room?.answers),
+    // (in the review a pin set by hand comes first, so that an answer on paper can still be added)
+    pins: locked ? { ...locked.pins, ...game.guesses } : { ...game.guesses, ...mapByEntity(room?.pins) },
+    took: took.ms,
+  };
+  const rows = game.stage === "question" ? answerRows(round, q, { ...given, awarded: game.awarded }) : [];
+  const onMap = round?.type === "map";
+  const answered = (p) => (onMap ? !!given.pins[p.id] : (given.answers[p.id] ?? "") !== "");
+  const answeredIds = open && answersTogether(round) ? game.players.filter(answered).map((p) => p.id) : [];
 
   // A buzz auto-pauses the clip on whichever screen is the stage (host or TV).
   useEffect(() => {
@@ -413,26 +419,26 @@ export default function PlayView({ game, setGame, onExit, room }) {
   // Buzzer/pin orchestration: tell phones what to show for the current question.
   useEffect(() => {
     if (!buzzerOn) return;
+    const quick = speedCounts(round); // the phones say so
     if (game.stage !== "question" || game.revealed || reviewing) {
       // Idle also covers the pub-quiz review pass: answers are locked, phones rest.
       room.idle();
     } else if (round?.type === "map") {
-      room.collectPins(qKey, { mapTile: round.questions[game.qi]?.phoneTileLayer });
+      room.collectPins(qKey, { mapTile: q?.phoneTileLayer });
     } else if (round?.type === "crowdsays") {
       // Opinion vote reuses the choice phone phase (tap one of N); no correct key.
-      room.collectAnswers(qKey, { phase: "choice", options: round.questions[game.qi]?.options || [] });
+      room.collectAnswers(qKey, { phase: "choice", options: q?.options || [] });
     } else if (BINARY_TYPES.includes(round?.type)) {
       // Binary rounds (true/false, higher/lower) reuse the choice phase with fixed labels.
-      room.collectAnswers(qKey, { phase: "choice", options: optionsFor(round.type, round.questions[game.qi], t) });
+      room.collectAnswers(qKey, { phase: "choice", options: optionsFor(round.type, q, t), quick });
     } else if (round?.type === "number") {
       room.collectAnswers(qKey, { phase: "number" });
     } else if (round?.type === "typeit") {
-      room.collectAnswers(qKey, { phase: "text" });
+      room.collectAnswers(qKey, { phase: "text", quick });
     } else if (round?.type === "spectrum") {
       // Slider phase — the poles ride in `options` so the phone can label the ends.
-      const sq = round.questions[game.qi];
-      room.collectAnswers(qKey, { phase: "slider", options: [sq?.left || "", sq?.right || ""] });
-    } else if (round?.type === "whoknows" || round?.type === "anythingle" || round?.type === "toplist") {
+      room.collectAnswers(qKey, { phase: "slider", options: [q?.left || "", q?.right || ""] });
+    } else if (HOST_RUN.includes(round?.type)) {
       room.idle(); // host-driven rounds — phones aren't used for input
     } else if (batched) {
       // Pub-quiz collect pass for the buzz-style types (classic/hints/connect/
@@ -466,7 +472,10 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }, [buzzerOn, game.stage, qKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Build the "Who Knows More" live state (winner / squares / picked answers / timer) for the TV.
-  const wkQ = round?.type === "whoknows" ? round.questions?.[game.qi] : null;
+  const wkQ = round?.type === "whoknows" ? q : null;
+  const wkPer = Math.max(1, ptsOr(wkQ?.points, 1)); // points per answer
+  /* An answer of the list; whatever comes after it was right without being on it. */
+  const wkText = (i) => wkQ?.answers?.[i] || "✓";
   const wkWinner = wk.winnerId ? game.players.find((p) => p.id === wk.winnerId) : null;
   const wkLive = wkQ
     ? {
@@ -474,12 +483,13 @@ export default function PlayView({ game, setGame, onExit, room }) {
         winnerId: wk.winnerId || null,
         winner: wkWinner ? { name: wkWinner.name, color: wkWinner.color || null, emoji: wkWinner.emoji || null } : null,
         claimed: wk.claimed,
-        picked: wk.picked.map((i) => ({ i, text: (wkQ.answers || [])[i] || "" })),
+        picked: wk.picked.map((i) => ({ i, text: wkText(i) })),
         result: wk.result,
         showAll: wk.showAll,
         answers: wk.showAll ? wkQ.answers || [] : [],
         ordered: !!wkQ.ordered,
         total: (wkQ.answers || []).length,
+        per: wkPer,
         secsLeft: wk.phase === "answering" ? wkLeft : 0,
       }
     : null;
@@ -498,42 +508,30 @@ export default function PlayView({ game, setGame, onExit, room }) {
   // so a target saved before quotes existed (or a custom one) still gets a hint.
   const anyQuote = (() => {
     if (round?.type !== "anythingle") return null;
-    const tgt = round.questions[game.qi]?.target;
+    const tgt = q?.target;
     if (tgt?.quote && (tgt.quote.en || tgt.quote.de)) return tgt.quote;
     const hit = tgt?.name ? anyDbRef.current?.findAnyChar?.(tgt.name) : null;
     return hit?.quote || null;
   })();
   // Crowd Says: stream the live vote tally (counts per option) so the TV shows the
   // bars fill in real time. No correct answer rides this — the winner is derived at
-  // reveal. During a pub-quiz review the tally comes from the locked batch instead.
-  const crowdAns =
-    round?.type === "crowdsays"
-      ? reviewing
-        ? game.batch?.[game.qi]?.answers || {}
-        : buzzerOn
-          ? mapByEntity(room.answers)
-          : null
-      : null;
-  const crowdTally = crowdAns
-    ? (round.questions[game.qi]?.options || []).map((_, oi) => Object.values(crowdAns).filter((v) => v === oi).length)
-    : null;
+  // reveal.
+  const votesFor = (oi) => Object.values(given.answers).filter((v) => v === oi).length;
+  const crowdTally = round?.type === "crowdsays" ? (q?.options || []).map((_, oi) => votesFor(oi)) : null;
   const crowdSig = crowdTally ? crowdTally.join(",") : "";
   // Spectrum: on reveal, hand the TV each entity's 0–100 mark so it can scatter the
-  // guesses along the bar. Only computed once revealed (a one-shot, not per-move);
-  // in a pub-quiz review the marks come from the locked batch.
-  const spectrumAns =
+  // guesses along the bar.
+  const spectrumGuesses =
     round?.type === "spectrum" && game.revealed
-      ? reviewing
-        ? game.batch?.[game.qi]?.answers || {}
-        : buzzerOn
-          ? mapByEntity(room.answers)
-          : null
+      ? game.players
+          .map((p) => ({
+            value: +(given.answers[p.id] ?? NaN),
+            color: p.color,
+            emoji: p.emoji,
+            label: p.name,
+          }))
+          .filter((m) => Number.isFinite(m.value))
       : null;
-  const spectrumGuesses = spectrumAns
-    ? game.players
-        .map((p, i) => ({ value: +spectrumAns[p.id], color: colorFor(p, i), emoji: p.emoji, label: p.name }))
-        .filter((m) => Number.isFinite(m.value))
-    : null;
   // quantize the morph demorph for the TV (smooth via CSS transition; ~50 updates max)
   const morphStreamP = Math.round(morphP * 50) / 50;
   useEffect(() => {
@@ -558,28 +556,31 @@ export default function PlayView({ game, setGame, onExit, room }) {
         anyQuote,
         tally: crowdTally,
         spectrumGuesses,
+        results: rows,
+        answered: reviewing ? [] : answeredIds,
         review: reviewing,
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wk, wkLeft, crowdSig, reviewing]); // prettier-ignore
+  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wk, wkLeft, crowdSig, answeredIds.join(), reviewing]); // prettier-ignore
 
   // Mirror the standings onto phones so each player sees their own live score +
   // rank. deviceIds let a phone find its entity; pushed whenever scores change.
   useEffect(() => {
     if (!buzzerOn) return;
     room.pushScores(
-      game.players.map((p, i) => ({
+      game.players.map((p) => ({
         id: p.id,
         name: p.name,
         score: p.score,
-        color: colorFor(p, i),
+        color: p.color,
         emoji: p.emoji || null,
         deviceIds: p.deviceIds || [],
       })),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buzzerOn, scoreSig]);
+
   // Points fly to whoever has won them.
   const scoresBefore = useRef(null);
   useEffect(() => {
@@ -668,6 +669,8 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }, []);
 
   const toggleAward = (pid) => {
+    // Whoever lost the points of a right answer by mistake gets them back as they were.
+    const own = scoreAnswers(round, q, given)[pid];
     // Functional update so two coalesced host-remote award taps compose instead
     // of clobbering on a stale `game` closure.
     let sound = null;
@@ -679,7 +682,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
         players = prev.players.map((p) => (p.id === pid ? { ...p, score: p.score - d } : p));
         delete a[pid];
       } else {
-        const delta = sign * value;
+        const delta = sign * (own ?? value);
         a[pid] = delta;
         players = prev.players.map((p) => (p.id === pid ? { ...p, score: p.score + delta } : p));
         sound = delta < 0 ? "wrong" : "correct";
@@ -689,176 +692,55 @@ export default function PlayView({ game, setGame, onExit, room }) {
     if (sound) playSound(sound);
   };
 
-  const reveal = () => {
-    playSound("reveal");
-    upd({ revealed: true });
+  /* The one way an answer comes out (button, keyboard, host remote). Where everybody answers at
+     once, whoever was right gets the points along with it; otherwise the host hands them out. In
+     the first pass of a pub-quiz round, nothing may come out yet. */
+  const revealCurrent = () => {
+    if (!q || !open || (batched && !reviewing)) return;
+    const earned = scoreAnswers(round, q, given);
+    playSound(Object.keys(earned).length ? "correct" : "reveal");
+    setGame((prev) =>
+      prev.revealed
+        ? prev
+        : {
+            ...prev,
+            revealed: true,
+            awarded: { ...prev.awarded, ...earned },
+            players: prev.players.map((p) => (earned[p.id] ? { ...p, score: p.score + earned[p.id] } : p)),
+            // every pin, wherever it came from: the TV gets them now
+            ...(round.type === "map" ? { guesses: given.pins } : {}),
+          },
+    );
   };
 
-  // Entity-keyed answers for the CURRENT question: live from the room, or — during
-  // a pub-quiz review pass — the batch locked in when the question was collected.
-  const collectedAnswers = () =>
-    reviewing ? game.batch?.[game.qi]?.answers || {} : mapByEntity(buzzerOn ? room.answers : {});
-  // Same for map pins (host-placed guesses + phone pins, or the locked batch —
-  // where a host-placed pin still overrides, so a paper answer can be added late).
-  const collectedPins = () =>
-    reviewing
-      ? { ...(game.batch?.[game.qi]?.pins || {}), ...(game.guesses || {}) }
-      : { ...(game.guesses || {}), ...(buzzerOn ? mapByEntity(room.pins) : {}) };
-
-  // Multiple-choice reveal: auto-award everyone who picked the correct option.
-  const revealChoice = (q) => {
-    const ans = collectedAnswers();
-    const awarded = {};
-    const players = game.players.map((p) => {
-      if (ans[p.id] === q.correct) {
-        awarded[p.id] = q.points;
-        return { ...p, score: p.score + q.points };
-      }
-      return p;
-    });
-    playSound(Object.keys(awarded).length ? "correct" : "reveal");
-    upd({ revealed: true, players, awarded });
-  };
-
-  // Crowd Says reveal: tally the votes and award the crowd-matching entities
-  // (majority/minority; poll scores nobody).
-  const revealCrowd = (q) => {
-    const ans = collectedAnswers();
-    const counts = (q.options || []).map((_, oi) => Object.values(ans).filter((v) => v === oi).length);
-    const winners = q.mode === "poll" ? [] : crowdWinners(counts, q.mode);
-    const awarded = {};
-    const players = game.players.map((p) => {
-      if (winners.includes(ans[p.id])) {
-        awarded[p.id] = q.points;
-        return { ...p, score: p.score + q.points };
-      }
-      return p;
-    });
-    playSound(Object.keys(awarded).length ? "correct" : "reveal");
-    upd({ revealed: true, players, awarded });
-  };
-
-  // Closest-number reveal: auto-award the nearest guess to the answer.
-  const revealNumber = (q) => {
-    let awarded = {};
-    let players = game.players;
-    if (q.answer != null) {
-      const ans = collectedAnswers();
-      const ranked = game.players
-        .map((p) => ({ p, g: +ans[p.id] }))
-        .filter((x) => Number.isFinite(x.g))
-        .sort((a, b) => Math.abs(a.g - q.answer) - Math.abs(b.g - q.answer));
-      if (ranked.length) {
-        const winnerId = ranked[0].p.id;
-        awarded = { [winnerId]: q.points };
-        players = game.players.map((p) => (p.id === winnerId ? { ...p, score: p.score + q.points } : p));
-      }
-    }
-    playSound(Object.keys(awarded).length ? "correct" : "reveal");
-    upd({ revealed: true, players, awarded });
-  };
-
-  // Type-It reveal: auto-award EVERY entity whose typed answer matches (normalized).
-  const revealTypeit = (q) => {
-    const ans = collectedAnswers();
-    const awarded = {};
-    const players = game.players.map((p) => {
-      if (matchTyped(ans[p.id], q.answer, q.accept)) {
-        awarded[p.id] = q.points;
-        return { ...p, score: p.score + q.points };
-      }
-      return p;
-    });
-    playSound(Object.keys(awarded).length ? "correct" : "reveal");
-    upd({ revealed: true, players, awarded });
-  };
-
-  // Spectrum reveal: graduated banded scoring — every entity close enough to the
-  // hidden target earns tiered points (spectrumScore); no single winner.
-  const revealSpectrum = (q) => {
-    const ans = collectedAnswers();
-    const awarded = {};
-    const players = game.players.map((p) => {
-      const pts = spectrumScore(ans[p.id], q.target, q.points, q.band);
-      if (Number.isFinite(+ans[p.id]) && pts > 0) {
-        awarded[p.id] = pts;
-        return { ...p, score: p.score + pts };
-      }
-      return p;
-    });
-    playSound(Object.keys(awarded).length ? "correct" : "reveal");
-    upd({ revealed: true, players, awarded });
-  };
-
-  // Map reveal: auto-award the closest guess (host-placed or phone pin) the points.
-  const revealMap = (q) => {
-    let awarded = {};
-    let players = game.players;
-    // Lock in every pin (host-placed + phone-submitted) so the closest wins and
-    // the persisted guesses can be mirrored to the TV on reveal.
-    const combined = collectedPins();
-    if (q.lat != null && q.lng != null) {
-      const ranked = game.players
-        .map((p) => ({ p, g: combined[p.id] }))
-        .filter((x) => x.g)
-        .sort((a, b) => haversineKm(a.g.lat, a.g.lng, q.lat, q.lng) - haversineKm(b.g.lat, b.g.lng, q.lat, q.lng));
-      if (ranked.length) {
-        const winnerId = ranked[0].p.id;
-        const pts = ptsOr(q.points, 10);
-        awarded = { [winnerId]: pts };
-        players = game.players.map((p) => (p.id === winnerId ? { ...p, score: p.score + pts } : p));
-      }
-    }
-    playSound(Object.keys(awarded).length ? "correct" : "reveal");
-    upd({ revealed: true, players, awarded, guesses: combined });
-  };
-
-  // Pub-quiz review reveal for the buzz-style types (classic/hints/connect/video/
-  // clip/image/morph/fusion): grade the typed free-text submissions against the
-  // question's answer, awarding flat points; the host adjusts via the ScoreBar.
-  const revealBatchText = (q) => {
-    const ans = collectedAnswers();
-    const target = batchAnswerText(round.type, q);
-    const pts = ptsOr(q.points, 10);
-    const awarded = {};
-    const players = game.players.map((p) => {
-      if (target && matchTyped(ans[p.id], target)) {
-        awarded[p.id] = pts;
-        return { ...p, score: p.score + pts };
-      }
-      return p;
-    });
-    playSound(Object.keys(awarded).length ? "correct" : "reveal");
-    upd({ revealed: true, players, awarded });
-  };
-
-  // The one reveal dispatcher (host button, keyboard, host remote). During a
-  // pub-quiz COLLECT pass revealing is blocked — answers lock first, the review
-  // pass reveals. In review, buzz-style types grade the typed batch instead.
-  const revealCurrent = (q) => {
-    if (!q || game.revealed || game.stage !== "question") return;
-    if (batched && !reviewing) return; // pub-quiz collect: no reveals until the review
-    if (BINARY_TYPES.includes(round.type)) revealChoice(q);
-    else if (round.type === "crowdsays") revealCrowd(q);
-    else if (round.type === "number") revealNumber(q);
-    else if (round.type === "typeit") revealTypeit(q);
-    else if (round.type === "spectrum") revealSpectrum(q);
-    else if (round.type === "map") revealMap(q);
-    else if (round.type === "anythingle") revealAnythingle();
-    else if (reviewing) revealBatchText(q);
-    else reveal();
-  };
-
-  const adjustScore = (pid, delta) =>
+  /** Adds points to scores, by player. */
+  const pay = (points) =>
     setGame((prev) => ({
       ...prev,
-      players: prev.players.map((p) => (p.id === pid ? { ...p, score: p.score + delta } : p)),
+      players: prev.players.map((p) => (points[p.id] ? { ...p, score: p.score + points[p.id] } : p)),
     }));
+  /* A correction. When it is just what the open question is worth, it counts as won or lost with it:
+     giving pays what the player's own answer earns, and taking it back takes all of that. */
+  const adjustScore = (pid, delta) => {
+    if (!game.revealed || game.stage !== "question" || Math.abs(delta) !== value) return pay({ [pid]: delta });
+    const own = scoreAnswers(round, q, given)[pid] ?? delta;
+    playSound(delta < 0 ? "wrong" : "correct");
+    setGame((prev) => {
+      const had = prev.awarded?.[pid] || 0;
+      const by = delta < 0 && had > 0 ? -had : delta > 0 && !had ? own : delta;
+      const awarded = { ...prev.awarded, [pid]: had + by };
+      if (!awarded[pid]) delete awarded[pid];
+      return {
+        ...prev,
+        awarded,
+        players: prev.players.map((p) => (p.id === pid ? { ...p, score: p.score + by } : p)),
+      };
+    });
+  };
 
   /* ---- Anythingle handlers (host-driven, turn-based) ---- */
   // Resolve a typed guess to a character: per-round cache → round pool/target → bundled DB.
   const anyResolve = (name) => {
-    const q = round.questions[game.qi];
     const key = normText(name);
     if (anyCacheRef.current[key]) return anyCacheRef.current[key];
     const local = matchAnyEntity([...(q?.pool || []), q?.target].filter(Boolean), name);
@@ -870,7 +752,6 @@ export default function PlayView({ game, setGame, onExit, room }) {
   // Derives next state from `prev` (functional setGame) so a coalesced burst of
   // host-remote commands composes instead of clobbering on a stale closure.
   const anyCommit = (char) => {
-    const q = round.questions[game.qi];
     if (!q || game.revealed) return;
     const maxG = q.maxGuesses > 0 ? q.maxGuesses : 0;
     anyCacheRef.current[normText(char.name)] = char;
@@ -896,7 +777,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
       }
       return { ...prev, anythingle: { ...a, order, guesses, turn: a.turn + 1 } };
     });
-    playSound(solved ? "reveal" : "correct");
+    playSound(solved ? "correct" : "select");
     setAnyInput("");
     setAnyAdd(null);
   };
@@ -907,8 +788,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
   const anySubmit = (name, { fromRemote = false } = {}) => {
     const n = (name ?? anyInput).trim();
     if (!n || game.revealed || round?.type !== "anythingle") return;
-    const q0 = round.questions[game.qi];
-    const maxG = q0?.maxGuesses > 0 ? q0.maxGuesses : 0;
+    const maxG = q?.maxGuesses > 0 ? q.maxGuesses : 0;
     if (maxG && (game.anythingle?.guesses?.length || 0) >= maxG) return; // out of guesses
     const found = anyResolve(n);
     if (found) anyCommit(found);
@@ -922,11 +802,6 @@ export default function PlayView({ game, setGame, onExit, room }) {
       prev.anythingle ? { ...prev, anythingle: { ...prev.anythingle, turn: prev.anythingle.turn + 1 } } : prev,
     );
   };
-  // Give up / out of guesses: reveal the secret with no auto-award (host can adjust).
-  const revealAnythingle = () => {
-    playSound("reveal");
-    upd({ revealed: true });
-  };
 
   /* ---- Top-List handlers (host-driven Tenable board) ---- */
   // The active player named entry `i`: flip its slot, award them the per-hit
@@ -934,7 +809,6 @@ export default function PlayView({ game, setGame, onExit, room }) {
   // burst of host-remote taps composes instead of clobbering; when the last slot
   // falls the board auto-reveals (nothing is left hidden).
   const topHit = (i) => {
-    const q = round?.questions?.[game.qi];
     if (!q || game.revealed || round?.type !== "toplist") return;
     if (!Number.isInteger(i) || i < 0 || i >= (q.entries || []).length) return;
     const pts = ptsOr(q.points, 10);
@@ -969,13 +843,21 @@ export default function PlayView({ game, setGame, onExit, room }) {
   };
 
   /* ---- "Who Knows More" handlers ---- */
+  const wkSet = (patch) => {
+    wkRef.current = { ...wkRef.current, ...patch };
+    setWk(wkRef.current);
+  };
+  // The auction: who bids the most, and how much. Nobody can claim more than there is.
+  const wkBid = (patch) => {
+    if (wkRef.current.phase !== "auction") return;
+    const most = Math.max(1, wkQ?.answers?.length || 1);
+    wkSet("claimed" in patch ? { claimed: Math.max(1, Math.min(most, Math.floor(+patch.claimed || 1))) } : patch);
+  };
   // Award the category to the auction winner and start their per-answer clock.
   const wkAward = () => {
     const cur = wkRef.current;
     if (cur.winnerId == null || cur.claimed < 1 || cur.phase !== "auction") return;
-    const next = { ...cur, phase: "answering", picked: [], result: "" };
-    wkRef.current = next;
-    setWk(next);
+    wkSet({ phase: "answering", picked: [], result: "" });
     setWkLeft(wkSecs);
   };
   // Host clicks a correct answer the player gave: fill a square, reset the clock,
@@ -985,33 +867,24 @@ export default function PlayView({ game, setGame, onExit, room }) {
     if (cur.phase !== "answering" || cur.picked.includes(ai)) return;
     const picked = [...cur.picked, ai];
     setWkLeft(wkSecs);
-    if (picked.length >= cur.claimed) {
-      playSound("correct");
-      const per = ptsOr(wkQ?.points, 1); // points per correct answer
-      // Auto-reveal the full list at the end (got vs missed), no extra tap needed.
-      wkRef.current = { ...cur, picked, phase: "done", result: "deliver", showAll: true };
-      setWk(wkRef.current);
-      upd({
-        players: game.players.map((p) => (p.id === cur.winnerId ? { ...p, score: p.score + cur.claimed * per } : p)),
-      });
-    } else {
-      wkRef.current = { ...cur, picked };
-      setWk(wkRef.current);
-    }
+    if (picked.length < cur.claimed) return wkSet({ picked });
+    playSound("correct");
+    // Auto-reveal the full list at the end (got vs missed), no extra tap needed.
+    wkSet({ picked, phase: "done", result: "deliver", showAll: true });
+    pay({ [cur.winnerId]: cur.claimed * wkPer });
   };
+  // A right answer that is missing on the list.
+  const wkExtra = () => wkPick(Math.max((wkQ?.answers || []).length - 1, ...wkRef.current.picked) + 1);
   // Bust: the winner gets nothing; every other player banks the points gained so far.
   const wkBustNow = () => {
     const cur = wkRef.current;
     if (cur.phase !== "answering") return;
     playSound("wrong");
-    const gained = cur.picked.length * ptsOr(wkQ?.points, 1);
-    wkRef.current = { ...cur, phase: "done", result: "bust", showAll: true };
-    setWk(wkRef.current);
-    if (gained > 0)
-      upd({ players: game.players.map((p) => (p.id !== cur.winnerId ? { ...p, score: p.score + gained } : p)) });
+    wkSet({ phase: "done", result: "bust", showAll: true });
     setWkLeft(0);
+    const others = game.players.filter((p) => p.id !== cur.winnerId);
+    pay(Object.fromEntries(others.map((p) => [p.id, cur.picked.length * wkPer])));
   };
-
   // Per-answer countdown: tick down while answering, then HOLD at zero ("time's
   // up"). We deliberately do NOT auto-bust — the host stays in control and can
   // still award one more answer (which regrants the clock) or end the turn.
@@ -1023,21 +896,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
   const jumpToRound = (ri) => {
     if (!Number.isInteger(ri) || ri < 0 || ri >= quiz.rounds.length) return; // guard untrusted ctrl/jump input
-    setMorphStep(0);
-    setMorphP(0);
-    setMorphRunning(false);
-    upd({
-      ri,
-      stage: "intro",
-      qi: 0,
-      revealed: false,
-      hintsShown: 1,
-      awarded: {},
-      tile: null,
-      guesses: {},
-      batch: {},
-      reviewing: false,
-    });
+    upd({ ...FRESH_ROUND, ri, stage: "intro" });
     setNav(false);
   };
 
@@ -1055,49 +914,25 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
   const placeGuess = (lat, lng) => {
     if (!guessFor) return;
-    const guesses = { ...(game.guesses || {}), [guessFor]: { lat, lng } };
-    // Skip players who already have a pin from either the host or their phone.
-    const placed = { ...(buzzerOn ? room.pins : {}), ...guesses };
+    upd({ guesses: { ...game.guesses, [guessFor]: { lat, lng } } });
+    // On to the next one without a pin, be it from the host or from their phone.
+    const waiting = (p) => p.id !== guessFor && !given.pins[p.id];
     const idx = game.players.findIndex((p) => p.id === guessFor);
-    const next =
-      game.players.slice(idx + 1).find((p) => !placed[p.id]) || game.players.find((p) => !placed[p.id]) || null;
-    upd({ guesses });
+    const next = game.players.slice(idx + 1).find(waiting) || game.players.find(waiting);
     setGuessFor(next ? next.id : null); // null once everyone has guessed
   };
 
-  const beginRound = () => {
-    setMorphStep(0); // reset now so a morph question never flashes the previous (clear) step
-    setMorphP(0);
-    setMorphRunning(false);
+  const beginRound = () =>
     upd({
-      stage: round.type === "jeopardy" ? "board" : "question",
-      qi: 0,
-      revealed: false,
-      hintsShown: 1,
-      awarded: {},
-      tile: null,
-      guesses: {},
+      ...FRESH_ROUND,
+      stage: isJeop ? "board" : "question",
       // snapshot totals at round start so the recap can animate the round's gains
       roundStartScores: Object.fromEntries(game.players.map((p) => [p.id, p.score])),
     });
-  };
 
   const goNextRound = () => {
     const j = nextNonEmpty(quiz, game.ri + 1);
-    if (j === -1) upd({ stage: "end" });
-    else
-      upd({
-        ri: j,
-        stage: "intro",
-        qi: 0,
-        revealed: false,
-        hintsShown: 1,
-        awarded: {},
-        tile: null,
-        guesses: {},
-        batch: {},
-        reviewing: false,
-      });
+    upd(j === -1 ? { stage: "end" } : { ...FRESH_ROUND, ri: j, stage: "intro" });
   };
 
   // Show the between-rounds recap (with a little flourish); host confirms to advance.
@@ -1113,27 +948,17 @@ export default function PlayView({ game, setGame, onExit, room }) {
   };
 
   const nextQuestion = () => {
-    if (game.qi + 1 < round.questions.length) {
-      setMorphStep(0);
-      setMorphP(0);
-      setMorphRunning(false);
+    if (game.qi + 1 < round.questions.length)
       upd({ qi: game.qi + 1, revealed: false, hintsShown: 1, awarded: {}, guesses: {} });
-    } else endRound();
+    else endRound();
   };
 
   // Pub-quiz collect pass: freeze the current question's phone answers/pins into
   // the batch (nothing is revealed), then move on — into the review pass after
   // the last question.
   const lockAndNext = () => {
-    const entry = {
-      answers: mapByEntity(buzzerOn ? room.answers : {}),
-      pins: { ...(game.guesses || {}), ...(buzzerOn ? mapByEntity(room.pins) : {}) },
-    };
-    const batch = { ...(game.batch || {}), [game.qi]: entry };
+    const batch = { ...(game.batch || {}), [game.qi]: { answers: given.answers, pins: given.pins } };
     playSound("select");
-    setMorphStep(0);
-    setMorphP(0);
-    setMorphRunning(false);
     if (game.qi + 1 < round.questions.length) {
       upd({ batch, qi: game.qi + 1, revealed: false, hintsShown: 1, awarded: {}, guesses: {} });
     } else {
@@ -1160,9 +985,29 @@ export default function PlayView({ game, setGame, onExit, room }) {
   const advance = isJeop ? backToBoard : batched ? (reviewing ? nextReview : lockAndNext) : nextQuestion;
   const scoreActive = game.stage === "question" && game.revealed;
 
-  /* Apply a command sent from a host-remote phone (#/host/<code>). Re-derive the
-     current question here (the render-scope `q` only exists in the question path).
-     Seed from the buffered command so a host re-mount (navigate away & back)
+  /* The way to an easier question that is worth less: the next hint or clue, a longer clip, the
+     next step of a fusion. Null when there is none left. (A morph runs by itself.) */
+  const ladder = (() => {
+    if (!open || !q) return null;
+    const costs = (next) => ({ cost: batched ? 0 : value - next });
+    if (round.type === "hints" || round.type === "connect") {
+      const total = realHints(q.hints || q.clues).length;
+      if (reviewing || game.hintsShown >= total) return null; // (the review shows them all)
+      return costs(hintValue(q.points, q.minPoints, game.hintsShown + 1, total));
+    }
+    if (round.type === "fusion" || ((round.type === "video" || round.type === "clip") && clipLadderActive(q)))
+      return morphStep < q.steps ? costs(morphValue(q.points, q.steps, morphStep + 1, q.minPoints)) : null;
+    return null;
+  })();
+  const nextStep = () => {
+    if (open && round?.type === "morph" && !reviewing) setMorphRunning((r) => !r);
+    if (!ladder) return;
+    if (round.type === "hints" || round.type === "connect") upd({ hintsShown: game.hintsShown + 1 });
+    else if (round.type === "fusion") setMorphStep((s) => Math.min(q.steps, s + 1));
+    else extendClip(q.steps);
+  };
+
+  /* Apply a command sent from a host-remote phone (#/host/<code>). Seed from the buffered command so a host re-mount (navigate away & back)
      doesn't replay the last command — the room outlives this component. */
   const lastCmdRef = useRef(room?.commands?.length ? room.commands[room.commands.length - 1].id : 0);
   useEffect(() => {
@@ -1180,14 +1025,11 @@ export default function PlayView({ game, setGame, onExit, room }) {
         if (cmd.action === "advance") continueAfterRecap();
         continue;
       }
-      const cq = isJeop ? round?.categories?.[game.tile?.ci]?.questions?.[game.tile?.qi] : round?.questions?.[game.qi];
       switch (cmd.action) {
         case "reveal":
-          if (game.stage === "question" && !game.revealed && cq) {
-            if (batched && !reviewing)
-              advance(); // pub-quiz collect: "reveal" locks & moves on instead
-            else revealCurrent(cq);
-          }
+          if (open && batched && !reviewing)
+            advance(); // pub-quiz collect: "reveal" locks & moves on instead
+          else revealCurrent();
           break;
         case "advance":
           if (game.stage === "question") advance();
@@ -1201,16 +1043,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
           break;
         }
         case "hint":
-          if (game.stage === "question" && !game.revealed && cq) {
-            if (round.type === "hints" && game.hintsShown < realHints(cq.hints).length)
-              upd({ hintsShown: game.hintsShown + 1 });
-            else if (round.type === "connect" && game.hintsShown < realHints(cq.clues).length)
-              upd({ hintsShown: game.hintsShown + 1 });
-            else if (round.type === "morph")
-              setMorphRunning((r) => !r); // toggle the auto-demorph (start/pause) — parity with the laptop button
-            else if (round.type === "fusion") setMorphStep((s) => Math.min(cq.steps, s + 1));
-            else if ((round.type === "video" || round.type === "clip") && clipLadderActive(cq)) extendClip(cq.steps);
-          }
+          nextStep();
           break;
         case "media":
           if (["play", "pause", "restart"].includes(a.action)) sendTransport(a.action);
@@ -1247,28 +1080,27 @@ export default function PlayView({ game, setGame, onExit, room }) {
           break;
         // ---- Who Knows More (host remote drives the auction + answer reveal) ----
         case "wkWinner":
-          if (round?.type === "whoknows" && a.id && game.players.some((p) => p.id === a.id))
-            setWk((w) => ({ ...w, winnerId: a.id }));
+          if (wkQ && a.id && game.players.some((p) => p.id === a.id)) wkBid({ winnerId: a.id });
           break;
         case "wkClaim":
-          // Cap the claim at the number of answers — claiming more than exist would
-          // make delivery impossible and strand the round in the answering phase.
-          if (round?.type === "whoknows" && Number.isFinite(+a.n))
-            setWk((w) => ({ ...w, claimed: Math.max(1, Math.min(cq?.answers?.length || 1, Math.floor(+a.n))) }));
+          // (steps, not a number: quick taps would all start from the same one)
+          if (wkQ && Math.abs(a.by) === 1) wkBid({ claimed: wkRef.current.claimed + a.by });
           break;
         case "wkAward":
-          if (round?.type === "whoknows") wkAward();
+          if (wkQ) wkAward();
           break;
         case "wkPick":
           // Guard the index against the current question's answer list.
-          if (round?.type === "whoknows" && Number.isInteger(+a.i) && +a.i >= 0 && +a.i < (cq?.answers?.length || 0))
-            wkPick(+a.i);
+          if (wkQ && Number.isInteger(a.i) && a.i >= 0 && a.i < (wkQ.answers || []).length) wkPick(a.i);
+          break;
+        case "wkExtra":
+          if (wkQ) wkExtra();
           break;
         case "wkBust":
-          if (round?.type === "whoknows") wkBustNow();
+          if (wkQ) wkBustNow();
           break;
         case "wkShowAll":
-          if (round?.type === "whoknows") setWk((w) => ({ ...w, showAll: !!a.on }));
+          if (wkQ) wkSet({ showAll: !!a.on });
           break;
         // ---- Anythingle (host remote can name a guess / skip the turn) ----
         case "anyGuess":
@@ -1301,20 +1133,11 @@ export default function PlayView({ game, setGame, onExit, room }) {
         if (k === "n" || k === "arrowright" || k === "enter") continueAfterRecap();
         return;
       }
-      if (game.stage !== "question" || !round) return;
-      const q = isJeop ? round.categories[game.tile?.ci]?.questions[game.tile?.qi] : round.questions[game.qi];
-      if (!q) return;
-      if (k === "r" && !game.revealed) {
-        revealCurrent(q); // no-op during a pub-quiz collect pass (nothing to reveal yet)
-      } else if ((k === "n" || k === "arrowright") && (game.revealed || (batched && !reviewing))) advance();
-      else if (k === "h" && !game.revealed && round.type === "hints" && game.hintsShown < realHints(q.hints).length)
-        upd({ hintsShown: game.hintsShown + 1 });
-      else if (k === "h" && !game.revealed && round.type === "connect" && game.hintsShown < realHints(q.clues).length)
-        upd({ hintsShown: game.hintsShown + 1 });
-      else if (k === "h" && !game.revealed && round.type === "morph") setMorphRunning((r) => !r);
-      else if (k === "h" && !game.revealed && round.type === "fusion") setMorphStep((s) => Math.min(q.steps, s + 1));
-      else if (k === "h" && !game.revealed && (round.type === "video" || round.type === "clip") && clipLadderActive(q))
-        extendClip(q.steps);
+      if (game.stage !== "question" || !q) return;
+      if (k === "r")
+        revealCurrent(); // no-op during a pub-quiz collect pass (nothing to reveal yet)
+      else if ((k === "n" || k === "arrowright") && (game.revealed || (batched && !reviewing))) advance();
+      else if (k === "h") nextStep();
       else if (allowNegative && game.revealed && (e.key === "-" || e.key === "_")) setSign(-1);
       else if (allowNegative && game.revealed && (e.key === "+" || e.key === "=")) setSign(1);
       else if (game.revealed && /^[1-9]$/.test(e.key)) {
@@ -1386,9 +1209,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
           onClose={() => setEditScores(false)}
         >
           <div className="qn-stagger space-y-2">
-            {game.players.map((p, i) => (
+            {game.players.map((p) => (
               <div key={p.id} className="flex items-center gap-1.5">
-                <Avatar color={colorFor(p, i)} emoji={p.emoji} name={p.name} size={26} />
+                <Avatar color={p.color} emoji={p.emoji} name={p.name} size={26} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</span>
                 <button onClick={() => adjustScore(p.id, -5)} className={stepperCls}>
                   −5
@@ -1510,10 +1333,10 @@ export default function PlayView({ game, setGame, onExit, room }) {
                 variant={recapVariant}
                 round={game.ri + 1}
                 total={game.quiz.rounds.length}
-                entities={game.players.map((p, i) => ({
+                entities={game.players.map((p) => ({
                   id: p.id,
                   name: p.name,
-                  color: colorFor(p, i),
+                  color: p.color,
                   emoji: p.emoji,
                   from: game.roundStartScores?.[p.id] ?? p.score,
                   to: p.score,
@@ -1564,21 +1387,17 @@ export default function PlayView({ game, setGame, onExit, room }) {
     const playAgain = () =>
       setGame({
         ...game,
+        ...FRESH_ROUND,
         id: uid(), // a replay is a new game so the leaderboard records it again
         players: game.players.map((p) => ({ ...p, score: 0 })),
         ri: Math.max(nextNonEmpty(quiz, 0), 0),
-        qi: 0,
         stage: "intro",
-        revealed: false,
-        hintsShown: 1,
-        awarded: {},
         used: {},
-        tile: null,
-        guesses: {},
+        roundStartScores: {},
       });
     return (
       <div className="flex min-h-[100dvh] flex-col justify-center px-3 py-10 sm:px-8">
-        <FinalScores standings={game.players.map((p, i) => ({ ...p, color: colorFor(p, i) }))} subtitle={quiz.title}>
+        <FinalScores standings={game.players} subtitle={quiz.title}>
           <div className="flex justify-center gap-3">
             <Button onClick={playAgain}>
               <RotateCcw size={16} /> {t("play.playAgain")}
@@ -1609,12 +1428,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
             <Words text={round.title || t(`round.${round.type}.label`)} />
           </h2>
           <p className={`mt-3 max-w-lg ${ON_SCENE}`}>{t(`round.${round.type}.desc`)}</p>
-          {(timerSecs > 0 || round.type === "whoknows") && (
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-300">
-              <TimerReset size={13} />{" "}
-              {timerSecs > 0 ? t("play.perQuestion", { n: timerSecs }) : t("play.perAnswer", { n: wkSecs })}
-            </p>
-          )}
+          <RoundRules rules={roundRules(round)} />
         </div>
         <Button className="mt-6 px-6 py-3.5 text-base short:mt-4" onClick={beginRound}>
           {t("play.startRound")} <ArrowRight size={18} />
@@ -1648,7 +1462,6 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }
 
   /* ---- question stage ---- */
-  const q = isJeop ? round.categories?.[game.tile?.ci]?.questions?.[game.tile?.qi] : round.questions[game.qi];
   if (!q) return null; // defensive: a jeopardy question without a valid open tile (e.g. corrupt save)
 
   // The one pre-reveal action button. In a pub-quiz COLLECT pass it locks the
@@ -1660,7 +1473,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
         <Check size={18} /> {isLastQ ? t("play.lockReview") : t("play.lockNext")}
       </Button>
     ) : (
-      <Button className="px-6 py-3.5 text-base" onClick={() => revealCurrent(q)}>
+      <Button className="px-6 py-3.5 text-base" onClick={revealCurrent}>
         <Eye size={18} /> {t("play.revealAnswer")}
       </Button>
     );
@@ -1734,6 +1547,8 @@ export default function PlayView({ game, setGame, onExit, room }) {
       </button>
       <button
         onClick={() => {
+          watch.current = { ms: 0, since: null };
+          setLaps((n) => n + 1);
           setTimeLeft(timerSecs);
           setPaused(false);
         }}
@@ -1751,9 +1566,8 @@ export default function PlayView({ game, setGame, onExit, room }) {
   const BuzzerState = buzzerOn &&
     !game.revealed &&
     !batched &&
-    !["map", "number", "whoknows", "anythingle", "crowdsays", "typeit", "spectrum", ...BINARY_TYPES].includes(
-      round.type,
-    ) && (
+    !answersTogether(round) &&
+    !HOST_RUN.includes(round.type) && (
       <div className="flex items-center gap-2">
         {room.buzz ? (
           <span
@@ -1761,13 +1575,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
             className="qn-pop inline-flex items-center gap-2 rounded-full bg-indigo-600 py-1 pl-1.5 pr-4 text-base font-bold text-white shadow-lg"
           >
             {buzzed ? (
-              <Avatar
-                color={colorFor(buzzed, game.players.indexOf(buzzed))}
-                emoji={buzzed.emoji}
-                name={buzzed.name}
-                size={30}
-                className="qn-hop"
-              />
+              <Avatar color={buzzed.color} emoji={buzzed.emoji} name={buzzed.name} size={30} className="qn-hop" />
             ) : (
               <Bell size={16} className="ml-2" />
             )}
@@ -1789,6 +1597,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
         </button>
       </div>
     );
+
   const Hud = (
     <Glide
       className={`qn-arrive mb-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 ${timerSecs > 0 ? "min-h-20" : "min-h-11"}`}
@@ -1823,21 +1632,20 @@ export default function PlayView({ game, setGame, onExit, room }) {
   /* ---- what the bodies below are made of ---- */
 
   /* who has answered already: a number, and a face that pops up for everyone who has */
-  const answersIn = (has, label = "play.answersIn") => {
-    if (game.revealed || !(buzzerOn || reviewing)) return null;
-    const n = game.players.filter(has).length;
-    return (
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-        <span
-          key={n}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${n ? "qn-beat" : ""} ${accentFor(round.type).soft}`}
-        >
-          <Radio size={14} /> {t(label, { n, total: game.players.length })}
-        </span>
-        <Faces of={has} players={game.players} />
-      </div>
-    );
-  };
+  const nIn = answeredIds.length;
+  const AnswersIn = !game.revealed && (buzzerOn || reviewing) && (
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <span
+        key={nIn}
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${nIn ? "qn-beat" : ""} ${accentFor(round.type).soft}`}
+      >
+        <Radio size={14} /> {t(onMap ? "play.pinsIn" : "play.answersIn", { n: nIn, total: game.players.length })}
+      </span>
+      <Faces of={answered} players={game.players} />
+    </div>
+  );
+  /* what everybody answered and got for it, as a list or in one line */
+  const how = { type: round.type, rows, players: game.players, base: ptsOr(q.points, 10) };
   /* what the question is still worth; it jumps with every change */
   const Worth = (
     <span
@@ -1848,6 +1656,8 @@ export default function PlayView({ game, setGame, onExit, room }) {
     </span>
   );
   const answerText = "qn-pop qn-answer font-bold text-indigo-600 dark:text-indigo-400";
+  /* what the next step takes away */
+  const Cost = ladder?.cost > 0 && <span className="text-sm text-stone-400">(−{ladder.cost})</span>;
   const Onwards = (
     <div className="qn-arrive mt-8" style={{ "--after": "0.4s" }}>
       {NextBtn}
@@ -1890,29 +1700,12 @@ export default function PlayView({ game, setGame, onExit, room }) {
   /* Pub-quiz extras for the buzz-style (free-text fallback) types, whose branch
      UIs have no phone-answer affordances of their own: who has answered during
      the collect pass, and the per-entity typed answers at review — neutral
-     before the reveal, graded (got it / missed) after, so the host can
-     adjudicate near-misses by tapping the ScoreBar. */
-  const batchText = batched && !BATCH_NATIVE_INPUT.includes(round.type);
-  const BatchExtras = (() => {
-    if (!batchText) return null;
-    const ans = collectedAnswers();
-    if (!reviewing) return <div className="shrink-0 pb-2">{answersIn((p) => p.id in ans)}</div>;
-    const target = batchAnswerText(round.type, q);
-    const rows = game.players
-      .map((p, i) => ({ p, i, g: String(ans[p.id] ?? "") }))
-      .filter((x) => x.g.trim() !== "")
-      .map((x) => ({ ...x, ok: game.revealed && !!target && matchTyped(x.g, target) }));
-    if (!rows.length) return null;
-    return (
-      <Results className="mb-6">
-        {rows.map((x) => (
-          <Result key={x.p.id} p={x.p} i={x.i} good={x.ok} said={`“${x.g}”`}>
-            {game.revealed && <Verdict ok={x.ok} t={t} />}
-          </Result>
-        ))}
-      </Results>
-    );
-  })();
+     before the reveal, with their points after, so the host can adjudicate
+     near-misses by tapping the ScoreBar. */
+  const BatchExtras =
+    batched &&
+    !BATCH_NATIVE_INPUT.includes(round.type) &&
+    (reviewing ? <Outcome {...how} className="mb-6" /> : <div className="shrink-0 pb-2">{AnswersIn}</div>);
 
   let body = null;
 
@@ -1955,13 +1748,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
           ))}
         </div>
         {resolution(q.answer, {
-          buttons: game.hintsShown < hints.length && (
-            <Button
-              variant="outline"
-              className="px-5 py-3 text-base"
-              onClick={() => upd({ hintsShown: game.hintsShown + 1 })}
-            >
-              <Lightbulb size={18} /> {t("play.nextHint")} <span className="text-sm text-stone-400">(−10)</span>
+          buttons: ladder && (
+            <Button variant="outline" className="px-5 py-3 text-base" onClick={nextStep}>
+              <Lightbulb size={18} /> {t("play.nextHint")} {Cost}
             </Button>
           ),
         })}
@@ -1999,13 +1788,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
           </p>
         )}
         {resolution(q.answer, {
-          buttons: game.hintsShown < clues.length && (
-            <Button
-              variant="outline"
-              className="px-5 py-3 text-base"
-              onClick={() => upd({ hintsShown: game.hintsShown + 1 })}
-            >
-              <Share2 size={18} /> {t("play.nextClue")} <span className="text-sm text-stone-400">(−10)</span>
+          buttons: ladder && (
+            <Button variant="outline" className="px-5 py-3 text-base" onClick={nextStep}>
+              <Share2 size={18} /> {t("play.nextClue")} {Cost}
             </Button>
           ),
         })}
@@ -2014,11 +1799,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }
 
   if (round.type === "video" || round.type === "clip") {
-    const ladder = clipLadderActive(q);
-    const atEnd = morphStep >= q.steps;
     body = (
       <Glide className={FILLING}>
-        {ladder && <div className="mb-2 flex shrink-0 justify-center">{Worth}</div>}
+        {clipLadderActive(q) && <div className="mb-2 flex shrink-0 justify-center">{Worth}</div>}
         <div className="relative min-h-0 flex-1">
           {soundOnTv ? (
             <div className="absolute inset-0 m-auto flex aspect-video max-h-full max-w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-stone-300 bg-white/70 text-stone-400 dark:border-stone-700 dark:bg-stone-950/60 dark:text-stone-500">
@@ -2055,12 +1838,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
           <Button variant="outline" className="px-4 py-2.5" onClick={() => sendTransport("restart")}>
             <RotateCcw size={16} /> {t("play.restart")}
           </Button>
-          {ladder && !atEnd && !game.revealed && (
-            <Button variant="outline" className="px-4 py-2.5" onClick={() => extendClip(q.steps)}>
-              <FastForward size={16} /> {t("play.extendClip")}{" "}
-              <span className="text-sm text-stone-400">
-                ({morphStep + 1}/{q.steps + 1})
-              </span>
+          {ladder && (
+            <Button variant="outline" className="px-4 py-2.5" onClick={nextStep}>
+              <FastForward size={16} /> {t("play.extendClip")} {Cost}
             </Button>
           )}
           <label className="inline-flex items-center gap-2 rounded-2xl border border-stone-200 bg-white/80 px-3 py-2 dark:border-stone-700 dark:bg-stone-900/80">
@@ -2125,7 +1905,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
           q.a,
           <>
             {!cleared && (
-              <Button variant="outline" className="px-5 py-3 text-base" onClick={() => setMorphRunning((r) => !r)}>
+              <Button variant="outline" className="px-5 py-3 text-base" onClick={nextStep}>
                 <Sparkles size={18} />{" "}
                 {morphRunning ? t("play.pauseDemorph") : morphP > 0 ? t("play.resumeDemorph") : t("play.startDemorph")}
               </Button>
@@ -2142,7 +1922,6 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }
 
   if (round.type === "fusion") {
-    const atEnd = morphStep >= q.steps;
     body = (
       <Glide className={FILLING}>
         <div className="mb-2 flex shrink-0 flex-wrap items-center justify-center gap-3">
@@ -2158,16 +1937,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
         </div>
         {footer(
           q.a,
-          !atEnd && (
-            <Button
-              variant="outline"
-              className="px-5 py-3 text-base"
-              onClick={() => setMorphStep((s) => Math.min(q.steps, s + 1))}
-            >
-              <Sparkles size={18} /> {t("play.defuse")}{" "}
-              <span className="text-sm text-stone-400">
-                ({morphStep + 1}/{q.steps + 1})
-              </span>
+          ladder && (
+            <Button variant="outline" className="px-5 py-3 text-base" onClick={nextStep}>
+              <Sparkles size={18} /> {t("play.defuse")} {Cost}
             </Button>
           ),
         )}
@@ -2176,8 +1948,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }
 
   if (round.type === "crowdsays") {
-    const ans = collectedAnswers();
-    const counts = (q.options || []).map((_, oi) => Object.values(ans).filter((v) => v === oi).length);
+    const counts = crowdTally;
     const total = counts.reduce((a, b) => a + b, 0);
     const winners = game.revealed && q.mode !== "poll" ? crowdWinners(counts, q.mode) : [];
     const letters = ["A", "B", "C", "D", "E", "F"];
@@ -2186,7 +1957,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
     body = (
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
-        {answersIn((p) => p.id in ans)}
+        {AnswersIn}
         <div
           className={`qn-stagger mt-6 w-full space-y-2.5 ${pres ? "max-w-4xl" : "max-w-2xl"}`}
           style={{ "--after": "0.25s" }}
@@ -2212,7 +1983,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                     {letters[oi]}
                   </span>
                   <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
-                  {game.revealed && <Faces of={(p) => ans[p.id] === oi} players={game.players} />}
+                  {game.revealed && <Faces of={(p) => given.answers[p.id] === oi} players={game.players} />}
                   {won && <Check size={18} className="qn-pop text-rose-600 dark:text-rose-400" />}
                   {(buzzerOn || reviewing) && (
                     <AnimatedNumber value={counts[oi]} pop className="text-sm font-bold tabular-nums text-stone-400" />
@@ -2239,13 +2010,11 @@ export default function PlayView({ game, setGame, onExit, room }) {
   if (BINARY_TYPES.includes(round.type)) {
     const options = optionsFor(round.type, q, t);
     const binary = round.type !== "choice"; // true/false & higher/lower have fixed 2 options
-    const answersByEntity = collectedAnswers();
-    const counts = options.map((_, oi) => Object.values(answersByEntity).filter((v) => v === oi).length);
     const letters = ["A", "B", "C", "D", "E", "F"];
     body = (
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
-        {answersIn((p) => p.id in answersByEntity)}
+        {AnswersIn}
         <div
           className={`qn-stagger mt-6 grid w-full gap-3 sm:grid-cols-2 ${pres ? "max-w-4xl" : "max-w-3xl"}`}
           style={{ "--after": "0.25s" }}
@@ -2273,9 +2042,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
                   </span>
                 )}
                 <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
-                {game.revealed && <Faces of={(p) => answersByEntity[p.id] === oi} players={game.players} />}
+                {game.revealed && <Faces of={(p) => given.answers[p.id] === oi} players={game.players} />}
                 {(buzzerOn || reviewing) && (
-                  <AnimatedNumber value={counts[oi]} pop className="text-sm font-bold tabular-nums text-stone-400" />
+                  <AnimatedNumber value={votesFor(oi)} pop className="text-sm font-bold tabular-nums text-stone-400" />
                 )}
                 {isCorrect && <Check size={18} className="qn-pop text-emerald-600 dark:text-emerald-400" />}
               </div>
@@ -2284,6 +2053,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
         </div>
         {game.revealed ? (
           <>
+            <OutcomeStrip {...how} rows={rows.filter((r) => r.pts)} className="mt-4" />
             {binary && q.note && <p className={`qn-arrive qn-read mt-4 max-w-xl text-sm ${ON_SCENE}`}>{q.note}</p>}
             {Onwards}
           </>
@@ -2295,89 +2065,40 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }
 
   if (round.type === "number") {
-    const answersByEntity = collectedAnswers();
-    const ranked =
-      q.answer != null
-        ? game.players
-            .map((p, i) => ({ p, i, g: +answersByEntity[p.id] }))
-            .filter((x) => Number.isFinite(x.g))
-            .map((x) => ({ ...x, diff: Math.abs(x.g - q.answer) }))
-            .sort((a, b) => a.diff - b.diff)
-        : [];
-    const unit = q.unit ? ` ${q.unit}` : "";
     body = (
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
-        {answersIn((p) => Number.isFinite(+(answersByEntity[p.id] ?? NaN)))}
+        {AnswersIn}
         {resolution(
           q.answer != null ? (
             <>
               <AnimatedNumber value={q.answer} from={0} />
-              {unit}
+              {q.unit ? ` ${q.unit}` : ""}
             </>
           ) : (
             "—"
           ),
-          {
-            size: "text-3xl md:text-5xl",
-            more: ranked.length > 0 && (
-              <Results>
-                {ranked.map((x, idx) => (
-                  <Result
-                    key={x.p.id}
-                    p={x.p}
-                    i={x.i}
-                    good={idx === 0}
-                    said={`${x.g}${unit}`}
-                    tag={idx === 0 && t("play.closest")}
-                  >
-                    <span className="tabular-nums text-stone-500 dark:text-stone-400">
-                      Δ {Math.round(x.diff * 100) / 100}
-                    </span>
-                  </Result>
-                ))}
-              </Results>
-            ),
-          },
+          { size: "text-3xl md:text-5xl", more: <Outcome {...how} unit={q.unit} /> },
         )}
       </Glide>
     );
   }
 
   if (round.type === "typeit") {
-    const answersByEntity = collectedAnswers();
-    const graded = game.players
-      .map((p, i) => ({ p, i, g: String(answersByEntity[p.id] ?? "") }))
-      .filter((x) => x.g.trim() !== "")
-      .map((x) => ({ ...x, ok: matchTyped(x.g, q.answer, q.accept) }));
-    const correctCount = graded.filter((x) => x.ok).length;
     body = (
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
-        {answersIn((p) => String(answersByEntity[p.id] ?? "").trim() !== "")}
+        {AnswersIn}
         {resolution(q.answer || "—", {
           size: "text-3xl md:text-5xl",
           more: (
             <>
-              <div className={`qn-arrive mt-3 text-sm ${ON_SCENE}`}>
-                {q.accept?.length > 0 && (
-                  <p>
-                    {t("builder.alsoAccept")}: {q.accept.join(", ")}
-                  </p>
-                )}
-                <p className="font-medium text-emerald-700 dark:text-emerald-300">
-                  {t("play.typeCorrectCount", { n: correctCount })}
+              {q.accept?.length > 0 && (
+                <p className={`qn-arrive mt-3 text-sm ${ON_SCENE}`}>
+                  {t("builder.alsoAccept")}: {q.accept.join(", ")}
                 </p>
-              </div>
-              {graded.length > 0 && (
-                <Results>
-                  {graded.map((x) => (
-                    <Result key={x.p.id} p={x.p} i={x.i} good={x.ok} said={`“${x.g}”`}>
-                      <Verdict ok={x.ok} t={t} />
-                    </Result>
-                  ))}
-                </Results>
               )}
+              <Outcome {...how} />
             </>
           ),
         })}
@@ -2386,48 +2107,26 @@ export default function PlayView({ game, setGame, onExit, room }) {
   }
 
   if (round.type === "spectrum") {
-    const answersByEntity = collectedAnswers();
-    const scored = game.players
-      .map((p, i) => ({ p, i, g: +answersByEntity[p.id] }))
-      .filter((x) => Number.isFinite(x.g))
-      .map((x) => ({ ...x, pts: spectrumScore(x.g, q.target, q.points, q.band) }))
-      .sort((a, b) => b.pts - a.pts || Math.abs(a.g - q.target) - Math.abs(b.g - q.target));
-    const marks = scored.map((x) => ({ value: x.g, color: colorFor(x.p, x.i), emoji: x.p.emoji, label: x.p.name }));
-    const scorers = scored.filter((x) => x.pts > 0).length;
     body = (
       <Glide className={CENTERED}>
         <Question>{q.q}</Question>
-        {answersIn((p) => Number.isFinite(+(answersByEntity[p.id] ?? NaN)))}
+        {AnswersIn}
         <div className="qn-arrive mt-8 w-full" style={{ "--after": "0.25s" }}>
           <SpectrumBar
             left={q.left}
             right={q.right}
             target={game.revealed ? q.target : null}
             band={q.band}
-            marks={game.revealed ? marks : []}
+            marks={spectrumGuesses || []}
             revealed={game.revealed}
           />
         </div>
         {game.revealed ? (
           <>
             <p className="qn-pop qn-answer mx-auto mt-6 text-xl font-semibold text-violet-600 dark:text-violet-400 md:text-2xl">
-              {t("play.spectrumTargetAt", { n: q.target })} · {t("play.spectrumScorers", { n: scorers })}
+              {t("play.spectrumTargetAt", { n: q.target })}
             </p>
-            {scored.length > 0 && (
-              <Results>
-                {scored.map((x) => (
-                  <Result key={x.p.id} p={x.p} i={x.i} good={x.pts > 0} said={`→ ${x.g}`}>
-                    <span
-                      className={`shrink-0 font-semibold tabular-nums ${
-                        x.pts > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-stone-400 dark:text-stone-500"
-                      }`}
-                    >
-                      {x.pts > 0 ? `+${x.pts}` : "0"}
-                    </span>
-                  </Result>
-                ))}
-              </Results>
-            )}
+            <Outcome {...how} />
             {Onwards}
           </>
         ) : (
@@ -2440,7 +2139,6 @@ export default function PlayView({ game, setGame, onExit, room }) {
   if (round.type === "whoknows") {
     const answers = q.answers || [];
     const winner = wk.winnerId ? game.players.find((p) => p.id === wk.winnerId) : null;
-    const winnerIdx = winner ? game.players.findIndex((p) => p.id === winner.id) : 0;
     body = (
       <Glide className={FILLING}>
         <div className="shrink-0">
@@ -2452,17 +2150,17 @@ export default function PlayView({ game, setGame, onExit, room }) {
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4">
             <p className="text-lg font-semibold">{t("play.wkPickWinner")}</p>
             <div className="qn-stagger flex max-w-2xl flex-wrap justify-center gap-2" style={{ "--after": "0.2s" }}>
-              {game.players.map((p, i) => (
+              {game.players.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => setWk({ ...wk, winnerId: p.id })}
+                  onClick={() => wkBid({ winnerId: p.id })}
                   className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition duration-300 ease-spring active:scale-90 ${FOCUS} ${
                     wk.winnerId === p.id
                       ? "scale-115 border-violet-400 bg-violet-50 text-violet-700 dark:border-violet-500/50 dark:bg-violet-500/10 dark:text-violet-300"
                       : "border-stone-200 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                   }`}
                 >
-                  <Avatar color={colorFor(p, i)} emoji={p.emoji} name={p.name} size={20} /> {p.name}
+                  <Avatar color={p.color} emoji={p.emoji} name={p.name} size={20} /> {p.name}
                 </button>
               ))}
             </div>
@@ -2473,12 +2171,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                 min="1"
                 max={Math.max(1, answers.length)}
                 value={wk.claimed}
-                onChange={(e) =>
-                  setWk({
-                    ...wk,
-                    claimed: Math.max(1, Math.min(Math.max(1, answers.length), Math.floor(+e.target.value || 1))),
-                  })
-                }
+                onChange={(e) => wkBid({ claimed: e.target.value })}
                 className="w-20 rounded-xl border border-stone-300 bg-white px-3 py-2 text-center text-lg font-bold dark:border-stone-700 dark:bg-stone-900"
               />
             </div>
@@ -2493,7 +2186,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
             <div className={`mt-2 flex shrink-0 items-center justify-center gap-2 text-sm ${ON_SCENE}`}>
               {winner && (
                 <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <Avatar color={colorFor(winner, winnerIdx)} emoji={winner.emoji} name={winner.name} size={22} />
+                  <Avatar color={winner.color} emoji={winner.emoji} name={winner.name} size={22} />
                   {winner.name}
                 </span>
               )}
@@ -2526,7 +2219,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                         : "border-dashed border-stone-300 bg-white/70 text-stone-500 dark:border-stone-500 dark:bg-stone-900/80 dark:text-stone-400"
                     }`}
                   >
-                    {pick != null ? answers[pick] : si + 1}
+                    {pick != null ? wkText(pick) : si + 1}
                   </div>
                 );
               })}
@@ -2540,9 +2233,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                     : "qn-shake text-red-600 dark:text-red-400"
                 }`}
               >
-                {wk.result === "deliver"
-                  ? t("play.wkDelivered", { n: wk.claimed })
-                  : t("play.wkBust", { n: wk.picked.length })}
+                {t(wk.result === "deliver" ? "play.wkDelivered" : "play.wkBust", { n: wk.picked.length * wkPer })}
               </p>
             )}
 
@@ -2598,16 +2289,17 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
             <div className="mt-3 flex shrink-0 flex-wrap justify-center gap-2">
               {wk.phase === "answering" && (
-                <Button variant="outline" className="px-4 py-2.5" onClick={wkBustNow}>
-                  {t("play.wkEndTurn")}
-                </Button>
+                <>
+                  <Button variant="outline" className="px-4 py-2.5" onClick={wkExtra}>
+                    <Plus size={16} /> {t("play.wkExtra")}
+                  </Button>
+                  <Button variant="outline" className="px-4 py-2.5" onClick={wkBustNow}>
+                    {t("play.wkEndTurn")}
+                  </Button>
+                </>
               )}
               {wk.phase === "done" && (
-                <Button
-                  variant="outline"
-                  className="px-4 py-2.5"
-                  onClick={() => setWk({ ...wk, showAll: !wk.showAll })}
-                >
+                <Button variant="outline" className="px-4 py-2.5" onClick={() => wkSet({ showAll: !wk.showAll })}>
                   {wk.showAll ? t("play.wkHideAll") : t("play.wkShowAll")}
                 </Button>
               )}
@@ -2751,7 +2443,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
                   <ArrowRight size={16} /> {t("play.anyAdvance")}
                 </Button>
               )}
-              <Button variant="outline" className="px-4 py-2.5" onClick={revealAnythingle}>
+              <Button variant="outline" className="px-4 py-2.5" onClick={revealCurrent}>
                 <Eye size={16} /> {t("play.anyReveal")}
               </Button>
             </>
@@ -2840,7 +2532,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
               <Button variant="outline" className="px-4 py-2.5" onClick={topMiss}>
                 <X size={16} /> {t("play.topMiss")}
               </Button>
-              <Button variant="outline" className="px-4 py-2.5" onClick={() => revealCurrent(q)}>
+              <Button variant="outline" className="px-4 py-2.5" onClick={revealCurrent}>
                 <Eye size={16} /> {t("play.topRevealRest")}
               </Button>
             </>
@@ -2853,23 +2545,13 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
   if (round.type === "map") {
     const hasAnswer = q.lat != null && q.lng != null;
-    // Merge host-placed guesses with phone-submitted pins (re-keyed by entity);
-    // during a pub-quiz review both come from the locked batch instead.
-    const phonePins = reviewing ? {} : buzzerOn ? mapByEntity(room.pins) : {};
-    const combined = collectedPins();
     const markers = game.players
-      .map((p, i) => {
-        const g = combined[p.id];
-        return g ? { lat: g.lat, lng: g.lng, color: colorFor(p, i), label: p.name } : null;
+      .map((p) => {
+        const g = given.pins[p.id];
+        return g ? { lat: g.lat, lng: g.lng, color: p.color, label: p.name } : null;
       })
       .filter(Boolean);
-    const ranked = hasAnswer
-      ? game.players
-          .map((p, i) => ({ p, i, g: combined[p.id] }))
-          .filter((x) => x.g)
-          .map((x) => ({ ...x, km: haversineKm(x.g.lat, x.g.lng, q.lat, q.lng) }))
-          .sort((a, b) => a.km - b.km)
-      : [];
+    const next = game.players.find((p) => p.id === guessFor); // whose pin the next tap sets
 
     body = (
       <Glide className={FILLING}>
@@ -2878,15 +2560,13 @@ export default function PlayView({ game, setGame, onExit, room }) {
 
           {!game.revealed && (
             <div className="mx-auto mt-3 max-w-2xl">
-              <div className="mb-2">{answersIn((p) => !!(reviewing ? combined : phonePins)[p.id], "play.pinsIn")}</div>
+              <div className="mb-2">{AnswersIn}</div>
               <p className={`mb-2 text-sm ${ON_SCENE}`}>
-                {guessFor
-                  ? t("play.dropPinFor", { name: game.players.find((p) => p.id === guessFor)?.name || "the player" })
-                  : t("play.everyoneGuessed")}
+                {next ? t("play.dropPinFor", { name: next.name }) : t("play.everyoneGuessed")}
               </p>
               <div className="flex flex-wrap justify-center gap-2">
-                {game.players.map((p, i) => {
-                  const has = !!combined[p.id];
+                {game.players.map((p) => {
+                  const has = answered(p);
                   const sel = guessFor === p.id;
                   return (
                     <button
@@ -2897,12 +2577,9 @@ export default function PlayView({ game, setGame, onExit, room }) {
                           ? "border-transparent text-white shadow-sm"
                           : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                       }`}
-                      style={sel ? { backgroundColor: colorFor(p, i) } : undefined}
+                      style={sel ? { backgroundColor: p.color } : undefined}
                     >
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: sel ? "#fff" : colorFor(p, i) }}
-                      />
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: sel ? "#fff" : p.color }} />
                       {p.name}
                       {has && (
                         <span className={sel ? "text-white/80" : "text-emerald-600 dark:text-emerald-400"}>✓</span>
@@ -2953,15 +2630,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
         </div>
 
         <div className="shrink-0">
-          {game.revealed && ranked.length > 0 && (
-            <Results className="max-h-[28vh] overflow-y-auto">
-              {ranked.map((x, idx) => (
-                <Result key={x.p.id} p={x.p} i={x.i} good={idx === 0} tag={idx === 0 && t("play.closest")}>
-                  <span className="tabular-nums text-stone-500 dark:text-stone-400">{fmtKm(x.km, lang)}</span>
-                </Result>
-              ))}
-            </Results>
-          )}
+          {game.revealed && <OutcomeStrip {...how} className="mt-3" />}
 
           <div className="mt-4">
             {game.revealed ? (
@@ -2969,7 +2638,7 @@ export default function PlayView({ game, setGame, onExit, room }) {
             ) : batched && !reviewing ? (
               RevealBtn
             ) : (
-              <Button className="px-6 py-3.5 text-base" onClick={() => revealMap(q)}>
+              <Button className="px-6 py-3.5 text-base" onClick={revealCurrent}>
                 <MapPin size={18} /> {t("play.revealLocation")}
               </Button>
             )}
