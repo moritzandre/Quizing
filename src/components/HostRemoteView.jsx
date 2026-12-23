@@ -45,7 +45,7 @@ import {
   ScoreGain,
   Words,
 } from "./ui.jsx";
-import { boardDone, clipLadderActive, isBuzzRace } from "../lib/model.js";
+import { boardDone, clipLadderActive, isBuzzRace, isClip, openCards } from "../lib/model.js";
 import { ANYTHINGLE_DB } from "../data/anythingle.js";
 import { CharacterField } from "./anythingleTraits.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -101,7 +101,8 @@ export default function HostRemoteView({ code }) {
   const batchCollect = present?.roundReveal === "end" && !reviewPass;
   const value = live?.value || 0;
   const morphRunning = !!live?.morphRunning; // mirrored auto-demorph clock (for the start/pause label below)
-  const morphProgress = live?.morphProgress || 0;
+  const morphProgress = (liveCurrent && live?.morphProgress) || 0;
+  const hintsShown = reviewPass ? Infinity : (liveCurrent && live?.hintsShown) || 1; // (the review shows them all)
   // Who Knows More: the auction state rides `live`; the full answer list rides the
   // host-only topic (`hostAux`) so the host can tap correct answers from the phone.
   const wkk = live?.whoknows || null;
@@ -109,14 +110,17 @@ export default function HostRemoteView({ code }) {
   const wkAnswers = hostAux?.whoknows?.answers || [];
   const wkPickedIdx = new Set((wkk?.picked || []).map((p) => p.i));
   const wkClaimed = wkk?.claimed ?? 1;
-  // Rounds with a ladder to advance via the "hint" ctrl: hint/connect/morph/fusion
-  // always, and clip only while its ladder is live (steps + a real trim window).
-  const hasLadder =
-    type === "hints" ||
-    type === "connect" ||
-    type === "morph" ||
-    type === "fusion" ||
-    (type === "clip" && clipLadderActive(present?.q));
+  // Another step that makes it easier: the next hint or clue, a longer clip, a defuse (via the
+  // "hint" ctrl). A morph runs by itself; there it stops and goes on.
+  const ladder = (() => {
+    const { q } = present || {};
+    if (type === "hints" || type === "connect") return openCards(type, q, Infinity).length > hintsShown;
+    if (type === "fusion" || (type === "clip" && clipLadderActive(q)))
+      return ((liveCurrent && live?.step) || 0) < (q?.steps || 0);
+    return type === "morph" && morphProgress < 1;
+  })();
+  // Something to play: the clip itself, or one among the open hints and clues.
+  const hasClip = type === "video" || type === "clip" || openCards(type, present?.q, hintsShown).some(isClip);
 
   // The best on top. Sorted anew with every question, and not under the very finger that
   // is handing out the points.
@@ -490,7 +494,7 @@ export default function HostRemoteView({ code }) {
               {batchCollect ? t("play.lockNext") : t("play.revealAnswer")}
             </Button>
           )}
-          {stage === "question" && !revealed && (type === "video" || type === "clip") && (
+          {asking && hasClip && (
             <div key="media" className="col-span-2 flex flex-col gap-2.5">
               <div className="grid grid-cols-3 gap-2.5">
                 <Button variant="outline" className={HALF} onClick={() => sendCtrl("media", { action: "play" })}>
@@ -518,7 +522,7 @@ export default function HostRemoteView({ code }) {
               </label>
             </div>
           )}
-          {stage === "question" && type !== "whoknows" && !revealed && hasLadder && (
+          {asking && !revealed && ladder && (
             <Button key="hint" variant="accent" className={WIDE} onClick={() => sendCtrl("hint")}>
               <Lightbulb size={18} />{" "}
               {type === "clip"

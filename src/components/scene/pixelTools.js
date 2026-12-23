@@ -51,6 +51,19 @@ export function rasterise(rows, palette) {
   return c;
 }
 
+/** The same picture with a line around everything in it; it gets one pixel wider on every side. */
+export function withOutline(picture, color) {
+  const out = makeCanvas(picture.width + 2, picture.height + 2);
+  const ctx = out.getContext("2d");
+  for (let i = 0; i < 4; i++) ctx.drawImage(picture, [0, 2, 1, 1][i], [1, 1, 0, 2][i]);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(picture, 1, 1);
+  return out;
+}
+
 /** Seeded random numbers, so a landscape looks the same on every visit. */
 export function seeded(seed) {
   let a = seed;

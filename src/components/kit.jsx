@@ -103,6 +103,19 @@ const paper = ({ i, scale }) => ({
 });
 const PlainConfetti = ({ count }) => <Rain count={count} look={paper} />;
 
+// the bars of an equalizer; they move by themselves, not to the music
+const PlainStage = ({ playing }) => (
+  <div aria-hidden className="absolute inset-0 m-auto flex h-3/5 max-h-60 items-end justify-center gap-[2%]">
+    {[40, 65, 100, 75, 90, 50, 30].map((height, i) => (
+      <span
+        key={i}
+        className={`w-[4%] max-w-5 origin-bottom rounded-full bg-rose-500 ${playing ? "qn-eq-bar" : "scale-y-[0.35]"}`}
+        style={{ height: `${height}%`, animationDelay: `${i * -0.17}s` }}
+      />
+    ))}
+  </div>
+);
+
 const PlainDot = () => <span className="text-indigo-600 dark:text-indigo-400">.</span>;
 
 /** The living scenery behind a screen. Put it first inside every `.qn-app-bg` surface. */
@@ -126,6 +139,9 @@ export const FirstBadge = piece("FirstBadge", PlainFirst);
     phone waits (`toy.<edition>` says what it does). `{color, emoji, name, zoom?, wait?, every?}`;
     it moves of its own accord after `wait` seconds, and then again `every` so many. */
 export const AvatarGlobe = piece("AvatarGlobe", PlainGlobe);
+/** Where a song is to be heard, it dances to it and fills its (positioned) parent. Takes what
+    SongCanvas takes, except for the `stage`: `{read, playing, backwards?, revealed?}`. */
+export const SongStage = piece("SongStage", PlainStage);
 /** Rains down once when somebody has won: `{count?}`. */
 export const Confetti = piece("Confetti", PlainConfetti);
 /** The full stop after the app's name. */

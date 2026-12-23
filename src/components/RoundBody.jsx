@@ -5,13 +5,13 @@
    streamed present/live payload (see lib/model buildPresentQ / buildLive).
    It is purely presentational: no controls, no awarding; map pins appear only
    on reveal (guess coordinates aren't sent until then). Reuses the
-   pure media children (MorphImage / FusionImage / HintMedia / YouTubePlayer
+   pure media children (MorphImage / FusionImage / HintMedia / MediaPlayer
    / LeafletMap). The host screen keeps its own interactive rendering.
    ==================================================================== */
 
-import { hintHasContent, mapillaryEmbedUrl, clipEnd, clipLadderActive, crowdWinners } from "../lib/model.js";
+import { mapillaryEmbedUrl, clipEnd, clipLadderActive, crowdWinners, onlyHeard, openCards } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
-import { accentFor, optionsFor, AnimatedNumber, Avatar, Words, ON_SCENE, SCENE_PLATE, cardCls } from "./ui.jsx";
+import { accentFor, optionsFor, AnimatedNumber, Avatar, Words, ON_SCENE, SCENE_PLATE } from "./ui.jsx";
 import { GuessGrid, TraitLegend, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
 import { Faces, Outcome, OutcomeStrip } from "./Outcome.jsx";
 import { Check, X, Target } from "lucide-react";
@@ -58,21 +58,6 @@ const Room = ({ width = "max-w-4xl", children }) => (
   </div>
 );
 
-/** Stands in for a clip that plays on another screen: its waves move as long as it runs. */
-const Waves = ({ playing, compact }) => (
-  <div aria-hidden className={`flex items-end ${compact ? "h-9 gap-1.5" : "h-[16vh] gap-[1.4vh]"}`}>
-    {[40, 65, 100, 75, 90, 50, 30].map((height, i) => (
-      <span
-        key={i}
-        className={`origin-bottom rounded-full bg-rose-500 dark:bg-rose-400 ${compact ? "w-1.5" : "w-[2.2vh]"} ${
-          playing ? "qn-eq-bar" : "scale-y-[0.35]"
-        }`}
-        style={{ height: `${height}%`, animationDelay: `${i * -0.17}s` }}
-      />
-    ))}
-  </div>
-);
-
 /** The letter in front of an option (A, B, C…). */
 const Letter = ({ on = false, children }) => (
   <span
@@ -92,8 +77,8 @@ const Letter = ({ on = false, children }) => (
  * @param {number} props.hintsShown
  * @param {number} props.step Morph/fusion reveal step (also the video clip-ladder step).
  * @param {object|null} props.reveal Answer data (live.reveal), present once revealed.
- * @param {{n:number,action:string}|null} [props.transport] Remote media transport (play/pause/restart).
- * @param {boolean} [props.stage] This screen is the audio/video stage — render the real player (else a placeholder).
+ * @param {{n:number,action:string,at:number|null}|null} [props.transport] Remote media transport (play/pause/restart).
+ * @param {boolean} [props.stage] Clips play on this screen (else it shows that they do on another).
  * @param {boolean} [props.compact] Smaller media heights (for the host phone mirror).
  * @param {string} [props.qKey] Stable per-question key so the player remounts on a new question (even same URL).
  * @param {Array<object>} [props.players] The standings, to show who answered what.
@@ -145,16 +130,20 @@ export default function RoundBody({
       </div>
     );
 
+  // The open hints or clues, or what comes with a jeopardy clue. (A pub-quiz review shows them all:
+  // the guessing already happened.)
+  const cards = openCards(type, q, review ? Infinity : hintsShown);
+  const sound = { stage, transport, volume };
+
   if (type === "classic" || type === "jeopardy") {
-    const clueMedia = type === "jeopardy" && q.media && hintHasContent(q.media) ? q.media : null;
     return (
       <Glide className={centeredCls}>
         {(type !== "jeopardy" || q.clue) && <Q>{type === "jeopardy" ? q.clue : q.q}</Q>}
-        {clueMedia && (
-          <div className={`mx-auto w-full max-w-2xl ${q.clue ? "mt-6" : ""}`}>
-            <HintMedia hint={clueMedia} />
+        {cards.map((media, i) => (
+          <div key={i} className={`mx-auto w-full max-w-6xl ${q.clue ? "mt-6" : ""}`}>
+            <HintMedia hint={media} size={compact ? "card" : "tv"} {...sound} />
           </div>
-        )}
+        ))}
         {answer != null && <p className={answerCls}>{answer}</p>}
         <OutcomeStrip {...how} className="mt-5" />
       </Glide>
@@ -162,20 +151,17 @@ export default function RoundBody({
   }
 
   if (type === "hints") {
-    const all = (Array.isArray(q.hints) ? q.hints : []).filter(hintHasContent);
-    // A pub-quiz review shows the full ladder — the guessing already happened.
-    const shown = review ? all : all.slice(0, Math.max(1, hintsShown));
     return (
       <Glide className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
         <div className="my-auto shrink-0 text-center">
           {heading(t("play.whoOrWhat"))}
           <div className={`space-y-3 text-left ${compact ? "" : "mt-5"}`}>
-            {shown.map((h, i) => (
+            {cards.map((h, i) => (
               <div
                 key={i}
                 className="qn-arrive rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
               >
-                <HintMedia hint={h} />
+                <HintMedia hint={h} n={i} {...sound} />
               </div>
             ))}
           </div>
@@ -187,15 +173,13 @@ export default function RoundBody({
   }
 
   if (type === "connect") {
-    const all = (Array.isArray(q.clues) ? q.clues : []).filter(hintHasContent);
-    const shown = review ? all : all.slice(0, Math.max(1, hintsShown));
     return (
       <Glide className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
         {/* the padding keeps the number badges inside the scroll box */}
         <div className="my-auto shrink-0 pl-2 pt-2 text-center">
           {heading(t("play.whatConnects"))}
           <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${compact ? "" : "mt-6"}`}>
-            {shown.map((c, i) => (
+            {cards.map((c, i) => (
               <div
                 key={i}
                 className="qn-arrive relative flex items-center rounded-2xl border-2 border-blue-200 bg-white p-4 dark:border-blue-500/30 dark:bg-stone-900"
@@ -204,7 +188,7 @@ export default function RoundBody({
                   {i + 1}
                 </span>
                 <div className="w-full">
-                  <HintMedia hint={c} />
+                  <HintMedia hint={c} n={i} {...sound} />
                 </div>
               </div>
             ))}
@@ -217,38 +201,34 @@ export default function RoundBody({
   }
 
   if (type === "video" || type === "clip") {
+    const parts = clipLadderActive(q) ? q.steps + 1 : 0;
+    // (where there is nothing to see, the song stage says what every part is worth)
+    const badge = parts > 0 && (!q.values || (stage && !onlyHeard(q))) && worth;
     return (
       <div className="flex h-full min-h-0 flex-col text-center">
-        {(q.q || worth) && (
+        {(q.q || badge) && (
           <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-5 gap-y-1">
             {q.q && <Q>{q.q}</Q>}
-            {clipLadderActive(q) && worth}
+            {badge}
           </div>
         )}
-        <div className="relative mt-4 flex min-h-0 flex-1 items-center justify-center">
-          {stage ? (
-            <div className="absolute inset-0 m-auto aspect-video max-h-full max-w-full">
-              <MediaPlayer
-                key={qKey || q.url || "none"}
-                url={q.url}
-                audioOnly={!!q.audioOnly}
-                reverse={!!q.reverse}
-                revealed={revealed}
-                start={q.start}
-                end={clipEnd(q, step)}
-                transport={transport}
-                controls={false}
-                volume={volume}
-              />
-            </div>
-          ) : (
-            <div
-              className={`flex flex-col items-center text-stone-600 dark:text-stone-300 ${cardCls} ${compact ? "gap-3 px-6 py-5" : "gap-[3vh] px-[5vh] py-[4vh]"}`}
-            >
-              <Waves playing={["play", "restart"].includes(transport?.action)} compact={compact} />
-              <p className="qn-read text-sm font-medium">{t("play.clipElsewhere")}</p>
-            </div>
-          )}
+        <div className={`relative min-h-0 flex-1 ${compact ? "mt-2" : "mt-4"}`}>
+          <MediaPlayer
+            key={qKey || q.url || "none"}
+            fill
+            stage={stage}
+            url={q.url}
+            audioOnly={!!q.audioOnly}
+            reverse={!!q.reverse}
+            revealed={revealed}
+            start={q.start}
+            end={revealed ? q.end : clipEnd(q, step)}
+            slices={parts ? { step, parts, values: q.values, end: q.end } : null}
+            note={stage ? null : t("play.clipElsewhere")}
+            transport={transport}
+            controls={false}
+            volume={volume}
+          />
         </div>
         <Slot compact={compact}>{answer}</Slot>
         <OutcomeStrip {...how} className="mt-3" />

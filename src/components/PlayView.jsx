@@ -52,6 +52,10 @@ import {
   roundRules,
   clipLadderActive,
   clipEnd,
+  clipValues,
+  onlyHeard,
+  openCards,
+  isClip,
   hintHasContent,
   buildPresentQ,
   boardDone,
@@ -130,6 +134,7 @@ const ptsOr = (n, d) => (Number.isFinite(n) ? n : d);
 const MORPH_DEMORPH_MS = 24000; // full continuous demorph runs over ~24s (slow); buzzing pauses it
 const MORPH_TICK_MS = 200;
 const MORPH_RETRY = 0.2; // so much clearer the picture has to be before a wrong guesser may try again
+const FANFARE_MS = 900; // so long the song waits before it goes on after the answer
 
 /* ---- the parts of a question screen ---- */
 
@@ -138,8 +143,9 @@ const MORPH_RETRY = 0.2; // so much clearer the picture has to be before a wrong
 const CENTERED = "flex flex-1 flex-col items-center justify-center pb-6 text-center";
 const FILLING = "flex h-full min-h-0 flex-col pb-2 text-center";
 /** Below a picture or a clip there is room for the answer and a button from the start, so the
-    picture doesn't have to move for them. */
-const FOOT = "mt-3 flex min-h-32 shrink-0 flex-col items-center justify-center gap-3";
+    picture doesn't have to move for them. On a laptop they stand side by side and leave more to it. */
+const FOOT =
+  "mt-3 flex min-h-32 shrink-0 flex-col items-center justify-center gap-3 short:mt-1.5 short:min-h-16 short:flex-row short:gap-6";
 
 /** What is being asked. Its width goes with the size of the letters. */
 const Question = ({ big = false, children }) => (
@@ -228,12 +234,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   const [morphP, setMorphP] = useState(0);
   const [morphRunning, setMorphRunning] = useState(false);
 
-  /* media transport for clips/video: the stage (this screen or the TV) plays/
-     pauses/restarts from this. `soundOnTv` moves the stage (audio) to the TV. */
-  const [transport, setTransport] = useState({ n: 0, action: "idle" });
+  /* media transport for clips/video: the stage (this screen or the TV) plays/pauses/restarts from
+     this. `at` = which of the open hints or clues it is for (null: whatever is playing). `soundOnTv`
+     moves the stage (audio) to the TV. */
+  const [transport, setTransport] = useState({ n: 0, action: "idle", at: null });
   const [soundOnTv, setSoundOnTv] = useState(false);
   const [volume, setVolume] = useState(100); // clip/audio playback volume (0-100), applied to the stage player
-  const sendTransport = (action) => setTransport((tr) => ({ n: tr.n + 1, action }));
+  const sendTransport = (action, at = null) => setTransport((tr) => ({ n: tr.n + 1, action, at }));
   // Extending the clip ladder replays from the start at the new (longer) length.
   const extendClip = (steps) => {
     setMorphStep((s) => Math.min(steps, s + 1));
@@ -336,7 +343,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     setMorphStep(0);
     setMorphP(0);
     setMorphRunning(false);
-    setTransport({ n: 0, action: "idle" });
+    setTransport({ n: 0, action: "idle", at: null });
     setWk(WK_INIT);
     setWkLeft(0);
     setStreetOn(false);
@@ -409,6 +416,16 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   useEffect(() => {
     if (room?.buzz) sendTransport("pause");
   }, [room?.buzz?.deviceId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Once the answer is out, the song goes on to its end. (Reversed, it plays forwards by itself.)
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const goesOn = wasOpen.current && game.revealed && round?.type === "clip" && !q?.reverse;
+    wasOpen.current = open;
+    if (!goesOn) return;
+    const id = setTimeout(() => sendTransport("play"), FANFARE_MS);
+    return () => clearTimeout(id);
+  }, [open, qKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Morph round: while the demorph is running, slowly reveal the image on a timer.
   // It pauses whenever a player has buzzed (freezing the points), and stops once
@@ -1026,11 +1043,16 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       return morphStep < q.steps ? costs(morphValue(q.points, q.steps, morphStep + 1, q.minPoints)) : null;
     return null;
   })();
+  /* The open hints or clues (in the review pass: all of them), or what comes with a jeopardy clue. */
+  const cards = openCards(round?.type, q, reviewing ? Infinity : game.hintsShown);
   const nextStep = () => {
     if (open && round?.type === "morph" && !reviewing) setMorphRunning((r) => !r);
     if (!ladder) return;
-    if (round.type === "hints" || round.type === "connect") upd({ hintsShown: game.hintsShown + 1 });
-    else if (round.type === "fusion") setMorphStep((s) => Math.min(q.steps, s + 1));
+    if (round.type === "hints" || round.type === "connect") {
+      upd({ hintsShown: game.hintsShown + 1 });
+      // (one that can be heard plays at once)
+      if (isClip(realHints(q.hints || q.clues)[game.hintsShown])) sendTransport("restart", game.hintsShown);
+    } else if (round.type === "fusion") setMorphStep((s) => Math.min(q.steps, s + 1));
     else extendClip(q.steps);
   };
 
@@ -1073,7 +1095,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           nextStep();
           break;
         case "media":
-          if (["play", "pause", "restart"].includes(a.action)) sendTransport(a.action);
+          // (among hints or clues, the buttons of the remote belong to the clip that was opened last)
+          if (["play", "pause", "restart"].includes(a.action))
+            sendTransport(a.action, cards.some(isClip) ? cards.findLastIndex(isClip) : null);
           break;
         case "soundOnTv":
           setSoundOnTv(!!a.on);
@@ -1761,6 +1785,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     </div>
   );
 
+  /* what every clip among the cards has to know */
+  const sound = { stage: !soundOnTv, transport, onTransport: sendTransport, volume };
+
   /* Pub-quiz extras for the buzz-style (free-text fallback) types, whose branch
      UIs have no phone-answer affordances of their own: who has answered during
      the collect pass, and the per-entity typed answers at review — neutral
@@ -1774,24 +1801,20 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   let body = null;
 
   if (round.type === "classic" || isJeop) {
-    const clueMedia = isJeop && q.media && hintHasContent(q.media) ? q.media : null;
     body = (
       <Glide className={CENTERED}>
         {(!isJeop || q.clue) && <Question big>{isJeop ? q.clue : q.q}</Question>}
-        {clueMedia && (
-          <div className="mt-6 w-full max-w-2xl">
-            <HintMedia hint={clueMedia} />
+        {cards.map((media, i) => (
+          <div key={i} className={`mt-6 w-full ${pres ? "max-w-4xl" : "max-w-2xl"}`}>
+            <HintMedia hint={media} size="solo" {...sound} />
           </div>
-        )}
+        ))}
         {resolution(isJeop ? q.answer : q.a)}
       </Glide>
     );
   }
 
   if (round.type === "hints") {
-    const hints = realHints(q.hints);
-    // Review pass shows the full ladder — the guessing already happened at collect.
-    const shown = reviewing ? hints : hints.slice(0, game.hintsShown);
     body = (
       <Glide className={CENTERED}>
         <div className="mb-4 flex flex-wrap items-center justify-center gap-3">
@@ -1799,14 +1822,14 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           {Worth}
         </div>
         <div className={`flex w-full flex-col gap-2 text-left ${pres ? "max-w-4xl" : "max-w-xl"}`}>
-          {shown.map((h, i) => (
+          {cards.map((h, i) => (
             <Opened
               key={i}
               className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900"
             >
               <span className="mt-0.5 text-xs font-bold text-stone-400">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <HintMedia hint={h} />
+                <HintMedia hint={h} n={i} {...sound} />
               </div>
             </Opened>
           ))}
@@ -1823,9 +1846,6 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   }
 
   if (round.type === "connect") {
-    const clues = realHints(q.clues);
-    // Review pass shows every clue — the guessing already happened at collect.
-    const shown = reviewing ? clues : clues.slice(0, game.hintsShown);
     body = (
       <Glide className={CENTERED}>
         <div className="mb-5 flex flex-wrap items-center justify-center gap-3">
@@ -1834,7 +1854,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         </div>
         {/* clues as a revealed grid (a SET to link), distinct from the hint ladder */}
         <div className={`grid w-full grid-cols-1 gap-3 sm:grid-cols-2 ${pres ? "max-w-4xl" : "max-w-2xl"}`}>
-          {shown.map((c, i) => (
+          {cards.map((c, i) => (
             <Opened
               key={i}
               className="relative flex items-center rounded-xl border-2 border-blue-200 bg-white p-3 dark:border-blue-500/30 dark:bg-stone-900"
@@ -1843,7 +1863,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                 {i + 1}
               </span>
               <div className="w-full">
-                <HintMedia hint={c} />
+                <HintMedia hint={c} n={i} {...sound} />
               </div>
             </Opened>
           ))}
@@ -1865,31 +1885,30 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   }
 
   if (round.type === "video" || round.type === "clip") {
+    const parts = clipLadderActive(q) ? q.steps + 1 : 0;
     body = (
       <Glide className={FILLING}>
-        {clipLadderActive(q) && <div className="mb-2 flex shrink-0 justify-center">{Worth}</div>}
+        {/* (where there is nothing to see, the song stage says what every part is worth) */}
+        {parts > 0 && (batched || (!soundOnTv && !onlyHeard(q))) && (
+          <div className="mb-2 flex shrink-0 justify-center">{Worth}</div>
+        )}
         <div className="relative min-h-0 flex-1">
-          {soundOnTv ? (
-            <div className="absolute inset-0 m-auto flex aspect-video max-h-full max-w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-stone-300 bg-white/70 text-stone-400 dark:border-stone-700 dark:bg-stone-950/60 dark:text-stone-500">
-              <Tv size={32} />
-              <p className="text-sm font-medium">{t("play.playingOnTv")}</p>
-            </div>
-          ) : (
-            <div className="absolute inset-0 m-auto aspect-video max-h-full max-w-full">
-              <MediaPlayer
-                key={qKey}
-                url={q.url}
-                audioOnly={!!q.audioOnly}
-                reverse={!!q.reverse}
-                revealed={game.revealed}
-                start={q.start}
-                end={clipEnd(q, morphStep)}
-                transport={transport}
-                controls={false}
-                volume={volume}
-              />
-            </div>
-          )}
+          <MediaPlayer
+            key={qKey}
+            fill
+            stage={!soundOnTv}
+            url={q.url}
+            audioOnly={!!q.audioOnly}
+            reverse={!!q.reverse}
+            revealed={game.revealed}
+            start={q.start}
+            end={game.revealed ? q.end : clipEnd(q, morphStep)}
+            slices={parts ? { step: morphStep, parts, values: batched ? null : clipValues(q), end: q.end } : null}
+            note={soundOnTv ? t("play.playingOnTv") : null}
+            transport={transport}
+            controls={false}
+            volume={volume}
+          />
         </div>
         <h2 className="mt-3 shrink-0 text-xl font-bold tracking-tight md:text-2xl">
           <Words text={q.q} />

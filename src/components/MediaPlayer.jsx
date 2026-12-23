@@ -5,13 +5,16 @@
    (YouTube / Spotify / direct audio-video file) and renders the matching
    player. Spotify and direct files dodge YouTube's "embedding disabled"
    wall (common for music). Every player honors the same contract: start/
-   end trim (the clip ladder's growing out-point), audioOnly, and a buzz
-   auto-pause signal — so the host, the TV and the host remote all behave
-   the same regardless of source.
+   end trim (the clip ladder's growing out-point), audioOnly, and remote
+   transport — so the host, the TV and the host remote all behave the same
+   regardless of source. A clip sounds on one screen only, its `stage`; the
+   others show that it is playing.
    ==================================================================== */
 
-import { mediaSource } from "../lib/model.js";
+import { mediaSource, onlyHeard } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import ClipProblem from "./ClipProblem.jsx";
+import DistantClip from "./DistantClip.jsx";
 import YouTubePlayer from "./YouTubePlayer.jsx";
 import SpotifyPlayer from "./SpotifyPlayer.jsx";
 import NativeMediaPlayer from "./NativeMediaPlayer.jsx";
@@ -23,9 +26,17 @@ import NativeMediaPlayer from "./NativeMediaPlayer.jsx";
  * @param {number|null} [props.start] Clip start (seconds).
  * @param {number|null} [props.end] Clip out-point (seconds) — the ladder's current end.
  * @param {{n:number,action:string}|null} [props.transport] Remote transport (play | pause | restart) on n change.
+ * @param {(action: string) => void} [props.onTransport] The clip's own buttons go through the transport too
+ *   (so that other screens follow), instead of operating only this player.
  * @param {boolean} [props.controls] Show the player's own control bar (false = headless, transport-driven).
  * @param {boolean} [props.reverse] Play the audio reversed — only possible for direct file sources
  *   (YouTube/Spotify embeds expose no samples), so it's a no-op for those.
+ * @param {boolean} [props.revealed] The answer is out.
+ * @param {boolean} [props.stage] It plays on this screen (otherwise: on another one).
+ * @param {object|null} [props.slices] The clip ladder, see SongCover.
+ * @param {React.ReactNode} [props.note] A word below a clip that can only be heard.
+ * @param {boolean} [props.small] It is one card among others.
+ * @param {boolean} [props.fill] Fill the positioned parent: with a picture as large as fits, or all of it.
  */
 export default function MediaPlayer({
   url,
@@ -33,51 +44,38 @@ export default function MediaPlayer({
   start = null,
   end = null,
   transport = null,
+  onTransport = null,
   controls = true,
   volume = 100,
   reverse = false,
   revealed = false,
+  stage = true,
+  slices = null,
+  note = null,
+  small = false,
+  fill = false,
 }) {
   const { t } = useI18n();
   const src = mediaSource(url);
+  const heard = !stage || onlyHeard({ url, audioOnly }); // nothing to see
+  const cover = { slices, note, small, revealed };
+  const common = { start, end, transport, onTransport, controls, volume, cover };
 
-  if (!src) {
-    return (
-      <div className="flex aspect-video w-full items-center justify-center rounded-2xl border border-dashed border-stone-300 text-stone-400 dark:border-stone-700 dark:text-stone-500">
-        {t("play.noVideo")}
-      </div>
+  let player;
+  if (!src) player = <ClipProblem>{t("play.noVideo")}</ClipProblem>;
+  else if (!stage)
+    player = (
+      <DistantClip {...common} url={src.kind === "file" ? src.url : null} reverse={reverse && src.kind === "file"} />
     );
-  }
-  if (src.kind === "spotify") {
-    return (
-      <SpotifyPlayer uri={src.uri} start={start} end={end} transport={transport} controls={controls} volume={volume} />
-    );
-  }
-  if (src.kind === "file") {
-    return (
-      <NativeMediaPlayer
-        url={src.url}
-        media={src.media}
-        audioOnly={audioOnly}
-        reverse={reverse}
-        revealed={revealed}
-        start={start}
-        end={end}
-        transport={transport}
-        controls={controls}
-        volume={volume}
-      />
-    );
-  }
+  else if (src.kind === "spotify") player = <SpotifyPlayer {...common} uri={src.uri} />;
+  else if (src.kind === "file")
+    player = <NativeMediaPlayer {...common} url={src.url} media={src.media} audioOnly={audioOnly} reverse={reverse} />;
+  else player = <YouTubePlayer {...common} videoId={src.id} audioOnly={audioOnly} />;
+
+  if (!fill) return player;
   return (
-    <YouTubePlayer
-      videoId={src.id}
-      audioOnly={audioOnly}
-      start={start}
-      end={end}
-      transport={transport}
-      controls={controls}
-      volume={volume}
-    />
+    <div className={`absolute inset-0 ${heard && src ? "" : "m-auto aspect-video max-h-full max-w-full"}`}>
+      {player}
+    </div>
   );
 }

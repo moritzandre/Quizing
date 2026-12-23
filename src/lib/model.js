@@ -1540,6 +1540,33 @@ export const clipEnd = (q, step) => {
   return lo + span * Math.pow(k / (steps + 1), 2);
 };
 
+/** What an answer is worth at each step of the clip ladder, or null where there is none. */
+export const clipValues = (q) =>
+  clipLadderActive(q)
+    ? Array.from({ length: Math.round(num(q.steps, 0)) + 1 }, (_, k) => morphValue(q.points, q.steps, k, q.minPoints))
+    : null;
+
+/** True for a clip that has no picture: an audio file, Spotify, or a video of which only the sound is wanted. */
+export const onlyHeard = (q) => {
+  const src = mediaSource(q?.url);
+  return !!q?.audioOnly || src?.kind === "spotify" || src?.media === "audio";
+};
+
+/**
+ * What lies open on the table: the hints or clues so far, or what comes with a jeopardy clue.
+ * @param {string} type Round type.
+ * @param {object} q The question, or what the TV knows of it.
+ * @param {number} shown How many hints or clues are open.
+ */
+export function openCards(type, q, shown) {
+  if (type === "jeopardy") return hintHasContent(q?.media) ? [q.media] : [];
+  const all = type === "hints" ? q?.hints : type === "connect" ? q?.clues : null;
+  return (Array.isArray(all) ? all : []).filter(hintHasContent).slice(0, Math.max(1, shown));
+}
+
+/** True for a hint, clue or medium that can be played. */
+export const isClip = (card) => card?.type === "audio" || card?.type === "video";
+
 /* ---- places ---- */
 
 /**
@@ -1778,7 +1805,7 @@ const questionKey = (game) =>
 const idList = (raw) => strings(raw).filter(Boolean).slice(0, 50);
 
 /** Static, per-question display fields for the TV (never includes the answer). */
-function presentQ(type, q) {
+function presentQ({ type, reveal }, q) {
   switch (type) {
     case "classic":
       return { q: str(q.q), points: num(q.points, 10) };
@@ -1807,6 +1834,7 @@ function presentQ(type, q) {
         start: numOrNull(q.start),
         end: numOrNull(q.end),
         steps: num(q.steps, 4),
+        values: reveal === "end" ? null : clipValues(q), // (in a pub-quiz round nothing gets cheaper)
       };
     case "image":
       return { q: str(q.q), url: str(q.url), points: num(q.points, 10) };
@@ -2077,7 +2105,7 @@ export function buildPresentQ(game) {
   if (game.stage === "intro" && round) base.rules = roundRules(round);
   if (game.stage === "question" && round) {
     const q = currentQuestion(game);
-    if (q) base.q = presentQ(round.type, q);
+    if (q) base.q = presentQ(round, q);
   }
   if (game.stage === "board") base.board = jeopardyBoard(game);
   return base;
@@ -2218,6 +2246,16 @@ function liveClock(raw) {
 }
 
 /**
+ * What the host's clip buttons did last (host <-> TV): the `n`th press, and which of the open hints or
+ * clues it was for (`at`; null = whatever is playing).
+ */
+const liveTransport = (raw) => ({
+  n: num(raw?.n, 0),
+  action: ["play", "pause", "restart"].includes(raw?.action) ? raw.action : "idle",
+  at: numOrNull(raw?.at),
+});
+
+/**
  * Build the light, frequently-changing presenter payload (topic: live).
  * @param {object} game A valid game.
  * @param {{step?:number, showStandings?:boolean, value?:number, allowNegative?:boolean, recap?:boolean, recapFrom?:object, recapVariant?:string, recapRound?:number, recapTotal?:number, transport?:object, soundOnTv?:boolean, results?:Array<object>, answered?:string[], clock?:{secs:number, left:number, run:boolean}}} [opts]
@@ -2254,10 +2292,7 @@ export function buildLive(game, opts = {}) {
     recapRound: opts.recap ? Math.max(0, Math.round(num(opts.recapRound, 0))) : 0,
     recapTotal: opts.recap ? Math.max(0, Math.round(num(opts.recapTotal, 0))) : 0,
     // Remote media transport (the TV/host followers play/pause/restart from this).
-    transport:
-      opts.transport && typeof opts.transport === "object"
-        ? { n: num(opts.transport.n, 0), action: str(opts.transport.action) || "idle" }
-        : { n: 0, action: "idle" },
+    transport: liveTransport(opts.transport),
     soundOnTv: !!opts.soundOnTv,
     volume: Math.max(0, Math.min(100, num(opts.volume, 100))),
     whoknows: opts.whoknows ? normalizeWhoknows(opts.whoknows) : null,
@@ -2338,6 +2373,7 @@ export function normalizePresent(raw) {
     if (q.start != null) o.start = numOrNull(q.start);
     if (q.end != null) o.end = numOrNull(q.end);
     if (Array.isArray(q.options)) o.options = strings(q.options).slice(0, 8);
+    if (Array.isArray(q.values)) o.values = q.values.slice(0, 9).map((v) => num(v, 0)); // per step of a clip ladder
     if (Array.isArray(q.hints)) o.hints = q.hints.map(normalizeHint);
     if (Array.isArray(q.clues)) o.clues = q.clues.map(normalizeHint);
     if (q.media != null) o.media = normalizeClueMedia(q.media); // jeopardy clue-media attachment
@@ -2405,13 +2441,7 @@ export function normalizeLive(raw) {
     recapVariant: recapVariantOr(raw.recapVariant),
     recapRound: raw.showRecap ? Math.max(0, Math.round(num(raw.recapRound, 0))) : 0,
     recapTotal: raw.showRecap ? Math.max(0, Math.round(num(raw.recapTotal, 0))) : 0,
-    transport:
-      raw.transport && typeof raw.transport === "object"
-        ? {
-            n: num(raw.transport.n, 0),
-            action: ["play", "pause", "restart"].includes(raw.transport.action) ? raw.transport.action : "idle",
-          }
-        : { n: 0, action: "idle" },
+    transport: liveTransport(raw.transport),
     soundOnTv: !!raw.soundOnTv,
     volume: Math.max(0, Math.min(100, num(raw.volume, 100))),
     whoknows: raw.whoknows ? normalizeWhoknows(raw.whoknows) : null,

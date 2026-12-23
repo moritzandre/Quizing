@@ -5,13 +5,16 @@
    clip's TITLE never shows (it would give the answer away): native
    controls are off, the iframe is non-interactive, a strip masks the
    title region, and we render our own play/seek/mute controls. In
-   audioOnly mode the video stays hidden behind an equalizer cover so
-   only the sound plays.
+   audioOnly mode the video stays hidden and the song stage dances in
+   its place.
    ==================================================================== */
 
-import { useEffect, useRef, useState } from "react";
-import { Play, Pause, RotateCcw, Volume2, VolumeX, Music, ExternalLink } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Play, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import ClipControls from "./ClipControls.jsx";
+import ClipProblem from "./ClipProblem.jsx";
+import SongCover from "./SongCover.jsx";
 
 /** Load the IFrame API once and resolve with the global YT namespace. */
 let apiPromise = null;
@@ -32,22 +35,10 @@ function loadYouTubeAPI() {
   return apiPromise;
 }
 
-const fmt = (s) => {
-  if (!Number.isFinite(s)) return "0:00";
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60);
-  return `${m}:${String(sec).padStart(2, "0")}`;
-};
-
 /**
- * @param {object} props
+ * @param {object} props What MediaPlayer hands to every player, and:
  * @param {string} props.videoId YouTube video ID (validated by the caller).
- * @param {boolean} [props.audioOnly] Hide the video behind a cover; play sound only.
- * @param {number|null} [props.start] Trim: start playback at this second.
- * @param {number|null} [props.end] Trim: pause when playback reaches this second.
- * @param {{n:number,action:string}|null} [props.transport] Remote transport: when `n` changes, apply
- *   `action` (play | pause | restart). Lets the host drive playback from another screen (and a buzz pause).
- * @param {boolean} [props.controls] Show the built-in control bar (false = headless, transport-driven).
+ * @param {boolean} [props.audioOnly] Only the sound of it.
  */
 export default function YouTubePlayer({
   videoId,
@@ -55,8 +46,10 @@ export default function YouTubePlayer({
   start = null,
   end = null,
   transport = null,
+  onTransport = null,
   controls = true,
   volume = 100,
+  cover,
 }) {
   const { t } = useI18n();
   const hostRef = useRef(null);
@@ -66,18 +59,24 @@ export default function YouTubePlayer({
   const endRef = useRef(end);
   endRef.current = end;
   const retriesRef = useRef(0); // one-shot recovery budget for onError (per source)
+  const wantedRef = useRef(false); // "play" came before the player was ready
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [state, setState] = useState("unstarted"); // unstarted | playing | paused | ended
   const [muted, setMuted] = useState(false);
-  const [cur, setCur] = useState(0);
   const [dur, setDur] = useState(0);
+  const clock = useCallback(() => {
+    const p = playerRef.current;
+    const now = typeof p?.getCurrentTime === "function" ? p.getCurrentTime() || 0 : 0;
+    return Math.max(0, now - (startRef.current || 0));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     let poll = null;
     const host = hostRef.current;
     retriesRef.current = 0; // fresh recovery budget whenever the source changes
+    wantedRef.current = false;
     // YT.Player replaces its target element with an iframe, so give it a
     // disposable inner div (not the React-managed host) — this survives
     // StrictMode's mount→unmount→remount without detaching the host ref.
@@ -105,7 +104,6 @@ export default function YouTubePlayer({
               setDur(e.target.getDuration() || 0);
               // Start position is handled natively by playerVars.start — calling
               // seekTo() here too can leave the player stuck, so we don't.
-              if (startRef.current) setCur(startRef.current);
               const f = e.target.getIframe();
               if (f) {
                 f.style.position = "absolute";
@@ -114,11 +112,12 @@ export default function YouTubePlayer({
                 f.style.height = "100%";
                 f.style.pointerEvents = "none";
               }
+              if (wantedRef.current) e.target.playVideo();
+              // (often enough that a short slice doesn't get longer than it should be)
               poll = setInterval(() => {
                 const p = playerRef.current;
                 if (!p || typeof p.getCurrentTime !== "function") return;
                 const now = p.getCurrentTime() || 0;
-                setCur(now);
                 setDur(p.getDuration() || 0);
                 setMuted(typeof p.isMuted === "function" ? p.isMuted() : false);
                 // Trim: stop at the out-point so only the chosen clip plays
@@ -134,7 +133,7 @@ export default function YouTubePlayer({
                 ) {
                   p.pauseVideo();
                 }
-              }, 250);
+              }, 60);
             },
             onStateChange: (e) => {
               if (cancelled) return;
@@ -187,22 +186,30 @@ export default function YouTubePlayer({
     };
   }, [videoId, start]);
 
+  /** Go on from here, or start `again`; so does a clip that has been played to its end. */
+  const play = (again = false) => {
+    const p = playerRef.current;
+    if (typeof p?.playVideo !== "function") {
+      wantedRef.current = true;
+      return;
+    }
+    const out = endRef.current;
+    if (again || (out != null && out > (startRef.current || 0) && p.getCurrentTime() >= out - 0.05))
+      p.seekTo(startRef.current || 0, true);
+    p.playVideo();
+  };
+  const pause = () => {
+    wantedRef.current = false;
+    playerRef.current?.pauseVideo?.();
+  };
+
   // Remote transport: apply play / pause / restart whenever transport.n changes
   // (host driving from another screen, or a buzz auto-pause).
   useEffect(() => {
-    if (!transport || !transport.n) return;
-    const p = playerRef.current;
-    if (!p) return;
-    try {
-      if (transport.action === "pause") p.pauseVideo();
-      else if (transport.action === "play") p.playVideo();
-      else if (transport.action === "restart") {
-        p.seekTo(startRef.current || 0, true);
-        p.playVideo();
-      }
-    } catch {
-      /* player not ready */
-    }
+    if (!transport?.n) return;
+    if (transport.action === "pause") pause();
+    else if (transport.action === "play") play();
+    else if (transport.action === "restart") play(true);
   }, [transport?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Volume (0-100), applied once the player is ready and whenever it changes.
@@ -218,61 +225,53 @@ export default function YouTubePlayer({
   }, [volume, ready]);
 
   const playing = state === "playing";
-  // Seek-bar bounds: honor a trim window only when end is past start.
-  const trimLo = start || 0;
-  const trimHi = end && end > trimLo ? end : dur || 0;
-
-  const togglePlay = () => {
-    const p = playerRef.current;
-    if (!p) return;
-    if (playing) p.pauseVideo();
-    else p.playVideo();
-  };
-  const restart = () => {
-    const p = playerRef.current;
-    if (!p) return;
-    p.seekTo(startRef.current || 0, true);
-    p.playVideo();
-  };
+  const lo = start || 0;
+  // operated here, or by way of the transport, so that other screens follow
+  const toggle = () => (onTransport ? onTransport(playing ? "pause" : "play") : playing ? pause() : play());
   const toggleMute = () => {
     const p = playerRef.current;
     if (!p) return;
-    if (p.isMuted()) {
-      p.unMute();
-      setMuted(false);
-    } else {
-      p.mute();
-      setMuted(true);
-    }
-  };
-  const seek = (e) => {
-    const p = playerRef.current;
-    if (!p) return;
-    const t = +e.target.value;
-    p.seekTo(t, true);
-    setCur(t);
+    if (muted) p.unMute();
+    else p.mute();
+    setMuted(!muted);
   };
 
-  if (failed) {
+  if (failed)
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-stone-300 px-6 text-center dark:border-stone-700">
-        <p className="text-sm font-medium text-stone-500 dark:text-stone-400">{t("play.clipBlocked")}</p>
-        <a
-          href={`https://www.youtube.com/watch?v=${videoId}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-sm font-semibold text-white transition hover:bg-stone-700 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-300"
-        >
-          <ExternalLink size={15} /> {t("play.openOnYoutube")}
-        </a>
+      <ClipProblem href={`https://www.youtube.com/watch?v=${videoId}`} link={t("play.openOnYoutube")}>
+        {t("play.clipBlocked")}
+      </ClipProblem>
+    );
+
+  const bar = controls && (
+    <ClipControls
+      playing={playing}
+      ready={ready}
+      clock={clock}
+      length={Math.max(0, (end && end > lo ? end : dur) - lo)}
+      onToggle={toggle}
+      onRestart={() => (onTransport ? onTransport("restart") : play(true))}
+      onSeek={(s) => playerRef.current?.seekTo(lo + s, true)}
+      muted={muted}
+      onMute={toggleMute}
+    />
+  );
+
+  if (audioOnly)
+    return (
+      <div className="relative flex h-full w-full flex-col">
+        <div ref={hostRef} className="pointer-events-none absolute inset-0 opacity-0" aria-hidden />
+        <div className="relative min-h-0 flex-1">
+          <SongCover {...cover} playing={playing} clock={clock} start={start} end={end} length={dur || null} />
+        </div>
+        {bar && <div className="relative mt-1 shrink-0 overflow-hidden rounded-xl">{bar}</div>}
       </div>
     );
-  }
 
   // Fully cover the frame before first play and after it ends (both show
-  // YouTube thumbnails/related-videos with titles), and always in audio-only
-  // mode. While paused, the frame stays visible but the title bar is masked.
-  const fullCover = audioOnly || state === "unstarted" || state === "ended";
+  // YouTube thumbnails/related-videos with titles).
+  // While paused, the frame stays visible but the title bar is masked.
+  const fullCover = state === "unstarted" || state === "ended";
 
   return (
     <div className="overflow-hidden rounded-2xl border border-stone-200 bg-black shadow-sm dark:border-stone-800">
@@ -286,86 +285,27 @@ export default function YouTubePlayer({
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-[24%] min-h-[64px]"
             style={{
-              background: "linear-gradient(to bottom, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.96) 70%, transparent 100%)",
+              background: "linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%)",
             }}
           />
         )}
 
-        {/* full cover: audio-only equalizer, or a play/replay poster that hides the thumbnail + title */}
+        {/* full cover: a play/replay poster that hides the thumbnail + title */}
         {fullCover && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-stone-900 text-white">
-            {audioOnly ? (
-              <>
-                <div className="flex h-16 items-end gap-1.5" aria-hidden>
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <span
-                      key={i}
-                      className={`w-2.5 rounded-full bg-rose-400 ${playing ? "qn-eq-bar" : ""}`}
-                      style={{ height: `${[28, 46, 64, 40, 24][i]}px`, animationDelay: `${i * 0.13}s` }}
-                    />
-                  ))}
-                </div>
-                <div className="flex items-center gap-2 text-sm font-medium text-stone-300">
-                  <Music size={16} /> Audio only
-                  {playing ? " — listen closely" : state === "ended" ? " — replay below" : ""}
-                </div>
-              </>
-            ) : (
-              <button
-                onClick={togglePlay}
-                disabled={!ready}
-                aria-label={state === "ended" ? "Replay" : "Play"}
-                className="flex h-20 w-20 items-center justify-center rounded-full bg-white/95 text-stone-900 shadow-lg transition hover:scale-105 active:scale-95 disabled:opacity-40"
-              >
-                {state === "ended" ? <RotateCcw size={32} /> : <Play size={34} className="ml-1" fill="currentColor" />}
-              </button>
-            )}
+          <div className="absolute inset-0 flex items-center justify-center bg-stone-900">
+            <button
+              onClick={toggle}
+              disabled={!ready}
+              aria-label={t(state === "ended" ? "play.restart" : "play.play")}
+              className="flex h-20 w-20 items-center justify-center rounded-full bg-white/95 text-stone-900 shadow-lg transition hover:scale-105 active:scale-95 disabled:opacity-40"
+            >
+              {state === "ended" ? <RotateCcw size={32} /> : <Play size={34} className="ml-1" fill="currentColor" />}
+            </button>
           </div>
         )}
       </div>
 
-      {/* custom control bar (hidden when transport-driven from another screen) */}
-      {controls && (
-        <div className="flex items-center gap-3 bg-stone-900 px-4 py-3 text-white">
-          <button
-            onClick={togglePlay}
-            disabled={!ready}
-            aria-label={playing ? "Pause" : "Play"}
-            className="text-white/90 transition hover:text-white disabled:opacity-40"
-          >
-            {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
-          </button>
-          <button
-            onClick={restart}
-            disabled={!ready}
-            aria-label="Restart"
-            className="text-white/70 transition hover:text-white disabled:opacity-40"
-          >
-            <RotateCcw size={17} />
-          </button>
-          <span className="w-10 text-right text-xs tabular-nums text-white/70">{fmt(cur)}</span>
-          <input
-            type="range"
-            aria-label="Seek"
-            min={trimLo}
-            max={trimHi}
-            step="any"
-            value={Math.min(Math.max(cur, trimLo), trimHi)}
-            onChange={seek}
-            disabled={!ready}
-            className="h-1 flex-1 cursor-pointer accent-rose-500"
-          />
-          <span className="w-10 text-xs tabular-nums text-white/70">{fmt(trimHi)}</span>
-          <button
-            onClick={toggleMute}
-            disabled={!ready}
-            aria-label={muted ? "Unmute" : "Mute"}
-            className="text-white/70 transition hover:text-white disabled:opacity-40"
-          >
-            {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-          </button>
-        </div>
-      )}
+      {bar}
     </div>
   );
 }

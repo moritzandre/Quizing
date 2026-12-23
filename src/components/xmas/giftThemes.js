@@ -9,10 +9,10 @@
 
 import { bayer } from "../pixelArt.js";
 import { SPRITES, mirrorRow, shade } from "../pixelSprites.js";
-import { ball, box, clamp, makeCanvas, rasterise, stamp } from "../scene/pixelTools.js";
+import { ball, box, clamp, makeCanvas, rasterise, stamp, withOutline } from "../scene/pixelTools.js";
 
 const EMBLEM = 32;
-const LINE = "#2b1a36";
+export const LINE = "#2b1a36";
 
 // light, middle, dark
 export const RED = ["#ff9d92", "#e23b3b", "#a01f30"];
@@ -57,26 +57,8 @@ function line(ctx, x0, y0, x1, y1, width, color) {
   for (let i = 0; i <= n; i++) box(ctx, x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, width, width, color);
 }
 
-/** Put a dark line around everything in a picture; it gets one pixel wider on every side. */
-export function outlined(picture, color = LINE) {
-  const w = picture.width + 2;
-  const h = picture.height + 2;
-  const out = makeCanvas(w, h);
-  const ctx = out.getContext("2d");
-  for (const [dx, dy] of [
-    [0, 1],
-    [2, 1],
-    [1, 0],
-    [1, 2],
-  ])
-    ctx.drawImage(picture, dx, dy);
-  ctx.globalCompositeOperation = "source-in";
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, w, h);
-  ctx.globalCompositeOperation = "source-over";
-  ctx.drawImage(picture, 1, 1);
-  return out;
-}
+/** A picture with the dark line that everything in a present has around it. */
+export const outlined = (picture, color = LINE) => withOutline(picture, color);
 
 /* ---- letters and signs ---- */
 

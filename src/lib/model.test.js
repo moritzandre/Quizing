@@ -26,6 +26,10 @@ import {
   BATCHABLE_TYPES,
   clipLadderActive,
   clipEnd,
+  clipValues,
+  onlyHeard,
+  openCards,
+  isClip,
   rankStandings,
   leadersOf,
   summarizeGame,
@@ -1430,6 +1434,51 @@ describe("clip ladder (video/audio)", () => {
     expect(clipEnd({ steps: 0, start: 5, end: 25 }, 0)).toBe(25);
     expect(clipEnd({ steps: 2, start: 5 }, 0)).toBe(null);
   });
+
+  it("knows what every part of it is worth", () => {
+    expect(clipValues({ steps: 4, start: 0, end: 20, points: 25, minPoints: 5 })).toEqual([25, 20, 15, 10, 5]);
+    expect(clipValues({ steps: 2, start: 0, end: 20, points: 30, minPoints: 15 })).toEqual([30, 20, 15]); // the floor
+    expect(clipValues({ steps: 0, start: 0, end: 20, points: 25 })).toBe(null);
+    expect(clipValues(null)).toBe(null);
+  });
+});
+
+describe("onlyHeard (a clip without a picture)", () => {
+  it("is true for audio files, Spotify, and films of which only the sound is wanted", () => {
+    expect(onlyHeard({ url: "https://x.test/song.mp3" })).toBe(true);
+    expect(onlyHeard({ url: "https://open.spotify.com/track/abc123" })).toBe(true);
+    expect(onlyHeard({ url: `https://youtu.be/${ID}`, audioOnly: true })).toBe(true);
+  });
+
+  it("is false for everything that can be seen", () => {
+    expect(onlyHeard({ url: `https://youtu.be/${ID}` })).toBe(false);
+    expect(onlyHeard({ url: "https://x.test/film.mp4", audioOnly: false })).toBe(false);
+    expect(onlyHeard(null)).toBe(false);
+  });
+});
+
+describe("openCards (hints, clues and media that lie open)", () => {
+  const hints = ["one", "", { type: "audio", url: "a.mp3" }, { type: "image", url: "" }, "two"];
+
+  it("counts only those with something on them", () => {
+    expect(openCards("hints", { hints }, 2)).toEqual(["one", { type: "audio", url: "a.mp3" }]);
+    expect(openCards("connect", { clues: hints }, Infinity)).toHaveLength(3);
+    expect(openCards("hints", { hints }, 0)).toEqual(["one"]); // the first is always there
+  });
+
+  it("shows the medium of a jeopardy clue, and nothing in any other round", () => {
+    const media = { type: "video", url: "v.mp4" };
+    expect(openCards("jeopardy", { media }, 1)).toEqual([media]);
+    expect(openCards("jeopardy", { media: { type: "image", url: "" } }, 1)).toEqual([]);
+    expect(openCards("classic", { media, hints }, 3)).toEqual([]);
+    expect(openCards("hints", { hints: "nonsense" }, 3)).toEqual([]);
+    expect(openCards(undefined, undefined, 1)).toEqual([]);
+  });
+
+  it("isClip picks out what can be played", () => {
+    expect(hints.map(isClip)).toEqual([false, false, true, false, false]);
+    expect(isClip(null)).toBe(false);
+  });
 });
 
 describe("rankStandings / leadersOf", () => {
@@ -1715,11 +1764,11 @@ describe("presenter payloads", () => {
   });
 
   it("buildLive carries the media transport + soundOnTv + volume (so the TV plays/pauses the clip)", () => {
-    expect(buildLive(game()).transport).toEqual({ n: 0, action: "idle" });
+    expect(buildLive(game()).transport).toEqual({ n: 0, action: "idle", at: null });
     expect(buildLive(game()).soundOnTv).toBe(false);
     expect(buildLive(game()).volume).toBe(100); // full by default
-    const t = buildLive(game(), { transport: { n: 3, action: "play" }, soundOnTv: true, volume: 40 });
-    expect(t.transport).toEqual({ n: 3, action: "play" });
+    const t = buildLive(game(), { transport: { n: 3, action: "play", at: 2 }, soundOnTv: true, volume: 40 });
+    expect(t.transport).toEqual({ n: 3, action: "play", at: 2 }); // for the third hint
     expect(t.soundOnTv).toBe(true);
     expect(t.volume).toBe(40);
   });
@@ -1789,14 +1838,16 @@ describe("presenter payloads", () => {
   });
 
   it("normalizeLive validates the transport action + soundOnTv + volume against junk", () => {
-    expect(normalizeLive({}).transport).toEqual({ n: 0, action: "idle" });
+    expect(normalizeLive({}).transport).toEqual({ n: 0, action: "idle", at: null });
     expect(normalizeLive({}).volume).toBe(100);
     expect(normalizeLive({ transport: { n: 5, action: "restart" }, soundOnTv: 1, volume: 25 })).toMatchObject({
       transport: { n: 5, action: "restart" },
       soundOnTv: true,
       volume: 25,
     });
-    expect(normalizeLive({ transport: { n: 2, action: "hack" } }).transport).toEqual({ n: 2, action: "idle" }); // bad action dropped
+    const hacked = normalizeLive({ transport: { n: 2, action: "hack", at: {} } }).transport;
+    expect(hacked).toEqual({ n: 2, action: "idle", at: null }); // bad action dropped
+    expect(normalizeLive({ transport: { n: 2, action: "pause", at: 1 } }).transport.at).toBe(1);
     expect(normalizeLive({ volume: 999 }).volume).toBe(100); // clamped
     expect(normalizeLive({ volume: -5 }).volume).toBe(0); // clamped
   });
@@ -1822,6 +1873,9 @@ describe("presenter payloads", () => {
     expect(n.q).toMatchObject({ start: 10, end: 40, steps: 2 });
     expect(n.q.url).toBe("https://youtu.be/x");
     expect(clipEnd(n.q, 0)).toBeCloseTo(10 + 30 * (1 / 3) ** 2); // progressive: short first slice
+    expect(n.q.values).toEqual([10, 7, 3]); // what every part is worth
+    g.quiz.rounds[0].reveal = "end"; // in a pub-quiz round nothing gets cheaper
+    expect(normalizePresent(buildPresentQ(g)).q.values).toBeUndefined();
   });
 
   it("plain video present payload carries no clip-ladder steps", () => {
