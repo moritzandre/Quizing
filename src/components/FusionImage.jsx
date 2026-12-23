@@ -7,6 +7,9 @@
    ==================================================================== */
 
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { PictureStage } from "./kit.jsx";
+import NoPicture from "./NoPicture.jsx";
+import { usePicture } from "./usePicture.js";
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -25,41 +28,42 @@ function mixForStep(step, steps) {
  * @param {number} props.steps Total defuse steps.
  * @param {number} props.step Current step (0 = even blend).
  * @param {boolean} [props.revealed] Show both images side by side.
+ * @param {number|null} [props.value] What an answer is still worth (null = it doesn't matter here).
  */
-export default function FusionImage({ urlA, urlB, steps, step, revealed = false }) {
+export default function FusionImage({ urlA, urlB, steps, step, revealed = false, value = null }) {
   const { t } = useI18n();
-  const frame =
-    "overflow-hidden rounded-2xl border border-stone-200 bg-stone-100 dark:border-stone-800 dark:bg-stone-800";
+  const a = usePicture(urlA);
+  const b = usePicture(urlB);
 
-  if (!urlA || !urlB) {
-    return (
-      <div className="flex aspect-video w-full items-center justify-center rounded-2xl border border-dashed border-stone-300 text-stone-400 dark:border-stone-700 dark:text-stone-500">
-        {t("play.twoImages")}
-      </div>
-    );
-  }
+  if (!urlA || !urlB || a.failed || b.failed) return <NoPicture>{t("play.twoImages")}</NoPicture>;
+  if (!a.img || !b.img) return null;
 
-  if (revealed) {
-    return (
-      <div className="qn-pop grid grid-cols-2 gap-3">
-        <img src={urlA} alt="A" className={`max-h-[max(8rem,min(50vh,100cqh))] w-full object-contain ${frame}`} />
-        <img src={urlB} alt="B" className={`max-h-[max(8rem,min(50vh,100cqh))] w-full object-contain ${frame}`} />
-      </div>
-    );
-  }
-
-  const mix = mixForStep(step, steps);
-  // As wide as the room around it is high (cqh): nothing in here is in the flow, so a box
-  // without a width of its own would shrink to nothing wherever its parent doesn't stretch it.
+  // blended they share a square, afterwards each has its own shape
+  const both = a.shape + b.shape;
+  const picture = "absolute inset-0 h-full w-full object-cover";
   return (
-    <div className={`relative mx-auto aspect-square w-[min(100%,max(10rem,min(56vh,100cqh)))] ${frame}`}>
-      <img src={urlA} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <img
-        src={urlB}
-        alt=""
-        className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500"
-        style={{ opacity: mix }}
-      />
-    </div>
+    <PictureStage
+      shape={revealed ? both : 1}
+      revealed={revealed}
+      left={1 - clamp(step / Math.max(1, steps), 0, 1)}
+      value={value}
+    >
+      {revealed ? (
+        <div className="flex h-full w-full">
+          <img src={urlA} alt="A" className="h-full" style={{ width: `${(a.shape / both) * 100}%` }} />
+          <img src={urlB} alt="B" className="h-full" style={{ width: `${(b.shape / both) * 100}%` }} />
+        </div>
+      ) : (
+        <>
+          <img src={urlA} alt="" className={picture} />
+          <img
+            src={urlB}
+            alt=""
+            className={`${picture} transition-opacity duration-500`}
+            style={{ opacity: mixForStep(step, steps) }}
+          />
+        </>
+      )}
+    </PictureStage>
   );
 }

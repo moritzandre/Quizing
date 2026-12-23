@@ -114,6 +114,7 @@ import LeafletMap from "./LeafletMap.jsx";
 import MediaPlayer from "./MediaPlayer.jsx";
 import MorphImage from "./MorphImage.jsx";
 import FusionImage from "./FusionImage.jsx";
+import QuizPicture from "./QuizPicture.jsx";
 import HintMedia from "./HintMedia.jsx";
 import SpectrumBar from "./SpectrumBar.jsx";
 import { TraitForm, GuessGrid, TraitLegend, CharacterField, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
@@ -1950,18 +1951,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   if (round.type === "image") {
     body = (
       <Glide className={FILLING}>
-        <div className="qn-arrive flex min-h-0 flex-1 items-center justify-center" style={{ "--after": "0.15s" }}>
-          {q.url ? (
-            <img
-              src={q.url}
-              alt="Quiz picture"
-              className="max-h-full max-w-full rounded-2xl border border-stone-200 bg-white object-contain shadow-sm dark:border-stone-800 dark:bg-stone-900"
-            />
-          ) : (
-            <div className="flex aspect-video w-full max-w-2xl items-center justify-center rounded-2xl border border-dashed border-stone-300 bg-white/70 text-stone-400 dark:border-stone-700 dark:bg-stone-950/60 dark:text-stone-500">
-              {t("play.noPicture")}
-            </div>
-          )}
+        <div
+          className="qn-arrive flex min-h-0 flex-1 items-center justify-center [container-type:size]"
+          style={{ "--after": "0.15s" }}
+        >
+          <div className="w-full max-w-5xl">
+            <QuizPicture key={qKey} url={q.url} revealed={game.revealed} />
+          </div>
         </div>
         <h2 className="mt-3 shrink-0 text-xl font-bold tracking-tight md:text-2xl">
           <Words text={q.q} />
@@ -1979,11 +1975,18 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
             <Words text={t("play.whatIsThis")} />
           </h2>
-          {Worth}
+          {batched && Worth}
         </div>
-        <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
-          <div className="w-full max-w-3xl">
-            <MorphImage url={q.url} effect={q.effect} progress={reviewing ? 1 : morphP} revealed={game.revealed} />
+        <div className="qn-arrive flex min-h-0 flex-1 items-center justify-center [container-type:size]">
+          <div className="w-full max-w-5xl">
+            <MorphImage
+              key={qKey}
+              url={q.url}
+              effect={q.effect}
+              progress={reviewing ? 1 : morphP}
+              revealed={game.revealed}
+              value={batched ? null : value}
+            />
           </div>
         </div>
         {footer(
@@ -2013,11 +2016,19 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
             <Words text={t("play.whoOrWhat")} />
           </h2>
-          {Worth}
+          {batched && Worth}
         </div>
-        <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
-          <div className="w-full max-w-3xl">
-            <FusionImage urlA={q.urlA} urlB={q.urlB} steps={q.steps} step={morphStep} revealed={game.revealed} />
+        <div className="qn-arrive flex min-h-0 flex-1 items-center justify-center [container-type:size]">
+          <div className="w-full max-w-5xl">
+            <FusionImage
+              key={qKey}
+              urlA={q.urlA}
+              urlB={q.urlB}
+              steps={q.steps}
+              step={morphStep}
+              revealed={game.revealed}
+              value={batched ? null : value}
+            />
           </div>
         </div>
         {footer(

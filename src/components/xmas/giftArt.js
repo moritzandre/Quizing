@@ -97,7 +97,7 @@ export function paintBox(n) {
 
 // l, m, d = the ribbon in the light, as it is, in the shade
 // prettier-ignore
-const BOW = [
+export const BOW = [
   "    mmmm           mmmm    ",
   "  mmllllmm       mmllllmm  ",
   " mllmmmmmmm     mmmmmmmllm ",
@@ -209,6 +209,52 @@ export function littleGift(n, open) {
   }
   return (little[key] = outlined(picture).toDataURL());
 }
+
+/* ---- what a picture is hidden behind ---- */
+
+// prettier-ignore
+const TINY_BOW = ["mm mm", "ldmdm", " mdm "];
+
+/** A present seen from above, in the n-th paper, `w` × `h` pixels. */
+export function parcelFromAbove(n, w, h) {
+  const look = paperOf(n);
+  const [light, , dark] = look.paper;
+  const [l, m, d] = look.ribbon;
+  const picture = makeCanvas(w, h);
+  const ctx = picture.getContext("2d");
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      box(ctx, x, y, 1, 1, PATTERNS[look.pattern](x + n * 2, y + n * 3) ? look.print : look.paper[1]);
+  const cx = Math.round(w / 2) - 1;
+  const cy = Math.round(h / 2) - 1;
+  box(ctx, 0, cy, w, 2, m);
+  box(ctx, 0, cy + 1, w, 1, d);
+  box(ctx, cx, 0, 2, h, m);
+  box(ctx, cx, 0, 1, h, l);
+  // it has an edge that catches the light, and one in the shade
+  box(ctx, 0, 0, w, 1, light);
+  box(ctx, 0, 0, 1, h, light);
+  box(ctx, 0, h - 1, w, 1, dark);
+  box(ctx, w - 1, 0, 1, h, dark);
+  stamp(ctx, TINY_BOW, cx - 1, cy - 1, { l, m, d });
+  return picture;
+}
+
+/** A strip of the n-th wrapping paper with torn edges. */
+export function paperStrip(n, w, h) {
+  const look = paperOf(n);
+  const picture = makeCanvas(w, h);
+  const ctx = picture.getContext("2d");
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const torn = y === h - 1 || (y === h - 2 && (x * 7 + n * 5 + Math.floor(x / 3) * 4) % 11 < 4);
+      const color = PATTERNS[look.pattern](x + n * 3, y + n) ? look.print : look.paper[1];
+      box(ctx, x, y, 1, 1, torn ? "#fffaf0" : y ? color : look.paper[0]);
+    }
+  return picture;
+}
+/** The colours of the n-th paper, for its scraps. */
+export const scrapsOf = (n) => [paperOf(n).paper[1], paperOf(n).print, "#fffaf0"];
 
 /* ---- clouds ---- */
 

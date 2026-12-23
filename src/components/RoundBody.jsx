@@ -18,6 +18,7 @@ import { Check, X, Target } from "lucide-react";
 import Glide from "./Glide.jsx";
 import MorphImage from "./MorphImage.jsx";
 import FusionImage from "./FusionImage.jsx";
+import QuizPicture from "./QuizPicture.jsx";
 import HintMedia from "./HintMedia.jsx";
 import MediaPlayer from "./MediaPlayer.jsx";
 import LeafletMap from "./LeafletMap.jsx";
@@ -52,9 +53,9 @@ const Slot = ({ compact, children }) => (
 );
 
 /** All the room there is between the heading and the answer: a picture sizes itself to it (cqh). */
-const Room = ({ width = "max-w-4xl", children }) => (
-  <div className="mt-3 flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
-    <div className={`w-full ${width}`}>{children}</div>
+const Room = ({ children }) => (
+  <div className="qn-arrive mt-3 flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+    <div className="w-full max-w-7xl">{children}</div>
   </div>
 );
 
@@ -121,14 +122,16 @@ export default function RoundBody({
       {t("play.worth", { value })}
     </span>
   );
-  /** The question of a round whose points melt away, and how many are left. */
-  const heading = (text) =>
-    (!compact || worth) && (
+  /** The question of a round whose points melt away, and how many are left (unless the picture
+      has that on its frame). */
+  const heading = (text, badge = worth) =>
+    (!compact || badge) && (
       <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-5 gap-y-1">
         {!compact && text && <Q>{text}</Q>}
-        {worth}
+        {badge}
       </div>
     );
+  const left = !review && value > 0 ? value : null;
 
   // The open hints or clues, or what comes with a jeopardy clue. (A pub-quiz review shows them all:
   // the guessing already happened.)
@@ -244,15 +247,9 @@ export default function RoundBody({
             <Q>{q.q}</Q>
           </div>
         )}
-        <div className="qn-arrive mt-4 flex min-h-0 flex-1 items-center justify-center" style={{ "--after": "0.15s" }}>
-          {q.url ? (
-            <img
-              src={q.url}
-              alt=""
-              className="max-h-full max-w-full rounded-2xl border border-stone-200 bg-white object-contain shadow-sm dark:border-stone-800 dark:bg-stone-900"
-            />
-          ) : null}
-        </div>
+        <Room>
+          <QuizPicture key={qKey} url={q.url} revealed={revealed} />
+        </Room>
         <Slot compact={compact}>{answer}</Slot>
         <OutcomeStrip {...how} className="mt-3" />
       </div>
@@ -262,9 +259,16 @@ export default function RoundBody({
   if (type === "morph") {
     return (
       <div className="flex h-full min-h-0 flex-col items-center text-center">
-        {heading(t("play.whatIsThis"))}
+        {heading(t("play.whatIsThis"), false)}
         <Room>
-          <MorphImage url={q.url} effect={q.effect} progress={review ? 1 : morphProgress} revealed={revealed} />
+          <MorphImage
+            key={qKey}
+            url={q.url}
+            effect={q.effect}
+            progress={review ? 1 : morphProgress}
+            revealed={revealed}
+            value={left}
+          />
         </Room>
         <Slot compact={compact}>{answer}</Slot>
         <OutcomeStrip {...how} className="mt-3" />
@@ -275,9 +279,17 @@ export default function RoundBody({
   if (type === "fusion") {
     return (
       <div className="flex h-full min-h-0 flex-col items-center text-center">
-        {heading(t("play.whoOrWhat"))}
-        <Room width={revealed ? "max-w-7xl" : undefined}>
-          <FusionImage urlA={q.urlA} urlB={q.urlB} steps={q.steps} step={step} revealed={revealed} />
+        {heading(t("play.whoOrWhat"), false)}
+        <Room>
+          <FusionImage
+            key={qKey}
+            urlA={q.urlA}
+            urlB={q.urlB}
+            steps={q.steps}
+            step={step}
+            revealed={revealed}
+            value={left}
+          />
         </Room>
         <Slot compact={compact}>{answer}</Slot>
         <OutcomeStrip {...how} className="mt-3" />

@@ -4,9 +4,11 @@
 
 import FxCanvas from "../scene/FxCanvas.jsx";
 import SceneCanvas from "../scene/SceneCanvas.jsx";
+import PictureCanvas from "../scene/PictureCanvas.jsx";
 import SongCanvas from "../scene/SongCanvas.jsx";
 import LightRail from "./LightRail.jsx";
 import { GOLDEN_RECORD } from "./recordEngine.js";
+import { BIG_SCREEN } from "./screenEngine.js";
 import { startSpaceFx } from "./spaceFx.js";
 import { attachSpace } from "./spaceScene.js";
 
@@ -22,6 +24,9 @@ export const Fx = () => <FxCanvas start={startSpaceFx} />;
 
 /** The golden record from aboard the Voyager. */
 export const SongStage = (props) => <SongCanvas stage={GOLDEN_RECORD} {...props} />;
+
+/** The base's big screen, with somebody sitting on top of it. */
+export const PictureStage = (props) => <PictureCanvas look={BIG_SCREEN} {...props} />;
 
 export { default as RoundGate } from "./WarpGate.jsx";
 export { default as RoundTrail } from "./RouteMap.jsx";

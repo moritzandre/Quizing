@@ -15,6 +15,7 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { useEdition } from "./EditionProvider.jsx";
+import PlainPicture from "./PlainPicture.jsx";
 import Rain from "./scene/Rain.jsx";
 import { Avatar, FOCUS, PLAYER_COLORS, TYPES, accentFor } from "./ui.jsx";
 
@@ -142,6 +143,10 @@ export const AvatarGlobe = piece("AvatarGlobe", PlainGlobe);
 /** Where a song is to be heard, it dances to it and fills its (positioned) parent. Takes what
     SongCanvas takes, except for the `stage`: `{read, playing, backwards?, revealed?}`. */
 export const SongStage = piece("SongStage", PlainStage);
+/** A picture in the edition's frame, and what hides it until it is guessed. Fills the nearest size
+    container; takes what PictureCanvas takes, except for the `look`:
+    `{shape, img?, effect?, progress?, running?, revealed?, left?, value?, note?, children}`. */
+export const PictureStage = piece("PictureStage", PlainPicture);
 /** Rains down once when somebody has won: `{count?}`. */
 export const Confetti = piece("Confetti", PlainConfetti);
 /** The full stop after the app's name. */

@@ -4,11 +4,13 @@
 
 import FxCanvas from "../scene/FxCanvas.jsx";
 import SceneCanvas from "../scene/SceneCanvas.jsx";
+import PictureCanvas from "../scene/PictureCanvas.jsx";
 import SongCanvas from "../scene/SongCanvas.jsx";
 import Ornament from "./Ornament.jsx";
 import StringLights from "./StringLights.jsx";
 import { ORNAMENTS } from "./art.js";
 import { MUSIC_BOX } from "./musicBoxEngine.js";
+import { WINDOW } from "./windowEngine.js";
 import { startWinterFx } from "./winterFx.js";
 import { attachWinter } from "./winterScene.js";
 
@@ -24,6 +26,9 @@ export const Fx = () => <FxCanvas start={startWinterFx} />;
 
 /** A wind-up music box with skaters on it. */
 export const SongStage = (props) => <SongCanvas stage={MUSIC_BOX} {...props} />;
+
+/** A window in the snow, with a garland around it. */
+export const PictureStage = (props) => <PictureCanvas look={WINDOW} {...props} />;
 
 /** A ringing bell for the fastest finger. */
 export const FirstBadge = () => (
