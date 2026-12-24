@@ -47,6 +47,7 @@ function tone(ac, { freq, to, start = 0, dur = 0.18, type = "sine", gain = 0.16 
   const t0 = ac.currentTime + start;
   const osc = ac.createOscillator();
   const g = ac.createGain();
+  g.gain.value = 0; // (a source can be one sample ahead of the first scheduled value)
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t0);
   if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
@@ -77,6 +78,7 @@ function noise(ac, { start = 0, dur = 0.09, gain = 0.05, filter = "highpass", fr
   const src = ac.createBufferSource();
   const f = ac.createBiquadFilter();
   const g = ac.createGain();
+  g.gain.value = 0; // (as above, and noise is loud from its first sample on)
   src.buffer = noiseBuffer;
   f.type = filter;
   f.frequency.setValueAtTime(freq, t0);
