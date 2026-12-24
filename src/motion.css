@@ -369,6 +369,30 @@
     transform: scale(1.28);
   }
 }
+/* 3, 2, 1: each one comes at you, and is gone before the next (Countdown.jsx) */
+.qn-count {
+  animation: qn-count 1s linear both;
+}
+@keyframes qn-count {
+  from {
+    opacity: 0;
+    transform: scale(2.8);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(0.95);
+    animation-timing-function: ease-in;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
 /* an avatar closes its eyes (pixelAvatar.jsx) */
 .qn-eyes {
   animation: qn-eyes 5.2s steps(1) infinite;
@@ -408,6 +432,7 @@
   .qn-thud,
   .qn-chase,
   .qn-beat,
+  .qn-count,
   .qn-eyes {
     animation: none !important;
   }

@@ -11,7 +11,8 @@ import { FESTIVE, shade } from "../../pixelSprites.js";
 import { dust, shatter } from "../../recap/arcade/machine.js";
 import { glyphsForDelta } from "../../recap/recapShared.js";
 import { ball, box, clamp, makeCanvas, smooth } from "../../scene/pixelTools.js";
-import { createSnow, drawAurora, drawStars, drawVillage } from "../sceneryLife.js";
+import { drawStars } from "../../scene/sky.js";
+import { createSnow, drawAurora, drawVillage } from "../sceneryLife.js";
 import { NIGHT, paintNight } from "../sceneryPainter.js";
 
 const GROUND = 13;

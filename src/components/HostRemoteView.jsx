@@ -21,7 +21,10 @@ import {
   Volume2,
   VolumeX,
   RotateCcw,
+  Maximize,
   Pause,
+  Rocket,
+  Tv,
   Wifi,
   WifiOff,
   Gamepad2,
@@ -45,13 +48,17 @@ import {
   ScoreGain,
   Words,
 } from "./ui.jsx";
-import { boardDone, clipLadderActive, isBuzzRace, isClip, momentOf, openCards } from "../lib/model.js";
+import { beforeStart, boardDone, clipLadderActive, isBuzzRace, isClip, momentOf, openCards } from "../lib/model.js";
+import { tvNews } from "../lib/screens.js";
 import { ANYTHINGLE_DB } from "../data/anythingle.js";
 import { CharacterField } from "./anythingleTraits.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
-import { useFollowEdition } from "./EditionProvider.jsx";
+import { useEdition, useFollowEdition } from "./EditionProvider.jsx";
 import { useClickGuard } from "./useClickGuard.js";
 import { Backdrop } from "./kit.jsx";
+import Countdown from "./Countdown.jsx";
+import SkipFlight from "./SkipFlight.jsx";
+import { Lamp, Toggle } from "./Devices.jsx";
 import Glide from "./Glide.jsx";
 import Swap from "./Swap.jsx";
 import RoundBody from "./RoundBody.jsx";
@@ -85,12 +92,14 @@ const Step = ({ label, className = "", children, ...props }) => (
 export default function HostRemoteView({ code }) {
   const { t } = useI18n();
   const room = usePresenterRoom(code, { host: true });
-  const { status, present, live, alive, hostAux, sendCtrl, buzzer } = room;
+  const { status, present, live, alive, hostAux, sendCtrl, buzzer, screens } = room;
   useFollowEdition(room.edition); // the host's screen decides
+  const { edition } = useEdition();
   useLiveCues(room); // the scenery travels along
   const [anyGuess, setAnyGuess] = useState(""); // anythingle: the name the host is naming
   const online = status === "connected";
   const stage = live?.stage || present?.stage || "idle";
+  const waiting = beforeStart(stage); // the first round is still to come
   const type = present?.roundType;
   // What `live` says about a question only counts when it is about the present one (same guard the TV
   // uses) — otherwise a just-changed question briefly shows how the previous one came out.
@@ -183,6 +192,17 @@ export default function HostRemoteView({ code }) {
     );
   }
 
+  // The countdown and the flight to the first round: this phone flies along.
+  if (stage === "start" && live?.launch)
+    return shell(
+      <>
+        <div className="flex h-11 items-start justify-end">
+          <SkipFlight onSkip={() => sendCtrl("start")} />
+        </div>
+        {room.launching && <Countdown />}
+      </>,
+    );
+
   const roundLabel = type ? t(`round.${type}.label`) : "";
   const TypeIcon = type ? TYPES[type]?.icon : null;
   const asking = stage === "question" && !!present.q && !!type;
@@ -217,6 +237,22 @@ export default function HostRemoteView({ code }) {
     <h2 className="py-4 text-center text-2xl font-bold">
       <Words text={t("play.finalScores")} />
     </h2>
+  ) : waiting ? (
+    <div className="px-2 pb-2 pt-1 text-center">
+      <h2 className="text-2xl font-bold tracking-tight">
+        <Words text={present.quizTitle} />
+      </h2>
+      <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
+        {stage === "lobby" ? t("start.lobby") : t("start.facts", { rounds: present.total, n: standings.length })}
+      </p>
+      <Glide className="mt-3 flex flex-wrap justify-center gap-2 xmas:gap-y-3">
+        {standings.map((s) => (
+          <span key={s.id} title={s.name} className="qn-pop inline-flex">
+            <Avatar color={s.color} emoji={s.emoji} name={s.name} size={36} />
+          </span>
+        ))}
+      </Glide>
+    </div>
   ) : (
     <div className="px-2 pb-2 pt-1 text-center">
       <h2 className="text-2xl font-bold tracking-tight">
@@ -237,7 +273,11 @@ export default function HostRemoteView({ code }) {
         <div className="flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400">
           {TypeIcon && <TypeIcon size={15} className="shrink-0" />}
           <span className="truncate font-medium text-stone-700 dark:text-stone-200">
-            {roundLabel || t("host.title")}
+            {stage === "lobby"
+              ? t("start.board")
+              : stage === "start"
+                ? t(`start.headline.${edition}`)
+                : roundLabel || t("host.title")}
           </span>
           {stage === "question" && reviewPass && (
             <span className="qn-pop rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
@@ -253,9 +293,11 @@ export default function HostRemoteView({ code }) {
               <LiveClock key={presentQKey} clock={now.clock} />
             </button>
           )}
-          <span className="ml-auto shrink-0">
-            {t("play.roundProgress", { n: (present.ri || 0) + 1, total: present.total || 1 })}
-          </span>
+          {!waiting && (
+            <span className="ml-auto shrink-0">
+              {t("play.roundProgress", { n: (present.ri || 0) + 1, total: present.total || 1 })}
+            </span>
+          )}
         </div>
         <Swap
           id={asking ? presentQKey : `${stage}-${present.ri}`}
@@ -304,6 +346,26 @@ export default function HostRemoteView({ code }) {
 
         {/* primary controls */}
         <Glide key="controls" className="grid grid-cols-2 gap-2.5">
+          {stage === "start" && (
+            <Button key="launch" className={`${WIDE} py-5 text-xl`} onClick={() => sendCtrl("start")}>
+              <Rocket size={22} className="xmas:hidden" /> {t("start.button")}
+            </Button>
+          )}
+          {waiting && (
+            <div key="tv" className={`qn-arrive col-span-2 px-3.5 py-3 ${cardCls}`}>
+              <p className="flex items-center gap-2 font-semibold">
+                <Tv size={18} className="text-indigo-600 dark:text-indigo-400" /> {t("devices.tv")}
+                <span className="ml-auto">
+                  <Lamp on={screens.tvs > 0}>{t(screens.tvs ? "devices.there" : "devices.notYet")}</Lamp>
+                </span>
+              </p>
+              <p className="mt-1.5 text-xs text-stone-500 dark:text-stone-400">
+                {screens.tvs
+                  ? t(`devices.${tvNews(screens, { asked: !!room.tvWish?.on, loud: !!live?.soundOnTv })}`)
+                  : t("host.tvMissing")}
+              </p>
+            </div>
+          )}
           {stage === "intro" && (
             <Button key="start" className={WIDE} onClick={() => sendCtrl("startRound")}>
               <Play size={18} /> {t("play.startRound")}
@@ -566,106 +628,129 @@ export default function HostRemoteView({ code }) {
             </Button>
           )}
           {["intro", "board", "question"].includes(stage) && (
-            <Button key="skipRound" variant="outline" className={WIDE} onClick={() => sendCtrl("skipRound")}>
+            <Button key="skipRound" variant="outline" className={HALF} onClick={() => sendCtrl("skipRound")}>
               <SkipForward size={18} /> {t("host.skipRound")}
             </Button>
           )}
-          <Button
-            key="standings"
-            variant="outline"
-            aria-pressed={!!live?.showStandings}
-            className={HALF}
-            onClick={() => sendCtrl("standings", { on: !live?.showStandings })}
+          {!waiting && (
+            <Toggle
+              key="standings"
+              icon={BarChart3}
+              on={!!live?.showStandings}
+              className={stage === "end" ? WIDE : HALF}
+              onClick={() => sendCtrl("standings", { on: !live?.showStandings })}
+            >
+              {t("play.standings")}
+            </Toggle>
+          )}
+          {/* (in the lobby, there is no game yet that could take note of it) */}
+          {stage !== "lobby" && (
+            <Toggle
+              key="soundOnTv"
+              icon={Volume2}
+              on={!!live?.soundOnTv}
+              className={HALF}
+              onClick={() => sendCtrl("soundOnTv", { on: !live?.soundOnTv })}
+            >
+              {t("play.soundOnTv")}
+            </Toggle>
+          )}
+          <Toggle
+            key="tvFull"
+            icon={Maximize}
+            on={screens.full}
+            busy={!!room.tvWish?.on}
+            disabled={!screens.tvs || !screens.can}
+            className={stage === "lobby" ? WIDE : HALF}
+            onClick={() => sendCtrl("tvFull", { on: !screens.full })}
           >
-            <BarChart3 size={18} /> {t("play.standings")}
-            {live?.showStandings && <Check size={16} className="qn-pop text-emerald-600 dark:text-emerald-300" />}
-          </Button>
-          <Button
-            key="soundOnTv"
-            variant="outline"
-            aria-pressed={!!live?.soundOnTv}
-            className={HALF}
-            onClick={() => sendCtrl("soundOnTv", { on: !live?.soundOnTv })}
-          >
-            <Volume2 size={18} /> {t("play.soundOnTv")}
-            {live?.soundOnTv && <Check size={16} className="qn-pop text-emerald-600 dark:text-emerald-300" />}
-          </Button>
+            {t("host.tvFull")}
+          </Toggle>
+          {room.tvWish?.on && !waiting && (
+            <p key="press" className={`qn-pop col-span-2 text-center text-xs ${ON_SCENE}`}>
+              {t("devices.tvPress")}
+            </p>
+          )}
         </Glide>
 
         {/* award + adjust */}
-        <div key="award" className="mb-2 mt-5 flex min-h-9 items-center justify-between gap-2">
-          <p className={`text-sm font-medium ${PLATE}`}>
-            {awarding ? t("host.award", { n: value }) : t("host.scores")}
-          </p>
-          {awarding && now?.allowNegative && (
-            <div className="inline-flex shrink-0 overflow-hidden rounded-lg border border-stone-300 bg-white text-sm font-semibold dark:border-stone-600 dark:bg-stone-900">
-              <button
-                onClick={() => sendCtrl("sign", { sign: 1 })}
-                className="px-3 py-1.5 text-emerald-600 dark:text-emerald-400"
+        {!waiting && (
+          <div key="award" className="mb-2 mt-5 flex min-h-9 items-center justify-between gap-2">
+            <p className={`text-sm font-medium ${PLATE}`}>
+              {awarding ? t("host.award", { n: value }) : t("host.scores")}
+            </p>
+            {awarding && now?.allowNegative && (
+              <div className="inline-flex shrink-0 overflow-hidden rounded-lg border border-stone-300 bg-white text-sm font-semibold dark:border-stone-600 dark:bg-stone-900">
+                <button
+                  onClick={() => sendCtrl("sign", { sign: 1 })}
+                  className="px-3 py-1.5 text-emerald-600 dark:text-emerald-400"
+                >
+                  +{value}
+                </button>
+                <button
+                  onClick={() => sendCtrl("sign", { sign: -1 })}
+                  className="px-3 py-1.5 text-red-600 dark:text-red-400"
+                >
+                  −{value}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {!waiting && (
+          <Glide key="players" className="qn-stagger flex flex-col gap-1.5">
+            {players.map((s) => (
+              <div
+                key={s.id}
+                className={`relative flex items-center gap-2 rounded-xl border px-2.5 py-2 transition-colors duration-500 ${
+                  buzzer?.id === s.id
+                    ? "border-indigo-400 bg-indigo-50 dark:border-indigo-400/70 dark:bg-indigo-500/10"
+                    : "border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900"
+                }`}
               >
-                +{value}
-              </button>
-              <button
-                onClick={() => sendCtrl("sign", { sign: -1 })}
-                className="px-3 py-1.5 text-red-600 dark:text-red-400"
-              >
-                −{value}
-              </button>
-            </div>
-          )}
-        </div>
-        <Glide key="players" className="qn-stagger flex flex-col gap-1.5">
-          {players.map((s) => (
-            <div
-              key={s.id}
-              className={`relative flex items-center gap-2 rounded-xl border px-2.5 py-2 transition-colors duration-500 ${
-                buzzer?.id === s.id
-                  ? "border-indigo-400 bg-indigo-50 dark:border-indigo-400/70 dark:bg-indigo-500/10"
-                  : "border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900"
-              }`}
-            >
-              <Avatar
-                key={s.score}
-                color={s.color}
-                emoji={s.emoji}
-                name={s.name}
-                size={28}
-                className={s.score ? "qn-hop" : ""}
-              />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                {s.name}
-                {/* wrong just now: the others may try */}
-                {asking && !revealed && room.out.includes(s.id) && (
-                  <X size={16} strokeWidth={4} className="qn-pop ml-1 inline text-red-500" />
-                )}
-              </span>
-              <AnimatedNumber value={s.score} pop className="min-w-7 shrink-0 text-center font-pixel text-sm" />
-              <ScoreGain value={s.score} className="-top-1 left-1/2 text-base" />
-              {/* fine tweak ±1 */}
-              <Step label="-1" className="p-2" onClick={() => sendCtrl("adjust", { id: s.id, delta: -1 })}>
-                <Minus size={14} />
-              </Step>
-              <Step label="+1" className="p-2" onClick={() => sendCtrl("adjust", { id: s.id, delta: 1 })}>
-                <Plus size={14} />
-              </Step>
-              {/* take / give the round's points */}
-              {awarding &&
-                [-value, value].map((delta) => (
-                  <button
-                    key={delta < 0 ? "take" : "give"}
-                    onClick={() => sendCtrl("adjust", { id: s.id, delta })}
-                    aria-label={`${delta < 0 ? "-" : "+"}${value}`}
-                    className={`qn-pop shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-bold text-white transition duration-200 ease-spring active:scale-75 ${
-                      delta < 0 ? "bg-red-600" : "bg-emerald-600"
-                    } ${FOCUS}`}
-                  >
-                    {delta < 0 ? "−" : "+"}
-                    {value}
-                  </button>
-                ))}
-            </div>
-          ))}
-        </Glide>
+                <Avatar
+                  key={s.score}
+                  color={s.color}
+                  emoji={s.emoji}
+                  name={s.name}
+                  size={28}
+                  className={s.score ? "qn-hop" : ""}
+                />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                  {s.name}
+                  {/* wrong just now: the others may try */}
+                  {asking && !revealed && room.out.includes(s.id) && (
+                    <X size={16} strokeWidth={4} className="qn-pop ml-1 inline text-red-500" />
+                  )}
+                </span>
+                <AnimatedNumber value={s.score} pop className="min-w-7 shrink-0 text-center font-pixel text-sm" />
+                <ScoreGain value={s.score} className="-top-1 left-1/2 text-base" />
+                {/* fine tweak ±1 */}
+                <Step label="-1" className="p-2" onClick={() => sendCtrl("adjust", { id: s.id, delta: -1 })}>
+                  <Minus size={14} />
+                </Step>
+                <Step label="+1" className="p-2" onClick={() => sendCtrl("adjust", { id: s.id, delta: 1 })}>
+                  <Plus size={14} />
+                </Step>
+                {/* take / give the round's points */}
+                {awarding &&
+                  [-value, value].map((delta) => (
+                    <button
+                      key={delta < 0 ? "take" : "give"}
+                      onClick={() => sendCtrl("adjust", { id: s.id, delta })}
+                      aria-label={`${delta < 0 ? "-" : "+"}${value}`}
+                      className={`qn-pop shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-bold text-white transition duration-200 ease-spring active:scale-75 ${
+                        delta < 0 ? "bg-red-600" : "bg-emerald-600"
+                      } ${FOCUS}`}
+                    >
+                      {delta < 0 ? "−" : "+"}
+                      {value}
+                    </button>
+                  ))}
+              </div>
+            ))}
+          </Glide>
+        )}
       </Glide>
     </div>,
   );

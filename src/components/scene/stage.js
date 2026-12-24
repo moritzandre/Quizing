@@ -43,12 +43,13 @@ export const artPixel = (w, h) => clamp(Math.round(Math.min(w, h) / 270), 2, 5);
  *   nothing is painted yet, or motion is reduced. True when the picture has to be another one now.
  * @param {(scenery: object) => () => void} [show.pose] Reduced motion: arrange one good
  *   still picture; returns the undo.
- * @returns {{ attach: (canvas: HTMLCanvasElement) => () => void, repaint: () => void }}
+ * @returns {{ attach: (canvas: HTMLCanvasElement) => () => void, repaint: () => void, dissolve: (seconds?: number) => void }}
+ *   `dissolve` = the show is somewhere else from the next frame on: that comes up through the picture of now.
  */
 export function createStage(show) {
   const layers = []; // attached canvases, top-most last
   let scenery = null; // painted for the current size + theme
-  let fade = null; // the previous theme's picture, while it dissolves
+  let fade = null; // the picture of before (another theme, another place), while it dissolves
   let raf = 0;
   let last = 0;
   let shown = false;
@@ -62,6 +63,16 @@ export function createStage(show) {
   const subFor = (px) => {
     const steps = px >= 4 ? [px, 2, 1] : [px, 1];
     return steps[Math.min(coarser, steps.length - 1)];
+  };
+
+  /** What a canvas shows now dissolves into whatever comes next. */
+  const keep = (layer, seconds) => {
+    const picture = makeCanvas(layer.canvas.width, layer.canvas.height);
+    picture.getContext("2d").drawImage(layer.canvas, 0, 0);
+    fade = { picture, left: 1, rate: 1 / seconds };
+  };
+  const dissolve = (seconds = 0.8) => {
+    if (top()?.drawn && !wantsStill()) keep(top(), seconds);
   };
 
   /** Match a canvas to its box, and (re)paint the scenery if size or theme changed. */
@@ -88,12 +99,7 @@ export function createStage(show) {
     scenery = show.paint(W, H, night);
     fade = null;
     if (!sameSize) show.populate?.(scenery);
-    else if (layer.drawn) {
-      // the last frame of the old theme dissolves into the new one
-      const picture = makeCanvas(layer.canvas.width, layer.canvas.height);
-      picture.getContext("2d").drawImage(layer.canvas, 0, 0);
-      fade = { picture, left: 1 };
-    }
+    else if (layer.drawn) keep(layer, 0.62);
     return true;
   };
 
@@ -136,7 +142,7 @@ export function createStage(show) {
       if (!fit(layer)) return;
     }
     const dt = Math.min(0.1, ms / 1000);
-    if (fade && (fade.left -= dt * 1.6) <= 0) fade = null;
+    if (fade && (fade.left -= dt * fade.rate) <= 0) fade = null;
     show.step(scenery, dt);
     draw(layer);
   };
@@ -197,5 +203,5 @@ export function createStage(show) {
     };
   };
 
-  return { attach, repaint };
+  return { attach, repaint, dissolve };
 }

@@ -6,13 +6,17 @@
    (like "advance"), so scenery such as the Christmas lights can react to
    the game without the game knowing any scenery exists.
 
-   Most cues are over in a moment. Two say where the quiz has got to, and
-   stay true: `warp {n}` (it travels to round n, 0-based) and `here {n}`
-   (it is there). A listener that comes later still gets to know.
+   Most cues are over in a moment. Some stay true, and a listener that
+   comes later still gets to know them:
+     warp {n}   the quiz travels to round n (0-based) …
+     here {n}   … it is there. Before the first round, n is DEPARTURE:
+                everybody waits for the start (lib/launch.js). From there,
+                `launch` is the countdown and the flight to round 1.
+     crew [..]  who travels along: [{id, color, emoji}]
    ==================================================================== */
 
 const listeners = new Set();
-let place = null; // the detail of the last `warp` or `here`
+const kept = {}; // what a later listener is told: kind → detail
 
 /** A broken listener never disturbs the game. */
 function tell(fn, kind, detail) {
@@ -30,12 +34,13 @@ function tell(fn, kind, detail) {
  */
 export function onCue(fn) {
   listeners.add(fn);
-  if (place) tell(fn, "here", place);
+  for (const [kind, detail] of Object.entries(kept)) tell(fn, kind, detail);
   return () => listeners.delete(fn);
 }
 
 /** Announce a game moment. */
 export function emitCue(kind, detail) {
-  if (kind === "warp" || kind === "here") place = detail;
+  if (kind === "warp" || kind === "here") kept.here = detail;
+  if (kind === "crew") kept.crew = detail;
   for (const fn of [...listeners]) tell(fn, kind, detail);
 }

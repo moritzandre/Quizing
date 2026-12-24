@@ -11,6 +11,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { loadJSON, saveJSON, removeKey, loadWithLegacy } from "./lib/storage.js";
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
+import { DEPARTURE } from "./lib/launch.js";
 import { uid, deepClone, str, normalizeQuiz, normalizeGame, nextNonEmpty, summarizeGame } from "./lib/model.js";
 import { SAMPLE } from "./data/sampleQuiz.js";
 import { NERD_QUIZ } from "./data/nerdQuiz.js";
@@ -42,6 +43,8 @@ const AdminView = lazy(() => import("./components/AdminView.jsx"));
 
 /** The pages of the host's screen between games. */
 const AT_HOME = ["home", "setup", "builder", "leaderboard", "admin"];
+/** Pages for other devices. They can be open in this very browser (the TV has a window), but are never the host. */
+const GUESTS = ["join", "present", "host"];
 /** Pages that are looked at for a long time without anybody touching them. (The phones see to it themselves.) */
 const WATCHED = ["setup", "play", "present", "host"];
 
@@ -117,20 +120,22 @@ function App() {
 
   // The page was loaded again: the room comes back under the same code, and with it everybody's phone (their
   // scores are bound to the deviceId). If this very tab had it open, it does so in any case; otherwise only
-  // along with its game. Every other tab of this browser knows both as well, the one with the TV page above
-  // all: none of them must become a second host.
+  // along with its game. Every other tab of this browser knows both as well, and the TV's window even starts
+  // with a copy of what this tab knows: none of them must become a second host.
   const { reopen: reopenRoom } = room;
   useEffect(() => {
-    if (!loaded) return;
-    const goesOn = parseHash().seg === "play" && gameRef.current && gameRef.current.stage !== "end";
+    const { seg } = parseHash();
+    if (!loaded || GUESTS.includes(seg)) return;
+    const goesOn = seg === "play" && gameRef.current && gameRef.current.stage !== "end";
     reopenRoom(lastRoom({ here: true }) || (goesOn && lastRoom()));
   }, [loaded, reopenRoom]);
 
   useAwake(WATCHED.includes(view.name));
 
-  // The rounds are stops of a journey; between games the scenery is where it starts.
+  // The rounds are stops of a journey; between games the scenery is at the first of them. While the players
+  // are gathered, it is where the journey starts.
   useEffect(() => {
-    if (AT_HOME.includes(view.name)) emitCue("here", { n: 0 });
+    if (AT_HOME.includes(view.name)) emitCue("here", { n: view.name === "setup" ? DEPARTURE : 0 });
   }, [view.name]);
   /* navigate: update view state and mirror it to the hash */
   const go = (v) => {
@@ -251,7 +256,7 @@ function App() {
       }),
       ri: Math.max(ri, 0),
       qi: 0,
-      stage: ri === -1 ? "end" : "intro",
+      stage: ri === -1 ? "end" : "start",
       revealed: false,
       hintsShown: 1,
       awarded: {},

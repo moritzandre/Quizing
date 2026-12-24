@@ -7,31 +7,20 @@
    rover, the crew, the rocket) and reacts to the game's cues.
 
    The quiz is a journey: `warp` (a round opens) makes the whole base jump to
-   the next world of planets.js. What flies around lives here, so it carries
-   on from one screen to the next.
+   the next world of planets.js. Before the first round everybody waits on
+   Earth, and flies here together (rocketFlight.js). What flies around lives
+   here, so it carries on from one screen to the next.
    ==================================================================== */
 
+import { DEPARTURE, LAUNCH } from "../../lib/launch.js";
 import { createParticles } from "../scene/particles.js";
-import { TAU, between, box, clamp, makeCanvas, oneOf, pick, rasterise, seeded, smooth } from "../scene/pixelTools.js";
+import { TAU, between, box, clamp, makeCanvas, oneOf, pick, seeded, smooth } from "../scene/pixelTools.js";
 import { createStage, wantsStill } from "../scene/stage.js";
-import {
-  ASTRONAUT,
-  COSMIC,
-  COW,
-  FLAG,
-  PEEKER,
-  ROVER,
-  ROVER_WHEELS,
-  SATELLITE,
-  SHUTTLE,
-  UFO,
-  UFO_LAMPS,
-  UFO_LAMP_ROW,
-  WHALE,
-  WHEELS,
-} from "./art.js";
+import { ROVER_WHEELS } from "./art.js";
 import { MARGIN, paintLand, paintScenery, paintWorld, startSky } from "./basePainter.js";
 import { drawPlanet, worldAt } from "./planets.js";
+import { createFlight } from "./rocketFlight.js";
+import { drawBeam, drawDish, drawFlag, drawPower, drawSaucer, drawSprite, sprites } from "./spaceLife.js";
 
 /** How far each layer moves with the camera, in art pixels. */
 const DEPTH = { sky: 2, planet: 5, clouds: 7, traffic: 8, ridge: 4, hills: 7, front: 12 };
@@ -48,8 +37,10 @@ const WARP = { swap: 0.8, arrive: 2.3 };
 const particles = createParticles(["#ff6b9d", "#ffd75e", "#5dff9b", "#6fe9ff", "#c77dff", "#ffffff"]);
 
 let scenery = null;
-let art = null; // the sprites, rasterised on first use
 let clouds = []; // pictures of clouds, for the day
+let away = false; // at the launch site on Earth, or on the way from there
+let next = null; // the first world's sky, while it is painted in the meantime
+const flight = createFlight(particles);
 
 /** Everything in motion. Times are seconds on the show's own clock. */
 const sim = {
@@ -58,6 +49,8 @@ const sim = {
   warp: null,
   boost: 0, // a short dash sideways between two questions
   cam: { x: 0, y: 0, push: 0 },
+  lift: 0, // how high the camera still is above the base when it comes down from space
+  landed: -99, // when we have come home
   aim: { x: 0, y: 0 }, // where the pointer is, −1 … 1
   stars: [],
   puffs: [], // clouds
@@ -71,7 +64,7 @@ const sim = {
   nextWhale: 70,
   meteors: [],
   nextMeteor: 2,
-  rocket: { mode: "ready", y: 0, v: 0, since: 0 },
+  rocket: { mode: "ready", x: 0, y: 0, lean: 0, v: 0, since: 0 },
   nextLaunch: 24,
   rover: { x: 0, dir: 1, wait: 0, turn: 0 },
   crew: [],
@@ -82,43 +75,6 @@ const sim = {
 };
 
 /* ---- set-up ---- */
-
-function loadArt() {
-  const paint = (rows) => rasterise(rows, COSMIC);
-  art = {
-    shuttle: paint(SHUTTLE),
-    satellite: paint(SATELLITE),
-    station: paintStation(),
-    ufo: paint(UFO),
-    whale: WHALE.map(paint),
-    rover: paint(ROVER),
-    wheels: WHEELS.map(paint),
-    crew: Object.fromEntries(Object.entries(ASTRONAUT).map(([k, rows]) => [k, paint(rows)])),
-    peeker: paint(PEEKER),
-    cow: paint(COW),
-    flag: FLAG.map(paint),
-  };
-}
-
-/** A big old space station, far away. */
-function paintStation() {
-  const c = makeCanvas(66, 30);
-  const ctx = c.getContext("2d");
-  box(ctx, 2, 14, 62, 2, "#8087bd");
-  for (const x of [2, 13, 44, 55])
-    for (const y of [2, 17]) {
-      box(ctx, x, y, 9, 11, "#2c4bb8");
-      for (let i = 0; i < 9; i += 2) box(ctx, x + i, y, 1, 11, "#4f7dff");
-      box(ctx, x, y + 5, 9, 1, "#9fb4ff");
-    }
-  box(ctx, 24, 11, 18, 8, "#cdd4f4");
-  box(ctx, 24, 17, 18, 2, "#565e92");
-  box(ctx, 24, 11, 18, 1, "#ffffff");
-  box(ctx, 30, 4, 6, 22, "#949cce");
-  box(ctx, 30, 4, 2, 22, "#e3e6fb");
-  for (const x of [26, 33, 38]) box(ctx, x, 14, 2, 2, "#ffd87a");
-  return c;
-}
 
 /** A cloud: a few puffs on a flat base, its underside in the sky's colour. */
 function paintCloud(random, w, h, [white, tint]) {
@@ -211,17 +167,56 @@ function travel(stop) {
   }));
 }
 
-/** Arrive: exchange everything that belongs to the old world. */
-function arrive() {
+/** Arrive: exchange everything that belongs to the old world. `sky` = the new one's (see startSky). */
+function arrive(stop, sky) {
   const { W, H, u, night } = scenery;
-  const { warp } = sim;
-  warp.job.work();
-  warp.swapped = true;
-  sim.stop = warp.to;
-  const world = worldAt(sim.stop);
+  const world = worldAt(stop);
+  sky.work();
+  sim.stop = stop;
   Object.assign(scenery, paintLand(W, H, night, world), { hole: undefined, planet: null, moon: null, world });
-  Object.assign(scenery, paintWorld(world, u, night), { sky: warp.job.canvas });
+  Object.assign(scenery, paintWorld(world, u, night), { sky: sky.canvas });
   dress();
+}
+
+/** Everybody is on Earth, at the launch site. In the meantime the base goes to the first world: the flight ends there. */
+function leave() {
+  const { W, H, night, world } = scenery;
+  away = true;
+  flight.wait();
+  next = world === worldAt(0) ? null : startSky(W, H, worldAt(0), night);
+  Object.assign(sim, { stop: 0, warp: null, traffic: [], ufo: null, nextUfo: Infinity, darkUntil: 0, partyUntil: 0 });
+  sim.cow.here = false; // it has been seen on a meadow down there
+  sim.rocket.mode = "land";
+}
+
+/** The base is behind the screens again; `flown` = the rocket has just touched down. */
+function comeHome(flown) {
+  if (next) arrive(0, next);
+  next = null;
+  away = false;
+  flight.wait();
+  Object.assign(sim, { lift: 0, landed: sim.t, nextLaunch: sim.t + between(38, 62) });
+  Object.assign(sim.rocket, { mode: "ready", x: 0, y: 0, lean: 0, since: 0 });
+  if (flown) sim.cheerUntil = sim.t + 1.6;
+  Object.assign(sim.cow, { here: !flown, lift: 0 });
+  sim.nextUfo = sim.t + (flown ? 2.6 : between(12, 24)); // somebody still has the cow
+}
+
+/** The quiz is somewhere: at the launch site, or at the world of a round (0-based). */
+function go(n, opens) {
+  if (n === DEPARTURE) {
+    if (away && !flight.flying) return;
+    stage.dissolve();
+    return leave();
+  }
+  if (away) {
+    if (n === 0 && flight.time > LAUNCH - 0.8) return; // it is almost there, and lands by itself
+    stage.dissolve();
+    comeHome(false);
+  }
+  const here = n === (sim.warp ? sim.warp.to : sim.stop);
+  // whoever has just landed needn't travel to the world they are at
+  if (!here || (opens && sim.t - sim.landed > 9)) travel(n);
 }
 
 function launch() {
@@ -232,9 +227,10 @@ function launch() {
 /** The game speaks, the base answers. */
 function react(kind, detail) {
   const t = sim.t;
-  if (kind === "warp") travel(detail?.n ?? sim.stop + 1);
-  else if (kind === "here") {
-    if (detail.n !== (sim.warp ? sim.warp.to : sim.stop)) travel(detail.n);
+  if (kind === "warp" || kind === "here") go(detail?.n ?? sim.stop + 1, kind === "warp");
+  else if (kind === "crew") flight.setCrew(detail);
+  else if (kind === "launch") {
+    if (away) flight.start();
   } else if (kind === "advance") {
     sim.boost = 1;
     sim.cam.push = -1.5;
@@ -293,7 +289,10 @@ function moveWarp(dt) {
   w.t += dt;
   if (!w.swapped) {
     w.job.work(performance.now() + 5); // the next sky, a few rows per frame
-    if (w.t >= WARP.swap) arrive();
+    if (w.t >= WARP.swap) {
+      arrive(w.to, w.job);
+      w.swapped = true;
+    }
   }
   const { W, H } = scenery;
   const speed = Math.hypot(W, H) * 1.5 * smooth(0, 0.6, w.t);
@@ -328,7 +327,7 @@ function newcomer(kind, i = 0) {
 }
 
 function moveTraffic(dt) {
-  const { W, H, night, u } = scenery;
+  const { W, H, night } = scenery;
   const t = sim.t;
   if (t > sim.nextTraffic) {
     if (sim.traffic.length < 3) sim.traffic.push(newcomer());
@@ -366,7 +365,6 @@ function moveTraffic(dt) {
   }
   sim.meteors = sim.meteors.filter((m) => (m.age += dt) < m.life);
   if (t < sim.partyUntil) particles.celebrate(t, scenery);
-  particles.step(dt, { H, u });
 }
 
 const smoke = (x, y, vx, vy, more) =>
@@ -414,6 +412,11 @@ function moveRocket(dt) {
     r.y = -(pad.y + H * 0.12) * (1 - f) ** 2.2;
     if (f > 0.55 && Math.random() < dt * 44) smoke(x + between(-3, 3), pad.y, between(-34, 34), between(-3, 1));
     if (f === 1) Object.assign(r, { mode: "ready", y: 0 });
+  } else if (r.mode === "land") {
+    // coming from Earth, with everybody in it
+    Object.assign(r, flight.lander);
+    if (r.close && Math.random() < dt * 60)
+      smoke(x + between(-3, 3), pad.y, between(-46, 46), between(-4, 1), { size: 3 });
   }
 }
 
@@ -513,13 +516,25 @@ function step(_, dt) {
   sim.t += dt;
   sim.boost *= Math.exp(-3.1 * dt);
   sim.waves = sim.waves.filter((w) => sim.t - w.born < 1.5);
-  moveCamera(dt);
-  moveStars(dt);
-  moveWarp(dt);
-  moveTraffic(dt);
-  moveRocket(dt);
-  moveGroundCrew(dt);
-  moveUfo(dt);
+  if (away) {
+    flight.step(scenery, dt);
+    if (next && (flight.arriving || next.work(performance.now() + 4))) {
+      arrive(0, next);
+      next = null;
+    }
+    if (flight.arriving) sim.lift = flight.lift;
+    if (flight.landed) comeHome(true);
+  }
+  if (!away || flight.arriving) {
+    moveCamera(dt);
+    moveStars(dt);
+    moveWarp(dt);
+    moveTraffic(dt);
+    moveRocket(dt);
+    moveGroundCrew(dt);
+    moveUfo(dt);
+  }
+  particles.step(dt, scenery);
 }
 
 /* ---- drawing the sky ---- */
@@ -533,7 +548,7 @@ function drawStars(ctx, snap) {
     let a = 0.4 + 0.6 * Math.abs(Math.sin(sim.t * s.speed + s.phase));
     const depth = STARS[s.z].depth;
     let x = s.x + sim.cam.x * depth;
-    let y = s.y + sim.cam.y * depth * 0.4;
+    let y = s.y + (sim.cam.y * 0.4 + sim.lift * 0.04) * depth;
     // a buzz sends a ring outwards that sweeps the stars along
     for (const w of sim.waves) {
       const dx = x - W / 2;
@@ -596,7 +611,7 @@ function drawWorld(ctx, snap) {
     }
   }
   const x = far.x + (home.x - far.x) * out + sim.cam.x * DEPTH.planet;
-  const y = far.y + (home.y - far.y) * out + sim.cam.y * DEPTH.planet * 0.5;
+  const y = far.y + (home.y - far.y) * out + sim.cam.y * DEPTH.planet * 0.5 + sim.lift * 0.1;
   if (hole) return drawHole(ctx, x, y, zoom);
   planet.turn(sim.t * 0.022);
   moon.turn(sim.t * 0.01);
@@ -672,7 +687,8 @@ function drawPuffs(ctx, snap, near) {
     const picture = clouds[p.shape];
     if (!picture) continue;
     ctx.globalAlpha = 0.5 + p.z * 0.2;
-    ctx.drawImage(picture, snap(p.x + sim.cam.x * (3 + p.z * 3)), snap(p.y + sim.cam.y * 2));
+    const y = p.y + sim.cam.y * 2 + sim.lift * (0.1 + p.z * 0.1);
+    ctx.drawImage(picture, snap(p.x + sim.cam.x * (3 + p.z * 3)), snap(y));
   }
   ctx.globalAlpha = 1;
 }
@@ -694,30 +710,22 @@ function drawMeteors(ctx, snap) {
   ctx.globalAlpha = 1;
 }
 
-/** A sprite, mirrored when it travels to the left; x/y is its middle. */
-function sprite(ctx, picture, x, y, dir) {
-  ctx.save();
-  ctx.translate(x, y);
-  if (dir < 0) ctx.scale(-1, 1);
-  ctx.drawImage(picture, -Math.floor(picture.width / 2), -Math.floor(picture.height / 2));
-  ctx.restore();
-}
-
 function drawTraffic(ctx, snap) {
   const t = sim.t;
   const { night } = scenery;
+  const art = sprites();
   for (const s of sim.traffic) {
     const x = snap(s.x + sim.cam.x * DEPTH.traffic);
-    const y = snap(s.y + Math.sin(t * 0.9 + s.sway) * 2 + sim.cam.y * 3);
+    const y = snap(s.y + Math.sin(t * 0.9 + s.sway) * 2 + sim.cam.y * 3 + sim.lift * 0.2);
     if (s.kind === "whale") {
       ctx.globalAlpha = night ? 0.92 : 0.75;
-      sprite(ctx, art.whale[Math.floor(t * 1.7) % 2], x, snap(y + Math.sin(t * 0.8) * 4), s.dir);
+      drawSprite(ctx, art.whale[Math.floor(t * 1.7) % 2], x, snap(y + Math.sin(t * 0.8) * 4), s.dir);
     } else if (s.kind === "station") {
       ctx.globalAlpha = night ? 0.8 : 0.6;
-      sprite(ctx, art.station, x, y, 1);
+      drawSprite(ctx, art.station, x, y);
       if (t % 1.6 < 0.2) box(ctx, x - 1, y - 13, 2, 2, "#ff5468");
     } else if (s.kind === "satellite") {
-      sprite(ctx, art.satellite, x, y, s.dir);
+      drawSprite(ctx, art.satellite, x, y, s.dir);
       if (t % 1.2 < 0.15) box(ctx, x, y - 6, 1, 1, "#ffffff");
     } else if (s.kind === "probe") {
       for (let i = 0; i < 9; i++) {
@@ -734,7 +742,7 @@ function drawTraffic(ctx, snap) {
       ctx.fillRect(s.dir > 0 ? x - 17 - flame : x + 17, y + 1, flame, 2);
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(s.dir > 0 ? x - 17 - flame / 2 : x + 17, y + 1, flame / 2, 2);
-      sprite(ctx, art.shuttle, x, y, s.dir);
+      drawSprite(ctx, art.shuttle, x, y, s.dir);
       if (t % 1 < 0.12) box(ctx, x - s.dir * 9, y - 6, 1, 1, "#ff5468");
     }
     ctx.globalAlpha = 1;
@@ -743,106 +751,36 @@ function drawTraffic(ctx, snap) {
 
 /* ---- drawing the base ---- */
 
-/** Windows, lamps, beacons: what the electricity is for. */
-function drawPower(ctx) {
-  const { panes, lamps, beacons, glints, P } = scenery;
-  const t = sim.t;
-  const out = sim.darkUntil - t;
-  const powered = (r) => out < 0 || out < r * 0.8; // it comes back bit by bit
-  for (const w of panes) {
-    if (!powered(w.r)) continue;
-    const flicker = Math.sin(t * (0.7 + w.r) + w.r * 40) > 0.97; // somebody walks past the light
-    box(ctx, w.x, w.y, w.w, w.h, flicker ? P.litDim : w.cool ? P.cool : P.lit);
-    box(ctx, w.x, w.y, w.w, 1, P.litHot);
-  }
-  const party = t < sim.partyUntil || t < sim.cheerUntil;
-  for (const l of lamps) {
-    if (!powered(l.r)) continue;
-    const on =
-      l.road !== undefined
-        ? (t * 7 - l.road) % 9 < 2.2 && t * 7 > l.road
-        : Math.sin(t * (party ? 13 : 2.2) + l.r * TAU) > -0.2;
-    if (!on) continue;
-    box(ctx, l.x, l.y, l.size, l.size, l.color);
-    if (l.road === undefined) continue;
-    ctx.globalAlpha = 0.3;
-    box(ctx, l.x - 1, l.y, 3, 1, l.color);
-    box(ctx, l.x, l.y - 1, 1, 3, l.color);
-    ctx.globalAlpha = 1;
-  }
-  for (const b of beacons) {
-    const on = (t * (out > 0 ? 3 : 0.7) + b.r) % 1 < 0.35;
-    box(ctx, b.x, b.y, 1, 1, on ? "#ff5468" : "#7a2438");
-    if (!on) continue;
-    ctx.globalAlpha = 0.28;
-    ctx.fillStyle = "#ff5468";
-    ctx.fillRect(b.x - 2, b.y - 1, 5, 3);
-    ctx.fillRect(b.x - 1, b.y - 2, 3, 5);
-    ctx.globalAlpha = 1;
-  }
-  for (const g of glints) {
-    const f = (t * 0.22) % 1.6; // the light runs over the panels
-    if (f > 1) continue;
-    ctx.globalAlpha = 0.55;
-    for (let j = 0; j < g.h; j++) {
-      const x = g.x + (g.h - j) * 0.55 + f * (g.w - 3);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(x), g.y + j, 2, 1);
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-
-/** The dish on the roof, looking around. */
-function drawDish(ctx, snap) {
-  const { dish, P } = scenery;
-  const { x, r } = dish;
-  const y = dish.y - Math.round(r * 0.9);
-  const a = sim.t * 0.55;
-  const c = Math.cos(a);
-  const face = Math.abs(Math.sin(a));
-  const towardsUs = Math.sin(a) > 0;
-  box(ctx, x, y, 1, dish.y - y + 5, P.metal[2]);
-  for (let j = -r; j <= r; j++) {
-    const half = Math.sqrt(r * r - j * j);
-    const back = -c * half * 0.62;
-    const left = Math.min(-half * face, back);
-    const right = Math.max(half * face, back);
-    ctx.fillStyle = P.metal[2];
-    ctx.fillRect(snap(x + left), y + j, Math.max(1, snap(right - left)), 1);
-    if (half * face < 0.6) continue;
-    ctx.fillStyle = towardsUs ? P.metal[j < 0 ? 0 : 1] : P.metal[2];
-    ctx.fillRect(snap(x - half * face), y + j, snap(half * face * 2), 1);
-  }
-  const tip = snap(x + c * r * 1.05);
-  ctx.fillStyle = P.metal[3];
-  ctx.fillRect(Math.min(x, tip), y, Math.abs(tip - x), 1);
-  const hears = sim.waves.length > 0 || sim.t % 2 < 1;
-  box(ctx, tip, y, 1, 1, hears ? "#6fe9ff" : "#2a9fd0");
-}
-
 function drawRocket(ctx, snap) {
   const { rocket, pad } = scenery;
   const r = sim.rocket;
   if (r.mode === "gone") return;
-  const y = pad.y + r.y;
-  const burning = r.mode === "up" || (r.mode === "down" && r.since > 1) || (r.mode === "count" && r.since > 0.5);
+  const burning =
+    r.mode === "up" ||
+    (r.mode === "land" && r.burns) ||
+    (r.mode === "down" && r.since > 1) ||
+    (r.mode === "count" && r.since > 0.5);
+  const shake = r.mode === "count" ? Math.sin(sim.t * 70) * 0.5 : 0;
+  ctx.save();
+  ctx.translate(snap(pad.x + r.x + shake), snap(pad.y + r.y));
+  if (r.lean) ctx.rotate(r.lean);
   if (burning) {
     const long = (r.mode === "count" ? 5 : 15) * (0.8 + 0.3 * Math.sin(sim.t * 47)) * scenery.k;
     for (let i = 0; i < long; i++) {
       const w = (1 - i / long) * 7 * scenery.k;
       ctx.fillStyle = i < long * 0.3 ? "#ffffff" : i < long * 0.62 ? "#ffd75e" : "#ff8a3d";
-      ctx.fillRect(snap(pad.x - w / 2 + Math.sin(sim.t * 60 + i) * 0.4), snap(y + i), snap(w) || 1, 1);
+      ctx.fillRect(snap(-w / 2 + Math.sin(sim.t * 60 + i) * 0.4), i, snap(w) || 1, 1);
     }
   }
-  const shake = r.mode === "count" ? Math.sin(sim.t * 70) * 0.5 : 0;
-  ctx.drawImage(rocket, snap(pad.x - (rocket.width - 1) / 2 + shake), snap(y - rocket.height + 1));
+  ctx.drawImage(rocket, snap(-(rocket.width - 1) / 2), 1 - rocket.height);
+  ctx.restore();
 }
 
 function drawGroundCrew(ctx, snap) {
   const { u, flag, P } = scenery;
+  const art = sprites();
   const t = sim.t;
-  if (flag) ctx.drawImage(art.flag[Math.floor(t * 2.4) % 2], flag.x + 1, flag.y - 22);
+  if (flag) drawFlag(ctx, flag, t);
   // the one in the crater
   const p = sim.peek;
   if (p.up > 0.05) {
@@ -855,7 +793,7 @@ function drawGroundCrew(ctx, snap) {
     ctx.globalAlpha = 0.25;
     box(ctx, c.x - 4, y, 9, 1, P.hollow[0]);
     ctx.globalAlpha = 1;
-    sprite(ctx, art.crew[pose], snap(c.x), snap(y - 6 + c.y), c.dir);
+    drawSprite(ctx, art.crew[pose], snap(c.x), snap(y - 6 + c.y), c.dir);
   }
   const cow = sim.cow;
   if (cow.here && !(sim.ufo && cow.lift >= 1)) {
@@ -893,21 +831,8 @@ function drawUfo(ctx, snap) {
   const t = sim.t;
   const x = snap(f.x + sim.cam.x * DEPTH.front);
   const y = snap(f.y);
-  if (f.beam > 0) {
-    const foot = groundAt(sim.cow.x) + scenery.u * 0.04;
-    for (let j = 0; y + 5 + j < foot; j++) {
-      const half = 3 + j * 0.16;
-      ctx.globalAlpha = f.beam * (0.2 + 0.14 * Math.sin(j * 0.5 - t * 14));
-      ctx.fillStyle = "#b6ffe0";
-      ctx.fillRect(snap(x - half), y + 5 + j, snap(half * 2), 1);
-    }
-    ctx.globalAlpha = 1;
-  }
-  sprite(ctx, art.ufo, x, y, 1);
-  UFO_LAMPS.forEach((column, i) => {
-    const on = Math.floor(t * 9) % UFO_LAMPS.length === i;
-    box(ctx, x - 12 + column + 1, y - 5 + UFO_LAMP_ROW, 2, 1, on ? "#ffd75e" : "#c77dff");
-  });
+  drawBeam(ctx, x, y, groundAt(sim.cow.x) + scenery.u * 0.04, f.beam, t, snap);
+  drawSaucer(ctx, x, y, t);
 }
 
 /** Searchlights while someone is cheered. */
@@ -960,18 +885,15 @@ function drawWaves(ctx, snap) {
   ctx.globalAlpha = 1;
 }
 
-function draw(ctx, _, { snap, veil }) {
-  if (!art) loadArt();
+/** The base under its sky, with everything on it. */
+function drawBase(ctx, snap) {
   const { W, H, night } = scenery;
-  const { cam } = sim;
-  const layer = (picture, depth) =>
-    ctx.drawImage(
-      picture,
-      snap(cam.x * depth) - MARGIN,
-      snap(cam.y * depth * 0.22) - (picture === scenery.sky ? 2 : 0),
-    );
+  const { cam, lift, t } = sim;
+  /** `sinks` = how much of the way down to the base this layer still has to come up. */
+  const layer = (picture, depth, sinks) =>
+    ctx.drawImage(picture, snap(cam.x * depth) - MARGIN, snap(cam.y * depth * 0.22 + lift * sinks));
 
-  layer(scenery.sky, DEPTH.sky);
+  ctx.drawImage(scenery.sky, snap(cam.x * DEPTH.sky) - MARGIN, snap(cam.y * DEPTH.sky * 0.22) - 2);
   if (night) drawStars(ctx, snap);
   drawWorld(ctx, snap);
   if (!night) drawPuffs(ctx, snap, false);
@@ -986,27 +908,27 @@ function draw(ctx, _, { snap, veil }) {
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
   }
-  layer(scenery.ridge, DEPTH.ridge);
-  layer(scenery.hills, DEPTH.hills);
+  layer(scenery.ridge, DEPTH.ridge, 0.55);
+  layer(scenery.hills, DEPTH.hills, 0.75);
 
+  const out = sim.darkUntil - t;
   ctx.save();
-  ctx.translate(snap(cam.x * DEPTH.front) - MARGIN, snap(cam.y * DEPTH.front * 0.22));
+  ctx.translate(snap(cam.x * DEPTH.front) - MARGIN, snap(cam.y * DEPTH.front * 0.22 + lift));
   drawBeams(ctx);
   drawRocket(ctx, snap);
   ctx.drawImage(scenery.front, 0, 0);
-  drawPower(ctx);
-  drawDish(ctx, snap);
+  drawPower(ctx, scenery, { t, out, party: t < sim.partyUntil || t < sim.cheerUntil });
+  drawDish(ctx, scenery, t, sim.waves.length > 0 || t % 2 < 1, snap);
   drawGroundCrew(ctx, snap);
   ctx.restore();
   drawUfo(ctx, snap);
 
-  const out = sim.darkUntil - sim.t;
   if (out > 0) {
     // the emergency light turns while the power is out: a glow that rises from the ground
     const glow = ctx.createLinearGradient(0, H * 0.35, 0, H * 0.9);
     glow.addColorStop(0, "rgba(255, 47, 79, 0)");
     glow.addColorStop(1, "rgba(255, 47, 79, 0.34)");
-    ctx.globalAlpha = Math.max(0, Math.sin(sim.t * 9)) * Math.min(1, out);
+    ctx.globalAlpha = Math.max(0, Math.sin(t * 9)) * Math.min(1, out);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
@@ -1017,8 +939,16 @@ function draw(ctx, _, { snap, veil }) {
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
   }
-  particles.draw(ctx, snap);
-  drawWaves(ctx, snap);
+}
+
+function draw(ctx, _, { snap, veil }) {
+  const fx = () => particles.draw(ctx, snap);
+  if (away) flight.draw(ctx, scenery, snap, { fx, home: () => drawBase(ctx, snap) });
+  else {
+    drawBase(ctx, snap);
+    fx();
+    drawWaves(ctx, snap);
+  }
   veil();
 }
 
@@ -1032,6 +962,7 @@ const stage = createStage({
       sim.warp = null;
     }
     scenery = paintScenery(W, H, night, sim.stop);
+    next = null;
     dress();
     return scenery;
   },
@@ -1040,12 +971,23 @@ const stage = createStage({
   draw,
   react,
   settle(kind, detail) {
-    if ((kind !== "warp" && kind !== "here") || detail.n === sim.stop) return false;
-    sim.stop = detail.n;
+    if (kind === "crew") {
+      flight.setCrew(detail);
+      return away;
+    }
+    if (kind !== "warp" && kind !== "here") return false;
+    const n = detail?.n ?? sim.stop;
+    const leaves = n === DEPARTURE;
+    const stop = leaves ? 0 : n;
+    if (away === leaves && sim.stop === stop) return false;
+    flight.wait();
+    away = leaves;
+    sim.stop = stop;
     return true;
   },
-  // a ship passes by, and the crew poses for the photo
+  // everybody waits at the launch site; or a ship passes by, and the crew poses for the photo
   pose() {
+    if (away) return flight.pose(scenery);
     const before = sim.traffic;
     sim.traffic = [{ kind: "shuttle", dir: 1, x: scenery.W * 0.34, y: scenery.H * 0.2, v: 0, sway: 0 }];
     sim.cam = { x: 0, y: 0, push: 0 };

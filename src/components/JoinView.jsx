@@ -53,6 +53,8 @@ import { buildResultRow, leadersOf, normText, rankStandings } from "../lib/model
 import { loadJSON, saveJSON, removeKey } from "../lib/storage.js";
 import { playSound } from "../lib/sound.js";
 import { emitCue } from "../lib/cues.js";
+import { DEPARTURE, crewOf } from "../lib/launch.js";
+import Countdown from "./Countdown.jsx";
 import Glide from "./Glide.jsx";
 import Swap from "./Swap.jsx";
 import LeafletMap from "./LeafletMap.jsx";
@@ -161,14 +163,23 @@ export default function JoinView({ code }) {
   }, [myScore, myRank, myId]);
 
   // The scenery travels along with the host's: there at once when we tune in, then with a
-  // flight from round to round.
+  // flight from round to round. To the first one, everybody flies together (`launching`).
   const world = room.state?.round;
+  const waiting = world === DEPARTURE; // the first round is still to come
+  const launching = waiting && room.state.launch;
   const worldRef = useRef(null);
   useEffect(() => {
     if (world == null) return;
-    emitCue(worldRef.current == null ? "here" : "warp", { n: world });
+    const atOnce = worldRef.current == null || worldRef.current === DEPARTURE || waiting;
+    emitCue(atOnce ? "here" : "warp", { n: world });
     worldRef.current = world;
-  }, [world]);
+  }, [world, waiting]);
+  const flew = useRef(false);
+  useEffect(() => {
+    if (launching) emitCue("launch");
+    else if (flew.current && waiting) emitCue("here", { n: DEPARTURE }); // the host has broken it off
+    flew.current = launching;
+  }, [launching]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The winner's phone celebrates with them.
   const ended = !!room.state?.ended;
@@ -255,6 +266,12 @@ export default function JoinView({ code }) {
   const stray = joined && needsTeam && !teams.some((tm) => tm.id === room.team || tm.id === myId);
   // Our avatar: the team's in team mode, else the one we picked.
   const look = { color: myEntity?.color || pickedColor, emoji: needsTeam ? myEntity?.emoji : pickedEmoji };
+  // Who travels along: everybody, once the host has gathered them; until then only we, if we are in.
+  const crew = waiting ? crewOf(ranked.length ? ranked : joined ? [{ id: room.deviceId, ...look }] : []) : null;
+  const crewSig = JSON.stringify(crew);
+  useEffect(() => {
+    if (crew) emitCue("crew", crew);
+  }, [crewSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const pass = passInput.trim() || null;
   const ready = (!needsTeam || !!team) && (!needsPass || !!pass); // we have what it takes to get in
   const canJoin = !!draftName.trim() && ready;
@@ -1075,12 +1092,14 @@ export default function JoinView({ code }) {
       )}
     </>
   );
+  // (once the host's start screen is up, the scores are there, all of them 0)
+  const soon = waiting && ranked.length > 0;
   const lobby = () => (
-    <div className="my-auto py-2 text-center">
+    <div className={`my-auto py-2 text-center ${waiting ? "pb-[22vh]" : ""}`}>
       <h2 className="text-3xl font-bold">
-        <Words text={t("join.youreIn")} />
+        <Words text={t(soon ? "start.soon" : "join.youreIn")} />
       </h2>
-      <p className={`mt-1 text-sm ${ON_SCENE}`}>{t("join.watchScreen")}</p>
+      <p className={`mt-1 text-sm ${ON_SCENE}`}>{t(soon ? "start.phone" : "join.watchScreen")}</p>
       <div className="mt-5">
         <AvatarGlobe {...look} name={room.name} />
         <p className={`mt-2 text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>
@@ -1099,9 +1118,11 @@ export default function JoinView({ code }) {
         : ["team", teamGate]
       : asks[phase]
         ? [`${phase}-${qKey}-${asked}-${iLocked ? "first" : lockedBy ? "late" : sitOut ? "out" : ""}`, asks[phase]]
-        : ranked.length
-          ? [ended ? "end" : "board", leaderboard]
-          : ["lobby", lobby];
+        : launching
+          ? ["launch", () => <Countdown />]
+          : ranked.length && !waiting
+            ? [ended ? "end" : "board", leaderboard]
+            : [soon ? "soon" : "lobby", lobby];
 
   const headIcon = `rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-100 hover:text-stone-700 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100 ${FOCUS}`;
   return (
@@ -1162,7 +1183,7 @@ export default function JoinView({ code }) {
               />
             </div>
             <ScoreGain value={myScore ?? 0} delay={POINTS_FLIGHT} className="left-[45%] top-5 text-2xl" />
-            {myRank != null && (
+            {myRank != null && !waiting && (
               <div className="shrink-0 text-right">
                 <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-500 dark:text-stone-400">
                   {t("join.rank")}

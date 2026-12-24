@@ -22,6 +22,11 @@ import {
   momentOf,
 } from "../lib/model.js";
 import { holdRoom, isRoomHeld } from "../lib/roomTab.js";
+import { DEPARTURE } from "../lib/launch.js";
+import { canFull, goFull, isFull, onFull } from "../lib/fullscreen.js";
+import { SCREEN_BEAT, SCREEN_LIFE, aboutScreens, normalizeScreens, withScreen } from "../lib/screens.js";
+import { ticking } from "../lib/ticker.js";
+import { awaitTvWindow, greetHost, helpTvWindow, onHelp } from "../lib/tvWindow.js";
 import { createPlayer, isSupabaseConfigured } from "../lib/supabase.js";
 import { EDITIONS } from "../lib/edition.js";
 import { PLAYER_COLORS, ALL_SPRITES } from "./ui.jsx";
@@ -122,7 +127,14 @@ export function useHostRoom() {
   const scoresRef = useRef(null); // latest standings to mirror onto phones
   const endInfoRef = useRef(null); // {gameId, quizTitle, mode} while the game is over, for phone stat-writing
   const editionRef = useRef(null); // the skin this host wears, so phones and TV can match it
-  const roundRef = useRef(0); // which round the game is in (0-based): the scenery travels along
+  const roundRef = useRef(0); // which round the game is in (0-based, DEPARTURE before it starts): the scenery travels along
+  const launchRef = useRef(false); // the countdown to the first round is running, or the flight there
+  const [screens, setScreens] = useState({}); // the TVs and remotes that are looking (lib/screens.js), by their ids
+  const screensRef = useRef({});
+  const heardRef = useRef({}); // when each of them last spoke up
+  const [tvWish, setTvWish] = useState(null); // {id, on}: the TV is to fill its screen, or to stop it, and hasn't yet
+  const tvWishRef = useRef(null);
+  const tvTestRef = useRef(""); // a new one asks the TV to make a sound
   const roomPassRef = useRef(null); // optional join passphrase (host-set, never broadcast)
   const admittedRef = useRef(new Set()); // deviceIds that passed the passphrase
   const rejectedRef = useRef(new Set()); // deviceIds that sent a wrong passphrase
@@ -141,6 +153,12 @@ export function useHostRoom() {
       ...(missesRef.current ? { misses: missesRef.current } : {}),
       ...(editionRef.current ? { edition: editionRef.current } : {}),
       round: roundRef.current,
+      ...(launchRef.current ? { launch: true } : {}),
+      ...(Object.keys(screensRef.current).length
+        ? { screens: Object.entries(screensRef.current).map(([id, about]) => ({ id, ...about })) }
+        : {}),
+      ...(tvWishRef.current ? { tvWish: tvWishRef.current } : {}),
+      ...(tvTestRef.current ? { tvTest: tvTestRef.current } : {}),
       ...(scoresRef.current ? { scores: scoresRef.current } : {}),
       ...(endInfoRef.current ? { ended: true, ...endInfoRef.current } : {}),
       // never broadcast the passphrase itself — only that one is required, plus
@@ -170,12 +188,65 @@ export function useHostRoom() {
     editionRef.current = edition;
     pushStateRef.current();
   }, []);
-  // Tell phones which round it is (0-based), so their scenery comes along.
-  const setRound = useCallback((ri) => {
-    if (roundRef.current === ri) return;
+  // Tell phones which round it is (0-based, or DEPARTURE), so their scenery comes along; and at the
+  // start, that the countdown is running (`launch`), so that they count along and fly with us.
+  const setRound = useCallback((ri, launch = false) => {
+    if (roundRef.current === ri && launchRef.current === launch) return;
     roundRef.current = ri;
+    launchRef.current = launch;
     pushStateRef.current();
   }, []);
+  /* ---- TVs and remotes ---- */
+  /* The TV is to fill its screen (or to stop it). A window of this page can do it with the press that this
+     comes from. A TV on another device tries by itself, and asks for a press there if it isn't allowed to. */
+  const fullTv = useCallback((on) => {
+    helpTvWindow(on);
+    if (aboutScreens(Object.values(screensRef.current)).full === on) return; // (as it is already)
+    tvWishRef.current = { id: uid(), on };
+    setTvWish(tvWishRef.current);
+    pushStateRef.current();
+  }, []);
+  /* Let the TV make a sound, to hear whether it can. */
+  const testTv = useCallback(() => {
+    tvTestRef.current = uid();
+    pushStateRef.current();
+  }, []);
+  /* A screen says how it is doing (or, with null, goodbye). */
+  const hearScreen = useCallback((id, about) => {
+    if (about) heardRef.current[id] = performance.now();
+    else delete heardRef.current[id];
+    const next = withScreen(screensRef.current, id, about);
+    if (next === screensRef.current) return;
+    screensRef.current = next;
+    setScreens(next);
+    // The wish has come true (or somebody at the TV has decided otherwise, which counts as well).
+    const wish = tvWishRef.current;
+    const tv = aboutScreens(Object.values(next));
+    if (wish && (tv.full === wish.on || !tv.can)) {
+      tvWishRef.current = null;
+      setTvWish(null);
+    }
+    pushStateRef.current();
+  }, []);
+  useEffect(() => awaitTvWindow(), []);
+  // Whoever hasn't spoken up for a while is gone.
+  const watched = Object.keys(screens).length > 0;
+  useEffect(() => {
+    if (!watched) return;
+    return ticking(5000, () => {
+      for (const [id, at] of Object.entries(heardRef.current))
+        if (performance.now() - at > SCREEN_LIFE) hearScreen(id, null);
+    });
+  }, [watched, hearScreen]);
+  // The remote has asked for it, and the TV's window needs a press for it: the next one here will do.
+  useEffect(() => {
+    if (!tvWish?.on) return;
+    const pass = () => helpTvWindow(true);
+    const events = ["click", "keydown"];
+    for (const kind of events) window.addEventListener(kind, pass, true);
+    return () => events.forEach((kind) => window.removeEventListener(kind, pass, true));
+  }, [tvWish]);
+
   // Tell the phones that the game is over, so they can write their own stat row
   // (they have no `game` object). Pass null when leaving the end stage.
   const setEnded = useCallback((meta) => {
@@ -263,6 +334,11 @@ export function useHostRoom() {
         onStatus: setStatus,
         onMessage: (msg) => {
           if (!msg.deviceId) return;
+          // A TV or a remote. (The id is the one of that very page: a TV in another window of this
+          // browser goes by the same deviceId as we do.)
+          if (msg.type === "screen") return hearScreen(str(msg.deviceId), msg.gone ? null : msg);
+          if (msg.type === "ctrl" && msg.action === "tvFull") return fullTv(!!msg.args?.on);
+          if (msg.type === "ctrl" && msg.action === "tvTest") return testTv();
           // Optional passphrase gate: ignore player actions from devices that
           // haven't been admitted (joined with the correct passphrase).
           if (
@@ -421,7 +497,7 @@ export function useHostRoom() {
       });
       pushStateRef.current(); // (goes out as soon as the connection is up)
     },
-    [openBuzzer, forget],
+    [openBuzzer, forget, hearScreen, fullTv, testTv],
   );
   /* Bring back a room that was open before: whoever was in it finds their way back by themselves. */
   const reopen = useCallback(
@@ -449,6 +525,11 @@ export function useHostRoom() {
     knownDevicesRef.current = null;
     Object.values(leaveTimersRef.current).forEach(clearTimeout);
     leaveTimersRef.current = {};
+    launchRef.current = false;
+    screensRef.current = heardRef.current = {};
+    setScreens({});
+    tvWishRef.current = null;
+    setTvWish(null);
     setEnabled(false);
     setCode(null);
     setStatus("idle");
@@ -574,6 +655,10 @@ export function useHostRoom() {
     enabled,
     code,
     link: code ? joinLink(code) : "",
+    screens: aboutScreens(Object.values(screens)),
+    tvWish,
+    fullTv,
+    testTv,
     pass: roomPassRef.current || "",
     status,
     participants,
@@ -619,6 +704,8 @@ export function usePresenterRoom(code, opts = {}) {
   const [status, setStatus] = useState("connecting");
   const [present, setPresent] = useState(null);
   const [live, setLive] = useState(null);
+  const [launching, setLaunching] = useState(false); // the flight to the first round, if we were here at its start
+  const calm = useRef(false); // we have seen the time before it
   const [alive, setAlive] = useState(true);
   const [hostAux, setHostAux] = useState(null); // host-remote only (whoknows answer list, …)
   const [edition, setEdition] = useState(null); // the host's skin (kept while the host is briefly gone)
@@ -626,10 +713,15 @@ export function usePresenterRoom(code, opts = {}) {
   const [buzzer, setBuzzer] = useState(null); // … and the player or team it scores for, from the standings
   const [out, setOut] = useState([]); // the players or teams that were wrong and have to wait (ids) …
   const [misses, setMisses] = useState(0); // … and how many wrong answers there were to this question
+  const [screens, setScreens] = useState([]); // the TVs and remotes that the host knows
+  const [tvWish, setTvWish] = useState(null); // {id, on}: the TV is to fill its screen, or not any more
+  const [tvTest, setTvTest] = useState(""); // a new one asks the TV for a sound
   const connRef = useRef(null);
   const liveRef = useRef(null);
   liveRef.current = live;
   const id = useRef(deviceId());
+  const screenId = useRef(null);
+  screenId.current ??= uid(); // (of this very page: a browser can have several of them open)
 
   const validCode = safeCode(code);
 
@@ -645,8 +737,12 @@ export function usePresenterRoom(code, opts = {}) {
       onStatus: setStatus,
       onMessage: (channel, msg) => {
         if (channel === "present") setPresent(msg ? normalizePresent(msg) : null);
-        else if (channel === "live") setLive(msg ? normalizeLive(msg) : null);
-        else if (channel === "state") {
+        else if (channel === "live") {
+          const next = msg ? normalizeLive(msg) : null;
+          if (next && !next.launch) calm.current = true;
+          setLive(next);
+          setLaunching(!!next?.launch && calm.current);
+        } else if (channel === "state") {
           setAlive(!!msg); // nothing = the host is gone
           const by = typeof msg?.lockedBy === "string" ? msg.lockedBy : null;
           const wrong = strings(msg?.out);
@@ -656,12 +752,46 @@ export function usePresenterRoom(code, opts = {}) {
           setOut(entities.filter((s) => s.deviceIds.some((d) => wrong.includes(d))).map((s) => s.id));
           setMisses(num(msg?.misses, 0));
           setEdition((was) => hostEdition(msg) || was);
+          setScreens(normalizeScreens(msg?.screens));
+          const wish = msg?.tvWish;
+          setTvWish(wish && str(wish.id) ? { id: str(wish.id), on: !!wish.on } : null);
+          setTvTest(str(msg?.tvTest));
+          // The host doesn't know us (any more): we introduce ourselves.
+          const known = Array.isArray(msg?.screens) && msg.screens.some((s) => s?.id === screenId.current);
+          if (msg && !known && performance.now() - toldRef.current > 1000) introduce.current();
         } else if (channel === "host") setHostAux(msg ? normalizeHostAux(msg) : null);
       },
     });
     connRef.current = conn;
     return () => conn.close();
   }, [validCode, isHost]);
+
+  // Tell the host that we are here, and how we are doing. (Said once more after every change, and every few
+  // seconds as a sign of life.)
+  const aboutRef = useRef({ role: isHost ? "remote" : "tv" });
+  const toldRef = useRef(-Infinity); // when we did so last
+  const introduce = useRef(() => {});
+  introduce.current = (more) => {
+    toldRef.current = performance.now();
+    if (!isHost) greetHost(); // (it may be the page that has opened this window)
+    connRef.current?.say(
+      { type: "screen", ...aboutRef.current, ...more, deviceId: screenId.current },
+      { key: "screen", life: more ? 0 : TAP_LIFE },
+    );
+  };
+  const tellHost = useCallback((about) => {
+    aboutRef.current = { ...aboutRef.current, ...about };
+    introduce.current();
+  }, []);
+  useEffect(() => {
+    const goodbye = () => introduce.current({ gone: true });
+    window.addEventListener("pagehide", goodbye);
+    const stop = ticking(SCREEN_BEAT, () => introduce.current());
+    return () => {
+      window.removeEventListener("pagehide", goodbye);
+      stop();
+    };
+  }, []);
 
   // Host-remote: send a control command up to the host (ignored by the TV view), and what was to
   // be seen here when it was tapped.
@@ -675,7 +805,68 @@ export function usePresenterRoom(code, opts = {}) {
     );
   }, []);
 
-  return { status, present, live, alive, hostAux, edition, lockedBy, buzzer, out, misses, sendCtrl };
+  return {
+    status,
+    present,
+    live,
+    launching,
+    alive,
+    hostAux,
+    edition,
+    lockedBy,
+    buzzer,
+    out,
+    misses,
+    screens: aboutScreens(screens),
+    tvWish,
+    tvTest,
+    tellHost,
+    sendCtrl,
+  };
+}
+
+/**
+ * On the TV's page: full screen, whoever asks for it. Its own button and keys, the host (whose press is
+ * passed on to a window that the host's page has opened) and the remote.
+ * @param {{tvWish: ?{id: string, on: boolean}, tellHost: Function}} room What usePresenterRoom returns.
+ * @returns {{full: boolean, can: boolean, asked: boolean, set: (on: boolean) => void}} `asked` = somebody
+ *   elsewhere wants it, but the browser only allows it after a press on this very page.
+ */
+export function useTvFull({ tvWish, tellHost }) {
+  const [full, setFull] = useState(isFull);
+  const [asked, setAsked] = useState(false);
+  const can = canFull();
+  const set = useCallback((on) => void goFull(on), []);
+  const wanted = useCallback((on) => {
+    goFull(on).then((done) => setAsked(on && !done && canFull()));
+  }, []);
+
+  useEffect(
+    () =>
+      onFull((now) => {
+        setFull(now);
+        if (now) setAsked(false);
+      }),
+    [],
+  );
+  useEffect(() => tellHost({ full, can }), [full, can, tellHost]);
+  useEffect(() => onHelp(wanted), [wanted]);
+  // (Without a wish there is nothing left to ask for: it has come true, or was taken back.)
+  const wish = tvWish?.id;
+  useEffect(() => {
+    if (tvWish) wanted(tvWish.on);
+    else setAsked(false);
+  }, [wish, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Any press will do, wherever it lands.
+  useEffect(() => {
+    if (!asked) return;
+    const press = (e) => e.key !== "Escape" && set(true);
+    const events = ["click", "keydown"];
+    for (const kind of events) window.addEventListener(kind, press, true);
+    return () => events.forEach((kind) => window.removeEventListener(kind, press, true));
+  }, [asked, set]);
+
+  return { full, can, asked, set };
 }
 
 /** Phone-side room: join, buzz, submit a pin; mirrors the host's state. */
@@ -690,6 +881,7 @@ export function usePlayerRoom(code) {
   const [created, setCreated] = useState(null); // relayed player-creation result { reqId, id } | null
   const pendingCreateRef = useRef(null); // reqId we're awaiting back from the host
   const joinRef = useRef(null); // our join message while we are in, null before and after
+  const calm = useRef(false); // we have seen a time without a flight to the first round
   const connRef = useRef(null);
   const id = useRef(deviceId());
 
@@ -707,12 +899,14 @@ export function usePlayerRoom(code) {
       // null = the host has left → fall back to the lobby screen.
       onMessage: (_channel, obj) => {
         setEdition((was) => hostEdition(obj) || was);
+        if (obj && !obj.launch) calm.current = true;
         setState(
           obj
             ? {
                 phase: PHASES.includes(obj.phase) ? obj.phase : "idle",
                 here: Array.isArray(obj.here) ? strings(obj.here) : null,
-                round: Number.isInteger(obj.round) && obj.round >= 0 ? obj.round : 0,
+                round: Number.isInteger(obj.round) && obj.round >= DEPARTURE ? obj.round : 0,
+                launch: !!obj.launch && calm.current, // (whoever comes in the middle of it waits until it is over)
                 qKey: str(obj.qKey) || null,
                 asked: str(obj.asked),
                 quick: !!obj.quick,

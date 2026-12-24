@@ -6,6 +6,10 @@
    components need no change; what else is here can't be said in utilities.
    ==================================================================== */
 
+.space {
+  --qn-count-edge: #7c3aed; /* below the numbers of the countdown (Countdown.jsx) */
+}
+
 /* ---- palette: neutrals lean towards violet, the colour of the sky ---- */
 .space.dark {
   --color-stone-300: #d6d0f0;

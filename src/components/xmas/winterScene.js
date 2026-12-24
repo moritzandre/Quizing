@@ -8,25 +8,32 @@
    fireworks live here, so they carry on from one screen to the next.
    ==================================================================== */
 
+import { DEPARTURE, LAUNCH } from "../../lib/launch.js";
 import { FESTIVE } from "../pixelSprites.js";
 import { createParticles } from "../scene/particles.js";
 import { TAU, between, clamp, oneOf, rasterise } from "../scene/pixelTools.js";
+import { drawStars } from "../scene/sky.js";
 import { createStage } from "../scene/stage.js";
 import { REINDEER, SLEIGH } from "./art.js";
-import { drawAurora, drawStars, drawVillage, parcel } from "./sceneryLife.js";
+import { createFlight } from "./santasFlight.js";
+import { drawAurora, drawVillage, parcel } from "./sceneryLife.js";
 import { paintScenery } from "./sceneryPainter.js";
 
 const particles = createParticles(["#ff5d5d", "#ffd34d", "#4fe08a", "#6cc8ff", "#ff9be0", "#ffffff"]);
 
-/** Per snow depth (far, middle, near): fall speed, how much wind moves it, size. */
+/** Per snow depth (far, middle, near): fall speed, how much wind moves it, size, how fast it goes by. */
 const DEPTHS = [
-  { fall: 9, drift: 4, size: 1 },
-  { fall: 15, drift: 8, size: 1 },
-  { fall: 25, drift: 15, size: 2 },
+  { fall: 9, drift: 4, size: 1, near: 0.35 },
+  { fall: 15, drift: 8, size: 1, near: 0.6 },
+  { fall: 25, drift: 15, size: 2, near: 1.05 },
 ];
 
 let scenery = null; // painted for the current size + theme
 let sprites = null; // the sleigh team, rasterised on first use
+let away = false; // at the North Pole, or on the way from there
+const flight = createFlight(particles);
+
+const CALM = { x: 0, y: 0, snow: true };
 
 /** Everything in motion. Times are seconds on the engine's own clock. */
 const sim = {
@@ -38,6 +45,7 @@ const sim = {
   nextMeteor: 9,
   gust: 0,
   waves: [],
+  rush: CALM, // how fast the camera goes
   darkUntil: 0, // lights out in the village after a miss
   partyUntil: 0, // fireworks while someone is celebrated
 };
@@ -68,6 +76,32 @@ function scatterSnow({ W, H }) {
 
 /* ---- events ---- */
 
+/**
+ * To the North Pole, where everybody waits for the start, or home from there.
+ * @returns {boolean} whether that is another place than before
+ */
+function travel(n) {
+  if (n === DEPARTURE) {
+    if (away && !flight.flying) return false;
+    away = true;
+    sim.sleigh = null;
+  } else {
+    if (!away) return false;
+    if (flight.flying && flight.time > LAUNCH - 0.7) return false; // it is almost there, and lands by itself
+    away = false;
+    sim.nextSleigh = sim.t + 8;
+  }
+  flight.wait();
+  return true;
+}
+
+/** The big sleigh has dropped everybody off: in a moment it goes by far away, on its way back. */
+function comeHome() {
+  away = false;
+  flight.wait();
+  sim.sleigh = { d: 62, flip: true, gifts: false, nextGift: 0 };
+}
+
 function launchSleigh(gifts = false) {
   if (sim.sleigh) {
     sim.sleigh.gifts ||= gifts;
@@ -77,9 +111,14 @@ function launchSleigh(gifts = false) {
 }
 
 /** The game speaks, the weather answers. */
-function react(kind) {
+function react(kind, detail) {
   const t = sim.t;
-  if (kind === "advance") sim.gust = -9;
+  if (kind === "here" || kind === "warp") {
+    if (travel(detail?.n)) stage.dissolve();
+  } else if (kind === "crew") flight.setCrew(detail);
+  else if (kind === "launch") {
+    if (away) flight.start();
+  } else if (kind === "advance") sim.gust = -9;
   else if (kind === "buzz" || kind === "first") sim.waves.push({ born: t, from: 0.55 });
   else if (kind === "unwrap")
     sim.waves.push({ born: t, from: 0.3 }); // the present is further up
@@ -98,6 +137,7 @@ function moveSnow(dt) {
   const k = u / 270;
   const wind = Math.sin(sim.t * 0.13) * 0.7 + Math.sin(sim.t * 0.41) * 0.3 + sim.gust;
   const reach = Math.hypot(W, H);
+  sim.rush = away ? flight.wind : CALM;
   for (const f of sim.flakes) {
     const d = DEPTHS[f.depth];
     // a bang sends a ring outwards that knocks the flakes aside
@@ -113,13 +153,15 @@ function moveSnow(dt) {
     }
     f.x += (wind * d.drift * k + Math.sin(sim.t * 1.3 + f.sway) * d.drift * 0.35 * k + f.vx) * dt;
     f.y += (d.fall * k + f.vy) * dt;
+    f.x -= sim.rush.x * d.near * dt;
+    f.y += sim.rush.y * d.near * dt;
     const damp = Math.exp(-2.6 * dt);
     f.vx *= damp;
     f.vy *= damp;
     if (f.y > H + 2) {
       f.y = -2;
       f.x = Math.random() * W;
-    } else if (f.y < -6) f.y = -2;
+    } else if (f.y < -6) f.y = sim.rush.y < 0 ? H + 2 : -2;
     if (f.x < -3) f.x += W + 5;
     else if (f.x > W + 3) f.x -= W + 5;
   }
@@ -213,23 +255,38 @@ function drawSleigh(ctx, s, snap) {
 }
 
 function drawSnow(ctx, snap) {
+  if (!sim.rush.snow) return;
   const { flakeColors } = scenery.P;
   for (let depth = 0; depth < 3; depth++) {
-    const size = DEPTHS[depth].size;
+    const { size, near } = DEPTHS[depth];
+    const streak = Math.min(7, sim.rush.x * near * 0.022); // at that speed a flake is a line
     ctx.fillStyle = flakeColors[depth];
     for (const f of sim.flakes) {
       if (f.depth !== depth) continue;
       const x = snap(f.x);
       const y = snap(f.y);
-      if (f.star) {
+      if (f.star && streak < 2) {
         ctx.fillRect(x - 1, y, 3, 1);
         ctx.fillRect(x, y - 1, 1, 3);
-      } else ctx.fillRect(x, y, size, size);
+      } else ctx.fillRect(x, y, size + streak, streak > 2 ? 1 : size);
     }
   }
 }
 
 function draw(ctx, _, { snap, veil }) {
+  const life = {
+    t: sim.t,
+    snap,
+    out: sim.darkUntil - sim.t,
+    party: sim.t < sim.partyUntil,
+    lean: Math.sin(sim.t * 0.13) * 5 + sim.gust * 2,
+  };
+  if (away) {
+    flight.draw(ctx, scenery, snap, () => particles.draw(ctx, snap), life);
+    veil();
+    drawSnow(ctx, snap);
+    return;
+  }
   ctx.drawImage(scenery.back, 0, 0);
   if (scenery.night) {
     drawAurora(ctx, scenery, sim.t);
@@ -239,33 +296,40 @@ function draw(ctx, _, { snap, veil }) {
   if (sim.sleigh) drawSleigh(ctx, sim.sleigh, snap);
   particles.draw(ctx, snap);
   ctx.drawImage(scenery.front, 0, 0);
-  drawVillage(ctx, scenery, {
-    t: sim.t,
-    snap,
-    out: sim.darkUntil - sim.t,
-    party: sim.t < sim.partyUntil,
-    lean: Math.sin(sim.t * 0.13) * 5 + sim.gust * 2,
-  });
+  drawVillage(ctx, scenery, life);
   veil();
   drawSnow(ctx, snap);
 }
 
-/** Paints the scene into a canvas for as long as it is attached; see stage.js. */
-export const { attach: attachWinter } = createStage({
+const stage = createStage({
   paint: (W, H, night) => (scenery = paintScenery(W, H, night)),
   populate: scatterSnow,
   step(_, dt) {
     sim.t += dt;
     sim.gust *= Math.exp(-1.5 * dt);
     sim.waves = sim.waves.filter((w) => sim.t - w.born < 1.6);
-    moveSky(dt);
+    if (away) {
+      flight.step(scenery, dt);
+      particles.step(dt, scenery);
+      if (flight.landed) comeHome();
+    } else moveSky(dt);
     moveSnow(dt);
   },
   draw,
   react,
-  // the sleigh, posed in front of the moon
+  settle(kind, detail) {
+    if (kind === "here" || kind === "warp") return travel(detail?.n);
+    if (kind !== "crew") return false;
+    flight.setCrew(detail);
+    return away;
+  },
+  // everybody at the North Pole, or the sleigh in front of the moon
   pose() {
-    sim.sleigh = { d: scenery.moon.x + 80 - 40, flip: false };
+    if (away) flight.pose(scenery);
+    else sim.sleigh = { d: scenery.moon.x + 80 - 40, flip: false };
     return () => (sim.sleigh = null);
   },
 });
+
+/** Paints the scene into a canvas for as long as it is attached; see stage.js. */
+export const { attach: attachWinter } = stage;

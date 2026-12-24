@@ -22,9 +22,10 @@
    space/games/index.js and xmas/games/index.js.
    ==================================================================== */
 
-import { BARE_HEADED, EYES, FESTIVE, SANTA_HAT, SPRITES, XMAS_SPRITES, mirrorRow, shade } from "../../pixelSprites.js";
+import { FACE, colorOf, faceOf } from "../../pixelFace.js";
+import { shade } from "../../pixelSprites.js";
 import { createParticles } from "../../scene/particles.js";
-import { between, box, clamp, makeCanvas, rasterise, stamp } from "../../scene/pixelTools.js";
+import { between, clamp, rasterise } from "../../scene/pixelTools.js";
 import { MIN_FRAME } from "../../scene/stage.js";
 import { phaseFor } from "../recapShared.js";
 
@@ -39,36 +40,11 @@ import { phaseFor } from "../recapShared.js";
  * @property {string} ink … and a class for the colour of its writing.
  */
 
-/** An avatar's diameter. */
-export const FACE = 15;
-
-/** An avatar as a round badge: with its eyes open, and shut. */
-function paintFace(color, emoji) {
-  const rows = (SPRITES[emoji] || XMAS_SPRITES[emoji] || SPRITES.ghost).map(mirrorRow);
-  const palette = { ...FESTIVE, D: shade(color, -0.42), L: shade(color, 0.4) };
-  const eyes = EYES[emoji];
-  const mid = (FACE - 1) / 2;
-  return [false, true].map((shut) => {
-    const canvas = makeCanvas(FACE, FACE);
-    const ctx = canvas.getContext("2d");
-    for (let y = 0; y < FACE; y++)
-      for (let x = 0; x < FACE; x++) {
-        const d = Math.hypot(x - mid, y - mid);
-        if (d > mid + 0.6) continue;
-        const side = d > mid - 0.9 ? x + y - mid * 2 : 0; // the rim is lit from the upper left
-        box(ctx, x, y, 1, 1, shade(color, side < -2 ? 0.5 : side > 2 ? -0.35 : 0));
-      }
-    const own = shut && eyes ? rows.map((r, y) => (eyes.rows.includes(y) ? r.replaceAll("K", eyes.lid) : r)) : rows;
-    stamp(ctx, own, 2, Math.round((FACE - rows.length) / 2), palette);
-    return canvas;
-  });
-}
+export { FACE };
 
 /** A player in the game: their colour, sprites in it, their face. */
 function enlist(player, i, { palette: letters, hats }) {
-  const color = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : "#6366f1";
-  const faces = paintFace(color, player.emoji);
-  const hat = hats && !BARE_HEADED.has(player.emoji) ? rasterise(SANTA_HAT) : null;
+  const color = colorOf(player.color);
   return {
     ...player,
     i,
@@ -78,11 +54,7 @@ function enlist(player, i, { palette: letters, hats }) {
     paint: (rows, palette = {}) =>
       rasterise(rows, { ...letters, T: color, t: shade(color, -0.35), L: shade(color, 0.45), ...palette }),
     /** Their face with its middle at x/y; it blinks now and then. */
-    face: (ctx, x, y, t) => {
-      const shut = (t * 0.7 + i * 0.63) % 3 < 0.09;
-      ctx.drawImage(faces[shut ? 1 : 0], x - FACE / 2, y - FACE / 2);
-      if (hat) ctx.drawImage(hat, x - 6, y - FACE / 2 - 5);
-    },
+    face: faceOf(color, player.emoji, { hats, i }),
   };
 }
 

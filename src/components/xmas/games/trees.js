@@ -10,7 +10,8 @@
 import { shade } from "../../pixelSprites.js";
 import { TAU, between, box, clamp, makeCanvas, seeded, stamp } from "../../scene/pixelTools.js";
 import { ORNAMENTS } from "../art.js";
-import { createSnow, drawAurora, drawStars } from "../sceneryLife.js";
+import { drawStars } from "../../scene/sky.js";
+import { createSnow, drawAurora } from "../sceneryLife.js";
 import { NIGHT, firTree, paintNight } from "../sceneryPainter.js";
 
 const GROUND = 11;

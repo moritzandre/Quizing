@@ -4,18 +4,44 @@
    The host's screen announces moments through playSound() (lib/cues.js).
    The TV makes no game sounds and only receives snapshots, so this hook
    compares each snapshot with the one before and announces the same cues.
-   The TV also has to be told where the journey is when it tunes in.
+   The TV also has to be told where the journey is when it tunes in, and
+   who travels along.
    ==================================================================== */
 
 import { useEffect, useRef } from "react";
 import { emitCue } from "../lib/cues.js";
+import { DEPARTURE, crewOf } from "../lib/launch.js";
+import { beforeStart } from "../lib/model.js";
+import { hushSound, playSound } from "../lib/sound.js";
 
 /**
  * @param {object} room What usePresenterRoom returns: the validated `present` and `live` payloads,
- *   who holds the buzzer (`lockedBy`, a deviceId) and how many `misses` there were so far.
+ *   whether everybody is on the way to the first round (`launching`), who holds the buzzer
+ *   (`lockedBy`, a deviceId) and how many `misses` there were so far.
+ * @param {{loud?: boolean}} [opts] `loud` = this screen makes the sound of that flight (the host's leaves it to us).
  */
-export function useLiveCues({ present, live, lockedBy, misses }) {
+export function useLiveCues({ present, live, launching, lockedBy, misses }, { loud = false } = {}) {
   const before = useRef(null);
+  const waiting = !!present && beforeStart(present.stage);
+
+  const crew = waiting && live ? crewOf(live.standings) : null;
+  const crewSig = JSON.stringify(crew);
+  useEffect(() => {
+    if (crew) emitCue("crew", crew);
+  }, [crewSig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Off to the first round. If the host breaks that off (its page was loaded again), everybody is back at the start.
+  const flew = useRef(false);
+  useEffect(() => {
+    const brokenOff = flew.current && !launching && live?.stage === "start";
+    flew.current = launching;
+    if (brokenOff) emitCue("here", { n: DEPARTURE });
+    if (!launching) return;
+    if (!loud) return emitCue("launch");
+    playSound("launch");
+    return hushSound;
+  }, [launching]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!present || !live) return;
     const now = {
@@ -34,8 +60,9 @@ export function useLiveCues({ present, live, lockedBy, misses }) {
     };
     const was = before.current;
     before.current = now;
-    // (an intro flies there itself, but it can be cut short)
-    if (now.stage !== "intro" && now.at !== was?.at) emitCue("here", { n: now.ri });
+    // (An intro flies there itself, but it can be cut short; and to the first one, everybody has just flown.)
+    if (now.at !== was?.at && (now.stage !== "intro" || (was && beforeStart(was.stage))))
+      emitCue("here", { n: waiting ? DEPARTURE : now.ri });
     if (!was) return; // tuning in is not an event
 
     if (now.recap && !was.recap) emitCue("fanfare");
@@ -51,5 +78,5 @@ export function useLiveCues({ present, live, lockedBy, misses }) {
     else if (changes.some((c) => c.delta < 0)) emitCue("wrong");
     else if (now.revealed && !was.revealed) emitCue("reveal");
     for (const c of changes) if (c.delta > 0) emitCue("points", c);
-  }, [present, live, lockedBy, misses]);
+  }, [present, live, waiting, lockedBy, misses]);
 }

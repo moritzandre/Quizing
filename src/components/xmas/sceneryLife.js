@@ -1,46 +1,32 @@
 /* ====================================================================
    SCENERY LIFE — what moves in a painted winter landscape
    --------------------------------------------------------------------
-   Framework-free. Stars, northern lights, lit windows, smoke and fairy
-   lights are drawn over what sceneryPainter.js has painted once; for the big
-   scene (winterScene.js) and for the minigames between the rounds. The big
-   scene has snow of its own, which feels the wind and every buzz.
+   Framework-free. Northern lights, lit windows, smoke and fairy lights are
+   drawn over what sceneryPainter.js has painted once; for the big scene
+   (winterScene.js) and for the minigames between the rounds. The big scene
+   has snow of its own, which feels the wind and every buzz.
    Lengths are art pixels, `t` is seconds.
    ==================================================================== */
 
 import { TAU, between, box, clamp } from "../scene/pixelTools.js";
 
-export function drawStars(ctx, stars, t) {
-  for (const s of stars) {
-    const a = 0.35 + 0.65 * Math.abs(Math.sin(t * s.speed + s.phase));
-    ctx.globalAlpha = a;
-    ctx.fillStyle = s.color;
-    ctx.fillRect(s.x, s.y, 1, 1);
-    if (s.big && a > 0.7) {
-      ctx.globalAlpha = (a - 0.7) * 1.8;
-      ctx.fillRect(s.x - 1, s.y, 3, 1);
-      ctx.fillRect(s.x, s.y - 1, 1, 3);
-    }
-  }
-  ctx.globalAlpha = 1;
-}
-
-/** Northern lights, in curtains. The moon outshines them. */
-export function drawAurora(ctx, { W, H, moon }, t) {
+/** Northern lights, in curtains, `power` = how strong they are. The moon outshines them. */
+export function drawAurora(ctx, { W, H, moon }, t, power = 1) {
   for (let x = 0; x < W; x += 2) {
     const curtain = 0.5 + 0.5 * Math.sin(x * 0.017 - t * 0.12);
     const ripple = 0.65 + 0.35 * Math.sin(x * 0.21 + t * 0.8);
-    const glow = curtain * ripple * clamp((Math.abs(x - moon.x) - moon.r) / (moon.r * 3), 0, 1);
-    if (glow < 0.12) continue;
+    const shade = curtain * ripple * clamp((Math.abs(x - moon.x) - moon.r) / (moon.r * 3), 0, 1);
+    const glow = (shade - 0.12) / 0.82; // (fades out to nothing, so that no curtain ends in an edge)
+    if (glow <= 0) continue;
     const foot = H * (0.33 + 0.045 * Math.sin(x * 0.019 + t * 0.14) + 0.02 * Math.sin(x * 0.05 - t * 0.21));
     const tall = H * (0.17 + 0.06 * Math.sin(x * 0.033 + t * 0.27));
     ctx.fillStyle = "#4df0a8";
-    ctx.globalAlpha = 0.2 * glow;
+    ctx.globalAlpha = 0.2 * glow * power;
     ctx.fillRect(x, foot - tall * 0.3, 2, tall * 0.3);
-    ctx.globalAlpha = 0.11 * glow;
+    ctx.globalAlpha = 0.11 * glow * power;
     ctx.fillRect(x, foot - tall * 0.62, 2, tall * 0.32);
     ctx.fillStyle = "#8f7bff";
-    ctx.globalAlpha = 0.1 * glow;
+    ctx.globalAlpha = 0.1 * glow * power;
     ctx.fillRect(x, foot - tall, 2, tall * 0.38);
   }
   ctx.globalAlpha = 1;
@@ -56,12 +42,14 @@ export function drawAurora(ctx, { W, H, moon }, t) {
  * @param {number} [now.out] For how long the power is still out.
  * @param {boolean} [now.party] The bulbs are flashing.
  * @param {number} [now.lean] How far the wind carries the smoke.
+ * @param {number} [now.from] Only what is to the right of this …
+ * @param {number} [now.to] … and to the left of this can be seen.
  */
 export function drawVillage(ctx, { P, windows, chimneys, lights, treeStar }, now) {
-  const { t, snap, out = -1, party = false, lean = 0 } = now;
+  const { t, snap, out = -1, party = false, lean = 0, from = -Infinity, to = Infinity } = now;
   const powered = (r) => out < 0 || out < r * 0.7; // they come back one by one
   for (const w of windows) {
-    if (!powered(w.r)) continue;
+    if (w.x < from || w.x > to || !powered(w.r)) continue;
     // now and then someone walks past the light
     const flicker = Math.sin(t * (0.7 + w.r) + w.r * 40) > 0.97;
     box(ctx, w.x, w.y, w.w, w.h, flicker ? P.litDim : P.lit);
@@ -70,6 +58,7 @@ export function drawVillage(ctx, { P, windows, chimneys, lights, treeStar }, now
     if (w.h > 3) box(ctx, w.x, w.y + Math.floor(w.h / 2), w.w, 1, P.bars);
   }
   for (const l of lights) {
+    if (l.x < from || l.x > to) continue;
     const on = powered(l.r) && Math.sin(t * (party ? 11 : 1.9) + l.r * TAU) > -0.35;
     box(ctx, l.x, l.y, l.size, l.size, on ? l.on : l.off);
     if (on && l.size > 1) box(ctx, l.x, l.y, 1, 1, "#ffffff");
@@ -82,6 +71,7 @@ export function drawVillage(ctx, { P, windows, chimneys, lights, treeStar }, now
     box(ctx, treeStar.x, treeStar.y - 5 - ray, 1, ray, "#fff0a8");
   }
   chimneys.forEach((c, n) => {
+    if (c.x < from || c.x > to) return;
     for (let k = 0; k < 6; k++) {
       const p = (t * 0.17 + k / 6 + n * 0.37) % 1;
       const size = 1 + Math.floor(p * 3.4);

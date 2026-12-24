@@ -8,16 +8,33 @@
    Map pins stay hidden until reveal, then everyone's pins + guess→answer
    lines are shown (coords aren't sent until reveal). No controls, no answers
    early.
+
+   It can be opened as soon as there is a room: while the players are still
+   being gathered, it shows them the way in. The host sees how it is doing,
+   and can make it fill its screen, from the computer or the remote.
    ==================================================================== */
 
-import { useState } from "react";
-import { Check, Wifi, WifiOff, Tv, Volume2, X } from "lucide-react";
-import { usePresenterRoom } from "./useRoom.js";
+import { useEffect, useRef, useState } from "react";
+import { BellRing, Check, Maximize, Minimize, Wifi, WifiOff, Tv, Volume2, X } from "lucide-react";
+import { usePresenterRoom, useTvFull } from "./useRoom.js";
 import { useLiveCues } from "./useLiveCues.js";
 import { useFollowEdition } from "./EditionProvider.jsx";
-import { ThemeToggle, Avatar, AnimatedNumber, ScoreGain, Words, FOCUS, ON_SCENE, POINTS_FLIGHT } from "./ui.jsx";
+import {
+  ThemeToggle,
+  Avatar,
+  AnimatedNumber,
+  IconButton,
+  ScoreGain,
+  Words,
+  FOCUS,
+  ON_SCENE,
+  POINTS_FLIGHT,
+} from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
-import { leadersOf, rankStandings } from "../lib/model.js";
+import { beforeStart, leadersOf, rankStandings } from "../lib/model.js";
+import { ignoreMute, onAudible, playSound } from "../lib/sound.js";
+import Countdown from "./Countdown.jsx";
+import Departure from "./Departure.jsx";
 import Glide from "./Glide.jsx";
 import Swap from "./Swap.jsx";
 import RoundBody from "./RoundBody.jsx";
@@ -36,14 +53,58 @@ import { Backdrop, RoundGate, RoundTrail } from "./kit.jsx";
 export default function PresenterView({ code }) {
   const { t } = useI18n();
   const room = usePresenterRoom(code);
-  const { status, present, live, alive, buzzer } = room;
+  const { status, present, live, alive, buzzer, tellHost, tvTest } = room;
   useFollowEdition(room.edition); // the host decides what the TV wears
-  useLiveCues(room);
   const online = status === "connected";
-  // Browsers block audio autoplay until the page is interacted with. When the
-  // host routes clip sound to the TV, we show a one-time tap to unlock audio.
+  // Browsers block audio autoplay until the page is interacted with (or if it was opened from one that
+  // was). When the host routes clip sound to the TV, we show a one-time tap to unlock audio.
   const [soundOn, setSoundOn] = useState(false);
   const needsSound = !!live?.soundOnTv && !soundOn;
+  useEffect(ignoreMute, []);
+  useEffect(() => {
+    if (soundOn) return;
+    const hear = () => setSoundOn(true);
+    const events = ["click", "keydown"];
+    const stop = onAudible(hear);
+    for (const kind of events) window.addEventListener(kind, hear);
+    return () => {
+      stop();
+      for (const kind of events) window.removeEventListener(kind, hear);
+    };
+  }, [soundOn]);
+  useEffect(() => tellHost({ sound: soundOn }), [soundOn, tellHost]);
+  useLiveCues(room, { loud: !!live?.soundOnTv && soundOn });
+
+  // The host wants to hear whether that works.
+  const [ringing, setRinging] = useState(false);
+  const tested = useRef(null); // the last test (null: we haven't heard from the host yet)
+  useEffect(() => {
+    if (!present) return;
+    const old = tested.current == null || tested.current === tvTest;
+    tested.current = tvTest;
+    if (old) return;
+    playSound("fanfare");
+    setRinging(true);
+    const id = setTimeout(() => setRinging(false), 2600);
+    return () => clearTimeout(id);
+  }, [!present, tvTest]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Full screen: the button up here, F, or OK on a television's remote control. (Or from the host's side.)
+  const tv = useTvFull(room);
+  const { full, set: setFull } = tv;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.toLowerCase() === "f") setFull(!full);
+      else if (e.key === "Enter" && !full && !e.target.closest?.("button, a")) setFull(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [full, setFull]);
+
+  // Counting down, or on the way to the first round. (`live` may be the first to know that we are there.)
+  const waiting = !!present && beforeStart(present.stage);
+  const flying = present?.stage === "start" && (room.launching || (!!live && !beforeStart(live.stage)));
   const standings = live?.standings || [];
   const ranked = rankStandings(standings);
   const leaders = leadersOf(ranked);
@@ -52,15 +113,20 @@ export default function PresenterView({ code }) {
   // A persistent score strip during play (the host has one at the bottom too);
   // hidden on the screens that already show full standings (recap/standings/end).
   const showScoreStrip =
-    !!present && present.stage !== "end" && !live?.showRecap && !live?.showStandings && ranked.length > 0;
+    !!present && !waiting && present.stage !== "end" && !live?.showRecap && !live?.showStandings && ranked.length > 0;
 
   // A plain function (not a component) so that what stays on screen from one stage to the
   // next really stays: only what's in the middle flies out and in, whenever `id` changes.
   const shell = (id, children) => (
     <div className="qn-app-bg qn-present relative flex h-[100dvh] flex-col overflow-hidden px-6 py-5 pt-10 text-stone-900 antialiased dark:text-stone-100">
       <Backdrop />
-      {/* (the room for the clock stays, so that nothing moves when it goes) */}
-      <div className={`mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4 ${timed ? "min-h-20" : ""}`}>
+      {/* (The room for the clock stays, so that nothing moves when it goes. During the flight, there is nothing
+          to read up here.) */}
+      <div
+        className={`mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4 transition duration-700 ease-glide ${timed ? "min-h-20" : ""} ${
+          flying ? "-translate-y-full opacity-0" : ""
+        }`}
+      >
         <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight">
           <Tv size={20} className="shrink-0" /> <span className="truncate">{present?.quizTitle || "Quiz Night"}</span>
         </h1>
@@ -86,11 +152,37 @@ export default function PresenterView({ code }) {
             {code}
           </span>
           <ThemeToggle />
+          {tv.can && (
+            <IconButton label={t(full ? "present.notFull" : "present.full")} onClick={() => setFull(!full)}>
+              {full ? <Minimize size={18} /> : <Maximize size={18} />}
+            </IconButton>
+          )}
         </div>
       </div>
-      <Swap id={id} className="flex min-h-0 flex-1 flex-col justify-center">
+      <Swap id={id} still={flying} className="flex min-h-0 flex-1 flex-col justify-center">
         {children}
       </Swap>
+      {/* what the host wants of this screen */}
+      <div className="pointer-events-none absolute inset-x-0 top-[9vh] z-30">
+        <Glide className="flex flex-col items-center gap-3">
+          {tv.asked && (
+            <p
+              key="full"
+              className="qn-pop flex items-center gap-[0.6em] rounded-full border-4 border-white bg-indigo-600 px-[1em] py-[0.4em] text-[clamp(1.1rem,3.4vh,2.4rem)] font-bold leading-tight text-white shadow-2xl dark:border-stone-900"
+            >
+              <Maximize size="1.1em" /> {t("present.askFull")}
+            </p>
+          )}
+          {ringing && (
+            <p
+              key="ring"
+              className="qn-pop flex items-center gap-[0.6em] rounded-full border-4 border-white bg-emerald-600 px-[1em] py-[0.4em] text-[clamp(1.1rem,3.4vh,2.4rem)] font-bold leading-tight text-white shadow-2xl dark:border-stone-900"
+            >
+              <BellRing size="1.1em" className="qn-hop" /> {t("present.soundCheck")}
+            </p>
+          )}
+        </Glide>
+      </div>
       {showScoreStrip && (
         <Glide className="qn-stagger mt-3 flex shrink-0 flex-wrap items-center justify-center gap-2">
           {ranked.map((s) => (
@@ -154,7 +246,7 @@ export default function PresenterView({ code }) {
       </div>
       {needsSound && (
         <button
-          onClick={() => setSoundOn(true)}
+          autoFocus
           className={`qn-veil fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-stone-900/95 text-white ${FOCUS}`}
         >
           <div className="qn-pulse flex h-24 w-24 items-center justify-center rounded-full bg-white/10">
@@ -181,6 +273,21 @@ export default function PresenterView({ code }) {
       </div>,
     );
   }
+
+  // Before the first round: who is coming along? And then we all take off together.
+  if (waiting)
+    return flying
+      ? shell("launch", <Countdown />)
+      : shell(
+          "departure",
+          <Departure
+            code={code}
+            lobby={present.stage === "lobby"}
+            title={present.quizTitle}
+            rounds={present.total}
+            crew={standings}
+          />,
+        );
 
   // Between-rounds points-progression recap (host advanced past a round).
   if (live?.showRecap) {
@@ -250,7 +357,9 @@ export default function PresenterView({ code }) {
           <h2 className="mt-2 text-5xl font-bold tracking-tight">
             <Words text={present.roundTitle || (type ? t(`round.${type}.label`) : "")} />
           </h2>
-          {type && <p className={`qn-read mt-4 max-w-xl xl:max-w-4xl ${ON_SCENE}`}>{t(`round.${type}.desc`)}</p>}
+          {type && (
+            <p className={`qn-read mt-4 max-w-xl text-balance xl:max-w-4xl ${ON_SCENE}`}>{t(`round.${type}.desc`)}</p>
+          )}
           <RoundRules rules={present.rules} />
         </div>
         <div className="mt-8">

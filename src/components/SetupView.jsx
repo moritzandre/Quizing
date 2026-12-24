@@ -18,9 +18,12 @@ import {
   inputCls,
 } from "./ui.jsx";
 import BuzzerPanel from "./BuzzerPanel.jsx";
+import { DeviceLine } from "./Devices.jsx";
 import Glide from "./Glide.jsx";
 import { QuizEmblem } from "./kit.jsx";
-import { uid } from "../lib/model.js";
+import { emitCue } from "../lib/cues.js";
+import { DEPARTURE, crewOf } from "../lib/launch.js";
+import { buildLive, buildPresentQ, uid } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
 
@@ -92,6 +95,26 @@ export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) 
     room.lobby(isTeams ? namedTeams.map((tm, i) => ({ id: tm.id, name: tm.name.trim(), color: colorAt(i) })) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room?.enabled, isTeams, teamsKey]);
+
+  // The TV can be here already. It shows the way in, and who has found it; and everybody climbs aboard
+  // where the journey starts.
+  const crew = (isTeams ? teamEntities : soloPlayers).map((p, i) => ({
+    id: p.id || p.deviceId || `p${i}`,
+    name: p.name,
+    score: 0,
+    color: p.color || colorAt(i),
+    emoji: p.emoji || emojiAt(i, xmas),
+    members: p.members,
+  }));
+  const crewSig = JSON.stringify(crew);
+  useEffect(() => {
+    emitCue("crew", crewOf(crew));
+    if (!room?.enabled) return;
+    const lobby = { quiz, players: crew, stage: "lobby", ri: 0, qi: 0 };
+    room.setRound(DEPARTURE);
+    room.pushPresent(buildPresentQ(lobby));
+    room.pushLive(buildLive(lobby));
+  }, [room?.enabled, quiz, crewSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = () => onStart(isTeams ? teamEntities : soloPlayers, isTeams ? "teams" : "solo");
 
@@ -170,6 +193,8 @@ export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) 
           className="col-span-2 md:col-span-1"
         />
       </div>
+
+      {room?.enabled && <DeviceLine room={room} />}
 
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
         {room && <BuzzerPanel room={room} />}

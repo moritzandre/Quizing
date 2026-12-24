@@ -31,7 +31,6 @@ import {
   X,
   Check,
   MonitorSmartphone,
-  Smartphone,
   BarChart3,
 } from "lucide-react";
 import {
@@ -110,10 +109,13 @@ import Modal, { Overlay } from "./Modal.jsx";
 import Swap from "./Swap.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
 import { emitCue } from "../lib/cues.js";
-import { playSound } from "../lib/sound.js";
+import { goFull, onFull } from "../lib/fullscreen.js";
+import { COUNT, DEPARTURE, LAUNCH, NO_SKIP, crewOf } from "../lib/launch.js";
+import { hushSound, playSound } from "../lib/sound.js";
 import { everySecond, ticking } from "../lib/ticker.js";
 import { useClickGuard } from "./useClickGuard.js";
-import { useQr } from "./useQr.js";
+import { DevicesDialog } from "./Devices.jsx";
+import StartView, { Launching } from "./StartView.jsx";
 import ScoreBar from "./ScoreBar.jsx";
 import FinalScores from "./FinalScores.jsx";
 import PodiumClimb from "./PodiumClimb.jsx";
@@ -153,7 +155,7 @@ const MORPH_RETRY = 0.2; // so much clearer the picture has to be before a wrong
 const FANFARE_MS = 900; // so long the song waits before it goes on after the answer
 const SAME_TAP_MS = 700; // twice on the same answer within this time counts as once
 /** Commands of the remote that are meant for the moment in which they were tapped. */
-const GOES_ON = ["startRound", "reveal", "advance", "skipRound"];
+const GOES_ON = ["start", "startRound", "reveal", "advance", "skipRound"];
 
 /* ---- the parts of a question screen ---- */
 
@@ -198,23 +200,6 @@ const InSight = ({ now = true, lead = false, as: Box = "div", ...rest }) => {
   return <Box ref={box} {...rest} />;
 };
 
-/** A link for another device, to be scanned or typed. */
-const WayIn = ({ title, url, children }) => {
-  const qr = useQr(url, 320);
-  return (
-    <div>
-      <p className="mb-2 text-center text-sm font-semibold">{title}</p>
-      <div className="mx-auto size-44 overflow-hidden rounded-xl bg-white ring-1 ring-stone-900/10">
-        {qr && <img src={qr} alt="" className="qn-pop size-full" />}
-      </div>
-      <p className="mt-2 break-all rounded-lg bg-stone-100 px-3 py-2 text-center text-xs font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-        {url}
-      </p>
-      <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">{children}</p>
-    </div>
-  );
-};
-
 /** The parts of a game that every question starts with … */
 const FRESH_QUESTION = {
   revealed: false,
@@ -239,6 +224,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   // and "next" must not take back the points of the tap before it.)
   const upd = (patch) => setGame((now) => now && { ...now, ...patch });
   const buzzerOn = !!room?.enabled;
+
+  /* Before the first round everybody waits at the place of departure. `launching` = the countdown is running,
+     or the flight to round 1. It isn't part of the game: loaded again in the middle of it, this page is back at
+     the start. */
+  const atStart = game.stage === "start";
+  const [launching, setLaunching] = useState(false);
+  const launchedAt = useRef(0);
 
   // Map a phone deviceId to its scoring entity (a solo player or a team).
   const entityForDevice = (deviceId) => game.players.find((p) => (p.deviceIds || []).includes(deviceId));
@@ -643,10 +635,11 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         answered: reviewing ? [] : answeredIds,
         clock: open && timerSecs > 0 ? { secs: timerSecs, left: timeLeft, run: !held } : null,
         review: reviewing,
+        launch: launching,
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), reviewing, held, laps]); // prettier-ignore
+  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), reviewing, held, laps, launching]); // prettier-ignore
 
   // Mirror the standings onto phones so each player sees their own live score +
   // rank. deviceIds let a phone find its entity; pushed whenever scores change.
@@ -691,11 +684,54 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   useEffect(() => {
     if (game.stage === "question" || game.stage === "board") emitCue("advance");
   }, [game.stage, qKey, reviewing]);
+  const flewIn = useRef(false); // … or the flight to the first round has just done so
   useEffect(() => {
-    if (game.stage !== "intro") emitCue("here", { n: game.ri });
-    room?.setRound(game.ri);
+    if (atStart ? !launching : game.stage !== "intro" || flewIn.current)
+      emitCue("here", { n: atStart ? DEPARTURE : game.ri });
+    flewIn.current = atStart;
+    room?.setRound(atStart ? DEPARTURE : game.ri, launching);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game.ri, game.stage === "intro"]);
+  }, [game.ri, game.stage === "intro", atStart, launching]);
+  // Who sits in the sleigh, or the rocket.
+  const crew = crewOf(game.players);
+  const crewSig = JSON.stringify(crew);
+  useEffect(() => {
+    if (atStart) emitCue("crew", crew);
+  }, [atStart, crewSig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Every screen counts down and takes off when it hears about `launching`; when the time is over, this one
+     says that we have arrived. (Without motion, there is only the countdown.) If the TV makes the sound, it
+     does so here as well. */
+  const land = () => {
+    setLaunching(false);
+    setGame((now) => (now?.stage === "start" ? { ...now, stage: "intro" } : now));
+  };
+  useEffect(() => {
+    if (!launching) return;
+    if (soundOnTv && room?.screens.sound) emitCue("launch");
+    else playSound("launch");
+    let left = (prefersReducedMotion() ? COUNT : LAUNCH) * 1000;
+    const stop = ticking(50, (passed) => {
+      left -= passed;
+      if (left <= 0) land();
+    });
+    return () => {
+      stop();
+      hushSound();
+    };
+  }, [launching]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* The big button, wherever it is pressed: it starts the countdown, and later it skips the rest of the flight. */
+  const start = () => {
+    if (!atStart) return;
+    if (launching) {
+      if (performance.now() - launchedAt.current > NO_SKIP) land();
+      return;
+    }
+    launchedAt.current = performance.now();
+    setNav(false);
+    setLinking(false);
+    setLaunching(true);
+  };
 
   // Beep whenever someone buzzes in first (init from current so a remount with an
   // already-locked buzz doesn't replay the sound).
@@ -719,13 +755,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   }, [open, timerSecs, timeLeft]);
 
   // Keep presentation state in sync when the user leaves fullscreen via Esc.
-  useEffect(() => {
-    const onFs = () => {
-      if (!document.fullscreenElement) setPres(false);
-    };
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
-  }, []);
+  useEffect(() => onFull((full) => !full && setPres(false)), []);
 
   const toggleAward = (pid) => {
     // Whoever lost their points by mistake gets them back as they were: for their answer, or for all they found.
@@ -999,7 +1029,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     // (the remote may send anything, and a round without questions has nothing to show)
     if (!Number.isInteger(ri) || ri < 0 || nextNonEmpty(quiz, ri) !== ri) return;
     setNav(false);
-    if (ri !== game.ri) upd({ ...FRESH_ROUND, ri, stage: "intro" });
+    if (ri !== game.ri || atStart) upd({ ...FRESH_ROUND, ri, stage: "intro" });
   };
 
   // On the TV the standings take the place of the question, and with it of a clip that plays there.
@@ -1010,14 +1040,8 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
 
   // Toggle projector layout + browser fullscreen (called from the click for the gesture).
   const togglePres = () => {
-    const next = !pres;
-    setPres(next);
-    try {
-      if (next) document.documentElement.requestFullscreen?.();
-      else if (document.fullscreenElement) document.exitFullscreen?.();
-    } catch {
-      /* fullscreen may be blocked — the layout still enlarges */
-    }
+    setPres(!pres);
+    goFull(!pres); // (it may be refused; the layout still enlarges)
   };
 
   const placeGuess = (lat, lng) => {
@@ -1122,7 +1146,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     const pending = cmds.filter((c) => c.id > lastCmdRef.current);
     if (!pending.length) return;
     lastCmdRef.current = cmds[cmds.length - 1].id;
-    const now = momentOf(buildLive(game, { recap, review: reviewing }));
+    const now = momentOf(buildLive(game, { recap, review: reviewing, launch: launching }));
     // Drain the FIFO in order, so a coalesced burst of remote taps (two ctrl
     // messages in one tick) all apply instead of only the last surviving.
     for (const cmd of pending) {
@@ -1174,6 +1198,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         case "adjust":
           if (a.id && Number.isFinite(+a.delta) && game.players.some((p) => p.id === a.id)) adjustScore(a.id, +a.delta);
           break;
+        case "start":
+          start();
+          break;
         case "startRound":
           if (game.stage === "intro") beginRound();
           break;
@@ -1181,7 +1208,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           if (Number.isFinite(+a.ri)) jumpToRound(+a.ri);
           break;
         case "skipRound":
-          goNextRound(); // jump straight to the next round (or the end)
+          if (!atStart) goNextRound(); // jump straight to the next round (or the end)
           break;
         case "standings":
           openStandings(!!a.on);
@@ -1257,6 +1284,8 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       if (next || k === "enter") continueAfterRecap();
       return;
     }
+    // (Enter on a button presses that one)
+    if (atStart && (next || (k === "enter" && !e.target.closest?.("button, a")))) return start();
     if (next && game.stage === "board" && boardDone(jeopardyBoard(game))) endRound();
     if (game.stage !== "question" || !q) return;
     const plus = e.key === "+" || e.key === "=";
@@ -1281,20 +1310,20 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   /* What the buttons on the screen are about. Whenever that changes, others take their place. */
   const guard = useClickGuard(
     [shown, game.stage, game.revealed, recap, wk.phase, game.hintsShown, morphStep, room?.buzz?.deviceId]
-      .concat(game.toplist?.turn, game.anythingle?.turn)
+      .concat(game.toplist?.turn, game.anythingle?.turn, launching)
       .join(),
   );
 
   const stepperCls = `rounded-lg border border-stone-200 px-2 py-1 text-xs font-bold text-stone-600 transition hover:bg-stone-100 active:scale-95 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800 ${FOCUS}`;
   const Header = (
-    <div className={`mb-3 ${BAR}`}>
+    <div className={`qn-arrive mb-3 ${BAR}`}>
       <button
         onClick={onExit}
         className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-stone-600 transition hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800 ${FOCUS}`}
       >
         <ChevronLeft size={16} /> {t("play.exit")}
       </button>
-      {round && (
+      {round && !atStart && (
         <p className="hidden text-sm text-stone-600 dark:text-stone-300 sm:block">
           {t("play.roundProgress", { n: game.ri + 1, total: quiz.rounds.length })} ·{" "}
           <span className="font-semibold text-stone-800 dark:text-white">{t(`round.${round.type}.label`)}</span>
@@ -1307,20 +1336,27 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         <IconButton label={t("play.editScores")} onClick={() => setEditScores(true)}>
           <SlidersHorizontal size={18} />
         </IconButton>
-        <IconButton
-          label={t("play.standings")}
-          onClick={() => openStandings(!showStandings)}
-          className={showStandings ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300" : ""}
-        >
-          <BarChart3 size={18} />
-        </IconButton>
-        <IconButton label={t("play.devices")} onClick={() => setLinking(true)}>
-          <MonitorSmartphone size={18} />
-        </IconButton>
-        <IconButton label={pres ? t("play.exitPresentation") : t("play.presentation")} onClick={togglePres}>
-          {pres ? <Minimize size={18} /> : <Maximize size={18} />}
-        </IconButton>
-        <SoundToggle />
+        {/* (the start screen has all of this on it, bigger) */}
+        {!atStart && (
+          <>
+            <IconButton
+              label={t("play.standings")}
+              onClick={() => openStandings(!showStandings)}
+              className={
+                showStandings ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300" : ""
+              }
+            >
+              <BarChart3 size={18} />
+            </IconButton>
+            <IconButton label={t("play.devices")} onClick={() => setLinking(true)}>
+              <MonitorSmartphone size={18} />
+            </IconButton>
+            <IconButton label={pres ? t("play.exitPresentation") : t("play.presentation")} onClick={togglePres}>
+              {pres ? <Minimize size={18} /> : <Maximize size={18} />}
+            </IconButton>
+            <SoundToggle />
+          </>
+        )}
       </div>
     </div>
   );
@@ -1398,50 +1434,13 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       )}
 
       {linking && (
-        <Modal
-          title={t("play.devices")}
-          icon={MonitorSmartphone}
-          className={buzzerOn ? "max-w-4xl" : "max-w-md"}
+        <DevicesDialog
+          room={room}
+          players={game.players}
+          soundOnTv={soundOnTv}
+          setSoundOnTv={setSoundOnTv}
           onClose={() => setLinking(false)}
-        >
-          {buzzerOn ? (
-            <>
-              <div className="qn-stagger grid gap-x-6 gap-y-8 md:grid-cols-3">
-                <WayIn title={t("play.joinScreen")} url={room.link}>
-                  {t("play.joinHint")}
-                  {room.pass && <b className="mt-1 block">{t("play.joinPass", { pass: room.pass })}</b>}
-                </WayIn>
-                <WayIn title={t("play.tvScreen")} url={room.link.replace("#/join/", "#/present/")}>
-                  {t("play.castTip")}
-                </WayIn>
-                <WayIn title={t("play.hostRemote")} url={room.link.replace("#/join/", "#/host/")}>
-                  <span className="text-amber-700 dark:text-amber-400">{t("play.hostRemoteHint")}</span>
-                </WayIn>
-              </div>
-              <label className="mt-5 flex cursor-pointer items-center justify-between gap-3 border-t border-stone-200 pt-4 dark:border-stone-800">
-                <span className="text-sm">
-                  <span className="font-semibold">{t("play.soundOnTv")}</span>
-                  <span className="mt-0.5 block text-xs text-stone-500 dark:text-stone-400">
-                    {t("play.soundOnTvHint")}
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 shrink-0 rounded accent-indigo-600"
-                  checked={soundOnTv}
-                  onChange={(e) => setSoundOnTv(e.target.checked)}
-                />
-              </label>
-            </>
-          ) : (
-            <div className="py-3 text-center">
-              <p className="text-sm text-stone-500 dark:text-stone-400">{t("play.devicesOff")}</p>
-              <Button variant="accent" className="mt-4" onClick={room.enable}>
-                <Smartphone size={18} /> {t("buzzer.enable")}
-              </Button>
-            </div>
-          )}
-        </Modal>
+        />
       )}
 
       {showStandings && (
@@ -1498,27 +1497,33 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   /* The frame of every screen of a running game: the header, a line about the question (`hud`)
      and the scoreboard stay where they are, and what's between them flies in and out. It fills
      the screen exactly, from phone to projector. A function and not a component, so that the
-     parts really stay. */
+     parts really stay. (Before the first round there are no scores, and nothing hides the flight.) */
   const stageW = pres ? "max-w-7xl" : "max-w-6xl";
   const frame = (id, content, { width = stageW, hud = null, foot = null, scoring = {} } = {}) => (
     <div onClickCapture={guard} className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""}`}>
       <Glide className={`z-10 mx-auto w-full shrink-0 px-4 pt-9 ${stageW}`}>
-        {Header}
+        {!launching && Header}
         {hud}
       </Glide>
-      <Swap id={id} className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 ${width}`}>
+      <Swap
+        id={id}
+        still={launching}
+        className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 ${width}`}
+      >
         {content}
       </Swap>
       {foot}
-      <ScoreBar
-        players={game.players}
-        active={false}
-        value={0}
-        awarded={{}}
-        onAward={toggleAward}
-        fixed={false}
-        {...scoring}
-      />
+      {!atStart && (
+        <ScoreBar
+          players={game.players}
+          active={false}
+          value={0}
+          awarded={{}}
+          onAward={toggleAward}
+          fixed={false}
+          {...scoring}
+        />
+      )}
       {Dialogs}
     </div>
   );
@@ -1532,7 +1537,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         id: uid(), // a replay is a new game so the leaderboard records it again
         players: game.players.map((p) => ({ ...p, score: 0 })),
         ri: Math.max(nextNonEmpty(quiz, 0), 0),
-        stage: "intro",
+        stage: "start",
         used: {},
         roundStartScores: {},
       });
@@ -1554,6 +1559,24 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
 
   if (!round) return null;
 
+  /* ---- before the first round ---- */
+  if (atStart)
+    return launching
+      ? frame("launch", <Launching onSkip={start} />)
+      : frame(
+          "start",
+          <StartView
+            quiz={quiz}
+            players={game.players}
+            room={room}
+            soundOnTv={soundOnTv}
+            setSoundOnTv={setSoundOnTv}
+            pres={pres}
+            togglePres={togglePres}
+            onStart={start}
+          />,
+        );
+
   /* ---- round intro ---- */
   if (game.stage === "intro")
     return frame(
@@ -1568,7 +1591,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           <h2 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl">
             <Words text={round.title || t(`round.${round.type}.label`)} />
           </h2>
-          <p className={`mt-3 max-w-lg ${ON_SCENE}`}>{t(`round.${round.type}.desc`)}</p>
+          <p className={`mt-3 max-w-lg text-balance ${ON_SCENE}`}>{t(`round.${round.type}.desc`)}</p>
           <RoundRules rules={roundRules(round)} />
         </div>
         <Button className="mt-6 px-6 py-3.5 text-base short:mt-4" onClick={beginRound}>

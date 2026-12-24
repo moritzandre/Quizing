@@ -1334,6 +1334,14 @@ export function normalizeQuiz(raw) {
   return { id: str(raw.id) || uid(), title: text(raw.title) || "Untitled quiz", sample: !!raw.sample, rounds };
 }
 
+/** Where a game can be: about to start, at the introduction of a round, … */
+const STAGES = ["start", "intro", "question", "board", "end"];
+/** The other screens also know the lobby, where there is no game yet. */
+const SHOWN_STAGES = ["lobby", ...STAGES];
+const stageOr = (raw, known = STAGES) => (known.includes(raw) ? raw : "intro");
+/** The first round is still to come, and no screen may give away what it will be. */
+export const beforeStart = (stage) => stage === "lobby" || stage === "start";
+
 /**
  * Coerce unknown data into a valid in-progress game, or null.
  * @param {*} raw Untrusted data (storage).
@@ -1361,7 +1369,7 @@ export function normalizeGame(raw) {
     }),
     ri: num(raw.ri, 0),
     qi: num(raw.qi, 0),
-    stage: ["intro", "question", "board", "end"].includes(raw.stage) ? raw.stage : "intro",
+    stage: stageOr(raw.stage),
     revealed: !!raw.revealed,
     hintsShown: Math.max(1, num(raw.hintsShown, 1)),
     awarded: raw.awarded && typeof raw.awarded === "object" ? raw.awarded : {},
@@ -2020,10 +2028,17 @@ const questionKey = (game) =>
 /**
  * Which moment of a game a `live` payload shows. The host's remote stamps its taps with it: a
  * second tap on "next", made before the first one got through, would skip a question.
- * @param {{qKey: string, stage: string, revealed: boolean, review?: boolean, showRecap?: boolean}} live
+ * @param {{qKey: string, stage: string, revealed: boolean, review?: boolean, showRecap?: boolean, launch?: boolean}} live
  */
-export const momentOf = ({ qKey, stage, revealed, review, showRecap }) =>
-  [qKey, stage, !!revealed, !!review, !!showRecap].join("|");
+export const momentOf = ({ qKey, stage, revealed, review, showRecap, launch }) =>
+  [qKey, stage, !!revealed, !!review, !!showRecap, !!launch].join("|");
+
+/** Who is in a team: the names, from its members or from a list of names (untrusted). */
+const memberNames = (raw) =>
+  (Array.isArray(raw) ? raw : [])
+    .map((m) => str(m?.name ?? m).trim())
+    .filter(Boolean)
+    .slice(0, 20);
 
 /** A list of player ids (untrusted). */
 const idList = (raw) => strings(raw).filter(Boolean).slice(0, 50);
@@ -2317,15 +2332,15 @@ function normalizeBoard(raw) {
 
 /**
  * Build the heavy, static-per-question presenter payload (topic: present).
- * @param {object} game A valid game.
+ * @param {object} game A valid game, or in the lobby what is known of it.
  */
 export function buildPresentQ(game) {
   const quiz = game.quiz;
-  const round = quiz?.rounds?.[game.ri];
+  const round = beforeStart(game.stage) ? null : quiz?.rounds?.[game.ri];
   const base = {
     v: 1,
     qKey: questionKey(game),
-    stage: ["intro", "question", "board", "end"].includes(game.stage) ? game.stage : "intro",
+    stage: stageOr(game.stage, SHOWN_STAGES),
     ri: num(game.ri, 0),
     qi: num(game.qi, 0),
     total: Array.isArray(quiz?.rounds) ? quiz.rounds.length : 0,
@@ -2493,7 +2508,8 @@ const liveTransport = (raw) => ({
  * @param {object} game A valid game.
  * @param {{step?:number, showStandings?:boolean, value?:number, allowNegative?:boolean, recap?:boolean, recapFrom?:object, recapVariant?:string, recapRound?:number, recapTotal?:number, transport?:object, soundOnTv?:boolean, results?:Array<object>, answered?:string[], clock?:{secs:number, left:number, run:boolean}}} [opts]
  *   `results` = the question's `answerRows`; they only travel once the answer is out. `answered` = the ids of
- *   those who have answered already (not what).
+ *   those who have answered already (not what). `launch` = the countdown to the first round is running, or the
+ *   flight there.
  */
 export function buildLive(game, opts = {}) {
   const round = game.quiz?.rounds?.[game.ri];
@@ -2503,13 +2519,15 @@ export function buildLive(game, opts = {}) {
     score: num(p.score, 0),
     color: typeof p.color === "string" ? p.color : null,
     emoji: typeof p.emoji === "string" ? p.emoji : null,
+    ...(beforeStart(game.stage) ? { members: memberNames(p.members) } : {}), // (who is in which team)
   }));
   const live = {
     v: 1,
     // The TV ignores a stale `reveal` once this no longer matches the `present` question
     // (the two channels arrive in any order), so e.g. a map never re-frames the previous answer.
     qKey: questionKey(game),
-    stage: ["intro", "question", "board", "end"].includes(game.stage) ? game.stage : "intro",
+    stage: stageOr(game.stage, SHOWN_STAGES),
+    launch: !!opts.launch,
     revealed: !!game.revealed,
     hintsShown: Math.max(1, num(game.hintsShown, 1)),
     step: Math.max(0, num(opts.step, 0)),
@@ -2577,7 +2595,7 @@ export function normalizePresent(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const out = {
     qKey: str(raw.qKey) || `${num(raw.ri, 0)}-${num(raw.qi, 0)}`,
-    stage: ["intro", "question", "board", "end"].includes(raw.stage) ? raw.stage : "intro",
+    stage: stageOr(raw.stage, SHOWN_STAGES),
     ri: num(raw.ri, 0),
     qi: num(raw.qi, 0),
     total: num(raw.total, 0),
@@ -2661,7 +2679,8 @@ export function normalizeLive(raw) {
   }
   return {
     qKey: str(raw.qKey),
-    stage: ["intro", "question", "board", "end"].includes(raw.stage) ? raw.stage : "intro",
+    stage: stageOr(raw.stage, SHOWN_STAGES),
+    launch: !!raw.launch,
     revealed: !!raw.revealed,
     hintsShown: Math.max(1, num(raw.hintsShown, 1)),
     step: Math.max(0, num(raw.step, 0)),
@@ -2691,6 +2710,7 @@ export function normalizeLive(raw) {
       score: num(p?.score, 0),
       color: typeof p?.color === "string" ? p.color : null,
       emoji: typeof p?.emoji === "string" ? p.emoji : null,
+      ...(Array.isArray(p?.members) ? { members: memberNames(p.members) } : {}),
     })),
     reveal,
   };

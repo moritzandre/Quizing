@@ -24,6 +24,7 @@ import {
   answerRows,
   roundRules,
   isBuzzRace,
+  beforeStart,
   admitPhones,
   withoutPlayer,
   auctionOf,
@@ -2585,6 +2586,75 @@ describe("momentOf (what the remote saw when it was tapped)", () => {
 
   it("doesn't change with what doesn't matter for going on", () => {
     expect(seen({ hintsShown: 3 }, { value: 7, step: 2, morphProgress: 0.4, showStandings: true })).toBe(seen({}));
+  });
+
+  it("knows whether the flight to the first round has begun: a second tap on the start must not skip it", () => {
+    const [waits, flies] = [seen({ stage: "start" }), seen({ stage: "start" }, { launch: true })];
+    expect(waits).not.toBe(flies);
+    expect(seen({ stage: "intro" })).not.toBe(flies);
+  });
+});
+
+describe("before the first round", () => {
+  const quiz = normalizeQuiz({
+    title: "Friday",
+    rounds: [
+      { type: "classic", title: "Secret round", timer: 20, questions: [{ q: "Secret question", a: "Secret answer" }] },
+      { type: "choice", title: "Another", questions: [{ q: "Q", options: ["A", "B"], correct: 1 }] },
+    ],
+  });
+  const players = [
+    {
+      id: "a",
+      name: "Reds",
+      score: 0,
+      deviceIds: ["d1", "d2"],
+      members: [{ name: "Ann" }, { name: " " }, { name: "Bo" }],
+    },
+    { id: "b", name: "Blues", score: 0 },
+  ];
+  const game = (over) => ({ ...normalizeGame({ quiz, players, mode: "teams", stage: "start" }), ...over });
+
+  it("a game can wait for its start, and is still waiting after a reload", () => {
+    expect(game().stage).toBe("start");
+    expect(beforeStart("start")).toBe(true);
+    expect(beforeStart("intro")).toBe(false);
+    // the lobby is only something to be shown: there is no game in it yet
+    expect(beforeStart("lobby")).toBe(true);
+    expect(normalizeGame({ quiz, players, stage: "lobby" }).stage).toBe("intro");
+  });
+
+  it("the TV shows the lobby and the start, but nothing of what is to come", () => {
+    for (const stage of ["lobby", "start"]) {
+      const present = normalizePresent(buildPresentQ(game({ stage })));
+      expect(present).toMatchObject({ stage, quizTitle: "Friday", total: 2, roundType: null, roundTitle: "" });
+      expect(present.rules).toEqual([]);
+      const live = normalizeLive(buildLive(game({ stage, revealed: true })));
+      expect(live).toMatchObject({ stage, launch: false });
+      expect(JSON.stringify([buildPresentQ(game({ stage })), live])).not.toContain("Secret");
+    }
+    expect(buildPresentQ(game({ stage: "intro" }))).toMatchObject({ roundType: "classic", roundTitle: "Secret round" });
+  });
+
+  it("the TV shows the lobby before there is a game", () => {
+    const lobby = { stage: "lobby", quiz, players: [] };
+    expect(normalizePresent(buildPresentQ(lobby))).toMatchObject({ stage: "lobby", ri: 0, total: 2 });
+    expect(normalizeLive(buildLive(lobby))).toMatchObject({ stage: "lobby", standings: [] });
+  });
+
+  it("everybody hears that it takes off", () => {
+    expect(normalizeLive(buildLive(game(), { launch: true })).launch).toBe(true);
+    expect(normalizeLive({ launch: "yes" }).launch).toBe(true);
+    expect(normalizeLive({}).launch).toBe(false);
+  });
+
+  it("who is in which team is only told as long as everybody waits", () => {
+    const membersAt = (stage) => normalizeLive(buildLive(game({ stage }))).standings.map((s) => s.members);
+    expect(membersAt("lobby")).toEqual([["Ann", "Bo"], []]);
+    expect(membersAt("start")).toEqual([["Ann", "Bo"], []]);
+    expect(membersAt("question")).toEqual([undefined, undefined]);
+    const junk = normalizeLive({ standings: [{ id: "a", name: "A", members: [5, null, { name: "Cy" }, "Di", {}] }] });
+    expect(junk.standings[0].members).toEqual(["Cy", "Di"]);
   });
 });
 

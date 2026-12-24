@@ -53,7 +53,7 @@ export const NIGHT = {
   flakeColors: ["#7f9ccb", "#c5d8f3", "#ffffff"],
 };
 
-const DAY = {
+export const DAY = {
   sky: ["#86bde8", "#a9d2f1", "#cbe4f7", "#e6f1fb", "#fdf1e4"],
   disc: ["#fffef8", "#fff6d8", "#ffeeb8"],
   crater: null,
@@ -98,13 +98,16 @@ const BULBS = [
 ];
 const BAUBLES = ["#e23b3b", "#f2b632", "#5aa9f0", "#c86be0", "#f5f5f5"];
 
-/* ---- sky and land ---- */
+/* ---- sky and land ----
+   All of it goes on beyond the left edge of the screen, for whoever comes flying from there
+   (journeyPainter.js): `x0` is where the picture starts, seen from that edge. */
 
-function paintSky(ctx, scene) {
-  const { W, H, P, moon } = scene;
+export function paintSky(ctx, scene, x0 = 0, width = scene.W) {
+  const { H, P, moon } = scene;
   const sky = ramp(P.sky, 15);
   const disc = ramp(P.disc, 5);
-  paintPixels(ctx, W, H, (x, y) => {
+  paintPixels(ctx, width, H, (px, y) => {
+    const x = px + x0;
     const dx = x - moon.x;
     const dy = y - moon.y;
     const d = Math.hypot(dx, dy);
@@ -112,7 +115,7 @@ function paintSky(ctx, scene) {
     const halo = Math.max(0, 1 - (d - moon.r) / (moon.r * 5.5)) ** 2 * 0.45;
     return pick(sky, y / (H * 0.74) + halo, x, y);
   });
-  if (P.crater)
+  if (P.crater && !x0)
     for (const [cx, cy, cr] of [
       [-0.35, -0.2, 0.2],
       [0.3, 0.25, 0.27],
@@ -136,22 +139,20 @@ function scatterStars({ W, H, moon }, rnd) {
   })).filter((s) => Math.hypot(s.x - moon.x, s.y - moon.y) > moon.r * 1.7);
 }
 
-/** Mountains and the far hill; returns the hill's skyline for things to stand on. */
-function paintFarLand(ctx, scene, rnd) {
-  const { W, H, u, P, moon } = scene;
+/**
+ * Raise mountains and the far hill in front of them.
+ * @param {object} land `rough` = little steps along the crests, one for every column of the picture.
+ * @returns {number[]} the hill's skyline, for things to stand on
+ */
+export function raiseLand(ctx, { W, H, u, P, moon }, { peaks: found, rough, x0 = 0 }) {
+  const width = rough.length;
   const foot = H * 0.72;
-  const count = Math.max(4, Math.round(W / (u * 0.19)));
-  const rough = Array.from({ length: W }, () => (rnd() < 0.3 ? 1 : 0));
-  const peaks = Array.from({ length: count }, (_, i) => {
-    const px = ((i + 0.5 + (rnd() - 0.5) * 0.6) / count) * W;
-    const edge = Math.abs(px / W - 0.5) * 2; // lower towards the middle
-    const h = u * (0.075 + 0.11 * edge * edge + rnd() * 0.05);
-    const w = h * (1.5 + rnd() * 0.6);
-    const top = Array.from({ length: W }, (_, x) => Math.round(foot - h * (1 - Math.abs(x - px) / w) + rough[x]));
-    return { x: px, h, top, seed: rnd() * 9 };
-  }).sort((a, b) => a.h - b.h); // the low ones stand in front of the high ones
-  const hillTop = Array.from({ length: W }, (_, x) => {
-    const f = x / W;
+  const peaks = found.map((p) => ({
+    ...p,
+    top: rough.map((step, i) => Math.round(foot - p.h * (1 - Math.abs(i + x0 - p.x) / p.w) + step)),
+  }));
+  const hillTop = Array.from({ length: width }, (_, i) => {
+    const f = (i + x0) / W;
     const wave = 0.02 * Math.sin(f * 6.3 + 0.8) + 0.01 * Math.sin(f * 15 + 2) - 0.05 * Math.abs(f - 0.5);
     return Math.round(H * 0.772 + u * wave);
   });
@@ -159,12 +160,13 @@ function paintFarLand(ctx, scene, rnd) {
   const shade = ramp(P.peakShade, 7);
   const hill = ramp(P.hill, 8);
   const crest = ramp([P.hillCrest, P.hillCrest], 2)[0];
-  paintPixels(ctx, W, H, (x, y) => {
-    if (y >= hillTop[x]) {
-      const depth = y - hillTop[x];
+  paintPixels(ctx, width, H, (i, y) => {
+    const x = i + x0;
+    if (y >= hillTop[i]) {
+      const depth = y - hillTop[i];
       return depth === 0 ? crest : pick(hill, depth / (H * 0.15), x, y);
     }
-    const peak = peaks.find((p) => y >= p.top[x]);
+    const peak = peaks.find((p) => y >= p.top[i]);
     if (!peak) return 0;
     const down = y - (foot - peak.h);
     const side = moon.x > peak.x ? 1 : -1; // the moonlit flank
@@ -174,17 +176,61 @@ function paintFarLand(ctx, scene, rnd) {
   return hillTop;
 }
 
-/** The snowy foreground; returns its skyline. */
-function paintGround(ctx, { W, H, u, P }, groundTop) {
+const crests = (n, rnd) => Array.from({ length: n }, () => (rnd() < 0.3 ? 1 : 0));
+
+/** The low peaks stand in front of the high ones. */
+const byHeight = (peaks) => peaks.sort((a, b) => a.h - b.h);
+
+/** Mountains and the far hill of a whole screen; returns the hill's skyline. */
+function paintFarLand(ctx, scene, rnd) {
+  const { W, u } = scene;
+  const count = Math.max(4, Math.round(W / (u * 0.19)));
+  const rough = crests(W, rnd);
+  scene.peaks = byHeight(
+    Array.from({ length: count }, (_, i) => {
+      const x = ((i + 0.5 + (rnd() - 0.5) * 0.6) / count) * W;
+      const edge = Math.abs(x / W - 0.5) * 2; // lower towards the middle
+      const h = u * (0.075 + 0.11 * edge * edge + rnd() * 0.05);
+      return { x, h, w: h * (1.5 + rnd() * 0.6), seed: rnd() * 9 };
+    }),
+  );
+  return raiseLand(ctx, scene, { peaks: scene.peaks, rough });
+}
+
+/**
+ * The same mountains and hill as they go on to the west, `width` art pixels up to the edge of the
+ * screen. Whatever stands at the edge there has its other half here.
+ */
+export function paintFarWest(ctx, scene, width, rnd) {
+  const { u } = scene;
+  const more = [];
+  for (let x = -u * 0.2; x > -width - u * 0.2; x -= u * (0.13 + rnd() * 0.12)) {
+    const h = u * (0.09 + rnd() * 0.12);
+    const w = h * (1.5 + rnd() * 0.6);
+    if (x + w < 0) more.push({ x, h, w, seed: rnd() * 9 });
+  }
+  const peaks = byHeight([...scene.peaks, ...more]);
+  return raiseLand(ctx, scene, { peaks, rough: crests(width, rnd), x0: -width });
+}
+
+/** How high the snow lies at x (an art pixel, also beyond the edges of the screen). */
+export const groundLine = ({ W, H, u }, x) => {
+  const f = x / W;
+  return Math.round(H * 0.888 + u * (0.018 * Math.sin(f * 5 + 3.6) + 0.007 * Math.sin(f * 14)));
+};
+
+/** The snowy foreground below its skyline `groundTop`. */
+export function paintGround(ctx, { H, u, P }, groundTop, x0 = 0) {
   const snow = ramp(P.ground, 12);
   const crest = ramp([P.groundCrest, P.groundCrest], 2)[0];
-  paintPixels(ctx, W, H, (x, y) => {
-    const depth = y - groundTop[x];
+  paintPixels(ctx, groundTop.length, H, (i, y) => {
+    const depth = y - groundTop[i];
     if (depth < 0) return 0;
-    if (depth === 0 || (depth === 1 && (x * 7) % 5 < 2)) return crest;
+    const x = i + x0;
+    if (depth === 0 || (depth === 1 && (((x * 7) % 5) + 5) % 5 < 2)) return crest;
     // soft drifts across the snow
     const drift = 0.09 * Math.sin(x * 0.045 + depth * 0.22) + 0.05 * Math.sin(x * 0.11 - depth * 0.3);
-    return pick(snow, depth / Math.max(u * 0.12, H - groundTop[x]) + drift, x, y);
+    return pick(snow, depth / Math.max(u * 0.12, H - groundTop[i]) + drift, x, y);
   });
 }
 
@@ -211,21 +257,21 @@ export function pine(ctx, x, base, h, tones, snow, sun = 1) {
 
 /* ---- the village ---- */
 
-function addWindow(ctx, { P, windows }, x, y, w, h, rnd) {
+export function addWindow(ctx, { P, windows }, x, y, w, h, rnd) {
   box(ctx, x - 1, y - 1, w + 2, h + 2, P.bars);
   box(ctx, x - 1, y + h + 1, w + 2, 1, P.snow[0]); // snow on the sill
   box(ctx, x, y, w, h, P.glass);
   windows.push({ x: Math.round(x), y: Math.round(y), w, h, r: rnd() });
 }
 
-function addChimney(ctx, { P, chimneys }, x, y, h) {
+export function addChimney(ctx, { P, chimneys }, x, y, h) {
   box(ctx, x, y - h, 5, h + 2, P.brick);
   box(ctx, x + 3, y - h, 2, h + 2, P.walls[0][1]);
   box(ctx, x - 1, y - h - 2, 7, 2, P.snow[0]);
   chimneys.push({ x: Math.round(x) + 2, y: Math.round(y - h - 3) });
 }
 
-const addLight = ({ lights }, x, y, i, r, size = 1) =>
+export const addLight = ({ lights }, x, y, i, r, size = 1) =>
   lights.push({
     x: Math.round(x),
     y: Math.round(y),
@@ -269,7 +315,7 @@ export function gableHouse(ctx, scene, x, base, w, h, [wall, dark], rnd) {
 }
 
 /** The long side of a house or a church nave: one big snowy roof. */
-function longHouse(ctx, scene, x, base, w, h, [wall, dark], rnd, church = false) {
+export function longHouse(ctx, scene, x, base, w, h, [wall, dark], rnd, church = false) {
   const { P } = scene;
   const top = base - h;
   const roof = Math.round(h * 0.95);
@@ -296,7 +342,7 @@ function longHouse(ctx, scene, x, base, w, h, [wall, dark], rnd, church = false)
   }
 }
 
-function church(ctx, scene, x, base, k, rnd) {
+export function church(ctx, scene, x, base, k, rnd) {
   const { P } = scene;
   const nave = Math.round(24 * k);
   const tw = Math.round(6 * k) * 2 + 1;
@@ -323,7 +369,7 @@ function church(ctx, scene, x, base, k, rnd) {
 }
 
 /** Warm light falling out of the windows onto the snow. */
-function paintGlow(ctx, { windows, P, H }, groundTop) {
+export function paintGlow(ctx, { windows, P, H }, groundTop) {
   for (const w of windows) {
     const cx = w.x + w.w / 2;
     const y0 = groundTop[clamp(Math.round(cx), 0, groundTop.length - 1)] + 1;
@@ -517,41 +563,46 @@ export function paintRoofs(S, h) {
 
 /* ---- the whole picture ---- */
 
+/** How big houses and firs are on a screen whose shorter side is `u`. */
+export const scaleOf = (u) => clamp(u / 270, 0.72, 1.5);
+
+/** The fir at the left edge of the screen (its place in `u`, its size), half of which stands beyond it. */
+export const EDGE_FIR = [0.03, 30];
+
 /**
  * Paint the scenery for a screen of W×H art pixels.
  * @param {number} W
  * @param {number} H
  * @param {boolean} night Night for the dark theme, day for the light one.
- * @returns two canvases (`back` = sky, `front` = land, transparent above it) plus
- *   the things to animate: stars, windows, chimneys, lights, treeStar, moon.
+ * @returns canvases (`back` = sky, `front` = land, transparent above it, which consists of
+ *   `far` = the mountains and `near` = the village) plus the things to animate: stars, windows,
+ *   chimneys, lights, treeStar, moon.
  */
 export function paintScenery(W, H, night) {
   const u = Math.min(W, H);
   const rnd = seeded(24);
   const P = night ? NIGHT : DAY;
-  const back = makeCanvas(W, H);
-  const front = makeCanvas(W, H);
+  const [back, far, near, front] = Array.from({ length: 4 }, () => makeCanvas(W, H));
   const moon = { x: Math.round(W * 0.8), y: Math.round(H * 0.21), r: Math.round(u * 0.06) };
-  const scene = { W, H, u, night, P, back, front, moon, windows: [], chimneys: [], lights: [], treeStar: null };
+  const scene = { W, H, u, night, P, back, far, near, front, moon };
+  Object.assign(scene, { windows: [], chimneys: [], lights: [], treeStar: null });
   paintSky(back.getContext("2d"), scene);
   scene.stars = scatterStars(scene, rnd);
 
-  const ctx = front.getContext("2d");
-  const hillTop = paintFarLand(ctx, scene, rnd);
-  const groundTop = Array.from({ length: W }, (_, x) => {
-    const f = x / W;
-    return Math.round(H * 0.888 + u * (0.018 * Math.sin(f * 5 + 3.6) + 0.007 * Math.sin(f * 14)));
-  });
+  const behind = far.getContext("2d");
+  const ctx = near.getContext("2d");
+  const hillTop = paintFarLand(behind, scene, rnd);
+  const groundTop = Array.from({ length: W }, (_, x) => groundLine(scene, x));
   const groundAt = (x) => groundTop[clamp(Math.round(x), 0, W - 1)];
 
   // a hazy forest along the far hill, thinning out towards the middle
   for (let x = 1; x < W; x += 2 + Math.floor(rnd() * 5)) {
     const edge = Math.abs(x / W - 0.5) * 2;
     if (rnd() < 0.16 + edge * 0.9)
-      pine(ctx, x, hillTop[x] + 1 + Math.floor(rnd() * 4), Math.round(5 + rnd() * 4 + edge * 5), P.farPine);
+      pine(behind, x, hillTop[x] + 1 + Math.floor(rnd() * 4), Math.round(5 + rnd() * 4 + edge * 5), P.farPine);
   }
   // firs between the houses, then the houses themselves, a few firs in front
-  const k = clamp(u / 270, 0.72, 1.5);
+  const k = scaleOf(u);
   const firs = (spots) => {
     for (const [from, size] of spots) {
       const x = Math.round(from < 0 ? W + from * u : from * u);
@@ -559,7 +610,7 @@ export function paintScenery(W, H, night) {
     }
   };
   firs([
-    [0.03, 30],
+    EDGE_FIR,
     [0.1, 24],
     [0.24, 29],
     [0.45, 21],
@@ -596,5 +647,9 @@ export function paintScenery(W, H, night) {
   stamp(ctx, ORNAMENTS.gift, treeX - Math.round(treeH * 0.34), treeBase - 6, wrap("#2f7de0", "#1f5cae", "#ffffff"));
   stamp(ctx, ORNAMENTS.gift, treeX - Math.round(treeH * 0.2), treeBase - 4);
   stamp(ctx, ORNAMENTS.gift, treeX + Math.round(treeH * 0.1), treeBase - 5, wrap("#8d55d6", "#6a3bab", "#ffe28a"));
+
+  const both = front.getContext("2d");
+  both.drawImage(far, 0, 0);
+  both.drawImage(near, 0, 0);
   return scene;
 }

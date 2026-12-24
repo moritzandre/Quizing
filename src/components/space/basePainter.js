@@ -90,6 +90,9 @@ const DAY = {
   smokeAlpha: 0.85,
 };
 
+/** The colours of everything that is built, wherever it stands. */
+export const toolsOf = (night) => (night ? NIGHT : DAY);
+
 /** `hex` pulled towards another colour. */
 export const mix = (hex, other, amount) => {
   const a = rgb(hex);
@@ -105,7 +108,7 @@ export const mix = (hex, other, amount) => {
 
 /** The land takes on some of the sky's colour. */
 function palette(night, world) {
-  const P = night ? NIGHT : DAY;
+  const P = toolsOf(night);
   const sky = night ? world.night.sky : world.day.sky;
   const tint = night ? sky[3] : sky[1];
   const soft = (list, amount) => list.map((c) => mix(c, tint, amount));
@@ -215,7 +218,7 @@ const worldSeed = (world) => (world.nebula ?? world.planet.seed) * 13 + 5;
 /* ---- the land ---- */
 
 /** Fill everything below a skyline: a crest on top, then a dithered slope. */
-function slope(ctx, w, h, topAt, crest, colors, depth) {
+export function slope(ctx, w, h, topAt, crest, colors, depth) {
   const tones = ramp(colors, 10);
   const edge = ramp([crest, crest], 2)[0];
   paintPixels(ctx, w, h, (x, y) => {
@@ -245,10 +248,10 @@ const rock = (ctx, P, x, y, r) => {
 
 /* ---- the base ---- */
 
-const lamp = (scene, x, y, color, r, size = 1) =>
+export const lamp = (scene, x, y, color, r, size = 1) =>
   scene.lamps.push({ x: Math.round(x), y: Math.round(y), color, r, size });
 
-function pane(ctx, scene, x, y, w, h, r, cool = false) {
+export function pane(ctx, scene, x, y, w, h, r, cool = false) {
   const { P } = scene;
   const at = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), r, cool };
   box(ctx, at.x - 1, at.y - 1, at.w + 2, at.h + 2, P.metal[3]);
@@ -315,7 +318,7 @@ function dome(ctx, scene, cx, base, r, rnd) {
 }
 
 /** A habitat: a tube on legs, with windows and a stripe. */
-function habitat(ctx, scene, x, base, w, h, rnd, legs = 3) {
+export function habitat(ctx, scene, x, base, w, h, rnd, legs = 3) {
   const { P } = scene;
   x = Math.round(x);
   for (const lx of [x + 3, x + w - 5]) box(ctx, lx, base - legs, 2, legs + 2, P.metal[3]);
@@ -332,7 +335,7 @@ function habitat(ctx, scene, x, base, w, h, rnd, legs = 3) {
 }
 
 /** The control tower: a stalk with a glass cabin and a beacon on top. */
-function tower(ctx, scene, cx, base, h, rnd) {
+export function tower(ctx, scene, cx, base, h, rnd) {
   const { P, k } = scene;
   cx = Math.round(cx);
   const cabin = Math.round(10 * k);
@@ -357,7 +360,7 @@ function tower(ctx, scene, cx, base, h, rnd) {
 }
 
 /** The red frame next to the rocket, with a lift, platforms and two arms. */
-function gantry(ctx, scene, x, base, w, h, armTo) {
+export function gantry(ctx, scene, x, base, w, h, armTo) {
   const { P, k } = scene;
   const [light, middle, dark] = P.red;
   for (let j = 0; j < h; j++) {
@@ -403,7 +406,7 @@ function launchPad(ctx, scene, cx, base, w, rnd) {
 }
 
 /** Round tanks on legs. */
-function tanks(ctx, scene, x, base, r, n) {
+export function tanks(ctx, scene, x, base, r, n) {
   const { P } = scene;
   for (let i = 0; i < n; i++) {
     const cx = Math.round(x + i * (r * 2 + 3));
@@ -431,7 +434,7 @@ function solar(ctx, scene, x, base, w, h) {
 }
 
 /** Light from a window or a door, falling on the ground. */
-function glow(ctx, { P }, cx, y, half, depth) {
+export function glow(ctx, { P }, cx, y, half, depth) {
   if (!P.glowOnGround) return;
   ctx.globalAlpha = 0.5;
   for (let j = 0; j < depth; j++)

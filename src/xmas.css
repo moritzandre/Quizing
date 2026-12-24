@@ -22,6 +22,7 @@
   --color-indigo-800: #14532d;
   --color-indigo-900: #12432a;
   --color-indigo-950: #072014;
+  --qn-count-edge: #b91c1c; /* below the numbers of the countdown (Countdown.jsx) */
 }
 /* Night: neutrals turn from warm grey to moonlit blue, to sit on the winter sky. */
 .xmas.dark {

@@ -11,7 +11,8 @@ import { race } from "../../recap/arcade/race.js";
 import { glyphsForDelta } from "../../recap/recapShared.js";
 import { between, box, clamp, makeCanvas, oneOf, rasterise } from "../../scene/pixelTools.js";
 import { REINDEER } from "../art.js";
-import { createSnow, drawAurora, drawStars, drawVillage, parcel } from "../sceneryLife.js";
+import { drawStars } from "../../scene/sky.js";
+import { createSnow, drawAurora, drawVillage, parcel } from "../sceneryLife.js";
 import { paintNight, paintRoofs } from "../sceneryPainter.js";
 
 /** A player's sleigh, flying to the right: T, t and L are their colour. */
