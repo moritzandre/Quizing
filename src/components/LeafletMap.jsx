@@ -248,9 +248,11 @@ export default function LeafletMap({
     if (c) window.open(`https://www.mapillary.com/app/?lat=${c.lat}&lng=${c.lng}&z=15`, "_blank", "noopener");
   };
 
+  // `isolate`: Leaflet stacks its layers and buttons at z-index 100 to 1000. Among themselves
+  // that's fine, but on the page they would lie on top of every dialog.
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${className}`}
+      className={`relative isolate w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${className}`}
     >
       <div ref={elRef} role="application" aria-label={t("map.label")} className="h-full w-full" />
 
