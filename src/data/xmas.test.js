@@ -75,6 +75,12 @@ describe.each(["de", "en"])("built-in Christmas quiz (%s)", (lang) => {
     }
   });
 
+  it("ends with an auction in five categories", () => {
+    const finale = quiz.rounds.at(-1);
+    expect(finale.type).toBe("whoknows");
+    expect(finale.questions).toHaveLength(5);
+  });
+
   it("the whole of a long list reaches the host remote, and only that", () => {
     const ri = quiz.rounds.findIndex((r) => r.type === "whoknows");
     quiz.rounds[ri].questions.forEach((q, qi) => {

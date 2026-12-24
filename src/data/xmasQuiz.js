@@ -89,6 +89,40 @@ const FILMS = [
   ["Stirb langsam 2", "Die Hard 2", 1990, 240],
 ];
 
+/**
+ * “Merry Christmas” in other languages: [the language in German, in English, how it is said there, how an English
+ * reader would spell that if it isn't the same].
+ */
+const GREETINGS = [
+  ["Bulgarisch", "Bulgarian", "Vesela Koleda"],
+  ["Dänisch", "Danish", "Glædelig jul"],
+  ["Deutsch", "German", "Frohe Weihnachten"],
+  ["Englisch", "English", "Merry Christmas"],
+  ["Finnisch", "Finnish", "Hyvää joulua"],
+  ["Französisch", "French", "Joyeux Noël"],
+  ["Griechisch", "Greek", "Kala Christougenna"],
+  ["Hawaiianisch", "Hawaiian", "Mele Kalikimaka"],
+  ["Irisch", "Irish", "Nollaig Shona"],
+  ["Italienisch", "Italian", "Buon Natale"],
+  ["Japanisch", "Japanese", "Merī Kurisumasu"],
+  ["Kroatisch", "Croatian", "Sretan Božić"],
+  ["Latein", "Latin", "Natale hilare"],
+  ["Niederländisch", "Dutch", "Vrolijk kerstfeest"],
+  ["Norwegisch", "Norwegian", "God jul"],
+  ["Polnisch", "Polish", "Wesołych Świąt"],
+  ["Portugiesisch", "Portuguese", "Feliz Natal"],
+  ["Rumänisch", "Romanian", "Crăciun fericit"],
+  ["Russisch", "Russian", "S Roschdestwom", "S Rozhdestvom"],
+  ["Schwedisch", "Swedish", "God jul"],
+  ["Serbisch", "Serbian", "Srećan Božić"],
+  ["Slowakisch", "Slovak", "Veselé Vianoce"],
+  ["Spanisch", "Spanish", "Feliz Navidad"],
+  ["Tschechisch", "Czech", "Veselé Vánoce"],
+  ["Türkisch", "Turkish", "Mutlu Noeller"],
+  ["Ukrainisch", "Ukrainian", "S Risdwom", "Z Rizdvom"],
+  ["Ungarisch", "Hungarian", "Boldog karácsonyt"],
+];
+
 /** @param {"de"|"en"} lang */
 function build(lang) {
   const de = lang === "de";
@@ -805,9 +839,71 @@ function build(lang) {
         type: "whoknows",
         title: t("Die große Bescherung", "The Big Unwrapping"),
         timer: 15,
+        // Lists that leave nothing to argue about, short enough to find an answer while the clock runs. The last
+        // three count double.
         questions: [
           {
             id: "x12a",
+            q: t(
+              "Zutaten aus dem Lied „In der Weihnachtsbäckerei“",
+              "What the singer of “Santa Baby” wants for Christmas",
+            ),
+            answers: de
+              ? [
+                  "Mehl",
+                  "Milch",
+                  "Schokolade",
+                  "Honig (manche singen „Zucker“)",
+                  "Nüsse",
+                  "Sukkade (Zitronat)",
+                  "Zimt",
+                  "Butter",
+                  "Ei",
+                ]
+              : [
+                  "A sable coat",
+                  "A convertible",
+                  "A yacht",
+                  "The deed to a platinum mine",
+                  "A duplex",
+                  "Cheques",
+                  "Decorations from Tiffany's",
+                  "A ring",
+                ],
+            ordered: false,
+            points: 5,
+          },
+          {
+            id: "x12b",
+            q: t(
+              "Womit Kevin „allein zu Haus“ die Einbrecher ärgert",
+              "What Kevin has in store for the burglars in “Home Alone”",
+            ),
+            answers: [
+              t("Farbeimer", "Paint cans"),
+              t("Bügeleisen", "Falling iron"),
+              t("Glühender Türknauf", "Red-hot doorknob"),
+              t("Spielzeugautos", "Toy cars"),
+              t("Christbaumkugeln", "Christmas baubles"),
+              t("Vereiste Stufen", "Icy steps"),
+              t("Lötlampe (Flamme)", "Blowtorch"),
+              t("Teer auf der Treppe", "Tar on the stairs"),
+              t("Nagel auf der Treppe", "Nail on the stairs"),
+              t("Folie voller Kleber", "Sticky cling film"),
+              t("Ladung Federn", "Shower of feathers"),
+              t("Luftgewehr", "BB gun"),
+              t("Stolperdraht", "Tripwire"),
+              t("Vogelspinne", "Tarantula"),
+              t("Gekapptes Seil", "Cut rope"),
+              t("Party mit Puppen", "Mannequin party"),
+              t("Gangsterfilm, Böller", "Gangster film, firecrackers"),
+              t("Licht im Haus", "Lights on"),
+            ],
+            ordered: false,
+            points: 5,
+          },
+          {
+            id: "x12c",
             q: t("Die Rentiere des Weihnachtsmanns", "Santa's reindeer"),
             answers: ["Dasher", "Dancer", "Prancer", "Vixen", "Comet", "Cupid", "Donner", "Blitzen", "Rudolph"],
             ordered: false,
@@ -815,7 +911,7 @@ function build(lang) {
           },
           de
             ? {
-                id: "x12b",
+                id: "x12d",
                 q: "Figuren in der Weihnachtskrippe",
                 answers: words(
                   "Maria, Josef, Jesuskind, Ochse, Esel, Schaf, Hirte, Engel, Caspar, Melchior, Balthasar, Kamel",
@@ -824,7 +920,7 @@ function build(lang) {
                 points: 10,
               }
             : {
-                id: "x12b",
+                id: "x12d",
                 q: "The gifts from “The Twelve Days of Christmas”",
                 answers: [
                   "A partridge in a pear tree",
@@ -844,15 +940,14 @@ function build(lang) {
                 points: 10,
               },
           {
-            id: "x12c",
-            q: t("Wörter, die mit „Weihnachts…“ anfangen", "Words that follow “Christmas …”"),
-            answers: words(
-              de
-                ? "…abend, …bäckerei, …baum, …beleuchtung, …brief, …dekoration, …engel, …essen, …feier, …ferien, …fest, …film, …gans, …gebäck, …geld, …geschenk, …geschichte, …gruß, …insel, …karte, …kugel, …lied, …mann, …markt, …musik, …mütze, …oratorium, …papier, …plätzchen, …post, …pullover, …pyramide, …schmuck, …stern, …stimmung, …tag, …teller, …wunder, …wunsch, …zeit"
-                : "album, baubles, bonus, cactus, cake, card, carol, concert, cookies, cracker, Day, decorations, dinner, Eve, film, gift, holidays, Island, jumper, lights, market, miracle, morning, movie, music, ornament, party, play, present, pudding, shopping, song, spirit, star, stocking, story, sweater, time, tree, wreath",
-            ),
+            id: "x12e",
+            q: t("„Frohe Weihnachten“ in anderen Sprachen", "“Merry Christmas” in other languages"),
+            // (by language: that is what the host looks for)
+            answers: GREETINGS.filter(([, language]) => language !== t("German", "English"))
+              .map(([german, english, said, spelt = said]) => t(`${german}: ${said}`, `${english}: ${spelt}`))
+              .sort((a, b) => a.localeCompare(b, lang)),
             ordered: false,
-            points: 5,
+            points: 10,
           },
         ],
       },
