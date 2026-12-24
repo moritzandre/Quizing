@@ -30,15 +30,16 @@ A host-led party quiz app. One host screen runs the show; players can buzz in, d
 Other features:
 
 - **Two editions** — the standard one is a journey through space, the **Christmas Edition** is set in a winter village. Each brings its own living pixel-art scenery, round intros, timers, buzzers, minigames and sounds; the host switches on the home screen, and phones and TV follow. The Christmas Edition comes with a ready-made Christmas quiz in twelve rounds (English and German).
+- **Everybody takes off together** — after the lobby comes a start screen. Phones, TV, remote and the host's computer each have a lamp that says whether they are ready, and in the scenery below everybody climbs aboard. One press (on the computer or the remote), a countdown on every screen, and all of them fly into the first round: with Santa's sleigh from the North Pole over a small town to the village, or with a rocket from Earth through a warp gate to the moon base. The flight takes nine seconds and can be skipped.
 - **Scoring that stays exciting** — where everybody answers at once, a quick right answer earns up to 50 % extra; the closest guesses are paid by place (100 / 50 / 25 %); at the buzzer a wrong answer gives the others a chance. Every round says in its intro what counts, and a switch in the builder turns the extras off. Nobody gets points for being behind.
 - **Teams** — play solo (one entry per player) or split into teams. In team mode each team is one scoring entity and phones pick which team they're on when they join.
 - **Phone avatars** — players pick a **pixel-art character and a colour** on their phone; they show up on the scoreboard, the podium, the TV and in the minigames.
 - **Phone buzzers & answers** — show a QR code; players join from their phones, buzz in (first-to-buzz lockout with a sound on the host screen), drop map pins, pick multiple-choice answers, and submit number guesses. Works on your local network — see below.
 - **Player score HUD (8-bit)** — each phone shows that player's own **live score and rank** in a retro arcade HUD: a pixel-font scoreboard that counts up, a `+N` coin-pop on every gain (and a level-up jingle when their rank climbs), and a between-questions leaderboard. The whole app wears a tasteful **8-bit aesthetic** (pixel display font on scores/labels, chunky arcade buzz button, chiptune blips) while keeping the colour palette and light/dark themes.
 - **Reconnect on reload** — if a player's phone reloads mid-game, it silently **rejoins the same room** (no re-typing) and keeps its score; a "leave / switch player" button hands the phone to someone else. The host's page may reload as well: scores, answers and the room stay. Whoever comes late just scans the code and plays along.
-- **Stream to a TV** — open `#/present/<code>` on any second screen on the same Wi-Fi for a clean, enlarged, read-only mirror of the host with an animated **podium-climb** scoreboard. Map pins stay hidden until reveal. No HDMI, no backend (it rides the same room) — e.g. cast a Chrome tab to a Google TV. See _Stream to a TV_ below.
-- **Host remote** — open `#/host/<code>` on a phone to drive the whole game without standing at the laptop: reveal, advance, **skip a whole round**, **give or take a player's points** (the round's value, plus fine ±1), hints, **play/pause/restart + extend a clip**, and toggle **Sound on TV**. It also **mirrors the live round** (the map, picture, and question/answer) on the phone, so you can run map rounds without looking at the PC. For **Who Knows More** it runs the entire auction from the phone — pick the winner and their claim, award the category, then tap each correct answer off the full list (which only the host's devices ever receive), bust, or showcase the answers. Its QR sits next to the TV one in the same dialog; keep it to yourself (it controls the game).
-- **Clip sound on the TV** — by default a clip plays on the host's own screen. Flip **Sound on TV** (in the dialog with the QR codes or on the host remote) to make the cast TV the speaker instead: the host drives play/pause/restart/extend from the phone or PC and the room hears it from the TV. The TV asks for a one-time tap to enable sound (browsers block silent autoplay). A buzz auto-pauses it; extending the clip ladder replays from the start at the new length.
+- **Stream to a TV** — open `#/present/<code>` on any second screen on the same Wi-Fi for a clean, enlarged, read-only mirror of the host with an animated **podium-climb** scoreboard. It can be set up from the lobby on, and its **full screen** is switched on the host's computer or the remote. Map pins stay hidden until reveal. No HDMI, no backend (it rides the same room) — e.g. cast a Chrome tab to a Google TV. See _Stream to a TV_ below.
+- **Host remote** — open `#/host/<code>` on a phone to drive the whole game without standing at the laptop: start the quiz, reveal, advance, **skip a whole round**, **give or take a player's points** (the round's value, plus fine ±1), hints, **play/pause/restart + extend a clip**, and toggle **Sound on TV** and the TV's **full screen**. It also **mirrors the live round** (the map, picture, and question/answer) on the phone, so you can run map rounds without looking at the PC. For **Who Knows More** it runs the entire auction from the phone — pick the winner and their claim, award the category, then tap each correct answer off the full list (which only the host's devices ever receive), bust, or showcase the answers. Its QR code only shows when you ask for it, because the players may be looking at the same screen; keep it to yourself (it controls the game).
+- **Clip sound on the TV** — by default a clip plays on the host's own screen. Flip **Sound on TV** (on the start screen, in the dialog with the QR codes or on the host remote) to make the cast TV the speaker instead: the host drives play/pause/restart/extend from the phone or PC and the room hears it from the TV. **Test the sound** lets you hear beforehand whether it does. A TV window that the host's page has opened may make a sound right away, any other TV page asks for a one-time tap (browsers block autoplay). A buzz auto-pauses it; extending the clip ladder replays from the start at the new length.
 - **Between-rounds recap minigames** — when a round ends, its points are played out as a random **pixel minigame** with everybody's avatar in it: invaders, a rocket race, towers or cows in space, sleighs, trees or snowmen at Christmas. Host and TV always play the same one, and it always finishes on the standings and the winner of the round. (Reduced-motion shows just the standings.)
 - **Quiz builder power tools** — drag-and-drop reordering, **image crop**, **video/audio trim** (start/end), a **satellite** map layer, **place search** to drop answer pins, and an embedded **Mapillary street view** on map questions.
 - **Templates, Creator Room & JSON import** — start a round or whole quiz from a template; open **Creator Room** to copy a schema prompt into any AI and paste the JSON back; or **import round(s) from JSON** (paste or upload) straight into the quiz you're editing.
@@ -48,7 +49,7 @@ Other features:
 - **Light / dark theme** — playful, colourful styling in both; toggle top-right, applied before first paint.
 - **Export/import** quizzes as `.quiz.json` (shareable with the Claude-artifact version of the app).
 - **Auto game persistence** — close the tab mid-game and resume; `#/play` restores on refresh.
-- **Host keyboard shortcuts**: `R` reveal · `H` hint/demorph · `N`/`→` next · `+`/`−` right or wrong at the buzzer, or the award sign (jeopardy) · `1–9` award to player N.
+- **Host keyboard shortcuts**: `R` reveal · `H` hint/demorph · `N`/`→` next (`Enter` works as well to start the quiz) · `+`/`−` right or wrong at the buzzer, or the award sign (jeopardy) · `1–9` award to player N. On the TV page: `F`, or OK on the TV's remote control, for full screen.
 
 ## Setup
 
@@ -80,15 +81,30 @@ It works with **no backend**: phones and host talk over two free public MQTT-ove
 
 ## Stream to a TV
 
-The host's game screen has a button **Phones, TV & remote** (the icon with a screen and a phone). It opens a dialog with three QR codes/links (if the game was started without phone buzzers, they can be enabled right there):
+TV and remote can come in as soon as the room is open, so that everything is ready before the quiz begins. The lobby has a line for them. The start screen after it has a card for every device, with a lamp that says whether it is there. During the game, the same cards are behind the button **Phones, TV & remote** (the icon with a screen and a phone); if the game was started without phone buzzers, they can be enabled right there.
 
-- **Players** (`#/join/<code>`) — for whoever comes later: scan, join, play along.
-- **TV screen** (`#/present/<code>`) — a clean, enlarged, **read-only** mirror of the current question; the answer appears only when the host reveals it, plus an animated **podium-climb** scoreboard. **Map pins are never shown on the TV** (the coordinates aren't even sent until reveal).
-- **Host remote** (`#/host/<code>`) — controls (reveal, advance, award, hints, …). Keep this one to yourself; anyone who opens it can drive the game.
+- **Phones** (`#/join/<code>`) — the players' way in, also for whoever comes later: scan, join, play along.
+- **TV** (`#/present/<code>`) — a clean, enlarged, **read-only** mirror of the current question; the answer appears only when the host reveals it, plus an animated **podium-climb** scoreboard. Before the first round it shows the way in and who has found it. **Map pins are never shown on the TV** until the reveal (the coordinates aren't even sent before). **Open TV window** opens it in a window of its own on the host's computer; the link on the card is for any other device.
+- **Remote** (`#/host/<code>`) — controls (start, reveal, advance, award, hints, …). Keep this one to yourself; anyone who opens it can drive the game.
 
 It reuses the same MQTT room, so there's no extra setup and no HDMI cable — just open the app via the LAN IP (not `localhost`), same as the phones.
 
-**Getting it onto a Google TV / Fire TV:** the easiest is to open `#/present/<code>` in **Chrome on your laptop** and use **⋮ → Cast… → your TV** (Google TV / any Chromecast) — nothing to type on the TV. It may well be a second tab of the browser the host uses; the game keeps running at full speed behind it. Alternatively, open the link directly in the TV's own browser (the Fire TV's Silk browser works). The host can also press **standings** to throw the live podium up on both screens.
+**Getting it onto a Google TV / Fire TV:** the easiest is Chrome on your laptop, and nothing has to be typed on the TV:
+
+1. **Open TV window** (in the lobby or on the start screen).
+2. Right-click in that window → **Cast…** → your TV (Google TV / any Chromecast).
+3. **Full screen**, on the host's page or on the remote. The order matters: while the window is being cast, full screen fills the TV and leaves the window as it is on the laptop. Before that, it would cover the laptop's own screen.
+
+The game keeps running at full speed behind other windows and tabs. Alternatively, open the link directly in the TV's own browser (the Fire TV's Silk browser works), or move the window to a second display. The host can also press **standings** to throw the live podium up on both screens.
+
+**What full screen depends on:** browsers only let a page fill the screen right after somebody has pressed something on it.
+
+| Pressed …                     | What happens                                                                                                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| on the TV page                | Its button, `F`, or OK on the TV's remote control: always works.                                                                                                                                    |
+| on the host's page            | Works at once for a TV window that this page has opened (Chrome and Edge know how to pass a press on). A TV page that was opened in any other way asks for one press of its own.                    |
+| on the remote                 | The browser may refuse it, because the press was on another device. Then the TV asks for one press, and the next click or key on the host's page does it as well. Leaving full screen always works. |
+| on a TV without a full screen | Some TV browsers and iPhones have none for web pages. The card says so.                                                                                                                             |
 
 ## Builder power tools
 
@@ -144,6 +160,9 @@ src/
     realtime.js             Rooms over public MQTT brokers for the buzzer + TV (framework-free)
     roomHost.js, roomGuest.js  The two sides of a room: nothing gets lost, nobody stays deaf
     cues.js                 "Something just happened in the game": what sounds and decorations listen to
+    launch.js               The countdown and the flight to the first round: how long they take, who sits aboard
+    screens.js              The TVs and remotes of a room, and how they are doing
+    tvWindow.js, fullscreen.js  The TV page in a window of its own; filling the screen, and whether that worked
   i18n/
     strings.js              English/German string catalogs + translate() (framework-free)
     I18nProvider.jsx        Language context/provider, useI18n() (t), LanguageToggle
@@ -168,8 +187,11 @@ src/
     PodiumClimb.jsx         Animated live standings (host overlay + TV)
     RoundBody.jsx           Read-only per-round renderer for the TV presenter
     PresenterView.jsx       TV page (#/present/<code>): clean read-only mirror of the host
-    HostRemoteView.jsx      Phone host controller (#/host/<code>): reveal/advance/award/hints over a ctrl channel
-    PlayView.jsx            Game screen: intro → question/board → final scores; timer, buzzer, phone pins/answers, auto-scoring, TV stream
+    Departure.jsx           TV before the first round: the way in, and who is coming along
+    HostRemoteView.jsx      Phone host controller (#/host/<code>): start/reveal/advance/award/hints over a ctrl channel
+    PlayView.jsx            Game screen: start → intro → question/board → final scores; timer, buzzer, phone pins/answers, auto-scoring, TV stream
+    StartView.jsx           Host's start screen between lobby and first round
+    Devices.jsx             Phones, TV, remote and computer: whether they are there, the way in, full screen and sound
     SetupView.jsx           Player/team entry (Solo/Teams toggle) + buzzer lobby
     Builder.jsx             Quiz editor for all round types; drag-and-drop; image crop; media trim; map satellite/search; templates
     BuzzerPanel.jsx         Host buzzer lobby: QR, room code, roster
