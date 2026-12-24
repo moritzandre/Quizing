@@ -385,6 +385,9 @@ export const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(
 /** Seconds per answer in a Who Knows More round without a timer of its own. */
 export const WHOKNOWS_SECS = 20;
 
+/** An auction with more answers than this shows them in more columns, and in the end instead of what was named. */
+export const LONG_LIST = 14;
+
 /** Rounds whose question is worth less with every step that makes it easier. */
 export const LADDER_TYPES = ["hints", "connect", "clip", "morph", "fusion"];
 const RULE_KEYS = ["perQuestion", "perAnswer", "speed", "places", "closest", "ladder", "sitOut", "passOn", "batch"];

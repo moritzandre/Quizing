@@ -48,7 +48,16 @@ import {
   ScoreGain,
   Words,
 } from "./ui.jsx";
-import { beforeStart, boardDone, clipLadderActive, isBuzzRace, isClip, momentOf, openCards } from "../lib/model.js";
+import {
+  LONG_LIST,
+  beforeStart,
+  boardDone,
+  clipLadderActive,
+  isBuzzRace,
+  isClip,
+  momentOf,
+  openCards,
+} from "../lib/model.js";
 import { tvNews } from "../lib/screens.js";
 import { ANYTHINGLE_DB } from "../data/anythingle.js";
 import { CharacterField } from "./anythingleTraits.jsx";
@@ -435,7 +444,7 @@ export default function HostRemoteView({ code }) {
                 <div key="answering" className="flex flex-col gap-3">
                   <p className="text-center text-xs text-stone-600 dark:text-stone-300">{t("play.wkClickHint")}</p>
                   <div
-                    className={`qn-stagger grid gap-1.5 ${wkAnswers.length > 14 ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-2"}`}
+                    className={`qn-stagger grid gap-1.5 ${wkAnswers.length > LONG_LIST ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-2"}`}
                   >
                     {wkRows.map((ai) => {
                       const got = wkPicked.includes(ai);

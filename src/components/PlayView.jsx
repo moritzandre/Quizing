@@ -37,6 +37,7 @@ import {
   uid,
   nextNonEmpty,
   WHOKNOWS_SECS,
+  LONG_LIST,
   HOST_RUN_TYPES,
   LADDER_TYPES,
   isBuzzRace,
@@ -2433,24 +2434,27 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
               )}
             </div>
 
-            {/* squares for the claimed answers, filling as the host clicks correct ones */}
-            <div className="mt-3 flex shrink-0 flex-wrap justify-center gap-2">
-              {Array.from({ length: wk.claimed }).map((_, si) => {
-                const pick = wk.picked[si];
-                return (
-                  <div
-                    key={si}
-                    className={`flex h-9 min-w-[3rem] items-center justify-center rounded-lg border px-2 text-sm font-semibold ${
-                      pick != null
-                        ? "qn-pop border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
-                        : "border-dashed border-stone-300 bg-white/70 text-stone-500 dark:border-stone-500 dark:bg-stone-900/80 dark:text-stone-400"
-                    }`}
-                  >
-                    {pick != null ? wkText(pick) : si + 1}
-                  </div>
-                );
-              })}
-            </div>
+            {/* squares for the claimed answers, filling as the host clicks correct ones (a long list
+                that is shown in the end needs their room, and has them in green) */}
+            {!(wk.phase === "done" && wk.showAll && answers.length > LONG_LIST) && (
+              <div className="mt-3 flex shrink-0 flex-wrap justify-center gap-2">
+                {Array.from({ length: wk.claimed }).map((_, si) => {
+                  const pick = wk.picked[si];
+                  return (
+                    <div
+                      key={si}
+                      className={`flex h-9 min-w-[3rem] items-center justify-center rounded-lg border px-2 text-sm font-semibold ${
+                        pick != null
+                          ? "qn-pop border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
+                          : "border-dashed border-stone-300 bg-white/70 text-stone-500 dark:border-stone-500 dark:bg-stone-900/80 dark:text-stone-400"
+                      }`}
+                    >
+                      {pick != null ? wkText(pick) : si + 1}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {wk.phase === "done" && (
               <p
@@ -2471,7 +2475,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                 {wk.phase === "answering" && <p className={`mb-2 text-xs ${ON_SCENE}`}>{t("play.wkClickHint")}</p>}
                 <div
                   className={`qn-stagger mx-auto grid gap-1.5 text-left ${
-                    answers.length > 14
+                    answers.length > LONG_LIST
                       ? "max-w-6xl grid-cols-2 md:grid-cols-4 lg:grid-cols-5"
                       : "max-w-2xl sm:grid-cols-2"
                   }`}

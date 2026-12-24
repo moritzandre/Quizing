@@ -10,6 +10,7 @@
    ==================================================================== */
 
 import {
+  LONG_LIST,
   mapillaryEmbedUrl,
   clipEnd,
   clipLadderActive,
@@ -575,6 +576,10 @@ export default function RoundBody({
     const picked = wkk.picked || [];
     const claimed = wkk.claimed || 0;
     const pickedIdx = new Set(picked.map((p) => p.i));
+    // Everything there is, once it is over. Nobody can scroll on a TV: a long list gets the room
+    // of what was named, which it has in green.
+    const everything = (wkk.showAll && wkk.answers) || [];
+    const long = everything.length > LONG_LIST;
     return (
       <div className={centeredCls}>
         <Q>{q.q}</Q>
@@ -631,23 +636,25 @@ export default function RoundBody({
                 </span>
               )}
             </div>
-            <div className="mt-6 flex max-w-4xl flex-wrap justify-center gap-2 xl:max-w-6xl">
-              {Array.from({ length: claimed }).map((_, si) => {
-                const p = picked[si];
-                return (
-                  <div
-                    key={si}
-                    className={`qn-read flex h-[1.9em] min-h-9 min-w-[2.6em] items-center justify-center rounded-xl border px-[0.6em] text-lg font-semibold ${
-                      p
-                        ? "qn-pop border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
-                        : "border-dashed border-stone-300 bg-white/70 text-stone-500 dark:border-stone-500 dark:bg-stone-900/80 dark:text-stone-400"
-                    }`}
-                  >
-                    {p ? p.text : si + 1}
-                  </div>
-                );
-              })}
-            </div>
+            {!long && (
+              <div className="mt-6 flex max-w-4xl flex-wrap justify-center gap-2 xl:max-w-6xl">
+                {Array.from({ length: claimed }).map((_, si) => {
+                  const p = picked[si];
+                  return (
+                    <div
+                      key={si}
+                      className={`qn-read flex h-[1.9em] min-h-9 min-w-[2.6em] items-center justify-center rounded-xl border px-[0.6em] text-lg font-semibold ${
+                        p
+                          ? "qn-pop border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300"
+                          : "border-dashed border-stone-300 bg-white/70 text-stone-500 dark:border-stone-500 dark:bg-stone-900/80 dark:text-stone-400"
+                      }`}
+                    >
+                      {p ? p.text : si + 1}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {wkk.phase === "done" && (
               <p
                 className={`mt-5 font-bold ${compact ? "text-xl" : "text-[clamp(1.5rem,3.4vh,2.25rem)]"} ${SCENE_PLATE} ${
@@ -659,16 +666,20 @@ export default function RoundBody({
                 {t(wkk.result === "deliver" ? "play.wkDelivered" : "play.wkBust", { n: picked.length * wkk.per })}
               </p>
             )}
-            {wkk.showAll && (wkk.answers || []).length > 0 && (
+            {everything.length > 0 && (
               // chips as wide as their text: the most answers on one screen, none cut short
-              <div className="qn-stagger mt-5 flex max-h-[34vh] max-w-3xl flex-wrap justify-center gap-1.5 overflow-y-auto text-left xl:max-w-6xl">
-                {wkk.answers.map((ans, ai) => (
+              <div
+                className={`qn-stagger mt-5 flex max-w-3xl flex-wrap justify-center gap-1.5 overflow-y-auto text-left xl:max-w-6xl ${
+                  long && !compact ? "max-h-[60vh]" : "max-h-[34vh]"
+                }`}
+              >
+                {everything.map((ans, ai) => (
                   <div
                     key={ai}
                     className={`flex max-w-full items-center gap-1.5 rounded-lg border px-3 py-1.5 ${
                       compact
                         ? "text-sm"
-                        : wkk.answers.length > 24
+                        : everything.length > 24
                           ? "text-[clamp(0.875rem,1.9vh,1.5rem)]"
                           : "qn-read text-sm"
                     } ${
