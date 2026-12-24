@@ -7,7 +7,7 @@
    remote in one line, and during a game they are in a dialog.
    ==================================================================== */
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   AppWindow,
   BellRing,
@@ -85,10 +85,16 @@ const Device = ({ icon: Icon, title, on, state, plain, i = 0, children }) => (
 
 const Small = ({ children }) => <p className="text-xs text-stone-500 dark:text-stone-400">{children}</p>;
 
-/** A link to be typed somewhere else, or (`whole`) to be sent to somebody. */
+/** A link to be typed somewhere else, or (`whole`) to be sent to somebody. (It breaks after a slash, not in the code.) */
 const Address = ({ url, whole }) => (
   <p className="select-all rounded-lg [overflow-wrap:anywhere] bg-stone-100 px-2.5 py-1.5 text-xs font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300">
-    {whole ? url : url.replace(/^https?:\/\//, "")}
+    {(whole ? url : url.replace(/^https?:\/\//, "")).split("/").map((part, i) => (
+      <Fragment key={i}>
+        {i > 0 && "/"}
+        {i > 0 && <wbr />}
+        {part}
+      </Fragment>
+    ))}
   </p>
 );
 
