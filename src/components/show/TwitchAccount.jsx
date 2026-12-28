@@ -445,12 +445,12 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [], ch
     waiting && !question && <Waiting key="waiting" onAgain={() => logIn({ other: true })} />,
     problem,
     <div key="chat" className={`[--i:1] ${LINE} ${COMES}`}>
-      <h4 className="text-sm font-semibold">{t("account.chat")}</h4>
+      <h3 className="text-sm font-semibold">{t("account.chat")}</h3>
       <p className={`mb-4 mt-1 ${SMALL}`}>{t("account.chatHow")}</p>
       <Glide className="flex flex-col gap-4">{[...MESSAGES, ...(talks ? ["loud"] : [])].map(extraOf)}</Glide>
     </div>,
     <div key="channel" className={`[--i:2] ${LINE} ${COMES}`}>
-      <h4 className="mb-3 text-sm font-semibold">{t("account.channel")}</h4>
+      <h3 className="mb-3 text-sm font-semibold">{t("account.channel")}</h3>
       <Glide className="flex flex-col gap-4">{CHANNEL.map(extraOf)}</Glide>
     </div>,
     <div key="permission" className={`[--i:3] ${LINE} ${COMES}`}>
@@ -463,10 +463,10 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [], ch
     <section aria-labelledby={heading} className={`p-5 text-left shadow-sm ${cardCls}`}>
       <Glide className="flex flex-col gap-4">
         <div key="title" className="flex items-center justify-between gap-2">
-          <h3 id={heading} className="flex min-w-0 items-center gap-2 font-semibold">
-            <Icon size={18} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
+          <h2 id={heading} className="flex min-w-0 items-center gap-2 text-xl font-bold leading-7">
+            <Icon size={20} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
             <span className="truncate">{t("account.title")}</span>
-          </h3>
+          </h2>
           {who ? (
             <Lamp on>{t("account.connected")}</Lamp>
           ) : (
