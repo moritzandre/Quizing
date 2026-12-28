@@ -36,6 +36,7 @@ import { emitCue } from "../lib/cues.js";
 import { DEPARTURE, crewOf } from "../lib/launch.js";
 import Countdown from "./Countdown.jsx";
 import Glide from "./Glide.jsx";
+import LegalLinks from "./LegalLinks.jsx";
 import Pad from "./Pad.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition, useFollowEdition } from "./EditionProvider.jsx";
@@ -909,6 +910,7 @@ export default function JoinView({ code }) {
       >
         {content()}
       </Pad>
+      {!joined && <LegalLinks newTab className="mb-3 shrink-0" />}
     </div>
   );
 }

@@ -44,7 +44,8 @@ const here = {};
 /**
  * The pages that stand alone, for whoever isn't the host. A key is moved from the address into this tab's memory.
  * @param {Window} [win]
- * @returns {?{name: string, code?: ?string}} null = it is one of the host's pages; `code` = null: the link has lost its key
+ * @returns {?{name: string, code?: ?string, at?: string}} null = it is one of the host's pages; `code` = null: the link
+ *   has lost its key; `at` = the section of a page
  */
 export function guestPage(win = window) {
   const { seg, arg } = parseHash(win.location.hash);
@@ -67,6 +68,7 @@ export function guestPage(win = window) {
   // (its link was cut off when it was copied: the host's front door has no business in a stream)
   if (air === "live") return { name: air, code: null };
   if (["join", "present", "host"].includes(seg) && arg) return { name: seg, code: arg };
+  if (["privacy", "imprint"].includes(seg)) return { name: seg, at: arg };
   return seg === "me" ? { name: "me" } : null;
 }
 

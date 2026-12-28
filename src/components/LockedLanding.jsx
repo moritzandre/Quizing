@@ -12,6 +12,7 @@ import { CloudOff, Lock, LogIn, Play } from "lucide-react";
 import { LanguageToggle, useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
 import { AdminLoginModal } from "./HomeDialogs.jsx";
+import LegalLinks from "./LegalLinks.jsx";
 import Wordmark from "./Wordmark.jsx";
 import { AvatarGlobe, Backdrop } from "./kit.jsx";
 import { Button, EditionSwitch, PANE, ThemeToggle, cardCls, colorAt, emojiAt } from "./ui.jsx";
@@ -59,6 +60,7 @@ export default function LockedLanding({ admin, onHostOffline }) {
         )}
       </div>
       <EditionSwitch className="mt-6" />
+      <LegalLinks className="mt-6 lg:fixed lg:bottom-4 lg:left-4 lg:mt-0" />
       {signingIn && <AdminLoginModal admin={admin} onClose={() => setSigningIn(false)} />}
     </div>
   );

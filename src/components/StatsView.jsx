@@ -14,6 +14,7 @@ import { summarizeResults, normalizeLeaderboard } from "../lib/model.js";
 import { cardCls, AnimatedNumber, Avatar, BackButton, ON_SCENE, PANE, Rank, ThemeToggle } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { Backdrop } from "./kit.jsx";
+import LegalLinks from "./LegalLinks.jsx";
 
 export default function StatsView() {
   const { t } = useI18n();
@@ -156,6 +157,7 @@ export default function StatsView() {
             )}
           </>
         )}
+        <LegalLinks className="mt-8" />
       </div>
     </div>
   );

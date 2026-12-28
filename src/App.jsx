@@ -15,6 +15,7 @@ import { loadJSON, saveJSON, removeKey, loadWithLegacy } from "./lib/storage.js"
 import { clearLeftovers } from "./lib/stream/leftover.js";
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
+import { beforeForgetting, onForgotten } from "./lib/forget.js";
 import { DEPARTURE } from "./lib/launch.js";
 import { uid, deepClone, str, normalizeQuiz, normalizeGame, nextNonEmpty, summarizeGame } from "./lib/model.js";
 import { SAMPLE } from "./data/sampleQuiz.js";
@@ -45,6 +46,7 @@ const PresenterView = lazy(() => import("./components/PresenterView.jsx"));
 const HostRemoteView = lazy(() => import("./components/HostRemoteView.jsx"));
 const LeaderboardView = lazy(() => import("./components/LeaderboardView.jsx"));
 const StatsView = lazy(() => import("./components/StatsView.jsx"));
+const LegalView = lazy(() => import("./components/LegalView.jsx"));
 const AdminView = lazy(() => import("./components/AdminView.jsx"));
 // A game for an audience.
 const StudioView = lazy(() => import("./components/show/StudioView.jsx"));
@@ -57,6 +59,9 @@ const ALONE = {
   present: PresenterView,
   host: HostRemoteView,
   me: StatsView, // player stats, global leaderboard
+  // Who runs this app, and what happens to whose data: for everybody, whatever else is going on.
+  privacy: LegalView,
+  imprint: LegalView,
   seat: lazy(() => import("./components/show/SeatView.jsx")),
   helper: lazy(() => import("./components/show/HelperView.jsx")),
   live: lazy(() => import("./components/show/BroadcastView.jsx")),
@@ -169,6 +174,13 @@ function App() {
     if (!showClosed) closeShow();
     reopenRoom(lastRoom({ here: true }));
   }, [loaded, atHome, showClosed, closeShow, reopenRoom]);
+
+  // "Delete everything" (on the privacy page): an open room lets go first, or it would write itself down again.
+  // If it was pressed in another tab, this one starts anew, because it still knows what is gone.
+  const { disable: closeRoom } = room;
+  useEffect(() => beforeForgetting(() => endShowRef.current()), []);
+  useEffect(() => beforeForgetting(closeRoom), [closeRoom]);
+  useEffect(() => onForgotten(() => window.location.reload()), []);
 
   useAwake(WATCHED.includes(view.name));
   useEffect(() => {
@@ -387,7 +399,7 @@ function App() {
   if (Alone)
     return (
       <Suspense fallback={ON_AIR.includes(view.name) ? null : loadingFallback}>
-        <Alone code={view.code} />
+        <Alone name={view.name} at={view.at} code={view.code} />
       </Suspense>
     );
 

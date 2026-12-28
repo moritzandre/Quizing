@@ -25,6 +25,7 @@ import { storage } from "../lib/storage.js";
 import { useEdition } from "./EditionProvider.jsx";
 import Glide from "./Glide.jsx";
 import { AdminGrantModal, AiModal, TemplateModal } from "./HomeDialogs.jsx";
+import LegalLinks from "./LegalLinks.jsx";
 import Wordmark from "./Wordmark.jsx";
 import { QuizEmblem } from "./kit.jsx";
 import {
@@ -306,6 +307,7 @@ export default function HomeView({
           {admin.isAdmin && admin.email && <> · {t("admin.signedInAs", { email: admin.email })}</>}
           {backendDown && !admin.isAdmin && <> · {t("admin.offlineNote")}</>}
         </p>
+        <LegalLinks key="legal" className="mt-2" />
       </Glide>
 
       {dialog === "template" && <TemplateModal onClose={close} onPick={onTemplate} />}
