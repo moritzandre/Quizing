@@ -77,6 +77,6 @@ export function useLiveCues({ present, live, launching, lockedBy, misses }, { lo
     else if (changes.some((c) => c.delta > 0)) emitCue("correct");
     else if (changes.some((c) => c.delta < 0)) emitCue("wrong");
     else if (now.revealed && !was.revealed) emitCue("reveal");
-    for (const c of changes) if (c.delta > 0) emitCue("points", c);
+    for (const c of changes) if (c.delta) emitCue(c.delta > 0 ? "points" : "lost", c);
   }, [present, live, waiting, lockedBy, misses]);
 }

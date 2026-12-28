@@ -13,3 +13,9 @@ import { BARN_WALL } from "./frameEngine.js";
 
 /** The picture on the barn wall, with a bean that climbs around it. */
 export const PictureStage = (props) => <PictureCanvas look={BARN_WALL} {...props} />;
+import FxCanvas from "../scene/FxCanvas.jsx";
+import { startFarmFx } from "./farmFx.js";
+
+export const Fx = () => <FxCanvas start={startFarmFx} />;
+export { default as Confetti } from "./HarvestRain.jsx";
+export { default as QuizEmblem } from "./CropEmblem.jsx";

@@ -11,7 +11,7 @@
    ==================================================================== */
 
 import { onCue } from "../../lib/cues.js";
-import { TAU, between, oneOf } from "./pixelTools.js";
+import { TAU, between, clamp, oneOf } from "./pixelTools.js";
 import { artPixel, wantsStill } from "./stage.js";
 
 /**
@@ -22,8 +22,9 @@ import { artPixel, wantsStill } from "./stage.js";
  * @property {(x: number, y: number, angle: number, speed: number, colors: string[], more?: object) => void} spark
  * @property {(selector: string, count: number, colors: string[]) => void} burstFrom Sparks from
  *   all around an element, flying outwards.
- * @property {(from: {x:number,y:number}, to: {x:number,y:number}, count: number, colors: string[]) => void} stream
- *   Sparks that fly over to another place on the screen.
+ * @property {(from: {x:number,y:number} | (() => {x:number,y:number}), to: {x:number,y:number}, count: number, colors: string[], more?: object) => void} stream
+ *   Sparks that fly over to another place on the screen. If `from` is a function, every one of them starts at a place of
+ *   its own; with `more.look(ctx, spark)` they are something else than sparks.
  * @property {(selector: string) => ({x: number, y: number, w: number, h: number}|null)} find Where an
  *   element is right now (its centre and size), or null.
  * @property {(actor: (ctx: CanvasRenderingContext2D, dt: number) => boolean) => void} add Draws every
@@ -42,7 +43,8 @@ export const ANSWER = ".qn-answer, .qn-win";
  *   cue → [selector, sparks, colours, delay in ms]. The delay is there because a sound
  *   comes a moment before React has drawn what it belongs to.
  * @param {(kind: string, detail: any, fx: Fx) => void} kit.react
- * @param {string[]} kit.tap The colours of the few sparks every press of a button makes.
+ * @param {string[] | ((x: number, y: number, fx: Fx) => void)} kit.tap What every press of a button makes: a few sparks in
+ *   these colours, or something of its own.
  * @returns {() => void} stop
  */
 export function startFx(canvas, { sources, react, tap }) {
@@ -114,19 +116,22 @@ export function startFx(canvas, { sources, react, tap }) {
         fx.spark(x, y, a, between(25, 110), colors);
       }
     },
-    stream(from, to, count, colors) {
+    stream(from, to, count, colors, more) {
       for (let i = 0; i < count; i++) {
         // a curve that swings out to one side, a little different for every spark
         const side = (i % 2 ? 1 : -1) * between(0.1, 0.45);
-        fx.spark(from.x, from.y, 0, 0, colors, {
+        const start = typeof from === "function" ? from() : from;
+        const { x, y } = start;
+        fx.spark(x, y, 0, 0, colors, {
           age: -i * 0.035,
           life: between(0.55, 0.75),
           star: i % 3 === 0,
           path: {
-            from,
+            from: start,
             to,
-            bend: { x: (from.x + to.x) / 2 - (to.y - from.y) * side, y: (from.y + to.y) / 2 + (to.x - from.x) * side },
+            bend: { x: (x + to.x) / 2 - (to.y - y) * side, y: (y + to.y) / 2 + (to.x - x) * side },
           },
+          ...more,
         });
       }
     },
@@ -144,14 +149,7 @@ export function startFx(canvas, { sources, react, tap }) {
   };
 
   const move = (s, dt) => {
-    if (s.path) {
-      const { from, to, bend } = s.path;
-      const f = (s.age / s.life) ** 1.7; // slow to leave, fast to arrive
-      const k = 1 - f;
-      s.x = k * k * from.x + 2 * k * f * bend.x + f * f * to.x;
-      s.y = k * k * from.y + 2 * k * f * bend.y + f * f * to.y;
-      return;
-    }
+    if (s.path) return Object.assign(s, along(s, s.age));
     const damp = Math.exp(-s.drag * dt);
     s.vx *= damp;
     s.vy = s.vy * damp + s.g * dt;
@@ -188,7 +186,8 @@ export function startFx(canvas, { sources, react, tap }) {
       if (s.age < 0) return true;
       if (s.age > s.life) return false;
       move(s, dt);
-      drawSpark(s);
+      if (s.look) s.look(ctx, s);
+      else drawSpark(s);
       return true;
     });
     if (sparks.length || actors.length) raf = requestAnimationFrame(tick);
@@ -210,6 +209,7 @@ export function startFx(canvas, { sources, react, tap }) {
   const onPress = (e) => {
     if (wantsStill() || !e.target.closest?.("button:enabled, a[href], [role=button], label")) return;
     wake();
+    if (typeof tap === "function") return tap(e.clientX / px, e.clientY / px, fx);
     for (let i = 0; i < 9; i++)
       fx.spark(e.clientX / px, e.clientY / px, (i / 9) * TAU + between(-0.2, 0.2), between(28, 62), tap, {
         life: between(0.25, 0.5),
@@ -226,16 +226,47 @@ export function startFx(canvas, { sources, react, tap }) {
   };
 }
 
-/** The points a player just won, as sparks from the answer to their score. */
-export function flyPoints({ id, delta }, fx, colors) {
+/** Where a spark of a stream is `age` seconds after it left. */
+export function along({ path: { from, to, bend }, life }, age) {
+  const f = clamp(age / life, 0, 1) ** 1.7; // slow to leave, fast to arrive
+  const k = 1 - f;
+  return {
+    x: k * k * from.x + 2 * k * f * bend.x + f * f * to.x,
+    y: k * k * from.y + 2 * k * f * bend.y + f * f * to.y,
+  };
+}
+
+/** Where a player's score is. */
+export const scoreOf = (id) => `[data-entity="${CSS.escape(id)}"]`;
+
+/**
+ * The points a player just won, as sparks from the answer to their score.
+ * @param {{id: string, delta: number}} points
+ * @param {Fx} fx
+ * @param {string[]} colors
+ * @param {object} [own] For an edition where something else flies, with the same times.
+ * @param {(tile: object) => {x: number, y: number}} [own.aim] Where to exactly.
+ * @param {(answer: object, to: object) => {x: number, y: number}} [own.leave] Where from: asked again for every one of them.
+ * @param {(n: number) => number} [own.count] How many, if not the usual `n`.
+ * @param {(ctx: CanvasRenderingContext2D, spark: object) => void} [own.look] What it is.
+ * @param {(to: {x: number, y: number}) => void} [own.land] What happens when the first ones arrive.
+ */
+export function flyPoints(
+  { id, delta },
+  fx,
+  colors,
+  { aim = (tile) => tile, leave = (answer) => answer, count = (n) => n, look, land } = {},
+) {
   // the score's own tile has to be there; it is drawn a moment after the cue
   fx.later(60, () => {
-    const to = fx.find(`[data-entity="${CSS.escape(id)}"]`);
-    if (!to) return;
-    const from = fx.find(ANSWER) || { x: fx.W / 2, y: fx.H * 0.45 };
-    const n = Math.min(26, 9 + Math.abs(delta));
-    fx.stream(from, to, n, colors);
+    const tile = fx.find(scoreOf(id));
+    if (!tile) return;
+    const to = aim(tile);
+    const answer = fx.find(ANSWER) || { x: fx.W / 2, y: fx.H * 0.45, w: 0, h: 0 };
+    const n = count(Math.min(26, 9 + Math.abs(delta)));
+    fx.stream(() => leave(answer, to), to, n, colors, { look });
     fx.later(620, () => {
+      if (land) return land(to);
       for (let i = 0; i < 14; i++) fx.spark(to.x, to.y, (i / 14) * TAU, between(30, 75), colors, { life: 0.5 });
     });
   });
