@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { TIMES, VEHICLE, YEAR, layRoad } from "./rideRoad.js";
+
+const SCREENS = {
+  tv: { W: 480, H: 270 },
+  laptop: { W: 456, H: 256 },
+  low: { W: 427, H: 227 },
+  huge: { W: 768, H: 432 },
+  tablet: { W: 256, H: 341 },
+  phone: { W: 195, H: 422 },
+  smallPhone: { W: 180, H: 320 },
+  lyingPhone: { W: 422, H: 195 },
+};
+const STEP = 1 / 120;
+const seconds = (from, to) => Array.from({ length: Math.round((to - from) / STEP) + 1 }, (_, i) => from + i * STEP);
+const slipping = (t) => TIMES.slips.some((at) => t > at - STEP && t < at + 0.2 + STEP);
+
+describe.each(Object.entries(SCREENS))("the road on a %s", (_, home) => {
+  const road = layRoad(home);
+
+  it("reaches every season when the music does", () => {
+    for (const season of YEAR.slice(1)) expect(Math.abs(road.wayAt(TIMES[season]) - road.at[season])).toBeLessThan(1);
+    expect(road.at.station).toBeLessThan(road.at.spring);
+    expect(road.at.spring).toBeLessThan(road.at.summer);
+    expect(road.at.winter).toBeLessThan(road.at.lip);
+  });
+
+  it("stands still until the horn, and from then on never jumps", () => {
+    expect(road.wayAt(0)).toBe(road.wayAt(TIMES.go));
+    const times = seconds(TIMES.go, TIMES.jump + 1);
+    for (const t of times.slice(1)) {
+      const way = road.wayAt(t) - road.wayAt(t - STEP);
+      expect(Math.abs(way)).toBeLessThan(road.v * STEP * 1.4 + 1.1);
+    }
+  });
+
+  it("only ever slides back where the wheels slip, and only a little", () => {
+    for (const t of seconds(TIMES.go, TIMES.jump + 1))
+      if (!slipping(t)) expect(road.wayAt(t)).toBeGreaterThanOrEqual(road.wayAt(t - STEP) - 1e-6);
+    for (const at of TIMES.slips) {
+      const ways = seconds(at, at + 0.2).map(road.wayAt);
+      let furthest = -Infinity;
+      let back = 0;
+      for (const way of ways) {
+        furthest = Math.max(furthest, way);
+        back = Math.max(back, furthest - way);
+      }
+      expect(back).toBeGreaterThan(3);
+      expect(back).toBeLessThan(16);
+    }
+  });
+
+  it("goes uphill in winter, steeper and steeper, up to an edge", () => {
+    const { winter, lip } = road.at;
+    const places = Array.from({ length: 9 }, (_, i) => winter + 20 + ((lip - winter - 22) * i) / 8);
+    for (let i = 1; i < places.length; i++) {
+      expect(road.height(places[i])).toBeGreaterThan(road.height(places[i - 1]));
+      expect(road.slope(places[i])).toBeGreaterThan(road.slope(places[i - 1]) - 0.02);
+    }
+    expect(road.slope(lip)).toBeGreaterThan(0.45);
+    expect(road.slope(lip)).toBeLessThan(0.95);
+    expect(road.height(lip + 40)).toBeLessThan(road.height(lip) - 40);
+  });
+
+  it("has only gentle waves before that, and none at the station", () => {
+    for (let x = 0; x < road.at.winter - 70; x++) {
+      expect(Math.abs(road.height(x))).toBeLessThan(11);
+      expect(Math.abs(road.height(x + 1) - road.height(x))).toBeLessThan(0.75);
+    }
+    for (let x = 0; x < road.at.spring - 10; x++) expect(road.height(x)).toBe(0);
+  });
+
+  it("keeps the vehicle on the screen until it jumps", () => {
+    for (const long of [134, VEHICLE, 174]) {
+      const own = layRoad(home, long);
+      expect(own.at).toEqual(road.at);
+      expect(own.cameraAt(0)).toEqual({ x: 0, y: 0, dip: 0 });
+      let last = own.cameraAt(TIMES.go);
+      for (const t of seconds(TIMES.go, TIMES.jump)) {
+        const camera = own.cameraAt(t);
+        expect(own.wayAt(t) - long / 2 - camera.x).toBeGreaterThan(-8);
+        expect(own.wayAt(t) + long / 2 - camera.x).toBeLessThan(home.W + 8);
+        expect(Math.abs(camera.x - last.x)).toBeLessThan(own.v * STEP * 1.4 + 1);
+        expect(Math.abs(camera.y - last.y)).toBeLessThan(home.H * STEP * 1.2);
+        last = camera;
+      }
+    }
+  });
+
+  it("is over the edge with the same part of its nose, however long it is", () => {
+    for (const long of [134, 160, 174]) {
+      const own = layRoad(home, long);
+      expect(Math.abs(own.wayAt(TIMES.jump) + long / 2 - own.at.lip - 45)).toBeLessThan(1);
+    }
+  });
+
+  it("knows how far it can be seen", () => {
+    expect(road.cameraAt(TIMES.jump + 0.4).x + home.W).toBeLessThan(road.end + home.W * 0.2);
+    expect(road.cameraAt(TIMES.jump + 0.9).y).toBeGreaterThan(home.H);
+  });
+});
