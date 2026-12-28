@@ -286,6 +286,8 @@ export const STUDIO = {
     "show.studio.mods.copy": "Copy the link for my mods",
     "show.studio.mods.how":
       "They see the answers and can run the quiz from a phone: go on, judge, take a break, let guests in. They always knock first. Only give it to people you trust.",
+    "show.studio.mods.self":
+      "It's for you, too: on your own phone, or right inside OBS, in the menu “Docks” under “Custom Browser Docks”.",
     "show.studio.mods.in": "helps along",
 
     "show.studio.say": "To say and to copy",
@@ -728,6 +730,8 @@ export const STUDIO = {
     "show.studio.mods.copy": "Link für meine Mods kopieren",
     "show.studio.mods.how":
       "Sie sehen die Antworten und können das Quiz vom Handy aus führen: weiter, werten, Pause machen, Gäste reinlassen. Sie klopfen immer erst an. Gib den Link nur Leuten, denen du vertraust.",
+    "show.studio.mods.self":
+      "Er ist auch etwas für dich: auf deinem eigenen Handy, oder direkt in OBS, im Menü „Docks“ unter „Benutzerdefinierte Browser-Docks“.",
     "show.studio.mods.in": "hilft mit",
 
     "show.studio.say": "Zum Ansagen und Kopieren",
