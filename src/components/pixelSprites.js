@@ -26,7 +26,10 @@ export const SPRITES = {
 
 export const SPRITE_KEYS = Object.keys(SPRITES);
 
-/** The rows in which black (K) means eyes, and what is there while they are closed. */
+/**
+ * Where a character's eyes are: the rows in which black (K) means eyes, and what is there while they are
+ * closed. `parts` = the letters of eyes that aren't just black: the white around them, a cat's green.
+ */
 export const EYES = {
   ghost: { rows: [3, 4], lid: "W" },
   invader: { rows: [3], lid: "W" },
@@ -41,7 +44,25 @@ export const EYES = {
   snowman: { rows: [5], lid: "W" },
   elf: { rows: [6], lid: "S" },
   ginger: { rows: [3], lid: "b" },
+  cow: { rows: [5, 6], lid: "W" },
+  duck: { rows: [4, 5], lid: "Y" },
+  pig: { rows: [4, 5], lid: "P" },
+  frog: { rows: [1, 2], lid: "E", parts: "KW" },
+  hen: { rows: [4, 5], lid: "W" },
+  bee: { rows: [4, 5], lid: "Y" },
+  sheep: { rows: [5, 6], lid: "N", parts: "KW" },
+  pumpkin: { rows: [5, 6], lid: "O" },
+  cat: { rows: [4, 5], lid: "k", parts: "KE" },
+  carrot: { rows: [4, 5], lid: "O" },
+  dog: { rows: [4, 5], lid: "f" },
+  mole: { rows: [5, 6], lid: "N", parts: "KW" },
+  sunflower: { rows: [3, 4], lid: "A" },
+  scarecrow: { rows: [4, 5], lid: "d" },
 };
+
+/** Whether this letter in this row of a character is a part of its eyes. */
+export const isEye = (key, y, letter) =>
+  Boolean(EYES[key]?.rows.includes(y)) && (EYES[key].parts || "K").includes(letter);
 
 /** Fixed colours for the Christmas artwork (avatars, hats, ornaments, scenery). */
 export const FESTIVE = {
@@ -65,13 +86,34 @@ export const FESTIVE = {
 
 /** Fixed colours that only the farm's artwork needs (avatars, straw hats). */
 export const RUSTIC = {
-  H: "#ffe08a", // straw
-  h: "#d9982c", // straw in the shade
+  H: "#ffe08a", // straw, from the sun to the shade
+  I: "#f7cb55",
+  J: "#ecb445",
+  h: "#c98727",
+  z: "#85511a", // the underside of a brim
+  Z: "#2b180e55", // the shadow it throws on a face
+  Q: "#ffc9d3", // a pig's ears in the sun
   P: "#f9a8b8", // pig
+  q: "#ee7f97",
   p: "#d9708a",
+  x: "#a63a58", // nostrils, a mouth
+  k: "#3a2f36", // black fur, which isn't quite black
+  N: "#6a5563", // the fur of a mole
+  X: "#86707e",
+  F: "#f6cf94", // a dog's light coat
+  f: "#e0a869",
+  n: "#8a4f24", // its ears, felt, earth
+  s: "#d3e0e8", // wool and feathers in the shade
+  A: "#c27a35", // the heart of a sunflower
+  j: "#ffb35c", // carrots and pumpkins (O) in the sun
+  o: "#c8560c", // and in the shade
+  l: "#c9ec86", // a frog's belly
   E: "#8fcf4d", // young leaves
+  u: "#4f9a35",
   V: "#7b3f8c", // aubergine
   v: "#4f2560",
+  d: "#e3bf7c", // sackcloth
+  i: "#4a86c8", // dungarees
 };
 
 /** Every fixed colour an avatar can be painted in. */
@@ -190,17 +232,208 @@ export const XMAS_SPRITES = {
 
 export const XMAS_SPRITE_KEYS = Object.keys(XMAS_SPRITES);
 
-// Who lives and grows on the farm.
+// Who lives and grows on the farm: animals, and vegetables with red cheeks. The order matters: players who
+// don't choose get the first one on the first colour, the second on the second and so on (PLAYER_COLORS in
+// ui.jsx), and like this everybody stands out from their tile, and from whoever comes next.
 // prettier-ignore
-export const FARM_SPRITES = {};
+export const FARM_SPRITES = {
+  cow: [
+    " H    ",
+    " HhkkW",
+    "  kkkW",
+    "kkkkWW",
+    "kPkWWW",
+    "  WKWW",
+    "  WKWW",
+    "  sWWW",
+    " QQQQQ",
+    " PxPPP",
+    "  qqqq",
+  ],
+  duck: [
+    "    H ",
+    "   HHH",
+    "  HHHH",
+    " YYYYY",
+    " YKYYY",
+    " YKYYY",
+    " YYjjj",
+    " YOOOO",
+    " YYooo",
+    "  JYYY",
+    "   JJJ",
+  ],
+  pig: [
+    "  q   ",
+    " qqQQQ",
+    " qqQQQ",
+    "qqqPPP",
+    "qqPKPP",
+    "qPPKPP",
+    " PPqqq",
+    " Pqqxq",
+    " Pqqxq",
+    " qPqqq",
+    "  qPPP",
+  ],
+  frog: [
+    " EEE  ",
+    "EWKWE ",
+    "EWKWEl",
+    "EEEEEl",
+    "EEEEEE",
+    "EuEEEE",
+    "EEuuuu",
+    " EEEEE",
+    "  llll",
+    "uEElll",
+    "uuE   ",
+  ],
+  hen: [
+    "   R R",
+    "   RRR",
+    "   WWW",
+    "  WWWW",
+    "  WKWW",
+    "  WKWj",
+    "  WWOO",
+    " WWWRR",
+    "WsWWWR",
+    "WsWWWW",
+    " Wssss",
+  ],
+  bee: [
+    "  K   ",
+    "   K  ",
+    "   HHH",
+    "  HYYY",
+    " WYKYY",
+    "WWYKYY",
+    "CWYYYx",
+    "CCkkkk",
+    " CYYYY",
+    "  kkkk",
+    "    JJ",
+  ],
+  sheep: [
+    "  WW W",
+    " WWWWW",
+    "WWWWWW",
+    "WWsWWs",
+    " sNNNN",
+    "NNNWKN",
+    "XNNWKN",
+    " WWNNN",
+    "WWWNNN",
+    "WWWXPP",
+    " ssWXX",
+  ],
+  pumpkin: [
+    "    Eu",
+    "   uEn",
+    "  jjon",
+    " jjOoj",
+    "jjoOOj",
+    "jOKOOO",
+    "OOKOOO",
+    "OPOBOO",
+    "OOOOBB",
+    " ooOOO",
+    "  oooo",
+  ],
+  cat: [
+    "  k   ",
+    " kkk  ",
+    " kPkkk",
+    " kkkkk",
+    "kEKEkk",
+    "kEKEkk",
+    "kkkkkP",
+    "WkWWWk",
+    " kWWkW",
+    "  kWWW",
+    "   kkk",
+  ],
+  carrot: [
+    "  E  E",
+    "  EE E",
+    "   uEu",
+    "  jjjj",
+    "  jKOO",
+    "  OKOO",
+    "  POOB",
+    "  oOOO",
+    "   oOo",
+    "   oOO",
+    "    oO",
+    "     o",
+  ],
+  dog: [
+    "      ",
+    "   FWW",
+    "  FFWW",
+    "nnFFWW",
+    "nnfKWW",
+    "nnfKWW",
+    "nnWWWW",
+    "nnWWKK",
+    " nWWWK",
+    "  sWPP",
+    "   sPP",
+  ],
+  mole: [
+    "   E E",
+    "   uEu",
+    "  fnnn",
+    " fnBnn",
+    "nnBnnB",
+    " NWKNN",
+    " NKKNN",
+    " NNXPP",
+    "QPNXPP",
+    "PPNNxx",
+    "  NNNN",
+  ],
+  sunflower: [
+    "  H HH",
+    " HYYYY",
+    " YYAAA",
+    "HYAKAA",
+    " YAKAA",
+    "YYPAAn",
+    " YYAAA",
+    " JYYYY",
+    "  J JJ",
+    "EE   u",
+    "uEEE u",
+    " uuEEu",
+  ],
+  scarecrow: [
+    "    nn",
+    "   RRR",
+    "nnnnnn",
+    " Hdddd",
+    " JdKdd",
+    " HdKdO",
+    " JpdBd",
+    "  dddB",
+    "H  iRR",
+    "JRRiii",
+    "H  iiY",
+    "   J H",
+  ],
+};
 
 export const FARM_SPRITE_KEYS = Object.keys(FARM_SPRITES);
 
 /** Every character there is, by its key. */
 export const ALL_DRAWINGS = { ...SPRITES, ...XMAS_SPRITES, ...FARM_SPRITES };
 
-/** Characters that already wear something on their head: no hat for them. */
-const BARE_HEADED = new Set(["santa", "reindeer", "snowman", "elf", "tree", "gift"]);
+/** Characters that have something on their head already (a hat, a comb, ears, leaves, a molehill): no hat for them. */
+const BARE_HEADED = new Set([
+  ...["santa", "reindeer", "snowman", "elf", "tree", "gift"],
+  ...["frog", "hen", "bee", "sheep", "pumpkin", "cat", "carrot", "mole", "sunflower", "scarecrow"],
+]);
 
 // What every other avatar wears on its head in an edition: full rows (not mirrored).
 export const HATS = {
@@ -216,15 +449,16 @@ export const HATS = {
     "WWWWWWWWW wWw",
     " wwwwwww     ",
   ],
-  // of straw, with a red ribbon
+  // of straw: the brim dips a little, a blade sticks out of the red ribbon, and a shadow falls on the forehead
   farm: [
-    "     HHHHH     ",
-    "    HHHHHHh    ",
-    "    HHHHHhh    ",
-    "    RRRRRrr    ",
-    " HHHHHHHHHHHhh ",
-    "HHHHHHHHHHHHhhh",
-    " hhhhhhhhhhhhh ",
+    "     HHIIJ   H ",
+    "    HHIIIJh HJ ",
+    "    RRRRRrrJh  ",
+    "   HRRRRRrrh   ",
+    " HHIIIIIIIJJJh ",
+    "HIIIIIJJJJJhhhz",
+    "JJhzzzzzzzzzhh ",
+    " J  ZZZZZZZ  h ",
   ],
 };
 

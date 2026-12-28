@@ -8,7 +8,7 @@
    rest of the app passes it through unchanged.
    ==================================================================== */
 
-import { ALL_DRAWINGS, EYES, HATS, PAINTS, SPRITES, SPRITE_KEYS, shade, mirrorRow } from "./pixelSprites.js";
+import { ALL_DRAWINGS, EYES, HATS, PAINTS, SPRITES, SPRITE_KEYS, isEye, shade, mirrorRow } from "./pixelSprites.js";
 import { pixelUri } from "./pixelArt.js";
 
 const DEFAULT_KEY = SPRITE_KEYS[0];
@@ -16,7 +16,7 @@ const DEFAULT_KEY = SPRITE_KEYS[0];
 /** Where an edition's hat sits on a head. */
 const PLACE = {
   xmas: "-top-[33%] left-[10%] w-[92%] -rotate-9",
-  farm: "-top-[27%] left-[-3%] w-[106%] -rotate-7",
+  farm: "-top-[25%] -left-[5%] w-[110%] -rotate-7",
 };
 
 /**
@@ -27,7 +27,7 @@ const PLACE = {
 export function Hat({ edition }) {
   return (
     <img
-      src={pixelUri(HATS[edition], PAINTS)}
+      src={pixelUri(HATS[edition], PAINTS, true)}
       alt=""
       draggable={false}
       className={`pointer-events-none absolute max-w-none select-none [image-rendering:pixelated] ${PLACE[edition]}`}
@@ -55,10 +55,10 @@ export function PixelSprite({ name, color = "#6366f1", size = 24 }) {
   const dot = (x, y, f) => <rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill={f} />;
   rows.forEach((row, y) => {
     for (let x = 0; x < w; x++) {
-      const eye = row[x] === "K" && EYES[name]?.rows.includes(y);
+      const eye = isEye(name, y, row[x]);
       const f = fill[eye ? EYES[name].lid : row[x]];
       if (f) rects.push(dot(x, y, f));
-      if (eye) eyes.push(dot(x, y, fill.K));
+      if (eye) eyes.push(dot(x, y, fill[row[x]]));
     }
   });
   // not all of them at the same moment

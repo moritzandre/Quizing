@@ -31,7 +31,7 @@ const SOURCES = {
   buzz: [".qn-bauble", 40, SNOW],
   coin: [".qn-float-up", 16, GOLD],
   levelup: [".qn-float-up", 30, PARTY],
-  sparkle: [".qn-crown", 34, GOLD],
+  sparkle: [".qn-crown", 34, GOLD, 320], // (it has to land first)
 };
 
 /** The present of round `n` bursts open (giftEngine.js draws the rest of it). */

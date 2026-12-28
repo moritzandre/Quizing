@@ -25,7 +25,10 @@ export default function Wordmark({ className = "" }) {
           <span className="relative">
             Q
             {special && (
-              <span aria-hidden className="absolute -left-[0.08em] top-[0.12em] size-[0.78em]">
+              <span
+                aria-hidden
+                className="absolute -left-[0.08em] top-[0.12em] size-[0.78em] farm:-left-[0.06em] farm:top-[0.31em]"
+              >
                 <Hat edition={edition} />
               </span>
             )}

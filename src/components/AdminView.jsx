@@ -105,7 +105,7 @@ function EditPlayerModal({ player, onClose, onChanged, t }) {
         </>
       }
     >
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex items-center gap-3 xmas:pt-4 farm:pt-3">
         <Avatar color={color} emoji={emoji} name={name} size={48} />
         <input
           className={`${inputCls}`}
@@ -117,7 +117,7 @@ function EditPlayerModal({ player, onClose, onChanged, t }) {
       </div>
 
       <p className="mb-1.5 font-pixel text-[8px] uppercase tracking-widest text-stone-400">{t("admin.character")}</p>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5 xmas:gap-y-2.5 farm:gap-y-2.5">
         {spritesFor(edition).map((key) => (
           <button
             type="button"
@@ -187,7 +187,7 @@ function PlayerStatsModal({ player, onClose, t }) {
   );
   return (
     <Modal title={player.name} icon={BarChart3} onClose={onClose}>
-      <div className="mb-4 flex justify-center pt-2">
+      <div className="mb-4 flex justify-center pt-2 xmas:pt-7 farm:pt-5">
         <Avatar color={player.color} emoji={player.emoji} name={player.name} size={72} className="qn-pop" />
       </div>
       {!s ? (
