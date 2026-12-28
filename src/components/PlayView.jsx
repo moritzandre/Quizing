@@ -1500,7 +1500,8 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
      the screen exactly, from phone to projector. A function and not a component, so that the
      parts really stay. (Before the first round there are no scores, and nothing hides the flight.) */
   const stageW = pres ? "max-w-7xl" : "max-w-6xl";
-  const frame = (id, content, { width = stageW, hud = null, foot = null, scoring = {} } = {}) => (
+  const BELOW_HEADER = "farm:pt-[calc(var(--art)*9)] farm:short:pt-[calc(var(--art)*7)]"; // (its boards have frames)
+  const frame = (id, content, { width = stageW, top = BELOW_HEADER, hud = null, foot = null, scoring = {} } = {}) => (
     <div onClickCapture={guard} className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""}`}>
       <Glide className={`z-10 mx-auto w-full shrink-0 px-4 pt-9 ${stageW}`}>
         {!launching && Header}
@@ -1509,7 +1510,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       <Swap
         id={id}
         still={launching}
-        className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 farm:pt-[calc(var(--art)*9)] farm:short:pt-[calc(var(--art)*7)] ${width}`}
+        className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 ${top} ${width}`}
       >
         {content}
       </Swap>
@@ -1603,7 +1604,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         </div>
       </div>,
       // reaches up behind the header, so that nothing is cut off when it jumps out of its present
-      { width: `-mt-20 pt-20 ${pres ? "max-w-5xl" : "max-w-3xl"}` },
+      { width: pres ? "max-w-5xl" : "max-w-3xl", top: "-mt-20 pt-20" },
     );
 
   /* ---- jeopardy board ---- */

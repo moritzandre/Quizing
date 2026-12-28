@@ -103,6 +103,7 @@ function Blind({ hole, q, night, clock }) {
     let wait = 5; // tenths of a second; the title card is still in front of it then
     let move = null;
     const timer = setInterval(() => {
+      if (!cloth.current) return; // (the page is hidden for a moment, because the next one is still being loaded)
       if (wait-- > 0 && !clock()) return;
       clearInterval(timer);
       move = cloth.current.animate(PULL, { duration: 620, fill: "forwards" });
