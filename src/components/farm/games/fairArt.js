@@ -162,7 +162,8 @@ export function paintWheel(r, P) {
   });
 }
 
-const PAINT = {
+/** What the letters of the drawings stand for. */
+export const PAINT = {
   W: "#fffaf0",
   w: "#dcc9ab",
   K: "#2b180e",
@@ -184,7 +185,7 @@ const PAINT = {
 
 /** Who watches the race: at ease, and beside themselves. They stand behind the fence, facing us. */
 // prettier-ignore
-const FANS = {
+export const FANS = {
   hen: [
     ["    R R    ", "    RRR    ", "   WWWWW   ", "  WWWWWWW  ", "  WKWWWKW  ", "  WWYYYWW  ", "  WWYyYWW  ", "  WWRRRWW  ", " WWWWRWWWW ", "WWWWWWWWWWW", "WwWWWWWWWwW", " wwWWWWWww ", " wwwwwwwww "],
     ["    R R    ", "W   RRR   W", "WW WWWWW WW", "WWWWWWWWWWW", " wWKWWWKWw ", "  WWYYYWW  ", "  WWrrrWW  ", "  WWYYYWW  ", "  WWRRRWW  ", "  WWWRWWW  ", "  WWWWWWW  ", "  wWWWWWw  ", "  wwwwwww  "],
@@ -484,11 +485,13 @@ const PROPS = {
   carrot: [" E e E ", " EeEeE ", "  eEe  ", " OOOOO ", "OWOOOOo", "OWOOOOo", "OOOOoOo", " OoOOo ", " OOOOo ", "  OOo  ", "  oOo  ", "   o   "],
   chick: [" YYY  ", "YKYKy ", "YoYYy ", "YYYYyy", "wYYYyy", " yyyy ", "  o o "],
   snail: ["          K  K", "          P  P", "   BBBB   P P ", "  BOOOOB  PPP ", " BOObbOOB PKPp", " BObOObOBPPPPp", " BObObbOBPPPp ", " BOObOOOBPPPp ", "PPBOOOOBPPPPp ", "ppPPPPPPPPPp  "],
-  mole: [
-    ["    YYYYY    ", "   YYyyyYY   ", "  YYYyLyYYY  ", "  YYYyyyYYY  ", " yyyyyyyyyyy ", "  MMMMMMMMM  ", "  MWKMMMWKM  ", "  MMMPPPMMM  ", "  MMPPPPPMM  ", "  mMMPpPMMm  ", "PPmMMKKKMmPP ", "PPPmmMMMmPPP "],
-    ["    YYYYY    ", "   YYyyyYY   ", "  YYYyLyYYY  ", "  YYYyyyYYY  ", " yyyyyyyyyyy ", "  MMMMMMMMM  ", "  MKMMMMKMM  ", "  KMKPPKMKM  ", "  MMPPPPPMM  ", "  mMMPpPMMm  ", "PPmMMMKKMmPP ", "PPPmmMMMmPPP "],
-  ],
 };
+/** The mole of the farm with its helmet: just looking, and having a good time. */
+// prettier-ignore
+export const MOLE = [
+  ["    YYYYY    ", "   YYyyyYY   ", "  YYYyLyYYY  ", "  YYYyyyYYY  ", " yyyyyyyyyyy ", "  MMMMMMMMM  ", "  MWKMMMWKM  ", "  MMMPPPMMM  ", "  MMPPPPPMM  ", "  mMMPpPMMm  ", "PPmMMKKKMmPP ", "PPPmmMMMmPPP "],
+  ["    YYYYY    ", "   YYyyyYY   ", "  YYYyLyYYY  ", "  YYYyyyYYY  ", " yyyyyyyyyyy ", "  MMMMMMMMM  ", "  MKMMMMKMM  ", "  KMKPPKMKM  ", "  MMPPPPPMM  ", "  mMMPpPMMm  ", "PPmMMMKKMmPP ", "PPPmmMMMmPPP "],
+];
 /** Everything small, in the light of the fair, with a line around it. */
 export function paintProps(P) {
   const colors = { ...PAINT, M: "#6b5468", m: "#4b394c", L: "#fffbe0" };
@@ -499,7 +502,7 @@ export function paintProps(P) {
     carrot: paint(PROPS.carrot),
     chick: paint(PROPS.chick),
     snail: paint(PROPS.snail),
-    mole: PROPS.mole.map((rows) => paint(rows, "#2e2230")),
+    mole: MOLE.map((rows) => paint(rows, "#2e2230")),
     hill: paintHill(P),
     straw: strawBalls(P),
   };
