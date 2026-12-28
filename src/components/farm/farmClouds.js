@@ -9,11 +9,12 @@
 
    Five kinds: `heap` (fair weather), `tower` (a hot day), `low` (a row of
    them above the horizon), `band` (long and flat, frayed by the wind) and
-   `anvil` (a storm that has run into the ceiling of the sky).
+   `anvil` (a storm that has run into the ceiling of the sky). And one that is
+   no cloud at all: `billow`, a lump of dust in a gust, round on all sides.
    ==================================================================== */
 
 import { bayer } from "../pixelArt.js";
-import { clamp, makeCanvas, ramp, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
+import { TAU, clamp, makeCanvas, ramp, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
 
 /** Where the light comes from: left, above, and a little from our side. */
 const LIGHT = [-0.62, -0.62, 0.48];
@@ -56,7 +57,7 @@ const COLUMNS = {
   ],
 };
 /** How dark it gets towards the foot. */
-const GLOOM = { heap: 0.34, tower: 0.34, low: 0.36, band: 0.4, anvil: 0.46 };
+const GLOOM = { heap: 0.34, tower: 0.34, low: 0.36, band: 0.4, anvil: 0.46, billow: 0.16 };
 
 /** The big balls: `{x, y, z, r, wide}`, `wide` = how much wider than high. z grows towards us. */
 function pile(w, h, foot, kind, rnd) {
@@ -80,6 +81,15 @@ function pile(w, h, foot, kind, rnd) {
           r * (1 - (y / foot) * 0.25),
           wide,
         );
+    }
+    return balls;
+  }
+  if (kind === "billow") {
+    add(w / 2, h / 2, 0, h * 0.32);
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + rnd() * 0.7) / 8) * TAU;
+      const r = h * (0.13 + rnd() * 0.1);
+      add(w / 2 + Math.cos(a) * (w / 2 - r * 1.4), h / 2 + Math.sin(a) * (h / 2 - r * 1.4), (rnd() - 0.5) * r, r);
     }
     return balls;
   }
@@ -113,11 +123,14 @@ function pile(w, h, foot, kind, rnd) {
   return balls;
 }
 
-/** All the balls of a cloud, the small ones on the big ones. `on` = the big one it belongs to, whose light it shares. */
-function allBalls(big, rnd) {
+/**
+ * All the balls of a cloud, the small ones on the big ones. `on` = the big one it belongs to, whose light it shares.
+ * @param {number} around How much of a big one has small ones, seen from its right: 1 = only its upper half.
+ */
+function allBalls(big, around, rnd) {
   const sprout = (b, n, from, more) =>
     Array.from({ length: n }, (_, i) => {
-      const a = -Math.PI * (-0.08 + ((i + rnd()) / n) * 1.16);
+      const a = -Math.PI * (-0.08 + ((i + rnd()) / n) * around);
       const t = rnd() * 0.85;
       const out = Math.sqrt(1 - t * t) * b.r * 0.84;
       return {
@@ -163,7 +176,7 @@ const NEIGHBOURS = [
  * The shape of a cloud, a few balls at a time.
  * @param {number} w
  * @param {number} h
- * @param {"heap" | "tower" | "low" | "band" | "anvil"} kind
+ * @param {"heap" | "tower" | "low" | "band" | "anvil" | "billow"} kind
  * @param {number} seed
  * @returns {Generator<void, {w: number, h: number, light: Float32Array}>} How much light every pixel gets, 0 … 1, and
  *   −1 where there is only sky.
@@ -172,22 +185,24 @@ export function* shapeCloud(w, h, kind, seed) {
   const rnd = seeded(seed);
   w = Math.max(12, Math.round(w));
   h = Math.max(8, Math.round(h));
-  const foot = Math.round(h * 0.88);
+  const round = kind === "billow";
+  const foot = round ? h : Math.round(h * 0.88);
   const depth = new Float32Array(w * h).fill(-1e9);
   const light = new Float32Array(w * h).fill(-1);
   const noise = valueNoise(seeded(seed + 9), 32);
   // its foot is flat, but not cut with a ruler: it wanders, and at both ends it is round
   const wander = kind === "band" ? 1.4 : clamp(h * 0.07, 1.6, 4.4);
   const hem = Array.from({ length: w }, (_, x) => {
+    if (round) return h;
     const end = clamp((Math.abs((x + 0.5) / w - 0.5) - 0.3) / 0.2, 0, 1);
     return foot - noise(x / 9, 5) * wander - noise(x / 2.4, 11) * 1.2 - end ** 2.4 * h * 0.16;
   });
 
   let work = 0;
-  for (const b of allBalls(pile(w, h, foot, kind, rnd), rnd)) {
+  for (const b of allBalls(pile(w, h, foot, kind, rnd), round ? 2 : 1.16, rnd)) {
     const { x: bx, y: by, z: bz, r, wide, on = b } = b;
     const rx = r * wide;
-    for (let y = Math.max(0, Math.floor(by - r)); y <= Math.min(foot, Math.ceil(by + r)); y++)
+    for (let y = Math.max(0, Math.floor(by - r)); y <= Math.min(foot, h - 1, Math.ceil(by + r)); y++)
       for (let x = Math.max(0, Math.floor(bx - rx)); x <= Math.min(w - 1, Math.ceil(bx + rx)); x++) {
         const dx = (x + 0.5 - bx) / rx;
         const dy = (y + 0.5 - by) / r;

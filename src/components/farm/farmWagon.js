@@ -13,6 +13,8 @@
 import { colorOf, faceOf } from "../pixelFace.js";
 import { createCrew } from "../scene/journey.js";
 import { nearAt } from "./farmLife.js";
+import { isSeen } from "./farmWind.js";
+import { farmer } from "./farmerArt.js";
 import { wagonPlan } from "./wagonArt.js";
 import { createRig } from "./wagonRig.js";
 
@@ -20,6 +22,9 @@ import { createRig } from "./wagonRig.js";
 const SNOW = { snow: 0.7, frost: 0.35 };
 /** On a phone the wagon is wider than the yard. Then its rear end stands outside: so far the daisy is from the edge. */
 const EDGE = 4;
+
+/** Whoever waits on it does something else every few seconds. After so many of them everything has happened once. */
+const REPERTOIRE = 25.2;
 
 /** The one vehicle of the scenery. */
 export function createWagon() {
@@ -52,9 +57,31 @@ export function createWagon() {
     crew,
     rig,
     parked,
+
     /** Draw it in the yard. */
-    draw: (ctx, v, now) => rig.draw(ctx, parked(v, now), now.snap),
+    draw(ctx, v, now) {
+      const state = parked(v, now);
+      if (isSeen(now, state.x - 16, rig.length + 20)) rig.draw(ctx, state, now.snap);
+    },
+
     /** What it coughs up while it stands there: once per frame. @param {object} fx From createParticles(). */
     emit: (fx, v, now, dt) => rig.emit(fx, parked(v, now), dt),
+
+    /**
+     * All that will ever happen on it in this valley, on a canvas that nobody sees: most of its pictures are only painted
+     * when they are needed for the first time.
+     * @yields after every moment
+     */
+    *rehearse(ctx, v) {
+      const now = { snap: Math.round, cam: { x: 0, y: 0 }, still: false };
+      for (const pose of ["watch", "back", "wave0", "wave1"]) {
+        farmer(pose, { shut: true, night: v.night }); // (he blinks so rarely that it could be missed)
+        yield;
+      }
+      for (let t = 0; t < REPERTOIRE; t += 0.3) {
+        rig.draw(ctx, parked(v, { ...now, t }), Math.round);
+        yield;
+      }
+    },
   };
 }

@@ -17,11 +17,11 @@
    painted anew.
    ==================================================================== */
 
-import { clamp, makeCanvas, seeded } from "../scene/pixelTools.js";
+import { clamp, seeded } from "../scene/pixelTools.js";
 import { cropPicture, fruitPicture } from "./crops.js";
-import { bends } from "./farmBits.js";
+import { bends, turned } from "./farmBits.js";
 import { M, inLight } from "./farmBrush.js";
-import { swayed } from "./farmWind.js";
+import { isSeen, swayed } from "./farmWind.js";
 import { thingPicture } from "./things.js";
 
 /** The last of the stages that crops.js has; 0 is a sprout. −1 = there is nothing to be seen. */
@@ -47,18 +47,6 @@ const lampAt = (lamps, x, y) =>
     0,
   );
 const lightAt = ({ night, lamps }, x, y) => (night ? Math.min(1, lampAt(lamps, x, y) * 1.15) : 0);
-
-/** The same picture lying on each of its four sides. */
-const turned = (picture) =>
-  [0, 1, 2, 3].map((quarter) => {
-    const { width: w, height: h } = picture;
-    const c = makeCanvas(quarter % 2 ? h : w, quarter % 2 ? w : h);
-    const ctx = c.getContext("2d");
-    ctx.translate(c.width / 2, c.height / 2);
-    ctx.rotate((quarter * Math.PI) / 2);
-    ctx.drawImage(picture, -w / 2, -h / 2);
-    return c;
-  });
 
 /** How far the breeze and, with the last picture, a gust bends a plant that is so high. */
 const bendsOf = (high) => (high > 24 ? [-2, -1, 0, 1, 2, 4] : high > 8 ? [-1.2, 0, 1.2, 2.6] : [0, 1.2]);
@@ -165,6 +153,9 @@ const FLIGHT = 0.75;
 const leavesAt = (garden, p) => garden.harvest + RIPEN + p.turn * PICKING;
 
 const stageOf = (garden, p) => clamp(Math.floor(garden.grown + p.late + 0.5), 0, RIPE);
+
+/** Nothing has come out of the ground yet, not even a leaf. */
+export const isBare = ({ plants }) => plants.every((p) => p.stage < 0);
 
 /** Time goes by. @param {object} v The valley. @param {{t: number}} now @param {number} dt */
 export function tend(v, { t }, dt) {
@@ -280,6 +271,7 @@ function drawHarvest(ctx, v, { t, snap }, ox, oy) {
 export function drawFront(ctx, v, now, ox, oy) {
   const turn = now.t * 0.7 + Math.sin(now.t * 0.31) * 0.6 + now.turned * 2;
   for (const p of v.front) {
+    if (!isSeen(now, p.left + ox, (p.picture || p.sway[0]).width)) continue;
     if (p.crop) drawPlant(ctx, v, p, now, ox, oy);
     else {
       const picture = p.turns ? p.turns[Math.floor((turn - Math.floor(turn)) * p.turns.length)] : p.picture;
