@@ -58,7 +58,7 @@ const STORIES = {
     ["sandals", "l103", 236],
     ["hat", "l143", 230],
     ["deckchair", "l160", 242],
-    ["milk", "l176", 241],
+    ["milk", "l174", 238],
     ["daisies", "l47", 243],
     ["bale", "r415", 236],
     ["bale", "hoist", 0],
@@ -148,7 +148,7 @@ const STORIES = {
     ["sack", "r394", 236],
     ["sack", "hoist", 0],
     ["watercan", "l196", 264, { front: true }],
-    ["mitten", "r283", 266, { front: true }],
+    ["mitten", "r278", 265, { front: true }],
     ["molehome", "r404", 264, { front: true, stove: [5, 17] }],
   ],
 };

@@ -161,24 +161,6 @@ function twigs({ s, k, P }, key, rnd) {
     }
 }
 
-/** Somebody has been busy overnight, in the corner between trunk and branch: every thread carries drops of dew. */
-function cobweb({ s, k, P }) {
-  const [x0, y0] = P(9, 50);
-  const spokes = 5;
-  const knot = (i, f) => {
-    const a = (i / (spokes - 1)) * 1.42 + 0.02;
-    return [x0 + Math.cos(a) * f * 21 * k, y0 + Math.sin(a) * f * 21 * k];
-  };
-  for (let i = 0; i < spokes; i++) line(s, x0, y0, ...knot(i, 1.08), M.cloth + 2);
-  for (const f of [0.36, 0.64, 0.94])
-    for (let i = 0; i + 1 < spokes; i++) {
-      const slack = knot(i + 0.5, f * 0.84);
-      line(s, ...knot(i, f), ...slack, M.cloth + 1);
-      line(s, ...slack, ...knot(i + 1, f), M.cloth + 1);
-      dot(s, ...knot(i, f), M.cloth);
-    }
-}
-
 /** Branches that fork until they are twigs. `each(path)` hears of every one of them. */
 function grow(from, angle, long, r, deep, rnd, each) {
   const [x, y] = from;
@@ -309,12 +291,11 @@ export function* appleTree({ k, season, night, wide }) {
   if (key === "frost") snowOn(s, 1, { m: M.leaf });
   outline(s, true);
   if (bare) twigs(shop, key, rnd);
-  if (key === "mist") cobweb(shop);
   const places = {
     trunk: { x: X(0), y: Y(0), w: z(17), h: z(44) },
     hole,
-    // in two seasons there is something else right beside the trunk, and on a phone there is hardly any room
-    swing: [X(!wide ? 17 : key === "harvest" || key === "mist" ? 31 : 23), Y(55)],
+    // at harvest time a ladder stands right beside the trunk, and on a phone there is hardly any room
+    swing: [X(!wide ? 17 : key === "harvest" ? 31 : 23), Y(55)],
     branch: [X(-34), Y(76)],
     ladder: [X(11), Y(-2)],
     perches: [

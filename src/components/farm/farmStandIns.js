@@ -286,7 +286,7 @@ const THINGS = {
   ]),
   birdhouse: grid(["   r   ", "  qrR  ", " qrrRR ", "qrrrRRQ", " 11223 ", " 1LL23 ", " 1LL23 ", " 11223 ", " 14423 "]),
   mug: grid(["bbbB ", "bBBBB", "bBBdB", "bBBB ", " BBd "]),
-  jars: grid(["1122 1122", "_r=R _o=O", "rrRR ooOO", "rrRQ ooO0", " RQ   O0 "]),
+  jars: grid(["1122 1122", "_rrR _ooO", "_rRR _oOO", "rrRQ ooO0", "rRRQ oOO0"]),
   jug: grid(["_yy= ", "_yyY=", "_yyY=", "_yYY ", " YYz "]),
   slices: grid(["r      r ", "rr    rr ", "rLrr rLrR", "GrrrrrrrG", " GGGGGGG "]),
   candle: grid((night) => [
@@ -354,22 +354,25 @@ const THINGS = {
       ball(s, X(x), Y(y), 1.9, M.snow, -0.16);
     }
   }),
+  // lost by somebody, and put on a stake by somebody else
   mitten: grid([
-    "  rrR  ",
-    " qrrRR ",
-    " rrrRR ",
-    " rrrRRrR",
-    " rrrRRRR",
-    " rrrRRR ",
-    " rrrRR ",
-    " cCcCc ",
-    " CcCcC ",
-    "   23  ",
-    "   23  ",
-    "   23  ",
-    "   34  ",
-    "   34  ",
-    "   34  ",
+    "    eeE   ",
+    "   eeeEE  ",
+    "   eeeEE  ",
+    "   yYyYy  ",
+    "eE eeeEE  ",
+    "ee eeeEE  ",
+    "eeeeeeEf  ",
+    " eeeeEEf  ",
+    "  eeeEf   ",
+    "   YyYy   ",
+    "   yYyY   ",
+    "   YyYy   ",
+    "    23    ",
+    "    23    ",
+    "    23    ",
+    "    34    ",
+    "    34    ",
   ]),
   boat: grid(["    c    ", "   ccC   ", "  cccCC  ", "ccccCCCDD", " cccCCDD "]),
   packets: grid(["cccc yyyy", "crRc yoOy", "cgRc ygOy", "cccc yyyy", " 2    2  ", " 3    3  "]),
@@ -621,9 +624,10 @@ const THINGS = {
       ],
       (x, y) => M.straw + (n(x, y / 1.4) > 0.5 ? 2 : 3),
     );
+    // brown twine: with red bands, a bale in the snow looks like a parcel
     for (const x of [4, 12]) {
-      rect(s, X(x), Y(8), 1, 9, M.red + 2);
-      line(s, X(x), Y(8), X(x + 3), Y(11), M.red + 1);
+      rect(s, X(x), Y(8), 1, 9, M.wood + 3);
+      line(s, X(x), Y(8), X(x + 3), Y(11), M.wood + 2);
     }
   }),
   roundbale: drawn(20, 16, (s, X, Y) => {
@@ -1429,8 +1433,8 @@ const CROPS = {
         [22, 1, 8, 7, 4],
       ])
         if (y < high) blade(s, X(12), Y(y), dir, long, rise, drop, ripe && y < 9 ? M.straw : M.green, 1.5);
-      for (let i = -3; i <= 3; i++)
-        line(s, X(12), Y(high), X(12 + i * 1.7), Y(high + 7 - Math.abs(i) * 1.2), M.straw + (i > 0 ? 2 : 1));
+      // the tassel: strands so close together that the line around them doesn't get in between
+      print(s, ["  a   ", "  ma M", "a mM M", "ma mMM", " mamM ", "  mM  ", "  mM  "], X(9), Y(high + 7), KEY);
       if (ripe)
         for (const [x, y, dir] of [
           [16, 12, 1],
