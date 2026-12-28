@@ -77,10 +77,8 @@
     color: #ffe07a;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .qn-beckon {
-    animation: none;
-  }
+.still .qn-beckon {
+  animation: none;
 }
 
 /* ---- how a round begins (RoundPlant.jsx) ---- */
@@ -147,8 +145,6 @@
     rotate: 360deg;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .farm .qn-confetti-piece {
-    animation: none;
-  }
+.farm.still .qn-confetti-piece {
+  animation: none;
 }

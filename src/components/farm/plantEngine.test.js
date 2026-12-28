@@ -47,9 +47,8 @@ beforeEach(() => {
   [now, next, night, still, odd] = [0, null, false, false, []];
   vi.stubGlobal("document", {
     createElement: blankCanvas,
-    documentElement: { classList: { contains: (name) => name === "dark" && night } },
+    documentElement: { classList: { contains: (name) => ({ dark: night, still })[name] ?? false } },
   });
-  vi.stubGlobal("window", { matchMedia: () => ({ matches: still }) });
   vi.stubGlobal("performance", { now: () => now });
   vi.stubGlobal("requestAnimationFrame", (draw) => ((next = draw), 1));
   vi.stubGlobal("cancelAnimationFrame", () => (next = null));
