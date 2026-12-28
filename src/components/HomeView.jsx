@@ -28,6 +28,7 @@ import { AdminGrantModal, AiModal, TemplateModal } from "./HomeDialogs.jsx";
 import LegalLinks from "./LegalLinks.jsx";
 import Wordmark from "./Wordmark.jsx";
 import { QuizEmblem } from "./kit.jsx";
+import StudioEntry from "./show/StudioEntry.jsx";
 import {
   Avatar,
   BAR,
@@ -159,6 +160,8 @@ function QuizCard({ quiz, n, onPlay, onEdit, onDuplicate, onDelete }) {
  * @param {object|null} props.game The one in progress, if there is one.
  * @param {object} props.admin The useAdmin() handle.
  * @param {boolean} props.backendDown The player database can't be reached.
+ * @param {boolean} props.showOpen A streamer's show is open.
+ * @param {() => void} props.onStudio Into the studio, where a show is prepared.
  * @param {(json: string) => (string|null)} props.onImport Returns the new quiz's title, or null
  *   when the text isn't a quiz.
  */
@@ -167,6 +170,8 @@ export default function HomeView({
   game,
   admin,
   backendDown,
+  showOpen,
+  onStudio,
   onPlay,
   onNew,
   onTemplate,
@@ -238,7 +243,10 @@ export default function HomeView({
           <Wordmark className="text-6xl sm:text-7xl" />
           <p className={`mt-4 ${PLATE}`}>{t("home.tagline")}</p>
           <SeasonGreeting />
-          <EditionSwitch className="mt-4" />
+          <div className="mt-4 flex flex-wrap gap-2">
+            <EditionSwitch />
+            <StudioEntry showOpen={showOpen} onStudio={onStudio} />
+          </div>
         </div>
 
         {game && game.stage !== "end" && (
