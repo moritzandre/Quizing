@@ -12,6 +12,7 @@ import { useI18n } from "../../i18n/I18nProvider.jsx";
 import "../../i18n/show/survey.js";
 import Glide from "../Glide.jsx";
 import { FOCUS } from "../ui.jsx";
+import { useClickGuard } from "../useClickGuard.js";
 import SurveyChoice from "./SurveyChoice.jsx";
 
 const PLACES = [5, 6, 7, 8, 9, 10];
@@ -30,6 +31,7 @@ export default function SurveySettings({ groups, places, onPlaces, points, onPoi
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const out = groups.filter((g) => g.hidden);
+  const guard = useClickGuard(out.map((g) => g.key).join()); // (a double click takes in one rude word, not the next one, too)
   const last = groups.filter((g) => !g.hidden)[places - 1]?.people ?? 0;
   return (
     <div className="space-y-2.5 border-t border-stone-200 pt-3 dark:border-stone-700">
@@ -51,7 +53,7 @@ export default function SurveySettings({ groups, places, onPlaces, points, onPoi
             <p className="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">{t("survey.leftOutBig")}</p>
           )}
           {open && (
-            <div className="qn-arrive">
+            <div onClickCapture={guard} className="qn-arrive">
               <p className="mb-2 mt-0.5 text-xs text-stone-500 dark:text-stone-400">{t("survey.leftOutHint")}</p>
               <Glide className="qn-scroll flex max-h-28 flex-wrap gap-1.5 overflow-y-auto py-0.5">
                 {out.map(({ key, said, people }) => (

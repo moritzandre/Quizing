@@ -13,6 +13,7 @@ import { useI18n } from "../../i18n/I18nProvider.jsx";
 import "../../i18n/show/survey.js";
 import Glide from "../Glide.jsx";
 import { Button, FOCUS, IconButton } from "../ui.jsx";
+import { useClickGuard } from "../useClickGuard.js";
 
 /**
  * @param {object} props
@@ -21,6 +22,8 @@ import { Button, FOCUS, IconButton } from "../ui.jsx";
  */
 export default function SurveySame({ pairs, edit }) {
   const { t } = useI18n();
+  // (a double click on "all" must not say yes to the donkey that comes up in its place)
+  const guard = useClickGuard(pairs.map(({ from, into }) => `${from.key} ${into.key}`).join());
   const sure = pairs.filter((pair) => pair.sure);
   const maybe = pairs.filter((pair) => !pair.sure);
 
@@ -45,7 +48,7 @@ export default function SurveySame({ pairs, edit }) {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div onClickCapture={guard} className="flex h-full min-h-0 flex-col">
       <h4 className="mb-3 shrink-0 text-sm font-semibold">
         {t(maybe.length && !sure.length ? "survey.maybe" : "survey.same")}
       </h4>

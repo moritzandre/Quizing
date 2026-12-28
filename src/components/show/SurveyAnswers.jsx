@@ -14,6 +14,7 @@ import { useI18n } from "../../i18n/I18nProvider.jsx";
 import "../../i18n/show/survey.js";
 import Glide from "../Glide.jsx";
 import { AnimatedNumber, Button, FOCUS, IconButton, inputCls } from "../ui.jsx";
+import { useClickGuard } from "../useClickGuard.js";
 
 /** So many of those that didn't make it are shown at first, and so many more every time. */
 const FEW = 12;
@@ -68,6 +69,8 @@ export default function SurveyAnswers({ groups, places, children, note, edit }) 
   const listed = shown.slice(0, places + (edit ? many : 0));
   const more = shown.length - listed.length;
   const one = edit && shown.find((g) => g.key === picked);
+  // (whoever double-clicks on "leave out" doesn't mean the next one, which has just moved up)
+  const guard = useClickGuard(listed.map((g) => g.key).join());
 
   const row = (group, i) => {
     const { key, said, people, spellings, merged } = group;
@@ -148,6 +151,7 @@ export default function SurveyAnswers({ groups, places, children, note, edit }) 
   return (
     <div
       className="flex h-full min-h-0 flex-col"
+      onClickCapture={guard}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !one) return;
         e.stopPropagation(); // (it would close the dialog)
