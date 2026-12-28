@@ -23,7 +23,7 @@ const OUT = {
   harvest: { hens: 3, cows: [2, 0], sheep: 2, ducks: 1, pig: 1, rooster: ["roof"], cat: ["bench", "bale"], bats: 2 },
   snow: { hens: 2, sheep: 3, ducks: 2, rooster: ["roof"], cat: ["sill2"] },
   rain: { hens: 3, chicks: 2, cows: [1, 2], sheep: 1, ducks: 2, pig: 1, cat: ["sill2"] },
-  wheat: { hens: 3, cows: [0, 2], sheep: 1, ducks: 2, pig: 1, rooster: ["cartHay", "roof"], cat: ["bale"], butterflies: [2, 0], bees: 2 }, // prettier-ignore
+  wheat: { hens: 3, cows: [0, 2], sheep: 1, ducks: 2, pig: 1, rooster: ["barn"], cat: ["bale"], butterflies: [2, 0], bees: 2 }, // prettier-ignore
   mist: { hens: 3, cows: [1, 0], sheep: 2, ducks: 1, pig: 1, rooster: ["roof"], cat: ["pickets", "bench", "bale"], bats: 3 }, // prettier-ignore
   frost: { hens: 2, sheep: 3, ducks: 2, rooster: ["barn"], cat: ["sill2"] },
 };

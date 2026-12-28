@@ -12,7 +12,7 @@
    on the screen, and y is always where somebody's feet are.
    ==================================================================== */
 
-import { clamp, makeCanvas } from "../scene/pixelTools.js";
+import { clamp } from "../scene/pixelTools.js";
 import { M } from "./farmBrush.js";
 
 /**
@@ -72,7 +72,7 @@ const depthOf = (wide) => clamp(Math.round(wide * 0.14), 2, 6);
 
 /** `room` and `pond` say for every pixel from row y0 on how much ground or water there is to both sides of it. */
 function measureGround(v) {
-  const { floor, w, H, meadowTop, picketed, things, front, fence, washing } = v;
+  const { floor, w, H, meadowTop, things, front, fence, washing } = v;
   const y0 = Math.floor(Math.min(...meadowTop)) + 2;
   const rows = H - y0;
   const [room, pond] = [new Uint8Array(w * rows), new Uint8Array(w * rows)];
@@ -86,7 +86,7 @@ function measureGround(v) {
   shutUntil(v.pond.x - v.pond.rx - 4, v.pond.x + v.pond.rx + 4, v.pond.y);
   if (washing) shutUntil(washing.from[0] - 2, washing.to[0] + 4, v.yard + 7);
 
-  // the plants in the beds are drawn last: one can stand behind them, but not in front
+  // the plants in the beds and the white fence are drawn last: one can stand behind them, but not in front
   const until = new Int16Array(w).fill(H);
   for (const p of front) {
     const wide = (p.picture || p.sway[0]).width * (p.sway ? 0.5 : 0.9);
@@ -100,18 +100,12 @@ function measureGround(v) {
       taken.fill(1, (row - y0) * w + l, (row - y0) * w + r);
   };
   for (const t of things) if (!t.spot && !t.front) take(t.x, t.y, t.wide);
+  // (also before it is there: nobody wants to be in its way)
   if (v.parking) take(v.parking.x, v.parking.y, v.parking.w);
-  // the meadow goes on behind the white fence
-  const hasBoard = (x, y) => {
-    if (!picketed) return false;
-    const { sheet, x: left, y: top, foot } = picketed;
-    const [i, j] = [x - left, y - top];
-    return i >= 0 && i < sheet.w && j >= 0 && y < foot - 2 && sheet.px[j * sheet.w + i] > 0;
-  };
   for (let y = y0; y < H; y++) {
     const at = (y - y0) * w;
     const free = (x) => y >= since[x] && y <= until[x] && !taken[at + x];
-    measureRow((x) => free(x) && (isGround(floor.px[y * w + x]) || hasBoard(x, y)), w, room, at);
+    measureRow((x) => free(x) && isGround(floor.px[y * w + x]), w, room, at);
     measureRow((x) => free(x) && isWater(floor.px[y * w + x]), w, pond, at);
   }
   return { y0, rows, room, pond };
@@ -205,31 +199,13 @@ function pathfinder({ y0, rows, room }, w) {
 
 /* ---- who is behind what ---- */
 
-/** The white fence as a picture of its own, cut out of the finished layer. */
-function cutOut({ picketed, near }) {
-  const { sheet, x, y, foot } = picketed;
-  const picture = makeCanvas(sheet.w, sheet.h);
-  const ctx = picture.getContext("2d");
-  const mask = ctx.createImageData(sheet.w, sheet.h);
-  sheet.px.forEach((c, i) => (mask.data[i * 4 + 3] = c ? 255 : 0));
-  ctx.putImageData(mask, 0, 0);
-  ctx.globalCompositeOperation = "source-in";
-  ctx.drawImage(near.picture, -x, near.y - y);
-  return { x: x + sheet.w / 2, y: foot, left: x, top: y, wide: sheet.w, high: foot - y, picture };
-}
-
 /**
  * Everything somebody can walk behind, from back to front: `{y, left, top, wide, high, picture}`. The hay wagon has no
  * picture here: it is drawn by somebody else, whenever it is there.
  */
 function screensOf(v) {
-  const list = v.things
-    .filter((t) => !t.spot && !t.front)
-    .map(({ x, y, wide, high, picture }) => {
-      return { y, left: Math.round(x - picture.width / 2), top: y - picture.height + 2, wide, high, picture };
-    });
-  if (v.picketed) list.push(cutOut(v));
-  if (v.parking) {
+  const list = v.things.filter((t) => !t.spot && !t.front);
+  if (v.parked) {
     const { x, y, w: wide, high } = v.parking;
     list.push({ y, left: Math.round(x - wide / 2), top: y - high, wide, high, picture: null });
   }

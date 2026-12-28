@@ -163,7 +163,7 @@ function observe(plan, season, night) {
     if (!Number.isFinite(me.x + y + me.alpha + me.i)) note("is nowhere");
     if (isSeen && was.isSeen && Math.hypot(me.x - was.x, y - was.y) > 12) note("jumps");
 
-    const inside = me.x > MARGIN && me.x < MARGIN + v.W && me.y < v.H;
+    const inside = me.x > MARGIN && me.x < MARGIN + v.W && me.y < v.H - 1; // (they come in from below as well)
     const isHome = me.home && Math.abs(me.x - me.home[0]) + Math.abs(me.y - me.home[1]) < 14;
     const walks = isSeen && me.alpha === 1 && me.layer === "yard" && !me.perch && !me.wet && !me.act?.to;
     const isWading = me.kind === "duck" && (v.white || me.story);

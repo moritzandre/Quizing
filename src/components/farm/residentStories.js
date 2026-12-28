@@ -439,7 +439,7 @@ const STORIES = {
 const nearest = (list, x) => list.reduce((best, one) => (Math.abs(one.x - x) < Math.abs(best.x - x) ? one : best));
 
 /** Can a cat get up there from the ground? */
-const LOW = ["bale", "bench", "sill2", "pickets", "cartHay", "deckchair"];
+const LOW = ["bale", "bench", "sill2", "pickets", "deckchair"];
 const isLow = (perch) => !!perch && LOW.includes(perch.on);
 /** The ground in front of such a place. */
 const below = (w, perch, x) => w.ashore(x, (perch.under?.y ?? w.v.yard + 5) + 2, 5);

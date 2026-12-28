@@ -9,14 +9,26 @@
    Where everything is depends on nothing but the time `t` (and the wind), so
    the valley can be drawn at any moment: for a still picture as well as while
    the season changes.
+
+   Sky and land are drawn one after the other, by drawSky and drawLand: on
+   the way to the first round there is something else between them.
    ==================================================================== */
 
 import { TAU, clamp, smooth } from "../scene/pixelTools.js";
 import { drawStars } from "../scene/sky.js";
 import { SAIL_STEPS } from "./farmBarn.js";
+import { drawFront } from "./farmCrops.js";
+import { drawGarlands } from "./farmFeast.js";
+import { drawDisc } from "./farmSky.js";
+import { breeze, gustOf, isSeen, swayed, windAt } from "./farmWind.js";
 
 /** How far each layer moves with the camera, in art pixels. */
 export const DEPTH = { sky: 1.5, clouds: 2.4, alps: 3.4, back: 5, hills: 7, near: 10 };
+/** When the land comes up from below, what is far away has less of a way than what is near: only this part of it. */
+const RISE = { alps: 0.62, back: 0.7, hills: 0.82 };
+
+/** What has to be added to places on the near layer to find them on the screen: [x, y]. */
+export const nearAt = (v, { snap, cam }) => [snap(cam.x * DEPTH.near) - v.margin, snap(cam.y * DEPTH.near)];
 
 /** Always the same random number for the same two numbers, 0 … 1. */
 const rand = (a, b = 0) => {
@@ -26,8 +38,11 @@ const rand = (a, b = 0) => {
 };
 const wrap = (v, n) => ((v % n) + n) % n;
 
-/** The wind right now: it comes and goes. Around 0 … 1, more in a gust. */
-export const windAt = (t, gust = 0) => 0.42 + 0.3 * Math.sin(t * 0.31) + 0.18 * Math.sin(t * 0.83 + 1) + gust;
+/**
+ * The time at which somebody sees the valley first (seconds): by then the air isn't empty any more, and the clouds are
+ * where farmLooks.js wants them.
+ */
+export const START = 60;
 
 /* ---- up in the sky ---- */
 
@@ -37,19 +52,17 @@ function drawClouds(ctx, v, now, ox) {
   if (!look.clouds) return;
   const { at, speed } = look.clouds;
   for (const [i, [shape, x, foot, pace = 1]] of at.entries()) {
-    const c = clouds[shape];
+    const { picture: c, lit } = clouds[shape];
     const span = W + c.width + 80;
-    const px = wrap(x * W + c.width / 2 + 40 + t * speed * pace * v.k, span) - c.width / 2 - 40;
-    const [left, top] = [snap(px - c.width / 2 + ox), Math.round(foot * H - c.height)];
+    const px = wrap(x * W + c.width / 2 + 40 + (t - START) * speed * pace * v.k, span) - c.width / 2 - 40;
+    const [left, top] = [snap(px - c.width / 2 + ox), Math.round(foot * H - c.height * 0.88)];
     ctx.drawImage(c, left, top);
-    if (v.lit && i % 2 === 0) {
-      // far away a thunderstorm goes by, so far that nothing is to be heard
-      const flash = lightning(t, i);
-      if (flash <= 0) continue;
-      ctx.globalAlpha = flash;
-      ctx.drawImage(v.lit[shape], left, top);
-      ctx.globalAlpha = 1;
-    }
+    // far away a thunderstorm goes by, so far that nothing is to be heard
+    const flash = lit && i % 2 === 0 ? lightning(t, i) : 0;
+    if (flash <= 0) continue;
+    ctx.globalAlpha = flash;
+    ctx.drawImage(lit, left, top);
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -163,6 +176,8 @@ function drawBalloon(ctx, v, now) {
 function smoke(ctx, v, now, x, y, { n = 12, every = 0.75, rise = 7.5, lean = 1, size = 7, alpha = 0.8 }) {
   const { t, snap } = now;
   const k = v.k;
+  if (!isSeen(now, x - 16 * k, 100 * k)) return;
+  const gust = gustOf(now, x);
   const newest = Math.floor(t / every);
   for (let j = n - 1; j >= 0; j--) {
     const born = newest - j;
@@ -170,7 +185,7 @@ function smoke(ctx, v, now, x, y, { n = 12, every = 0.75, rise = 7.5, lean = 1, 
     const f = age / (n * every);
     if (f >= 1) continue;
     const r = Math.max(1, Math.round((1 + f ** 0.8 * size) * k * (0.8 + rand(born) * 0.4)));
-    const px = x + (lean * f ** 1.5 * 34 + Math.sin(born * 2.3 + age * 1.1) * f * 4) * k;
+    const px = x + (lean * f ** 1.5 * 34 + Math.sin(born * 2.3 + age * 1.1) * f * 4 + gust * f * 30) * k;
     const py = y - rise * age * (1 - f * 0.3) * k;
     const puff = v.puffs[Math.min(v.puffs.length - 1, r)];
     ctx.globalAlpha = Math.min(1, f * 12) * (1 - f) ** 1.1 * alpha;
@@ -193,27 +208,26 @@ function steam(ctx, { t, snap }, x, y) {
 
 /* ---- on the hills ---- */
 
-/** The hills, and the shadows of the clouds that wander over them. They are only painted anew once these have moved. */
-function drawHills(ctx, v, now, x, y) {
-  const { hills, shadows } = v;
-  if (shadows) {
-    const at = Math.floor(now.t * 3 * v.k) % hills.picture.width;
-    if (shadows.at !== at) {
-      const { ctx: own, tile } = shadows;
-      own.globalCompositeOperation = "copy";
-      own.drawImage(hills.picture, 0, 0);
-      own.globalCompositeOperation = "source-atop";
-      own.drawImage(tile, at, 0);
-      own.drawImage(tile, at - tile.width, 0);
-      shadows.at = at;
-    }
+/** The hills with the shadows of the clouds that wander over them. They are only painted anew once these have moved. */
+function hillsOf({ hills, shadows, k }, { t }) {
+  if (!shadows) return hills.picture;
+  const at = Math.floor(t * 3 * k) % hills.picture.width;
+  if (shadows.at !== at) {
+    const { ctx: own, tile } = shadows;
+    own.globalCompositeOperation = "copy";
+    own.drawImage(hills.picture, 0, 0);
+    own.globalCompositeOperation = "source-atop";
+    own.drawImage(tile, at, 0);
+    own.drawImage(tile, at - tile.width, 0);
+    shadows.at = at;
   }
-  ctx.drawImage(shadows ? shadows.canvas : hills.picture, x, y + hills.y);
+  return shadows.canvas;
 }
 
 function drawMill(ctx, v, now, ox, oy) {
   const { mill } = v;
   const { snap, t, turned = 0 } = now;
+  if (!isSeen(now, mill.hub[0] - mill.size / 2 + ox, mill.size)) return;
   ctx.drawImage(mill.tower, mill.x + ox, mill.y + oy);
   flicker(ctx, mill.windows, now, ox, oy, 3);
   // four sails look the same again after a quarter of a turn
@@ -265,12 +279,18 @@ function glitter(ctx, glints, { t, snap }, ox, oy, color, k = 1) {
 /** The clumps of the crown, each moved a little by the wind. */
 function drawCrown(ctx, v, now, ox, oy) {
   const { t, snap } = now;
-  const { crown, stuck } = v;
-  const wind = windAt(t, now.wind);
-  const dx = (c) =>
-    snap(
-      (Math.sin(t * 1.1 + c.phase) * 0.5 + Math.sin(t * 0.47 + c.phase * 1.7) * 0.4 + (wind - 0.42) * 1.5) * c.loose,
-    );
+  const { crown, stuck, tree, margin } = v;
+  const { x: middle, rx } = tree.crown;
+  if (!isSeen(now, middle - rx - 24 + ox, rx * 2 + 48)) return;
+  const calm = (breeze(t) - 0.42) * 1.5;
+  const foot = tree.crown.y + tree.crown.ry;
+  const dx = (c) => {
+    const { width, height } = c.front;
+    // in a gust all of it leans, and the more the higher up
+    const gust =
+      gustOf(now, c.x + width / 2 - margin) * (1 + 3 * clamp((foot - c.y - height / 2) / tree.crown.ry, 0, 2));
+    return snap((Math.sin(t * 1.1 + c.phase) * 0.5 + Math.sin(t * 0.47 + c.phase * 1.7) * 0.4 + calm) * c.loose + gust);
+  };
   const dy = (c) => snap(Math.sin(t * 0.8 + c.phase * 1.3) * 0.35 * c.loose);
   for (const c of crown) ctx.drawImage(c.back, c.x + dx(c) + ox, c.y + dy(c) + oy);
   for (const [i, c] of crown.entries()) {
@@ -283,8 +303,9 @@ function drawCrown(ctx, v, now, ox, oy) {
 function drawSwing(ctx, v, now, ox, oy) {
   const { swing } = v;
   const { t, snap, still } = now;
-  const a = still ? 0.05 : Math.sin(t * 1.25) * (0.045 + windAt(t, now.wind) * 0.05) + (now.wind || 0) * 0.16;
   const { x, y, ropes, long, picture, color } = swing;
+  if (!isSeen(now, x - long + ox, long * 2)) return;
+  const a = still ? 0.05 : Math.sin(t * 1.25) * (0.045 + breeze(t) * 0.05) + gustOf(now, x - v.margin) * 0.3;
   ctx.fillStyle = color;
   const steps = Math.ceil(long / 3);
   for (const by of ropes)
@@ -302,41 +323,21 @@ function drawSwing(ctx, v, now, ox, oy) {
 /** Washing on the line. In hard frost it is as stiff as a board. */
 function drawWashing(ctx, v, now, ox, oy) {
   const { t } = now;
-  const { from, to, sag, clothes, stiff, color } = v.washing;
-  const lineAt = (f) => from[1] + (to[1] - from[1]) * f + Math.sin(f * Math.PI) * sag;
-  ctx.fillStyle = color;
-  for (let x = from[0]; x <= to[0]; x++)
-    ctx.fillRect(x + ox, Math.round(lineAt((x - from[0]) / (to[0] - from[0]))) + oy, 1, 1);
-  const wind = windAt(t, now.wind);
+  const { from, to, lineAt, clothes, stiff } = v.washing;
+  if (!isSeen(now, from[0] + ox, to[0] - from[0])) return;
   for (const c of clothes) {
-    const beat = stiff ? 0 : Math.sin(t * 2.2 - c.f * 7) * 0.6 + wind * 1.4;
-    const i = clamp(Math.round(beat) + 1, 0, c.sway.length - 1);
-    ctx.drawImage(
-      c.sway[stiff ? 1 : i],
-      Math.round(from[0] + (to[0] - from[0]) * c.f) + ox,
-      Math.round(lineAt(c.f)) + oy,
-    );
+    const x = Math.round(from[0] + (to[0] - from[0]) * c.f);
+    const gust = gustOf(now, x - v.margin);
+    const beat = stiff ? gust : Math.sin(t * 2.2 - c.f * 7) * 0.6 + breeze(t) * 1.4 + gust * 2;
+    ctx.drawImage(c.sway[clamp(Math.round(beat) + 1, 0, c.sway.length - 1)], x + ox, Math.round(lineAt(c.f)) + oy);
   }
 }
 
-/** Which of the pictures of a plant that the wind bends: it goes through them in a wave from the left. */
-function swayed(p, t, wind) {
-  const s = Math.sin(t * 1.5 - p.phase) * 0.75 + Math.sin(t * 0.7 - p.phase * 0.6) * 0.45 + (wind - 0.42) * 1.6;
-  const n = p.sway.length;
-  return p.sway[clamp(Math.round((s * 0.5 + 0.5) * (n - 1)), 0, n - 1)];
-}
-
-/**
- * Whatever grows and bends in the wind, and what stands between it: `{left, top, phase, sway | turns | picture}`, `turns`
- * = the pictures of something that the wind turns.
- */
-function drawTufts(ctx, list, now, wind, ox, oy) {
-  const { t, turned = 0 } = now;
-  const turn = wrap(t * 0.7 + Math.sin(t * 0.31) * 0.6 + turned * 2, 1);
-  for (const p of list) {
-    const picture = p.sway ? swayed(p, t, wind) : p.turns ? p.turns[Math.floor(turn * p.turns.length)] : p.picture;
-    ctx.drawImage(picture, p.left + ox, p.top + oy);
-  }
+/** The long grass bends in the wind. */
+function drawTufts(ctx, v, now, ox, oy) {
+  for (const p of v.tufts)
+    if (isSeen(now, p.left + ox, 16))
+      ctx.drawImage(swayed(p.sway, p.phase, now, p.left - v.margin), p.left + ox, p.top + oy);
 }
 
 /** The light around a lantern, which is never quite still. */
@@ -355,69 +356,112 @@ function drawHalos(ctx, v, now, ox, oy) {
 
 /** Smoke from the chimneys: straight up on a windless winter's day, else it leans with the wind. */
 const CHIMNEY = {
-  snow: { n: 17, every: 0.72, rise: 7.5, lean: 0.1, size: 7 },
-  frost: { n: 17, every: 0.72, rise: 7.5, lean: 0.4, size: 7 },
-  mist: { n: 13, rise: 6, lean: 0.5, size: 6 },
+  snow: { n: 11, every: 0.95, rise: 7, lean: 0.1, size: 4.6, alpha: 0.7 },
+  frost: { n: 11, every: 0.95, rise: 7, lean: 0.4, size: 4.6, alpha: 0.7 },
+  mist: { n: 11, every: 0.8, rise: 6, lean: 0.5, size: 5, alpha: 0.7 },
 };
 const FAR_SMOKE = { n: 9, every: 1.1, rise: 2.6, lean: 0.4, size: 2.2, alpha: 0.55 };
 const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
-const MIDDLE = { x: 0, y: 0 };
 
 /**
- * The valley without the weather.
+ * What everything that moves goes by.
+ * @typedef {object} Now
+ * @property {number} t Seconds.
+ * @property {(n: number) => number} snap Rounds to what the canvas can show.
+ * @property {{x: number, y: number}} cam Where the camera has got to, x = −1 … 1, y = −0.6 (up) … 1.
+ * @property {?(x: number) => number} gust How much harder than usual the wind blows at a place on the screen.
+ * @property {number} turned How far gusts have turned the sails.
+ * @property {boolean} still There will be only this one picture.
+ * @property {?[number, number]} [seen] From where to where on the screen this valley is to be seen, if it isn't all of
+ *   it: ask `isSeen` in farmWind.js.
+ *
+ * And who else is in the picture. Each of these paints something between two layers of the valley; `ox`, `oy` = what has
+ * to be added to places on the near layer. While the season changes there are two valleys at once, so `v` says which one
+ * it is about.
+ * @property {(ctx, ox: number, oy: number, v: object) => void} [pasture] Whoever is behind the fence of the pasture.
+ * @property {(ctx, ox: number, oy: number, v: object, from: number, to: number) => void} [yard] Whoever is on this side
+ *   of it: in the yard and on the path, in front of the houses and behind the beds. If the hay wagon stands there, this
+ *   is called twice, for those whose feet are behind its wheels and for those in front of them: from < y <= to.
+ * @property {(ctx, ox: number, oy: number, v: object) => void} [front] Whoever is in the air, or sits on the scarecrow:
+ *   in front of everything.
+ * @property {(ctx, v: object, now: Now) => void} [wagon] The hay wagon, in its place between those in the yard. It is only
+ *   drawn in a valley that is `parked` in: before the quiz has begun, the place is empty.
+ * @property {?(ctx, now: Now, ox: number, oy: number) => void} [thaw] The snow that comes down from the roofs after a
+ *   winter (farmGust.js).
+ */
+
+/**
+ * The sky, with all that floats and flies in it, down to where the land begins.
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} v From startValley() in farmPainter.js.
- * @param {object} now
- * @param {number} now.t Seconds.
- * @param {(n: number) => number} now.snap Rounds to what the canvas can show.
- * @param {{x: number, y: number}} [now.cam] Where the camera has got to, x = −1 … 1, y = −0.6 (up) … 1.
- * @param {number} [now.wind] A gust on top of the usual wind.
- * @param {number} [now.turned] How far such gusts have turned the sails.
- * @param {boolean} [now.still] There will be only this one picture.
- * @param {(x: number, y: number) => void} [now.pasture] Paints who is behind the fence of the pasture; x/y = what has
- *   to be added to places on the near layer.
- * @param {(x: number, y: number) => void} [now.yard] The same for everybody on this side of it: they are in front of
- *   the houses and behind the beds.
- * @param {(x: number, y: number) => void} [now.front] And for whoever is in front of the beds, or sits on the scarecrow.
+ * @param {Now} now
+ * @param {?{x: number, y: number, r?: number}} [disc] Where on the screen the middle of sun or moon is, and how big it is
+ *   (its radius), if it isn't as it always is over this valley; null = it isn't in the picture. In both cases the sky
+ *   reaches down to the lower edge of the screen, because the land may be somewhere else as well.
  */
-export function drawLand(ctx, v, now) {
-  const { snap, t, cam = MIDDLE } = now;
-  const { night, season, look } = v;
-  const x = (depth) => snap(cam.x * depth) - v.margin;
-  const y = (depth) => snap(cam.y * depth);
-  const layer = ({ picture, y: top }, depth) => ctx.drawImage(picture, x(depth), y(depth) + top);
-
-  ctx.drawImage(v.sky, x(DEPTH.sky), 0);
+export function drawSky(ctx, v, now, disc) {
+  const { snap, t, cam } = now;
+  const { night, season } = v;
+  const x = snap(cam.x * DEPTH.sky);
+  ctx.drawImage(disc === undefined ? v.sky : v.bare, x - v.margin, 0);
   if (night) {
     ctx.save();
-    ctx.translate(snap(cam.x * DEPTH.sky), 0);
+    ctx.translate(x, 0);
     drawStars(ctx, v.stars, t);
     if (!now.still && season.time === "winter") shootingStar(ctx, v, now, season.key === "frost" ? 6.5 : 17);
     ctx.restore();
   }
+  if (disc) drawDisc(ctx, v.disc, disc, snap);
   drawClouds(ctx, v, now, cam.x * DEPTH.clouds);
   if (v.balloon) drawBalloon(ctx, v, now);
   if (!night) drawBirds(ctx, v, now);
+}
 
-  layer(v.alps, DEPTH.alps);
-  if (v.fog) drawFog(ctx, v, now, "alps");
-  layer(v.back, DEPTH.back);
-  if (v.fog) drawFog(ctx, v, now, "back");
-  const [hx, hy] = [x(DEPTH.hills), y(DEPTH.hills)];
-  drawHills(ctx, v, now, hx, hy);
+/**
+ * The land, from the mountains to the beds right in front of us.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} v From startValley() in farmPainter.js.
+ * @param {Now} now
+ * @param {number} [rise] How much lower than usual it lies, in art pixels: so it can come up from below. As much as the
+ *   screen is high, and nothing of it is to be seen.
+ * @param {(ctx: CanvasRenderingContext2D) => void} [wagon] Draws the hay wagon while it isn't parked here yet, wherever
+ *   it is on the screen: it doesn't come up together with the land.
+ */
+export function drawLand(ctx, v, now, rise = 0, wagon = null) {
+  const { snap, t, cam } = now;
+  const { night, season, look, parking } = v;
+  const x = (on) => snap(cam.x * DEPTH[on]) - v.margin;
+  const y = (on) => snap(cam.y * DEPTH[on] + rise * RISE[on]);
+  const layer = (on, picture = v[on].picture) => {
+    const [left, top] = [x(on), y(on) + v[on].y];
+    ctx.drawImage(picture, left, top);
+    if (!rise) return;
+    // What is in front of it still lies lower than usual, and there would be a gap: its last row reaches down to there.
+    const { width: w, height: h } = picture;
+    ctx.drawImage(picture, 0, h - 1, w, 1, left, top + h, w, Math.ceil(rise * (1 - RISE[on])));
+  };
+
+  layer("alps");
+  if (v.fog) drawFog(ctx, v, now, "alps", y("alps"));
+  layer("back");
+  if (v.fog) drawFog(ctx, v, now, "back", y("back"));
+  layer("hills", hillsOf(v, now));
+  const [hx, hy] = [x("hills"), y("hills")];
   if (night) flicker(ctx, v.hamletLights, now, hx, hy, 9);
   for (const [sx, sy] of v.hamletSmoke) smoke(ctx, v, now, sx + hx, sy + hy, FAR_SMOKE);
   if (!v.white) glitter(ctx, v.riverGlints, now, hx, hy, look.glint);
   drawMill(ctx, v, now, hx, hy);
-  if (v.fog) drawFog(ctx, v, now, "hills");
+  if (v.fog) drawFog(ctx, v, now, "hills", hy);
 
-  const [ox, oy] = [x(DEPTH.near), y(DEPTH.near)];
-  const wind = windAt(t, now.wind);
+  const [ox, oy] = nearAt(v, now);
+  const down = snap(rise);
+  ctx.save();
+  ctx.translate(0, down);
   for (const [sx, sy] of v.house.chimneys)
-    smoke(ctx, v, now, sx + ox, sy + oy, CHIMNEY[season.key] || { lean: wind * 1.4, size: 5.5, alpha: 0.72 });
-  layer(v.near, DEPTH.near);
-  now.pasture?.(ox, oy);
-  layer(v.rail, DEPTH.near);
+    smoke(ctx, v, now, sx + ox, sy + oy, CHIMNEY[season.key] || { lean: breeze(t) * 1.4, size: 5.5, alpha: 0.72 });
+  ctx.drawImage(v.near.picture, ox, oy + v.near.y);
+  now.pasture?.(ctx, ox, oy, v); // <- the residents behind the fence
+  ctx.drawImage(v.rail.picture, ox, oy + v.rail.y);
   glitter(ctx, v.glints, now, ox, oy, look.glint);
   if (night) {
     flicker(ctx, v.house.windows, now, ox, oy, 1);
@@ -425,23 +469,34 @@ export function drawLand(ctx, v, now) {
   }
   for (const [sx, sy] of v.hot) steam(ctx, now, sx + ox, sy + oy);
   if (v.washing) drawWashing(ctx, v, now, ox, oy);
-  drawTufts(ctx, v.tufts, now, wind, ox, oy);
+  if (v.feast) drawGarlands(ctx, v, now, ox, oy);
+  now.thaw?.(ctx, now, ox, oy);
+  drawTufts(ctx, v, now, ox, oy);
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
-  if (v.fog) drawFog(ctx, v, now, "near");
+  if (v.fog) drawFog(ctx, v, now, "near", oy);
   if (night) drawHalos(ctx, v, now, ox, oy);
-  now.yard?.(ox, oy);
-  drawTufts(ctx, v.front, now, wind, ox, oy);
+  if (wagon || v.parked) {
+    now.yard?.(ctx, ox, oy, v, -Infinity, parking.y); // <- the residents behind the wagon, …
+    if (wagon) {
+      ctx.translate(0, -down);
+      wagon(ctx);
+      ctx.translate(0, down);
+    } else now.wagon(ctx, v, now);
+    now.yard?.(ctx, ox, oy, v, parking.y, Infinity); // <- … and those in front of it
+  } else now.yard?.(ctx, ox, oy, v, -Infinity, Infinity); // <- the residents in the yard and on the path
+  drawFront(ctx, v, now, ox, oy);
   for (const [sx, sy] of v.stoves) smoke(ctx, v, now, sx + ox, sy + oy, STOVE);
-  now.front?.(ox, oy);
+  now.front?.(ctx, ox, oy, v); // <- the residents in the air
+  ctx.restore();
 }
 
-/** The banks of mist that drift along in front of a layer. */
-function drawFog(ctx, v, { t, snap, cam = MIDDLE }, on) {
+/** The banks of mist that drift along in front of a layer. `oy` = how far down that is. */
+function drawFog(ctx, v, { t, snap, cam }, on, oy) {
   for (const b of v.fog) {
     if (b.on !== on) continue;
     const x = wrap(b.x + t * b.speed + cam.x * DEPTH[on], b.picture.width);
-    const y = snap(b.y + cam.y * DEPTH[on]);
+    const y = snap(b.y) + oy;
     ctx.globalAlpha = b.alpha;
     ctx.drawImage(b.picture, snap(x), y);
     ctx.drawImage(b.picture, snap(x) - b.picture.width, y);
@@ -465,7 +520,6 @@ const aside = (i, n, W) => {
 function falling(ctx, v, now, { n, fall, sway, drift, pictures, fromTree }) {
   const { t, snap } = now;
   const { W, H, k, tree, margin } = v;
-  const wind = windAt(t, now.wind);
   for (let i = 0; i < n; i++) {
     const under = i < fromTree;
     const pace = fall * (0.7 + rand(i, 1) * 0.6) * k;
@@ -478,8 +532,10 @@ function falling(ctx, v, now, { n, fall, sway, drift, pictures, fromTree }) {
       : aside(i, round, W) - drift * 0.4;
     const y0 = under ? tree.crown.y + (rand(i, round) - 0.2) * tree.crown.ry * 0.9 : -H * 0.04;
     const a = t * (1.1 + rand(i, 4) * 0.9) + i * 1.9;
-    const x = x0 + f * drift * k * (0.6 + rand(i, 6) * 0.8) + Math.sin(a) * sway * k + (wind - 0.42) * 14 * f * k;
+    const wind = windAt(now, x0) - 0.42;
+    const x = x0 + f * drift * k * (0.6 + rand(i, 6) * 0.8) + Math.sin(a) * sway * k + wind * 14 * f * k;
     const y = y0 + f * way + Math.cos(a * 2) * 1.6 * k;
+    if (!isSeen(now, x, 4)) continue;
     if (f > 0.94) ctx.globalAlpha = (1 - f) / 0.06;
     const set = pictures[i % pictures.length];
     ctx.drawImage(set[Math.floor(wrap(a / TAU, 1) * set.length)], snap(x), snap(y));
@@ -490,7 +546,7 @@ function falling(ctx, v, now, { n, fall, sway, drift, pictures, fromTree }) {
 function snowflakes(ctx, v, now) {
   const { t, snap } = now;
   const { W, H, k } = v;
-  const wind = windAt(t, now.wind);
+  const wind = breeze(t);
   const n = Math.round(clamp((W * H) / 1500, 30, 110));
   ctx.fillStyle = v.night ? "#dbe8ff" : "#ffffff";
   for (let i = 0; i < n; i++) {
@@ -504,6 +560,7 @@ function snowflakes(ctx, v, now) {
       W,
     );
     const y = f * (H + 10) - 5;
+    if (!isSeen(now, x - 1, 3)) continue;
     ctx.globalAlpha = [0.6, 0.85, 1][near];
     if (near === 2 && i % 15 === 0) {
       ctx.fillRect(snap(x) - 1, snap(y), 3, 1);
@@ -559,7 +616,7 @@ function raindrops(ctx, v, now) {
 function specks(ctx, v, now, { n, color, rise, drift, twinkle, low }) {
   const { t, snap } = now;
   const { W, H, k } = v;
-  const wind = windAt(t, now.wind);
+  const wind = breeze(t);
   ctx.fillStyle = color;
   for (let i = 0; i < n; i++) {
     const life = 9 + rand(i) * 8;
@@ -567,6 +624,7 @@ function specks(ctx, v, now, { n, color, rise, drift, twinkle, low }) {
     const f = t / life + rand(i, 2) - round;
     const x = aside(i, round, W) + (f - 0.5) * drift * k * (0.6 + wind) + Math.sin(t * 0.8 + i) * 4 * k;
     const y = H * (low + rand(i, round + 9) * (0.98 - low)) - f * rise * k + Math.sin(t * 1.1 + i * 2) * 2 * k;
+    if (!isSeen(now, x, 2)) continue;
     ctx.globalAlpha = Math.sin(f * Math.PI) * (twinkle ? 0.35 + 0.65 * Math.abs(Math.sin(t * 2 + i)) : 0.8);
     ctx.fillRect(snap(x), snap(y), 1, 1);
     if (i % 4 === 0) ctx.fillRect(snap(x) + 1, snap(y), 1, 1);

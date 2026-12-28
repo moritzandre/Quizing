@@ -8,6 +8,9 @@
    and warm on the side where a lantern hangs. In winter there is some snow on
    it all (what season it is says <html data-season>, see seasons.js).
 
+   When the season changes, the gust that crosses the valley (farmWind.js)
+   gets hold of the cloths as well.
+
    Screens stack (a recap covers the question, say), and each of them has a
    bunting of its own. As on the big stage, only the top-most one moves.
    ==================================================================== */
@@ -28,6 +31,7 @@ import {
   withOutline,
 } from "../scene/pixelTools.js";
 import { wantsStill } from "../scene/stage.js";
+import { gustAcross } from "./farmWind.js";
 import { LAMP, STRAW, WOOD, atNight } from "./palette.js";
 import { mix } from "./tones.js";
 
@@ -81,15 +85,18 @@ const CLOTHS = [
   dotted(GRASS, HONEY),
 ];
 
-/** A cloth in motion: how wide it swings, how far it is lifted by the wind (0 … 1). */
+/** A cloth in motion: how wide it swings, how far it is lifted by the wind (0 … 1), how far it is blown to the right. */
 const MOVES = [
   { swing: 0.3, lift: 0 },
   { swing: 1.3, lift: 0 },
   { swing: 2.4, lift: 0.12 },
   { swing: 2, lift: 0.4 },
   { swing: 1.5, lift: 0.7 },
+  // only when the season changes
+  { swing: 1.6, lift: 0.15, lean: 3 },
+  { swing: 1.1, lift: 0.42, lean: 6 },
 ];
-const [LIMP, BREEZE, GUST, RISING, HIGH] = MOVES.keys();
+const [LIMP, BREEZE, GUST, RISING, HIGH, LEANING, BLOWN] = MOVES.keys();
 const PHASES = 10;
 const LONG = 9; // how long a cloth is
 const CELL = { W: 21, H: 17, x: 10, y: 2 }; // one picture; x/y = where the cloth is sewn on
@@ -102,7 +109,7 @@ const HEM = STRAW.slice(1, 4);
  * @param {"day"|"night"|number} light -2 … 2 = by lantern light from that side.
  */
 function paintCloth(kind, move, light) {
-  const { swing, lift } = MOVES[move];
+  const { swing, lift, lean = 0 } = MOVES[move];
   const lamplit = typeof light === "number";
   const inks = new Map();
   const ink = (hex, warm) => {
@@ -121,7 +128,7 @@ function paintCloth(kind, move, light) {
     const k = Math.floor((px + 1) / CELL.W);
     const phase = (k / PHASES) * TAU;
     const bend = (r / LONG) ** 1.3;
-    const x = px + 1.5 - k * CELL.W - CELL.x - Math.sin(phase - r * 0.5) * swing * bend;
+    const x = px + 1.5 - k * CELL.W - CELL.x - (Math.sin(phase - r * 0.5) * swing + lean) * bend;
     const half = 5.6 * (1 - Math.max(0, r - 0.8) / LONG);
     if (Math.abs(x) > half) return 0;
     const u = clamp(Math.floor(x + 5.5), 0, 10);
@@ -335,6 +342,9 @@ export function hangBunting(canvas, { W, sub }) {
     }
   };
   const moveOf = (x) => {
+    // the wind that brings another season is stronger than any dance
+    const wind = gustAcross(x / W);
+    if (wind > 0.3) return wind > 0.7 ? BLOWN : LEANING;
     const gust = Math.sin(now * 0.5 - x * 0.011) + Math.sin(now * 0.23 - x * 0.004 + 2) * 0.7;
     const calm = gust > 0.95 ? GUST : gust < -1.25 ? LIMP : BREEZE;
     const p = Math.abs(x / W - 0.5) * 2;
@@ -383,7 +393,8 @@ export function hangBunting(canvas, { W, sub }) {
   /** Where the lantern at `x` hangs, and how far it swings to one side. */
   const hung = (x) => {
     const wide = mode === "party" || mode === "buzz" ? 1.4 : 0.7;
-    return { left: snap(x - 3.5), y: snap(ropeAt(x)), lean: snap(Math.sin(now * 1.9 - x * 0.05) * wide) };
+    const lean = Math.sin(now * 1.9 - x * 0.05) * wide + gustAcross(x / W);
+    return { left: snap(x - 3.5), y: snap(ropeAt(x)), lean: snap(lean) };
   };
 
   const drawHalo = (ctx, { x, i }, night) => {

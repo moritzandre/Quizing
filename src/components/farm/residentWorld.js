@@ -54,7 +54,7 @@ export function createWorld(v) {
     );
     if (spot && Math.abs(spot.x - x0) < W * 0.2) haunts.push(spot);
   }
-  const hives = thing("hives");
+  const [hive] = v.things.filter((t) => t.name === "hive").sort((a, b) => b.x - a.x); // the other one is at the edge
   const w = {
     v,
     places,
@@ -69,7 +69,7 @@ export function createWorld(v) {
     haunts,
     haunt: haunts[0] || { x: mid, y: H - 8 },
     doorstep,
-    hive: hives ? [hives.x + 8, hives.y - 11] : null,
+    hive: hive ? [hive.x, hive.y - 5] : null, // the way in
     everybody: [],
     hens: [],
     ducks: [],

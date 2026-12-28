@@ -159,10 +159,12 @@ export default function HostRemoteView({ code }) {
       .join(),
   );
 
+  // (Nothing may stick out at the sides, like the last word of the countdown when it comes
+  // flying in: a phone then makes the whole page wider, scenery included.)
   const shell = (children) => (
     <div
       onClickCapture={guard}
-      className="qn-app-bg flex min-h-[100dvh] flex-col px-4 pb-6 pt-9 text-stone-900 antialiased dark:text-stone-100"
+      className="qn-app-bg flex min-h-[100dvh] flex-col overflow-x-clip px-4 pb-6 pt-9 text-stone-900 antialiased dark:text-stone-100"
     >
       <Backdrop />
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
