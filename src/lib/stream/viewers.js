@@ -8,10 +8,12 @@
    - Whoever has voted in one chat belongs to it for the whole show. So
      nobody plays for two, and no crowd from next door outvotes a small
      chat after its own viewers are in.
-   - "!out" (or "!raus", "!quizstop") takes a person out: their points are
-     gone, and nothing they write is counted any more. "!in" (or "!dabei")
-     brings them back.
+   - "!out" (or "!raus", "!quizstop") takes a person out: everything about
+     them is gone, and nothing they write is noted any more, except "!in"
+     (or "!dabei"), which brings them back.
    - Whoever is thrown out of a chat by its moderators is forgotten.
+   - A list of words decides which names aren't to be seen, and the host has
+     the last word on every single one.
    - All of it ends with the show. What is written down in between, so that
      a reload doesn't cost anybody their points, has a date on it.
 
@@ -30,6 +32,8 @@ const COMMANDS = [
 const HERE = 5 * 60_000;
 /** Whatever is left of a show that nobody has ended is thrown away after half a day. */
 export const KEPT = 12 * 60 * 60_000;
+/** So many are found at the most. Whoever looks for somebody will write a little more of the name. */
+const FOUND = 20;
 
 /** What a message tells the game itself: "out", "in", "info", or nothing. */
 export function commandOf(text) {
@@ -43,195 +47,196 @@ export function commandOf(text) {
  * @param {{now?: () => number, unwanted?: (name: string) => boolean}} [how] `unwanted` = names that aren't shown
  */
 export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
-  let people = new Map(); // id → { name, chat, points, right, regular, hidden, wants }
-  let out = new Set(); // ids of those who don't want to be counted
-  let hidden = new Set(); // ids whose names the host doesn't want to see on the screen
-  const wrote = new Map(); // id → { chat, at }: only here, never written down
-  const regulars = new Set(); // ids of those who have written something before the show began: their names don't matter
-  let begun = false; // it runs: whoever turns up now is new
-  let last = null; // what the last question has brought, to take it back
+  const people = new Map(); // id → { name, chat, points, right, wants }
+  const out = new Set(); // ids of those who don't want to be part of it
+  const decided = new Map(); // id → is the name to be hidden? What the host has said about it
+  const wrote = new Map(); // id → { chat, first, last }: when they have written something this evening
+  const listening = now(); // since when we know who writes
+  let begun = null; // since when the show runs: whoever turns up later is new
 
-  const meet = ({ user, name, known }) => {
+  const meet = ({ user, name }) => {
     let who = people.get(user);
-    if (!who) {
-      who = { name: "", chat: null, points: 0, right: 0, regular: !!known || regulars.has(user), wants: false };
-      people.set(user, who);
-    }
+    if (!who) people.set(user, (who = { name: "", chat: null, points: 0, right: 0, wants: false }));
     who.name = cleanName(name, MAX_NAME) || who.name;
     return who;
   };
+  /** Would this person be named, if nobody had anything against their name? */
+  const mayBeNamed = (who, names) => !!who?.name && names !== "none" && (names !== "asked" || who.wants);
+  const isHidden = (user, { name }) => decided.get(user) ?? unwanted(name);
+  const wasThereBefore = (user) => begun == null || wrote.get(user)?.first <= begun;
+  const card = ([user, who]) => ({
+    user,
+    name: who.name,
+    chat: who.chat,
+    points: who.points,
+    hidden: isHidden(user, who),
+  });
 
   const viewers = {
     /**
      * Somebody has written something, whatever it is.
-     * @param {{user: string, name: string, text: string, bot: boolean, known?: boolean}} message see `chatMessage`
+     * @param {{user: string, name: string, text: string, bot: boolean}} message see `chatMessage`
      * @param {string} chat
-     * @returns {"out"|"in"|"info"|null} a command for us, which has been obeyed already
+     * @returns {"out"|"in"|"info"|"hush"|null} a command for us, which has been obeyed already; hush = this person isn't
+     *   part of it, so nothing of what they write may be noted
      */
     hear(message, chat) {
-      if (message.bot || !message.user) return null;
-      wrote.set(message.user, { chat, at: now() });
-      if (!begun) regulars.add(message.user);
+      const { user } = message;
+      if (message.bot || !user) return "hush";
       const command = commandOf(message.text);
       if (command === "out") {
-        people.delete(message.user);
-        out.add(message.user);
+        viewers.forget(user);
+        out.add(user);
       } else if (command === "in") {
-        out.delete(message.user);
-        meet(message).wants = true;
+        out.delete(user);
+        viewers.wish(message);
       }
+      if (out.has(user)) return command ?? "hush";
+      wrote.set(user, { first: now(), ...wrote.get(user), chat, last: now() });
       return command;
+    },
+    /** This person has given a sign that they want to be part of it, so their name may be shown. */
+    wish(message) {
+      if (!out.has(message.user)) meet(message).wants = true;
     },
 
     /**
      * May this person's vote count for this chat? (The first one they vote in is theirs.)
+     * @param {{user: string, name: string, bot: boolean, known?: boolean}} message
+     * @param {string} chat
      * @param {{regulars?: boolean}} [only] only those who have written before the show, subscribers, VIPs and moderators
      */
     mayVote(message, chat, { regulars = false } = {}) {
       if (message.bot || !message.user || out.has(message.user)) return false;
+      if (regulars && !message.known && !wasThereBefore(message.user)) return false;
       const who = meet(message);
-      if (regulars && !who.regular) return false;
       who.chat ??= chat;
       return who.chat === chat;
     },
 
     /** The show begins: from now on, new names are new. */
     begin() {
-      begun = true;
+      begun ??= now();
     },
+    /** Has this person turned up only after that moment? (Nobody has, as far as we know, if we came later ourselves.) */
+    isNew: (user, moment) => moment >= listening && wrote.get(user)?.first > moment,
 
     /** How many people have written in a chat in the last minutes. */
     here(chat) {
       const since = now() - HERE;
       let many = 0;
-      for (const [user, one] of wrote) {
-        if (one.at < since) wrote.delete(user);
-        else if (one.chat === chat) many += 1;
-      }
+      for (const one of wrote.values()) if (one.last >= since && one.chat === chat) many += 1;
       return many;
     },
 
     /** What a question has brought (the rows of `rateViewers`). */
     credit(rows) {
-      last = [];
-      for (const { user, points, right } of rows) {
-        const who = people.get(user);
-        if (!who || out.has(user)) continue;
+      for (const { user, chat, points, right } of rows) {
+        if (out.has(user)) continue;
+        const who = people.get(user) ?? meet({ user }); // (after a reload, whoever had no points is a stranger)
+        who.chat ??= chat;
         who.points += points;
         who.right += right ? 1 : 0;
-        last.push({ user, points, right });
       }
     },
-    /** That question didn't count (or is paid once more). */
-    takeBack() {
-      for (const { user, points, right } of last ?? []) {
+    /** That question didn't count, or is paid once more: the same rows again. */
+    takeBack(rows) {
+      for (const { user, points, right } of rows) {
         const who = people.get(user);
         if (!who) continue;
-        who.points -= points;
-        who.right -= right ? 1 : 0;
+        who.points = Math.max(0, who.points - points); // (they may have left and come back in between)
+        who.right = Math.max(0, who.right - (right ? 1 : 0));
       }
-      last = null;
+    },
+
+    /** The name of this person, if it may be on the screen. `names` as for `top`. */
+    nameOf(user, names = "all") {
+      const who = people.get(user);
+      return mayBeNamed(who, names) && !isHidden(user, who) ? who.name : null;
+    },
+    /**
+     * Who has the most points. The same score is the same place. Whose name is hidden is in the list, too, so that the
+     * host sees who it is and can let them be seen, but doesn't take a place from anybody.
+     * @param {number} many
+     * @param {"all"|"asked"|"none"} [names] whose names are shown: everybody's who plays, only of those who have asked
+     *   for it, or nobody's
+     * @returns {Array<{user: string, name: string, chat: string, points: number, place: number, hidden: boolean}>}
+     */
+    top(many, names = "all") {
+      const best = [...people]
+        .filter(([, who]) => who.points > 0)
+        .sort(([, a], [, b]) => b.points - a.points || b.right - a.right);
+      const rows = [];
+      let ahead = 0;
+      for (const one of best) {
+        if (rows.length === many) break;
+        if (!mayBeNamed(one[1], names)) continue;
+        const row = card(one);
+        const before = rows.at(-1);
+        rows.push({ ...row, place: before?.points === row.points ? before.place : ahead + 1 });
+        if (!row.hidden) ahead += 1;
+      }
+      return rows;
     },
 
     /**
-     * Who has the most points. The same score is the same place.
-     * @param {number} many
-     * @param {{chat?: string, names?: "all"|"asked"|"none"}} [opts] `names` = whose names are shown: everybody's who
-     *   plays, only of those who have said "!in", or nobody's
-     * @returns {Array<{user: string, name: string, chat: string, points: number, right: number, place: number,
-     *   shown: boolean}>} `shown` = the name may be on the screen
+     * The host has the last word on a name. The points stay.
+     * @param {string} user
+     * @param {?boolean} yes hidden, or shown whatever the list of words says; null = nobody has said anything about it
      */
-    top(many, { chat, names = "all" } = {}) {
-      const all = [...people]
-        .filter(([, who]) => who.points > 0 && (!chat || who.chat === chat))
-        .sort(([, a], [, b]) => b.points - a.points || b.right - a.right);
-      let place = 0;
-      return all.slice(0, many).map(([user, who], i) => {
-        if (!i || who.points < all[i - 1][1].points) place = i + 1;
-        return {
-          user,
-          place,
-          name: who.name,
-          chat: who.chat,
-          points: who.points,
-          right: who.right,
-          shown: viewers.shown(user, names),
-        };
-      });
-    },
-    /** May the name of this person be on the screen? */
-    shown(user, names = "all") {
-      const who = people.get(user);
-      if (!who?.name || names === "none" || hidden.has(user) || out.has(user)) return false;
-      return (names !== "asked" || who.wants) && !unwanted(who.name);
-    },
-    /** How many people have points. */
-    get many() {
-      let n = 0;
-      for (const who of people.values()) if (who.points > 0) n += 1;
-      return n;
-    },
-
-    /** The host doesn't want this name on the screen (or does again). The points stay. */
     hide(user, yes = true) {
-      if (yes) hidden.add(user);
-      else hidden.delete(user);
+      if (yes == null) decided.delete(user);
+      else decided.set(user, yes);
     },
-    isHidden: (user) => hidden.has(user),
-    /** As if they had never been here. */
+    /** As if they had never been here. (But whoever was hidden stays it: they may come back.) */
     forget(user) {
-      for (const list of [people, hidden, wrote, regulars]) list.delete(user);
+      for (const list of [people, wrote]) list.delete(user);
     },
-    /** Everybody whose name has this in it: for somebody who asks what is known about them. */
+    /**
+     * Everybody whose name has this in it: for somebody who asks what is known about them.
+     * @returns {Array<{user: string, name: string, chat: ?string, points: number, hidden: boolean}>}
+     */
     find(text) {
       const part = String(text ?? "")
         .trim()
         .toLowerCase();
       if (!part) return [];
-      return [...people]
-        .filter(([, who]) => who.name.toLowerCase().includes(part))
-        .map(([user, who]) => ({ user, name: who.name, chat: who.chat, points: who.points, hidden: hidden.has(user) }));
+      const found = [...people].filter(([, who]) => who.name.toLowerCase().includes(part));
+      return found.slice(0, FOUND).map(card);
     },
 
-    /** What has to survive a reload: only those who have points, or have asked for something. */
+    /** What has to survive a reload: names only of those who have points, or have asked for something. */
     dump() {
-      const kept = [...people].filter(([user, who]) => who.points > 0 || who.wants || hidden.has(user));
-      return { at: now(), begun, people: kept, out: [...out], hidden: [...hidden] };
+      const kept = [...people].filter(([, who]) => who.points > 0 || who.wants);
+      const regulars = [...wrote.keys()].filter(wasThereBefore);
+      return { at: now(), begun, people: kept, out: [...out], decided: [...decided], regulars };
     },
     /** Take up what `dump` has written, if it is from this very evening. Anything else is left alone. */
     restore(raw) {
-      if (!raw || !(now() - raw.at < KEPT) || !(now() >= raw.at)) return false;
-      const ids = (list) => new Set((Array.isArray(list) ? list : []).filter((id) => typeof id === "string"));
+      if (!raw || !(Math.abs(now() - raw.at) < KEPT)) return false; // (a clock may have been put back in between)
+      const list = (one) => (Array.isArray(one) ? one : []);
+      const ids = (one) => list(one).filter((id) => typeof id === "string");
+      const pairs = (one) => list(one).filter((pair) => typeof pair?.[0] === "string");
       const number = (n) => (Number.isFinite(n) ? n : 0);
-      people = new Map(
-        (Array.isArray(raw.people) ? raw.people : [])
-          .filter((one) => typeof one?.[0] === "string" && one[1])
-          .map(([user, who]) => [
-            user,
-            {
-              name: cleanName(who.name),
-              chat: typeof who.chat === "string" ? who.chat : null,
-              points: number(who.points),
-              right: number(who.right),
-              regular: !!who.regular,
-              wants: !!who.wants,
-            },
-          ]),
-      );
-      out = ids(raw.out);
-      hidden = ids(raw.hidden);
-      begun = !!raw.begun;
+      viewers.clear();
+      for (const [user, who] of pairs(raw.people).filter(([, who]) => who))
+        people.set(user, {
+          name: cleanName(who.name),
+          chat: typeof who.chat === "string" ? who.chat : null,
+          points: number(who.points),
+          right: number(who.right),
+          wants: !!who.wants,
+        });
+      ids(raw.out).forEach((user) => out.add(user));
+      pairs(raw.decided).forEach(([user, yes]) => decided.set(user, !!yes));
+      for (const user of ids(raw.regulars)) wrote.set(user, { chat: null, first: 0, last: 0 });
+      begun = Number.isFinite(raw.begun) ? raw.begun : null;
       return true;
     },
     /** The show is over: everybody is forgotten, also that they didn't want to be counted. */
     clear() {
-      people = new Map();
-      out = new Set();
-      hidden = new Set();
-      wrote.clear();
-      regulars.clear();
-      begun = false;
-      last = null;
+      for (const list of [people, out, decided, wrote]) list.clear();
+      begun = null;
     },
   };
   return viewers;

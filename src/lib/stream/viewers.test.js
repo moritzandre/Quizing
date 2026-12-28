@@ -29,14 +29,24 @@ describe("the viewers of a show", () => {
   it("can leave, and come back", () => {
     const viewers = createViewers();
     viewers.mayVote(says("a"), "c");
-    viewers.credit([{ user: "a", points: 10, right: true }]);
+    const brought = [{ user: "a", chat: "c", points: 10, right: true }];
+    viewers.credit(brought);
     expect(viewers.hear(says("a", "!raus"), "c")).toBe("out");
     expect(viewers.top(5)).toEqual([]);
     expect(viewers.mayVote(says("a"), "c")).toBe(false);
-    viewers.credit([{ user: "a", points: 10, right: true }]);
-    expect(viewers.many).toBe(0);
+    viewers.credit(brought);
+    viewers.wish(says("a", "47"));
+    expect(viewers.hear(says("a", "hello again"), "c")).toBe("hush");
+    expect(viewers.top(5)).toEqual([]);
+    // (nothing is left of them but their wish to be left alone)
+    expect(viewers.here("c")).toBe(0);
+    expect(viewers.dump()).toMatchObject({ people: [], out: ["a"], decided: [], regulars: [] });
     expect(viewers.hear(says("a", "!dabei"), "c")).toBe("in");
     expect(viewers.mayVote(says("a"), "c")).toBe(true);
+    // … with nothing, and nobody owes anything for points that are gone
+    viewers.takeBack(brought);
+    viewers.credit(brought);
+    expect(viewers.top(5)).toMatchObject([{ user: "a", points: 10 }]);
   });
 
   it("have a few words for the game itself", () => {
@@ -56,38 +66,64 @@ describe("the viewers of a show", () => {
     expect(viewers.mayVote(says("new"), "c")).toBe(true);
   });
 
+  it("are new if they have turned up only after a question was put", () => {
+    let clock = 1000;
+    const viewers = createViewers({ now: () => clock });
+    viewers.hear(says("a", "hi"), "c");
+    clock = 5000;
+    viewers.hear(says("a", "Queen"), "c");
+    viewers.hear(says("b", "Queen"), "c");
+    expect(["a", "b"].map((user) => viewers.isNew(user, 3000))).toEqual([false, true]);
+    // … which nobody can say who has come later themselves
+    expect(viewers.isNew("b", 500)).toBe(false);
+  });
+
   it("are listed by their points, and equal ones share a place", () => {
     const viewers = createViewers();
-    for (const user of ["a", "b", "c", "d"]) viewers.mayVote(says(user), user === "d" ? "ben" : "anna");
-    viewers.credit([
+    const brought = [
       { user: "a", points: 10, right: true },
       { user: "b", points: 15, right: true },
       { user: "c", points: 10, right: true },
       { user: "d", points: 5, right: false },
-    ]);
-    expect(viewers.top(3).map((v) => [v.place, v.name])).toEqual([
-      [1, "B"],
-      [2, "A"],
-      [2, "C"],
-    ]);
-    expect(viewers.top(3, { chat: "ben" })).toMatchObject([{ place: 1, name: "D", points: 5, right: 0 }]);
+    ];
+    for (const { user } of brought) viewers.mayVote(says(user), user === "d" ? "ben" : "anna");
+    viewers.credit(brought);
+    const places = () => viewers.top(4).map((v) => `${v.place} ${v.name}${v.hidden ? " hidden" : ""}`);
+    expect(places()).toEqual(["1 B", "2 A", "2 C", "4 D"]);
+    expect(viewers.top(4).at(-1)).toMatchObject({ user: "d", chat: "ben", points: 5 });
+    // a hidden one is still there for the host, and the others move up
+    viewers.hide("b");
+    expect(places()).toEqual(["1 B hidden", "1 A", "1 C", "3 D"]);
     // … until the question turns out to be nonsense
-    viewers.takeBack();
+    viewers.takeBack(brought);
     expect(viewers.top(3)).toEqual([]);
   });
 
   it("are only named if they may be", () => {
     const viewers = createViewers({ unwanted: (name) => name === "RUDE" });
-    for (const user of ["rude", "nice", "shy"]) viewers.mayVote(says(user), "c");
+    const all = ["rude", "nice", "shy", "quick"];
+    for (const user of all) viewers.mayVote(says(user), "c");
+    viewers.credit(all.map((user) => ({ user, points: 10, right: true })));
     viewers.hear(says("nice", "!in"), "c");
-    const shown = (names) => ["rude", "nice", "shy"].filter((user) => viewers.shown(user, names));
-    expect(shown("all")).toEqual(["nice", "shy"]);
-    expect(shown("asked")).toEqual(["nice"]);
-    expect(shown("none")).toEqual([]);
+    viewers.wish(says("quick", "47"));
+    const named = (names) => all.filter((user) => viewers.nameOf(user, names));
+    expect(named("all")).toEqual(["nice", "shy", "quick"]);
+    expect(named("asked")).toEqual(["nice", "quick"]);
+    expect(named("none")).toEqual([]);
+    for (const names of ["all", "asked", "none"]) {
+      const seen = viewers.top(9, names).filter((v) => !v.hidden);
+      expect(seen.map((v) => v.user)).toEqual(named(names));
+    }
+    // the host has the last word, on a name from the list as well
+    expect(viewers.top(1)).toMatchObject([{ user: "rude", hidden: true }]);
+    viewers.hide("rude", false);
     viewers.hide("nice");
-    expect(shown("all")).toEqual(["shy"]);
-    viewers.hide("nice", false);
-    expect(shown("all")).toEqual(["nice", "shy"]);
+    expect(named("all")).toEqual(["rude", "shy", "quick"]);
+    // … also if that person goes and comes back, until everything about them is to be forgotten
+    for (const text of ["!out", "!in"]) viewers.hear(says("nice", text), "c");
+    expect(named("all")).not.toContain("nice");
+    viewers.hide("nice", null);
+    expect(named("all")).toContain("nice");
   });
 
   it("can be asked for, and forgotten", () => {
@@ -114,23 +150,32 @@ describe("the viewers of a show", () => {
   it("survive a reload, but not the night", () => {
     let clock = 1000;
     const viewers = createViewers({ now: () => clock });
-    for (const user of ["a", "b", "gone"]) viewers.mayVote(says(user), "c");
+    viewers.hear(says("b", "hi"), "c");
+    clock = 2000;
     viewers.begin();
+    for (const user of ["a", "b", "gone"]) viewers.mayVote(says(user), "c");
     viewers.credit([{ user: "a", points: 10, right: true }]);
+    clock = 3000;
     viewers.hear(says("gone", "!out"), "c");
     viewers.hide("a");
     const written = JSON.parse(JSON.stringify(viewers.dump()));
-    // whoever has no points isn't written down
+    // the name of somebody without points isn't written down
     expect(JSON.stringify(written)).not.toContain("B");
     const next = createViewers({ now: () => clock });
     clock += 60_000;
     expect(next.restore(written)).toBe(true);
-    expect(next.top(5)).toMatchObject([{ name: "A", points: 10, right: 1, shown: false }]);
+    expect(next.top(5)).toMatchObject([{ name: "A", chat: "c", points: 10, hidden: true }]);
     expect(next.mayVote(says("gone"), "c")).toBe(false);
     expect(next.mayVote(says("a"), "other")).toBe(false);
+    // somebody who was there before the show still is a regular, and may earn something with a vote from before
+    expect(["b", "new"].map((user) => next.mayVote(says(user), "c", { regulars: true }))).toEqual([true, false]);
+    next.credit([{ user: "x", chat: "c", points: 20, right: true }]);
+    next.hear(says("x", "hey"), "c");
+    next.mayVote(says("x"), "c");
+    expect(next.top(1)).toMatchObject([{ name: "X", points: 20 }]);
     clock += KEPT;
     expect(createViewers({ now: () => clock }).restore(written)).toBe(false);
-    for (const rubbish of [null, 5, {}, { at: "x" }, { at: clock + 9 }]) expect(next.restore(rubbish)).toBe(false);
+    for (const rubbish of [null, 5, {}, { at: "x" }, { at: clock + KEPT }]) expect(next.restore(rubbish)).toBe(false);
     expect(next.restore({ at: clock, people: [1, ["x"], ["y", { points: "9", name: 7 }]], out: "no" })).toBe(true);
     expect(next.top(5)).toEqual([]);
   });
