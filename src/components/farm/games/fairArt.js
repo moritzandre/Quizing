@@ -646,8 +646,8 @@ const COW = {
   horn: ["#ffe9b0", "#f0c96a", "#c08f3c"],
   line: "#5a3018",
 };
-/** The picture of a cow that licks the glass: its size, and how far above its lower edge the tongue comes from and gets to. */
-export const LICK = { w: 90, h: 78, frames: 7, low: 8, high: 66 };
+/** The picture of a cow that licks the glass: its size, and the row in the middle of her tongue's way. */
+export const LICK = { w: 90, h: 94, frames: 7, mid: 39 };
 /**
  * A cow leans in from the right and licks the glass, from below to above.
  * @param {number} f 0…1, how far the tongue is.

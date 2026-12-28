@@ -119,11 +119,12 @@ function planRace({ W, H, cast, max, round }) {
   const guests = [];
   for (const { lane, from: upper, to: lower } of lawns) {
     const rows = Math.floor((lower + 7 - upper) / LAWN);
+    const every = 88 + luck(lane + 30) * 24;
     for (let row = 0; row < rows; row++) {
       const foot = Math.round(upper + 28 + ((lower - upper - 32) * row) / rows);
-      const every = 88 + luck(row * 3 + lane + 30) * 24;
       for (let k = 0; k * every < ranAt(1) + W; k++) {
-        const at = (k + 0.3 + luck(k * 5 + row * 11 + lane * 23) * 0.4) * every;
+        // (rows are staggered, so that nobody blocks the view)
+        const at = (k + 0.25 + (row % 2) / 2 + luck(k * 5 + row * 11 + lane * 23) * 0.2) * every;
         const taken = Math.abs(at - line - 6) < 34 || (lane === mole.lane && Math.abs(at - mole.at) < 32);
         if (idle || !taken) guests.push({ lane, at, foot, kind: kinds[(k + row * 2 + lane * 3) % 6] });
       }
@@ -356,7 +357,9 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
         if (k > 0 || i !== show.crasher) {
           if (Math.abs(d) < 27) air = (d + 27) / 54;
         } else if (one.broke == null && d > -9 && running) {
-          one.broke = p;
+          const missed = d > 40; // this screen was asleep, or has another size now
+          one.broke = missed ? -1 : p;
+          if (missed) return;
           spray(x + 34, foot - 6, 26, show.straw, 62, -40);
           sound("shatter");
         }
@@ -372,8 +375,8 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
         if (front < w + 28) inWater = puddle;
         if (one.wet <= k) {
           one.wet = k + 1;
-          spray(x + 36, foot - 2, 24, wet, 66, -20);
-          if (i < 2) sound("thud");
+          if (front < 40) spray(x + 36, foot - 2, 24, wet, 66, -20);
+          if (front < 40 && i < 2) sound("thud");
         }
         if (k > 0 || i !== show.slider || front > w + 62) return;
         sliding = true;
@@ -609,7 +612,7 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
     ctx.drawImage(
       cow(Math.round(tongue * (LICK.frames - 1))),
       snap(W + 4 - (LICK.w - 1) * lean),
-      Math.round((low + high - LICK.h) / 2),
+      Math.round((low + high) / 2 - LICK.mid),
     );
     if (since > 0.8 && !show.splat.moo) {
       show.splat.moo = true;
