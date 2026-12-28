@@ -12,7 +12,7 @@ import { BARN_WALL } from "./frameEngine.js";
 /** Seeds that fly to a score, crows that steal, petals in the wind. */
 export const Fx = () => <FxCanvas start={startFarmFx} />;
 
-/** Five animals on a hay wagon, with a barn door behind them. */
+/** A barn on a hay wagon, its doors wide open: in it, five animals play whatever is to be heard. */
 export const SongStage = (props) => <SongCanvas stage={BARN_BAND} {...props} />;
 
 /** The picture on the barn wall, with a bean that climbs around it. */
