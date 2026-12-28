@@ -253,7 +253,7 @@ export default function LeafletMap({
   return (
     <div
       data-tiles={tileLayer}
-      className={`qn-map relative isolate w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${className}`}
+      className={`qn-map qn-frame relative isolate w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${className}`}
     >
       <div ref={elRef} role="application" aria-label={t("map.label")} className="h-full w-full" />
 
@@ -299,7 +299,7 @@ export default function LeafletMap({
         <button
           type="button"
           onClick={openMapillary}
-          className="absolute right-2 top-2 z-[1000] inline-flex items-center gap-1 rounded-xl bg-white/95 px-2.5 py-1.5 text-xs font-medium text-stone-700 shadow-sm backdrop-blur hover:bg-white dark:bg-stone-900/95 dark:text-stone-200"
+          className="absolute right-2 top-2 z-[1000] inline-flex items-center gap-1 rounded-xl bg-white/95 px-2.5 py-1.5 text-xs font-medium text-stone-700 shadow-sm backdrop-blur hover:bg-white dark:bg-stone-900/95 dark:text-stone-200 farm:dark:hover:bg-stone-800"
         >
           <ExternalLink size={13} /> {t("map.streetView")}
         </button>

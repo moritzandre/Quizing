@@ -610,6 +610,30 @@ const tick = () => {
   return p;
 };
 
+/** One of several: a hole for a peg, and the peg in it. */
+const HOLE = [
+  "..wwwww..",
+  ".wsssssw.",
+  "wsssffffw",
+  "wssfffffw",
+  "wsffffffw",
+  "wsffffffw",
+  "wsffffffw",
+  ".wfffffw.",
+  "..wwwww..",
+];
+const PEG = [".ggggg.", "ggLLggg", "gLLgggg", "gLggggD", "ggggggD", "gggggDD", ".ggDDD."];
+const hole = (tones, pegged) => {
+  const p = paper(9, 9);
+  stamp(p, HOLE, 0, 0, tones);
+  if (pegged) stamp(p, PEG, 1, 1, { L: "#8fdba4", g: "#008244", D: "#00592e" });
+  return p;
+};
+const HOLES = {
+  day: { w: "#b98247", s: "#dfc79c", f: "#fffaf0" },
+  night: { w: "#8a6238", s: "#1a100a", f: "#2f1f12" },
+};
+
 /* ---- PNG with a palette ---- */
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -676,6 +700,10 @@ const pictures = {
   "nail-night": nail(["#a08d74", "#75634e", "#4a3b2c"]),
   knob: knob(DAY),
   tick: tick(),
+  hole: hole(HOLES.day),
+  peg: hole(HOLES.day, true),
+  "hole-night": hole(HOLES.night),
+  "peg-night": hole(HOLES.night, true),
   ...Object.fromEntries(Object.entries(BALES).map(([metal, straw]) => [`bales-${metal}`, bales(straw)])),
   slice: slice(20, 17),
   "slice-big": slice(28, 23),

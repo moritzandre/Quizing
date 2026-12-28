@@ -1463,7 +1463,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         <Overlay className="qn-app-bg qn-veil z-50 flex flex-col overflow-y-auto px-6 py-10">
           <Backdrop />
           <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col">
-            <h2 className="qn-headline mb-1 text-center text-3xl font-bold tracking-tight">
+            <h2 className="qn-headline mb-1 text-center text-3xl font-bold tracking-tight farm:mb-3.5">
               <Words text={t("play.roundRecap")} />
             </h2>
             <p className={`mb-6 text-center text-sm font-medium ${ON_SCENE}`}>
@@ -2836,7 +2836,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                   onClick={() => setStreetOn(k)}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${FOCUS} ${
                     streetOn === k
-                      ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
+                      ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 farm:bg-[#ad4824] farm:dark:bg-[#ad4824] farm:dark:text-white"
                       : "text-stone-500 hover:text-stone-700 dark:hover:text-stone-300"
                   }`}
                 >

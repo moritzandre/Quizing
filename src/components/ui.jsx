@@ -441,9 +441,9 @@ export function Button({ variant = "dark", className = "", children, ...props })
   const off =
     "disabled:bg-stone-200 disabled:bg-none disabled:text-stone-400 disabled:shadow-none dark:disabled:bg-stone-800 dark:disabled:text-stone-500";
   const variants = {
-    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d] farm:bg-linear-to-b farm:from-[#c9592f] farm:via-[#b04a26] farm:via-30% farm:to-[#963a1c] farm:shadow-[0_4px_0_0_#6d2814]",
+    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d] farm:bg-linear-to-b farm:from-[#c9592f] farm:via-[#b04a26] farm:via-30% farm:to-[#963a1c] farm:shadow-[0_4px_0_0_#6d2814] farm:hover:brightness-106",
     accent:
-      "qn-key text-white hover:brightness-115 bg-linear-to-b from-sky-500 to-blue-700 shadow-[0_4px_0_0_#173a8f] xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_4px_0_0_#14532d] farm:from-[#4b801d] farm:to-[#3b6914] farm:shadow-[0_4px_0_0_#2f5311]",
+      "qn-key text-white hover:brightness-115 bg-linear-to-b from-sky-500 to-blue-700 shadow-[0_4px_0_0_#173a8f] xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_4px_0_0_#14532d] farm:from-[#4b801d] farm:to-[#3b6914] farm:shadow-[0_4px_0_0_#2f5311] farm:hover:brightness-106",
     outline:
       "border border-stone-300 bg-white/90 text-stone-900 hover:bg-white dark:border-stone-600 dark:bg-stone-900/90 dark:text-stone-100 dark:hover:bg-stone-800",
     ghost: "text-stone-500 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200",

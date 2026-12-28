@@ -213,13 +213,14 @@
    The frame lies on the border and a little outside of it, so it takes no room. As a border image
    it belongs to the card itself: a card that scrolls doesn't cut it off, and both of its
    pseudo-elements are still free. A headline on the scenery (`qn-headline`) gets a signboard of
-   the same kind; as it has no box of its own yet, this one does need a little room. */
-.farm :is(.qn-panel, .qn-headline, .qn-map) {
+   the same kind; as it has no box of its own yet, this one does need a little room. `qn-frame` is
+   the bare frame, around a map or a QR code. */
+.farm :is(.qn-panel, .qn-headline, .qn-frame) {
   border-image: url("./components/farm/ui/frame-day.png") 8 8 9 / calc(var(--art) * 8) calc(var(--art) * 8)
     calc(var(--art) * 9) / calc(var(--art) * 2) calc(var(--art) * 2) calc(var(--art) * 3) repeat;
   image-rendering: pixelated;
 }
-.farm.dark :is(.qn-panel, .qn-headline, .qn-map) {
+.farm.dark :is(.qn-panel, .qn-headline, .qn-frame) {
   border-image-source: url("./components/farm/ui/frame-night.png");
 }
 .farm .qn-headline {
@@ -239,6 +240,10 @@
   .farm * + .qn-headline {
     margin-top: calc(var(--art) * 11);
   }
+  .farm .qn-present .qn-headline {
+    margin-bottom: calc(var(--art) * 3);
+    padding-block: 0.14em 0.2em;
+  }
   @media (max-height: 740px) {
     .farm .qn-headline {
       margin-bottom: calc(var(--art) * 3);
@@ -252,10 +257,14 @@
   .farm.dark :is(.qn-panel, .qn-headline) {
     background-image: url("./components/farm/ui/walnut.png");
   }
-  /* (that the frame is made of pixels doesn't concern the photos in the card) */
-  .farm .qn-panel > * {
+  /* (that the frame is made of pixels doesn't concern the photos in it) */
+  .farm :is(.qn-panel, .qn-frame) > * {
     image-rendering: auto;
   }
+}
+/* (On the TV the sign takes the room it needs from its own text, not from what is below it.) */
+.farm .qn-present h2.qn-headline {
+  font-size: clamp(2.1rem, min(5.1vw, 6.8vh), 4.6rem);
 }
 /* On a card there is no need for another sign. */
 .farm .qn-panel .qn-headline {
@@ -403,7 +412,7 @@
   .farm.dark button:hover {
     --qn-wood: #a9763f;
   }
-  .farm :is(.border, .border-2):where(:not(.qn-panel, .qn-headline, .qn-map, .border-dashed, .border-transparent)) {
+  .farm :is(.border, .border-2):where(:not(.qn-panel, .qn-headline, .qn-frame, .border-dashed, .border-transparent)) {
     --qn-rim: var(--qn-wood);
     --qn-lip: var(--qn-wood-deep);
     outline: var(--art) solid var(--qn-rim);
@@ -454,7 +463,7 @@
     --qn-lip: var(--color-rose-700);
   }
   /* What is written into is a little deeper than the wood around it. */
-  .farm :is(input, textarea, select):is(.border, .border-2) {
+  .farm :is(input, textarea, select):is(.border, .border-2):not(.border-transparent) {
     box-shadow: inset calc(var(--art) * 1.5) calc(var(--art) * 1.5) 0 var(--qn-sunk);
   }
 }
@@ -503,15 +512,22 @@
   color: #a98863;
   background-color: #1c120a;
 }
-/* … and so does a button that can't be pressed. */
-.farm [class*="disabled:opacity-"]:disabled {
+/* … and so does a button that can't be pressed. (One without a box of its own just fades.) */
+.farm [class*="disabled:opacity-"]:is(.border, [class*=" bg-"]):disabled {
   opacity: 1;
   color: #8a7350;
   background-color: #e6d3a9;
 }
-.farm.dark [class*="disabled:opacity-"]:disabled {
+.farm.dark [class*="disabled:opacity-"]:is(.border, [class*=" bg-"]):disabled {
   color: #7d6040;
   background-color: #1c120a;
+}
+/* Icons that only lend a hand (to drag, to copy) are pale, but not as pale as a border. */
+.farm:not(.dark) .text-stone-300 {
+  --color-stone-300: #a98a58;
+}
+.farm.dark [class*="dark:text-stone-600"] {
+  --color-stone-600: #92724c;
 }
 
 /* ---- plates, labels, the shelf ---- */
@@ -555,6 +571,11 @@
     box-shadow: inset 0 calc(var(--art) * -1) 0 color-mix(in srgb, currentcolor 24%, transparent);
   }
 }
+/* (On a card they aren't needed.) */
+.farm .qn-panel .qn-plate:not(.border) {
+  background: none;
+  box-shadow: none;
+}
 .farm .rounded-full:is([class*="px-"], [class*="pr-"]) {
   border-radius: calc(var(--art) * 1.5);
 }
@@ -591,8 +612,12 @@
     0 0 0 var(--art) var(--qn-wood-deep),
     0 calc(var(--art) * 3) 0 var(--art) var(--qn-wood-deep);
 }
-/* A scale from one end to the other lies in a trough. */
+/* A scale from one end to the other lies in a trough. (From cold to hot it is the colours of the
+   sky at daybreak.) */
 .farm .qn-trough {
+  --color-violet-400: #cfa3bd;
+  --color-rose-500: #ea7d4f;
+  --color-amber-300: #ffd76a;
   border-radius: var(--art);
   box-shadow:
     0 0 0 var(--art) var(--qn-wood),
@@ -751,6 +776,22 @@
   background: url("./components/farm/ui/tick.png") 50% 50% / 16px no-repeat var(--color-indigo-600);
   box-shadow: inset 0 0 0 2px var(--color-indigo-800);
   image-rendering: pixelated;
+}
+.farm input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  appearance: none;
+  background: url("./components/farm/ui/hole.png") 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+.farm input[type="radio"]:checked {
+  background-image: url("./components/farm/ui/peg.png");
+}
+.farm.dark input[type="radio"] {
+  background-image: url("./components/farm/ui/hole-night.png");
+}
+.farm.dark input[type="radio"]:checked {
+  background-image: url("./components/farm/ui/peg-night.png");
 }
 
 /* ---- the map: an old one, drawn on parchment ---- */
