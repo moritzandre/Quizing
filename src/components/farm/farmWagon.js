@@ -21,7 +21,7 @@ import { isSeen } from "./farmWind.js";
 import { parkingOf } from "./farmYard.js";
 import { farmer } from "./farmerArt.js";
 import { seedOf } from "./plantArt.js";
-import { AT_EASE, AT_REST, OPENS, THROW, actAt, arrivalAt, bagAt, sitsAt } from "./rideMoves.js";
+import { AT_EASE, AT_REST, OPENS, THROW, actAt, arrivalAt, bagAt, restAt, sitsAt } from "./rideMoves.js";
 import { TIMES } from "./rideRoad.js";
 import { riderOf } from "./riderArt.js";
 import { thing } from "./things.js";
@@ -48,6 +48,7 @@ export function createWagon() {
   let behind = createParticles([]); // the smoke, and whatever else flies about behind it
   let down = null; // when it lands here at the end of a ride (ms, see `lands`); null = it has been here for a while
   let calm = -Infinity; // the clock's time when it had just come to rest
+  let joy = null; // from when until when there is something to be happy about, on the same clock
 
   /** Seconds since it has landed, if that isn't long ago. */
   const landed = () => {
@@ -75,7 +76,8 @@ export function createWagon() {
     const { x, y } = standsAt(v, now);
     return {
       ...{ x, road: () => y, way: 0, speed: 0, clock: now.t, night: v.night, waiting: !now.still },
-      ...{ farmer: "idle", dog: { behind: 0 }, snow: SNOW[v.season.key] || 0, acts: () => AT_EASE },
+      ...{ farmer: "idle", dog: { behind: 0 }, snow: SNOW[v.season.key] || 0 },
+      acts: (i) => (now.still ? AT_EASE : restAt(now.t, i, { calm, joy })),
     };
   };
 
@@ -134,6 +136,12 @@ export function createWagon() {
     lands(at) {
       down = at;
       calm = -Infinity;
+    },
+
+    /** Something has happened in the game: they are happy with whoever was right. @param {string} kind The cue. */
+    hear(kind, t) {
+      const long = { correct: 1.4, win: 9 }[kind];
+      if (long) joy = { from: t, to: t + long };
     },
 
     /** It is somewhere else now: whatever has flown about there stays there. */

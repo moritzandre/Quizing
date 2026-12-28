@@ -200,7 +200,8 @@ function paintAhead(atOnce) {
   prepare(coming ? coming.round : round + 1);
   if (atOnce) next.ready = next.finish();
   else if (!next.ready) {
-    const waited = coming && !gust && place !== "road"; // for the end of the ride there is time enough
+    // (while everybody waits for the ride, there is time enough for the end of it)
+    const waited = coming && !gust && (place !== "road" || ride.flying);
     next.ready = next.work(performance.now() + (waited ? URGENT : ASIDE));
   }
   // (a gust has to be over before the next one comes)
@@ -386,6 +387,7 @@ const stage = createStage({
     if (!gust) drawAir(ctx, valley, now);
   },
   react(kind, detail) {
+    wagon.hear(kind, now.t);
     if (kind === "crew") ride.setCrew(detail);
     else if (kind === "here" || kind === "warp") {
       // (until the station is painted, everything stays as it is)

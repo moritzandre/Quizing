@@ -334,7 +334,7 @@ export function actAt(t, i, along, seated = -9) {
     act.x = -6 * jerk;
     act.y = -4 * joy;
     act.hat = 4 * arc(t, GO + 0.03, 0.27) + 2 * joy;
-    arms(Math.max(0.8 * jerk, joy));
+    arms(Math.max(0.8 * jerk, 0.88 * joy));
   } else if (t < AUTUMN) {
     // summer: all arms sway to the music, and some of them wave their hats
     const sun = hold(t, SUMMER + own * 0.2, AUTUMN - 0.25);
@@ -377,8 +377,59 @@ export function actAt(t, i, along, seated = -9) {
   // and there it flies, the bag of seeds
   const looks = hold(t, SEEDS + 0.06 + own * 0.08, 11.85, 0.12, 0.4);
   act.y -= 3 * looks;
-  arms(0.95 * looks);
+  arms(...wavesBoth(t, i).map((arm) => arm * looks));
   return act;
+}
+
+/** Both arms up in the air, and they wave. */
+const wavesBoth = (t, i) => [1.9, -1.9].map((side) => 0.76 + 0.13 * Math.sin(t * 14 + i * 1.7 + side));
+/** Something with one arm: the one on the right (1) or on the left (-1). */
+export const oneArm = (side, arm, other = 0) => (side > 0 ? [other, arm] : [arm, other]);
+
+/**
+ * What somebody does every now and then while the quiz goes on, [how long, what]. `s` = seconds since it began, `up` =
+ * 0 … 1 … 0 on the way, `side` = 1 or -1, as they like it.
+ */
+const PASTIMES = [
+  // hello, everybody!
+  [1.9, (s, up, side) => ({ y: -1.5 * up, arms: oneArm(side, (0.76 + 0.14 * Math.sin(s * 16)) * up) })],
+  // hats off
+  [1.7, (s, up, side) => ({ hat: 4.5 * up, arms: oneArm(side, up > 0.4 ? "hat" : 0.5 * up) })],
+  // is there anything to be seen?
+  [2.6, (s, up, side) => ({ x: 1.6 * side * Math.sin(s * 2.4), y: -2 * up, arms: oneArm(side, "shade") })],
+  // a good stretch
+  [2.2, (s, up) => ({ y: -2.5 * up, arms: [0.82 * up, 0.82 * up] })],
+  // they sway to a song that only they can hear
+  [
+    3.6,
+    (s, up) => {
+      const sway = Math.sin(s * 5.2);
+      return { x: 1.8 * sway * up, arms: [(0.7 + 0.18 * sway) * up, (0.7 - 0.18 * sway) * up] };
+    },
+  ],
+];
+
+/**
+ * What a passenger does in the valley, as long as the quiz goes on. Most of the time they just sit there.
+ * @param {number} clock One that always runs.
+ * @param {number} i Who it is.
+ * @param {{calm?: number, joy?: {from: number, to: number}}} [when] `calm` = nothing begins before that, `joy` = from
+ *   when until when there is something to be happy about.
+ * @returns {Act}
+ */
+export function restAt(clock, i, { calm = -Infinity, joy } = {}) {
+  if (joy) {
+    const much = hold(clock - dice(i, 43) * 0.3, joy.from, joy.to - 0.5, 0.12, 0.2);
+    const hop = Math.abs(Math.sin((clock - joy.from) * 7 + i)) * much;
+    if (much) return { ...AT_EASE, y: -4 * hop, hat: 2.5 * hop, arms: wavesBoth(clock, i).map((arm) => arm * much) };
+  }
+  const every = 9 + 5 * dice(i, 44);
+  const slot = Math.floor(clock / every + dice(i, 45));
+  const from = (slot - dice(i, 45)) * every;
+  const [long, what] = PASTIMES[Math.floor(dice(slot, i + 0.7) * PASTIMES.length)];
+  const s = clock - from;
+  if (s > long || from < calm || dice(slot, i + 0.6) < 0.35) return AT_EASE;
+  return { ...AT_EASE, ...what(s, hold(s, 0, long - 0.3, 0.25, 0.3), dice(slot, i + 0.8) < 0.5 ? -1 : 1) };
 }
 
 /* ---- the bag of seeds ---- */

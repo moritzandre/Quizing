@@ -57,6 +57,8 @@ export function createFlight(fx, wagon) {
   let trip = null; // for the current size and theme, see tripFor()
   let since = null; // when the countdown began (ms, performance.now()); null = everybody waits
   let slot = null; // of the surprise that was going on then
+  let long = null; // how long the wagon was in the last frame
+  let room = 0; // it has got longer since, and still has to roll on by so much
 
   const time = () => (since === null ? 0 : (performance.now() - since) / 1000);
 
@@ -69,6 +71,10 @@ export function createFlight(fx, wagon) {
       yield;
     }
     yield* paintCrew(own.home);
+    // all of it for the first time, on a canvas that nobody sees: then nothing is missing any more
+    const now = { t: 0, snap: Math.round, cam: { x: 0, y: 0 }, still: false };
+    rig.draw(makeCanvas(1, 1).getContext("2d"), stateAt(0, own, now), Math.round);
+    yield;
     own.ready = true;
   }
 
@@ -89,24 +95,22 @@ export function createFlight(fx, wagon) {
         paint();
         yield;
       }
-    // … and with snow on their hats
-    const ctx = makeCanvas(1, 1).getContext("2d");
-    const usual = { x: 0, road: () => 0, way: 0, speed: 0, clock: 0, night, acts: () => AT_EASE };
-    for (const snow of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
-      rig.draw(ctx, { ...usual, snow }, Math.round);
-      yield;
-    }
+  }
+
+  /** What tractor and wagon look like on the way, up to the snow on the hay. */
+  function* paintRig({ night }) {
+    const pictures = rig.pictures(night);
+    while (!pictures.work(performance.now() + PORTION)) yield;
   }
 
   /** Everything that comes after that, and then a dress rehearsal on a canvas that nobody sees. */
   function* paintWay(own) {
     const { home, country } = own;
     while (!country.work(performance.now() + PORTION)) yield;
-    const pictures = rig.pictures(home.night);
-    while (!pictures.work(performance.now() + PORTION)) yield;
+    yield* paintRig(home);
     const ctx = makeCanvas(home.W, home.H).getContext("2d");
     const now = { t: 0, snap: Math.round, cam: { x: 0, y: 0 }, still: true };
-    for (let t = GO; t < LAND; t += 0.35) {
+    for (let t = GO; t < LAND && since === null; t += 0.35) {
       const view = { t, clock: t, snap: Math.round };
       country.drawBehind(ctx, view);
       yield;
@@ -145,8 +149,10 @@ export function createFlight(fx, wagon) {
     // Whatever was just going on when the countdown began comes to its end. (Only the engine has better things to do.)
     const going = surprise(now.t);
     const lasts = going.since === slot && going.what !== "hiccup";
+    const state = drive.stateAt(t, { long: plan.long, length: rig.length }, wagon.standsAt(home, now));
     return {
-      ...drive.stateAt(t, { long: plan.long, length: rig.length }, wagon.standsAt(home, now)),
+      ...state,
+      ...{ x: state.x - room, way: state.way - room },
       ...(!rides && { farmer: "idle" }),
       ...{ clock: now.t, night: home.night, waiting: !now.still && (!rides || lasts) },
       jumped: (i) => crowd.jumped(i, t),
@@ -205,8 +211,14 @@ export function createFlight(fx, wagon) {
     country.veil.fade(ctx, f, (sheet) => farm.air(sheet));
   };
 
+  /** Whoever joins gets a longer wagon. The tractor stays where it is at first, and then pulls it on by that much. */
+  const makeRoom = (dt) => {
+    room = (room + crew.plan.long - (long ?? crew.plan.long)) * Math.exp(-dt * 4);
+    long = crew.plan.long;
+  };
+
   const wait = () => {
-    since = slot = null;
+    since = slot = long = null;
     wagon.lands(null);
     wagon.reset();
   };
@@ -215,7 +227,9 @@ export function createFlight(fx, wagon) {
     /** Who travels along (the cue `crew`); at any time, also before the first picture. */
     setCrew(list) {
       crew.set(list);
-      trip?.jobs.unshift(paintCrew(trip.home));
+      if (!trip) return;
+      trip.jobs.unshift(paintCrew(trip.home));
+      trip.jobs.push(paintRig(trip.home));
     },
 
     /**
@@ -274,6 +288,7 @@ export function createFlight(fx, wagon) {
       const { now } = farm;
       const t = time();
       if (since !== null) slot ??= surprise(now.t).since;
+      makeRoom(dt);
       crowd.step(dt, now.t, since === null ? null : t);
       if (t < LAND) wagon.stir(fx, stateAt(t, own, now), dt, scenery);
       else wagon.emit(fx, farm.valley, now, dt);

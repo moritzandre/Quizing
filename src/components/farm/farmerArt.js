@@ -104,7 +104,7 @@ function paint(name, shut) {
   const { near, far, look = "ahead", lean: s = 0, rise = 0, bare, bend = -1, mouth, slipped, holds } = POSES[name];
   const p = easel(FARMER.w, FARMER.h, FARMER.x, FARMER.y);
   const at = (x, y, r) => [x + FARMER.x, y + FARMER.y - rise, r];
-  const put = (limbs, seam) => p.lay(sculpt(FARMER.w, FARMER.h, limbs), -FARMER.x, -FARMER.y, seam);
+  const put = (limbs, seam) => p.lay(sculpt(FARMER.w, FARMER.h, limbs, { read: true }), -FARMER.x, -FARMER.y, seam);
   const dot = (x, y, color, w = 1, h = 1) => p.bar(Math.floor(x), Math.floor(y - rise), w, h, color);
   const down = look === "down" ? 1 : look === "up" ? -1 : 0;
   const d = look === "back" ? -1 : 1; // which way the face looks

@@ -11,10 +11,10 @@
    first time.
    ==================================================================== */
 
-import { colorOf, faceOf } from "../pixelFace.js";
-import { shade } from "../pixelSprites.js";
+import { FACE, HAT_AT, colorOf, faceOf } from "../pixelFace.js";
+import { HATS, PAINTS, shade, wearsHat } from "../pixelSprites.js";
 import { clamp } from "../scene/pixelTools.js";
-import { byNight, once } from "./easel.js";
+import { byNight, easel, once } from "./easel.js";
 import { figure } from "./games/figure.js";
 import { mix } from "./stencil.js";
 
@@ -135,13 +135,28 @@ const arm = (color, side, pose, night) =>
 /* ---- to draw them ---- */
 
 /**
- * Somebody who rides along: how to draw their face, as `faceOf` in pixelFace.js says it, and their colour.
+ * Somebody who rides along: how to draw their face, as `faceOf` in pixelFace.js says it, their colour, and whether they
+ * wear a straw hat.
  * @param {?string} color
  * @param {?string} emoji
  * @param {number} i
  */
 export const riderOf = (color, emoji, i) =>
-  Object.assign(faceOf(colorOf(color), emoji, { hats: "farm", i }), { color: colorOf(color) });
+  Object.assign(faceOf(colorOf(color), emoji, { hats: "farm", i }), {
+    color: colorOf(color),
+    hat: wearsHat("farm", emoji),
+  });
+
+/** A head as a picture that nobody sees: it only says where snow can lie. The middle of the face is at HEAD.x/HEAD.y. */
+export const HEAD = { w: 25, h: 30, x: 12, y: 19 };
+export const headOf = ({ hat }) =>
+  once(`head ${!!hat}`, () => {
+    const p = easel(HEAD.w, HEAD.h, HEAD.x, HEAD.y);
+    const r = (FACE - 1) / 2;
+    p.fill(-r, -r, r, r, (x, y) => (Math.hypot(x, y) < r + 0.6 ? "#ffffff" : undefined));
+    if (hat) p.rows(HATS.farm, HAT_AT.farm.x - r, HAT_AT.farm.y - r, PAINTS);
+    return p.canvas();
+  });
 
 const put = (ctx, picture, x, y, flip) => {
   if (!flip) return ctx.drawImage(picture, x - SHEET.x, y - SHEET.y);

@@ -25,7 +25,7 @@ import { TAU, clamp, makeCanvas } from "../scene/pixelTools.js";
 import { animal } from "./animals.js";
 import { SNOW_UP, once, snowOn, turnOf } from "./easel.js";
 import { FARMER, farmer, hat } from "./farmerArt.js";
-import { drawArms, drawLegs } from "./riderArt.js";
+import { HEAD, drawArms, drawLegs, headOf } from "./riderArt.js";
 import { thing } from "./things.js";
 import { BEAM, SHEET, TRACTOR, TURNS, TYRES, beam, body, eye, flap, horn, mudguard, tyre } from "./tractorArt.js";
 import { AXLES, MARGIN, NEST, PENNANT, WAGON, WHEEL, nest, pennant, wagon, wheel } from "./wagonArt.js";
@@ -72,19 +72,6 @@ const glow = () =>
     });
     return canvas;
   });
-
-/** Somebody's face as a picture, to see where the snow stays: the middle of it is at FACE. */
-const FACE = { w: 25, h: 30, x: 12, y: 19 };
-const faces = new WeakMap();
-function pictureOf(face) {
-  let canvas = faces.get(face);
-  if (!canvas) {
-    canvas = makeCanvas(FACE.w, FACE.h);
-    face(canvas.getContext("2d", { willReadFrequently: true }), FACE.x + 0.5, FACE.y + 0.5, 1);
-    faces.set(face, canvas);
-  }
-  return canvas;
-}
 
 /* ---- how to draw something on a vehicle ---- */
 
@@ -146,7 +133,8 @@ export function createRig(crew) {
   const bobs = (s, i, seat) => {
     const own = jolt(s.way - (crew.plan.long - seat.x) - 40); // the wheels in front get to a stone first
     const sways = Math.sin(s.way * 0.04 + i * 1.9) * 1.1;
-    return [-s.lean * 2.6, (sways - own * 3) * s.gait + thud(seatedFor(s, i), 14, 5) * 7 - thrown(s, i)];
+    const above = seat.back ? 7 * s.air : 0; // up there, their faces would be behind the hats of the others
+    return [-s.lean * 2.6, (sways - own * 3) * s.gait + thud(seatedFor(s, i), 14, 5) * 7 - thrown(s, i) - above];
   };
 
   /* -- the animals -- */
@@ -233,7 +221,7 @@ export function createRig(crew) {
       // (the hay in front of them hides their legs for as long as they sit in it)
       if (act) drawLegs(ctx, face, x, y, act.legs, s.night);
       face(ctx, x + 0.5, y + 0.5, s.clock, act ? snap(act.hat) : 0);
-      if (s.snow) drawSnow(ctx, s, pictureOf(face), x - FACE.x, y - FACE.y, i);
+      if (s.snow) drawSnow(ctx, s, headOf(face), x - HEAD.x, y - HEAD.y, i);
       if (act) drawArms(ctx, face, x, y, act.arms, s.night);
     }
   };
@@ -586,6 +574,21 @@ export function createRig(crew) {
         for (const shut of [false, true]) later(() => farmer(pose, { night, shut }));
       for (let i = 0; i < 6; i++) later(() => animal("dog", "run", i, { night }));
       for (const look of ["ahead", "down", "back", "up"]) for (let i = 0; i < 4; i++) later(() => eye(i, look, night));
+      // the big ones, and the snow on them
+      const { plan } = crew;
+      for (const [paint, most] of [
+        [() => wagon(plan, "back", night), 4],
+        [() => wagon(plan, "middle", night), 4],
+        [() => wagon(plan, "front", night), 2],
+        [() => body(night), 4],
+        [() => mudguard(night), 4],
+        [() => mudguard(night, true), 4],
+        [() => farmer("drive", { night }), 4],
+        [() => farmer("tug0", { night }), 4],
+        [() => farmer("tug1", { night }), 4],
+      ])
+        for (let much = most; much >= 1; much--) later(() => paint() && snowOn(paint(), much, night));
+      for (const eyes of [0, 1, 2]) later(() => cat(eyes, night));
       return {
         work(until = Infinity) {
           while (todo.length && performance.now() < until) todo.pop()();

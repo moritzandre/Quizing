@@ -18,7 +18,7 @@
 
 import { dice } from "../scene/journey.js";
 import { TAU, clamp, smooth } from "../scene/pixelTools.js";
-import { LAST_LEAP, leapAt } from "./rideMoves.js";
+import { LAST_LEAP, leapAt, oneArm } from "./rideMoves.js";
 import { FOOT, drawArms, drawLegs } from "./riderArt.js";
 import { surprise } from "./wagonPose.js";
 
@@ -37,8 +37,6 @@ import { surprise } from "./wagonPose.js";
 const arc = (s, long = 1, from = 0) => (s > from && s < from + long ? Math.sin(((s - from) / long) * Math.PI) : 0);
 /** Up, and shortly before the end down again. */
 const hold = (s, long, a = 0.15, b = 0.2) => smooth(0, a, s) * (1 - smooth(long - b, long, s));
-/** Something with one arm: the one on the right (1) or on the left (-1). */
-const oneArm = (side, arm, other = 0) => (side > 0 ? [other, arm] : [arm, other]);
 const bothArms = (arm) => [arm, arm];
 /** One way, then the other way, so many times per second. */
 const beat = (s, hz) => Math.floor(s * hz * 2) % 2 === 0;
@@ -134,16 +132,22 @@ const HABITS = [
   [1.3, (s) => ({ nod: [0, 1.1 * Math.abs(Math.sin(s * 7.5))] })],
 ];
 
-/** How much of their time they just stand there. */
-const REST = 0.5;
+/** How much of their time they just stand there: the more of them there are, the calmer everybody is. */
+const restOf = (many) => clamp(0.16 + many * 0.036, 0, 0.58);
+
+/** Then they look about: ahead, to one side, to the other one. */
+function looksAbout({ seed, own }, clock) {
+  const to = dice(Math.floor(clock / (1.4 + own) + own), seed + 0.3);
+  return { nod: [to < 0.3 ? -1.3 : to > 0.7 ? 1.3 : 0, 0] };
+}
 
 /** What somebody does when nothing special is going on: from when, until when, and `act` = what (null = nothing). */
-function habitOf({ seed }, clock) {
+function habitOf({ seed }, clock, rest) {
   const every = 2.9 + dice(seed, 3) * 1.1;
   const phase = dice(seed, 4);
   const slot = Math.floor(clock / every + phase);
   const from = (slot - phase) * every;
-  if (dice(slot, seed) < REST) return { from, to: from + every, act: null };
+  if (dice(slot, seed) < rest) return { from, to: from + every, act: null };
   const [long, act] = HABITS[Math.floor(dice(slot, seed + 0.5) * HABITS.length)];
   const side = dice(slot, seed + 0.7) < 0.5 ? -1 : 1;
   return { from, to: from + long, act: (s) => act(s, long, side) };
@@ -403,10 +407,10 @@ export function createCrowd(crew) {
       return two.act(clock - two.from, first ? 1 : -1, first);
     }
     // something of their own, unless it would be interrupted
-    const habit = habitOf(p, clock);
-    if (!habit.act || clock > habit.to) return {};
+    const habit = habitOf(p, clock, restOf(people.size));
+    if (!habit.act || clock > habit.to) return looksAbout(p, clock);
     const crossed = [all, mine].some((other) => other && other.from < habit.to && other.to > habit.from);
-    return crossed ? {} : habit.act(clock - habit.from);
+    return crossed ? looksAbout(p, clock) : habit.act(clock - habit.from);
   };
 
   /** While the countdown runs they can hardly wait. Then they run to the edge of the platform, and crouch to jump. */
