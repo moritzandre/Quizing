@@ -25,4 +25,5 @@ export { default as BigBuzzer } from "./RadishBuzzer.jsx";
 export { default as FirstBadge } from "./Rosette.jsx";
 export { default as AvatarGlobe } from "./Meadow.jsx";
 export { default as Confetti } from "./HarvestRain.jsx";
+export { default as TitleDot } from "./TitleDot.jsx";
 export { default as QuizEmblem } from "./CropEmblem.jsx";

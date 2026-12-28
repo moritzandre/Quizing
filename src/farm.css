@@ -180,6 +180,32 @@
   }
 }
 
+/* ---- the app's name: barn red with white trims, at night by lamplight ----
+   It stands in front of the bare sky, which is a different one every season; the rim holds its own on all of them. */
+.farm .qn-wordmark {
+  --rim: #fff8e8;
+  --lip: #7f4d26;
+  color: #a03f1f;
+  text-shadow:
+    0.04em 0 var(--rim),
+    -0.04em 0 var(--rim),
+    0 0.04em var(--rim),
+    0 -0.04em var(--rim),
+    0.03em 0.03em var(--rim),
+    -0.03em 0.03em var(--rim),
+    0.03em -0.03em var(--rim),
+    -0.03em -0.03em var(--rim),
+    0 0.1em var(--lip),
+    0.04em 0.09em var(--lip),
+    -0.04em 0.09em var(--lip);
+}
+.farm.dark .qn-wordmark {
+  color: #fff3d0;
+  text-shadow:
+    0 0.055em #c98f50,
+    0 0.1em #53301a;
+}
+
 /* ---- a card: parchment (at night walnut) in a wooden frame ----
    The frame lies on the border and a little outside of it, so it takes no room. As a border image
    it belongs to the card itself: a card that scrolls doesn't cut it off, and both of its

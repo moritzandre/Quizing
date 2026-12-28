@@ -19,7 +19,7 @@ export default function Wordmark({ className = "" }) {
   return (
     <>
       <h1
-        className={`font-bold leading-none tracking-tight space:text-[#2b1470] space:[text-shadow:0_0.055em_0_#b9a5ff] space:dark:text-white space:dark:[text-shadow:0_0.055em_0_#7c3aed,0_0.12em_0.35em_rgb(0_0_0/0.45)] ${className}`}
+        className={`qn-wordmark font-bold leading-none tracking-tight space:text-[#2b1470] space:[text-shadow:0_0.055em_0_#b9a5ff] space:dark:text-white space:dark:[text-shadow:0_0.055em_0_#7c3aed,0_0.12em_0.35em_rgb(0_0_0/0.45)] ${className}`}
       >
         <span className="qn-word">
           <span className="relative">
@@ -41,7 +41,7 @@ export default function Wordmark({ className = "" }) {
         </span>
       </h1>
       {special && (
-        <p className="qn-plate mt-2 font-pixel text-[10px] uppercase text-red-700 dark:text-amber-300 farm:mx-auto farm:mt-3 farm:w-fit farm:rounded farm:px-2 farm:py-1 farm:text-[#8f3517] farm:dark:text-amber-300">
+        <p className="qn-plate mt-2 font-pixel text-[10px] uppercase text-red-700 dark:text-amber-300 farm:mt-3 farm:inline-block farm:rounded farm:px-2 farm:py-1 farm:text-[#8f3517] farm:dark:text-amber-300">
           {t(`${edition}.edition`)}
         </p>
       )}
