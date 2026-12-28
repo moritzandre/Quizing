@@ -104,11 +104,12 @@ function dance(me, w, secs) {
   return steps;
 }
 
-/** Pushed along the ground, as far as there is ground. */
+/** Pushed along the ground, as far as there is ground, and as far as one can see it. */
 const push = (speed, roll) => (me, t, dt) => {
   const x = me.x + speed * Math.max(0, 1 - t) * dt;
-  const { places } = me;
-  if (me.wet || me.kind === "duck" ? places.swims(x + 5, me.y, 5) : places.fits(x + 3, me.y, 3)) me.x = x;
+  const { swims, fits, hidden } = me.places;
+  const isFree = me.kind === "duck" ? swims(x + 5, me.y, 5) : fits(x + 3, me.y, 3);
+  if (isFree && hidden(x, me.y, me.half, me.high) < 0.5) me.x = x;
   if (roll) me.spin = t < 0.85 ? Math.floor(t * 9) % 4 : 0;
 };
 /** What the wind does to them. It comes from the left. */
@@ -164,6 +165,13 @@ export function createCues(w, teller) {
     for (const me of w.everybody) if (!me.away && !me.guest && me.alpha === 1) what(me);
   };
   const quiet = (secs) => (w.hush = Math.max(w.hush, w.t + secs));
+  /** One drop, onto the hat, onto its brim, or right past it. */
+  const drip = ({ x, y }) => {
+    const dx = between(-9, 9);
+    const far = Math.abs(dx) < 4 ? 7 : Math.abs(dx) < 7 ? 12 : 28;
+    w.mark("rain", x + dx, y + 5, { vy: 70, life: far / 70 });
+    if (far < 28) w.mark("rain", x + dx, y + 5 + far, { i: 1, vx: dx * 4, vy: -30, fall: 170, life: 0.36, delay: far / 70 }); // prettier-ignore
+  };
   const toll = (far) => {
     ring = Math.max(ring, far);
     rung = 0;
@@ -387,9 +395,9 @@ export function createCues(w, teller) {
       rung += dt;
       ring = ring > 0.05 ? ring * Math.exp(-0.75 * dt) : 0;
       if (!cloud) return;
+      const was = cloud.t;
       cloud.t += dt;
-      if (cloud.t > 0.7 && cloud.t < SHOWER - 0.7 && Math.floor(cloud.t * 9) !== Math.floor((cloud.t - dt) * 9))
-        w.mark("drop", cloud.x + between(-8, 8), cloud.y + 3, { vy: 62, life: 0.42 });
+      if (was > 0.6 && was < SHOWER - 0.7 && Math.floor(cloud.t * 20) !== Math.floor(was * 20)) drip(cloud);
       if (cloud.t > SHOWER) cloud = null;
     },
     /** How much wind there is because of them. */

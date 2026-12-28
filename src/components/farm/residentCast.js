@@ -237,25 +237,30 @@ const isNear = (me, [x, y], far = 3) => Math.abs(me.x - x) + Math.abs(me.y - y) 
 
 /** The old one goes on living as the new one, if that place is still a good one. */
 function stays(w, old, me) {
+  // the pig's mud may be somewhere else now, and in the rain the hens want to get to somewhere dry
+  const isBound = ["dog", "pig", "hen"].includes(me.kind) && !me.perch;
   if (me.perch || old.perch) {
     if (me.perch?.on !== old.perch?.on) return false;
     me.x = clamp(old.x, me.perch.x, me.perch.to);
     me.y = me.perch.at(me.x);
   } else if (old.home && isNear(old, old.home) && isNear(old, me.home, 8)) {
     // whoever was at home is at home
-  } else {
+  } else if (me.layer === "back") {
     const { x0, x1 } = w.places.pasture;
-    if (me.layer === "back") me.x = clamp(old.x, x0 + me.half, x1 - me.half);
-    else if (me.kind === "duck" ? !w.places.swims(old.x, old.y, 4) : !w.places.fits(old.x, old.y, me.half - 2)) {
-      return false;
-    } else [me.x, me.y] = [old.x, old.y];
+    me.x = clamp(old.x, x0 + me.half, x1 - me.half);
+  } else {
+    const { x, y } = old;
+    const { swims, fits, hidden } = w.places;
+    // (in the winter there is a greenhouse in front of the pond)
+    const isGood = me.kind === "duck" ? swims(x, y, 4) && hidden(x, y, me.half, me.high) < 0.4 : fits(x, y, me.half - 2); // prettier-ignore
+    if (!isGood || (isBound && !w.way({ ...me, x, y }, ...me.home))) return false;
+    [me.x, me.y] = [x, y];
   }
   for (const key of ["dir", "lift", "up", "spin", "pose", "i"]) me[key] = old[key];
   // for a moment both of them are there, and each goes on for itself
   me.aside = old.aside && { ...old.aside };
   me.soon = old.soon && { ...old.soon };
-  // the pig's mud may be somewhere else now, and in the rain the hens want to get to somewhere dry
-  if (["dog", "pig", "hen"].includes(me.kind) && !me.perch && !isNear(me, me.home))
+  if (isBound && !isNear(me, me.home))
     cast(
       me,
       (function* () {
@@ -312,8 +317,8 @@ function* comingOut(w, me, after) {
   } else {
     const from = entrance(w, me);
     if (from) [me.x, me.y] = from[0];
-    const gait = { dog: "run", hen: "run", pig: "walk" }[me.kind] || "walk";
-    arrival = go(from ? from[1] : [], gait, me.kind === "pig" ? 2 : 0.7);
+    const isQuick = me.kind === "dog" || me.kind === "hen";
+    arrival = go(from ? from[1] : [], isQuick ? "run" : "walk", isQuick ? 0.7 : 2);
     if (me === w.mother) w.trail.length = 0;
   }
   me.away = false;

@@ -180,11 +180,7 @@ const ART = {
       ],
     ],
   },
-  surprise: {
-    ink: inks("a", pens(["#fff3c4"], "#6e3f10")),
-    hangs: true,
-    art: [["aa", "aa", "aa", "  ", "aa"]],
-  },
+
   puff: {
     ink: inks("ab", pens(["#fbf1da", "#dcc59b"])),
     plain: true,
@@ -200,6 +196,8 @@ const ART = {
     art: [["  aa", "aab ", "b   "], ["a   ", "aaa ", " bbb"]],
   },
   drop: { ink: inks("ab", pens([WATER[0], WATER[2]])), plain: true, art: [["a", "a", "b"]] },
+  // from the cloud over the scarecrow, and what jumps off its hat
+  rain: { ink: inks("ab", pens(["#e6f6fd", "#93cbe6"])), plain: true, shines: "ab", art: [["b", "a", "a", "a"], ["a"]] },
   crumb: { ink: inks("ab", pens([SOIL[1], SOIL[2]])), plain: true, art: [["a"], ["ab"]] },
   straw: { ink: inks("ab", pens([STRAW[0], STRAW[2]])), plain: true, art: [["a  ", " ab", "  b"], ["aab ", "   b"]] },
   // what one sees after chasing one's own tail

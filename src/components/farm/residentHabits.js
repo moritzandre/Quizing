@@ -519,6 +519,13 @@ const REPERTOIRE = {
 /** The pose somebody goes back to between two things. */
 const AT_EASE = { duck: "swim", duckOnIce: "stand", owl: "sit", cat: "sit", dog: "lie", dogAtNight: "lie", pig: "sit" };
 
+/** Whoever has a place of their own, and how they get there. */
+const HOMING = { pig: ["walk", 1.8], dog: ["walk"], dogAtNight: ["walk"], henInRain: ["run"] };
+/** Back there, from wherever a story has left them. */
+function* homing(me, w, name = me.kind) {
+  if (HOMING[name]) yield* w.goHome(me, ...HOMING[name]);
+}
+
 /** What next? The more often it is done, the more likely; but not again already, and not just like the neighbour. */
 function choose(me, w, list) {
   let sum = 0;
@@ -547,6 +554,7 @@ export const habitOf = (name, w) =>
     // nobody begins at the same moment as the others
     yield be(ease, between(0, 1.6), ease === "swim" ? 1.3 : 0);
     for (;;) {
+      yield* homing(me, w, name);
       me.what = choose(me, w, list);
       yield* list[me.what][1](me, w);
       if (name === "hen" || chance(0.6)) yield be(ease, clamp(a(0.8), 0.3, 2.4), ease === "swim" ? 1.3 : 0);
@@ -558,6 +566,7 @@ export const nightOf = (w, pose) =>
   function* (me) {
     yield asleep(between(0, 4), undefined, pose);
     for (;;) {
+      yield* homing(me, w);
       yield* sleeping(me, w, a(16), pose);
       yield asleep(a(8), chance(0.2) ? { dir: -me.dir } : undefined, pose);
     }

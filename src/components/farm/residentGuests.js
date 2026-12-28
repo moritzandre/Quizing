@@ -342,9 +342,11 @@ function createHerds(w) {
   };
   const isHidden = (x, y) => things.some((t) => Math.abs(t.x - x) < t.wide / 2 + 7 && y > t.y - t.high - 6);
   for (const hill of hills) {
+    const { px, w: width } = hill.sheet;
     const open = [];
-    for (let x = left + 9; x < right - 9; x += 2)
-      for (let y = start; y < H * 0.8; y += 2) if (isOpen(hill, x, y) && !isHidden(x, y)) open.push([x, y]);
+    for (let x = left + 9; x < right - 9; x += 3)
+      for (let y = start; y < H * 0.8; y += 3)
+        if (isMeadow(px[y * width + x]) && isOpen(hill, x, y) && !isHidden(x, y)) open.push([x, y]);
     // a herd is where there is room for one side by side, and some way from the next
     const reach = hill.half * 6;
     const around = ([x, y]) => open.filter(([ox, oy]) => Math.abs(ox - x) < reach && Math.abs(oy - y) < 6);
@@ -356,7 +358,9 @@ function createHerds(w) {
       const found = Array.from({ length: 16 }, () => around(oneOf(free))).filter(isWide);
       const spots = found.sort((a, b) => b.length - a.length)[0] || [];
       for (let tries = 0, n = 4; tries < 40 && n > 0 && spots.length; tries++) {
-        const [x, y] = oneOf(spots);
+        // (not in rank and file)
+        const [x, y] = oneOf(spots).map((n) => n + oneOf([-2, -1, 0, 1, 2]));
+        if (!isOpen(hill, x, y)) continue;
         if (hill.dots.some((d) => Math.abs(d.x - x) < hill.half * 3 && Math.abs(d.y - y) < 4)) continue;
         hill.dots.push({ name, x, y, i: 0, wait: between(1, 12) });
         n--;
@@ -423,14 +427,18 @@ function createSaucer(w) {
       cow,
       (function* () {
         yield be("look", 9, 0, { until: () => up > 0 || scene === "leaving" });
+        cow.held = true;
+        cow.soon = null;
         yield be(floats, 30, 1.6, {
-          each: () => {
-            cow.lift = up * LIFTED + (up > 0.9 ? Math.sin(w.t * 2.2) * 1.2 : 0);
+          each: (_, __, dt) => {
+            const goal = up * LIFTED + (up > 0.9 ? Math.sin(w.t * 2.2) * 1.2 : 0);
+            cow.lift += clamp(goal - cow.lift, -40 * dt, 40 * dt);
             cow.up = 0;
           },
           until: () => up <= 0 && scene !== "lifting",
         });
         cow.lift = 0;
+        cow.held = false;
         yield be("look", 1.6);
         yield be("blink", 0.2);
         yield be("look", 1.2);

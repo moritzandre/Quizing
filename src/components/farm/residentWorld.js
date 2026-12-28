@@ -203,7 +203,8 @@ export function createWorld(v) {
     while (y > pond.y && !places.swims(x, y, 4)) y--;
     if (y <= pond.y) return null;
     const shore = w.ashore(x, y + 3, 4);
-    return shore && Math.abs(shore[0] - x) < 18 ? { wade: [x, y], shore } : null;
+    const isSeen = shore && Math.abs(shore[0] - x) < 18 && places.hidden(...shore, 5, 10) < 0.4;
+    return isSeen ? { wade: [x, y], shore } : null;
   };
   /** Things worth having a look at (or a sniff), and where to stand for that: `[{x, y, dir}]`. */
   w.sights = (me) =>

@@ -85,7 +85,7 @@ function* moving(me, w) {
   }
   const [perch, x] = next;
   w.leave(me);
-  yield fly(x, perch.at(x), flight(me, x, perch.at(x), 60, 0.7, 2.6), 14, { rate: 13 });
+  yield fly(x, perch.at(x), flight(me, x, perch.at(x), 60, 0.7, 3.2), 14, { rate: 13 });
   w.mount(me, perch);
 }
 /** Up and away, until everything is calm again. */
@@ -97,7 +97,8 @@ export function startle(me, w, delay) {
     (function* () {
       yield be("sit", delay);
       w.leave(me);
-      yield fly(me.x + side * between(70, 130), -14, between(1, 1.5), 0, { rate: 15 });
+      const x = me.x + side * between(70, 130);
+      yield fly(x, -14, flight(me, x, -14, between(140, 180), 1, 2.4), 0, { rate: 15 });
       yield* comingBack(me, w, between(6, 15));
     })(),
   );

@@ -148,6 +148,7 @@ export function createBody(kind, { x, y, dir = 1, coat = 0, night = false, habit
     over: false, // they won't be needed again
     aside: null,
     soon: null, // the next aside, until its time has come
+    held: false, // somebody has got hold of them: nothing can come in between
     ...more,
   };
 }
@@ -166,7 +167,7 @@ export function cast(me, script, story = true) {
  * @param {...object} acts One after the other.
  */
 export function interrupt(me, delay, ...acts) {
-  if (!me.away) me.soon = { acts, n: 0, t: -delay, late: 0 };
+  if (!me.away && !me.held) me.soon = { acts, n: 0, t: -delay, late: 0 };
 }
 
 /** Is somebody on their way at the moment? */
@@ -267,8 +268,9 @@ function carryOut(me, act, t, dt) {
 function playAside(me, dt) {
   const { soon } = me;
   if (soon && (soon.t += dt) >= 0) {
-    // nobody stops in mid-air: whoever flies gets there first, unless that takes too long
-    if (me.act?.to && !me.aside) {
+    // nobody stops in mid-air: whoever flies gets there first, unless that takes too long (and whoever has just
+    // landed sits down first)
+    if ((me.act?.to || !me.act) && !me.aside) {
       soon.late += dt;
       if (soon.late > 1.2) me.soon = null;
     } else {
