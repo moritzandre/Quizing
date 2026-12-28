@@ -35,6 +35,7 @@ describe("the three lamps", () => {
   it("say which of the three it is that is in trouble", () => {
     expect(words(show(), "connecting")[0]).toBe("wait connecting");
     expect(words(show(), "error")[0]).toBe("bad gone");
+    expect(words(show(), "alone")[0]).toBe("bad alone");
     expect(words(show({ picture: { there: false, onAir: false, seen: 1 } }))[2]).toBe("bad gone");
     expect(words(show({ picture: { there: false, onAir: false, seen: null } }))[2]).toBe("warn never");
     const lampOf = (more, ...chats) => words(show({ chats: chats.length ? chats : [chat("mara")], ...more }))[1];
@@ -117,14 +118,19 @@ describe("what is wrong", () => {
 
   it("is told to a helper in other words: the OBS isn't theirs", () => {
     const gone = show({ picture: { there: false, onAir: false, seen: 1 } });
-    expect(told(gone, { status: "error", where: "helper" })).toEqual(["bad cutOffHelper", "bad pictureGoneHelper"]);
+    expect(told(gone, { where: "helper" })).toEqual(["bad pictureGoneHelper"]);
     expect(told(gone, { where: "dock" })).toEqual(["bad pictureGone"]);
+  });
+
+  it("is a lost room only on the host's page: the others say themselves that they are cut off", () => {
+    const at = (where) => told(show(), { status: "error", where });
+    expect([at("host"), at("helper"), at("dock")]).toEqual([["bad cutOff"], [], []]);
   });
 });
 
 describe("who is there", () => {
   const person = (id, name, standing, role = "guest") => ({ id, row: id, name, standing, role });
-  const { guests } = show({
+  const crowd = show({
     guests: [
       person("a", "Mia", "in"),
       person("b", "Nora", "in", "helper"),
@@ -135,7 +141,7 @@ describe("who is there", () => {
       person("g", "Nora", "waiting", "helper"),
     ],
   });
-  const seen = (where) => knocksOf(guests, where).map(({ id, before }) => [id, before?.id ?? null]);
+  const seen = (where) => knocksOf(crowd, where).map(({ id, before }) => [id, before?.id ?? null]);
 
   it("recognises somebody who comes back with another device", () => {
     expect(seen("host")).toEqual([
@@ -147,14 +153,45 @@ describe("who is there", () => {
   });
 
   it("takes the one who has gone for the one who comes back", () => {
-    const both = [person("a", "Mia", "in"), person("b", "Mia", "away"), person("c", "Mia", "waiting")];
-    expect(knocksOf(both, "host")[0].before.id).toBe("b");
+    const guests = [person("a", "Mia", "in"), person("b", "Mia", "away"), person("c", "Mia", "waiting")];
+    expect(knocksOf({ guests }, "host")[0].before.id).toBe("b");
+  });
+
+  it("asks about whoever has come in by themselves: are they somebody we know, and is their chat to play?", () => {
+    const alone = (id, name, more) => ({ ...person(id, name, "in"), invited: false, channel: name, ...more });
+    const guests = [
+      person("a", "Mia", "away"),
+      person("b", "Ben", "in"),
+      alone("c", "mia"),
+      alone("d", "ben"), // (two of them are there: they are two people)
+      alone("e", "kim"), // (plays already)
+      alone("f", "tom", { channel: null }),
+      { ...alone("g", "lou"), invited: true },
+    ];
+    const asks = peopleOf({ guests, chats: [chat("kim")] }, "host").map((one) => [
+      one.id,
+      one.before?.id,
+      one.bringsChat,
+    ]);
+    expect(asks.filter(([, before, chat]) => before || chat)).toEqual([
+      ["c", "a", false],
+      ["d", undefined, true],
+    ]);
   });
 
   it("tells helpers nothing about other helpers", () => {
     expect(seen("helper").map(([id]) => id)).toEqual(["d", "e", "f"]);
-    expect(peopleOf(guests, "dock").map(({ id }) => id)).toEqual(["a", "c"]);
-    expect(peopleOf(guests, "host").map(({ id }) => id)).toEqual(["a", "c", "b"]);
+    expect(peopleOf(crowd, "dock").map(({ id }) => id)).toEqual(["a", "c"]);
+    expect(peopleOf(crowd, "host").map(({ id }) => id)).toEqual(["a", "c", "b"]);
+  });
+
+  it("lists those at the end who have said goodbye", () => {
+    const guests = [
+      { ...person("a", "Mia", "away"), left: true },
+      person("b", "Nora", "in", "helper"),
+      person("c", "Ben", "in"),
+    ];
+    expect(peopleOf({ guests, chats: [] }, "host").map(({ id }) => id)).toEqual(["c", "b", "a"]);
   });
 
   it("says what is the matter with somebody, and only one thing", () => {
@@ -167,6 +204,7 @@ describe("who is there", () => {
     expect(news({ sound: false, ready: false })).toBe("silent");
     expect(news({ sound: false, seated: false })).toBe("noPlace");
     expect(news({ sound: false, standing: "away" })).toBe("away");
+    expect(news({ standing: "away", left: true })).toBe("left");
     expect(news({ role: "helper", sound: false, ready: false })).toBe("helps"); // (they need neither)
   });
 });

@@ -55,18 +55,16 @@ function pictureLamp({ there, onAir, seen }) {
 /**
  * How the three things are doing that a show can't do without.
  * @param {object} data `host.show`
- * @param {string} [status] of our own connection to the room: "connected", "connecting", "error"
+ * @param {string} [status] of our own connection to the room: "connected", "connecting", "error", or "alone" = it is
+ *   there, but the host isn't
  * @returns {Record<"room"|"chat"|"picture", {tone: "good"|"wait"|"warn"|"bad"|"off"|"made", word: string}>} `made` = it
  *   is only made up
  */
 export function lampsOf(data, status = "connected") {
   return {
     room:
-      status === "connecting"
-        ? lamp("wait", "connecting")
-        : status === "error"
-          ? lamp("bad", "gone")
-          : lamp("good", "on"),
+      { connecting: lamp("wait", "connecting"), error: lamp("bad", "gone"), alone: lamp("bad", "alone") }[status] ??
+      lamp("good", "on"),
     chat: chatLamp(data),
     picture: pictureLamp(data.picture),
   };
@@ -94,7 +92,7 @@ function spanOf(minutes) {
  * Everything that keeps the show from being seen, or viewers from voting; the worst first.
  * @param {object} data `host.show`
  * @param {{status?: string, where?: "host"|"helper"|"dock"}} [at] `where` = who is told: a helper can't get at the OBS
- *   of the host, and hears from the host's room what the host hears from the internet
+ *   of the host. (That a helper's own page is cut off, it says itself: see Helper.jsx.)
  * @returns {Array<{id: string, tone: "bad"|"warn"|"note", text: string, span: ?{unit: string, n: number}, n: number,
  *   who: string[], all: boolean, command: ?string}>} `text` = the last part of its key; `who` = which chats it is about,
  *   `all` = there are no others; `command` = what ends it, typed in that chat; `id` stays the same until there is
@@ -115,7 +113,7 @@ export function troublesOf(data, { status = "connected", where = "host" } = {}) 
   };
   const forHelper = where === "helper" ? "Helper" : "";
 
-  if (status === "connecting" || status === "error") say("bad", `cutOff${forHelper}`);
+  if (where === "host" && (status === "connecting" || status === "error")) say("bad", "cutOff");
   if (!picture.there && picture.seen) say("bad", `pictureGone${forHelper}`);
   if (chats.some((chat) => !isOff(chat)) && !rehearsal && isLost(data))
     say("bad", data.link === "lost" ? "chatLost" : "chatRefused");
@@ -143,39 +141,63 @@ export function troublesOf(data, { status = "connected", where = "host" } = {}) 
 /* ---- people ---- */
 
 const nameOf = ({ name }) => name.trim().toLowerCase();
+const isWaiting = ({ standing }) => standing === "waiting";
 /** Who else helps is the host's own business. */
 const mayKnowOf = (where) => (one) => where === "host" || one.role === "guest";
 
 /**
- * Who knocks.
- * @param {object[]} guests of `host.show`
- * @param {string} where
- * @returns {object[]} `before` = somebody of the same name who is in already, or has been: "that's Mia again", with
- *   another device (rather the one who is gone at the moment, if there are several)
+ * Somebody of the same name who is in already, or has been: "that's Mia again", with another device. (Rather the one
+ * who is gone at the moment, if there are several. Whoever has got past the door by themselves has a place of their own,
+ * so then the other one has to be gone.)
  */
-export function knocksOf(guests, where) {
-  const inside = guests.filter(({ standing }) => standing !== "waiting");
-  return guests
-    .filter(({ standing }) => standing === "waiting")
-    .filter(mayKnowOf(where))
-    .map((one) => {
-      const same = inside.filter((other) => other.role === one.role && nameOf(other) === nameOf(one));
-      return { ...one, before: same.find(({ standing }) => standing === "away") ?? same[0] ?? null };
-    });
+function beforeOf(one, guests) {
+  const same = guests.filter(
+    (other) => other !== one && !isWaiting(other) && other.role === one.role && nameOf(other) === nameOf(one),
+  );
+  return same.find(({ standing }) => standing === "away") ?? (isWaiting(one) ? same[0] : null) ?? null;
 }
 
-/** Who has a place in the show: the guests first, then (only on the host's own page) those who help. */
-export function peopleOf(guests, where) {
-  const inside = guests.filter(({ standing }) => standing !== "waiting").filter(mayKnowOf(where));
-  return ["guest", "helper"].flatMap((role) => inside.filter((one) => one.role === role));
+/**
+ * Who knocks.
+ * @param {object} data `host.show`
+ * @param {string} where
+ * @returns {object[]} `before` = who they may be, somebody whom the host knows already; null = nobody
+ */
+export const knocksOf = ({ guests }, where) =>
+  guests
+    .filter(isWaiting)
+    .filter(mayKnowOf(where))
+    .map((one) => ({ ...one, before: beforeOf(one, guests) }));
+
+/**
+ * Who has a place in the show: the guests first, then (only on the host's own page) those who help, and at the end
+ * those who have said goodbye.
+ * @param {object} data `host.show`
+ * @param {string} where
+ * @returns {object[]} Whoever has come in by themselves, because the door is open, has something to ask of the host:
+ *   `before` as above, and `bringsChat` = the chat that they name doesn't play yet, because anybody can name any channel
+ */
+export function peopleOf({ guests, chats }, where) {
+  const inside = guests.filter((one) => !isWaiting(one)).filter(mayKnowOf(where));
+  const place = ({ role, left }) => (left ? 2 : role === "guest" ? 0 : 1);
+  return inside
+    .map((one) => {
+      const alone = one.standing === "in" && one.invited === false && one.role === "guest";
+      const before = alone ? beforeOf(one, guests) : null;
+      const plays = chats.some(({ login }) => login === one.channel);
+      return { ...one, before, bringsChat: alone && !before && !!one.channel && !plays };
+    })
+    .sort((a, b) => place(a) - place(b));
 }
 
 /**
  * How somebody is doing who is in, the worst first.
- * @param {object} one of `peopleOf`; `seated` = they have a place at the table, where there is only room for so many
- * @returns {{tone: "good"|"warn"|"note", word: string}}
+ * @param {object} one of `peopleOf`; `seated` = they have a place at the table, where there is only room for so many,
+ *   `left` = they have said goodbye, and their place is kept for them
+ * @returns {{tone: "good"|"warn"|"note"|"off", word: string}}
  */
-export function newsOf({ role, standing, sound, ready, lag, seated = true }) {
+export function newsOf({ role, standing, sound, ready, lag, left = false, seated = true }) {
+  if (left) return { tone: "off", word: "left" };
   if (standing === "away") return { tone: "warn", word: "away" };
   if (role === "helper") return { tone: "good", word: "helps" };
   if (!seated) return { tone: "warn", word: "noPlace" };
