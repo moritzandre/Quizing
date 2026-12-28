@@ -51,13 +51,12 @@ const shapeOf = (part, name) => {
   return Object.fromEntries(Object.entries(part).map(([key, value]) => [key, shapeOf(value, key)]));
 };
 
-/** The code itself, without these texts and without the tests. */
+/** The code itself and its data, without these texts and without the tests. */
 const SOURCES = Object.entries(
-  import.meta.glob(["../../**/*.{js,jsx,css}", "../../../index.html", "!./**", "!../showTexts.js", "!**/*.test.js"], {
-    query: "?raw",
-    import: "default",
-    eager: true,
-  }),
+  import.meta.glob(
+    ["../../**/*.{js,jsx,css,json}", "../../../index.html", "!./**", "!../showTexts.js", "!**/*.test.js"],
+    { query: "?raw", import: "default", eager: true },
+  ),
 );
 /** Everything in the code that a pattern finds (its first group), and one place where it is. */
 const found = (pattern) =>
@@ -134,6 +133,7 @@ describe("what the app does is on the privacy page", () => {
       "flagcdn.com": "flagcdn.com",
       "leagueoflegends.com": "Riot Games",
       "mapillary.com": "Mapillary",
+      "nfl.com": "NFL",
       "openstreetmap.org": "OpenStreetMap",
       "spotify.com": "Spotify",
       "twitch.tv": "Twitch",
@@ -152,6 +152,11 @@ describe("what the app does is on the privacy page", () => {
       ).toBeTruthy();
       for (const page of Object.values(privacyOf(FULL))) expect(wordsOf(page)).toContain(SERVERS[known] ?? "");
     }
+  });
+
+  it("a guest's camera doesn't give their address away to the others in the show", () => {
+    for (const [file, code] of SOURCES.filter(([, code]) => code.includes("//vdo.ninja")))
+      expect(code, `${file}: every link to VDO.Ninja needs &relay`).toMatch(/\brelay\b/);
   });
 
   it("everybody whose work is in it is thanked, with the licence that the work really has", () => {

@@ -26,7 +26,7 @@ export function privacy({ operator, database, login }) {
       body: [
         {
           list: [
-            "**Das Quiz läuft in deinem Browser.** Es gibt keine Werbung und keine Besucherstatistik, und zum Mitspielen brauchst du kein Konto.",
+            "**Das Quiz läuft in deinem Browser.** Es gibt keine Werbung und keine Besucherstatistik, und zum Mitspielen brauchst du hier kein Konto.",
             `**Was du baust und spielst, liegt auf deinem Gerät.** Ein [Knopf](#/privacy/device) löscht alles davon.${
               database
                 ? " Spieler, ihre Ergebnisse und die Quizze angemeldeter Hosts stehen außerdem in einer [Datenbank](#/privacy/database)."
@@ -34,7 +34,7 @@ export function privacy({ operator, database, login }) {
             }`,
             "**Spielen Handys oder ein Fernseher mit, gehen Namen und Antworten übers Internet:** zu Hause [unverschlüsselt](#/privacy/home), in Shows vor Publikum [verschlüsselt](#/privacy/shows).",
             "**Karten, Clips und manche Bilder kommen von anderen.** [Diese Firmen](#/privacy/others) erfahren dabei deine IP-Adresse, und YouTube und Spotify setzen Cookies.",
-            "**Spielt ein Chat mit, wird gezählt, was eine Antwort ist.** Deinen Namen zeigt das Spiel normalerweise erst, wenn du dich dafür meldest, und mit `!raus` bist du [ganz draußen](#/privacy/viewers).",
+            "**Spielt ein Chat mit, zählt das Spiel die Antworten darin.** Deinen Namen zeigt es normalerweise erst, wenn du dich dafür meldest, und mit `!raus` bist du [ganz draußen](#/privacy/viewers).",
           ],
         },
       ],
@@ -44,7 +44,7 @@ export function privacy({ operator, database, login }) {
       title: "Wer ist verantwortlich?",
       body: [
         { slot: "operator" },
-        "Zwei Dinge liegen bei anderen. Was in einem Chat passiert, der mitspielt, verantwortet der Streamer, [in dessen Kanal du schreibst](#/privacy/viewers). Und was Firmen wie Google oder Spotify mit ihren Daten machen, verantworten sie selbst.",
+        "Zwei Dinge liegen bei anderen. Was in einem Chat passiert, der mitspielt, verantwortet der Streamer, [in dessen Kanal du schreibst](#/privacy/viewers), zusammen mit dem Host der Show. Und was Firmen wie Google oder Spotify mit dem machen, was sie [über dich erfahren](#/privacy/others), verantworten sie selbst.",
       ],
     },
     {
@@ -59,8 +59,8 @@ export function privacy({ operator, database, login }) {
               {
                 group: "looks",
                 name: "Einstellungen",
-                more: "Sprache, hell oder dunkel, Version, Ton",
-                cells: ["damit alles so aussieht, wie du es verlassen hast", "bis du sie löschst"],
+                more: `Sprache, hell oder dunkel, Version, Ton${database ? ", und ob du ohne Datenbank hostest" : ""}`,
+                cells: ["damit alles so ist, wie du es verlassen hast", "bis du sie löschst"],
               },
               {
                 group: "quizzes",
@@ -95,7 +95,7 @@ export function privacy({ operator, database, login }) {
                 more: "eine zufällige Nummer, und auf dem Handy dein letzter Beitritt mit Name, Figur, Farbe, Team, Raum und dessen Passwort",
                 cells: [
                   "damit das Spiel dich wiedererkennt, wenn dein Gerät kurz weg war",
-                  "die Nummer, bis du sie löschst, der Beitritt, bis du „Verlassen“ antippst",
+                  "die Nummer, bis du sie löschst, der Beitritt, bis du auf die Tür tippst („Verlassen“)",
                 ],
               },
               ...(database
@@ -119,8 +119,8 @@ export function privacy({ operator, database, login }) {
               },
               {
                 group: "show",
-                name: "Als Host einer Show: wer im Chat mitspielt",
-                more: "Namen, Punkte und die letzten Antworten, und wer [nicht mitspielen will](#/privacy/viewers)",
+                name: "Als Host einer Show: was gerade läuft",
+                more: "wer im Chat mitspielt, mit Punkten und letzten Antworten, wer [nicht mitspielen will](#/privacy/viewers), und ob das Bild zugedeckt ist",
                 cells: [
                   "damit ein Neuladen niemanden seine Punkte kostet",
                   "bis zum Ende der Show; beendet sie niemand, verfällt es nach 12 Stunden",
@@ -156,7 +156,9 @@ export function privacy({ operator, database, login }) {
       id: "home",
       title: "Was geht übers Internet, wenn wir zu Hause spielen?",
       body: [
-        "Spielt ihr an einem einzigen Bildschirm, bleibt alles in deinem Browser, bis auf [Karten, Clips und Bilder](#/privacy/others).",
+        `Spielt ihr an einem einzigen Bildschirm, bleibt alles in deinem Browser, bis auf [Karten, Clips und Bilder](#/privacy/others)${
+          database ? " und die [Sicherung deiner Quizze](#/privacy/database)" : ""
+        }.`,
         "Sobald Handys, ein Fernseher oder die Fernbedienung dabei sind, müssen die Geräte miteinander reden. Das tun sie über zwei öffentliche Server, die jeder kostenlos benutzen darf: einen von **HiveMQ** (Deutschland) und einen von **EMQ** (USA, mit einer Mutterfirma in China). Alle Geräte sind mit beiden verbunden, falls einer ausfällt. Dort kommt vorbei, was ihr spielt: Namen, Figuren, Antworten und Punkte, dazu die Fragen und die Bilder, die du selbst in ein Quiz geladen hast.",
         {
           tone: "careful",
@@ -179,7 +181,7 @@ export function privacy({ operator, database, login }) {
           title: "Du willst nicht mitspielen? Schreib `!raus` in den Chat.",
           box: [
             "`!out` und `!quizstop` gehen genauso. Deine Punkte sind dann weg, dein Name verschwindet aus dem Bild, und nichts, was du schreibst, wird noch gezählt. Einen Grund brauchst du nicht.",
-            "Das gilt bis zum Ende der Show. Mit `!dabei` bist du wieder drin. Wen die Mods sperren oder in den Timeout schicken, den vergisst das Spiel ebenfalls.",
+            "Das gilt bis zum Ende der Show. Mit `!dabei` bist du wieder drin, und dann darf auch dein Name ins Bild. Wen die Mods sperren oder in den Timeout schicken, den vergisst das Spiel ebenfalls.",
           ],
         },
         {
@@ -232,18 +234,18 @@ export function privacy({ operator, database, login }) {
                 more: "wenn der Host seinen Chat etwas fragt",
                 cells: [
                   "Aus den häufigsten Antworten wird eine Quizrunde",
-                  "deine Twitch-Nummer bis zum Ende der Umfrage; die Antworten bleiben im Quiz, aber ohne Namen",
+                  "deine Twitch-Nummer, bis der Host die Umfrage schließt; die Antworten bleiben im Quiz, aber ohne Namen",
                 ],
               },
             ],
           },
         },
         { h: "Wann steht mein Name im Bild?" },
-        "Normalerweise erst, wenn du dich selbst dafür meldest: Schreib vor dem Start die Zahl aus dem Bild in den Chat, oder irgendwann `!dabei`. Bis dahin zählt deine Antwort mit, aber dein Name bleibt unsichtbar. Der Streamer kann auch gar keine Namen zeigen oder die von allen, die mitspielen. Was bei ihm gilt, steht im Infotext unter seinem Stream. Neben einer falschen Antwort steht nie ein Name.",
+        "Normalerweise erst, wenn du dich selbst dafür meldest: Schreib vor dem Start die Zahl aus dem Bild in den Chat, oder irgendwann `!dabei`. Bis dahin zählt deine Antwort mit, aber dein Name bleibt unsichtbar. Der Host kann auch gar keine Namen zeigen oder die von allen, die mitspielen. Was davon gilt, sollte unter dem Stream stehen, sonst frag den Streamer. Neben einer falschen Antwort steht nie ein Name.",
         { h: "Was bleibt danach übrig?" },
-        `Beim Spiel nichts, was zu dir führt: kein Profil, keine Statistik, keine Rangliste über mehrere Shows oder Kanäle hinweg. Nichts davon kommt in die Bestenliste${
+        `Im Spiel nichts, was zu dir führt: kein Profil, keine Statistik, keine Rangliste über mehrere Shows oder Kanäle hinweg. Nichts davon kommt in die Bestenliste${
           database ? " oder in die Spielerdatenbank" : ""
-        }. Andere Streamer, die mitspielen, sehen aus deinem Chat nur Summen. Was im Stream zu sehen war, bleibt allerdings in Aufzeichnungen und Clips, bis der Streamer sie löscht. Und der Host kann sich notieren, wer am besten war, zum Beispiel weil es etwas zu gewinnen gab.`,
+        }. Andere Streamer, die mitspielen, sehen aus deinem Chat nur Summen. Was im Stream zu sehen war, bleibt allerdings in Aufzeichnungen und Clips, bis der Streamer sie löscht. Und der Host kann sich die Namen der Besten kopieren, zum Beispiel weil es etwas zu gewinnen gab.`,
         "Für den Chat selbst und dein Twitch-Konto gilt die [Datenschutzerklärung von Twitch](https://legal.twitch.com/en/legal/privacy-notice/).",
       ],
     },
@@ -252,7 +254,7 @@ export function privacy({ operator, database, login }) {
       title: "Was gilt für Gäste und Hosts in Shows?",
       body: [
         { h: "Als Gast" },
-        `Dein Name, deine Figur, deine Punkte und nach jeder Frage auch deine Antwort stehen im Bild, also im Stream und in seinen Aufzeichnungen, dazu dein Kanal, wenn dein Chat mitspielt.${
+        `Dein Name, deine Figur, deine Punkte und nach jeder Frage auch deine Antwort stehen im Bild, also im Stream und in seinen Aufzeichnungen, dazu dein Kanal, wenn dein Chat mitspielt, und deine Kamera, wenn du sie einschaltest.${
           login
             ? " Hat der Host sein Twitch-Konto verbunden, kann das Spiel deinen Namen und deine Punkte auch auf seinem Kanal nennen, zum Beispiel im Chat."
             : ""
@@ -297,7 +299,7 @@ export function privacy({ operator, database, login }) {
             id: "database",
             title: "Was steht in der Spielerdatenbank?",
             body: [
-              "Damit du beim nächsten Quiz wieder derselbe bist und es eine ewige Bestenliste gibt, wählst du beim Beitreten einen Spieler oder legst einen neuen an. Die Daten liegen bei Supabase, einem Anbieter von Datenbanken.",
+              "Damit du beim nächsten Quiz wiedererkannt wirst und es eine ewige Bestenliste gibt, wählst du beim Beitreten einen Spieler oder legst einen neuen an. Die Daten liegen bei Supabase, einem Anbieter von Datenbanken.",
               {
                 table: {
                   head: ["Was", "Wer es sehen kann"],
@@ -319,7 +321,7 @@ export function privacy({ operator, database, login }) {
                     },
                     {
                       name: "Von Hosts, die sich anmelden",
-                      more: "die E-Mail-Adresse und eine Sicherung jedes Quiz, das sie speichern",
+                      more: "die E-Mail-Adresse, ein Prüfwert des Passworts und eine Sicherung jedes Quiz, das sie speichern",
                       cells: ["nur ich"],
                     },
                   ],
@@ -368,7 +370,7 @@ export function privacy({ operator, database, login }) {
                 name: "Mapillary",
                 more: "Meta Platforms Ireland Limited, Irland",
                 cells: [
-                  "Bei Kartenfragen mit Straßenansicht: auf Fernseher und Fernbedienung sofort, beim Host erst, wenn er sie öffnet",
+                  "Bei Kartenfragen mit Straßenansicht: auf Fernseher und Fernbedienung sofort, beim Host erst, wenn er sie öffnet, und im Quiz-Editor",
                   "Keine Cookies. Meta erlaubt Mapillary erst ab 16 Jahren. [Datenschutzerklärung](https://www.mapillary.com/privacy)",
                 ],
               },
@@ -376,8 +378,8 @@ export function privacy({ operator, database, login }) {
                 name: "Verlinkte Bilder, Töne und Videos",
                 more: "auf welchem Server auch immer sie liegen",
                 cells: [
-                  "Wenn jemand in einem Quiz etwas von anderswo verlinkt hat: auf allen Bildschirmen, aber nicht auf den Handys",
-                  "Die mitgelieferten Quizze holen Flaggen von flagcdn.com, Bilder zu League of Legends von Riot Games und Porträts von ESPN",
+                  "Wenn jemand in einem Quiz etwas von anderswo verlinkt hat: auf allen Bildschirmen und im Quiz-Editor, aber nicht auf den Handys",
+                  "Die mitgelieferten Quizze holen Flaggen von flagcdn.com, Bilder zu League of Legends von Riot Games und Porträts von ESPN, der NFL-Assistent im Editor auch welche von der NFL selbst",
                 ],
               },
               {
@@ -403,13 +405,14 @@ export function privacy({ operator, database, login }) {
                 more: "SKINDEEP.AI Inc., Kanada",
                 cells: [
                   "Nur in Shows, für die der Host die Kameras der Gäste darüber holt",
-                  "Das Kamerabild geht direkt von Browser zu Browser: Wer in der Show mitmacht, kann dadurch die IP-Adressen der anderen herausfinden. Erst ab 16 Jahren. [Datenschutzerklärung](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
+                  "Die Bilder laufen über einen Server von VDO.Ninja, damit niemand sonst in der Show deine IP-Adresse erfährt. Erst ab 16 Jahren. [Datenschutzerklärung](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
                 ],
               },
             ],
           },
         },
         "In Shows laden auch das Sendebild und die Seiten der Gäste, was gerade zu sehen ist. YouTube, Spotify und fremde Ton- und Videodateien bleiben dort aus, bis der Host für einen Clip bestätigt, dass er die Rechte daran hat.",
+        "Einige der hier genannten Firmen sitzen außerhalb der EU, die meisten davon in den USA, und auch die anderen können Daten dorthin weitergeben. Großbritannien und Kanada schützen Daten nach Ansicht der EU gut genug, in den USA gilt das nur für Firmen auf [dieser Liste](https://www.dataprivacyframework.gov/list). Was die übrigen dafür tun, steht in ihren Datenschutzerklärungen.",
         "Schriften, Symbole, Musik und Geräusche bringt die Seite selbst mit. Dafür wird nichts bei Google oder sonst wem geladen.",
       ],
     },
@@ -487,7 +490,7 @@ export function privacy({ operator, database, login }) {
       id: "contact",
       title: "Noch Fragen?",
       body: [
-        `Schreib an ${me}. Geht es um eine Show, frag zuerst den Streamer, in dessen Chat du geschrieben hast: Nur er kann nachsehen, was das Spiel gerade über dich weiß.`,
+        `Schreib an ${me}. Geht es um eine Show, frag den Streamer, in dessen Chat du geschrieben hast, oder den Host: Was das Spiel gerade über dich weiß, steht nur im Browser des Hosts.`,
       ],
     },
   ];

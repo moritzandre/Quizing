@@ -28,7 +28,7 @@ export function privacy({ operator, database, login }) {
       body: [
         {
           list: [
-            "**The quiz runs in your browser.** There are no ads and no visitor statistics, and you don't need an account to play along.",
+            "**The quiz runs in your browser.** There are no ads and no visitor statistics, and you don't need an account here to play along.",
             `**What you build and play is kept on your own device.** One [button](#/privacy/device) deletes all of it.${
               database
                 ? " Players, their results and the quizzes of signed-in hosts are also in a [database](#/privacy/database)."
@@ -36,7 +36,7 @@ export function privacy({ operator, database, login }) {
             }`,
             "**When phones or a TV join in, names and answers travel over the internet:** [unencrypted](#/privacy/home) at home, [encrypted](#/privacy/shows) in shows with an audience.",
             "**Maps, clips and some pictures come from others.** [These companies](#/privacy/others) learn your IP address, and YouTube and Spotify set cookies.",
-            "**When a chat plays along, whatever is an answer gets counted.** Normally the game only shows your name once you have asked for it, and `!out` takes you [out completely](#/privacy/viewers).",
+            "**When a chat plays along, the game counts the answers in it.** Normally it only shows your name once you have asked for it, and `!out` takes you [out completely](#/privacy/viewers).",
           ],
         },
       ],
@@ -46,7 +46,7 @@ export function privacy({ operator, database, login }) {
       title: "Who is responsible?",
       body: [
         { slot: "operator" },
-        "Two things are up to others. What happens in a chat that plays along is the responsibility of the streamer [in whose channel you write](#/privacy/viewers). And what companies like Google or Spotify do with their data is their own.",
+        "Two things are up to others. What happens in a chat that plays along is the responsibility of the streamer [in whose channel you write](#/privacy/viewers), together with the host of the show. And what companies like Google or Spotify do with what they [learn about you](#/privacy/others) is their own responsibility.",
       ],
     },
     {
@@ -61,8 +61,8 @@ export function privacy({ operator, database, login }) {
               {
                 group: "looks",
                 name: "Settings",
-                more: "language, light or dark, version, sound",
-                cells: ["so that everything looks the way you left it", "until you delete them"],
+                more: `language, light or dark, version, sound${database ? ", and whether you host without the database" : ""}`,
+                cells: ["so that everything is the way you left it", "until you delete them"],
               },
               {
                 group: "quizzes",
@@ -96,8 +96,8 @@ export function privacy({ operator, database, login }) {
                 name: "When you play along: who you are",
                 more: "a random number, and on a phone the last game you joined, with name, character, colour, team, room and its passphrase",
                 cells: [
-                  "so that the game recognises you when your device was gone for a moment",
-                  "the number until you delete it, the rest until you tap “Leave”",
+                  "so that the game recognises you after your device was gone for a moment",
+                  "the number until you delete it, the rest until you tap the door (“Leave”)",
                 ],
               },
               ...(database
@@ -121,8 +121,8 @@ export function privacy({ operator, database, login }) {
               },
               {
                 group: "show",
-                name: "As the host of a show: who plays along in the chat",
-                more: "names, points and the latest answers, and who [doesn't want to play](#/privacy/viewers)",
+                name: "As the host of a show: what is going on",
+                more: "who plays along in the chat, with points and latest answers, who [doesn't want to play](#/privacy/viewers), and whether the picture is covered",
                 cells: [
                   "so that a reload costs nobody their points",
                   "until the show is over; if nobody ends it, it expires after 12 hours",
@@ -158,14 +158,16 @@ export function privacy({ operator, database, login }) {
       id: "home",
       title: "What goes over the internet when we play at home?",
       body: [
-        "If you all play on one single screen, everything stays in your browser, apart from [maps, clips and pictures](#/privacy/others).",
+        `If you all play on one single screen, everything stays in your browser, apart from [maps, clips and pictures](#/privacy/others)${
+          database ? " and the [backup of your quizzes](#/privacy/database)" : ""
+        }.`,
         "As soon as phones, a TV or the remote join in, the devices have to talk to each other. They do that over two public servers that anybody may use for free: one by **HiveMQ** (Germany) and one by **EMQ** (USA, with a parent company in China). Every device is connected to both, in case one of them fails. Whatever you play passes through there: names, characters, answers and points, along with the questions and the pictures you have uploaded into a quiz yourself.",
         {
           tone: "careful",
           title: "At home, this isn't encrypted.",
           box: [
-            "The way to the two servers is secured, but on the servers themselves everything lies open. Anybody can listen in there, even without knowing the four characters of your room. A passphrase keeps strangers from playing along, but it doesn't make the room unreadable, and it is sent unencrypted itself.",
-            "So use nicknames, no passphrase that you use anywhere else, and don't write anything that nobody else may know. The companies behind these servers advise against sending anything personal over them, too.",
+            "The connection to the two servers is secured, but on the servers themselves everything lies open. Anybody can listen in there, even without knowing the four characters of your room. A passphrase keeps strangers from playing along, but it doesn't make the room unreadable, and it is itself sent unencrypted.",
+            "So use nicknames, no passphrase that you use anywhere else, and don't write anything that nobody else may know. Even the companies behind these servers advise against sending anything personal over them.",
           ],
         },
         "The servers only pass each message on; the game never asks them to keep anything. But they do learn the IP address of every device. What they write down is in their own privacy policies: [HiveMQ](https://www.hivemq.com/legal/privacy-policy/), [EMQ](https://www.emqx.com/en/policy/privacy-policy).",
@@ -175,13 +177,13 @@ export function privacy({ operator, database, login }) {
       id: "viewers",
       title: "I write in the chat. What does the game know about me?",
       body: [
-        "When a streamer plays this quiz with their chat, the game reads the public chat along, from the preparations to the end of the show. This happens in the browser of the host, the streamer who runs the show. The streamer in whose channel you write is responsible for it, together with the host. I only run this page and get none of it: no messages, no names, no numbers.",
+        "When a streamer plays this quiz with their chat, the game reads along in the public chat, from the preparations to the end of the show. This happens in the browser of the host, the streamer who runs the show. The streamer in whose channel you write is responsible for it, together with the host. I only run this page and get none of it: no messages, no names, no numbers.",
         {
           tone: "say",
           title: "You don't want to play? Type `!out` in the chat.",
           box: [
             "`!raus` and `!quizstop` do the same. Your points are gone then, your name disappears from the screen, and nothing you write is counted any more. You don't need a reason.",
-            "That lasts until the end of the show. `!in` brings you back. Whoever is banned or timed out by the mods is forgotten by the game as well.",
+            "That lasts until the end of the show. `!in` brings you back, and then your name may be on screen as well. Whoever the mods ban or time out is forgotten by the game, too.",
           ],
         },
         {
@@ -191,7 +193,7 @@ export function privacy({ operator, database, login }) {
               {
                 name: "Your messages",
                 cells: [
-                  "The game looks whether there is an answer in them, the number on the screen, or a command like `!out`. The host sees the latest ones beside the game, to react to them",
+                  "The game checks whether they contain an answer, the number on the screen or a command like `!out`. The host sees the latest ones beside the game, to react to them",
                   "only until newer ones push them out; they are never saved",
                 ],
               },
@@ -219,7 +221,7 @@ export function privacy({ operator, database, login }) {
               {
                 name: "Whether you are a regular",
                 more: "subscriber, VIP, mod, or there before the show",
-                cells: ["so that the host can have only regulars counted", "until the show is over"],
+                cells: ["so that the host can count regulars only", "until the show is over"],
               },
               {
                 name: "That you don't want to play",
@@ -231,18 +233,18 @@ export function privacy({ operator, database, login }) {
                 more: "when the host asks their chat something",
                 cells: [
                   "The most frequent answers become a round of a quiz",
-                  "your Twitch id until the survey is over; the answers stay in the quiz, but without names",
+                  "your Twitch id until the host closes the survey; the answers stay in the quiz, but without names",
                 ],
               },
             ],
           },
         },
         { h: "When is my name on screen?" },
-        "Normally only once you have asked for it yourself: type the number you see on screen into the chat before the start, or `!in` at any time. Until then your answer counts, but your name stays out of sight. The streamer can also show no names at all, or those of everybody who plays along. Which it is, you find in the info text below the stream. A wrong answer never has a name beside it.",
+        "Normally only once you have asked for it yourself: type the number you see on screen into the chat before the start, or `!in` at any time. Until then your answer counts, but your name stays out of sight. The host can also show no names at all, or those of everybody who plays along. Which of these applies should be written below the stream; if it isn't, ask the streamer. A wrong answer never has a name beside it.",
         { h: "What is left of it afterwards?" },
         `In the game, nothing that leads to you: no profile, no statistics, no ranking across several shows or channels. None of it gets into the leaderboard${
           database ? " or the player database" : ""
-        }. Other streamers who play along only see totals from your chat. What was to be seen in the stream, however, stays in recordings and clips until the streamer deletes them. And the host can make a note of who was best, for example if there was something to win.`,
+        }. Other streamers who play along only see totals from your chat. What was shown on stream, however, stays in recordings and clips until the streamer deletes them. And the host can copy the names of the best, for example because there was something to win.`,
         "For the chat itself and your Twitch account, [Twitch's privacy notice](https://legal.twitch.com/en/legal/privacy-notice/) applies.",
       ],
     },
@@ -251,11 +253,11 @@ export function privacy({ operator, database, login }) {
       title: "What applies to guests and hosts of shows?",
       body: [
         { h: "As a guest" },
-        `Your name, your character, your points and, after each question, your answer are on screen, and so in the stream and its recordings, along with your channel if your chat plays.${
+        `Your name, your character, your points and, after each question, your answer are on screen, and so in the stream and its recordings, along with your channel if your chat plays, and your camera if you switch it on.${
           login
             ? " If the host has connected their Twitch account, the game may also mention your name and your points on their channel, for example in the chat."
             : ""
-        } A nickname will do. Of the viewers you only see totals.`,
+        } A nickname will do. Of the viewers, you only see totals.`,
         "The rooms of shows are encrypted. The two [public servers](#/privacy/home) still learn your device's IP address, but not what is being played. Only people with a link to the show can read that. So don't pass yours on, and don't show it in the stream.",
         "Your page also measures how long messages take, so that the buzzer is fair for everybody, and the host sees whether everything works for you. When they end the show, their browser forgets you.",
         { h: "As the host" },
@@ -275,10 +277,10 @@ export function privacy({ operator, database, login }) {
         }`,
         ...(login
           ? [
-              "As a host you can connect your account if you want the game to do more for you, for example write the line on how to play into your chat. Twitch shows you what it would like to be allowed before you agree.",
+              "As a host you can connect your account if you want the game to do more for you, for example write the line on how to play into your chat. Before you agree, Twitch shows you which permissions the game asks for.",
               {
                 list: [
-                  "You type your password on Twitch's own page only. The game never gets to see it.",
+                  "You only type your password on Twitch's own page. The game never gets to see it.",
                   "The access it gets instead is kept only in the tab in which the studio is open. It goes to nobody but Twitch.",
                   "It only does what you have switched on in the studio. Whatever it writes into the chat in your name begins with `[Quiz-Bot]`.",
                   "You can disconnect in the studio at any time. Twitch remembers your permission until you remove it in [Twitch's settings](https://www.twitch.tv/settings/connections).",
@@ -294,7 +296,7 @@ export function privacy({ operator, database, login }) {
             id: "database",
             title: "What is in the player database?",
             body: [
-              "So that you are the same player again at the next quiz, and there is an all-time leaderboard, you choose a player when you join, or create a new one. The data are kept by Supabase, a provider of databases.",
+              "So that you are recognised at the next quiz, and there is an all-time leaderboard, you choose a player when you join, or create a new one. The data are kept by Supabase, a provider of databases.",
               {
                 table: {
                   head: ["What", "Who can see it"],
@@ -315,8 +317,8 @@ export function privacy({ operator, database, login }) {
                       cells: ["nobody; only a check value is stored, which doesn't give it away"],
                     },
                     {
-                      name: "Of hosts who sign in",
-                      more: "their e-mail address and a backup of every quiz they save",
+                      name: "About hosts who sign in",
+                      more: "their e-mail address, a check value of their password and a backup of every quiz they save",
                       cells: ["only me"],
                     },
                   ],
@@ -330,9 +332,9 @@ export function privacy({ operator, database, login }) {
       : []),
     {
       id: "others",
-      title: "Which other companies learn something?",
+      title: "Which other companies learn something about me?",
       body: [
-        "Some of what you see on the screen is kept on other people's servers. Whoever loads something from there always tells them their IP address, their browser, the time and that the request comes from this page, but never the code of your room. You aren't asked beforehand. If you don't want that, play quizzes without clips, maps and linked pictures.",
+        "Some of what you see on the screen is kept on other people's servers. Loading something from there always tells them your IP address, your browser, the time and that the request comes from this page, but never the code of your room. You aren't asked beforehand. If you don't want that, play quizzes without clips, maps and linked pictures.",
         {
           table: {
             head: ["Who", "When", "Good to know"],
@@ -365,7 +367,7 @@ export function privacy({ operator, database, login }) {
                 name: "Mapillary",
                 more: "Meta Platforms Ireland Limited, Ireland",
                 cells: [
-                  "In map questions with a street view: at once on TV and remote, on the host's screen only when it is opened",
+                  "In map questions with a street view: at once on TV and remote, on the host's screen only when it is opened, and in the quiz editor",
                   "No cookies. Meta allows Mapillary only from the age of 16. [Privacy policy](https://www.mapillary.com/privacy)",
                 ],
               },
@@ -373,8 +375,8 @@ export function privacy({ operator, database, login }) {
                 name: "Linked pictures, sounds and videos",
                 more: "on whichever server they are",
                 cells: [
-                  "When somebody has linked something from elsewhere in a quiz: on all screens, but not on the phones",
-                  "The built-in quizzes get flags from flagcdn.com, League of Legends pictures from Riot Games and portraits from ESPN",
+                  "When somebody has linked something from elsewhere in a quiz: on all screens and in the quiz editor, but not on the phones",
+                  "The built-in quizzes get flags from flagcdn.com, League of Legends pictures from Riot Games and portraits from ESPN; the editor's NFL assistant also gets some from the NFL itself",
                 ],
               },
               {
@@ -400,19 +402,20 @@ export function privacy({ operator, database, login }) {
                 more: "SKINDEEP.AI Inc., Canada",
                 cells: [
                   "Only in shows for which the host gets the guests' cameras from there",
-                  "The camera's picture goes straight from browser to browser, so everybody who takes part in the show can find out the others' IP addresses. Only from the age of 16. [Privacy policy](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
+                  "The pictures go through a server of VDO.Ninja, so that nobody else in the show learns your IP address. Only from the age of 16. [Privacy policy](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
                 ],
               },
             ],
           },
         },
-        "In shows, the broadcast picture and the guests' pages load what is to be seen as well. YouTube, Spotify and other people's sound and video files stay off there until the host confirms for a clip that they have the rights to it.",
+        "In shows, the broadcast picture and the guests' pages load whatever is on screen, too. YouTube, Spotify and other people's sound and video files stay off there until the host confirms for a clip that they have the rights to it.",
+        "Some of the companies named here are outside the EU, most of those in the USA, and the others may pass data on there as well. In the EU's view, the United Kingdom and Canada protect data well enough; in the USA, that only goes for companies on [this list](https://www.dataprivacyframework.gov/list). What the rest do about it is in their privacy policies.",
         "Fonts, icons, music and sounds come from this page itself. Nothing is loaded from Google or anybody else for them.",
       ],
     },
     {
       id: "hosting",
-      title: "Where is this page kept?",
+      title: "Where is this page hosted?",
       body: [
         "On GitHub Pages, a service of GitHub (GitHub B.V. in Amsterdam and GitHub, Inc. in San Francisco). When you open the page, GitHub learns your IP address and stores it to protect the service. I don't get to see any of that. For data that go to the USA, GitHub has joined the EU-US Data Privacy Framework. There is more in [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).",
       ],
@@ -431,7 +434,7 @@ export function privacy({ operator, database, login }) {
           ],
         },
         "If you don't agree with something, you can also complain to a [data protection authority](https://www.datenschutzkonferenz-online.de/datenschutzaufsichtsbehoerden.html), for example the one where you live.",
-        "You don't have to tell anything here, except some name if you want to play along. And no computer decides anything about you, except whether your answer is right.",
+        "You don't have to give any details here, except some name if you want to play along. And no computer decides anything about you, except whether your answer is right.",
         { h: "On what legal basis?" },
         {
           table: {
@@ -480,7 +483,7 @@ export function privacy({ operator, database, login }) {
       id: "contact",
       title: "Any questions left?",
       body: [
-        `Write to ${me}. If it is about a show, ask the streamer first in whose chat you have written: only they can look up what the game knows about you right now.`,
+        `Write to ${me}. If it is about a show, ask the streamer in whose chat you have written, or the host: what the game knows about you right now is only in the host's browser.`,
       ],
     },
   ];
