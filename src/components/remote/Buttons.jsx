@@ -98,19 +98,11 @@ function TvCard({ remote: { screens, tvWish, live } }) {
   );
 }
 
-/**
- * @param {object} props
- * @param {object} props.remote What useRemote returns.
- * @param {?{Careful: React.ElementType, reveal: (props: object) => React.ReactNode, blind: ?React.ReactNode}}
- *   [props.show] null in a living room. `Careful` = a Button that asks back, for what can't be undone; `reveal` draws
- *   the one that brings the answer; `blind` = whoever looks at this page is guessing: this stands there instead of
- *   lists with the answers.
- */
-export default function Buttons({ remote, show = null }) {
+/** Those that a game can't do without. */
+function Main({ remote, show }) {
   const { t } = useI18n();
-  const { present, live, screens, sendCtrl, tvWish } = remote;
-  const { stage, waiting, type, revealed, collecting, asking, racing, ladder, hasClip } = remote;
-  const Skip = show?.Careful ?? Button;
+  const { present, live, sendCtrl } = remote;
+  const { stage, waiting, type, revealed, collecting, asking, ladder, hasClip } = remote;
   const blind = show?.blind ?? null;
   const open = stage === "question" && !revealed;
   const reveal = {
@@ -126,7 +118,7 @@ export default function Buttons({ remote, show = null }) {
   };
 
   return (
-    <Glide className="grid grid-cols-2 gap-2.5">
+    <>
       {stage === "start" && (
         <Button key="launch" className={`${WIDE} py-5 text-xl`} onClick={() => sendCtrl("start")}>
           <SetOffIcon /> {t("start.button")}
@@ -170,6 +162,19 @@ export default function Buttons({ remote, show = null }) {
           <ArrowRight size={18} /> {t("host.next")}
         </Button>
       )}
+    </>
+  );
+}
+
+/** Those that are there for the odd case, and what else there is to switch. */
+function Others({ remote, show }) {
+  const { t } = useI18n();
+  const { live, screens, sendCtrl, tvWish } = remote;
+  const { stage, waiting, type, revealed, racing } = remote;
+  const Skip = show?.Careful ?? Button;
+  const open = stage === "question" && !revealed;
+  return (
+    <>
       {open && type !== "whoknows" && (
         <Skip key="skip" variant="outline" className={racing ? HALF : WIDE} onClick={() => sendCtrl("advance")}>
           <ArrowRight size={18} /> {t("play.skipQuestion")}
@@ -226,6 +231,24 @@ export default function Buttons({ remote, show = null }) {
           {t("devices.tvPress")}
         </p>
       )}
+    </>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {object} props.remote What useRemote returns.
+ * @param {?{Careful: React.ElementType, reveal: (props: object) => React.ReactNode, blind: ?React.ReactNode}}
+ *   [props.show] null in a living room. `Careful` = a Button that asks back, for what can't be undone; `reveal` draws
+ *   the one that brings the answer; `blind` = whoever looks at this page is guessing: this stands there instead of
+ *   lists with the answers.
+ * @param {?("main"|"others")} [props.only] Where there is little room, the others may stand somewhere else.
+ */
+export default function Buttons({ remote, show = null, only = null }) {
+  return (
+    <Glide className="grid grid-cols-2 gap-2.5">
+      {only !== "others" && <Main remote={remote} show={show} />}
+      {only !== "main" && <Others remote={remote} show={show} />}
     </Glide>
   );
 }
