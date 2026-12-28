@@ -71,14 +71,15 @@ export const showState = form({
   // OBS changes to these scenes by itself
   scenes: (raw) => (raw?.game || raw?.cover ? { game: text(80)(raw.game), cover: text(80)(raw.cover) } : null),
   cast: listOf(
-    MOST_PLAYERS,
+    MOST_PLAYERS + 1,
     form({
       id,
       name,
       channel: (raw) => login(raw) || null,
       color,
       emoji: sprite,
-      host: yes,
+      host: yes, // the host, or the host's own chat
+      asks: yes, // the host only asks, and isn't among those who score
       chat: yes,
       cam: like(/^[A-Za-z0-9_]{1,64}$/), // an id of VDO.Ninja, never an address: null = the camera lies under the page
     }),
@@ -149,7 +150,7 @@ export const showHost = form({
       login,
       name,
       color,
-      state: oneOf("joining", "on", "missing", "suspended"),
+      state: oneOf("joining", "on", "missing", "suspended", "off"), // off = it sits out until further notice
       emotesOnly: yes,
       subsOnly: yes,
       followers: (raw) => num(raw, -1),
@@ -168,6 +169,7 @@ export const showHost = form({
     30,
     form({
       id,
+      row: id, // their place at the table, whichever device they come with
       name,
       channel: (raw) => login(raw) || null,
       color,

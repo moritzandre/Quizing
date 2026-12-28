@@ -37,7 +37,8 @@ describe("a game for an audience", () => {
   it("is still one after a reload", () => {
     const show = game(HINTS);
     expect(normalizeGame(travel(show))).toEqual(show);
-    expect(show.show).toEqual({ id: "s1", way: "guests", hostPlays: true });
+    expect(show.show).toEqual({ id: "s1", way: "guests", hostPlays: true, off: [] });
+    expect(game(HINTS, { show: { id: "s1", off: ["mira", 7] } }).show).toMatchObject({ way: "chat", off: ["mira"] });
     expect(show.players[0]).toMatchObject({ chat: "mira", deviceIds: ["chat:mira"] });
     expect(game(HINTS, { show: undefined })).not.toHaveProperty("show");
     expect(game(HINTS, { show: { way: "x" } })).not.toHaveProperty("show");

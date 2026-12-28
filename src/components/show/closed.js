@@ -1,0 +1,39 @@
+/* ====================================================================
+   A SHOW'S CLOSED ROOM, FROM OUTSIDE
+   --------------------------------------------------------------------
+   What the pages of guests, helpers and pictures need besides that of an
+   open room. It is loaded when somebody comes with a key.
+   ==================================================================== */
+
+import { toBytes, toText } from "../../lib/bytes.js";
+import { memory } from "../../lib/memory.js";
+import { createGuestLock } from "../../lib/seal.js";
+import { showHost, showLive, showNames, showSigns, showState } from "../../lib/stream/payload.js";
+
+/** What a show adds to what the host says, by channel. Checked, like everything that comes out of a room. */
+const extras = {
+  state: ({ show, signs }) => ({ show: showState(show), signs: signs ? showSigns(signs) : null }),
+  live: ({ show }) => ({ show: showLive(show) }),
+  host: ({ show }) => ({ show: showHost(show) }),
+  names: showNames,
+};
+
+/** By this the host knows this browser again. (A guest who also helps is two different people.) */
+function ownSecret(who) {
+  const kept = memory("localStorage", `quiznight.showKey.${who}`);
+  const known = kept.read();
+  if (typeof known === "string" && /^[A-Za-z0-9_-]{43}$/.test(known)) return toBytes(known);
+  const secret = crypto.getRandomValues(new Uint8Array(32));
+  kept.write(toText(secret));
+  return secret;
+}
+
+/**
+ * @param {string} key out of the link
+ * @param {?string} who see `useWay`
+ * @returns {{code: ?string, lock?: object, extras?: object}}
+ */
+export function unlock(key, who) {
+  const lock = createGuestLock(key, { secret: who ? ownSecret(who) : null });
+  return lock ? { code: lock.room, lock, extras } : { code: null };
+}

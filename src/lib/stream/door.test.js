@@ -1,0 +1,249 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { SCREEN_LIFE } from "../screens.js";
+import { createDoor } from "./door.js";
+
+/* The door without its locks: they are tried in seal.test.js. */
+
+const HOUR = 60 * 60_000;
+let clock = 0;
+let written = null;
+let said = [];
+let told = [];
+
+const createHostLock = ({ counts, seats }) => {
+  const note =
+    (what) =>
+    (...args) =>
+      void said.push([what, ...args]);
+  return {
+    links: { ...counts },
+    seats,
+    word: (id) => `word of ${id}`,
+    admit: note("admit"),
+    dismiss: note("dismiss"),
+    renew: note("renew"),
+    stage: note("stage"),
+  };
+};
+const open = () =>
+  createDoor(
+    {
+      memory: { read: () => written, write: (value) => (written = structuredClone(value)) },
+      onChange: (now) => told.push(now),
+    },
+    {
+      createHostLock,
+      mayPass: (_from, message) => (message.type === "nonsense" ? null : message),
+      now: () => clock,
+      random: (n) => new Uint8Array(n).fill(7),
+    },
+  );
+
+const guest = (id) => ({ id, kind: "guest", key: `key of ${id}` });
+const helper = (id) => ({ id, kind: "helper", key: `key of ${id}` });
+const knock = (name, more) => ({ type: "knock", name, ...more });
+const standing = (door) => Object.fromEntries(door.get().guests.map((one) => [one.name, one.standing]));
+
+beforeEach(() => {
+  clock = 1_800_000_000_000;
+  written = null;
+  said = [];
+  told = [];
+});
+
+describe("knocking", () => {
+  it("shows the host who is at the door, and lets nobody in by itself", () => {
+    const door = open();
+    expect(door.hear(knock("Mia", { channel: "mia_live", color: "#ff0000", emoji: "robot" }), guest("a"))).toBe(null);
+    expect(door.get().guests).toEqual([
+      expect.objectContaining({
+        id: "a",
+        row: "a",
+        name: "Mia",
+        channel: "mia_live",
+        role: "guest",
+        standing: "waiting",
+        word: "word of a",
+      }),
+    ]);
+    expect(said).toEqual([]);
+    expect(told).toHaveLength(1);
+    door.hear(knock("Mia", { channel: "mia_live", color: "#ff0000", emoji: "robot" }), guest("a"));
+    expect(told).toHaveLength(1); // (a sign of life is no news)
+  });
+
+  it("takes nothing from somebody who only waits", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    expect(door.hear({ type: "buzz", qKey: "0-0" }, guest("a"))).toBe(null);
+    expect(door.hear({ type: "ctrl", action: "reveal" }, helper("b"))).toBe(null);
+    expect(standing(door)).toEqual({ Mia: "waiting" });
+  });
+
+  it("doesn't believe what people say about themselves", () => {
+    const door = open();
+    const raw = { name: "x".repeat(90), channel: "https://evil.example", color: "red", emoji: "<b>", role: "helper" };
+    door.hear(knock("", raw), guest("a"));
+    expect(door.get().guests[0]).toMatchObject({ channel: null, color: null, emoji: null, role: "guest" });
+    expect(door.get().guests[0].name.length).toBeLessThan(30);
+  });
+
+  it("isn't opened by a crowd", () => {
+    const door = open();
+    for (let i = 0; i < 200; i++) door.hear(knock(`Bot ${i}`), guest(`bot${i}`));
+    expect(door.get().guests).toHaveLength(30);
+    door.refuseAll();
+    expect(door.get().guests).toEqual([]);
+    for (let i = 0; i < 200; i++) door.hear(knock(`Bot ${i}`), guest(`bot${i}`));
+    expect(door.get().guests.filter((one) => +one.id.slice(3) < 30)).toEqual([]); // (they have been turned away)
+  });
+});
+
+describe("coming in", () => {
+  it("passes on what somebody says who is in, under the name the host knows them by", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    expect(said).toEqual([["admit", "a", { role: "guest", name: "Mia" }]]);
+    expect(standing(door)).toEqual({ Mia: "in" });
+    expect(door.hear({ type: "buzz", qKey: "0-0", name: "Host", deviceId: "host" }, guest("a"))).toEqual({
+      type: "buzz",
+      qKey: "0-0",
+      deviceId: "a",
+      name: "Mia",
+    });
+    expect(door.hear({ type: "nonsense" }, guest("a"))).toBe(null);
+  });
+
+  it("remembers them when the page is loaded again, and notices them when they speak", () => {
+    const first = open();
+    first.hear(knock("Mia"), guest("a"));
+    first.admit("a");
+    first.hear(knock("Tom"), guest("b")); // (still waits)
+    const again = open();
+    expect(again.lock.seats.map(({ id, key }) => [id, key])).toEqual([["a", "key of a"]]);
+    expect(standing(again)).toEqual({ Mia: "away" });
+    again.hear({ type: "seat", sound: true, ready: true, lag: 300 }, guest("a"));
+    expect(again.get().guests[0]).toMatchObject({ standing: "in", sound: true, ready: true, lag: 300 });
+  });
+
+  it("gives somebody their place back who comes with another device", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("old"));
+    door.admit("old");
+    door.hear(knock("Mia"), guest("new"));
+    door.admit("new", "old");
+    expect(door.get().guests).toEqual([expect.objectContaining({ id: "new", row: "old", standing: "in" })]);
+    expect(said.slice(1)).toEqual([
+      ["dismiss", "old"],
+      ["admit", "new", { role: "guest", name: "Mia" }],
+    ]);
+    expect(open().get().guests).toEqual([expect.objectContaining({ id: "new", row: "old" })]);
+  });
+
+  it("lets every guest in at once if the host wants it, but never a helper", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.hear(knock("Mod"), helper("m"));
+    door.letEverybodyIn(true);
+    door.hear(knock("Tom"), guest("b"));
+    expect(standing(door)).toEqual({ Mia: "in", Mod: "waiting", Tom: "in" });
+  });
+});
+
+describe("going", () => {
+  it("throws somebody out for good, and hears nothing of them for a while", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    door.dismiss("a");
+    expect(said.at(-1)).toEqual(["dismiss", "a"]);
+    expect(door.hear({ type: "buzz", qKey: "0-0" }, guest("a"))).toBe(null);
+    door.hear(knock("Mia"), guest("a"));
+    expect(door.get().guests).toEqual([]);
+    expect(open().get().guests).toEqual([]);
+    clock += 61_000;
+    door.hear(knock("Mia"), guest("a"));
+    expect(standing(door)).toEqual({ Mia: "waiting" });
+  });
+
+  it("keeps the place of somebody whose connection breaks, but not that of somebody who only waited", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    door.hear(knock("Tom"), guest("b"));
+    clock += SCREEN_LIFE + 1;
+    door.tick();
+    expect(standing(door)).toEqual({ Mia: "away" });
+    door.hear({ type: "seat", sound: false, ready: false, lag: null }, guest("a"));
+    expect(standing(door)).toEqual({ Mia: "in" });
+    door.hear({ type: "seat", gone: true }, guest("a"));
+    expect(standing(door)).toEqual({ Mia: "away" });
+  });
+
+  it("lets somebody come back who has left by themselves", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    door.hear({ type: "leave" }, guest("a"));
+    expect(door.get().guests).toEqual([]);
+    door.hear(knock("Mia"), guest("a"));
+    expect(standing(door)).toEqual({ Mia: "waiting" });
+  });
+
+  it("forgets everybody after the show, but not its links", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    door.renew("guest");
+    const { seed } = written;
+    door.forget();
+    expect(written).toMatchObject({ seed, counts: { guest: 1 }, seats: [] });
+  });
+
+  it("forgets a show that nobody has ended after half a day", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    clock += 13 * HOUR;
+    expect(open().get().guests).toEqual([]);
+  });
+});
+
+describe("pictures in OBS", () => {
+  const obs = (id) => ({ id, kind: "picture" });
+
+  it("are there as long as they say so, and only news is told", () => {
+    const door = open();
+    door.hear({ type: "screen", onAir: false }, obs("p"));
+    door.hear({ type: "screen", onAir: false }, obs("p"));
+    expect(door.get().picture).toMatchObject({ there: true, onAir: false });
+    expect(told).toHaveLength(1);
+    door.hear({ type: "screen", onAir: true }, obs("p"));
+    expect(door.get().picture.onAir).toBe(true);
+    clock += SCREEN_LIFE + 1;
+    door.tick();
+    expect(door.get().picture).toMatchObject({ there: false, onAir: false });
+  });
+
+  it("can't say anything else", () => {
+    const door = open();
+    expect(door.hear({ type: "ctrl", action: "reveal" }, obs("p"))).toBe(null);
+    expect(door.hear({ type: "buzz" }, { id: "s", kind: "stage" })).toBe(null);
+  });
+});
+
+it("makes something of any memory", () => {
+  for (const raw of [
+    undefined,
+    7,
+    "x",
+    {},
+    { v: 1, seed: "short" },
+    { v: 1, seed: "a".repeat(43), counts: 3, seats: 5 },
+  ]) {
+    written = raw;
+    expect(open().get().guests).toEqual([]);
+    expect(written.seed).toMatch(/^[\w-]{43}$/);
+  }
+});

@@ -79,8 +79,8 @@ export const ownChat = ({ way, myChat, channel }) => !!channel && (way !== "gues
  * Everybody who scores, in the order they sit in: a streamer, then their chat. More than ten can't be read on a phone;
  * then the people come first, and the last chats only watch.
  * @param {ReturnType<typeof normalizeStudio>} settings
- * @param {Array<{id: string, name: string, channel: ?string, color: ?string, emoji: ?string, role: string, standing:
- *   string}>} guests as the room lists them
+ * @param {Array<{id: string, row?: string, name: string, channel: ?string, color: ?string, emoji: ?string, role: string,
+ *   standing: string}>} guests as the room lists them. `row` = their place, which they keep with another device
  * @param {{chatName?: (name: string) => string, look?: (i: number) => {color?: string, emoji?: string}}} [how] what a
  *   chat is called, and what the i-th streamer looks like who hasn't picked anything
  * @returns {Array<{id: string, name: string, color: ?string, emoji: ?string, deviceIds: string[], chat?: string}>}
@@ -90,6 +90,7 @@ export function castOf(settings, guests, { chatName = (name) => name, look = () 
   const parties = [
     {
       id: HOST_DEVICE,
+      device: HOST_DEVICE,
       name: settings.name || settings.channel,
       color: settings.color,
       emoji: settings.emoji,
@@ -101,13 +102,15 @@ export function castOf(settings, guests, { chatName = (name) => name, look = () 
       .filter((guest) => guest.role === "guest" && guest.standing !== "waiting")
       .map((guest) => ({
         ...guest,
+        id: guest.row || guest.id,
+        device: guest.id,
         channel: guestChats === "off" ? null : guest.channel,
         sits: true,
         together: guestChats === "team",
       })),
   ];
   const channels = new Set(); // (two guests who name the same channel can't both have its chat)
-  const rows = parties.flatMap(({ id, name, color, emoji, channel, sits, together }, i) => {
+  const rows = parties.flatMap(({ id, device, name, color, emoji, channel, sits, together }, i) => {
     const chat = channel && !channels.has(channel) && channels.add(channel) ? channel : null;
     const own = look(i);
     const face = { color: color || own.color || null, emoji: emoji || own.emoji || null };
@@ -117,7 +120,7 @@ export function castOf(settings, guests, { chatName = (name) => name, look = () 
         id,
         name,
         ...face,
-        deviceIds: joined ? [id, chatDevice(chat)] : [id],
+        deviceIds: joined ? [device, chatDevice(chat)] : [device],
         ...(joined ? { chat } : {}),
       },
       chat &&
@@ -147,28 +150,33 @@ export const chatsIn = (players) =>
 
 /**
  * A running show with those who have come since: they start with nothing, and nobody loses anything. Whoever has gone
- * stays on the board, since they may come back.
+ * stays on the board, since they may come back, also with another device.
  * @param {object} game
  * @param {ReturnType<typeof castOf>} cast
- * @returns {object} the same object if nobody is new
+ * @returns {object} the same object if there is nothing new
  */
 export function withCast(game, cast) {
-  const devices = new Set(game.players.flatMap((player) => player.deviceIds || []));
-  const fresh = cast.filter((one) => !one.deviceIds.some((device) => devices.has(device)));
-  const chats = cast.filter((one) => one.chat && !devices.has(chatDevice(one.chat)) && !fresh.includes(one));
-  if (!fresh.length && !chats.length) return game;
-  const places = Math.max(0, MOST_PLAYERS - game.players.length);
-  const joined = fresh.slice(0, places).map((one) => ({ ...one, score: 0 }));
+  const seated = new Set(game.players.map(({ id }) => id));
+  const taken = new Map(game.players.flatMap(({ id, deviceIds }) => (deviceIds || []).map((device) => [device, id])));
+  // (a chat never sits in two places, even if the streamer has changed their mind about that)
+  const devicesOf = (one) => one.deviceIds.filter((device) => (taken.get(device) ?? one.id) === one.id);
+  let news = false;
+  const players = game.players.map((player) => {
+    const one = cast.find(({ id }) => id === player.id);
+    const devices = one && devicesOf(one);
+    if (!devices?.length || devices.join() === (player.deviceIds || []).join()) return player;
+    news = true;
+    const chat = one.chat && devices.includes(chatDevice(one.chat)) ? { chat: one.chat } : {};
+    return { ...player, ...chat, deviceIds: devices };
+  });
+  const joined = cast
+    .filter((one) => !seated.has(one.id) && devicesOf(one).length === one.deviceIds.length)
+    .slice(0, Math.max(0, MOST_PLAYERS - players.length))
+    .map((one) => ({ ...one, score: 0 }));
+  if (!news && !joined.length) return game;
   return {
     ...game,
-    players: [
-      // (somebody whose chat plays with them from now on)
-      ...game.players.map((player) => {
-        const now = chats.find((one) => one.id === player.id);
-        return now ? { ...player, chat: now.chat, deviceIds: now.deviceIds } : player;
-      }),
-      ...joined,
-    ],
+    players: [...players, ...joined],
     roundStartScores: { ...game.roundStartScores, ...Object.fromEntries(joined.map(({ id }) => [id, 0])) },
   };
 }

@@ -6,36 +6,41 @@
    usePlayerRoom: a phone joins a room, buzzes, and submits a pin.
    Player id === deviceId, so buzz/pin events map straight onto game
    players seeded from the room roster.
+   useMirror: the room as everybody but the host sees it. The TV and the
+   remote (usePresenterRoom) look at it, and so do the guests of a show
+   (show/useSeat.js).
+
+   The room of a show is closed: it is the same room behind a lock, see
+   show/useDoor.js (the host's side) and show/useWay.js (everybody else's).
    ==================================================================== */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { enterRoom, newRoomCode, openRoom } from "../lib/realtime.js";
 import {
+  HOST_DEVICE,
+  isReserved,
   uid,
-  num,
   str,
-  strings,
   normalizePresent,
   normalizeLive,
   normalizeHostAux,
-  normalizePhoneScores,
   momentOf,
 } from "../lib/model.js";
+import { ANSWER_PHASES, answerTo, atBuzzer, isDevice, normalizeState, placeOf } from "../lib/roomState.js";
 import { holdRoom, isRoomHeld } from "../lib/roomTab.js";
-import { DEPARTURE } from "../lib/launch.js";
 import { canFull, goFull, isFull, onFull } from "../lib/fullscreen.js";
-import { SCREEN_BEAT, SCREEN_LIFE, aboutScreens, normalizeScreens, withScreen } from "../lib/screens.js";
+import { SCREEN_BEAT, SCREEN_LIFE, aboutScreens, withScreen } from "../lib/screens.js";
 import { ticking } from "../lib/ticker.js";
 import { awaitTvWindow, greetHost, helpTvWindow, onHelp } from "../lib/tvWindow.js";
 import { createPlayer, isSupabaseConfigured } from "../lib/supabase.js";
-import { EDITIONS } from "../lib/edition.js";
 import { PLAYER_COLORS, ALL_SPRITES } from "./ui.jsx";
+import { useDoor } from "./show/useDoor.js";
+import { useKnock } from "./show/useKnock.js";
+import { safeCode, useWay } from "./show/useWay.js";
 
 /** Keep only a palette sprite-key/color from an (untrusted) phone join message. */
 const safeSprite = (e) => (typeof e === "string" && ALL_SPRITES.includes(e) ? e : null);
 const safeColor = (c) => (typeof c === "string" && PLAYER_COLORS.includes(c) ? c : null);
-/** The skin the host is wearing, from an (untrusted) state message; null when it says nothing valid. */
-const hostEdition = (msg) => (EDITIONS.includes(msg?.edition) ? msg.edition : null);
 
 /** How long (ms) a buzz or a command of the remote is worth sending again: later it would only surprise. */
 const TAP_LIFE = 4000;
@@ -43,25 +48,11 @@ const TAP_LIFE = 4000;
 const ANSWER_LIFE = 600_000;
 /** After this long (ms) without a confirmation, the phone says that it is still on its way. */
 const LATE = 2500;
-
-/** Phone phases that accept a submitted `answer` (used to drop post-reveal/idle taps). */
-const ANSWER_PHASES = ["choice", "number", "text", "slider"];
-/** All the phases in which a phone has something to do. */
-const PHASES = ["buzz", "map", ...ANSWER_PHASES];
+/** More phones than this are no party any more, but somebody who floods the room. */
+const MOST_PHONES = 300;
 
 /** What somebody on a phone goes by (untrusted). */
 const safeName = (raw) => str(raw).trim().slice(0, 40) || "Player";
-
-/** An (untrusted) answer from a phone: a number or a short text, else null. */
-const safeAnswer = (v) => (Number.isFinite(v) ? v : typeof v === "string" ? v.slice(0, 200) : null);
-
-/** The teams to pick from, from an (untrusted) state message; null = everybody plays alone. */
-const safeTeams = (raw) =>
-  Array.isArray(raw)
-    ? raw
-        .filter((tm) => str(tm?.id) && str(tm.name))
-        .map(({ id, name, color }) => ({ id, name, color: str(color) || null }))
-    : null;
 
 const joinLink = (code) => `${window.location.origin}${window.location.pathname}#/join/${code}`;
 
@@ -78,9 +69,6 @@ function deviceId() {
     return uid();
   }
 }
-
-/** A room code is part of an MQTT topic, so only a safe alphabet will do. */
-const safeCode = (c) => (typeof c === "string" && /^[A-Za-z0-9]{3,12}$/.test(c) ? c : null);
 
 /* What this browser remembers about the room it has open: in localStorage for all of its tabs, in
    sessionStorage for this very one. (Without storage, a reload closes the room.) */
@@ -141,6 +129,8 @@ export function useHostRoom() {
   const createdRef = useRef({}); // deviceId -> { reqId, id } | { reqId, id:null, failed:true } — RESOLVED relayed creates
   const inFlightCreatesRef = useRef({}); // deviceId -> reqId currently mid-create (NOT broadcast, idempotency only)
   const knownDevicesRef = useRef(null); // Set of deviceIds linked to a scoring entity (null = not in a game / no gating)
+  const showRef = useRef(null); // what a show adds to `state` (lib/stream/payload.js), null in a living room
+  const auxRef = useRef({}); // what is for the host's remotes only: { game, show }
   const participantsRef = useRef({});
   participantsRef.current = participants;
 
@@ -161,6 +151,7 @@ export function useHostRoom() {
       ...(tvTestRef.current ? { tvTest: tvTestRef.current } : {}),
       ...(scoresRef.current ? { scores: scoresRef.current } : {}),
       ...(endInfoRef.current ? { ended: true, ...endInfoRef.current } : {}),
+      ...(showRef.current ? { show: showRef.current } : {}),
       // never broadcast the passphrase itself — only that one is required, plus
       // which devices have been admitted/rejected (random deviceIds, not sensitive).
       ...(roomPassRef.current
@@ -301,25 +292,186 @@ export function useHostRoom() {
   const pushLive = useCallback((payload) => connRef.current?.say("live", payload), []);
   // Host-only aux (e.g. the Who-Knows-More answer list): only the host remote
   // listens to this channel, never the TV, so present/live stay leak-free.
-  const pushHost = useCallback((payload) => connRef.current?.say("host", payload), []);
+  const tellRemotes = useCallback((news) => {
+    auxRef.current = { ...auxRef.current, ...news };
+    const { game, show } = auxRef.current;
+    connRef.current?.say("host", show ? { ...game, show } : game);
+  }, []);
+  const pushHost = useCallback((payload) => tellRemotes({ game: payload }), [tellRemotes]);
 
-  const enable = useCallback(
-    (reuseCode) => {
-      if (connRef.current) return;
-      // Reuse a prior code (a host-reload reopen) so connected phones reconnect; else mint one.
-      const again = safeCode(reuseCode);
-      const c = again || newRoomCode();
-      if (!again) keep(PASS, null);
-      keepRoom(c);
+  /* ---- what the guests say ---- */
+  /* Somebody presses the buzzer. The host is the single arbiter: the first message wins, no clock sync. */
+  const press = useCallback((who) => {
+    const free = phaseRef.current.phase === "buzz" && !lockedRef.current && !showRef.current?.cover;
+    if (!free || outRef.current.includes(who.deviceId)) return false;
+    lockedRef.current = who.deviceId;
+    setBuzz(who);
+    pushStateRef.current();
+    return true;
+  }, []);
+  // A host-remote phone is driving the game; APPEND to a FIFO (bumped id so
+  // repeated identical actions still re-fire). A queue — not a single slot —
+  // so two commands delivered in the same tick (e.g. coalesced WS frames)
+  // are both applied in order rather than the first being overwritten/lost.
+  const command = useCallback((action, args, seen = "") => {
+    cmdIdRef.current += 1;
+    const cmd = { id: cmdIdRef.current, action, args: args && typeof args === "object" ? args : {}, seen: str(seen) };
+    setCommands((cs) => [...cs, cmd].slice(-50)); // bounded so it can't grow unbounded
+  }, []);
+
+  /* A message, and `deviceId` = who has sent it. */
+  const hear = useCallback(
+    (msg) => {
+      const { deviceId } = msg;
+      // A TV or a remote. (The id is the one of that very page: a TV in another window of this
+      // browser goes by the same deviceId as we do.)
+      if (msg.type === "screen") return hearScreen(deviceId, msg.gone ? null : msg);
+      if (msg.type === "ctrl" && msg.action === "tvFull") return fullTv(!!msg.args?.on);
+      if (msg.type === "ctrl" && msg.action === "tvTest") return testTv();
+      if (msg.type === "buzz" || msg.type === "pin" || msg.type === "answer") {
+        // Optional passphrase gate: ignore player actions from devices that
+        // haven't been admitted (joined with the correct passphrase).
+        if (roomPassRef.current && !admittedRef.current.has(deviceId)) return;
+        // Once a game is under way, only devices linked to a scoring entity (set at
+        // Start, mirrored via setKnownDevices) may buzz/pin/answer. A phone that joins
+        // after Start — or a member on a swapped/wiped phone with a fresh deviceId — is
+        // not in any team's deviceIds, so ignore its input rather than let it hijack the
+        // buzzer or spam answers it can never be scored for. null = lobby, no gating.
+        if (knownDevicesRef.current && !knownDevicesRef.current.has(deviceId)) return;
+      }
+      // What a phone sends is meant for the question it sees: a stale redelivery, or a late tap
+      // that lands after the host moved on, must not count for the next one.
+      const { phase, qKey } = phaseRef.current;
+      const isCurrent = msg.qKey == null || str(msg.qKey) === qKey;
+      if (msg.type === "join") {
+        // Passphrase check: a wrong passphrase is rejected — drop from admitted
+        // AND from the roster, so a device that lost access (e.g. the host
+        // changed the passphrase) can't linger and get seeded as an entity.
+        if (roomPassRef.current && str(msg.pass) !== roomPassRef.current) {
+          admittedRef.current.delete(deviceId);
+          if (rejectedRef.current.size < MOST_PHONES) rejectedRef.current.add(deviceId);
+          forget([deviceId]);
+          pushStateRef.current();
+          return;
+        }
+        const here = participantsRef.current;
+        if (!(deviceId in here) && Object.keys(here).length >= MOST_PHONES) return;
+        if (roomPassRef.current) {
+          admittedRef.current.add(deviceId);
+          rejectedRef.current.delete(deviceId);
+        }
+        // A re-join (e.g. reload) cancels a just-fired `leave` for this device,
+        // so a stale pagehide `leave` arriving after the new `join` can't drop us.
+        if (leaveTimersRef.current[deviceId]) {
+          clearTimeout(leaveTimersRef.current[deviceId]);
+          delete leaveTimersRef.current[deviceId];
+        }
+        setParticipants((p) => ({
+          ...p,
+          [deviceId]: {
+            name: safeName(msg.name),
+            teamId: msg.teamId ? str(msg.teamId) : null,
+            emoji: safeSprite(msg.emoji),
+            color: safeColor(msg.color),
+            profileId: typeof msg.profileId === "string" ? msg.profileId : null,
+          },
+        }));
+      } else if (msg.type === "leave") {
+        // Defer removal: a reload fires `leave` then immediately re-`join`s, so
+        // a short grace period lets the re-join cancel the removal (above).
+        if (leaveTimersRef.current[deviceId]) clearTimeout(leaveTimersRef.current[deviceId]);
+        leaveTimersRef.current[deviceId] = setTimeout(() => {
+          delete leaveTimersRef.current[deviceId];
+          forget([deviceId]);
+        }, 3000);
+      } else if (msg.type === "buzz") {
+        if (isCurrent) press({ deviceId, name: participantsRef.current[deviceId]?.name || safeName(msg.name) });
+      } else if (msg.type === "pin" && phase === "map" && isCurrent) {
+        const place = placeOf(msg);
+        if (!place) return;
+        // Re-insert at the end so a team's LAST-to-act pin wins (mapByEntity keeps the
+        // last-inserted device per entity). A plain overwrite would keep the earlier
+        // teammate's slot position, making an older teammate's pin win a revision.
+        setPins((p) => {
+          const n = { ...p };
+          delete n[deviceId];
+          n[deviceId] = place;
+          return n;
+        });
+      } else if (msg.type === "answer" && ANSWER_PHASES.includes(phase) && isCurrent) {
+        const value = answerTo(phaseRef.current, msg.value);
+        if (value == null) return;
+        // Re-insert at the end so a team's LAST-to-act answer wins (see the pin note).
+        setAnswers((a) => {
+          const n = { ...a };
+          delete n[deviceId];
+          n[deviceId] = value;
+          return n;
+        });
+      } else if (msg.type === "ctrl" && typeof msg.action === "string") {
+        command(msg.action, msg.args, msg.seen);
+      } else if (msg.type === "createPlayer" && isSupabaseConfigured) {
+        // Relay player creation through the host. create_player is admin-only
+        // server-side, so this only ever succeeds because the host is signed in
+        // as an admin — i.e. players can self-create, but only inside a room an
+        // admin is hosting. The PIN is intentionally NOT relayed (it would cross
+        // the public broker); the phone sets it afterwards directly over TLS.
+        const reqId = str(msg.reqId);
+        const resolved = createdRef.current[deviceId];
+        const inflight = inFlightCreatesRef.current[deviceId];
+        if (!resolved && Object.keys(createdRef.current).length >= MOST_PHONES) return;
+        // Idempotent: ignore a repeat/redelivered request for a reqId that's
+        // already in flight or already resolved (MQTT can redeliver) so one
+        // logical create never inserts twice. A new reqId from the same device
+        // (a genuine re-create) is still honoured.
+        if (reqId && inflight !== reqId && !(resolved && resolved.reqId === reqId)) {
+          // Track the in-flight reqId in a NON-broadcast ref. We must NOT put a
+          // placeholder { id: null } into the broadcast `createdRef` here: any
+          // unrelated state push (another phone joining, a buzz, pushScores…)
+          // during the Supabase round-trip would echo that null and make the
+          // phone give up to guest mode prematurely. Only a TERMINAL result
+          // (real id, or an explicit failure) is ever broadcast.
+          inFlightCreatesRef.current = { ...inFlightCreatesRef.current, [deviceId]: reqId };
+          const fields = {
+            name: safeName(msg.name),
+            emoji: safeSprite(msg.emoji),
+            color: safeColor(msg.color),
+          };
+          const settle = (id) => {
+            if (inFlightCreatesRef.current[deviceId] === reqId) {
+              const n = { ...inFlightCreatesRef.current };
+              delete n[deviceId];
+              inFlightCreatesRef.current = n;
+            }
+            createdRef.current = {
+              ...createdRef.current,
+              [deviceId]: id ? { reqId, id } : { reqId, id: null, failed: true },
+            };
+            pushStateRef.current();
+          };
+          createPlayer(fields).then(
+            (profile) => settle(profile?.id || null),
+            () => settle(null),
+          );
+        }
+      }
+    },
+    [command, forget, fullTv, hearScreen, press, testTv],
+  );
+
+  /* ---- opening and closing it ---- */
+  /* `lock` = only whoever has a key hears us, and `sift` says whose messages count, and under which id. (In an open
+     room everybody is who they say they are.) */
+  const begin = useCallback(
+    (c, { pass = null, lock, sift = (msg) => (isDevice(msg.deviceId) ? msg : null) } = {}) => {
       letGoRef.current = holdRoom(c);
-      setCode(c);
       setEnabled(true);
       setStatus("connecting");
       phaseRef.current = { phase: "idle", qKey: null };
       missesRef.current = 0;
       scoresRef.current = null;
       endInfoRef.current = null;
-      roomPassRef.current = again ? recall(PASS) : null;
+      roomPassRef.current = pass;
       admittedRef.current = new Set();
       rejectedRef.current = new Set();
       createdRef.current = {};
@@ -331,173 +483,29 @@ export function useHostRoom() {
       setAnswers({});
       connRef.current = openRoom({
         code: c,
+        lock,
         onStatus: setStatus,
-        onMessage: (msg) => {
-          if (!msg.deviceId) return;
-          // A TV or a remote. (The id is the one of that very page: a TV in another window of this
-          // browser goes by the same deviceId as we do.)
-          if (msg.type === "screen") return hearScreen(str(msg.deviceId), msg.gone ? null : msg);
-          if (msg.type === "ctrl" && msg.action === "tvFull") return fullTv(!!msg.args?.on);
-          if (msg.type === "ctrl" && msg.action === "tvTest") return testTv();
-          // Optional passphrase gate: ignore player actions from devices that
-          // haven't been admitted (joined with the correct passphrase).
-          if (
-            roomPassRef.current &&
-            !admittedRef.current.has(msg.deviceId) &&
-            (msg.type === "buzz" || msg.type === "pin" || msg.type === "answer")
-          )
-            return;
-          // Once a game is under way, only devices linked to a scoring entity (set at
-          // Start, mirrored via setKnownDevices) may buzz/pin/answer. A phone that joins
-          // after Start — or a member on a swapped/wiped phone with a fresh deviceId — is
-          // not in any team's deviceIds, so ignore its input rather than let it hijack the
-          // buzzer or spam answers it can never be scored for. null = lobby, no gating.
-          if (
-            knownDevicesRef.current &&
-            !knownDevicesRef.current.has(msg.deviceId) &&
-            (msg.type === "buzz" || msg.type === "pin" || msg.type === "answer")
-          )
-            return;
-          // What a phone sends is meant for the question it sees: a stale redelivery, or a late tap
-          // that lands after the host moved on, must not count for the next one.
-          const { phase, qKey } = phaseRef.current;
-          const isCurrent = msg.qKey == null || str(msg.qKey) === qKey;
-          if (msg.type === "join") {
-            // Passphrase check: a wrong passphrase is rejected — drop from admitted
-            // AND from the roster, so a device that lost access (e.g. the host
-            // changed the passphrase) can't linger and get seeded as an entity.
-            if (roomPassRef.current && str(msg.pass) !== roomPassRef.current) {
-              admittedRef.current.delete(msg.deviceId);
-              rejectedRef.current.add(msg.deviceId);
-              forget([msg.deviceId]);
-              pushStateRef.current();
-              return;
-            }
-            if (roomPassRef.current) {
-              admittedRef.current.add(msg.deviceId);
-              rejectedRef.current.delete(msg.deviceId);
-            }
-            // A re-join (e.g. reload) cancels a just-fired `leave` for this device,
-            // so a stale pagehide `leave` arriving after the new `join` can't drop us.
-            if (leaveTimersRef.current[msg.deviceId]) {
-              clearTimeout(leaveTimersRef.current[msg.deviceId]);
-              delete leaveTimersRef.current[msg.deviceId];
-            }
-            setParticipants((p) => ({
-              ...p,
-              [msg.deviceId]: {
-                name: safeName(msg.name),
-                teamId: msg.teamId ? str(msg.teamId) : null,
-                emoji: safeSprite(msg.emoji),
-                color: safeColor(msg.color),
-                profileId: typeof msg.profileId === "string" ? msg.profileId : null,
-              },
-            }));
-          } else if (msg.type === "leave") {
-            // Defer removal: a reload fires `leave` then immediately re-`join`s, so
-            // a short grace period lets the re-join cancel the removal (above).
-            if (leaveTimersRef.current[msg.deviceId]) clearTimeout(leaveTimersRef.current[msg.deviceId]);
-            leaveTimersRef.current[msg.deviceId] = setTimeout(() => {
-              delete leaveTimersRef.current[msg.deviceId];
-              forget([msg.deviceId]);
-            }, 3000);
-          } else if (msg.type === "buzz") {
-            // The host is the single arbiter — first message wins, no clock sync.
-            if (phase === "buzz" && isCurrent && !lockedRef.current && !outRef.current.includes(msg.deviceId)) {
-              lockedRef.current = msg.deviceId;
-              const name = participantsRef.current[msg.deviceId]?.name || safeName(msg.name);
-              setBuzz({ deviceId: msg.deviceId, name });
-              pushStateRef.current();
-            }
-          } else if (
-            msg.type === "pin" &&
-            phase === "map" &&
-            isCurrent &&
-            Number.isFinite(msg.lat) &&
-            Number.isFinite(msg.lng)
-          ) {
-            // Re-insert at the end so a team's LAST-to-act pin wins (mapByEntity keeps the
-            // last-inserted device per entity). A plain overwrite would keep the earlier
-            // teammate's slot position, making an older teammate's pin win a revision.
-            setPins((p) => {
-              const n = { ...p };
-              delete n[msg.deviceId];
-              n[msg.deviceId] = { lat: msg.lat, lng: msg.lng };
-              return n;
-            });
-          } else if (msg.type === "answer" && ANSWER_PHASES.includes(phase) && isCurrent) {
-            const value = safeAnswer(msg.value);
-            if (value == null) return;
-            // Re-insert at the end so a team's LAST-to-act answer wins (see the pin note).
-            setAnswers((a) => {
-              const n = { ...a };
-              delete n[msg.deviceId];
-              n[msg.deviceId] = value;
-              return n;
-            });
-          } else if (msg.type === "ctrl" && typeof msg.action === "string") {
-            // A host-remote phone is driving the game; APPEND to a FIFO (bumped id so
-            // repeated identical actions still re-fire). A queue — not a single slot —
-            // so two commands delivered in the same tick (e.g. coalesced WS frames)
-            // are both applied in order rather than the first being overwritten/lost.
-            cmdIdRef.current += 1;
-            const cmd = {
-              id: cmdIdRef.current,
-              action: msg.action,
-              args: msg.args && typeof msg.args === "object" ? msg.args : {},
-              seen: str(msg.seen),
-            };
-            setCommands((cs) => [...cs, cmd].slice(-50)); // bounded so it can't grow unbounded
-          } else if (msg.type === "createPlayer" && isSupabaseConfigured) {
-            // Relay player creation through the host. create_player is admin-only
-            // server-side, so this only ever succeeds because the host is signed in
-            // as an admin — i.e. players can self-create, but only inside a room an
-            // admin is hosting. The PIN is intentionally NOT relayed (it would cross
-            // the public broker); the phone sets it afterwards directly over TLS.
-            const reqId = str(msg.reqId);
-            const dev = msg.deviceId;
-            const resolved = createdRef.current[dev];
-            const inflight = inFlightCreatesRef.current[dev];
-            // Idempotent: ignore a repeat/redelivered request for a reqId that's
-            // already in flight or already resolved (MQTT can redeliver) so one
-            // logical create never inserts twice. A new reqId from the same device
-            // (a genuine re-create) is still honoured.
-            if (reqId && inflight !== reqId && !(resolved && resolved.reqId === reqId)) {
-              // Track the in-flight reqId in a NON-broadcast ref. We must NOT put a
-              // placeholder { id: null } into the broadcast `createdRef` here: any
-              // unrelated state push (another phone joining, a buzz, pushScores…)
-              // during the Supabase round-trip would echo that null and make the
-              // phone give up to guest mode prematurely. Only a TERMINAL result
-              // (real id, or an explicit failure) is ever broadcast.
-              inFlightCreatesRef.current = { ...inFlightCreatesRef.current, [dev]: reqId };
-              const fields = {
-                name: safeName(msg.name),
-                emoji: safeSprite(msg.emoji),
-                color: safeColor(msg.color),
-              };
-              const settle = (id) => {
-                if (inFlightCreatesRef.current[dev] === reqId) {
-                  const n = { ...inFlightCreatesRef.current };
-                  delete n[dev];
-                  inFlightCreatesRef.current = n;
-                }
-                createdRef.current = {
-                  ...createdRef.current,
-                  [dev]: id ? { reqId, id } : { reqId, id: null, failed: true },
-                };
-                pushStateRef.current();
-              };
-              createPlayer(fields).then(
-                (profile) => settle(profile?.id || null),
-                () => settle(null),
-              );
-            }
-          }
+        onMessage: (raw, from) => {
+          const msg = sift(raw, from);
+          if (msg) hear(msg);
         },
       });
       pushStateRef.current(); // (goes out as soon as the connection is up)
     },
-    [openBuzzer, forget, hearScreen, fullTv, testTv],
+    [openBuzzer, hear],
+  );
+  const enable = useCallback(
+    (reuseCode) => {
+      if (connRef.current) return;
+      // Reuse a prior code (a host-reload reopen) so connected phones reconnect; else mint one.
+      const again = safeCode(reuseCode);
+      const c = again || newRoomCode();
+      if (!again) keep(PASS, null);
+      keepRoom(c);
+      setCode(c);
+      begin(c, { pass: again ? recall(PASS) : null });
+    },
+    [begin],
   );
   /* Bring back a room that was open before: whoever was in it finds their way back by themselves. */
   const reopen = useCallback(
@@ -507,11 +515,10 @@ export function useHostRoom() {
     [enable],
   );
 
-  const disable = useCallback(() => {
+  /* Leave it. (An open one can be brought back.) */
+  const leave = useCallback(() => {
     connRef.current?.close();
     letGoRef.current?.();
-    keepRoom(null);
-    keep(PASS, null);
     connRef.current = null;
     phaseRef.current = { phase: "idle", qKey: null };
     missesRef.current = 0;
@@ -523,6 +530,8 @@ export function useHostRoom() {
     createdRef.current = {};
     inFlightCreatesRef.current = {};
     knownDevicesRef.current = null;
+    showRef.current = null;
+    auxRef.current = {};
     Object.values(leaveTimersRef.current).forEach(clearTimeout);
     leaveTimersRef.current = {};
     launchRef.current = false;
@@ -540,6 +549,11 @@ export function useHostRoom() {
     setCommands([]);
     cmdIdRef.current = 0;
   }, [openBuzzer]);
+  const disable = useCallback(() => {
+    leave();
+    keepRoom(null);
+    keep(PASS, null);
+  }, [leave]);
 
   useEffect(
     () => () => {
@@ -567,11 +581,13 @@ export function useHostRoom() {
     pushState();
   }, [pushState, openBuzzer]);
   // Whoever has the buzzer was wrong. The others may try now, and once nobody is left, everybody.
+  // (In a show, the host and the chats are always there.)
   const passBuzz = useCallback(
     (deviceIds) => {
       if (!deviceIds.includes(lockedRef.current)) return; // somebody else has it by now
-      const known = knownDevicesRef.current;
-      const inRoom = Object.keys(participantsRef.current).filter((d) => !known || known.has(d));
+      const here = participantsRef.current;
+      const known = knownDevicesRef.current ?? Object.keys(here);
+      const inRoom = [...known].filter((d) => d in here || isReserved(d));
       const wrong = [...new Set([...outRef.current, ...deviceIds])];
       missesRef.current += 1;
       openBuzzer(inRoom.every((d) => wrong.includes(d)) ? [] : wrong);
@@ -605,8 +621,8 @@ export function useHostRoom() {
   );
   const clearPins = useCallback(() => setPins({}), []);
   // Collect typed phone answers (choice index / number); `opts` may carry the
-  // phase ("choice"|"number"), the option labels phones should render, and `quick`
-  // when a quick answer earns extra.
+  // phase ("choice"|"number"), the option labels phones should render, `quick`
+  // when a quick answer earns extra, and in a show the `signs` in front of the options.
   const collectAnswers = useCallback(
     (qKey, opts = {}) => {
       phaseRef.current = {
@@ -615,6 +631,7 @@ export function useHostRoom() {
         asked: uid(),
         quick: !!opts.quick,
         options: opts.options || null,
+        ...(opts.signs ? { signs: opts.signs } : {}),
         teams: phaseRef.current.teams || null,
       };
       setAnswers({});
@@ -644,6 +661,22 @@ export function useHostRoom() {
     openBuzzer();
     pushState();
   }, [pushState, openBuzzer]);
+  // Nobody can answer any more, but the question stays, and so does what everybody has said: a chat still has
+  // some seconds.
+  const halt = useCallback(() => {
+    phaseRef.current = { ...phaseRef.current, phase: "idle" };
+    pushState();
+  }, [pushState]);
+  // The host plays along: a buzz, a pin or an answer of their own.
+  const act = useCallback(
+    (message) => hear({ ...message, deviceId: HOST_DEVICE, qKey: phaseRef.current.qKey }),
+    [hear],
+  );
+  // A chat has the answer (false: the buzzer isn't free). Whatever else is known about it stays with the buzz.
+  const buzzFor = useCallback(
+    ({ id, name, login, ...about }) => press({ deviceId: id, name: name || login, ...about }),
+    [press],
+  );
   // Register the deviceIds linked to a scoring entity (called by PlayView once a game
   // is running). buzz/pin/answer from any other device are then ignored. Pass null to
   // stop gating (back in the lobby / no game).
@@ -651,7 +684,38 @@ export function useHostRoom() {
     knownDevicesRef.current = Array.isArray(ids) ? new Set(ids.filter(Boolean)) : null;
   }, []);
 
+  /* ---- the closed room of a show ---- */
+  const tellShow = useCallback((show) => {
+    showRef.current = show;
+    pushStateRef.current();
+  }, []);
+  const pushNames = useCallback((names) => connRef.current?.say("names", names), []);
+  /* Say some last words, and leave as soon as they are out (`ms`). */
+  const farewell = useCallback(
+    (words, ms) => {
+      const conn = connRef.current;
+      const letGo = letGoRef.current;
+      connRef.current = letGoRef.current = null;
+      for (const [channel, content] of Object.entries(words)) conn?.say(channel, content);
+      leave();
+      return new Promise((gone) =>
+        setTimeout(() => {
+          conn?.close();
+          letGo?.();
+          gone();
+        }, ms),
+      );
+    },
+    [leave],
+  );
+  const door = useDoor({ begin, leave, farewell, command, setParticipants, tellShow, tellRemotes });
+
   return {
+    ...door,
+    pushNames,
+    act,
+    halt,
+    buzzFor,
     enabled,
     code,
     link: code ? joinLink(code) : "",
@@ -693,78 +757,107 @@ export function useHostRoom() {
   };
 }
 
-/**
- * TV-side room: read-only mirror of the host for #/present/<code>. Follows the
- * present (heavy) + live (light) channels and the lean state channel: when there
- * is nothing on the latter, the host has left, and the TV can wait.
- * All payloads are validated; the broker is never trusted.
- */
-export function usePresenterRoom(code, opts = {}) {
-  const isHost = !!opts.host;
-  const [status, setStatus] = useState("connecting");
-  const [present, setPresent] = useState(null);
-  const [live, setLive] = useState(null);
-  const [launching, setLaunching] = useState(false); // the flight to the first round, if we were here at its start
-  const calm = useRef(false); // we have seen the time before it
-  const [alive, setAlive] = useState(true);
-  const [hostAux, setHostAux] = useState(null); // host-remote only (whoknows answer list, …)
-  const [edition, setEdition] = useState(null); // the host's skin (kept while the host is briefly gone)
-  const [lockedBy, setLockedBy] = useState(null); // who holds the buzzer (a deviceId) …
-  const [buzzer, setBuzzer] = useState(null); // … and the player or team it scores for, from the standings
-  const [out, setOut] = useState([]); // the players or teams that were wrong and have to wait (ids) …
-  const [misses, setMisses] = useState(0); // … and how many wrong answers there were to this question
-  const [screens, setScreens] = useState([]); // the TVs and remotes that the host knows
-  const [tvWish, setTvWish] = useState(null); // {id, on}: the TV is to fill its screen, or not any more
-  const [tvTest, setTvTest] = useState(""); // a new one asks the TV for a sound
-  const connRef = useRef(null);
-  const liveRef = useRef(null);
-  liveRef.current = live;
-  const id = useRef(deviceId());
-  const screenId = useRef(null);
-  screenId.current ??= uid(); // (of this very page: a browser can have several of them open)
+/** What the host says, checked: the broker is never trusted. */
+const READERS = { state: normalizeState, present: normalizePresent, live: normalizeLive, host: normalizeHostAux };
+/** … and with what a show adds to it. */
+function read(channel, raw, extras) {
+  if (!raw || channel === "door") return raw; // (what the door says comes from the lock itself)
+  const plain = READERS[channel]?.(raw) ?? null;
+  const more = extras?.[channel]?.(raw);
+  return more ? { ...plain, ...more } : plain;
+}
 
-  const validCode = safeCode(code);
+/**
+ * A room as everybody but the host sees it.
+ * @param {ReturnType<typeof useWay>} way how to get in; null = we don't know yet
+ * @param {string[]} channels what to listen to
+ * @param {(state: ?object) => void} [onState] a new `state` has just arrived (null = the host is gone)
+ * @returns {{connRef: object, status: string, alive: boolean, edition: ?string, launching: boolean, said: {state?: object,
+ *   present?: object, live?: object, host?: object, names?: object, door?: object}}} `said` = what was said last, by
+ *   channel. `edition` = the host's skin (kept while the host is briefly gone), `launching` = the flight to the first
+ *   round, if we were here at its start. In a show everything stays as it was when the host is cut off, and only
+ *   `alive` tells: a picture that thousands of people are watching mustn't go out for that.
+ */
+export function useMirror(way, channels, onState) {
+  const [status, setStatus] = useState("connecting");
+  const [said, setSaid] = useState({});
+  const [alive, setAlive] = useState(true);
+  const [edition, setEdition] = useState(null);
+  const [launching, setLaunching] = useState(false);
+  const calm = useRef(false); // we have seen the time before the flight
+  const connRef = useRef(null);
+  const told = useRef(onState);
+  told.current = onState;
+  const listen = channels.join();
 
   useEffect(() => {
-    if (!validCode) {
+    if (!way) return;
+    if (!way.code) {
       setStatus("error");
       return;
     }
+    const { code, lock, extras } = way;
     const conn = enterRoom({
-      code: validCode,
-      // The host remote also reads the host-only channel (reveal aids the TV never sees).
-      listen: ["present", "live", "state", ...(isHost ? ["host"] : [])],
+      code,
+      lock,
+      listen: listen.split(","),
       onStatus: setStatus,
-      onMessage: (channel, msg) => {
-        if (channel === "present") setPresent(msg ? normalizePresent(msg) : null);
-        else if (channel === "live") {
-          const next = msg ? normalizeLive(msg) : null;
-          if (next && !next.launch) calm.current = true;
-          setLive(next);
-          setLaunching(!!next?.launch && calm.current);
-        } else if (channel === "state") {
-          setAlive(!!msg); // nothing = the host is gone
-          const by = typeof msg?.lockedBy === "string" ? msg.lockedBy : null;
-          const wrong = strings(msg?.out);
-          const entities = by || wrong.length ? normalizePhoneScores(msg.scores) : [];
-          setLockedBy(by);
-          setBuzzer(entities.find((s) => s.deviceIds.includes(by)) || null);
-          setOut(entities.filter((s) => s.deviceIds.some((d) => wrong.includes(d))).map((s) => s.id));
-          setMisses(num(msg?.misses, 0));
-          setEdition((was) => hostEdition(msg) || was);
-          setScreens(normalizeScreens(msg?.screens));
-          const wish = msg?.tvWish;
-          setTvWish(wish && str(wish.id) ? { id: str(wish.id), on: !!wish.on } : null);
-          setTvTest(str(msg?.tvTest));
-          // The host doesn't know us (any more): we introduce ourselves.
-          const known = Array.isArray(msg?.screens) && msg.screens.some((s) => s?.id === screenId.current);
-          if (msg && !known && performance.now() - toldRef.current > 1000) introduce.current();
-        } else if (channel === "host") setHostAux(msg ? normalizeHostAux(msg) : null);
+      onMessage: (channel, raw) => {
+        const content = read(channel, raw, extras);
+        if (channel === "state") {
+          setAlive(!!content);
+          if (content?.edition) setEdition(content.edition);
+        } else if (channel === "live") {
+          if (content && !content.launch) calm.current = true;
+          setLaunching(!!content?.launch && calm.current);
+        }
+        if (content || !lock || channel === "door") setSaid((was) => ({ ...was, [channel]: content }));
+        if (channel === "state") told.current?.(content);
       },
     });
     connRef.current = conn;
     return () => conn.close();
-  }, [validCode, isHost]);
+  }, [way, listen]);
+
+  return { connRef, status, said, alive, edition, launching };
+}
+
+/**
+ * TV-side room: read-only mirror of the host for #/present/<code>. Follows the
+ * present (heavy) + live (light) channels and the lean state channel: when there
+ * is nothing on the latter, the host has left, and the TV can wait.
+ *
+ * With the key of a show instead of a code, it is the picture in OBS, or (`host`) a helper's remote, who has to be let
+ * in first: `me.standing` and `knock`, see show/useKnock.js. `show`, `signs` and `names` are explained in
+ * lib/stream/payload.js.
+ */
+export function usePresenterRoom(code, opts = {}) {
+  const isHost = !!opts.host;
+  const way = useWay(code, isHost ? "helper" : null);
+  const sealed = !!way?.lock;
+  const id = useRef(deviceId());
+  const screenId = useRef(null);
+  screenId.current ??= uid(); // (of this very page: a browser can have several of them open)
+  const met = useRef(false); // the host has been there without a break since we introduced ourselves
+
+  // The host remote also reads the host-only channel (reveal aids the TV never sees), and the host's own picture
+  // the names of viewers.
+  const channels = [
+    "present",
+    "live",
+    "state",
+    ...(isHost ? ["host"] : way?.lock?.kind === "picture" ? ["names"] : []),
+  ];
+  const { connRef, status, said, alive, edition, launching } = useMirror(way, channels, (state) => {
+    // The host doesn't know us (any more): we introduce ourselves. (The pictures of a show aren't on its list.)
+    const known = sealed && !isHost ? met.current : state?.known.includes(way.lock?.id ?? screenId.current);
+    met.current = !!state;
+    if (state && !known && performance.now() - toldRef.current > 1000) introduce.current();
+  });
+  const { state = null, present = null, live = null, host: hostAux = null, names = null, door } = said;
+  const { buzzer, out } = atBuzzer(state);
+  const liveRef = useRef(null);
+  liveRef.current = live;
 
   // Tell the host that we are here, and how we are doing. (Said once more after every change, and every few
   // seconds as a sign of life.)
@@ -795,15 +888,19 @@ export function usePresenterRoom(code, opts = {}) {
 
   // Host-remote: send a control command up to the host (ignored by the TV view), and what was to
   // be seen here when it was tapped.
-  const sendCtrl = useCallback((action, args) => {
-    if (typeof action !== "string") return;
-    const key = action === "volume" ? action : undefined; // a dragged slider: only the last position counts
-    const seen = liveRef.current ? momentOf(liveRef.current) : null;
-    connRef.current?.say(
-      { type: "ctrl", action, args: args || {}, seen, deviceId: id.current },
-      { key, life: TAP_LIFE },
-    );
-  }, []);
+  const sendCtrl = useCallback(
+    (action, args) => {
+      if (typeof action !== "string") return;
+      const key = action === "volume" ? action : undefined; // a dragged slider: only the last position counts
+      const seen = liveRef.current ? momentOf(liveRef.current) : null;
+      connRef.current?.say(
+        { type: "ctrl", action, args: args || {}, seen, deviceId: id.current },
+        { key, life: TAP_LIFE },
+      );
+    },
+    [connRef],
+  );
+  const { me, knock, leave } = useKnock({ connRef, lock: way?.lock, door });
 
   return {
     status,
@@ -813,15 +910,22 @@ export function usePresenterRoom(code, opts = {}) {
     alive,
     hostAux,
     edition,
-    lockedBy,
+    lockedBy: state?.lockedBy ?? null,
     buzzer,
     out,
-    misses,
-    screens: aboutScreens(screens),
-    tvWish,
-    tvTest,
+    misses: state?.misses ?? 0,
+    screens: aboutScreens(state?.screens ?? []),
+    tvWish: state?.tvWish ?? null,
+    tvTest: state?.tvTest ?? "",
     tellHost,
     sendCtrl,
+    sealed,
+    show: state?.show ?? null,
+    signs: state?.signs ?? null,
+    names,
+    me,
+    knock,
+    leave,
   };
 }
 
@@ -869,12 +973,43 @@ export function useTvFull({ tvWish, tellHost }) {
   return { full, can, asked, set };
 }
 
+/**
+ * What somebody answers. Buzzes, pins and answers are stamped with the question they're for, so the host can drop
+ * a stale redelivery or a late tap that lands after the question already moved on.
+ * @param {(message: object, opts: object) => void} send
+ * @param {?object} state the host's
+ * @returns {{buzz: (name?: string) => void, sendPin: Function, sendAnswer: Function, late: boolean}} An answer or a pin
+ *   is there in no time. `late` = it isn't (and the page goes on trying)
+ */
+export function useReplies(send, state) {
+  const qKey = useRef(null);
+  qKey.current = state?.qKey ?? null;
+  const [late, setLate] = useState(false);
+  const lateTimer = useRef(0);
+  const reply = useCallback((obj, opts) => send({ ...obj, qKey: qKey.current }, opts), [send]);
+  const submit = useCallback(
+    (obj) => {
+      const onArrived = () => {
+        clearTimeout(lateTimer.current);
+        setLate(false);
+      };
+      onArrived(); // (whatever was under way before doesn't matter any more)
+      lateTimer.current = setTimeout(() => setLate(true), LATE);
+      reply(obj, { life: ANSWER_LIFE, onArrived });
+    },
+    [reply],
+  );
+  useEffect(() => () => clearTimeout(lateTimer.current), []);
+  const buzz = useCallback((name) => reply({ type: "buzz", name }, { life: TAP_LIFE }), [reply]);
+  const sendPin = useCallback((lat, lng) => submit({ type: "pin", lat, lng }), [submit]);
+  const sendAnswer = useCallback((value) => submit({ type: "answer", value }), [submit]);
+  return { buzz, sendPin, sendAnswer, late };
+}
+
 /** Phone-side room: join, buzz, submit a pin; mirrors the host's state. */
 export function usePlayerRoom(code) {
   const [status, setStatus] = useState("connecting");
   const [state, setState] = useState(null); // { phase, qKey, lockedBy }
-  const stateRef = useRef(null);
-  stateRef.current = state;
   const [edition, setEdition] = useState(null); // the host's skin (kept while the host is briefly gone)
   const [name, setName] = useState("");
   const [team, setTeam] = useState(null); // the id of the one we have joined
@@ -898,36 +1033,11 @@ export function usePlayerRoom(code) {
       onStatus: setStatus,
       // null = the host has left → fall back to the lobby screen.
       onMessage: (_channel, obj) => {
-        setEdition((was) => hostEdition(obj) || was);
-        if (obj && !obj.launch) calm.current = true;
-        setState(
-          obj
-            ? {
-                phase: PHASES.includes(obj.phase) ? obj.phase : "idle",
-                here: Array.isArray(obj.here) ? strings(obj.here) : null,
-                round: Number.isInteger(obj.round) && obj.round >= DEPARTURE ? obj.round : 0,
-                launch: !!obj.launch && calm.current, // (whoever comes in the middle of it waits until it is over)
-                qKey: str(obj.qKey) || null,
-                asked: str(obj.asked),
-                quick: !!obj.quick,
-                lockedBy: str(obj.lockedBy) || null,
-                out: strings(obj.out),
-                misses: num(obj.misses, 0),
-                retry: !!obj.retry,
-                teams: safeTeams(obj.teams),
-                options: strings(obj.options),
-                mapTile: obj.mapTile === "satellite" ? "satellite" : "map",
-                scores: normalizePhoneScores(obj.scores),
-                ended: !!obj.ended,
-                gameId: str(obj.gameId),
-                quizTitle: str(obj.quizTitle),
-                mode: obj.mode === "teams" ? "teams" : "solo",
-                needsPass: !!obj.needsPass,
-                admitted: strings(obj.admitted),
-                rejected: strings(obj.rejected),
-              }
-            : null,
-        );
+        const now = normalizeState(obj);
+        if (now?.edition) setEdition(now.edition);
+        if (now && !now.launch) calm.current = true;
+        // (whoever comes in the middle of the flight waits until it is over)
+        setState(now && { ...now, launch: now.launch && calm.current });
         // relayed player-creation result addressed to THIS device (matched by reqId).
         // The host only ever broadcasts a TERMINAL result — a real id, or an
         // explicit { failed:true } — so this never fires mid-flight.
@@ -982,28 +1092,8 @@ export function usePlayerRoom(code) {
     },
     [send],
   );
-  // Buzzes, pins and answers are stamped with the question they're for, so the host can drop
-  // a stale redelivery or a late tap that lands after the question already moved on.
-  const reply = useCallback((obj, opts) => send({ ...obj, qKey: stateRef.current?.qKey ?? null }, opts), [send]);
-  const buzz = useCallback(() => reply({ type: "buzz", name }, { life: TAP_LIFE }), [reply, name]);
-  // An answer or a pin is there in no time. If it isn't, the phone says so (and goes on trying).
-  const [late, setLate] = useState(false);
-  const lateTimer = useRef(0);
-  const submit = useCallback(
-    (obj) => {
-      const onArrived = () => {
-        clearTimeout(lateTimer.current);
-        setLate(false);
-      };
-      onArrived(); // (whatever was under way before doesn't matter any more)
-      lateTimer.current = setTimeout(() => setLate(true), LATE);
-      reply(obj, { life: ANSWER_LIFE, onArrived });
-    },
-    [reply],
-  );
-  useEffect(() => () => clearTimeout(lateTimer.current), []);
-  const sendPin = useCallback((lat, lng) => submit({ type: "pin", lat, lng }), [submit]);
-  const sendAnswer = useCallback((value) => submit({ type: "answer", value }), [submit]);
+  const { buzz: press, sendPin, sendAnswer, late } = useReplies(send, state);
+  const buzz = useCallback(() => press(name), [press, name]);
   // `mayReturn`: the page is only being hidden. If it comes back, it joins again by itself.
   const leave = useCallback(
     ({ mayReturn = false } = {}) => {

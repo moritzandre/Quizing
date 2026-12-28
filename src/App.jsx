@@ -2,12 +2,15 @@
    APP SHELL (routing, persistence)
    --------------------------------------------------------------------
    Coarse hash routing mirrors the current view to window.location.hash
-   (#/, #/play, #/setup/<id>, #/builder, #/leaderboard, #/join/<code>) so
-   a refresh returns to the right place. The host buzzer room lives here
-   so both setup and play can drive it; phones land directly on #/join.
+   (#/, #/play, #/setup/<id>, #/builder, #/leaderboard, #/join/<code>, see
+   lib/address.js) so a refresh returns to the right place. The host buzzer
+   room lives here so both setup and play can drive it, and so do the chats
+   of a show, which go on from the studio into the game; phones land
+   directly on #/join.
    ==================================================================== */
 
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useCallback, useState, useEffect, useRef, lazy, Suspense } from "react";
+import { GUESTS, guestPage, hashFor, parseHash } from "./lib/address.js";
 import { loadJSON, saveJSON, removeKey, loadWithLegacy } from "./lib/storage.js";
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
@@ -25,6 +28,7 @@ import HomeView from "./components/HomeView.jsx";
 import LockedLanding from "./components/LockedLanding.jsx";
 import Swap from "./components/Swap.jsx";
 import { useHostRoom, lastRoom } from "./components/useRoom.js";
+import { useShow } from "./components/useShow.js";
 import { useAdmin } from "./components/useAdmin.js";
 import { useAwake } from "./components/useAwake.js";
 import { useI18n } from "./i18n/I18nProvider.jsx";
@@ -40,42 +44,34 @@ const HostRemoteView = lazy(() => import("./components/HostRemoteView.jsx"));
 const LeaderboardView = lazy(() => import("./components/LeaderboardView.jsx"));
 const StatsView = lazy(() => import("./components/StatsView.jsx"));
 const AdminView = lazy(() => import("./components/AdminView.jsx"));
+// A game for an audience.
+const StudioView = lazy(() => import("./components/show/StudioView.jsx"));
+const ShowRoom = lazy(() => import("./components/show/ShowRoom.jsx"));
+
+/** Pages that stand alone, for whoever isn't the host: they are there before anything of the host's is loaded. */
+const ALONE = {
+  join: JoinView,
+  present: PresenterView,
+  host: HostRemoteView,
+  me: StatsView, // player stats, global leaderboard
+  seat: lazy(() => import("./components/show/SeatView.jsx")),
+  helper: lazy(() => import("./components/show/HelperView.jsx")),
+  live: lazy(() => import("./components/show/BroadcastView.jsx")),
+  stage: lazy(() => import("./components/show/StagePage.jsx")),
+};
+/** Pages in a stream. Nothing is to be seen there until there is something to see. */
+const ON_AIR = ["live", "stage"];
 
 /** The pages of the host's screen between games. */
-const AT_HOME = ["home", "setup", "builder", "leaderboard", "admin"];
-/** Pages for other devices. They can be open in this very browser (the TV has a window), but are never the host. */
-const GUESTS = ["join", "present", "host"];
+const AT_HOME = ["home", "studio", "setup", "builder", "leaderboard", "admin"];
+/** Those of them on which the players are gathered. */
+const GATHERING = ["studio", "setup"];
 /** Pages that are looked at for a long time without anybody touching them. (The phones see to it themselves.) */
-const WATCHED = ["setup", "play", "present", "host"];
-
-const hashFor = (v) => {
-  if (v.name === "play") return "#/play";
-  if (v.name === "setup") return `#/setup/${v.quiz.id}`;
-  if (v.name === "builder") return "#/builder";
-  if (v.name === "leaderboard") return "#/leaderboard";
-  if (v.name === "join") return `#/join/${v.code}`;
-  if (v.name === "present") return `#/present/${v.code}`;
-  if (v.name === "host") return `#/host/${v.code}`;
-  if (v.name === "me") return "#/me";
-  if (v.name === "admin") return "#/admin";
-  return "#/";
-};
-
-const parseHash = () => {
-  const [seg, arg] = window.location.hash.replace(/^#\/?/, "").split("/");
-  return { seg, arg };
-};
+const WATCHED = ["studio", "setup", "play", "present", "host", "helper"];
 
 function App() {
   // Initialise from the hash so a phone hitting #/join/<code> renders instantly.
-  const [view, setView] = useState(() => {
-    const { seg, arg } = parseHash();
-    if (seg === "join" && arg) return { name: "join", code: arg };
-    if (seg === "present" && arg) return { name: "present", code: arg };
-    if (seg === "host" && arg) return { name: "host", code: arg };
-    if (seg === "me") return { name: "me" };
-    return { name: "home" };
-  });
+  const [view, setView] = useState(() => guestPage() ?? { name: "home" });
   const [quizzes, setQuizzes] = useState([]);
   const [game, setGame] = useState(null);
   const [lastPlayers, setLastPlayers] = useState(["", ""]);
@@ -87,6 +83,21 @@ function App() {
 
   const room = useHostRoom();
   const admin = useAdmin();
+  // Host surfaces (build / start / host a room) are gated behind admin sign-in
+  // ONLY when Supabase is configured. Unconfigured (offline/LAN) stays fully
+  // open, exactly as before — the SDK is tree-shaken out and admin is dormant.
+  // The remembered "host without it" choice only counts while the backend is
+  // unreachable: once it answers again, the sign-in gate is back in force.
+  const backendDown = isSupabaseConfigured && !admin.reachable;
+  const mayHost = !isSupabaseConfigured || (admin.ready && (admin.isAdmin || (backendDown && offlineHost)));
+
+  // The chats of a show: from the studio until it is ended, also while another page is up.
+  const onShow = view.name === "studio" || (view.name === "play" && !!game?.show);
+  const show = useShow(loaded && mayHost && (onShow || room.sealed), room.buzzFor);
+  // (it lives next to the pages, and these change more often than it has to know)
+  const persistRef = useRef(null);
+  const changeGame = useCallback((update) => persistRef.current(update), []);
+  const takeOff = useRef(null); // the id of a show that starts with the press of a button in the studio
 
   // Phones, TV and host remote wear whatever edition this screen wears.
   const { setEdition: setRoomEdition } = room;
@@ -121,21 +132,31 @@ function App() {
   // The page was loaded again: the room comes back under the same code, and with it everybody's phone (their
   // scores are bound to the deviceId). If this very tab had it open, it does so in any case; otherwise only
   // along with its game. Every other tab of this browser knows both as well, and the TV's window even starts
-  // with a copy of what this tab knows: none of them must become a second host.
-  const { reopen: reopenRoom } = room;
+  // with a copy of what this tab knows: none of them must become a second host. (A show has a room of its own,
+  // which comes back with it: see ShowRoom.)
+  const { reopen: reopenRoom, closeShow } = room;
   useEffect(() => {
-    const { seg } = parseHash();
+    const { seg } = parseHash(window.location.hash);
     if (!loaded || GUESTS.includes(seg)) return;
     const goesOn = seg === "play" && gameRef.current && gameRef.current.stage !== "end";
+    if (seg === "studio" || (goesOn && gameRef.current.show)) return;
     reopenRoom(lastRoom({ here: true }) || (goesOn && lastRoom()));
   }, [loaded, reopenRoom]);
+  // Now it's the living room's turn: the show's room is closed, with everything it knows, and the one that was
+  // open here before is back.
+  const atHome = view.name === "setup" || (view.name === "play" && !!game && !game.show);
+  useEffect(() => {
+    if (!atHome || !room.sealed) return;
+    closeShow();
+    reopenRoom(lastRoom({ here: true }));
+  }, [atHome, room.sealed, closeShow, reopenRoom]);
 
   useAwake(WATCHED.includes(view.name));
 
   // The rounds are stops of a journey; between games the scenery is at the first of them. While the players
   // are gathered, it is where the journey starts.
   useEffect(() => {
-    if (AT_HOME.includes(view.name)) emitCue("here", { n: view.name === "setup" ? DEPARTURE : 0 });
+    if (AT_HOME.includes(view.name)) emitCue("here", { n: GATHERING.includes(view.name) ? DEPARTURE : 0 });
   }, [view.name]);
   /* navigate: update view state and mirror it to the hash */
   const go = (v) => {
@@ -148,15 +169,10 @@ function App() {
   useEffect(() => {
     if (!loaded) return;
     const resolve = () => {
-      const { seg, arg } = parseHash();
-      if (seg === "join" && arg) {
-        setView({ name: "join", code: arg });
-      } else if (seg === "present" && arg) {
-        setView({ name: "present", code: arg });
-      } else if (seg === "host" && arg) {
-        setView({ name: "host", code: arg });
-      } else if (seg === "me") {
-        setView({ name: "me" });
+      const { seg, arg } = parseHash(window.location.hash);
+      const alone = guestPage();
+      if (alone) {
+        setView(alone);
       } else if (seg === "play") {
         // An ended game is kept in state for the final-scores screen but is no
         // longer "in progress" — match the home screen's resume gating.
@@ -165,10 +181,8 @@ function App() {
         const builtIn = [...Object.values(XMAS_QUIZZES), SAMPLE, NERD_QUIZ, NFL_QUIZ];
         const quiz = [...builtIn, ...quizzesRef.current].find((q) => q.id === arg);
         setView(quiz ? { name: "setup", quiz } : { name: "home" });
-      } else if (seg === "leaderboard") {
-        setView({ name: "leaderboard" });
-      } else if (seg === "admin") {
-        setView({ name: "admin" });
+      } else if (["studio", "leaderboard", "admin"].includes(seg)) {
+        setView({ name: seg });
       } else if (seg === "builder") {
         if (viewRef.current.name === "builder") return; // keep the live draft
         if (window.location.hash !== "#/") window.history.replaceState(null, "", "#/");
@@ -196,13 +210,14 @@ function App() {
     if (g && g.stage !== "end") saveJSON("game", g);
     else removeKey("game");
   };
+  persistRef.current = persistGame;
 
-  /* record finished games into the persistent leaderboard, once each */
+  /* record finished games into the persistent leaderboard, once each (a show leaves nothing behind) */
   const recordedRef = useRef(null);
   const leaderboardRef = useRef(leaderboard);
   leaderboardRef.current = leaderboard;
   useEffect(() => {
-    if (!game || game.stage !== "end" || recordedRef.current === game.id) return;
+    if (!game || game.show || game.stage !== "end" || recordedRef.current === game.id) return;
     if (nextNonEmpty(game.quiz, 0) === -1) return; // content-less quiz ended at start — not a real game
     recordedRef.current = game.id;
     const rec = { id: game.id, date: new Date().toISOString(), ...summarizeGame(game) };
@@ -226,18 +241,23 @@ function App() {
    * @param {object} quiz
    * @param {Array<object>} players solo players or team descriptors
    * @param {"solo"|"teams"} [mode="solo"]
+   * @param {?object} [asShow] how it is played for an audience: { id, way, hostPlays }
    */
-  const startGame = (quiz, players, mode = "solo") => {
+  const startGame = (quiz, players, mode = "solo", asShow = null) => {
     const teams = mode === "teams";
-    if (!room.enabled) room.disable(); // (so that no room of another evening comes back with this game)
-    // Only remember manually-typed solo names — phone players rejoin via the
-    // room and teams are session-specific, so persisting them seeds dupes.
-    const manualNames = teams ? [] : players.filter((p) => !p.deviceId).map((p) => p.name);
-    setLastPlayers(manualNames);
-    saveJSON("players", manualNames);
+    if (!asShow) {
+      if (!room.enabled) room.disable(); // (so that no room of another evening comes back with this game)
+      // Only remember manually-typed solo names — phone players rejoin via the
+      // room and teams are session-specific, so persisting them seeds dupes.
+      const manualNames = teams ? [] : players.filter((p) => !p.deviceId).map((p) => p.name);
+      setLastPlayers(manualNames);
+      saveJSON("players", manualNames);
+    }
     const ri = nextNonEmpty(quiz, 0);
+    const id = uid();
+    if (asShow) takeOff.current = id;
     persistGame({
-      id: uid(),
+      id,
       quiz: deepClone(quiz),
       mode: teams ? "teams" : "solo",
       players: players.map((p, i) => {
@@ -249,6 +269,7 @@ function App() {
           color: p.color || colorAt(i),
           emoji: p.emoji || emojiAt(i, edition),
           ...(p.profileId ? { profileId: p.profileId } : {}),
+          ...(p.chat ? { chat: p.chat } : {}),
         };
         if (deviceIds.length) base.deviceIds = deviceIds;
         if (p.members) base.members = p.members;
@@ -263,8 +284,17 @@ function App() {
       used: {},
       tile: null,
       guesses: {},
+      ...(asShow ? { show: asShow } : {}),
     });
     go({ name: "play" });
+  };
+
+  /** The show is over: everybody goes home, and nothing is left of the viewers. */
+  const endShow = () => {
+    show?.end();
+    room.endShow();
+    if (game?.show) persistGame(null);
+    go({ name: "home" });
   };
 
   const editQuiz = (quiz) => {
@@ -330,48 +360,16 @@ function App() {
     </div>
   );
 
-  // Phone join page — standalone, renders before the data-load gate.
-  if (view.name === "join")
+  const Alone = ALONE[view.name];
+  if (Alone)
     return (
-      <Suspense fallback={loadingFallback}>
-        <JoinView code={view.code} />
+      <Suspense fallback={ON_AIR.includes(view.name) ? null : loadingFallback}>
+        <Alone code={view.code} />
       </Suspense>
     );
 
-  // TV presenter page — standalone, read-only, renders before the data-load gate.
-  if (view.name === "present")
-    return (
-      <Suspense fallback={loadingFallback}>
-        <PresenterView code={view.code} />
-      </Suspense>
-    );
-
-  // Host remote control page — standalone, renders before the data-load gate.
-  if (view.name === "host")
-    return (
-      <Suspense fallback={loadingFallback}>
-        <HostRemoteView code={view.code} />
-      </Suspense>
-    );
-
-  // Player stats / global leaderboard — standalone, renders before the data-load gate.
-  if (view.name === "me")
-    return (
-      <Suspense fallback={loadingFallback}>
-        <StatsView />
-      </Suspense>
-    );
-
-  if (!loaded) return loadingFallback;
-
-  // Host surfaces (build / start / host a room) are gated behind admin sign-in
-  // ONLY when Supabase is configured. Unconfigured (offline/LAN) stays fully
-  // open, exactly as before — the SDK is tree-shaken out and admin is dormant.
-  if (isSupabaseConfigured && !admin.ready) return loadingFallback; // brief: avoids flashing host UI
-  // The remembered "host without it" choice only counts while the backend is
-  // unreachable: once it answers again, the sign-in gate is back in force.
-  const backendDown = isSupabaseConfigured && !admin.reachable;
-  if (isSupabaseConfigured && !admin.isAdmin && !(backendDown && offlineHost))
+  if (!loaded || (isSupabaseConfigured && !admin.ready)) return loadingFallback; // brief: avoids flashing host UI
+  if (!mayHost)
     return (
       <LockedLanding
         admin={admin}
@@ -399,6 +397,8 @@ function App() {
               game={game}
               admin={admin}
               backendDown={backendDown}
+              showOpen={room.sealed}
+              onStudio={() => go({ name: "studio" })}
               onPlay={(quiz) => go({ name: "setup", quiz })}
               onNew={() => go({ name: "builder", draft: { id: uid(), title: "", rounds: [] } })}
               onTemplate={newFromTemplate}
@@ -407,7 +407,7 @@ function App() {
               onDuplicate={duplicateQuiz}
               onDelete={(quiz) => persistQuizzes(quizzes.filter((x) => x.id !== quiz.id))}
               onResume={() => {
-                reopenRoom(lastRoom());
+                if (!game.show) reopenRoom(lastRoom());
                 go({ name: "play" });
               }}
               onDiscard={() => persistGame(null)}
@@ -427,14 +427,32 @@ function App() {
             />
           )}
 
+          {view.name === "studio" &&
+            (show ? (
+              <StudioView
+                quizzes={allQuizzes}
+                show={show}
+                room={room}
+                game={game?.show && game.stage !== "end" ? game : null}
+                onStart={({ quiz, players, show: asShow }) => startGame(quiz, players, "solo", asShow)}
+                onResume={() => go({ name: "play" })}
+                onBack={home}
+                onEnd={endShow}
+              />
+            ) : (
+              <div className="pt-[42vh]">{loading}</div>
+            ))}
+
           {view.name === "play" && game && (
             <PlayView
               game={game}
               setGame={persistGame}
               room={room}
+              show={game.show ? show : null}
+              takeOff={takeOff.current === game.id}
               onExit={() => {
                 if (game.stage === "end") persistGame(null);
-                home();
+                go({ name: game.show ? "studio" : "home" });
               }}
             />
           )}
@@ -450,6 +468,18 @@ function App() {
           {view.name === "admin" && <AdminView admin={admin} onBack={home} />}
         </Suspense>
       </Swap>
+      {show && (
+        <Suspense fallback={null}>
+          <ShowRoom
+            show={show}
+            room={room}
+            game={game?.show ? game : null}
+            setGame={changeGame}
+            quizzes={allQuizzes}
+            page={view.name}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

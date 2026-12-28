@@ -1,0 +1,103 @@
+/* ====================================================================
+   A SEAT AT THE TABLE OF A SHOW
+   --------------------------------------------------------------------
+   Another streamer plays along from home: they need what the TV shows and
+   what a phone can do, on one page and over one connection.
+   ==================================================================== */
+
+import { useCallback, useEffect, useRef } from "react";
+import { linkTo } from "../../lib/address.js";
+import { atBuzzer } from "../../lib/roomState.js";
+import { SCREEN_BEAT } from "../../lib/screens.js";
+import { ticking } from "../../lib/ticker.js";
+import { useMirror, useReplies } from "../useRoom.js";
+import { useKnock } from "./useKnock.js";
+import { useWay } from "./useWay.js";
+
+const CHANNELS = ["state", "present", "live"];
+
+/**
+ * @param {?string} code the key out of the link
+ * @returns what `usePresenterRoom` gives a TV (`present`, `live`, `buzzer`, …) and `usePlayerRoom` a phone (`state`,
+ *   `buzz`, `sendPin`, `sendAnswer`, `late`), and besides: `me`, `knock`, `leave` (see useKnock.js), `show` and `signs`
+ *   (lib/stream/payload.js), `tell({sound, ready})` = how this page is doing, and `pictureLink()` = the address of a
+ *   picture for the guest's own stream
+ */
+export function useSeat(code) {
+  const way = useWay(code, "seat");
+  const lock = way?.lock;
+  const { connRef, status, said, alive, edition, launching } = useMirror(way, CHANNELS, (state) => {
+    // The host doesn't see us (their page was loaded again): then we speak up right away.
+    if (state && !state.here?.includes(lock.id) && performance.now() - reported.current > 1000) report.current();
+  });
+  const { state = null, present = null, live = null, door } = said;
+  const { buzzer, out } = atBuzzer(state);
+  const { me, knock, leave } = useKnock({ connRef, lock, door });
+  const say = useCallback((message, opts) => connRef.current?.say(message, { key: message.type, ...opts }), [connRef]);
+  const { buzz, sendPin, sendAnswer, late } = useReplies(say, state);
+
+  // How we are doing, said after every change and every few seconds. How long that takes to arrive is part of it.
+  const about = useRef({ sound: false, ready: false, lag: null });
+  const inside = me.standing === "in";
+  const reported = useRef(-Infinity); // when we did so last
+  const report = useRef(() => {});
+  report.current = () => {
+    if (!inside) return;
+    const at = (reported.current = performance.now());
+    say(
+      { type: "seat", ...about.current },
+      { life: SCREEN_BEAT, onArrived: () => (about.current.lag = Math.round(performance.now() - at)) },
+    );
+  };
+  useEffect(() => {
+    if (!inside) return;
+    report.current();
+    const goodbye = () => say({ type: "seat", gone: true }, { life: 0 });
+    window.addEventListener("pagehide", goodbye);
+    const stop = ticking(SCREEN_BEAT, () => report.current());
+    return () => {
+      window.removeEventListener("pagehide", goodbye);
+      stop();
+    };
+  }, [inside, say]);
+  const tell = useCallback((news) => {
+    about.current = { ...about.current, ...news };
+    report.current();
+  }, []);
+
+  // (The host's door has to know its key as well, so we say it whenever somebody asks for the address.)
+  const pictureLink = useCallback(() => {
+    const { key, argument } = lock.picture();
+    say({ type: "stage", key }, { life: SCREEN_BEAT });
+    return linkTo(`#/live/${argument}`);
+  }, [lock, say]);
+
+  return {
+    status,
+    state,
+    present,
+    live,
+    launching,
+    alive,
+    edition,
+    sealed: true,
+    show: state?.show ?? null,
+    signs: state?.signs ?? null,
+    names: null,
+    buzzer,
+    out,
+    lockedBy: state?.lockedBy ?? null,
+    misses: state?.misses ?? 0,
+    scores: state?.scores ?? [],
+    deviceId: me.id,
+    late,
+    buzz,
+    sendPin,
+    sendAnswer,
+    me,
+    knock,
+    leave,
+    tell,
+    pictureLink,
+  };
+}

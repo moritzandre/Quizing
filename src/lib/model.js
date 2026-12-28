@@ -397,10 +397,18 @@ export const isChat = (player) => !!player?.chat && player.id === chatDevice(pla
 /** Ids that only the host's page gives away. Whoever goes by one of them in the network is lying. */
 export const isReserved = (deviceId) => deviceId === HOST_DEVICE || str(deviceId).startsWith(chatDevice(""));
 
-/** How a show is played (untrusted). null = this is a game in somebody's living room. */
+/**
+ * How a show is played (untrusted). null = this is a game in somebody's living room. `off` = the chats that sit out until
+ * further notice (their logins).
+ */
 const normalizeShow = (raw) =>
   raw && typeof raw === "object" && str(raw.id)
-    ? { id: raw.id, way: ["guests", "host"].includes(raw.way) ? raw.way : "chat", hostPlays: !!raw.hostPlays }
+    ? {
+        id: raw.id,
+        way: ["guests", "host"].includes(raw.way) ? raw.way : "chat",
+        hostPlays: !!raw.hostPlays,
+        off: strings(raw.off).filter(Boolean).slice(0, 20),
+      }
     : null;
 
 /** Seconds as a clock shows them: 65 → "1:05". */
@@ -2317,7 +2325,7 @@ function revealData(type, q) {
 }
 
 /** Current question for a game (jeopardy via the open tile), or null. */
-function currentQuestion(game) {
+export function currentQuestion(game) {
   const round = game.quiz?.rounds?.[game.ri];
   if (!round) return null;
   return round.type === "jeopardy"

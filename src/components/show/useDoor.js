@@ -1,0 +1,202 @@
+/* ====================================================================
+   THE ROOM OF A SHOW, on the host's side
+   --------------------------------------------------------------------
+   It is closed: encrypted, and whoever has one of its links can only knock.
+   Who is let in is kept in lib/stream/door.js, the locks are made in
+   lib/seal.js. Neither is loaded in a living room. Everything else is as in
+   any other room (useRoom.js, which is the only one to use this).
+   ==================================================================== */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { memory } from "../../lib/memory.js";
+import { isRoomHeld } from "../../lib/roomTab.js";
+import { ticking } from "../../lib/ticker.js";
+
+/** The room's keys and who has a place in it: for all tabs of this browser, and its links for the next evening, too. */
+const kept = memory("localStorage", "quiznight.show");
+/** What lies over the picture: a break goes on when this page is loaded again. */
+const keptCover = memory("sessionStorage", "quiznight.cover");
+
+const NOBODY = { links: null, guests: [], picture: { there: false, onAir: false, seen: null } };
+/** So long (ms) the last words of a room have to get out. */
+const FAREWELL = 1200;
+
+/** The guests that are here, listed like the players' phones of a living room. */
+const whoIsHere = (guests) =>
+  Object.fromEntries(
+    guests
+      .filter(({ role, standing }) => role === "guest" && standing === "in")
+      .map(({ id, name, emoji, color }) => [id, { name, teamId: null, emoji, color, profileId: null }]),
+  );
+
+/**
+ * @param {object} room what useHostRoom does for us: `begin(name, {lock, sift})` opens a room, `leave()` closes it,
+ *   `farewell(words, ms)` as well, but says something on some channels first, `command` hands an action to the game,
+ *   `setParticipants` says who is there, `tellShow` and `tellRemotes` add something to the channels `state` and `host`
+ * @returns {{sealed: boolean, show: {state: string, links: ?object}, openShow: Function, closeShow: Function, endShow:
+ *   Function, guests: object[], admit: Function, dismiss: Function, refuseAll: Function, renew: Function,
+ *   letEverybodyIn: Function, picture: object, cover: ?object, setCover: Function, pushShow: Function, hostShow:
+ *   ?object, pushHostShow: Function, panel: Function, onPanel: Function}}
+ *   `sealed` = this is the room of a show; `show.state` = "closed", "opening", "open", "elsewhere" (another tab of this
+ *   browser has it) or "failed"; `closeShow` = leave it, but everybody keeps their place, `endShow` = nobody does, only
+ *   the links stay the same; `guests` and `picture` as in `host.show` (lib/stream/payload.js)
+ */
+export function useDoor({ begin, leave, farewell, command, setParticipants, tellShow, tellRemotes }) {
+  const doorRef = useRef(null);
+  const wanted = useRef(null); // the attempt to open it that is under way, or has succeeded
+  const parting = useRef(null); // a room that is still saying goodbye
+  const [state, setState] = useState("closed");
+  const [now, setNow] = useState(NOBODY);
+
+  /* ---- what a show adds to what everybody hears ---- */
+  const frame = useRef(null);
+  const [cover, setCoverNow] = useState(() => keptCover.read());
+  const coverRef = useRef(cover);
+  // (The cover comes by itself.)
+  const pushShow = useCallback(
+    (next) => {
+      frame.current = next;
+      tellShow({ ...next, cover: coverRef.current });
+    },
+    [tellShow],
+  );
+  const setCover = useCallback(
+    (next) => {
+      coverRef.current = next;
+      keptCover.write(next);
+      setCoverNow(next);
+      if (doorRef.current) tellShow({ ...frame.current, cover: next });
+    },
+    [tellShow],
+  );
+  const [hostShow, setHostShow] = useState(null);
+  const pushHostShow = useCallback(
+    (show) => {
+      setHostShow(show);
+      tellRemotes({ show });
+    },
+    [tellRemotes],
+  );
+
+  /* ---- what is pressed in its panel, here or by a helper ---- */
+  const actions = useRef(null);
+  const onPanel = useCallback((handle) => {
+    actions.current = handle;
+    return () => {
+      if (actions.current === handle) actions.current = null;
+    };
+  }, []);
+  // (what `onPanel` doesn't take is for the game)
+  const panel = useCallback(
+    (action, args = {}) => void (actions.current?.(action, args, { byHost: true }) || command(action, args)),
+    [command],
+  );
+
+  /* ---- opening and closing it ---- */
+  const openShow = useCallback(async () => {
+    if (wanted.current) return;
+    const mine = (wanted.current = {}); // (whoever closes it in the meantime takes that away)
+    setState("opening");
+    try {
+      const [{ createHostLock }, { mayPass }, { createDoor }] = await Promise.all([
+        import("../../lib/seal.js"),
+        import("../../lib/stream/gate.js"),
+        import("../../lib/stream/door.js"),
+        parting.current,
+      ]);
+      if (wanted.current !== mine) return;
+      const door = createDoor(
+        {
+          memory: kept,
+          onChange(next) {
+            setNow(next);
+            setParticipants(whoIsHere(next.guests));
+          },
+        },
+        { createHostLock, mayPass },
+      );
+      const elsewhere = await isRoomHeld(door.lock.room);
+      if (wanted.current !== mine) return;
+      if (elsewhere) {
+        wanted.current = null;
+        setState("elsewhere");
+        return;
+      }
+      leave(); // (a living room that was open can be brought back later)
+      doorRef.current = door;
+      begin(door.lock.room, {
+        lock: door.lock,
+        sift(raw, from) {
+          const msg = door.hear(raw, from);
+          return msg?.type === "ctrl" && actions.current?.(msg.action, msg.args ?? {}, { byHost: false }) ? null : msg;
+        },
+      });
+      setNow(door.get());
+      setState("open");
+    } catch (problem) {
+      console.error(problem);
+      if (wanted.current !== mine) return;
+      wanted.current = null;
+      setState("failed");
+    }
+  }, [begin, leave, setParticipants]);
+
+  /* The pictures in OBS keep what they show when we are cut off. So the last thing they hear is that there is nothing to
+     be shown any more. */
+  const closeShow = useCallback(
+    (card = null) => {
+      wanted.current = null;
+      setState("closed");
+      if (!doorRef.current) return;
+      const words = {
+        present: { stage: "lobby", quizTitle: frame.current?.title },
+        live: { stage: "lobby" },
+        names: {},
+      };
+      tellShow({ ...frame.current, cover: card && { card, until: null } });
+      parting.current = farewell(words, FAREWELL);
+      doorRef.current = frame.current = null;
+      setNow(NOBODY);
+      setHostShow(null);
+    },
+    [farewell, tellShow],
+  );
+  const endShow = useCallback(() => {
+    doorRef.current?.forget();
+    closeShow("thanks");
+    setCover(null);
+  }, [closeShow, setCover]);
+
+  useEffect(() => {
+    if (state === "open") return ticking(5000, () => doorRef.current?.tick());
+  }, [state]);
+
+  /* ---- who comes in ---- */
+  const admit = useCallback((id, as) => doorRef.current?.admit(id, as), []);
+  const dismiss = useCallback((id) => doorRef.current?.dismiss(id), []);
+  const refuseAll = useCallback(() => doorRef.current?.refuseAll(), []);
+  const renew = useCallback((kind) => doorRef.current?.renew(kind), []);
+  const letEverybodyIn = useCallback((yes) => doorRef.current?.letEverybodyIn(yes), []);
+
+  return {
+    sealed: state === "open",
+    show: { state, links: now.links },
+    openShow,
+    closeShow,
+    endShow,
+    guests: now.guests,
+    admit,
+    dismiss,
+    refuseAll,
+    renew,
+    letEverybodyIn,
+    picture: now.picture,
+    cover,
+    setCover,
+    pushShow,
+    hostShow,
+    pushHostShow,
+    panel,
+    onPanel,
+  };
+}

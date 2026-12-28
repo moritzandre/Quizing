@@ -19,6 +19,7 @@ const STATE = {
       color: "#6366f1",
       emoji: "robot",
       host: true,
+      asks: true,
       chat: false,
       cam: null,
     },
@@ -28,7 +29,8 @@ const STATE = {
       channel: "mira_plays",
       color: "#6366f1",
       emoji: "chat",
-      host: false,
+      host: true,
+      asks: false,
       chat: true,
       cam: null,
     },
@@ -39,6 +41,7 @@ const STATE = {
       color: "#f43f5e",
       emoji: "cow",
       host: false,
+      asks: false,
       chat: false,
       cam: "a8_Xk2",
     },
@@ -115,6 +118,7 @@ const HOST = {
   guests: [
     {
       id: "k3v0",
+      row: "p2x9",
       name: "Tom",
       channel: "tom",
       color: "#f43f5e",

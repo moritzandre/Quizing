@@ -147,6 +147,18 @@ describe("the studio", () => {
     });
     const joined = withCast(alone, cast({ way: "guests", guestChats: "team", myChat: false }, [guest("tom")]));
     expect(joined.players).toMatchObject([{ id: "tom", score: 40, chat: "tom", deviceIds: ["tom", "chat:tom"] }]);
+    // somebody comes back with another device: it is the same place, with the same points
+    const phone = guest("toms_phone", { row: "tom", channel: "tom" });
+    expect(cast({ way: "guests", myChat: false }, [phone])[0]).toMatchObject({ id: "tom", deviceIds: ["toms_phone"] });
+    const back = withCast(game, cast({ way: "guests" }, [phone]));
+    expect(back.players.map((p) => [p.id, p.score, p.deviceIds.join()])).toEqual([
+      ["chat:mira", 40, "chat:mira"],
+      ["tom", 40, "toms_phone"],
+      ["chat:tom", 40, "chat:tom"],
+    ]);
+    // a chat that has a place of its own already keeps it
+    const team = withCast(game, cast({ way: "guests", guestChats: "team" }, [guest("tom")]));
+    expect(team).toBe(game);
   });
 
   it("leaves out what could cost a channel, and gives everybody time", () => {
