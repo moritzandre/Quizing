@@ -39,6 +39,7 @@ import TopBand from "./picture/TopBand.jsx";
 import { crownAt, crownOnCard, kindOf } from "./picture/tiles.js";
 import { useLeaving } from "./picture/useLeaving.js";
 import { useMoment } from "./picture/useMoment.js";
+import { useNewPlace } from "./picture/useNewPlace.js";
 import { useObs } from "./picture/useObs.js";
 import { useSteps } from "./picture/useSteps.js";
 import "./picture/picture.css";
@@ -97,6 +98,7 @@ export default function Picture({ room, lost = false }) {
   const kept = useRef(wanted);
   if (!cameras.leaving) kept.current = wanted;
   const { tiles, layout } = kept.current;
+  const stage = useNewPlace(layout.stage);
   const open = cameras.done === OPENING.length;
   const out = !playing && !cameras.done;
   const place = fitInto(layout, { width: w, height: h });
@@ -173,8 +175,9 @@ export default function Picture({ room, lost = false }) {
             />
             {/* It stays where it is behind a card, so that nothing in it starts anew. */}
             <div
-              className={`absolute transition-opacity delay-(--hold) duration-500 ${playing && !rolling ? "" : "opacity-0"}`}
-              style={{ left: layout.stage.x, top: layout.stage.y, width: layout.stage.w, height: layout.stage.h }}
+              ref={stage.it}
+              className={`absolute transition-opacity delay-(--hold) ${stage.away ? "duration-200" : "duration-500"} ${playing && !rolling && !stage.away ? "" : "opacity-0"}`}
+              style={{ left: stage.box.x, top: stage.box.y, width: stage.box.w, height: stage.box.h }}
             >
               <StageFrame room={room} view="picture" className="h-full w-full" loud={upright ? false : undefined} />
             </div>
