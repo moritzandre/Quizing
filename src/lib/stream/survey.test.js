@@ -197,16 +197,25 @@ describe("what is probably the same", () => {
       ...crowd(3, "Julia"),
       ...crowd(2, "Julian"),
     ]);
-    expect(survey.suggestions().map(({ from, into, sure }) => `${from.said} ${sure ? "=" : "?"} ${into.said}`)).toEqual(
-      [
-        "Mario Kart 8 = Mario Kart",
-        "Peperoni = Pepperoni",
-        "Monkye = Monkey",
-        "Donkey ? Monkey",
-        "Mario ? Mario Kart",
-        "Julian ? Julia",
-      ],
-    );
+    const said = ({ from, into, sure }) => `${from.said} ${sure ? "=" : "?"} ${into.said}`;
+    expect(survey.suggestions().map(said)).toEqual([
+      "Mario Kart 8 = Mario Kart",
+      "Peperoni = Pepperoni",
+      "Monkye = Monkey",
+      "Donkey ? Monkey",
+      "Mario ? Mario Kart",
+      "Julian ? Julia",
+    ]);
+    // … and one word more may make something else of it, unless only few say it like that
+    const lost = asked([
+      ...crowd(20, "Hair"),
+      ...crowd(12, "Hair ties"),
+      ...crowd(15, "Phone"),
+      ...crowd(3, "Phone again"),
+      ...crowd(8, "Keys"),
+      ...crowd(7, "my keys"),
+    ]);
+    expect(lost.suggestions().map(said)).toEqual(["My keys = Keys", "Phone again = Phone", "Hair ties ? Hair"]);
   });
 
   it("comes with what makes the most difference first, and without crumbs", () => {

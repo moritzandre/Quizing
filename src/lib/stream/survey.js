@@ -134,27 +134,27 @@ function isPlural(a, b) {
   return PLURAL.has(added) && one.length > (added === "s" ? 2 : 1); // (ein Ei ist kein Eis)
 }
 
+/**
+ * Do so many slips of the finger lead from one to the other? A letter too many, one too few, another one, or two that
+ * have changed places. (Only where they differ there is something to try. That keeps it quick, even if a chat floods the
+ * survey with a hundred ways to write "Donaudampfschifffahrtsgesellschaft".)
+ */
+function isNear(a, b, slips) {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  if (x === y) return true;
+  if (!slips) return false;
+  const after = (m, n) => isNear(x.slice(m), y.slice(n), slips - 1);
+  return after(1, 1) || after(1, 0) || after(0, 1) || (x[0] === y[1] && x[1] === y[0] && after(2, 2));
+}
 const digitsOf = (s) => s.replace(/\D/g, "");
-/** A slip of the finger: one letter too many, too few, another one, or two that have changed places. Long words: two. */
+/** One slip, in a long word two. (Whoever gets both the first and the last letter wrong means something else.) */
 function isSlip(a, b) {
   const length = Math.min(a.length, b.length);
   const most = length >= 8 ? 2 : length >= 5 ? 1 : 0;
-  if (!most || Math.abs(a.length - b.length) > most) return false;
-  if (a[0] !== b[0] && a.at(-1) !== b.at(-1)) return false; // (that spares nine of ten the work)
-  let older = null;
-  let before = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    let least = i;
-    for (let j = 1; j <= b.length; j++) {
-      row[j] = Math.min(row[j - 1] + 1, before[j] + 1, before[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (older && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], older[j - 2] + 1);
-      least = Math.min(least, row[j]);
-    }
-    if (least > most) return false;
-    [older, before] = [before, row];
-  }
-  return before[b.length] <= most && digitsOf(a) === digitsOf(b); // (Halo 2 isn't Halo 3)
+  if (!most || Math.abs(a.length - b.length) > most || (a[0] !== b[0] && a.at(-1) !== b.at(-1))) return false;
+  return isNear(a, b, most) && digitsOf(a) === digitsOf(b); // (Halo 2 isn't Halo 3)
 }
 
 /** Words in front that change nothing: "extra cheese", "aufs Handy", "and ham". */
@@ -182,15 +182,20 @@ const isAlike = (a, b) =>
 /** A slip is something that few make, beside those who write it properly: this many of them, or a single one. */
 const FEW = 0.2;
 const undoubled = (letters) => letters.replace(/(.)\1+/gu, "$1");
+/** The part of a series: "Mario Kart 8", "GTA V". */
+const PART = /^(?:\d+|[ivx]+)$/;
 /**
- * Of two that are alike: can it be done without looking twice? "Oliven" and "Olive", "Pepperoni" and "Peperoni", "Handy
- * checken" and "Handy" are the same. But if half as many say "donkey" as say "monkey", that is no slip, and whoever says
- * "Mario" doesn't have to mean "Mario Kart".
+ * Of two that are alike: can it be done without looking twice? "Oliven" and "Olive", "Pepperoni" and "Peperoni", "extra
+ * Käse" and "Käse" are the same, and so is what only few write or put a little differently. But if half as many say
+ * "donkey" as say "monkey", that is no slip, hair ties are no hair, and whoever says "Mario" doesn't have to mean "Mario
+ * Kart".
  */
-const isSure = (from, into, areFew) =>
-  isPlural(from.letters, into.letters) ||
-  undoubled(from.letters) === undoubled(into.letters) ||
-  (isSlip(from.letters, into.letters) ? areFew : from.words.length > into.words.length);
+function isSure(from, into, areFew) {
+  if (isPlural(from.letters, into.letters) || undoubled(from.letters) === undoubled(into.letters)) return true;
+  if (from.words.length <= into.words.length) return areFew && isSlip(from.letters, into.letters);
+  const more = from.words.find((word, i) => word !== into.words[i]);
+  return areFew || SMALL_WORDS.has(more) || PART.test(more);
+}
 
 /** More pairs than these only come from a chat that is up to something. */
 const MOST_PAIRS = 20;
