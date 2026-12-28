@@ -36,6 +36,9 @@ import Figure from "./Figure.jsx";
 import TopBoard from "./TopBoard.jsx";
 import { HALF, WIDE } from "./looks.js";
 
+/** "on" leads on, "round" = what this round is played with (the board, a list, a clip), "rest" = for the odd case. */
+const KINDS = ["on", "round", "rest"];
+
 /** What the button says that takes the next step of a ladder. */
 function ladderWord({ type, now, morphProgress }) {
   if (type === "clip") return "play.extendClip";
@@ -104,14 +107,13 @@ function TvCard({ remote: { screens, tvWish, live } }) {
  * @param {object} props.remote What useRemote returns.
  * @param {?{Careful: React.ElementType, reveal: (props: object) => React.ReactNode}} [props.show] null in a living room.
  *   `Careful` = a Button that asks back, for what can't be undone; `reveal` draws the one that brings the answer.
- * @param {?("on"|"round"|"rest")} [props.only] One kind of them, where the others stand somewhere else: "on" leads on,
- *   "round" = what this round is played with (the board, a list, a clip), "rest" = for the odd case.
+ * @param {string[]} [props.kinds] Some of the KINDS, where the others stand somewhere else.
  */
-export default function Buttons({ remote, show = null, only = null }) {
+export default function Buttons({ remote, show = null, kinds = KINDS }) {
   const { t } = useI18n();
   const { present, live, screens, sendCtrl, tvWish } = remote;
   const { stage, waiting, type, revealed, collecting, asking, racing, ladder, hasClip } = remote;
-  const [on, round, rest] = ["on", "round", "rest"].map((kind) => !only || only === kind);
+  const [on, round, rest] = KINDS.map((kind) => kinds.includes(kind));
   const Skip = show?.Careful ?? Button;
   const open = stage === "question" && !revealed;
   const reveal = {
