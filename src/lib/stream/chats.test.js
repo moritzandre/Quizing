@@ -810,6 +810,9 @@ describe("a rehearsal", () => {
     say("anna:Queen");
     pass(0.5);
     expect(table.buzzes).toMatchObject([{ worth: 5 }]);
+    show.drop("g/0-1");
+    show.rehearse(true);
+    expect(show.get()).toMatchObject({ key: null, live: null }); // (what was skipped isn't asked again)
   });
 
   it("is told when there is something new to go by", async () => {
