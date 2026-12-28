@@ -6,12 +6,18 @@
 
 import { CABINET as XMAS } from "../../xmas/games/index.js";
 import { PAINTS } from "../../pixelSprites.js";
+import { pigrace } from "./pigrace.js";
 
 // (placeholders, until the farm's own games are here)
 const { sleigh, tree, snowman } = XMAS.games;
 
 export const CABINET = {
-  games: { fishing: sleigh, beanstalk: tree, pigrace: sleigh, mine: snowman },
+  games: {
+    fishing: sleigh,
+    beanstalk: tree,
+    pigrace,
+    mine: snowman,
+  },
   palette: PAINTS,
   sparks: ["#ffd36b", "#8fcf4d", "#ee8560", "#7fd3e0", "#fffaf0"],
   hats: "farm",
