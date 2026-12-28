@@ -416,7 +416,8 @@ describe.each([
       vi.unstubAllGlobals();
     });
 
-    it("never says by which names the brokers know us (whoever goes by the same one throws us out)", async () => {
+    // (Those with a link to a closed one can read some of what is said. That it isn't in there is in closed.test.js.)
+    it.skipIf(closed)("never says by which names the brokers know us: whoever takes one throws us out", async () => {
       const h = await host();
       const phone = await guest();
       h.say("state", { phase: "buzz" });

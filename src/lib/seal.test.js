@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toBytes, toText } from "./bytes.js";
 import { randomBytes } from "./cipher.js";
+import { roomTopics } from "./realtime.js";
 import { createGuestLock, createHostLock, sealed } from "./seal.js";
 
 /* The locks by themselves. What they are good for once somebody tries to get in is in closed.test.js. */
@@ -109,14 +110,39 @@ describe("the locks", () => {
     expect(heard).toEqual([expect.objectContaining({ channel: "beat" }), { channel: "state", text: said }]);
   });
 
+  it("know whom every channel is for, and don't open a new one to everybody by mistake", () => {
+    const host = hostLock();
+    const channels = Object.keys(roomTopics(host.room)).filter((channel) => channel !== "up");
+    for (const channel of channels) expect(() => host.seal(channel, "{}")).not.toThrow();
+    const anybody = createGuestLock(host.links.guest);
+    expect(channels.filter((channel) => anybody.reads(channel))).toEqual(["beat", "door"]);
+    expect(() => host.seal("chat", "{}")).toThrow();
+  });
+
+  it("wonder once who is speaking, if that may be the host after a reload", async () => {
+    const { kim } = await together();
+    kim.open("beat", hostLock().seal("beat", `{"n":${++clock}}`));
+    expect(kim.doubtful).toBe(true);
+    kim.ask("{}");
+    expect(kim.doubtful).toBe(false);
+  });
+
   it("add little to what is said, however many people ask at once", async () => {
     const { host, kim } = await together();
     for (const text of ["{}", "x".repeat(3000)]) {
       expect(host.seal("state", text).length - text.length).toBeLessThan(150);
-      expect(kim.seal(text).length - text.length).toBeLessThan(150);
+      expect(kim.seal(text).length - text.length).toBeLessThan(150 + 256); // (its length is nobody's business)
     }
     for (let i = 0; i < 1000; i++) host.open(kim.ask("{}"));
     expect(host.seal("beat", `{"n":${++clock}}`).length).toBeLessThan(2500);
+  });
+
+  it("are none the worse for more people than there is room for stamps on an envelope", () => {
+    const anybody = () => ({ key: toText(randomBytes(32)), role: "guest", name: "?" });
+    const host = hostLock(7, { seats: Array.from({ length: 260 }, anybody) });
+    const kim = createGuestLock(host.links.guest);
+    host.open(kim.ask("{}"));
+    expect(kim.open("beat", host.seal("beat", `{"n":${++clock}}`))).toHaveLength(1);
   });
 
   it("know somebody again after a reload, and go by the same two words for them", async () => {
