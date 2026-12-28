@@ -10,7 +10,7 @@
    ==================================================================== */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Play, RotateCcw } from "lucide-react";
+import { Film, Play, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import ClipControls from "./ClipControls.jsx";
 import ClipProblem from "./ClipProblem.jsx";
@@ -242,7 +242,7 @@ export default function YouTubePlayer({
 
   if (failed)
     return (
-      <ClipProblem href={`https://www.youtube.com/watch?v=${videoId}`} link={t("play.openOnYoutube")}>
+      <ClipProblem href={onTransport && `https://www.youtube.com/watch?v=${videoId}`} link={t("play.openOnYoutube")}>
         {t("play.clipBlocked")}
       </ClipProblem>
     );
@@ -294,17 +294,22 @@ export default function YouTubePlayer({
           />
         )}
 
-        {/* full cover: a play/replay poster that hides the thumbnail + title */}
+        {/* full cover: a poster that hides the thumbnail + title. The host can play it from there; on
+            every other page it would only play there, so nothing can be pressed on those */}
         {fullCover && (
           <div className="absolute inset-0 flex items-center justify-center bg-stone-900">
-            <button
-              onClick={toggle}
-              disabled={!ready}
-              aria-label={t(state === "ended" ? "play.restart" : "play.play")}
-              className="flex h-20 w-20 items-center justify-center rounded-full bg-white/95 text-stone-900 shadow-lg transition hover:scale-105 active:scale-95 disabled:opacity-40"
-            >
-              {state === "ended" ? <RotateCcw size={32} /> : <Play size={34} className="ml-1" fill="currentColor" />}
-            </button>
+            {onTransport ? (
+              <button
+                onClick={toggle}
+                disabled={!ready}
+                aria-label={t(state === "ended" ? "play.restart" : "play.play")}
+                className="flex h-20 w-20 items-center justify-center rounded-full bg-white/95 text-stone-900 shadow-lg transition hover:scale-105 active:scale-95 disabled:opacity-40"
+              >
+                {state === "ended" ? <RotateCcw size={32} /> : <Play size={34} className="ml-1" fill="currentColor" />}
+              </button>
+            ) : (
+              <Film size={72} strokeWidth={1.25} className="text-white/25" aria-hidden />
+            )}
           </div>
         )}
       </div>

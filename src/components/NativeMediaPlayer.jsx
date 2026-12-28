@@ -113,7 +113,7 @@ function FilePlayer({
 
   if (failed)
     return (
-      <ClipProblem href={url} link={t("play.openLink")}>
+      <ClipProblem href={onTransport && url} link={t("play.openLink")}>
         {t("play.fileFailed")}
       </ClipProblem>
     );

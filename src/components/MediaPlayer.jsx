@@ -27,7 +27,8 @@ import NativeMediaPlayer from "./NativeMediaPlayer.jsx";
  * @param {number|null} [props.end] Clip out-point (seconds) — the ladder's current end.
  * @param {{n:number,action:string}|null} [props.transport] Remote transport (play | pause | restart) on n change.
  * @param {(action: string) => void} [props.onTransport] The clip's own buttons go through the transport too
- *   (so that other screens follow), instead of operating only this player.
+ *   (so that other screens follow), instead of operating only this player. Only the host has them, and with them
+ *   the link to a clip that can't be played here: its title is the answer.
  * @param {boolean} [props.controls] Show the player's own control bar (false = headless, transport-driven).
  * @param {boolean} [props.reverse] Play the audio reversed — only possible for direct file sources
  *   (YouTube/Spotify embeds expose no samples), so it's a no-op for those.
