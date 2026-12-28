@@ -29,7 +29,7 @@ function openFake(memory) {
       asked.push({ to: `${method} ${path}`, query, body, at: Math.round((Date.now() - begin) / 1000) });
       return answer(`${method} ${path}`, body);
     },
-    memory: { read: () => memory, write: (value) => (memory = JSON.parse(JSON.stringify(value))) },
+    memory: { read: () => memory, write: (news) => (memory = JSON.parse(JSON.stringify({ ...memory, ...news }))) },
     logIn: vi.fn(async () => ({ ok: true })),
   };
 }
@@ -307,7 +307,7 @@ describe("the desk", () => {
       open(["predict"]);
       desk.tell("start", game());
       await pass(1);
-      choose();
+      open([], {}, account.memory.read()); // (the page is loaded anew, on top of it)
       asked = [];
       desk.tell("start", game(), { rehearsal });
       desk.tell("result", game(), { rehearsal });

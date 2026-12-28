@@ -457,7 +457,10 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     logOut,
     check,
     helix,
-    /** Something small that should be there again after a reload, together with the log-in. It comes back as anything. */
-    memory: { read: () => luggage, write: (value) => (luggage = value) },
+    /**
+     * Small things that should be there again after a reload, together with the log-in: everybody adds their own, under
+     * names of their own. It comes back as anything.
+     */
+    memory: { read: () => luggage, write: (news) => (luggage = { ...luggage, ...news }) },
   };
 }

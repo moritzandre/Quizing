@@ -22,11 +22,14 @@ const inTime = async (promise, ms = 1000) => {
 };
 const sent = { is_sent: true, message_id: "m", drop_reason: null };
 const unnamed = (n) => `Player ${n}`;
+let kept; // what is left of a page that is loaded anew
+const memory = { read: () => kept, write: (news) => (kept = JSON.parse(JSON.stringify({ ...kept, ...news }))) };
+const load = () => (channel = openChannel({ get: () => ({ who }), helix, memory }, { every, unnamed }));
 
 beforeEach(() => {
   vi.useFakeTimers();
-  [asked, answers, who, begin] = [[], [], { id: "1" }, Date.now()];
-  channel = openChannel({ get: () => ({ who }), helix }, { every, unnamed });
+  [asked, answers, who, begin, kept] = [[], [], { id: "1" }, Date.now(), null];
+  load();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -261,8 +264,8 @@ describe("a prediction", () => {
     outcomes: titles.map((title, i) => ({ id: `o${i + 1}`, title })),
     ...more,
   });
-  const open = (more) => channel.prediction.open({ title: "Who wins the quiz?", players, ...more });
-  const resolve = (winner) => channel.prediction.resolve({ players, winner });
+  const open = (more) => channel.prediction.open({ show: "s1", title: "Who wins the quiz?", players, ...more });
+  const resolve = (winner, more) => channel.prediction.resolve({ show: "s1", players, winner, ...more });
   const settled = () => asked.filter(({ to }) => to === "PATCH /predictions").map(({ body }) => body);
 
   it("is about the players, and is settled with the one who has won", async () => {
@@ -299,15 +302,36 @@ describe("a prediction", () => {
     expect(settled()).toEqual([{ broadcaster_id: "1", id: "p1", status: "CANCELED" }]);
   });
 
-  it("is found again after the page has been loaded anew, by the names in it", async () => {
+  it("is found again after the page has been loaded anew, whoever has left since, or has another name now", async () => {
+    answers = [fine(), fine(running(named)), fine(running(named)), fine()];
+    await open();
+    load();
+    const later = [
+      { id: "c", name: "Benjamin" },
+      { id: "f", name: "Late" },
+    ];
+    expect(await resolve("c", { players: later })).toEqual({ ok: true });
+    expect(settled()).toEqual([{ broadcaster_id: "1", id: "p1", status: "RESOLVED", winning_outcome_id: "o3" }]);
+  });
+
+  it("is found by the names in it when nothing else is left, because the host has had to log in once more", async () => {
     for (const titles of [named, [1, 2, 3, 4, 5].map(unnamed)]) {
-      answers = [fine(running(titles)), fine(running(titles)), fine()];
-      expect(await open()).toEqual({ ok: true }); // it is open, and stays the only one
-      const later = [...players, { id: "f", name: "Late" }];
-      expect(await channel.prediction.resolve({ players: later, winner: "b" })).toEqual({ ok: true });
+      answers = [fine(running(titles)), fine()];
+      expect(await resolve("b", { players: [...players, { id: "f", name: "Late" }] })).toEqual({ ok: true });
       expect(settled().pop()).toMatchObject({ status: "RESOLVED", winning_outcome_id: "o2" });
     }
-    expect(asked.some(({ to }) => to === "POST /predictions")).toBe(false);
+  });
+
+  it("is never settled with the winner of another show, but given back when that one begins", async () => {
+    answers = [fine(), fine(running(named)), fine(running(named)), fine(), fine(running(named, { id: "p2" }))];
+    await open();
+    expect(await open({ show: "s2" })).toEqual({ ok: true }); // (the first one has ended without Twitch hearing of it)
+    expect(settled()).toEqual([{ broadcaster_id: "1", id: "p1", status: "CANCELED" }]);
+    expect(asked.at(-1).to).toBe("POST /predictions");
+    answers = [fine(running(named, { id: "p2" })), fine(running(named, { id: "p2" })), fine()];
+    expect(await resolve("a")).toEqual({ ok: true }); // (its end gets through after all, too late)
+    expect(await resolve("b", { show: "s2" })).toEqual({ ok: true });
+    expect(settled().slice(1)).toMatchObject([{ id: "p2", status: "RESOLVED", winning_outcome_id: "o2" }]);
   });
 
   it("isn't mistaken for one that the host has started by hand, not even if it is about the same players", async () => {
@@ -319,7 +343,7 @@ describe("a prediction", () => {
       answers = [fine(theirs), fine(theirs), fine(theirs)];
       expect(await open()).toEqual({ ok: false, reason: "busy" });
       expect(await resolve("a")).toEqual({ ok: true });
-      expect(await channel.prediction.cancel({ players })).toEqual({ ok: true });
+      expect(await channel.prediction.cancel({ show: "s1", players })).toEqual({ ok: true });
     }
     expect(settled()).toEqual([]);
   });

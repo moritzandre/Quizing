@@ -248,7 +248,10 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
   /* ---- a prediction: who wins? ---- */
 
   const inTurn = queue();
-  let known = null; // the one this page has started: {id, places}
+  /** The one that was opened here last, also after a reload: {id, show, places}, `places` = player → outcome. */
+  const ours = () => account.memory.read()?.prediction ?? {};
+  /** What the host starts by hand hasn't got it, and is none of our business. */
+  const isMarked = ({ title }) => !!title?.startsWith(MARK);
 
   /** What is going on in the channel, whoever has started it. (400 = the channel has no channel points.) */
   async function running() {
@@ -257,49 +260,60 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
     const [last] = res.data;
     return { ok: true, now: ["ACTIVE", "LOCKED"].includes(last?.status) ? last : null };
   }
+  /** Without an outcome that has won, everybody gets their points back. */
+  async function close({ id }, won) {
+    const how = won ? { status: "RESOLVED", winning_outcome_id: won } : { status: "CANCELED" };
+    const { ok, reason } = await helix("PATCH", "/predictions", {}, { broadcaster_id: me(), id, ...how });
+    return ok ? { ok } : no(reason);
+  }
   /**
-   * Which player stands for which outcome. After the page has been loaded anew, ours is told by its mark and by the names
-   * in it; one that the host has started by hand is left alone.
-   * @returns {?Map<string, string>} null = that isn't ours
+   * Which player of this show stands for which outcome. If the host has had to log in once more in the middle of it, only
+   * the mark and the names are left to go by.
+   * @returns {?Record<string, string>} null = it isn't about this show
    */
-  function placesIn(now, players) {
-    if (now.id === known?.id) return known.places;
-    if (!now.title?.startsWith(MARK)) return null;
+  function placesIn(now, show, players) {
+    if (now.id === ours().id) return ours().show === show ? ours().places : null;
+    if (!isMarked(now)) return null;
     for (const hide of [false, true]) {
       const titles = outcomesOf(players, unnamed, hide);
       const places = (now.outcomes ?? []).map(({ title, id }) => [players[titles.indexOf(title)]?.id, id]);
-      if (places.length && places.every(([player]) => player)) return new Map(places);
+      if (places.length && places.every(([player]) => player)) return Object.fromEntries(places);
     }
     return null;
   }
-  async function settle(winner, players) {
+  async function settle({ show, players, winner }) {
     const { ok, reason, now } = await running();
     if (!ok) return no(reason);
-    const places = now && placesIn(now, players);
-    if (!places) return { ok: true }; // there is none, or somebody has settled it by hand
-    const place = places.get(winner);
-    const end = place ? { status: "RESOLVED", winning_outcome_id: place } : { status: "CANCELED" };
-    const res = await helix("PATCH", "/predictions", {}, { broadcaster_id: me(), id: now.id, ...end });
-    return res.ok ? { ok: true } : no(res.reason);
+    const places = now && placesIn(now, show, players);
+    return places ? close(now, places[winner]) : { ok: true }; // (or somebody has settled it by hand)
   }
 
   const prediction = {
     /** Can this channel have one at all? (Nothing happens by asking.) */
     look: () => inTurn(running).then(({ ok, reason }) => (ok ? { ok } : no(reason))),
 
+    /** Have the viewers of this show been able to bet? */
+    isOf: (show) => ours().show === show,
+
     /**
-     * Lets the viewers bet on who wins. If it is open already, because the page has been loaded anew, that is fine.
+     * Lets the viewers bet on who wins. It is opened once for every show.
      * @param {object} what
+     * @param {string} what.show its id
      * @param {string} what.title it begins with "[Quiz-Bot]", whatever is written
      * @param {{id: string, name: string}[]} what.players two to ten
      * @param {number} [what.seconds] how long bets are taken
      */
-    open: ({ title, players, seconds = 120 }) =>
+    open: ({ show, title, players, seconds = 120 }) =>
       inTurn(async () => {
         if (players.length < FEWEST || players.length > MOST) return no("players");
         const { ok, reason, now } = await running();
         if (!ok) return no(reason);
-        if (now) return placesIn(now, players) ? { ok } : no("busy");
+        if (now) {
+          if (now.id === ours().id && ours().show === show) return { ok };
+          if (!isMarked(now)) return no("busy");
+          const left = await close(now); // (of a show that has ended without Twitch hearing of it)
+          if (!left.ok) return left;
+        }
         const start = (hide) =>
           helix(
             "POST",
@@ -316,7 +330,8 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
         if (made.status === 400) made = await start(true); // Twitch has a filter for names
         if (!made.ok) return no(made.status === 400 ? "unavailable" : made.reason);
         const { id, outcomes = [] } = made.data[0] ?? {};
-        known = { id, places: new Map(players.map((player, i) => [player.id, outcomes[i]?.id])) };
+        const places = Object.fromEntries(players.map((player, i) => [player.id, outcomes[i]?.id]));
+        account.memory.write({ prediction: { id, show, places } });
         return { ok };
       }),
 
@@ -324,13 +339,14 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
      * The show is over: whoever has bet on the winner gets the points. In a draw everybody gets their own ones back, and
      * also if the winner has come too late to be bet on.
      * @param {object} what
-     * @param {{id: string, name: string}[]} what.players the same as for `open`
+     * @param {string} what.show its id
+     * @param {{id: string, name: string}[]} what.players those who are in it by now
      * @param {?string} what.winner the id of one of them, null = a draw
      */
-    resolve: ({ players, winner }) => inTurn(() => settle(winner, players)),
+    resolve: (what) => inTurn(() => settle(what)),
 
     /** There won't be a winner: everybody gets their points back. */
-    cancel: ({ players }) => inTurn(() => settle(null, players)),
+    cancel: ({ show, players }) => inTurn(() => settle({ show, players })),
   };
 
   return { say, announce, makeClip, nextAd, shoutOut, prediction };

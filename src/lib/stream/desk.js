@@ -84,7 +84,6 @@ export function openDesk(account, { every = ticking } = {}) {
   let clock = null;
   let shouting = null; // stops the shout-outs that are on their way
   let over = null; // {id, at}: the show that has been played to the end, and when that was
-  let betting = null; // the show whose viewers have been asked to bet
 
   let known = account.get();
   /** @type {DeskState} */
@@ -137,12 +136,13 @@ export function openDesk(account, { every = ticking } = {}) {
 
   /** The viewers' bets on who wins: taken when the show starts, settled when it is over. */
   async function bet(moment, game) {
-    const { players } = game;
+    const { id: show, players } = game;
     const first = leadersOf(rankStandings(players));
+    const title = titleOf("predict", game) ?? t("account.text.predict");
     const { ok, reason } = await {
-      start: () => channel.prediction.open({ title: titleOf("predict", game) ?? t("account.text.predict"), players }),
-      end: () => channel.prediction.resolve({ players, winner: first.length === 1 ? first[0].id : null }),
-      stop: () => channel.prediction.cancel({ players }),
+      start: () => channel.prediction.open({ show, title, players }),
+      end: () => channel.prediction.resolve({ show, players, winner: first.length === 1 ? first[0].id : null }),
+      stop: () => channel.prediction.cancel({ show, players }),
     }[moment]();
     note("predict", ok ? null : reason);
   }
@@ -183,7 +183,7 @@ export function openDesk(account, { every = ticking } = {}) {
     if (moment === "end") over = { id: game.id, at: Date.now() };
     // What has been bet is settled, even if the host has switched this off since. Or given back, if it has become a
     // rehearsal: whoever wins that hasn't won.
-    const bets = betting === game.id && may("predict");
+    const bets = channel.prediction.isOf(game.id) && may("predict");
     if (rehearsal) return void (last && bets && bet("stop", game));
     if (moment === "start" && !herald.begins(game.id)) return;
     const behind = (Number.isFinite(measured) ? measured : BEHIND) + (UNFOLDS[moment] ?? 0);
@@ -192,7 +192,6 @@ export function openDesk(account, { every = ticking } = {}) {
     if (can(moment) && fits) herald.tell(moment, textOf(moment, game), factsIn(game), { lang, behind });
     if (moment === "stop") herald.hush();
     if (can("predict") || bets) {
-      if (moment === "start") betting = game.id;
       if (moment === "end") later(Date.now() + behind * 1000, () => bet(moment, game));
       else if (moment === "start" || moment === "stop") bet(moment, game);
     }
