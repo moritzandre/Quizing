@@ -324,11 +324,13 @@ function missedBy(type, q, said, pin) {
  * none. In rounds the host scores by hand, that's nobody.
  * @param {object} round
  * @param {object} q One of its questions.
- * @param {{ids: string[], answers?: object, pins?: object, took?: object}} given Who plays along, and
- *   by id: what they answered, where they put their pin, how many ms they took.
+ * @param {{ids: string[], answers?: object, pins?: object, took?: object, shares?: object, crowd?: ?number[]}} given
+ *   Who plays along, and by id: what they answered, where they put their pin, how many ms they took. In a show
+ *   also `shares`: a chat gets this part of the points (0…1: so many of its voters were right), and `crowd`:
+ *   the votes of an audience whose opinion was asked, per option.
  * @returns {Record<string, number>}
  */
-export function scoreAnswers(round, q, { ids, answers = {}, pins = {}, took = {} }) {
+export function scoreAnswers(round, q, { ids, answers = {}, pins = {}, took = {}, shares = {}, crowd = null }) {
   if (!q || !answersTogether(round)) return {};
   const { type } = round;
   const worth = num(q.points, 10);
@@ -338,14 +340,15 @@ export function scoreAnswers(round, q, { ids, answers = {}, pins = {}, took = {}
   }
   const quick = speedCounts(round);
   const full = (id) => (quick ? speedPoints(worth, took[id], round.timer) : worth);
-  const votes = (q.options || []).map((_, i) => ids.filter((id) => answers[id] === i).length);
-  const crowd = type === "crowdsays" ? crowdWinners(votes, q.mode) : [];
+  const votes = (q.options || []).map((_, i) => ids.filter((id) => answers[id] === i).length + num(crowd?.[i], 0));
+  const favourites = type === "crowdsays" ? crowdWinners(votes, q.mode) : [];
   const typed = type === "typeit" ? q.answer : batchAnswerText(type, q);
   const earned = (id) => {
     const said = answers[id];
-    if (BINARY_TYPES.includes(type)) return said === q.correct ? full(id) : 0;
-    if (type === "crowdsays") return crowd.includes(said) ? worth : 0;
+    if (type === "crowdsays") return favourites.includes(said) ? worth : 0;
     if (type === "spectrum") return numOrNull(said) == null ? 0 : spectrumScore(said, q.target, worth, q.band);
+    if (numOrNull(shares[id]) != null) return Math.round(worth * shares[id]);
+    if (BINARY_TYPES.includes(type)) return said === q.correct ? full(id) : 0;
     return matchTyped(said, typed, q.accept) ? full(id) : 0;
   };
   return Object.fromEntries(ids.map((id) => [id, earned(id)]).filter(([, pts]) => pts > 0));
@@ -380,6 +383,25 @@ export const HOST_RUN_TYPES = ["whoknows", "anythingle", "toplist"];
 
 /** True if the players race for the buzzer: the first to press answers out loud. */
 export const isBuzzRace = (round) => !!round && !answersTogether(round) && !HOST_RUN_TYPES.includes(round.type);
+
+/* ---- shows ----
+   In a game for an audience (lib/stream/), the chat of a channel can play along. It is a player like the
+   others, and what it says comes under the id of a device that no phone can have. */
+
+/** The device of a host who plays along on their own page. */
+export const HOST_DEVICE = "host";
+/** The device that a channel's chat is, and the id of its player if it plays for itself. */
+export const chatDevice = (login) => `chat:${login}`;
+/** A player who is nothing but a chat: nobody sits there who could take a turn. */
+export const isChat = (player) => !!player?.chat && player.id === chatDevice(player.chat);
+/** Ids that only the host's page gives away. Whoever goes by one of them in the network is lying. */
+export const isReserved = (deviceId) => deviceId === HOST_DEVICE || str(deviceId).startsWith(chatDevice(""));
+
+/** How a show is played (untrusted). null = this is a game in somebody's living room. */
+const normalizeShow = (raw) =>
+  raw && typeof raw === "object" && str(raw.id)
+    ? { id: raw.id, way: ["guests", "host"].includes(raw.way) ? raw.way : "chat", hostPlays: !!raw.hostPlays }
+    : null;
 
 /** Seconds as a clock shows them: 65 → "1:05". */
 export const fmtClock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -956,6 +978,7 @@ export function isAnyTarget(target, guess) {
  */
 export function anyTurnOrder(players) {
   return (Array.isArray(players) ? players : [])
+    .filter((p) => !isChat(p)) // (rounds with turns are a conversation at the table)
     .map((p, i) => ({ id: str(p?.id), i, score: num(p?.score, 0) }))
     .filter((p) => p.id)
     .sort((a, b) => a.score - b.score || a.i - b.i)
@@ -1371,6 +1394,7 @@ export function normalizeGame(raw) {
       if (p?.color) player.color = str(p.color);
       if (p?.emoji) player.emoji = str(p.emoji);
       if (p?.profileId) player.profileId = str(p.profileId); // links the entity to a persistent player profile
+      if (/^[a-z0-9_]{1,25}$/.test(str(p?.chat))) player.chat = p.chat; // the channel whose chat plays for it
       return player;
     }),
     ri: num(raw.ri, 0),
@@ -1407,6 +1431,8 @@ export function normalizeGame(raw) {
   // locked-in answers of the current batched round, keyed by question index —
   // { qi: { answers: {entityId: value}, pins: {entityId: {lat,lng}} } } — and
   // `reviewing` marks the end-of-round review pass (qi re-iterates the questions).
+  const show = normalizeShow(raw.show); // additive, only there in a game for an audience
+  if (show) g.show = show;
   g.batch = normalizeBatch(raw.batch);
   g.reviewing = !!raw.reviewing;
   // Coherence guard: reviewing only makes sense on a batched (reveal:"end") round.
@@ -2034,10 +2060,11 @@ const questionKey = (game) =>
 /**
  * Which moment of a game a `live` payload shows. The host's remote stamps its taps with it: a
  * second tap on "next", made before the first one got through, would skip a question.
- * @param {{qKey: string, stage: string, revealed: boolean, review?: boolean, showRecap?: boolean, launch?: boolean}} live
+ * @param {{qKey: string, stage: string, revealed: boolean, review?: boolean, showRecap?: boolean, launch?: boolean,
+ *   closing?: boolean}} live
  */
-export const momentOf = ({ qKey, stage, revealed, review, showRecap, launch }) =>
-  [qKey, stage, !!revealed, !!review, !!showRecap, !!launch].join("|");
+export const momentOf = ({ qKey, stage, revealed, review, showRecap, launch, closing }) =>
+  [qKey, stage, !!revealed, !!review, !!showRecap, !!launch, ...(closing ? ["closing"] : [])].join("|");
 
 /** Who is in a team: the names, from its members or from a list of names (untrusted). */
 const memberNames = (raw) =>
@@ -2057,6 +2084,9 @@ const placeNames = (type, q) => {
   const names = openCards(type, q, Infinity).map((card) => (card.type === "map" ? str(card.name) : ""));
   return names.some(Boolean) ? { places: names } : {};
 };
+
+/** What a hint or clue is before its turn, for those who mustn't know it yet. */
+const FACE_DOWN = "…";
 
 /** Static, per-question display fields for the TV (never includes the answer). */
 function presentQ({ type, reveal }, q) {
@@ -2339,8 +2369,11 @@ function normalizeBoard(raw) {
 /**
  * Build the heavy, static-per-question presenter payload (topic: present).
  * @param {object} game A valid game, or in the lobby what is known of it.
+ * @param {{careful?: boolean, signs?: ?string[]}} [show] In a show: `careful` = hints and clues that are still
+ *   face down stay out of it (then it has to be sent again with every one that is turned over), `signs` = what
+ *   stands in front of the options.
  */
-export function buildPresentQ(game) {
+export function buildPresentQ(game, { careful = false, signs = null } = {}) {
   const quiz = game.quiz;
   const round = beforeStart(game.stage) ? null : quiz?.rounds?.[game.ri];
   const base = {
@@ -2360,6 +2393,14 @@ export function buildPresentQ(game) {
   if (game.stage === "question" && round) {
     const q = currentQuestion(game);
     if (q) base.q = presentQ(round, q);
+    if (q && careful && !game.reviewing)
+      for (const cards of ["hints", "clues"])
+        if (base.q[cards]) {
+          // (how many there are may be seen, so the places stay)
+          const open = new Set(openCards(round.type, base.q, num(game.hintsShown, 1)));
+          base.q[cards] = base.q[cards].filter(hintHasContent).map((card) => (open.has(card) ? card : FACE_DOWN));
+        }
+    if (q && signs) base.q.signs = strings(signs);
   }
   if (game.stage === "board") base.board = jeopardyBoard(game);
   return base;
@@ -2515,7 +2556,8 @@ const liveTransport = (raw) => ({
  * @param {{step?:number, showStandings?:boolean, value?:number, allowNegative?:boolean, recap?:boolean, recapFrom?:object, recapVariant?:string, recapRound?:number, recapTotal?:number, transport?:object, soundOnTv?:boolean, results?:Array<object>, answered?:string[], clock?:{secs:number, left:number, run:boolean}}} [opts]
  *   `results` = the question's `answerRows`; they only travel once the answer is out. `answered` = the ids of
  *   those who have answered already (not what). `launch` = the countdown to the first round is running, or the
- *   flight there.
+ *   flight there. In a show, `closing` = the table is done and the chats still have some seconds, and `show` = what
+ *   there is to say about them (lib/stream/payload.js has made it).
  */
 export function buildLive(game, opts = {}) {
   const round = game.quiz?.rounds?.[game.ri];
@@ -2526,6 +2568,7 @@ export function buildLive(game, opts = {}) {
     color: typeof p.color === "string" ? p.color : null,
     emoji: typeof p.emoji === "string" ? p.emoji : null,
     ...(beforeStart(game.stage) ? { members: memberNames(p.members) } : {}), // (who is in which team)
+    ...(isChat(p) ? { chat: true } : {}),
   }));
   const live = {
     v: 1,
@@ -2562,6 +2605,8 @@ export function buildLive(game, opts = {}) {
     answered: idList(opts.answered),
     clock: liveClock(opts.clock),
     standings,
+    ...(opts.closing ? { closing: true } : {}),
+    ...(opts.show ? { show: opts.show } : {}),
   };
   if (game.revealed && game.stage === "question" && round) {
     const q = currentQuestion(game);
@@ -2630,6 +2675,7 @@ export function normalizePresent(raw) {
     if (q.start != null) o.start = numOrNull(q.start);
     if (q.end != null) o.end = numOrNull(q.end);
     if (Array.isArray(q.options)) o.options = strings(q.options).slice(0, 8);
+    if (Array.isArray(q.signs)) o.signs = strings(q.signs).slice(0, 8);
     if (Array.isArray(q.values)) o.values = q.values.slice(0, 9).map((v) => num(v, 0)); // per step of a clip ladder
     if (Array.isArray(q.hints)) o.hints = q.hints.map(normalizeHint);
     if (Array.isArray(q.clues)) o.clues = q.clues.map(normalizeHint);
@@ -2710,6 +2756,7 @@ export function normalizeLive(raw) {
     review: !!raw.review,
     answered: idList(raw.answered),
     clock: liveClock(raw.clock),
+    closing: !!raw.closing,
     standings: (Array.isArray(raw.standings) ? raw.standings : []).slice(0, 50).map((p) => ({
       id: str(p?.id) || str(p?.name) || "p",
       name: str(p?.name) || "Player",
@@ -2717,6 +2764,7 @@ export function normalizeLive(raw) {
       color: typeof p?.color === "string" ? p.color : null,
       emoji: typeof p?.emoji === "string" ? p.emoji : null,
       ...(Array.isArray(p?.members) ? { members: memberNames(p.members) } : {}),
+      ...(p?.chat === true ? { chat: true } : {}),
     })),
     reveal,
   };

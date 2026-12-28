@@ -1,0 +1,185 @@
+/* ====================================================================
+   WHAT A SHOW ADDS TO THE MESSAGES OF ITS ROOM
+   --------------------------------------------------------------------
+   A show is played in a room like any other game, and has a little more to
+   say: how the picture is to look, what the chats are asked and how they
+   are doing, what helpers have to know, and, to the host's own picture
+   alone, which viewers are ahead.
+
+   Each of these messages is a list of its fields here. The same list makes
+   it on the host's side and checks it on the other one, so nothing gets out
+   that isn't meant to, and nothing gets in that somebody has made up.
+
+   Pure and framework-free.
+   ==================================================================== */
+
+import { num, numOrNull, str } from "../model.js";
+import { cleanName } from "./names.js";
+
+/** The most that take part and score: more rows can't be read on a phone. */
+export const MOST_PLAYERS = 10;
+
+/** What can lie over the picture while nothing is asked: before the show, in a break, during ads, and at the end. */
+export const COVERS = ["soon", "break", "ads", "thanks"];
+
+/* ---- fields ---- */
+
+/** Exactly these fields, each of them checked. Whatever isn't an object is null. */
+const form = (fields) => (raw) =>
+  raw && typeof raw === "object" && !Array.isArray(raw)
+    ? Object.fromEntries(Object.entries(fields).map(([name, read]) => [name, read(raw[name])]))
+    : null;
+const listOf = (most, read) => (raw) =>
+  (Array.isArray(raw) ? raw : [])
+    .slice(0, most)
+    .map(read)
+    .filter((one) => one !== null);
+/** One of these words; otherwise the first of them. */
+const oneOf =
+  (...words) =>
+  (raw) =>
+    words.includes(raw) ? raw : words[0];
+/** A text of this kind, or nothing at all. */
+const like = (pattern) => (raw) => (typeof raw === "string" && pattern.test(raw) ? raw : null);
+
+const text = (most) => (raw) => str(raw).slice(0, most);
+const name = (raw) => cleanName(raw);
+const id = text(64);
+const yes = (raw) => raw === true;
+const count = (raw) => Math.max(0, Math.round(num(raw, 0)));
+const share = (raw) => (numOrNull(raw) === null ? null : Math.max(0, Math.min(1, +raw)));
+const color = like(/^#[0-9a-f]{6}$/i);
+const sprite = like(/^[a-z]{1,20}$/);
+const login = (raw) => like(/^[a-z0-9_]{1,25}$/)(raw) ?? "";
+/** What stands in front of the options: "A" or "1". */
+const signs = (raw) => (Array.isArray(raw) ? raw.slice(0, 8).map((sign) => str(sign).slice(0, 2)) : null);
+/** What a chat has answered: an option, a number, a field of the map, or words that were right. */
+const answer = (raw) => (typeof raw === "number" && Number.isFinite(raw) ? raw : str(raw).slice(0, 60) || null);
+
+const cover = (raw) => (COVERS.includes(raw?.card) ? { card: raw.card, until: numOrNull(raw.until) } : null);
+
+/* ---- the messages ---- */
+
+/** `state.show`: the frame of the show, for everybody in the room. */
+export const showState = form({
+  title: text(120),
+  lang: oneOf("en", "de"),
+  dark: yes,
+  cover,
+  sound: oneOf("host", "picture"),
+  cameras: oneOf("none", "mine", "all"),
+  // OBS changes to these scenes by itself
+  scenes: (raw) => (raw?.game || raw?.cover ? { game: text(80)(raw.game), cover: text(80)(raw.cover) } : null),
+  cast: listOf(
+    MOST_PLAYERS,
+    form({
+      id,
+      name,
+      channel: (raw) => login(raw) || null,
+      color,
+      emoji: sprite,
+      host: yes,
+      chat: yes,
+      cam: like(/^[A-Za-z0-9_]{1,64}$/), // an id of VDO.Ninja, never an address: null = the camera lies under the page
+    }),
+  ),
+});
+
+/** `state.signs` and `present.q.signs`: letters or digits, in turns. */
+export const showSigns = signs;
+
+const chatPhase = oneOf("choice", "number", "slider", "text", "map", "buzz");
+
+/** `live.show`: what the chats are asked, and how they are doing. Nothing in it gives an answer away. */
+export const showLive = form({
+  ask: form({ phase: chatPhase, type: text(20), signs, unit: text(20) }),
+  // their own clock: it rings no alarm, and goes on while the table's stands still
+  clock: (raw) => {
+    const secs = Math.min(600, num(raw?.secs, 0));
+    return secs > 0 ? { secs, left: Math.max(0, Math.min(secs, num(raw.left, secs))), run: !!raw.run } : null;
+  },
+  chats: listOf(
+    MOST_PLAYERS,
+    form({
+      id,
+      login,
+      name,
+      color,
+      voters: count,
+      sits: yes,
+      // the host only fills these in once the answer is out
+      value: answer,
+      share,
+      counts: (raw) => (Array.isArray(raw) ? raw.slice(0, 8).map(count) : null),
+      right: (raw) => (typeof raw === "boolean" ? raw : null),
+    }),
+  ),
+  voters: count,
+  late: count,
+  moment: (raw) =>
+    raw?.n > 0
+      ? {
+          n: count(raw.n),
+          kind: oneOf("buzzer", "overtakes", "lead", "allWrong", "wins")(raw.kind),
+          chat: id(raw.chat),
+        }
+      : null,
+});
+
+/** The channel `names`: the only place where names of viewers travel, and only the host's own picture can read it. */
+export const showNames = form({
+  qKey: text(40),
+  first: listOf(5, form({ name, chat: id })),
+  top: listOf(10, form({ place: count, name, chat: id, points: count })),
+  many: count,
+});
+
+const link = oneOf("off", "connecting", "on", "lost", "refused");
+
+/** `host.show`: what the host's helpers see. They know the answers, but no names of viewers. */
+export const showHost = form({
+  answer: text(300),
+  plays: yes, // the host plays along, so the host's own page keeps the answer to itself
+  link,
+  rehearsal: yes,
+  chats: listOf(
+    MOST_PLAYERS,
+    form({
+      id,
+      login,
+      name,
+      color,
+      state: oneOf("joining", "on", "missing", "suspended"),
+      emotesOnly: yes,
+      subsOnly: yes,
+      followers: (raw) => num(raw, -1),
+      slow: count,
+      unique: yes,
+      delay: (raw) => Math.max(0, num(raw, 0)),
+      measured: count,
+      here: count,
+      voters: count,
+      sits: yes,
+      left: count,
+      top: listOf(8, form({ said: text(60), votes: count, right: yes, struck: yes })),
+    }),
+  ),
+  guests: listOf(
+    30,
+    form({
+      id,
+      name,
+      channel: (raw) => login(raw) || null,
+      color,
+      emoji: sprite,
+      role: oneOf("guest", "helper"),
+      standing: oneOf("waiting", "in", "away"),
+      word: (raw) => text(24)(raw) || null,
+      sound: yes,
+      ready: yes,
+      lag: numOrNull,
+    }),
+  ),
+  cover,
+  picture: (raw) => ({ there: !!raw?.there, onAir: !!raw?.onAir, seen: numOrNull(raw?.seen) }),
+});

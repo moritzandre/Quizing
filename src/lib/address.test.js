@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { guestPage, hashFor, isKey, linkTo, parseHash } from "./address.js";
+
+const KEY = "aB3_-".repeat(12) + "wxyz";
+
+/** A tab, as far as an address is concerned. */
+function tab(hash, { memory = {}, framed = false } = {}) {
+  const win = {
+    location: { hash },
+    history: { replaceState: (_state, _title, to) => (win.location.hash = to) },
+    sessionStorage: { getItem: (k) => memory[k] ?? null, setItem: (k, v) => (memory[k] = v) },
+    memory,
+  };
+  win.parent = framed ? {} : win;
+  return win;
+}
+
+describe("addresses", () => {
+  it("lead to a page and back", () => {
+    for (const hash of ["#/", "#/play", "#/builder", "#/leaderboard", "#/admin", "#/me", "#/studio", "#/privacy"]) {
+      const { seg } = parseHash(hash);
+      expect(hashFor({ name: seg || "home" })).toBe(hash);
+    }
+    expect(hashFor({ name: "setup", quiz: { id: "q1" } })).toBe("#/setup/q1");
+    for (const name of ["join", "present", "host"]) expect(hashFor({ name, code: "ABC123" })).toBe(`#/${name}/ABC123`);
+    expect(linkTo("#/join/ABC", { origin: "https://a.example", pathname: "/Quiz/" })).toBe(
+      "https://a.example/Quiz/#/join/ABC",
+    );
+  });
+
+  it("of an open room lead where they always have", () => {
+    expect(guestPage(tab("#/join/ABC123"))).toEqual({ name: "join", code: "ABC123" });
+    expect(guestPage(tab("#/present/ABC123"))).toEqual({ name: "present", code: "ABC123" });
+    expect(guestPage(tab("#/host/ABC123"))).toEqual({ name: "host", code: "ABC123" });
+    expect(guestPage(tab("#/me"))).toEqual({ name: "me" });
+    for (const hash of ["", "#/", "#/play", "#/setup/x", "#/present", "#/stage"])
+      expect(guestPage(tab(hash))).toBeNull();
+  });
+
+  it("of a show lose their key at once, and the tab remembers it", () => {
+    expect(isKey(KEY)).toBe(true);
+    const win = tab(`#/join/${KEY}`);
+    expect(guestPage(win)).toEqual({ name: "seat", code: KEY });
+    expect(win.location.hash).toBe("#/join");
+    expect(guestPage(win)).toEqual({ name: "seat", code: KEY }); // loaded again
+    expect(guestPage(tab(`#/host/${KEY}`))).toEqual({ name: "helper", code: KEY });
+    expect(guestPage(tab(`#/live/${KEY}`))).toEqual({ name: "live", code: KEY });
+    expect(hashFor({ name: "seat", code: KEY })).toBe("#/join");
+    expect(hashFor({ name: "helper", code: KEY })).toBe("#/host");
+  });
+
+  it("without their key stay where they are: the page says what to do", () => {
+    expect(guestPage(tab("#/join"))).toEqual({ name: "seat", code: null });
+    expect(guestPage(tab("#/live"))).toEqual({ name: "live", code: null });
+    expect(guestPage(tab("#/live", { memory: { "quiznight.link.live": "<script>" } }))).toEqual({
+      name: "live",
+      code: null,
+    });
+    const noMemory = tab(`#/live/${KEY}`);
+    noMemory.sessionStorage = null;
+    expect(guestPage(noMemory)).toEqual({ name: "live", code: KEY });
+  });
+
+  it("know a part of a page from a page", () => {
+    expect(guestPage(tab("#/stage", { framed: true }))).toEqual({ name: "stage" });
+  });
+});

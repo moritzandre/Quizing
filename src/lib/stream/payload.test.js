@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import { showHost, showLive, showNames, showSigns, showState } from "./payload.js";
+
+const travel = (check, message) => check(JSON.parse(JSON.stringify(message)));
+
+const STATE = {
+  title: "Quiz Friday",
+  lang: "de",
+  dark: true,
+  cover: { card: "break", until: 1_798_000_000_000 },
+  sound: "picture",
+  cameras: "all",
+  scenes: { game: "Quiz", cover: "Quiz break" },
+  cast: [
+    {
+      id: "host",
+      name: "Mira",
+      channel: "mira_plays",
+      color: "#6366f1",
+      emoji: "robot",
+      host: true,
+      chat: false,
+      cam: null,
+    },
+    {
+      id: "chat:mira_plays",
+      name: "Miras Chat",
+      channel: "mira_plays",
+      color: "#6366f1",
+      emoji: "chat",
+      host: false,
+      chat: true,
+      cam: null,
+    },
+    {
+      id: "k3v0",
+      name: "Tom",
+      channel: null,
+      color: "#f43f5e",
+      emoji: "cow",
+      host: false,
+      chat: false,
+      cam: "a8_Xk2",
+    },
+  ],
+};
+
+const LIVE = {
+  ask: { phase: "choice", type: "choice", signs: ["1", "2", "3", "4"], unit: "km" },
+  clock: { secs: 20, left: 12.5, run: true },
+  chats: [
+    {
+      id: "chat:mira_plays",
+      login: "mira_plays",
+      name: "Miras Chat",
+      color: "#6366f1",
+      voters: 143,
+      sits: false,
+      value: 2,
+      share: 0.57,
+      counts: [10, 20, 82, 31],
+      right: true,
+    },
+    {
+      id: "chat:tom",
+      login: "tom",
+      name: "Toms Chat",
+      color: null,
+      voters: 12,
+      sits: true,
+      value: null,
+      share: null,
+      counts: null,
+      right: null,
+    },
+  ],
+  voters: 155,
+  late: 7,
+  moment: { n: 3, kind: "overtakes", chat: "chat:mira_plays" },
+};
+
+const NAMES = {
+  qKey: "2-0",
+  first: [{ name: "Kaffeefuchs", chat: "chat:mira_plays" }],
+  top: [{ place: 1, name: "Kaffeefuchs", chat: "chat:mira_plays", points: 120 }],
+  many: 88,
+};
+
+const HOST = {
+  answer: "Eiffelturm",
+  plays: true,
+  link: "on",
+  rehearsal: false,
+  chats: [
+    {
+      id: "chat:mira_plays",
+      login: "mira_plays",
+      name: "Miras Chat",
+      color: "#6366f1",
+      state: "on",
+      emotesOnly: false,
+      subsOnly: true,
+      followers: 10,
+      slow: 3,
+      unique: true,
+      delay: 6.5,
+      measured: 41,
+      here: 210,
+      voters: 143,
+      sits: false,
+      left: 9000,
+      top: [{ said: "Eiffelturm", votes: 90, right: true, struck: false }],
+    },
+  ],
+  guests: [
+    {
+      id: "k3v0",
+      name: "Tom",
+      channel: "tom",
+      color: "#f43f5e",
+      emoji: "cow",
+      role: "guest",
+      standing: "in",
+      word: "KIWI 42",
+      sound: true,
+      ready: true,
+      lag: 0.08,
+    },
+  ],
+  cover: null,
+  picture: { there: true, onAir: true, seen: 1_798_000_000_000 },
+};
+
+describe("what a show says in its room", () => {
+  it("arrives as it was sent, every field of it", () => {
+    expect(travel(showState, STATE)).toEqual(STATE);
+    expect(travel(showLive, LIVE)).toEqual(LIVE);
+    expect(travel(showNames, NAMES)).toEqual(NAMES);
+    expect(travel(showHost, HOST)).toEqual(HOST);
+    expect(travel(showSigns, ["A", "B"])).toEqual(["A", "B"]);
+  });
+
+  it("carries nothing else along", () => {
+    const secret = { answer: "Paris", key: "s3cret", user: "12345" };
+    const { cast, ...state } = STATE;
+    expect(showState({ ...state, ...secret, cast: cast.map((p) => ({ ...p, ...secret })) })).toEqual(STATE);
+    const chats = LIVE.chats.map((c) => ({ ...c, ...secret, top: [{ said: "Paris" }] }));
+    expect(showLive({ ...LIVE, ...secret, chats })).toEqual(LIVE);
+    expect(showNames({ ...NAMES, ...secret, top: [{ ...NAMES.top[0], ...secret }] })).toEqual(NAMES);
+  });
+
+  it("is harmless, whatever somebody sends instead", () => {
+    for (const check of [showState, showLive, showNames, showHost]) {
+      for (const rubbish of [null, undefined, "show", 7, [], [{}]]) expect(check(rubbish)).toBeNull();
+      const wild = Object.fromEntries(
+        Object.keys(check({})).map((field, i) => [field, [{ a: 1 }, -1e308, "x".repeat(1e5), [[]]][i % 4]]),
+      );
+      expect(JSON.stringify(check(wild)).length).toBeLessThan(1000);
+    }
+    const [player] = showState({
+      cast: [
+        {
+          id: 7,
+          name: "\u202E\u200Bevil\u0000",
+          color: "red;}",
+          emoji: "<svg>",
+          cam: "https://evil.example/?a",
+        },
+      ],
+    }).cast;
+    expect(player).toMatchObject({ id: "", name: "evil", color: null, emoji: null, cam: null });
+    expect(showState({ cover: { card: "https://" } }).cover).toBeNull();
+    expect(showLive({ clock: { secs: "x" }, moment: { n: "x" }, chats: Array(99).fill({}) })).toMatchObject({
+      ask: null,
+      clock: null,
+      moment: null,
+      chats: { length: 10 },
+    });
+  });
+});
