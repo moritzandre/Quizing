@@ -16,7 +16,7 @@ const GAP = 24;
 const MOST = 620;
 const LEAST = 260;
 
-/** Something that brings its own size, as large as it gets in this place. */
+/** Something that brings its own size, as large as it gets in this place. (On the stage it may lap over its box: not here.) */
 function Shrunk({ width, height, children }) {
   const [inside, { w, h }] = useSize();
   const scale = w && h ? Math.min(1, width / w, height / h) : 0;
@@ -24,7 +24,7 @@ function Shrunk({ width, height, children }) {
     <span className="relative block shrink-0" style={{ width: w * scale, height: h * scale }}>
       <span
         ref={inside}
-        className="absolute left-0 top-0 block w-max origin-top-left"
+        className="absolute left-0 top-0 block w-max origin-top-left *:m-0!"
         style={{ transform: `scale(${scale})`, visibility: scale ? undefined : "hidden" }}
       >
         {children}
