@@ -347,6 +347,21 @@ describe("somebody who is logged in", () => {
     expect(account.get().who.name).toBe("Nova_Plays");
   });
 
+  it("leaves nothing to somebody else who logs in while the token is being renewed", async () => {
+    let first = true;
+    meanwhile("/token", () => {
+      if (!first) return;
+      first = false;
+      return logIn({ other: true }, { user_id: "2", login: "somebody" });
+    });
+    runOut();
+    // what the first one has begun isn't finished under the other one's name …
+    expect(await account.helix("POST", "/x")).toMatchObject({ ok: false, reason: "gone" });
+    expect(count("POST /x")).toBe(1);
+    // … and the new token that nobody needs any more is good for nothing
+    expect([...twitch.live.values()].map((one) => one.user_id)).toEqual(["2"]);
+  });
+
   it("keeps the token when only the permission is missing: renewing it would change nothing", async () => {
     twitch.api = () => twitch.answer(401, { message: "Missing scope: clips:edit" });
     expect(await account.helix("POST", "/clips")).toEqual({

@@ -206,7 +206,7 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
       const fresh = tokensOf(res);
       if (tokens !== used) {
         // logged out in the meantime, or logged in once more
-        if (fresh && !tokens) revoke(fresh);
+        if (fresh) revoke(fresh);
         return null;
       }
       if (fresh) {
@@ -246,10 +246,11 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     for (const [key, value] of Object.entries(query))
       for (const one of [value].flat()) url.searchParams.append(key, one);
 
+    const { who } = state; // (nobody else finishes what they have begun)
     const tried = new Set(); // the answers that are worth one more try, but only one each
     for (;;) {
       const used = tokens;
-      if (!used) return { ok: false, reason: "gone", status: 401, message: "" };
+      if (!used || state.who?.id !== who?.id) return { ok: false, reason: "gone", status: 401, message: "" };
       const res = await request(url.href, {
         method,
         headers: {
