@@ -4,10 +4,20 @@
 
 import FxCanvas from "../scene/FxCanvas.jsx";
 import PictureCanvas from "../scene/PictureCanvas.jsx";
+import SceneCanvas from "../scene/SceneCanvas.jsx";
 import SongCanvas from "../scene/SongCanvas.jsx";
+import Bunting from "./Bunting.jsx";
 import { BARN_BAND } from "./bandEngine.js";
 import { startFarmFx } from "./farmFx.js";
+import { attachFarm } from "./farmScene.js";
 import { BARN_WALL } from "./frameEngine.js";
+
+/** A farm in its valley, in the season of the round. */
+export const Backdrop = () => (
+  <SceneCanvas attach={attachFarm}>
+    <Bunting />
+  </SceneCanvas>
+);
 
 /** Seeds that fly to a score, crows that steal, petals in the wind. */
 export const Fx = () => <FxCanvas start={startFarmFx} />;
