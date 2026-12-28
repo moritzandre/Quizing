@@ -12,9 +12,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { isTimed } from "../lib/clipTime.js";
 import ClipControls from "./ClipControls.jsx";
 import ClipProblem from "./ClipProblem.jsx";
 import SongCover from "./SongCover.jsx";
+import useClipTime from "./useClipTime.js";
+
+/** How long (ms) it took the last time until it played, went on, was somewhere else; before that, a guess. (Only counts
+    where people play from home, and all of them are to hear the same: see useClipTime.) */
+const needs = { first: 600, again: 150, jump: 300 };
+/** By so much (s) it may be off: it loads again after every jump. */
+const CLOSE = 0.25;
 
 /** Load the Spotify iFrame API once and resolve with the IFrameAPI namespace. */
 let spotifyApiPromise = null;
@@ -54,6 +62,7 @@ export default function SpotifyPlayer({
   controls = true,
   volume = 100,
   cover,
+  ...about
 }) {
   const { t } = useI18n();
   const hostRef = useRef(null);
@@ -78,6 +87,35 @@ export default function SpotifyPlayer({
   const clock = useCallback(() => Math.max(0, now() - (startRef.current || 0)), [now]);
   /** The out-point, if the clip has one (only a real point past its start counts). */
   const out = () => (endRef.current != null && endRef.current > (startRef.current || 0) ? endRef.current : null);
+
+  // Everybody at once, where people play from home
+  const timed = isTimed(transport);
+  const lo = start || 0;
+  const goesRef = useRef(false); // it plays, or has been told to
+  const begunRef = useRef(false); // it has played before: until then it can't be told to be somewhere else
+  const isClose = (place) => Math.abs(now() - lo - place) <= CLOSE;
+  const { look, there, heard } = useClipTime({
+    ...{ ...about, transport, needs, slack: CLOSE, settle: 300 },
+    long: () => Math.min(out() ?? Infinity, dur || Infinity) - lo,
+    whole: () => (dur || Infinity) - lo,
+    at: () => now() - lo,
+    sounds: () => goesRef.current,
+    // (if it is too far off, it goes to its place when it plays again)
+    stand(place) {
+      if (goesRef.current) pause();
+      wantedRef.current = goesRef.current = false;
+      seenRef.current = { at: now(), when: null };
+      return isClose(place) ? now() - lo : place;
+    },
+    run(place) {
+      const c = ctrlRef.current;
+      if (!c) return false;
+      const from = now() - lo;
+      const far = begunRef.current && !isClose(place);
+      go(c, far ? lo + place : null);
+      return far ? place : begunRef.current ? from : Math.floor(lo) - lo;
+    },
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -117,16 +155,22 @@ export default function SpotifyPlayer({
             // Right after a jump the old place is reported once more.
             const { from, when } = jumpRef.current;
             if (performance.now() - when < 400 && Math.abs(at - from) < 0.3) return;
-            seenRef.current = { at, when: d.isPaused || d.isBuffering ? null : performance.now() };
+            const runs = !d.isPaused && !d.isBuffering;
+            const begins = runs && seenRef.current.when == null;
+            seenRef.current = { at, when: runs ? performance.now() : null };
+            goesRef.current = !d.isPaused;
             setPlaying(!d.isPaused);
             setDur((d.duration || 0) / 1000);
             // Trim: stop at the out-point, which is rarely the moment of an update.
             clearTimeout(stopRef.current);
             const last = out();
-            const runs = !d.isPaused && !d.isBuffering;
             if (last != null && runs) stopRef.current = setTimeout(pause, Math.max(0, last - at) * 1000);
+            if (runs) begunRef.current = true;
+            if (begins) heard();
           });
           if (wantedRef.current) play(true);
+          there();
+          look();
         });
       })
       .catch(() => !cancelled && setFailed(true));
@@ -147,22 +191,16 @@ export default function SpotifyPlayer({
     };
   }, [uri, start]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Go on from here, or start `again`; so does a clip that has been heard to its end. */
-  const play = (again = false) => {
-    const c = ctrlRef.current;
-    if (!c) {
-      wantedRef.current = true;
-      return;
-    }
+  /** Play from there on (a second of the song), or from where it is. */
+  const go = (c, to = null) => {
     clearTimeout(stopRef.current); // (it belongs to where the clip was before)
+    goesRef.current = true;
     try {
       const from = now();
-      const first = startRef.current || 0;
-      const last = out();
-      if (again || (last != null && from >= last - 0.05)) {
-        c.seek(first);
-        if (Math.abs(from - first) > 0.6) jumpRef.current = { from, when: performance.now() };
-        seenRef.current = { at: first, when: null };
+      if (to != null) {
+        c.seek(to);
+        if (Math.abs(from - to) > 0.6) jumpRef.current = { from, when: performance.now() };
+        seenRef.current = { at: to, when: null };
       }
       // resume() goes on from where the song is, also if it hasn't been started yet;
       // play() would always begin with its first second.
@@ -171,6 +209,16 @@ export default function SpotifyPlayer({
     } catch {
       /* not ready */
     }
+  };
+  /** Go on from here, or start `again`; so does a clip that has been heard to its end. */
+  const play = (again = false) => {
+    const c = ctrlRef.current;
+    if (!c) {
+      wantedRef.current = true;
+      return;
+    }
+    const last = out();
+    go(c, again || (last != null && now() >= last - 0.05) ? startRef.current || 0 : null);
   };
   const pause = () => {
     wantedRef.current = false;
@@ -184,7 +232,7 @@ export default function SpotifyPlayer({
   // Remote transport: apply play / pause / restart whenever transport.n changes
   // (host driving from another screen, or a buzz auto-pause).
   useEffect(() => {
-    if (!transport?.n) return;
+    if (!transport?.n || timed) return;
     if (transport.action === "pause") pause();
     else if (transport.action === "play") play();
     else if (transport.action === "restart") play(true);
@@ -203,9 +251,8 @@ export default function SpotifyPlayer({
     }
   }, [volume, ready]);
 
-  if (failed) return <ClipProblem>{t("play.spotifyFailed")}</ClipProblem>;
+  if (failed) return <ClipProblem onFailed={about.onFailed}>{t("play.spotifyFailed")}</ClipProblem>;
 
-  const lo = start || 0;
   return (
     <div className="relative flex h-full w-full flex-col">
       {/* The real Spotify embed shows the title/cover, which would give the answer

@@ -9,8 +9,10 @@
    ==================================================================== */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isTimed } from "../lib/clipTime.js";
 import ClipControls from "./ClipControls.jsx";
 import SongCover from "./SongCover.jsx";
+import useClipTime from "./useClipTime.js";
 
 const loud = (volume) => Math.max(0, Math.min(1, volume / 100));
 
@@ -39,6 +41,7 @@ export default function ReversePlayer({
   volume = 100,
   cover,
   onFail,
+  ...about
 }) {
   const { revealed } = cover;
   const sound = useRef(null); // { forwards, backwards }
@@ -46,6 +49,8 @@ export default function ReversePlayer({
   const node = useRef(null); // what is playing right now
   const from = useRef({ heard: 0, since: 0 }); // seconds heard when it started, and the moment it did
   const wanted = useRef(false); // "play" came before the file did
+  const timed = isTimed(transport); // everybody at once: people play from home
+  const clip = useRef(null); // what useClipTime wants to be told
   const props = useRef(null);
   props.current = { start, end, revealed, volume, onFail };
   const [dur, setDur] = useState(0);
@@ -78,24 +83,26 @@ export default function ReversePlayer({
     silence();
     setPlaying(false);
   }, [clock, silence]);
-  const play = useCallback(
-    (again = false) => {
-      if (node.current && !again) return; // it does already
-      const heard = again || clock() >= part().long - 0.02 ? 0 : clock();
+  /** Switches the sound on, which takes a moment. (Some browsers want to be tapped first.) */
+  const tune = useCallback(() => {
+    if (!audio.current) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const gain = ctx.createGain();
+      gain.gain.value = loud(props.current.volume);
+      gain.connect(ctx.destination);
+      audio.current = { ctx, gain };
+    }
+    return audio.current.ctx.resume();
+  }, []);
+  /** Plays from there on: `heard` seconds of it are over. */
+  const begin = useCallback(
+    (heard) => {
       silence();
-      if (!sound.current) {
-        wanted.current = true;
-        return;
-      }
-      if (!audio.current) {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const gain = ctx.createGain();
-        gain.gain.value = loud(props.current.volume);
-        gain.connect(ctx.destination);
-        audio.current = { ctx, gain };
-      }
+      tune().then(
+        () => clip.current.heard(),
+        () => {},
+      );
       const { ctx, gain } = audio.current;
-      ctx.resume().catch(() => {}); // (some browsers want to be tapped first)
       const { all, lo, hi, long } = part();
       if (long <= 0) return;
       const forwards = props.current.revealed;
@@ -112,7 +119,17 @@ export default function ReversePlayer({
       from.current = { heard, since: ctx.currentTime };
       setPlaying(true);
     },
-    [clock, part, silence],
+    [part, silence, tune],
+  );
+  const play = useCallback(
+    (again = false) => {
+      if (node.current && !again) return; // it does already
+      const heard = again || clock() >= part().long - 0.02 ? 0 : clock();
+      if (sound.current) return begin(heard);
+      silence();
+      wanted.current = true;
+    },
+    [begin, clock, part, silence],
   );
 
   useEffect(() => {
@@ -123,6 +140,8 @@ export default function ReversePlayer({
         sound.current = both;
         setDur(both.forwards.duration);
         if (wanted.current) play(true);
+        clip.current.there();
+        clip.current.look();
       },
       () => here && props.current.onFail(),
     );
@@ -143,12 +162,31 @@ export default function ReversePlayer({
     before.current = revealed;
     pause();
     from.current = { heard: 0, since: 0 };
-    if (revealed) play(true);
-  }, [revealed, pause, play]);
+    if (revealed && !timed) play(true); // (otherwise the host says when)
+  }, [revealed, pause, play]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  clip.current = useClipTime({
+    ...about,
+    transport,
+    long: () => (sound.current ? part().long : Infinity),
+    whole: () => part().all - (start || 0),
+    at: clock,
+    sounds: () => !!node.current,
+    stand(place) {
+      pause();
+      from.current = { heard: place, since: 0 };
+      tune().catch(() => {});
+    },
+    run(place) {
+      if (!sound.current) return false;
+      begin(place);
+      return place;
+    },
+  });
 
   // remote transport (host / TV stage / buzz auto-pause)
   useEffect(() => {
-    if (!transport?.n) return;
+    if (!transport?.n || timed) return;
     if (transport.action === "pause") pause();
     else if (transport.action === "play") play();
     else if (transport.action === "restart") play(true);

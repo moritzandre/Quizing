@@ -10,11 +10,19 @@
    ==================================================================== */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Play, RotateCcw } from "lucide-react";
+import { Film, Play, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { isTimed } from "../lib/clipTime.js";
 import ClipControls from "./ClipControls.jsx";
 import ClipProblem from "./ClipProblem.jsx";
 import SongCover from "./SongCover.jsx";
+import useClipTime from "./useClipTime.js";
+
+/** How long (ms) it took the last time until it played, went on, was somewhere else; before that, a guess. (Only counts
+    where people play from home, and all of them are to hear the same: see useClipTime.) */
+const needs = { first: 500, again: 100, jump: 200 };
+/** By so much (s) it may be off: it loads again after every jump. */
+const CLOSE = 0.25;
 
 /** Load the IFrame API once and resolve with the global YT namespace. */
 let apiPromise = null;
@@ -54,6 +62,7 @@ export default function YouTubePlayer({
   controls = true,
   volume = 100,
   cover,
+  ...about
 }) {
   const { t } = useI18n();
   const hostRef = useRef(null);
@@ -74,6 +83,47 @@ export default function YouTubePlayer({
     const now = typeof p?.getCurrentTime === "function" ? p.getCurrentTime() || 0 : 0;
     return Math.max(0, now - (startRef.current || 0));
   }, []);
+
+  // Everybody at once, where people play from home
+  const timed = isTimed(transport);
+  const lo = start || 0;
+  const goesRef = useRef(false); // it plays, or has been told to
+  const restsRef = useRef(null); // where it has been put while it is silent (it takes a while until it says so itself)
+  const length = () => playerRef.current?.getDuration?.() || Infinity;
+  const at = () => (playerRef.current?.getCurrentTime?.() || 0) - lo;
+  const { look, there, heard } = useClipTime({
+    ...{ ...about, transport, at, needs, slack: CLOSE, settle: 300 },
+    long: () => Math.min(end != null && end > lo ? end : Infinity, length()) - lo,
+    whole: () => length() - lo,
+    sounds: () => goesRef.current,
+    stand(place) {
+      const p = playerRef.current;
+      const { PLAYING, PAUSED, BUFFERING } = window.YT?.PlayerState || {};
+      const is = p?.getPlayerState?.();
+      const goes = goesRef.current || is !== PAUSED;
+      wantedRef.current = goesRef.current = false;
+      // (a jump would make it play if it hasn't begun yet, or has come to its very end)
+      if (failed || ![PLAYING, PAUSED, BUFFERING].includes(is)) return null;
+      const far = Math.abs(at() - place) > CLOSE;
+      restsRef.current = far ? place : at();
+      if (goes) p.pauseVideo();
+      if (far) p.seekTo(lo + place, true);
+      return restsRef.current;
+    },
+    run(place) {
+      const p = playerRef.current;
+      if (failed || typeof p?.playVideo !== "function") return false;
+      const { UNSTARTED, CUED } = window.YT.PlayerState;
+      const fresh = [UNSTARTED, CUED].includes(p.getPlayerState());
+      const from = restsRef.current ?? at();
+      const far = !fresh && Math.abs(from - place) > CLOSE; // (a jump before it has begun can leave it stuck)
+      restsRef.current = null;
+      goesRef.current = true;
+      if (far) p.seekTo(lo + place, true);
+      p.playVideo();
+      return fresh ? Math.floor(lo) - lo : far ? place : from;
+    },
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -117,6 +167,8 @@ export default function YouTubePlayer({
                 f.style.pointerEvents = "none";
               }
               if (wantedRef.current) e.target.playVideo();
+              there();
+              look();
               // (often enough that a short slice doesn't get longer than it should be)
               poll = setInterval(() => {
                 const p = playerRef.current;
@@ -149,6 +201,8 @@ export default function YouTubePlayer({
               else if (e.data === YTP.PAUSED) setState("paused");
               else if (e.data === YTP.ENDED) setState("ended");
               else if (e.data === YTP.UNSTARTED || e.data === YTP.CUED) setState("unstarted");
+              if (e.data === YTP.PLAYING) heard();
+              if ([YTP.PLAYING, YTP.PAUSED, YTP.ENDED].includes(e.data)) goesRef.current = e.data === YTP.PLAYING;
             },
             onError: () => {
               if (cancelled) return;
@@ -188,7 +242,7 @@ export default function YouTubePlayer({
       }
       if (host) host.innerHTML = "";
     };
-  }, [videoId, start]);
+  }, [videoId, start, look, there, heard]);
 
   /** Go on from here, or start `again`; so does a clip that has been played to its end. */
   const play = (again = false) => {
@@ -210,7 +264,7 @@ export default function YouTubePlayer({
   // Remote transport: apply play / pause / restart whenever transport.n changes
   // (host driving from another screen, or a buzz auto-pause).
   useEffect(() => {
-    if (!transport?.n) return;
+    if (!transport?.n || timed) return;
     if (transport.action === "pause") pause();
     else if (transport.action === "play") play();
     else if (transport.action === "restart") play(true);
@@ -229,7 +283,6 @@ export default function YouTubePlayer({
   }, [volume, ready]);
 
   const playing = state === "playing";
-  const lo = start || 0;
   // operated here, or by way of the transport, so that other screens follow
   const toggle = () => (onTransport ? onTransport(playing ? "pause" : "play") : playing ? pause() : play());
   const toggleMute = () => {
@@ -242,7 +295,11 @@ export default function YouTubePlayer({
 
   if (failed)
     return (
-      <ClipProblem href={`https://www.youtube.com/watch?v=${videoId}`} link={t("play.openOnYoutube")}>
+      <ClipProblem
+        href={onTransport && `https://www.youtube.com/watch?v=${videoId}`}
+        link={t("play.openOnYoutube")}
+        onFailed={about.onFailed}
+      >
         {t("play.clipBlocked")}
       </ClipProblem>
     );
@@ -255,7 +312,7 @@ export default function YouTubePlayer({
       length={Math.max(0, (end && end > lo ? end : dur) - lo)}
       onToggle={toggle}
       onRestart={() => (onTransport ? onTransport("restart") : play(true))}
-      onSeek={(s) => playerRef.current?.seekTo(lo + s, true)}
+      onSeek={timed ? undefined : (s) => playerRef.current?.seekTo(lo + s, true)} // (nobody else would jump along)
       muted={muted}
       onMute={toggleMute}
     />
@@ -294,17 +351,22 @@ export default function YouTubePlayer({
           />
         )}
 
-        {/* full cover: a play/replay poster that hides the thumbnail + title */}
+        {/* full cover: a poster that hides the thumbnail + title. The host can play it from there; on
+            every other page it would only play there, so nothing can be pressed on those */}
         {fullCover && (
           <div className="absolute inset-0 flex items-center justify-center bg-stone-900">
-            <button
-              onClick={toggle}
-              disabled={!ready}
-              aria-label={t(state === "ended" ? "play.restart" : "play.play")}
-              className="flex h-20 w-20 items-center justify-center rounded-full bg-white/95 text-stone-900 shadow-lg transition hover:scale-105 active:scale-95 disabled:opacity-40"
-            >
-              {state === "ended" ? <RotateCcw size={32} /> : <Play size={34} className="ml-1" fill="currentColor" />}
-            </button>
+            {onTransport ? (
+              <button
+                onClick={toggle}
+                disabled={!ready}
+                aria-label={t(state === "ended" ? "play.restart" : "play.play")}
+                className="flex h-20 w-20 items-center justify-center rounded-full bg-white/95 text-stone-900 shadow-lg transition hover:scale-105 active:scale-95 disabled:opacity-40"
+              >
+                {state === "ended" ? <RotateCcw size={32} /> : <Play size={34} className="ml-1" fill="currentColor" />}
+              </button>
+            ) : (
+              <Film size={72} strokeWidth={1.25} className="text-white/25" aria-hidden />
+            )}
           </div>
         )}
       </div>

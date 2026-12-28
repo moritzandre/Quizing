@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everySecond, ticking } from "./ticker.js";
+import { after, everySecond, ticking } from "./ticker.js";
 
 describe("ticks", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -13,6 +13,19 @@ describe("ticks", () => {
     stop();
     vi.advanceTimersByTime(1000);
     expect(act).toHaveBeenCalledTimes(5);
+  });
+
+  it("make sure that something happens once, on time, unless it is called off", () => {
+    const [act, never] = [vi.fn(), vi.fn()];
+    after(590, act);
+    const callOff = after(590, never);
+    vi.advanceTimersByTime(589);
+    expect(act).not.toHaveBeenCalled();
+    callOff();
+    vi.advanceTimersByTime(1);
+    expect(act).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(2000);
+    expect([act.mock.calls.length, never.mock.calls.length]).toEqual([1, 0]);
   });
 
   describe("of a worker", () => {
@@ -55,6 +68,16 @@ describe("ticks", () => {
       tickAt(800);
       expect(act).toHaveBeenCalledTimes(3);
       expect(worker.gone).toBe(true);
+    });
+
+    it("do in time what a timer of a page in the background would do a second late", () => {
+      const act = vi.fn();
+      after(100, act);
+      [40, 80, 105, 120].forEach(tickAt);
+      expect(act).toHaveBeenCalledTimes(1);
+      expect(worker.gone).toBe(true);
+      vi.advanceTimersByTime(1000); // (and here comes the timer)
+      expect(act).toHaveBeenCalledTimes(1);
     });
 
     it("don't count the time a computer has slept", () => {

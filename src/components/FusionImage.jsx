@@ -9,7 +9,7 @@
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { PictureStage } from "./kit.jsx";
 import NoPicture from "./NoPicture.jsx";
-import { usePicture } from "./usePicture.js";
+import { usePicture, useSeen } from "./usePicture.js";
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -29,13 +29,16 @@ function mixForStep(step, steps) {
  * @param {number} props.step Current step (0 = even blend).
  * @param {boolean} [props.revealed] Show both images side by side.
  * @param {number|null} [props.value] What an answer is still worth (null = it doesn't matter here).
+ * @param {object} props.about `onThere` and `onFailed`, see useSeen.
  */
-export default function FusionImage({ urlA, urlB, steps, step, revealed = false, value = null }) {
+export default function FusionImage({ urlA, urlB, steps, step, revealed = false, value = null, ...about }) {
   const { t } = useI18n();
   const a = usePicture(urlA);
   const b = usePicture(urlB);
+  const failed = !urlA || !urlB || a.failed || b.failed;
+  useSeen([a.img, b.img], failed, about);
 
-  if (!urlA || !urlB || a.failed || b.failed) return <NoPicture>{t("play.twoImages")}</NoPicture>;
+  if (failed) return <NoPicture>{t("play.twoImages")}</NoPicture>;
   if (!a.img || !b.img) return null;
 
   // blended they share a square, afterwards each has its own shape

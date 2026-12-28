@@ -8,7 +8,9 @@
    ==================================================================== */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isTimed } from "../lib/clipTime.js";
 import { RATE, listen, pretend } from "../lib/spectrum.js";
+import useClipTime from "./useClipTime.js";
 
 const TOO_BIG = 2e7; // bytes: nobody downloads a whole film a second time for dancing lights
 const known = new Map(); // address → promise of its ears (null when nobody may look into it)
@@ -59,30 +61,48 @@ export function useEars(url) {
  * @param {number|null} [clip.start] The clip's first and last second; without a last one it just goes on.
  * @param {number|null} [clip.end]
  * @param {boolean} [clip.replays] The answer is out, and with it the clip plays once more by itself.
+ * @param {object} clip.about `hostNow`, `onThere` and `onHeard`, see useClipTime.
  * @returns {{playing: boolean, clock: () => number}} `clock` = how many seconds of it have been heard.
  */
-export function useDistantClip({ transport, start, end, replays = false }) {
+export function useDistantClip({ transport, start, end, replays = false, ...about }) {
   const lo = start || 0;
   const long = end != null && end > lo ? end - lo : Infinity;
   const run = useRef({ from: 0, since: null }); // seconds heard before the moment `since`
   const limit = useRef(long);
   limit.current = long;
-  const [playing, setPlaying] = useState(false);
+  const [since, setSince] = useState(null); // the same moment: when it is another one, it also ends at another one
 
   const clock = useCallback(() => {
     const { from, since } = run.current;
     return since == null ? from : Math.min(limit.current, from + (performance.now() - since) / 1000);
   }, []);
-  const play = useCallback((from) => {
-    run.current = { from, since: performance.now() };
-    setPlaying(true);
-  }, []);
   const hold = useCallback((from) => {
     run.current = { from, since: null };
-    setPlaying(false);
+    setSince(null);
   }, []);
+  const timed = isTimed(transport);
+  const { there, heard } = useClipTime({
+    ...about,
+    transport,
+    long: () => long,
+    whole: () => Infinity,
+    at: clock,
+    sounds: () => run.current.since != null,
+    stand: hold,
+    run: (place) => play(place),
+  });
+  const play = useCallback(
+    (from) => {
+      run.current = { from, since: performance.now() };
+      setSince(run.current.since);
+      heard();
+    },
+    [heard],
+  );
+  useEffect(() => there(), [there]); // (there is nothing to load)
 
   useEffect(() => {
+    if (timed) return;
     const heard = clock();
     if (!transport?.n) hold(0);
     else if (transport.action === "pause") hold(heard);
@@ -91,15 +111,15 @@ export function useDistantClip({ transport, start, end, replays = false }) {
   }, [transport?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (replays) play(0);
-  }, [replays, play]);
+    if (replays && !timed) play(0); // (otherwise the host says when)
+  }, [replays, play]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // it ends by itself
   useEffect(() => {
-    if (!playing || long === Infinity) return;
+    if (since == null || long === Infinity) return;
     const id = setTimeout(() => hold(long), Math.max(0, long - clock()) * 1000);
     return () => clearTimeout(id);
-  }, [playing, long, transport?.n, clock, hold]);
+  }, [since, long, clock, hold]);
 
-  return { playing, clock };
+  return { playing: since != null, clock };
 }

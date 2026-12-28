@@ -10,14 +10,15 @@
    ==================================================================== */
 
 import {
+  FACE_DOWN,
   LONG_LIST,
   mapillaryEmbedUrl,
   clipEnd,
   clipLadderActive,
   crowdWinners,
+  isClip,
   letterTiles,
   onlyHeard,
-  FACE_DOWN,
   openCards,
 } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -37,8 +38,11 @@ import MediaPlayer from "./MediaPlayer.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
 import SpectrumBar from "./SpectrumBar.jsx";
+import useThere from "./useThere.js";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
+/** What a question of these types is about takes a while until it is there. */
+const TO_LOAD = { video: "clip", clip: "clip", image: "picture", morph: "picture", fusion: "picture" };
 const answerLook = "qn-pop qn-answer text-3xl font-bold text-indigo-600 dark:text-indigo-400 md:text-4xl";
 const answerCls = `${answerLook} mx-auto mt-6`;
 
@@ -92,6 +96,9 @@ const Letter = ({ on = false, children }) => (
  * @param {number} props.step Morph/fusion reveal step (also the video clip-ladder step).
  * @param {object|null} props.reveal Answer data (live.reveal), present once revealed.
  * @param {{n:number,action:string,at:number|null}|null} [props.transport] Remote media transport (play/pause/restart).
+ *   While people play from home, it says from where and when as well (`pos`, `t`).
+ * @param {() => number} [props.hostNow] What the host's clock says (ms since 1970), which `t` goes by. A page that isn't
+ *   on the host's own computer has to pass it on: `hostNow` of usePresenterRoom or useSeat.
  * @param {boolean} [props.stage] Clips play on this screen (else it shows that they do on another).
  * @param {boolean} [props.compact] Smaller media heights (for the host phone mirror).
  * @param {string} [props.qKey] Stable per-question key so the player remounts on a new question (even same URL).
@@ -100,6 +107,8 @@ const Letter = ({ on = false, children }) => (
  * @param {?number[]} [props.votes] What the chats of a show have voted for, in percent per option.
  * @param {boolean} [props.grid] The map is a chessboard: a chat can only write where something is.
  * @param {string} [props.note] Why there is nothing to be heard, where clips don't play here.
+ * @param {?{there: (qKey: string) => void, heard: () => void, failed?: (what: string) => void}} [props.on] Who wants to
+ *   know how this page is doing (see useThere).
  */
 export default function RoundBody({
   type,
@@ -124,6 +133,8 @@ export default function RoundBody({
   votes = null,
   grid = false,
   note = null,
+  hostNow = Date.now,
+  on = null,
 }) {
   const { t } = useI18n();
   // Options sit in boxes that grow with the TV; the phone mirror keeps its fixed padding.
@@ -153,10 +164,13 @@ export default function RoundBody({
   const left = !review && value > 0 ? value : null;
 
   // The open hints or clues, or what comes with a jeopardy clue. (A pub-quiz review shows them all:
-
   // the guessing already happened. And the next one may be open already, but still on its way.)
-  const cards = openCards(type, q, review ? Infinity : hintsShown).filter((one) => one !== FACE_DOWN);
-  const card = (i) => ({ n: i, place: (revealed && reveal?.places?.[i]) || "", stage, transport, volume });
+  const open = openCards(type, q, review ? Infinity : hintsShown);
+  const cards = open.filter((one) => one !== FACE_DOWN);
+  const loads = open.flatMap((one, i) => (one === FACE_DOWN || one.type === "image" || isClip(one) ? [i] : []));
+  const about = useThere(on, qKey, type in TO_LOAD ? [TO_LOAD[type]] : loads, open.length);
+  const sound = { stage, transport, hostNow, volume };
+  const card = (i) => ({ n: i, place: (revealed && reveal?.places?.[i]) || "", ...sound, ...about(i) });
 
   if (type === "classic" || type === "jeopardy") {
     return (
@@ -239,7 +253,8 @@ export default function RoundBody({
           <MediaPlayer
             key={qKey || q.url || "none"}
             fill
-            stage={stage}
+            {...sound}
+            {...about("clip")}
             url={q.url}
             audioOnly={!!q.audioOnly}
             reverse={!!q.reverse}
@@ -248,9 +263,7 @@ export default function RoundBody({
             end={revealed ? q.end : clipEnd(q, step)}
             slices={parts ? { step, parts, values: q.values, end: q.end } : null}
             note={stage ? null : (note ?? t("play.clipElsewhere"))}
-            transport={transport}
             controls={false}
-            volume={volume}
           />
         </div>
         <Slot compact={compact}>{answer}</Slot>
@@ -268,7 +281,7 @@ export default function RoundBody({
           </div>
         )}
         <Room>
-          <QuizPicture key={qKey} url={q.url} revealed={revealed} />
+          <QuizPicture key={qKey} url={q.url} revealed={revealed} {...about("picture")} />
         </Room>
         <Slot compact={compact}>{answer}</Slot>
         <OutcomeStrip {...how} className="mt-3" />
@@ -288,6 +301,7 @@ export default function RoundBody({
             progress={review ? 1 : morphProgress}
             revealed={revealed}
             value={left}
+            {...about("picture")}
           />
         </Room>
         <Slot compact={compact}>{answer}</Slot>
@@ -309,6 +323,7 @@ export default function RoundBody({
             step={step}
             revealed={revealed}
             value={left}
+            {...about("picture")}
           />
         </Room>
         <Slot compact={compact}>{answer}</Slot>

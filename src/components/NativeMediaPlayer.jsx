@@ -9,10 +9,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { isTimed } from "../lib/clipTime.js";
 import ClipControls from "./ClipControls.jsx";
 import ClipProblem from "./ClipProblem.jsx";
 import ReversePlayer from "./ReversePlayer.jsx";
 import SongCover from "./SongCover.jsx";
+import useClipTime from "./useClipTime.js";
+
+/** So long (s) after it has been told to, a file really begins (measured in Chrome), and that is the same for everybody. */
+const BEHIND = 0.045;
 
 /**
  * @param {object} props What MediaPlayer hands to every player, and:
@@ -40,6 +45,7 @@ function FilePlayer({
   controls = true,
   volume = 100,
   cover,
+  ...about
 }) {
   const { t } = useI18n();
   const ref = useRef(null);
@@ -63,10 +69,39 @@ function FilePlayer({
     el.play()?.catch(() => {}); // (some browsers want to be tapped first)
   };
 
+  // Everybody at once, where people play from home (see useClipTime)
+  const timed = isTimed(transport);
+  const length = () => ref.current?.duration || Infinity;
+  /** Be at that second of the part, unless it is close enough: every jump takes a moment. */
+  const moveTo = (place, close) => {
+    if (Math.abs(ref.current.currentTime - lo - place) > close) ref.current.currentTime = lo + place;
+  };
+  const { look, there, heard } = useClipTime({
+    ...about,
+    transport,
+    behind: BEHIND,
+    long: () => Math.min(hi ?? Infinity, length()) - lo,
+    whole: () => length() - lo,
+    at: () => (ref.current?.currentTime || 0) - lo,
+    sounds: () => !!ref.current && !ref.current.paused,
+    stand(place) {
+      if (!ref.current) return;
+      ref.current.pause();
+      moveTo(place, 0); // (in any case: whoever has jumped goes on a little later than whoever hasn't)
+    },
+    run(place) {
+      const el = ref.current;
+      if (!el) return false;
+      moveTo(place, 0.04);
+      el.play()?.catch(() => {});
+      return el.readyState > 0 && place; // (some only load it when it has to play)
+    },
+  });
+
   // Remote transport: apply play / pause / restart whenever transport.n changes
   // (host driving from another screen, or a buzz auto-pause).
   useEffect(() => {
-    if (!transport?.n) return;
+    if (!transport?.n || timed) return;
     if (transport.action === "pause") ref.current?.pause();
     else if (transport.action === "play") play();
     else if (transport.action === "restart") play(true);
@@ -87,12 +122,26 @@ function FilePlayer({
     ref.current?.load();
   }, [url]);
 
+  /** (Some browsers load no more than how long it is, until it has to play.) */
+  const onIdle = () => {
+    const { readyState, networkState } = ref.current;
+    if (readyState > 0 && networkState === HTMLMediaElement.NETWORK_IDLE) there();
+  };
   const onLoaded = () => {
     const el = ref.current;
     setReady(true);
     setDur(el.duration || 0);
-    if (trim.current.lo) el.currentTime = trim.current.lo;
+    if (timed) look();
+    else if (trim.current.lo) el.currentTime = trim.current.lo;
+    onIdle();
   };
+  // React passes nothing on that happens before the element is in the page, and a file at hand is that quick.
+  useEffect(() => {
+    const { error, readyState } = ref.current;
+    if (error) setFailed(true);
+    if (readyState > 0) onLoaded();
+    if (readyState > 2) there();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Where a slice ends is a matter of milliseconds, and `timeupdate` comes only four times a
   // second (it's all there is while the tab is in the background).
@@ -113,7 +162,7 @@ function FilePlayer({
 
   if (failed)
     return (
-      <ClipProblem href={url} link={t("play.openLink")}>
+      <ClipProblem href={onTransport && url} link={t("play.openLink")} onFailed={about.onFailed}>
         {t("play.fileFailed")}
       </ClipProblem>
     );
@@ -130,6 +179,9 @@ function FilePlayer({
       onPlay={() => setPlaying(true)}
       onPause={() => setPlaying(false)}
       onEnded={() => setPlaying(false)}
+      onPlaying={heard}
+      onCanPlay={there}
+      onSuspend={onIdle}
       onError={() => setFailed(true)}
       className={className}
     />
@@ -142,7 +194,7 @@ function FilePlayer({
       length={Math.max(0, (hi ?? dur) - lo)}
       onToggle={() => (onTransport ? onTransport(playing ? "pause" : "play") : playing ? ref.current.pause() : play())}
       onRestart={() => (onTransport ? onTransport("restart") : play(true))}
-      onSeek={(s) => (ref.current.currentTime = lo + s)}
+      onSeek={timed ? undefined : (s) => (ref.current.currentTime = lo + s)} // (nobody else would jump along)
       muted={muted}
       onMute={() => setMuted((ref.current.muted = !ref.current.muted))}
     />

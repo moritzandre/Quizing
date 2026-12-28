@@ -73,6 +73,7 @@ import {
   onlyHeard,
   openCards,
   isClip,
+  mediaSource,
   hintHasContent,
   buildPresentQ,
   boardDone,
@@ -124,6 +125,7 @@ import Glide from "./Glide.jsx";
 import Modal, { Overlay } from "./Modal.jsx";
 import Swap from "./Swap.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
+import { LEAD } from "../lib/clipTime.js";
 import { emitCue } from "../lib/cues.js";
 import { goFull, onFull } from "../lib/fullscreen.js";
 import { COUNT, DEPARTURE, LAUNCH, NO_SKIP, crewOf } from "../lib/launch.js";
@@ -248,7 +250,7 @@ const FRESH_ROUND = { ...FRESH_QUESTION, qi: 0, tile: null, batch: {}, reviewing
  * @param {?object} [props.show] In a game for an audience: the conductor of its chats (lib/stream/chats.js). Without
  *   one, this is a game in somebody's living room, and nothing about it is different.
  * @param {boolean} [props.takeOff] START has been pressed already, in the studio.
- * @param {Record<string, React.ComponentType>} [props.parts] What is only needed in a show, see show/ShowGame.jsx …
+ * @param {object} [props.parts] What is only needed in a show, see show/ShowGame.jsx …
  * @param {{open: boolean, turn: (open: boolean) => void}} [props.side] … and its panel, beside this page.
  */
 export default function PlayView({ game: saved, setGame, onExit, room, show = null, takeOff = false, parts, side }) {
@@ -318,16 +320,23 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   /* media transport for clips/video: the stage (this screen or the TV) plays/pauses/restarts from
      this. `at` = which of the open hints or clues it is for (null: whatever is playing). `soundOnTv`
-     moves the stage (audio) to the TV. */
+     moves the stage (audio) to the TV. While people play from home (`afar`) it says besides which second of
+     the clip is on when, so that all of them hear the same (lib/clipTime.js). */
   const [transport, setTransport] = useState({ n: 0, action: "idle", at: null });
   const [tvSound, setTvSound] = useState(false);
   const [volume, setVolume] = useState(100); // clip/audio playback volume (0-100), applied to the stage player
   const goOn = useRef(0); // the timer after which a song goes on
   const tooEarly = useRef(null); // what was pressed while the question was still on its way to everybody (in a show)
+  const [clips] = useState(() => parts?.createClips()); // where every clip is (only in a show)
+  const plays = ({ id, role, standing }) => role === "guest" && standing === "in" && !!entityForDevice(id);
+  const afar = (room?.guests ?? []).filter(plays);
   const sendTransport = (action, at = null) => {
     if (onAir.unseen) return void (tooEarly.current = [action, at]);
     clearTimeout(goOn.current);
-    setTransport((tr) => ({ n: tr.n + 1, action, at }));
+    const place = clips?.press(action, at);
+    setTransport((tr) => ({ n: tr.n + 1, action, at, ...place }));
+    const wait = (place?.t ?? 0) - Date.now();
+    if (wait > 0) room.news?.(null, wait); // (how quick somebody is at the buzzer counts from when it begins)
   };
   // Extending the clip ladder replays from the start at the new (longer) length.
   const extendClip = (steps) => {
@@ -555,7 +564,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     const goesOn = wasOpen.current && game.revealed && round?.type === "clip" && !room?.cover;
     wasOpen.current = open;
     if (!goesOn) return;
-    goOn.current = setTimeout(() => sendTransport("play"), FANFARE_MS);
+    goOn.current = setTimeout(() => sendTransport("play"), FANFARE_MS - (afar.length ? LEAD : 0));
     return () => clearTimeout(goOn.current);
   }, [open, qKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -753,7 +762,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), letOut, reviewing, held, laps, launching, onAir.closing, onAir.live, onAir.ready]); // prettier-ignore
+  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, transport.t, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), letOut, reviewing, held, laps, launching, onAir.closing, onAir.live, onAir.ready]); // prettier-ignore
 
   // Mirror the standings onto phones so each player sees their own live score +
   // rank. deviceIds let a phone find its entity; pushed whenever scores change.
@@ -920,6 +929,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     if (!q || !open || (batched && !reviewing)) return;
     const earned = { ...scoreAnswers(round, q, given), ...won };
     playSound(Object.keys(earned).length ? "correct" : "reveal");
+    // (what was heard backwards now plays forwards by itself, but for people at home we have to say when)
+    if (afar.length && q.reverse && mediaSource(q.url)?.kind === "file") sendTransport("restart");
     setGame((prev) =>
       prev.revealed
         ? prev
@@ -1392,6 +1403,12 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   })();
   /* The open hints or clues (in the review pass: all of them), or what comes with a jeopardy clue. */
   const cards = openCards(round?.type, q, reviewing ? Infinity : game.hintsShown);
+  // Somebody comes home while a clip plays, or it is over: then there is something to say about it as well.
+  useEffect(() => {
+    const now = { key: `${shown}-${game.stage}`, q, step: morphStep, revealed: game.revealed, cards, transport };
+    const news = clips?.look({ ...now, shared: afar.length > 0 });
+    if (news) setTransport(news);
+  }, [shown, game.stage, morphStep, game.revealed, cards.length, transport, afar.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const nextStep = () => {
     if (open && round?.type === "morph" && !reviewing) setMorphRunning((r) => !r);
     if (!ladder || onAir.unseen) return;
@@ -2359,8 +2376,11 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     </div>
   );
 
-  /* what every clip among the cards has to know */
-  const sound = { stage: !soundOnTv, transport, onTransport: sendTransport, volume };
+  /* what every clip has to know */
+  const onHeard = clips && ((whole, place, at = null) => clips.sounds(at, whole, place));
+  const sound = { stage: !soundOnTv, transport, onTransport: sendTransport, onHeard, volume };
+  /* how many of those at home have it (nobody waits for all of them: somebody's line may be down) */
+  const have = afar.length > 0 && { n: afar.filter(({ id }) => room.has?.includes(id)).length, all: afar.length };
 
   /* Pub-quiz extras for the buzz-style (free-text fallback) types, whose branch
      UIs have no phone-answer affordances of their own: who has answered during
@@ -2388,6 +2408,9 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         {cards.map((media, i) => (
           <div key={i} className={`mt-6 w-full ${pres ? "max-w-4xl" : "max-w-2xl"}`}>
             <HintMedia hint={media} size="solo" place={game.revealed ? media.name : ""} {...sound} />
+            {have && open && isClip(media) && (
+              <p className={`mt-2 text-sm font-medium tabular-nums ${ON_SCENE}`}>{t("show.game.have", have)}</p>
+            )}
           </div>
         ))}
         {resolution(isJeop ? q.answer : q.a)}
@@ -2477,7 +2500,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           <MediaPlayer
             key={qKey}
             fill
-            stage={!soundOnTv}
+            {...sound}
             url={q.url}
             audioOnly={!!q.audioOnly}
             reverse={!!q.reverse}
@@ -2486,10 +2509,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
             end={game.revealed ? q.end : clipEnd(q, morphStep)}
             slices={parts ? { step: morphStep, parts, values: batched ? null : clipValues(q), end: q.end } : null}
             note={soundOnTv ? t(onAir.on ? "show.game.inPicture" : "play.playingOnTv") : null}
-            transport={transport}
-            onTransport={sendTransport}
             controls={false}
-            volume={volume}
           />
         </div>
         <h2 className="mt-3 shrink-0 text-xl font-bold tracking-tight md:text-2xl">
@@ -2497,7 +2517,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         </h2>
         <div className="mt-3 flex shrink-0 flex-wrap items-center justify-center gap-2">
           <Button variant="outline" className="px-4 py-2.5" onClick={() => sendTransport("play")}>
-            <Play size={16} /> {t("play.play")}
+            <Play size={16} /> {have ? t("show.game.playHave", have) : t("play.play")}
           </Button>
           <Button variant="outline" className="px-4 py-2.5" onClick={() => sendTransport("pause")}>
             <Pause size={16} /> {t("play.pause")}
