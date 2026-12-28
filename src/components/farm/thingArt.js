@@ -817,7 +817,7 @@ export const THING_ART = {
 
   trough: {
     ink: inks("12345", OAK, "ABCD", POND, "n", IRON.slice(3)),
-    spots: { water: [1, 1, 21, 3] },
+    spots: { water: [1, 1, 22, 3] },
     art: [
       " 2333333333333333333333 ",
       "2BBBAABBBBBBBBBAABBBBCC3",

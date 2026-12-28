@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { rgb } from "../scene/pixelTools.js";
 import { ART } from "./cropArt.js";
 import { crop, cropPicture, CROPS, fruit, fruitPicture, FRUITS } from "./crops.js";
-import { INK, LAMP } from "./palette.js";
+import { INK, LAMP, WATER } from "./palette.js";
 import { SEASONS } from "./seasons.js";
 import { drawn, inks, lined, moonlit, pens, sketch, snowed } from "./stencil.js";
 import { THING_ART } from "./thingArt.js";
@@ -157,6 +157,15 @@ describe("the things", () => {
     });
     expect(inside).toHaveLength(face.w * face.h);
     expect(new Set(inside).size).toBe(1);
+  });
+
+  it("have a trough with water in all of the place that is marked for it, and nowhere else", () => {
+    const { w, h, px } = thingPicture("trough");
+    const water = spot("trough", "water");
+    const wet = px.flatMap((color, i) => (WATER.includes(color) ? [[i % w, Math.floor(i / w) - h]] : []));
+    expect(wet).toHaveLength(water.w * water.h);
+    expect(Math.min(...wet.map(([x]) => x))).toBe(water.x);
+    expect(Math.min(...wet.map(([, y]) => y))).toBe(water.y);
   });
 
   it("know where their special places are, with and without snow", () => {
