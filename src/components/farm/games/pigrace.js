@@ -19,6 +19,7 @@ import {
   FAN,
   LICK,
   fairLight,
+  lawnsOf,
   paintBale,
   paintBalloons,
   paintCrowd,
@@ -36,6 +37,7 @@ import {
   paintWheel,
   postsAt,
 } from "./fairArt.js";
+import { paintLawn } from "./lawnArt.js";
 import { PIG, POSES, paintPig, pigFor, strideOf } from "./pigArt.js";
 
 const FAST = 124; // art pixels per second at full gallop …
@@ -47,6 +49,7 @@ const LONG = 42; // … and how much of a lane a pig takes up
 const FRAMES = 20; // pictures of one stride
 const WHIRL = 0.36; // seconds for which legs whirl on the spot before a pig shoots off
 const HILLS = 320; // how wide the picture of the fairground is
+const LAWN = 36; // how much of the grass one row of guests takes up
 
 /** Work out the race. */
 function planRace({ W, H, cast, max, round }) {
@@ -109,6 +112,24 @@ function planRace({ W, H, cast, max, round }) {
       });
   }
 
+  // with few lanes there is grass between them: room for more of the fair, but not on the line, nor on the mole
+  const mole = { lane: Math.floor(luck(9) * Math.max(1, n - 1)), at: from + gap * (parts > 3 ? 2.5 : 0.55), up: 0 };
+  const lawns = lawnsOf(feet, H);
+  const kinds = [0, 1, 2, 3, 4, 5].sort((i, j) => luck(i + 20) - luck(j + 20));
+  const guests = [];
+  for (const { lane, from: upper, to: lower } of lawns) {
+    const rows = Math.floor((lower + 7 - upper) / LAWN);
+    for (let row = 0; row < rows; row++) {
+      const foot = Math.round(upper + 28 + ((lower - upper - 32) * row) / rows);
+      const every = 88 + luck(row * 3 + lane + 30) * 24;
+      for (let k = 0; k * every < ranAt(1) + W; k++) {
+        const at = (k + 0.3 + luck(k * 5 + row * 11 + lane * 23) * 0.4) * every;
+        const taken = Math.abs(at - line - 6) < 34 || (lane === mole.lane && Math.abs(at - mole.at) < 32);
+        if (idle || !taken) guests.push({ lane, at, foot, kind: kinds[(k + row * 2 + lane * 3) % 6] });
+      }
+    }
+  }
+
   // what happens to whom
   const lots = cast.map((a) => a.i).sort((i, j) => luck(i + 40) - luck(j + 40));
   const drawn = (k) => (n > 1 ? lots[k % n] : -1);
@@ -126,12 +147,12 @@ function planRace({ W, H, cast, max, round }) {
     if (n > 4 && seconds > 5) stops[drawn(4)] = stopAt(cast[drawn(4)], 0.44 + luck(3) * 0.08, 0.03);
   }
   return {
-    ...{ n, seconds, idle, luck, top, feet, max, room, rest, line, hurdles, puddles, stops },
+    ...{ n, seconds, idle, luck, top, feet, max, room, rest, line, hurdles, puddles, lawns, guests, stops },
     ...{ speedAt, ranAt, placeAt },
     crasher: drawn(1),
     slider: n > 1 ? drawn(2) : 0,
     towed: hurdles.length > 1 ? drawn(3) : -1,
-    mole: { lane: Math.floor(luck(9) * Math.max(1, n - 1)), at: from + gap * (parts > 3 ? 2.5 : 0.55), up: 0 },
+    mole,
     // how things are right now
     ...{ p: 0, ran: 0, speed: 0, splat: null },
   };
@@ -152,6 +173,7 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
   const bale = paintBale(P);
   const posts = paintPosts(P);
   const water = puddles.map((list, i) => list.map(({ w }, k) => paintPuddle(w, P, i * 3 + k)));
+  const lawn = show.guests.length ? paintLawn(P) : null;
   const herd = cast.map((a) => {
     const pig = pigFor(a.i, show.round);
     const album = {};
@@ -228,6 +250,38 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
           ctx.fillRect(snap(x - 12 + j * 4 + dice(j, 3) * 3), foot - 5 + Math.floor(dice(j, 4) * 7), 3, 1);
         }
     });
+  };
+
+  /** Who spends the day on the grass below a lane. They cheer for whoever is passing by. */
+  const drawLawn = (ctx, lane, ran, x, t, p) => {
+    for (const { at, foot, kind, ...guest } of show.guests) {
+      if (guest.lane !== lane) continue;
+      const [calm, wild] = lawn[kind];
+      const left = at - ran - calm.width / 2;
+      if (left > show.wide || left < -calm.width) continue;
+      const joy = !show.idle && (p >= HIT || (p > 0 && Math.abs(at - ran - x - 22) < 48));
+      const up = joy && Math.sin(t * 13 + at) > 0;
+      ctx.drawImage(up ? wild : calm, snap(left), foot - calm.height);
+    }
+  };
+  /** Glow-worms in the grass at nightfall. */
+  const drawGlow = (ctx, lane, ran, t) => {
+    const { wide } = show;
+    for (const { lane: i, from, to } of P.lamp ? show.lawns : []) {
+      if (i !== lane) continue;
+      for (let k = 0; k < (to - from) / 6; k++) {
+        const glow = Math.sin(t * 1.4 + k * 2.3);
+        if (glow < 0.1) continue;
+        const far = k * 47.3 + dice(k, lane) * 40 + Math.sin(t * 0.8 + k) * 7 - ran;
+        const at = (((far % (wide + 30)) + wide + 30) % (wide + 30)) - 15;
+        const y = from + 4 + dice(k, lane + 7) * (to - from - 10) + Math.sin(t * 1.1 + k * 1.7) * 4;
+        ctx.fillStyle = P.lamp[glow > 0.6 ? 0 : 1];
+        ctx.fillRect(snap(at), snap(y), 1, 1);
+        if (glow < 0.8) continue;
+        ctx.fillStyle = P.lamp[2];
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillRect(snap(at) + dx, snap(y) + dy, 1, 1); // prettier-ignore
+      }
+    }
   };
 
   /** Nobody has scored: they take it easy. */
@@ -442,7 +496,9 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
           ctx.drawImage(post, snap(row.x + k * every - ran - post.width / 2), foot + 5 - post.height);
         }
       }
+      drawLawn(ctx, i, ran, x, t, p);
       if (i === show.mole.lane) drawMole(ctx, foot, x, t);
+      drawGlow(ctx, i, ran, t);
     },
   };
 };

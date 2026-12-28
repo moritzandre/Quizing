@@ -231,7 +231,7 @@ export function paintCrowd(P) {
   );
 }
 /** Colours in the light of the fair. */
-const tinted = (colors, P) => Object.fromEntries(Object.entries(colors).map(([k, hex]) => [k, P.dim(hex)]));
+export const tinted = (colors, P) => Object.fromEntries(Object.entries(colors).map(([k, hex]) => [k, P.dim(hex)]));
 
 export const PARTY = ["#e0452f", "#ffc93c", "#3f9fd0", "#7ccf4f", "#f07fb0", "#fffaf0"];
 /** Balloons, one of each colour. */
@@ -324,6 +324,12 @@ export function paintPosts(P) {
   );
 }
 
+/** Where there is room below a lane, the meadow has come back: `[{lane, from, to}]`, from one row to another. */
+export const lawnsOf = (feet, H) =>
+  feet
+    .map((f, lane) => ({ lane, from: f + 9, to: lane < feet.length - 1 ? feet[lane + 1] - 14 : H + 6 }))
+    .filter(({ from, to }) => to - from >= 16);
+
 /**
  * The track, `w` wide (it goes on at its other side), from the fence at `top` down to `H`.
  * @param {number[]} feet The rows the pigs run in: that is where the mud is deepest.
@@ -379,25 +385,18 @@ export function paintTrack(w, H, top, feet, P) {
       box(ctx, x, y + 1, 2, 1, tone(2));
     }
   const grass = [LEAF[1], LEAF[2], LEAF[3]].map(P.dim);
-  // where there is room below a lane, the meadow has come back
-  const meadow = new Set();
-  feet.forEach((f, i) => {
-    const from = f + 9;
-    const to = i < feet.length - 1 ? feet[i + 1] - 14 : H + 6;
-    if (to - from < 16) return;
-    meadow.add(i);
-    const green = [LEAF[0], LEAF[1], LEAF[2], LEAF[3], LEAF[4]].map((hex) => pack(...rgb(P.dim(hex))));
+  const lawns = lawnsOf(feet, H);
+  const green = LEAF.map((hex) => pack(...rgb(P.dim(hex))));
+  for (const { from, to } of lawns) {
     const edge = (x, side) => 1 + wide((x / w) * 8, side) * 3 + fine((x / w) * 32 * 2, side) * 2;
     paintPixels(ctx, w, H, (x, y) => {
       const deep = Math.min(y - from - edge(x, 1), to - y - edge(x, 4));
       if (deep < 0) return 0;
       if (deep < 1.2) return green[4];
-      return pick(
-        green,
-        0.38 + (fractal(fine, (x / w) * 32 * 2, y / 1.6, 2) - 0.5) * 0.75 + 0.22 * ((y - from) / (to - from)),
-        x,
-        y,
-      );
+      // mown in stripes for the great day
+      const stripe = Math.floor((x + (y - from) * 0.6) / 32) & 1 ? 0.09 : -0.05;
+      const n = fractal(fine, (x / w) * 32 * 2, y / 1.6, 2) - 0.5;
+      return pick(green, 0.36 + n * 0.7 + stripe + 0.2 * Math.min(1, (y - from) / 50), x, y);
     });
     for (let k = 0; k < (w * (to - from)) / 260; k++) {
       const x = Math.floor(rnd() * (w - 8)) + 4;
@@ -409,10 +408,10 @@ export function paintTrack(w, H, top, feet, P) {
         box(ctx, x, y, 1, 1, P.dim("#e59a1f"));
       }
     }
-  });
+  }
   // between two lanes: chalk, trodden away here and there, and tufts of grass
   feet.slice(0, -1).forEach((f, i) => {
-    if (meadow.has(i)) return;
+    if (lawns.some(({ lane }) => lane === i)) return;
     const y = Math.round(f + 4);
     for (let x = 0; x < w; x++)
       if (fine((x / w) * 32 * 4, y) > 0.34)
