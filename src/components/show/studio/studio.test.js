@@ -1,6 +1,7 @@
 /* The studio in every state it can be in. Streamers show their screen by accident, so whatever is on this page may be on
    a stream: no link, no key, no answer and no word that is to be hidden, neither in its text nor in an attribute. */
 
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { EDITIONS } from "../../../lib/edition.js";
@@ -156,7 +157,7 @@ const STATES = {
   },
   "with chats that sit out": resting("mara", "jonas"),
   "with more people than places": { room: { guests: Array.from({ length: 12 }, (_, i) => guest(`Gast${i}`)) } },
-  "with a page that is linked below": { props: { account: <p>Mein Konto</p> } },
+  "with a card for the account": { props: { account: createElement("p", null, "Mein Konto") } },
 };
 
 const nothing = () => {};
@@ -197,12 +198,12 @@ function setUp({ settings, snapshot, room, props }, way) {
   };
 }
 
-const render = (page, { lang = "de", edition = "classic" } = {}) =>
-  renderToStaticMarkup(
-    <EditionContext.Provider value={{ edition, xmas: edition === "xmas", setEdition: nothing, follow: nothing }}>
-      <I18nProvider lang={lang}>{page}</I18nProvider>
-    </EditionContext.Provider>,
-  );
+/** The HTML of a part of the studio, or of all of it. */
+function render(part, props, { lang = "de", edition = "classic" } = {}) {
+  const wears = { edition, xmas: edition === "xmas", setEdition: nothing, follow: nothing };
+  const page = createElement(I18nProvider, { lang }, createElement(part, props));
+  return renderToStaticMarkup(createElement(EditionContext.Provider, { value: wears }, page));
+}
 
 /** What must not be on the page. (An address that anybody may know is one without a key.) */
 function givesAway(html) {
@@ -226,7 +227,7 @@ describe("the studio", { timeout: 60_000 }, () => {
   it.each(Object.keys(STATES))("gives nothing away %s", (state) => {
     // (with guests all of its cards are there)
     for (const [way, lang] of [...WAYS.map((way) => [way, "de"]), ["guests", "en"]]) {
-      const html = render(<StudioView {...setUp(STATES[state], way)} />, { lang });
+      const html = render(StudioView, setUp(STATES[state], way), { lang });
       expect(html).toContain(lang === "de" ? "Mein Kanal" : "My channel");
       expect(givesAway(html)).toEqual([]);
       expect(nonsense(html)).toEqual([]);
@@ -235,12 +236,11 @@ describe("the studio", { timeout: 60_000 }, () => {
   });
 
   it("wears every edition", () => {
-    for (const edition of EDITIONS)
-      expect(render(<StudioView {...setUp({}, "guests")} />, { edition })).toContain("Jonas");
+    for (const edition of EDITIONS) expect(render(StudioView, setUp({}, "guests"), { edition })).toContain("Jonas");
   });
 
   it("says which chats sit out, and who hasn't got a place", () => {
-    const text = (state, way) => render(<StudioView {...setUp(STATES[state], way)} />);
+    const text = (state, way) => render(StudioView, setUp(STATES[state], way));
     const [rests, crowd] = ["with chats that sit out", "with more people than places"];
     expect(text(rests, "guests")).toContain("Dein Chat setzt gerade aus.");
     expect(text(rests, "guests")).toContain("jonas · Chat setzt aus");
@@ -254,7 +254,7 @@ describe("the studio", { timeout: 60_000 }, () => {
     const { show, room } = setUp({}, "guests");
     const studio = { snapshot: show.get(), room, guests: room.guests };
     for (const last of [null, GAME]) {
-      const html = render(<EndShow studio={studio} last={last} onClose={nothing} onEnd={nothing} />);
+      const html = render(EndShow, { studio, last, onClose: nothing, onEnd: nothing });
       expect(html.includes("Maras Chat: 450")).toBe(!!last);
       expect(html).not.toContain(VIEWERS[0].name);
       expect([...givesAway(html), ...nonsense(html)]).toEqual([]);
