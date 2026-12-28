@@ -211,12 +211,13 @@
   }
 }
 
-/* One thing takes the place of another. */
+/* One thing takes the place of another. The old one is gone before the new one shows: two texts on top of each other,
+   and a stream makes mush of them. */
 .qn-air-said {
-  animation: qn-air-said 0.45s var(--ease-glide) backwards;
+  animation: qn-air-said 0.42s 0.14s var(--ease-glide) backwards;
 }
 .qn-air-said[data-leaving="true"] {
-  animation: qn-air-unsaid 0.22s ease-in forwards;
+  animation: qn-air-unsaid 0.16s ease-in forwards;
 }
 @keyframes qn-air-said {
   from {
