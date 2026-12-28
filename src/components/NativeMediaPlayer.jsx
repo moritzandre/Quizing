@@ -93,6 +93,12 @@ function FilePlayer({
     setDur(el.duration || 0);
     if (trim.current.lo) el.currentTime = trim.current.lo;
   };
+  // React passes nothing on that happens before the element is in the page, and a file at hand is that quick.
+  useEffect(() => {
+    const { error, readyState } = ref.current;
+    if (error) setFailed(true);
+    if (readyState > 0) onLoaded();
+  }, []);
 
   // Where a slice ends is a matter of milliseconds, and `timeupdate` comes only four times a
   // second (it's all there is while the tab is in the background).
