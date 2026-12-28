@@ -1,10 +1,11 @@
 /* ====================================================================
-   THE REMOTE: the buttons that lead on
+   THE REMOTE: everything there is to press but the points
    --------------------------------------------------------------------
-   Always just those that do something at this moment; the most important one
-   is the first. In a living room, the TV is a part of it. A show has none,
-   and some buttons work differently in front of an audience: those come
-   with `show`.
+   Always just those that do something at this moment. They are of three
+   kinds: the ones that lead on, what this round has to be played with, and
+   those for the odd case. In a living room, the TV is a part of it. A show
+   has none, and some buttons work differently in front of an audience:
+   those come with `show`.
    ==================================================================== */
 
 import {
@@ -98,12 +99,20 @@ function TvCard({ remote: { screens, tvWish, live } }) {
   );
 }
 
-/** Those that a game can't do without. */
-function Main({ remote, show }) {
+/**
+ * @param {object} props
+ * @param {object} props.remote What useRemote returns.
+ * @param {?{Careful: React.ElementType, reveal: (props: object) => React.ReactNode}} [props.show] null in a living room.
+ *   `Careful` = a Button that asks back, for what can't be undone; `reveal` draws the one that brings the answer.
+ * @param {?("on"|"round"|"rest")} [props.only] One kind of them, where the others stand somewhere else: "on" leads on,
+ *   "round" = what this round is played with (the board, a list, a clip), "rest" = for the odd case.
+ */
+export default function Buttons({ remote, show = null, only = null }) {
   const { t } = useI18n();
-  const { present, live, sendCtrl } = remote;
-  const { stage, waiting, type, revealed, collecting, asking, ladder, hasClip } = remote;
-  const blind = show?.blind ?? null;
+  const { present, live, screens, sendCtrl, tvWish } = remote;
+  const { stage, waiting, type, revealed, collecting, asking, racing, ladder, hasClip } = remote;
+  const [on, round, rest] = ["on", "round", "rest"].map((kind) => !only || only === kind);
+  const Skip = show?.Careful ?? Button;
   const open = stage === "question" && !revealed;
   const reveal = {
     variant: collecting ? "accent" : "dark",
@@ -118,79 +127,62 @@ function Main({ remote, show }) {
   };
 
   return (
-    <>
-      {stage === "start" && (
+    <Glide className="grid grid-cols-2 gap-2.5">
+      {on && stage === "start" && (
         <Button key="launch" className={`${WIDE} py-5 text-xl`} onClick={() => sendCtrl("start")}>
           <SetOffIcon /> {t("start.button")}
         </Button>
       )}
-      {waiting && !show && <TvCard key="tv" remote={remote} />}
-      {stage === "intro" && (
+      {round && waiting && !show && <TvCard key="tv" remote={remote} />}
+      {on && stage === "intro" && (
         <Button key="start" className={WIDE} onClick={() => sendCtrl("startRound")}>
           <Play size={18} /> {t("play.startRound")}
         </Button>
       )}
-      {stage === "board" && present.board && !live?.showRecap && (
+      {round && stage === "board" && present.board && !live?.showRecap && (
         <div key="board" className="col-span-2">
           <JeopardyBoard board={present.board} size="remote" onPick={(ci, qi) => sendCtrl("tile", { ci, qi })} />
         </div>
       )}
-      {stage === "board" && (live?.showRecap || boardDone(present.board)) && (
+      {on && stage === "board" && (live?.showRecap || boardDone(present.board)) && (
         <Button key="continue" className={WIDE} onClick={() => sendCtrl("advance")}>
           <ArrowRight size={18} /> {t("play.continue")}
         </Button>
       )}
 
-      {blind && ["whoknows", "toplist"].includes(type) && open && (
-        <div key="blind" className="col-span-2">
-          {blind}
-        </div>
-      )}
-      {!blind && stage === "question" && type === "whoknows" && <Auction key="whoknows" remote={remote} />}
-      {type === "anythingle" && open && <Figure key="anythingle" remote={remote} />}
-      {!blind && type === "toplist" && open && <TopBoard key="toplist" remote={remote} />}
+      {round && stage === "question" && type === "whoknows" && <Auction key="whoknows" remote={remote} />}
+      {round && type === "anythingle" && open && <Figure key="anythingle" remote={remote} />}
+      {round && type === "toplist" && open && <TopBoard key="toplist" remote={remote} />}
 
-      {open && type !== "whoknows" && (show ? show.reveal(reveal) : <Button key="reveal" {...reveal} />)}
-      {asking && hasClip && <ClipButtons key="media" remote={remote} />}
-      {asking && !revealed && ladder && (
+      {on && open && type !== "whoknows" && (show ? show.reveal(reveal) : <Button key="reveal" {...reveal} />)}
+      {round && asking && hasClip && <ClipButtons key="media" remote={remote} />}
+      {on && asking && !revealed && ladder && (
         <Button key="hint" variant="accent" className={WIDE} onClick={() => sendCtrl("hint")}>
           <Lightbulb size={18} /> {t(ladderWord(remote))}
         </Button>
       )}
-      {stage === "question" && type !== "whoknows" && revealed && (
+      {on && stage === "question" && type !== "whoknows" && revealed && (
         <Button key="next" className={WIDE} onClick={() => sendCtrl("advance")}>
           <ArrowRight size={18} /> {t("host.next")}
         </Button>
       )}
-    </>
-  );
-}
 
-/** Those that are there for the odd case, and what else there is to switch. */
-function Others({ remote, show }) {
-  const { t } = useI18n();
-  const { live, screens, sendCtrl, tvWish } = remote;
-  const { stage, waiting, type, revealed, racing } = remote;
-  const Skip = show?.Careful ?? Button;
-  const open = stage === "question" && !revealed;
-  return (
-    <>
-      {open && type !== "whoknows" && (
+      {rest && open && type !== "whoknows" && (
         <Skip key="skip" variant="outline" className={racing ? HALF : WIDE} onClick={() => sendCtrl("advance")}>
           <ArrowRight size={18} /> {t("play.skipQuestion")}
         </Skip>
       )}
-      {racing && (
+      {rest && racing && (
         <Button key="resetBuzz" variant="outline" className={HALF} onClick={() => sendCtrl("resetBuzz")}>
           <Bell size={18} /> {t("host.resetBuzz")}
         </Button>
       )}
-      {["intro", "board", "question"].includes(stage) && (
+      {rest && ["intro", "board", "question"].includes(stage) && (
         <Skip key="skipRound" variant="outline" className={HALF} onClick={() => sendCtrl("skipRound")}>
           <SkipForward size={18} /> {t("host.skipRound")}
         </Skip>
       )}
-      {!waiting && (
+      {rest && !waiting && (
         <Toggle
           key="standings"
           icon={BarChart3}
@@ -202,7 +194,7 @@ function Others({ remote, show }) {
         </Toggle>
       )}
       {/* (in the lobby, there is no game yet that could take note of it) */}
-      {!show && stage !== "lobby" && (
+      {rest && !show && stage !== "lobby" && (
         <Toggle
           key="soundOnTv"
           icon={Volume2}
@@ -213,7 +205,7 @@ function Others({ remote, show }) {
           {t("play.soundOnTv")}
         </Toggle>
       )}
-      {!show && (
+      {rest && !show && (
         <Toggle
           key="tvFull"
           icon={Maximize}
@@ -226,29 +218,11 @@ function Others({ remote, show }) {
           {t("host.tvFull")}
         </Toggle>
       )}
-      {!show && tvWish?.on && !waiting && (
+      {rest && !show && tvWish?.on && !waiting && (
         <p key="press" className={`qn-pop col-span-2 text-center text-xs ${ON_SCENE}`}>
           {t("devices.tvPress")}
         </p>
       )}
-    </>
-  );
-}
-
-/**
- * @param {object} props
- * @param {object} props.remote What useRemote returns.
- * @param {?{Careful: React.ElementType, reveal: (props: object) => React.ReactNode, blind: ?React.ReactNode}}
- *   [props.show] null in a living room. `Careful` = a Button that asks back, for what can't be undone; `reveal` draws
- *   the one that brings the answer; `blind` = whoever looks at this page is guessing: this stands there instead of
- *   lists with the answers.
- * @param {?("main"|"others")} [props.only] Where there is little room, the others may stand somewhere else.
- */
-export default function Buttons({ remote, show = null, only = null }) {
-  return (
-    <Glide className="grid grid-cols-2 gap-2.5">
-      {only !== "others" && <Main remote={remote} show={show} />}
-      {only !== "main" && <Others remote={remote} show={show} />}
     </Glide>
   );
 }
