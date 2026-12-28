@@ -12,6 +12,7 @@
    ==================================================================== */
 
 import { createStage } from "../scene/stage.js";
+import { GROWN, hearInBeds, newGarden, tend } from "./farmCrops.js";
 import { START, drawAir, drawLand } from "./farmLife.js";
 import { startValley } from "./farmPainter.js";
 import { seasonAt } from "./seasons.js";
@@ -26,7 +27,7 @@ let next = null; // the valley that is being painted: {round, valley, work, read
 let waiting = false; // the quiz has moved on already, `next` is only not finished yet
 
 /** Everything that moves goes by this (see drawLand). */
-const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, wind: 0, turned: 0, still: false };
+const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, gust: null, turned: 0, still: false };
 
 const wear = () => (document.documentElement.dataset.season = seasonAt(round).time);
 
@@ -41,6 +42,8 @@ function prepare(n) {
 function change() {
   stage.dissolve(0.9);
   valley = next.valley;
+  valley.garden = newGarden(now.t, GROWN.sown);
+  tend(valley, now, 0);
   next = null;
   waiting = false;
   wear();
@@ -59,6 +62,8 @@ const stage = createStage({
     const job = startValley(W, H, seasonAt(round), night);
     job.work();
     valley = job.valley;
+    valley.garden = newGarden(now.t, GROWN.home);
+    tend(valley, now, 0);
     next = null;
     waiting = false;
     wear();
@@ -69,6 +74,7 @@ const stage = createStage({
     // a slow look around: what is near moves more than what is far away
     now.cam.x = Math.sin(now.t * 0.11) * 0.55;
     now.cam.y = Math.sin(now.t * 0.07) * 0.12 - 0.12;
+    tend(valley, now, dt);
     if (!next) prepare(round + 1);
     if (!next.ready) next.ready = next.work(performance.now() + (waiting ? URGENT : ASIDE));
     if (waiting && next.ready) change();
@@ -80,6 +86,7 @@ const stage = createStage({
     drawAir(ctx, valley, now);
   },
   react(kind, detail) {
+    hearInBeds(valley, kind, now.t);
     if ((kind !== "here" && kind !== "warp") || !travel(detail?.n)) return;
     waiting = true;
     prepare(round);

@@ -88,7 +88,7 @@ const LOOKS = {
       light: { tint: "#fff6da", bright: 0.35, shade: "#2c5a5c", dim: 0.12 },
     },
     night: {
-      sky: ["#07222f", "#0a3340", "#0f4a55", "#1d6a6e", "#3a8c86", "#6fae9a"],
+      sky: ["#07222f", "#0a3340", "#0f4a55", "#1d6a6e", "#32807b", "#5f9c8b"],
       disc: {
         kind: "full",
         x: 0.17,
@@ -607,7 +607,7 @@ const LOOKS = {
       light: { tint: "#ffeedd", bright: 0.3, shade: "#56505e", dim: 0.2 },
     },
     night: {
-      sky: ["#10202a", "#172b36", "#243f48", "#395a5d", "#59797c", "#859a91"],
+      sky: ["#10202a", "#172b36", "#243f48", "#395a5d", "#4f6f72", "#748a82"],
       disc: {
         kind: "full",
         x: 0.17,

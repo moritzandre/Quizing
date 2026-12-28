@@ -14,6 +14,8 @@
 import { TAU, clamp, smooth } from "../scene/pixelTools.js";
 import { drawStars } from "../scene/sky.js";
 import { SAIL_STEPS } from "./farmBarn.js";
+import { drawFront } from "./farmCrops.js";
+import { breeze, gustOf, swayed, windAt } from "./farmWind.js";
 
 /** How far each layer moves with the camera, in art pixels. */
 export const DEPTH = { sky: 1.5, clouds: 2.4, alps: 3.4, back: 5, hills: 7, near: 10 };
@@ -25,9 +27,6 @@ const rand = (a, b = 0) => {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 };
 const wrap = (v, n) => ((v % n) + n) % n;
-
-/** The wind right now: it comes and goes. Around 0 … 1, more in a gust. */
-export const windAt = (t, gust = 0) => 0.42 + 0.3 * Math.sin(t * 0.31) + 0.18 * Math.sin(t * 0.83 + 1) + gust;
 
 /**
  * The time at which somebody sees the valley first (seconds): by then the air isn't empty any more, and the clouds are
@@ -167,6 +166,7 @@ function drawBalloon(ctx, v, now) {
 function smoke(ctx, v, now, x, y, { n = 12, every = 0.75, rise = 7.5, lean = 1, size = 7, alpha = 0.8 }) {
   const { t, snap } = now;
   const k = v.k;
+  const gust = gustOf(now, x);
   const newest = Math.floor(t / every);
   for (let j = n - 1; j >= 0; j--) {
     const born = newest - j;
@@ -174,7 +174,7 @@ function smoke(ctx, v, now, x, y, { n = 12, every = 0.75, rise = 7.5, lean = 1, 
     const f = age / (n * every);
     if (f >= 1) continue;
     const r = Math.max(1, Math.round((1 + f ** 0.8 * size) * k * (0.8 + rand(born) * 0.4)));
-    const px = x + (lean * f ** 1.5 * 34 + Math.sin(born * 2.3 + age * 1.1) * f * 4) * k;
+    const px = x + (lean * f ** 1.5 * 34 + Math.sin(born * 2.3 + age * 1.1) * f * 4 + gust * f * 30) * k;
     const py = y - rise * age * (1 - f * 0.3) * k;
     const puff = v.puffs[Math.min(v.puffs.length - 1, r)];
     ctx.globalAlpha = Math.min(1, f * 12) * (1 - f) ** 1.1 * alpha;
@@ -269,12 +269,16 @@ function glitter(ctx, glints, { t, snap }, ox, oy, color, k = 1) {
 /** The clumps of the crown, each moved a little by the wind. */
 function drawCrown(ctx, v, now, ox, oy) {
   const { t, snap } = now;
-  const { crown, stuck } = v;
-  const wind = windAt(t, now.wind);
-  const dx = (c) =>
-    snap(
-      (Math.sin(t * 1.1 + c.phase) * 0.5 + Math.sin(t * 0.47 + c.phase * 1.7) * 0.4 + (wind - 0.42) * 1.5) * c.loose,
-    );
+  const { crown, stuck, tree, margin } = v;
+  const calm = (breeze(t) - 0.42) * 1.5;
+  const foot = tree.crown.y + tree.crown.ry;
+  const dx = (c) => {
+    const { width, height } = c.front;
+    // in a gust all of it leans, and the more the higher up
+    const gust =
+      gustOf(now, c.x + width / 2 - margin) * (1 + 3 * clamp((foot - c.y - height / 2) / tree.crown.ry, 0, 2));
+    return snap((Math.sin(t * 1.1 + c.phase) * 0.5 + Math.sin(t * 0.47 + c.phase * 1.7) * 0.4 + calm) * c.loose + gust);
+  };
   const dy = (c) => snap(Math.sin(t * 0.8 + c.phase * 1.3) * 0.35 * c.loose);
   for (const c of crown) ctx.drawImage(c.back, c.x + dx(c) + ox, c.y + dy(c) + oy);
   for (const [i, c] of crown.entries()) {
@@ -287,8 +291,8 @@ function drawCrown(ctx, v, now, ox, oy) {
 function drawSwing(ctx, v, now, ox, oy) {
   const { swing } = v;
   const { t, snap, still } = now;
-  const a = still ? 0.05 : Math.sin(t * 1.25) * (0.045 + windAt(t, now.wind) * 0.05) + (now.wind || 0) * 0.16;
   const { x, y, ropes, long, picture, color } = swing;
+  const a = still ? 0.05 : Math.sin(t * 1.25) * (0.045 + breeze(t) * 0.05) + gustOf(now, x - v.margin) * 0.3;
   ctx.fillStyle = color;
   const steps = Math.ceil(long / 3);
   for (const by of ropes)
@@ -311,36 +315,17 @@ function drawWashing(ctx, v, now, ox, oy) {
   ctx.fillStyle = color;
   for (let x = from[0]; x <= to[0]; x++)
     ctx.fillRect(x + ox, Math.round(lineAt((x - from[0]) / (to[0] - from[0]))) + oy, 1, 1);
-  const wind = windAt(t, now.wind);
   for (const c of clothes) {
-    const beat = stiff ? 0 : Math.sin(t * 2.2 - c.f * 7) * 0.6 + wind * 1.4;
-    const i = clamp(Math.round(beat) + 1, 0, c.sway.length - 1);
-    ctx.drawImage(
-      c.sway[stiff ? 1 : i],
-      Math.round(from[0] + (to[0] - from[0]) * c.f) + ox,
-      Math.round(lineAt(c.f)) + oy,
-    );
+    const x = Math.round(from[0] + (to[0] - from[0]) * c.f);
+    const gust = gustOf(now, x - v.margin);
+    const beat = stiff ? gust : Math.sin(t * 2.2 - c.f * 7) * 0.6 + breeze(t) * 1.4 + gust * 2;
+    ctx.drawImage(c.sway[clamp(Math.round(beat) + 1, 0, c.sway.length - 1)], x + ox, Math.round(lineAt(c.f)) + oy);
   }
 }
 
-/** Which of the pictures of a plant that the wind bends: it goes through them in a wave from the left. */
-function swayed(p, t, wind) {
-  const s = Math.sin(t * 1.5 - p.phase) * 0.75 + Math.sin(t * 0.7 - p.phase * 0.6) * 0.45 + (wind - 0.42) * 1.6;
-  const n = p.sway.length;
-  return p.sway[clamp(Math.round((s * 0.5 + 0.5) * (n - 1)), 0, n - 1)];
-}
-
-/**
- * Whatever grows and bends in the wind, and what stands between it: `{left, top, phase, sway | turns | picture}`, `turns`
- * = the pictures of something that the wind turns.
- */
-function drawTufts(ctx, list, now, wind, ox, oy) {
-  const { t, turned = 0 } = now;
-  const turn = wrap(t * 0.7 + Math.sin(t * 0.31) * 0.6 + turned * 2, 1);
-  for (const p of list) {
-    const picture = p.sway ? swayed(p, t, wind) : p.turns ? p.turns[Math.floor(turn * p.turns.length)] : p.picture;
-    ctx.drawImage(picture, p.left + ox, p.top + oy);
-  }
+/** The long grass bends in the wind. */
+function drawTufts(ctx, v, now, ox, oy) {
+  for (const p of v.tufts) ctx.drawImage(swayed(p.sway, p.phase, now, p.left - v.margin), p.left + ox, p.top + oy);
 }
 
 /** The light around a lantern, which is never quite still. */
@@ -375,8 +360,8 @@ const MIDDLE = { x: 0, y: 0 };
  * @param {number} now.t Seconds.
  * @param {(n: number) => number} now.snap Rounds to what the canvas can show.
  * @param {{x: number, y: number}} [now.cam] Where the camera has got to, x = −1 … 1, y = −0.6 (up) … 1.
- * @param {number} [now.wind] A gust on top of the usual wind.
- * @param {number} [now.turned] How far such gusts have turned the sails.
+ * @param {(x: number) => number} [now.gust] How much harder than usual the wind blows at a place on the screen.
+ * @param {number} now.turned How far gusts have turned the sails.
  * @param {boolean} [now.still] There will be only this one picture.
  * @param {(x: number, y: number) => void} [now.pasture] Paints who is behind the fence of the pasture; x/y = what has
  *   to be added to places on the near layer.
@@ -416,9 +401,8 @@ export function drawLand(ctx, v, now) {
   if (v.fog) drawFog(ctx, v, now, "hills");
 
   const [ox, oy] = [x(DEPTH.near), y(DEPTH.near)];
-  const wind = windAt(t, now.wind);
   for (const [sx, sy] of v.house.chimneys)
-    smoke(ctx, v, now, sx + ox, sy + oy, CHIMNEY[season.key] || { lean: wind * 1.4, size: 5.5, alpha: 0.72 });
+    smoke(ctx, v, now, sx + ox, sy + oy, CHIMNEY[season.key] || { lean: breeze(t) * 1.4, size: 5.5, alpha: 0.72 });
   layer(v.near, DEPTH.near);
   now.pasture?.(ox, oy);
   layer(v.rail, DEPTH.near);
@@ -429,13 +413,13 @@ export function drawLand(ctx, v, now) {
   }
   for (const [sx, sy] of v.hot) steam(ctx, now, sx + ox, sy + oy);
   if (v.washing) drawWashing(ctx, v, now, ox, oy);
-  drawTufts(ctx, v.tufts, now, wind, ox, oy);
+  drawTufts(ctx, v, now, ox, oy);
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
   if (v.fog) drawFog(ctx, v, now, "near");
   if (night) drawHalos(ctx, v, now, ox, oy);
   now.yard?.(ox, oy);
-  drawTufts(ctx, v.front, now, wind, ox, oy);
+  drawFront(ctx, v, now, ox, oy);
   for (const [sx, sy] of v.stoves) smoke(ctx, v, now, sx + ox, sy + oy, STOVE);
   now.front?.(ox, oy);
 }
@@ -469,7 +453,6 @@ const aside = (i, n, W) => {
 function falling(ctx, v, now, { n, fall, sway, drift, pictures, fromTree }) {
   const { t, snap } = now;
   const { W, H, k, tree, margin } = v;
-  const wind = windAt(t, now.wind);
   for (let i = 0; i < n; i++) {
     const under = i < fromTree;
     const pace = fall * (0.7 + rand(i, 1) * 0.6) * k;
@@ -482,7 +465,8 @@ function falling(ctx, v, now, { n, fall, sway, drift, pictures, fromTree }) {
       : aside(i, round, W) - drift * 0.4;
     const y0 = under ? tree.crown.y + (rand(i, round) - 0.2) * tree.crown.ry * 0.9 : -H * 0.04;
     const a = t * (1.1 + rand(i, 4) * 0.9) + i * 1.9;
-    const x = x0 + f * drift * k * (0.6 + rand(i, 6) * 0.8) + Math.sin(a) * sway * k + (wind - 0.42) * 14 * f * k;
+    const wind = windAt(now, x0) - 0.42;
+    const x = x0 + f * drift * k * (0.6 + rand(i, 6) * 0.8) + Math.sin(a) * sway * k + wind * 14 * f * k;
     const y = y0 + f * way + Math.cos(a * 2) * 1.6 * k;
     if (f > 0.94) ctx.globalAlpha = (1 - f) / 0.06;
     const set = pictures[i % pictures.length];
@@ -494,7 +478,7 @@ function falling(ctx, v, now, { n, fall, sway, drift, pictures, fromTree }) {
 function snowflakes(ctx, v, now) {
   const { t, snap } = now;
   const { W, H, k } = v;
-  const wind = windAt(t, now.wind);
+  const wind = breeze(t);
   const n = Math.round(clamp((W * H) / 1500, 30, 110));
   ctx.fillStyle = v.night ? "#dbe8ff" : "#ffffff";
   for (let i = 0; i < n; i++) {
@@ -563,7 +547,7 @@ function raindrops(ctx, v, now) {
 function specks(ctx, v, now, { n, color, rise, drift, twinkle, low }) {
   const { t, snap } = now;
   const { W, H, k } = v;
-  const wind = windAt(t, now.wind);
+  const wind = breeze(t);
   ctx.fillStyle = color;
   for (let i = 0; i < n; i++) {
     const life = 9 + rand(i) * 8;
