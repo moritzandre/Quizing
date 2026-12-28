@@ -35,7 +35,7 @@ export const MEMORY = {
   room: ["roomCode", "roomPass"],
   phone: ["deviceId", "lastJoin"],
   database: ["player", "unlocked"],
-  looks: ["lang", "theme", "edition", "muted", "offlineHost"],
+  looks: ["lang", "theme", "edition", "muted", "offlineHost", "panel"],
 };
 /** The keys of the first version, which are still read if there are no newer ones. */
 const LEGACY = { "quiznight-quizzes": "quizzes", "quiznight-players": "game" };

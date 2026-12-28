@@ -61,7 +61,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "looks",
                 name: "Settings",
-                more: `language, light or dark, version, sound${database ? ", and whether you host without the database" : ""}`,
+                more: `language, light or dark, version, sound, what you have folded away in the panel of a show${database ? ", and whether you host without the database" : ""}`,
                 cells: ["so that everything is the way you left it", "until you delete them"],
               },
               {

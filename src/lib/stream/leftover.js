@@ -24,6 +24,14 @@ export const KEPT = 12 * 60 * 60_000;
 export const isFresh = (at, now = Date.now()) => Math.abs(now - at) < KEPT;
 
 /**
+ * What this very tab knows of a show: who has which points, what covers the picture, that it is open here, and what is
+ * folded away in its panel (where the chats stand under their names).
+ */
+export function clearTab() {
+  for (const key of ["viewers", "cover", "showHere", "panel"]) memory("sessionStorage", `quiznight.${key}`).write(null);
+}
+
+/**
  * Forget who was in the last show if that is too long ago.
  * @returns {boolean} It was, so its game has to go as well.
  */
@@ -32,23 +40,26 @@ export function clearLeftovers(now = Date.now()) {
   const kept = room.read();
   if (!kept || isFresh(kept.at, now)) return false;
   if (kept.seats?.length || kept.refused?.length) room.write({ ...kept, seats: [], refused: [] });
-  for (const key of ["viewers", "cover", "showHere"]) memory("sessionStorage", `quiznight.${key}`).write(null);
+  clearTab();
   return true;
 }
 
 /**
- * What the studio may still know after a show of how far the chats were behind: only the host's own is the same next
- * time, all others were those of guests.
+ * What the end of a show changes in the settings of the studio, for they are kept: how far a chat is behind stays only
+ * for the host's own (the others belong to guests), and next time everybody has to knock again, because the links are
+ * still the same.
  * @param {{channel: string, delays: Record<string, number>}} settings see normalizeStudio
- * @returns {Record<string, number>}
+ * @returns {{delays: Record<string, number>, open: boolean}}
  */
-export const ownDelays = ({ channel, delays }) =>
-  Object.fromEntries(Object.entries(delays).filter(([login]) => login === channel));
+export const afterShow = ({ channel, delays }) => ({
+  delays: Object.fromEntries(Object.entries(delays ?? {}).filter(([login]) => login === channel)),
+  open: false,
+});
 
 /** The same for a show that nobody has ended. */
 export async function forgetGuests() {
   const studio = await loadJSON("studio", null);
-  if (!studio?.delays || typeof studio.delays !== "object") return;
-  const delays = ownDelays(studio);
-  if (Object.keys(delays).length < Object.keys(studio.delays).length) saveJSON("studio", { ...studio, delays });
+  if (!studio) return;
+  const next = { ...studio, ...afterShow(studio) };
+  if (JSON.stringify(next) !== JSON.stringify(studio)) saveJSON("studio", next);
 }

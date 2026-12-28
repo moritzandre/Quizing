@@ -141,6 +141,7 @@ describe("what the app does is on the privacy page", () => {
       "youtu.be": "YouTube",
       "youtube.com": "YouTube",
       "w3.org": null, // (the name of SVG is an address)
+      "example.org": null, // (there is nothing: it is made for examples)
     };
     const hosts = found(/(?:https?|wss?):\/\/([\w.-]+\.[a-z]{2,})/g);
     expect(hosts.size).toBeGreaterThan(8);

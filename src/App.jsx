@@ -12,7 +12,7 @@
 import { useCallback, useState, useEffect, useRef, lazy, Suspense } from "react";
 import { airPage, GUESTS, guestPage, hashFor, parseHash } from "./lib/address.js";
 import { loadJSON, saveJSON, removeKey, loadWithLegacy } from "./lib/storage.js";
-import { clearLeftovers, forgetGuests, ownDelays } from "./lib/stream/leftover.js";
+import { afterShow, clearLeftovers, clearTab, forgetGuests } from "./lib/stream/leftover.js";
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
 import { beforeForgetting, onForgotten } from "./lib/forget.js";
@@ -343,9 +343,10 @@ function App() {
   /** The show is over: everybody goes home, and nothing is left of the viewers. */
   const endShow = () => {
     // (how it is set up in another tab that has it is none of our business)
-    if (room.show.state !== "elsewhere") show?.set({ delays: ownDelays(show.get().settings) });
+    if (room.show.state !== "elsewhere") show?.set(afterShow(show.get().settings));
     show?.end();
     room.endShow();
+    clearTab();
     if (game?.show) persistGame(null);
     setLastOfShow(null);
     go({ name: "home" });

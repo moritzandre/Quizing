@@ -59,7 +59,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "looks",
                 name: "Einstellungen",
-                more: `Sprache, hell oder dunkel, Version, Ton${database ? ", und ob du ohne Datenbank hostest" : ""}`,
+                more: `Sprache, hell oder dunkel, Version, Ton, was du im Bedienfeld einer Show zugeklappt hast${database ? ", und ob du ohne Datenbank hostest" : ""}`,
                 cells: ["damit alles so ist, wie du es verlassen hast", "bis du sie löschst"],
               },
               {
