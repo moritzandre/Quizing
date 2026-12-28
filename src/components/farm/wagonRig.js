@@ -460,13 +460,20 @@ export function createRig(crew) {
       if (near < 0.05) continue;
       ctx.globalAlpha = (s.night ? 0.42 : 0.28) * near;
       const half = Math.round(((to - from) / 2) * (0.6 + near * 0.4));
+      let run = null; // columns side by side that are equally high are drawn as one
       for (let i = -half; i < half; i++) {
         const edge = half - Math.abs(i + 0.5);
         const thick = edge < 3 ? 1 : edge < 9 ? 3 : 5;
         const at = Math.round(middle) + i;
         if (at > s.edge) break;
-        ctx.fillRect(at, snap(s.road(at + 0.5)) - (thick > 3 ? 2 : 1), 1, thick);
+        const top = snap(s.road(at + 0.5)) - (thick > 3 ? 2 : 1);
+        if (run?.top !== top || run.thick !== thick) {
+          if (run) ctx.fillRect(run.at, run.top, run.wide, run.thick);
+          run = { at, top, thick, wide: 0 };
+        }
+        run.wide++;
       }
+      if (run) ctx.fillRect(run.at, run.top, run.wide, run.thick);
       ctx.globalAlpha = 1;
     }
   };

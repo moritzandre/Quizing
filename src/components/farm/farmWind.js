@@ -5,6 +5,9 @@
    once. When the season changes, a gust crosses the valley from left to right
    (farmGust.js): then it blows harder in one place than in another. Whatever
    bends, turns or drifts in this valley asks here.
+
+   Pieces that hang in front of the valley without belonging to it, such as
+   the bunting, ask `gustAcross`.
    ==================================================================== */
 
 import { clamp } from "../scene/pixelTools.js";
@@ -34,6 +37,13 @@ export const gustOf = (now, x) => (now.gust ? now.gust(x) : 0);
 export const windAt = (now, x) => breeze(now.t) + gustOf(now, x);
 
 /**
+ * Is there anything to be seen of something that is so `wide`? While a gust crosses the valley, the old season is only in
+ * front of it and the new one only behind it, so there is no need to draw the rest.
+ * @param {object} now @param {number} left On the screen. @param {number} wide
+ */
+export const isSeen = ({ seen }, left, wide) => !seen || (left < seen[1] && left + wide > seen[0]);
+
+/**
  * Which picture of a plant is to be seen: the breeze goes through them in a wave from the left.
  * @param {HTMLCanvasElement[]} sway Its pictures, bent farther and farther to the right. The last one is for a gust.
  * @param {number} phase Where in the wave it stands.
@@ -50,3 +60,13 @@ export function swayed(sway, phase, now, x, much = 1) {
   const calm = Math.sin(t * 1.5 - phase) * 0.75 + Math.sin(t * 0.7 - phase * 0.6) * 0.45 + (breeze(t) - 0.42) * 1.6;
   return sway[clamp(Math.round(((calm * much + gust * 1.6) * 0.5 + 0.5) * (last - 1)), 0, last - 1)];
 }
+
+/* ---- for everybody else ---- */
+
+let blowing = null;
+
+/** The valley says how hard its gust blows. @param {?(part: number) => number} gust See `gustAcross`; null = it is over. */
+export const setGust = (gust) => (blowing = gust);
+
+/** How hard the gust blows somewhere across the screen. @param {number} part 0 = its left edge … 1 = its right one. */
+export const gustAcross = (part) => (blowing ? blowing(part) : 0);

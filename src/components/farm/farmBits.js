@@ -51,6 +51,18 @@ export function smokePuffs({ look, night }, biggest) {
   });
 }
 
+/** The same picture lying on each of its four sides. */
+export const turned = (picture) =>
+  [0, 1, 2, 3].map((quarter) => {
+    const { width: w, height: h } = picture;
+    const c = makeCanvas(quarter % 2 ? h : w, quarter % 2 ? w : h);
+    const ctx = c.getContext("2d");
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate((quarter * Math.PI) / 2);
+    ctx.drawImage(picture, -w / 2, -h / 2);
+    return c;
+  });
+
 const PETALS = [["ab"], ["a", "b"], ["a ", "ab"], ["b"]];
 const LEAVES = [
   [" ab", "abb", "bb "],
@@ -269,7 +281,7 @@ const DYES = {
   P: M.yellow + 2,
 };
 
-/** The washing between two poles: `from`, `to` = where the line is tied. */
+/** The washing between two poles: `from`, `to` = where the line is tied, `lineAt(f)` = how low it hangs in between. */
 export function washingLine({ colours, white }, from, to, names) {
   const stiff = white;
   const clothes = names.map((name, i) => {
@@ -282,7 +294,8 @@ export function washingLine({ colours, white }, from, to, names) {
     for (const x of [1, s.w - 3]) dot(s, x, 0, M.wood);
     return { f: (i + 0.35) / names.length, sway: bends(print2canvas(s, colours), [-0.7, 0, 1.3, 2.4, 4.4], false) };
   });
-  return { from, to, sag: 3, clothes, stiff, color: white ? "#8a93ad" : "#e9e2cf" };
+  const lineAt = (f) => from[1] + (to[1] - from[1]) * f + Math.sin(f * Math.PI) * 3;
+  return { from, to, lineAt, clothes, stiff, color: white ? "#8a93ad" : "#e9e2cf" };
 }
 
 /** What hangs from the big branch: a swing, a tyre, a lantern, or a table for the birds. */

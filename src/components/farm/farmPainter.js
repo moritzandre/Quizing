@@ -15,7 +15,8 @@
    meadow), farmHouse.js, farmBarn.js, farmTree.js (the landmarks),
    farmYard.js (paths, pond, beds, and the stories of each season),
    farmProps.js (things that only the valley needs), farmCrops.js (what grows
-   in the beds), farmBits.js (what moves). farmLooks.js has the colours.
+   in the beds), farmBits.js (what moves), farmStorm.js (what the wind carries
+   when the season changes). farmLooks.js has the colours.
    ==================================================================== */
 
 import { clamp, makeCanvas, seeded, valueNoise } from "../scene/pixelTools.js";
@@ -52,6 +53,7 @@ import { blades, hamlet, hill, hump, meadow, mountains, river, skyline, wood } f
 import { lookOf } from "./farmLooks.js";
 import { portrait } from "./farmProps.js";
 import { bathe, paintSky, scatterStars } from "./farmSky.js";
+import { gatherStorm } from "./farmStorm.js";
 import { appleTree } from "./farmTree.js";
 import { furnish, lampsOf, paintGround, parkingOf, ruler, washingDay, yardFence } from "./farmYard.js";
 
@@ -382,6 +384,11 @@ function* paintNear(scene) {
   scene.house = place(s, cottage, ...spots.house);
   scene.barn = place(s, shed, ...spots.barn);
   scene.tree = place(s, oak, ...spots.tree);
+  if (scene.weather.snow)
+    scene.roofs = [
+      [cottage, spots.house],
+      [shed, spots.barn],
+    ].map(([piece, [x, y]]) => ({ piece, x, y }));
   scene.yard = yard;
   scene.parking = parkingOf(scene);
   yield;
@@ -459,7 +466,13 @@ function* paintNear(scene) {
   scene.tufts = plantTufts(scene, s, things);
   yield;
   scene.swing = hang;
-  scene.washing = line && washingLine(scene, ...line);
+  if (line) {
+    scene.washing = washingLine(scene, ...line);
+    const { from, to: end, lineAt, color } = scene.washing;
+    standing.fillStyle = color;
+    for (let x = from[0]; x <= end[0]; x++)
+      standing.fillRect(x, Math.round(lineAt((x - from[0]) / (end[0] - from[0]))), 1, 1);
+  }
   scene.rail = behind;
   scene.near = near;
   yield;
@@ -537,6 +550,8 @@ function* paint(scene) {
   yield;
   if (season.air === "mist") scene.fog = yield* fogBanks(scene);
   else if (!night) scene.shadows = yield* cloudShadows(scene);
+  yield;
+  scene.storm = yield* gatherStorm(scene);
   scene.places = Object.fromEntries(PLACES.map((name) => [name, scene[name]]));
 }
 

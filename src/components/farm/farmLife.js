@@ -19,7 +19,7 @@ import { drawStars } from "../scene/sky.js";
 import { SAIL_STEPS } from "./farmBarn.js";
 import { drawFront } from "./farmCrops.js";
 import { drawDisc } from "./farmSky.js";
-import { breeze, gustOf, swayed, windAt } from "./farmWind.js";
+import { breeze, gustOf, isSeen, swayed, windAt } from "./farmWind.js";
 
 /** How far each layer moves with the camera, in art pixels. */
 export const DEPTH = { sky: 1.5, clouds: 2.4, alps: 3.4, back: 5, hills: 7, near: 10 };
@@ -173,6 +173,7 @@ function drawBalloon(ctx, v, now) {
 function smoke(ctx, v, now, x, y, { n = 12, every = 0.75, rise = 7.5, lean = 1, size = 7, alpha = 0.8 }) {
   const { t, snap } = now;
   const k = v.k;
+  if (!isSeen(now, x - 16 * k, 100 * k)) return;
   const gust = gustOf(now, x);
   const newest = Math.floor(t / every);
   for (let j = n - 1; j >= 0; j--) {
@@ -225,6 +226,7 @@ function drawHills(ctx, v, now, x, y) {
 function drawMill(ctx, v, now, ox, oy) {
   const { mill } = v;
   const { snap, t, turned = 0 } = now;
+  if (!isSeen(now, mill.hub[0] - mill.size / 2 + ox, mill.size)) return;
   ctx.drawImage(mill.tower, mill.x + ox, mill.y + oy);
   flicker(ctx, mill.windows, now, ox, oy, 3);
   // four sails look the same again after a quarter of a turn
@@ -277,6 +279,8 @@ function glitter(ctx, glints, { t, snap }, ox, oy, color, k = 1) {
 function drawCrown(ctx, v, now, ox, oy) {
   const { t, snap } = now;
   const { crown, stuck, tree, margin } = v;
+  const { x: middle, rx } = tree.crown;
+  if (!isSeen(now, middle - rx - 24 + ox, rx * 2 + 48)) return;
   const calm = (breeze(t) - 0.42) * 1.5;
   const foot = tree.crown.y + tree.crown.ry;
   const dx = (c) => {
@@ -299,6 +303,7 @@ function drawSwing(ctx, v, now, ox, oy) {
   const { swing } = v;
   const { t, snap, still } = now;
   const { x, y, ropes, long, picture, color } = swing;
+  if (!isSeen(now, x - long + ox, long * 2)) return;
   const a = still ? 0.05 : Math.sin(t * 1.25) * (0.045 + breeze(t) * 0.05) + gustOf(now, x - v.margin) * 0.3;
   ctx.fillStyle = color;
   const steps = Math.ceil(long / 3);
@@ -317,11 +322,8 @@ function drawSwing(ctx, v, now, ox, oy) {
 /** Washing on the line. In hard frost it is as stiff as a board. */
 function drawWashing(ctx, v, now, ox, oy) {
   const { t } = now;
-  const { from, to, sag, clothes, stiff, color } = v.washing;
-  const lineAt = (f) => from[1] + (to[1] - from[1]) * f + Math.sin(f * Math.PI) * sag;
-  ctx.fillStyle = color;
-  for (let x = from[0]; x <= to[0]; x++)
-    ctx.fillRect(x + ox, Math.round(lineAt((x - from[0]) / (to[0] - from[0]))) + oy, 1, 1);
+  const { from, to, lineAt, clothes, stiff } = v.washing;
+  if (!isSeen(now, from[0] + ox, to[0] - from[0])) return;
   for (const c of clothes) {
     const x = Math.round(from[0] + (to[0] - from[0]) * c.f);
     const gust = gustOf(now, x - v.margin);
@@ -332,7 +334,9 @@ function drawWashing(ctx, v, now, ox, oy) {
 
 /** The long grass bends in the wind. */
 function drawTufts(ctx, v, now, ox, oy) {
-  for (const p of v.tufts) ctx.drawImage(swayed(p.sway, p.phase, now, p.left - v.margin), p.left + ox, p.top + oy);
+  for (const p of v.tufts)
+    if (isSeen(now, p.left + ox, 16))
+      ctx.drawImage(swayed(p.sway, p.phase, now, p.left - v.margin), p.left + ox, p.top + oy);
 }
 
 /** The light around a lantern, which is never quite still. */
@@ -367,6 +371,8 @@ const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
  * @property {?(x: number) => number} gust How much harder than usual the wind blows at a place on the screen.
  * @property {number} turned How far gusts have turned the sails.
  * @property {boolean} still There will be only this one picture.
+ * @property {?[number, number]} [seen] From where to where on the screen this valley is to be seen, if it isn't all of
+ *   it: ask `isSeen` in farmWind.js.
  *
  * And who else is in the picture. Each of these paints something between two layers of the valley; `ox`, `oy` = what has
  * to be added to places on the near layer. While the season changes there are two valleys at once, so `v` says which one
@@ -378,6 +384,8 @@ const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
  * @property {(ctx, ox: number, oy: number, v: object) => void} [front] Whoever is in the air, or sits on the scarecrow:
  *   in front of everything.
  * @property {?(ctx, v: object, now: Now) => void} [wagon] The hay wagon, in its place between those in the yard.
+ * @property {?(ctx, now: Now, ox: number, oy: number) => void} [thaw] The snow that comes down from the roofs after a
+ *   winter (farmGust.js).
  */
 
 /**
@@ -448,6 +456,7 @@ export function drawLand(ctx, v, now, rise = 0) {
   }
   for (const [sx, sy] of v.hot) steam(ctx, now, sx + ox, sy + oy);
   if (v.washing) drawWashing(ctx, v, now, ox, oy);
+  now.thaw?.(ctx, now, ox, oy);
   drawTufts(ctx, v, now, ox, oy);
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
@@ -508,6 +517,7 @@ function falling(ctx, v, now, { n, fall, sway, drift, pictures, fromTree }) {
     const wind = windAt(now, x0) - 0.42;
     const x = x0 + f * drift * k * (0.6 + rand(i, 6) * 0.8) + Math.sin(a) * sway * k + wind * 14 * f * k;
     const y = y0 + f * way + Math.cos(a * 2) * 1.6 * k;
+    if (!isSeen(now, x, 4)) continue;
     if (f > 0.94) ctx.globalAlpha = (1 - f) / 0.06;
     const set = pictures[i % pictures.length];
     ctx.drawImage(set[Math.floor(wrap(a / TAU, 1) * set.length)], snap(x), snap(y));
@@ -532,6 +542,7 @@ function snowflakes(ctx, v, now) {
       W,
     );
     const y = f * (H + 10) - 5;
+    if (!isSeen(now, x - 1, 3)) continue;
     ctx.globalAlpha = [0.6, 0.85, 1][near];
     if (near === 2 && i % 15 === 0) {
       ctx.fillRect(snap(x) - 1, snap(y), 3, 1);
@@ -595,6 +606,7 @@ function specks(ctx, v, now, { n, color, rise, drift, twinkle, low }) {
     const f = t / life + rand(i, 2) - round;
     const x = aside(i, round, W) + (f - 0.5) * drift * k * (0.6 + wind) + Math.sin(t * 0.8 + i) * 4 * k;
     const y = H * (low + rand(i, round + 9) * (0.98 - low)) - f * rise * k + Math.sin(t * 1.1 + i * 2) * 2 * k;
+    if (!isSeen(now, x, 2)) continue;
     ctx.globalAlpha = Math.sin(f * Math.PI) * (twinkle ? 0.35 + 0.65 * Math.abs(Math.sin(t * 2 + i)) : 0.8);
     ctx.fillRect(snap(x), snap(y), 1, 1);
     if (i % 4 === 0) ctx.fillRect(snap(x) + 1, snap(y), 1, 1);
