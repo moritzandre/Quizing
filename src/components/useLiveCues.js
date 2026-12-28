@@ -60,8 +60,9 @@ export function useLiveCues({ present, live, launching, lockedBy, misses }, { lo
     };
     const was = before.current;
     before.current = now;
-    // (An intro flies there itself, but it can be cut short; and to the first one, everybody has just flown.)
-    if (now.at !== was?.at && (now.stage !== "intro" || (was && beforeStart(was.stage))))
+    // (An intro flies there itself, but it can be cut short; and to the first one, everybody has just flown.
+    // Whoever has taken off already isn't called back: a show starts the game and the flight with one press.)
+    if (now.at !== was?.at && !(waiting && launching) && (now.stage !== "intro" || (was && beforeStart(was.stage))))
       emitCue("here", { n: waiting ? DEPARTURE : now.ri });
     if (!was) return; // tuning in is not an event
 
@@ -78,5 +79,5 @@ export function useLiveCues({ present, live, launching, lockedBy, misses }, { lo
     else if (changes.some((c) => c.delta < 0)) emitCue("wrong");
     else if (now.revealed && !was.revealed) emitCue("reveal");
     for (const c of changes) if (c.delta) emitCue(c.delta > 0 ? "points" : "lost", c);
-  }, [present, live, waiting, lockedBy, misses]);
+  }, [present, live, waiting, launching, lockedBy, misses]);
 }
