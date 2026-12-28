@@ -82,9 +82,43 @@ describe("the chat's line", () => {
       expect(ids(roomAt(`ask:${type}`, { way: "chat" }))).toEqual(["plays"]);
       expect(lineOf(roomAt(`ask:${type}`, { way: "chat" })).says[0].vars).toEqual({ name: "Mara" });
       expect(ids(roomAt(`ask:${type}`, { way: "guests" }))).toEqual(["guests"]);
-      expect(ids(roomAt(`ask:${type}`, { way: "crowd" }))).toEqual(["next"]);
+      expect(ids(roomAt(`ask:${type}`, { way: "crowd" }))).toEqual(["more"]);
     }
-    expect(ids(roomAt("ask:choice", { way: "table" }))).toEqual(["next"]);
+  });
+
+  it("only claims what is true when no chat seems to play", () => {
+    // (next to the clock of an open question, "Next question in a moment" would be a lie)
+    const at = (moment) => ids(roomAt(moment, { way: "table" }));
+    expect(at("intro:choice")).toEqual(["next"]);
+    for (const moment of ["ask:choice", "ask:classic", "ask:number"]) expect(at(moment)).toEqual(["guess"]);
+    expect(at("ask:whoknows")).toEqual(["guests"]);
+    expect(clockOf(roomAt("ask:choice", { way: "table" }))).not.toBeNull();
+  });
+
+  it("knows the chat that shares a row with its streamer", () => {
+    const { live } = roomAt("ask:choice");
+    const at = (moment, together, more) => {
+      const room = roomAt(moment, { way: "table" });
+      const cast = room.show.cast.map((one, i) => ({ ...one, together: together && !i }));
+      return { ...room, show: { ...room.show, cast }, ...more };
+    };
+    expect(ids(at("intro:choice", true))).toEqual(["upNext"]);
+    expect(onlyChat(at("intro:choice", true)).name).toBe("Mara");
+    expect(ids(at("ask:choice", true, { live }))).toEqual(["typeSigns"]);
+    expect(ids(at("ask:whoknows", true))).toEqual(["guests"]);
+    // (if nobody has told us, a question does)
+    expect(ids(at("intro:choice", false))).toEqual(["next"]);
+    expect(ids(at("ask:choice", false, { live }))).toEqual(["typeSigns"]);
+  });
+
+  it("promises another question only if there is one", () => {
+    // (nobody has told us how many a round has)
+    expect(ids(roomAt("revealed:choice")).at(-1)).toBe("more");
+    expect(ids(roomAt("standings"))).toEqual(["more"]);
+    const room = roomAt("board");
+    expect(ids(room)).toEqual(["next"]);
+    for (const tile of room.present.board.cats.flatMap((one) => one.tiles)) tile.used = true;
+    expect(ids(room)).toEqual(["more"]);
   });
 
   it("belongs to the others when every chat has been wrong", () => {
@@ -111,10 +145,8 @@ describe("the chat's line", () => {
     for (const moment of ["intro:choice", "board", "standings", "recap", "end", "gone:choice"])
       expect(lineOf(roomAt(moment, { names: best })).mood).toBe("quiet");
     expect(ids(roomAt("intro:choice"))).toEqual(["upNext"]);
-    expect(ids(roomAt("intro:choice", { way: "table" }))).toEqual(["next"]);
     expect(ids(roomAt("intro:whoknows", { way: "guests" }))).toEqual(["guests"]);
     expect(ids(roomAt("board", { names: best }))).toEqual(["next", "best"]);
-    expect(ids(roomAt("standings"))).toEqual(["next"]);
     expect(ids(roomAt("recap"))).toEqual(["goesOn"]);
     expect(ids(roomAt("recap", { live: { recapRound: 20 } }))).toEqual(["whoWins"]);
     expect(ids(roomAt("end", { names: best }))).toEqual(["thanksChat", "best"]);
@@ -138,9 +170,18 @@ describe("what has come of a question", () => {
     expect(says({ said: [{ share: 0.4, right: true }] })[0].id).toBe("right"); // (the most votes, although not half of them)
   });
 
+  it("doesn't call a chat wrong of which most knew it", () => {
+    // At the buzzer, everybody may try more than once: another word may have come even more often.
+    const at = (said) => roomAt("revealed:classic", { said: [{ value: null, counts: null, right: false, ...said }] });
+    expect(lineOf(at({ share: 0.69 })).says[0]).toMatchObject({ id: "right", vars: { n: "69" }, tone: "good" });
+    expect(tilesOf(at({ share: 0.69 }))[0].votes).toMatchObject({ share: 0.69, knew: true });
+    expect(tilesOf(at({ share: 0.31 }))[0].votes.knew).toBe(false);
+    expect(tilesOf(at({ share: 0.31, right: true }))[0].votes.knew).toBe(true); // (it was quick, and has won the buzzer)
+  });
+
   it("never says that nobody has voted", () => {
     const nobody = { votes: { voters: 0, late: 0 }, said: [{ voters: 0, share: 0, value: null, right: false }] };
-    expect(says(nobody).map((one) => one.id)).toEqual(["next"]);
+    expect(says(nobody).map((one) => one.id)).toEqual(["more"]);
     expect(lineOf(roomAt("revealed:choice", nobody)).mood).toBe("quiet");
     expect(lineOf(roomAt("ask:choice", { votes: { voters: 0 } })).voters).toBe(0);
   });
@@ -173,12 +214,12 @@ describe("what has come of a question", () => {
     const room = roomAt("revealed:choice");
     const first = [{ name: "Pixelpeter", chat: "chat:mara_plays" }];
     const mine = names({ qKey: room.present.qKey, first, top });
-    expect(ids({ ...room, names: mine })).toEqual(["right", "first", "late", "best", "next"]);
+    expect(ids({ ...room, names: mine })).toEqual(["right", "first", "late", "best", "more"]);
     expect(ids({ ...room, names: { ...mine, qKey: "0-9" } })).not.toContain("first");
     expect(
       ids({ ...roomAt("revealed:number"), names: { ...mine, qKey: roomAt("revealed:number").present.qKey } }),
     ).toContain("closest");
-    expect(ids({ ...room, names: null })).toEqual(["right", "late", "next"]);
+    expect(ids({ ...room, names: null })).toEqual(["right", "late", "more"]);
   });
 });
 

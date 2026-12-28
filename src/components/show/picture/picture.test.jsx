@@ -100,6 +100,18 @@ describe("the broadcast picture", () => {
       }
   });
 
+  it("explains on the first card how to play, as soon as any chat does", () => {
+    const first = (way, together = false) => {
+      const room = roomAt("soon", { way });
+      const cast = room.show.cast.map((one, i) => ({ ...one, together: together && !i }));
+      return words(draw(<Picture room={{ ...room, show: { ...room.show, cast } }} />));
+    };
+    expect(first("chat")).toMatch(/The answer most of you type counts.*Type this number in the chat/);
+    expect(first("guests")).toMatch(/Every chat scores for itself.*Type this number in the chat/);
+    expect(first("table", true)).toMatch(/You score for your channel.*Type this number in the chat/); // (both in one row)
+    expect(first("table")).not.toMatch(/in the chat/);
+  });
+
   it("keeps the stage behind a card, so that nothing on it starts anew", () => {
     const stage = 'data-stage="picture"';
     for (const card of ["break", "ads"]) {

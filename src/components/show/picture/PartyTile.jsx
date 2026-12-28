@@ -95,7 +95,7 @@ function saidBy(votes, lang) {
 function Said({ votes, short }) {
   const { lang } = useI18n();
   const text = saidBy(votes, lang);
-  const look = votes?.share === null ? "bg-stone-600" : votes?.right ? "bg-emerald-600" : "bg-rose-600";
+  const look = votes?.share === null ? "bg-stone-600" : votes?.knew ? "bg-emerald-600" : "bg-rose-600";
   return (
     <Room id={text ?? ""}>
       {text && (
@@ -141,7 +141,7 @@ function Duel({ person, chat, votes, width }) {
     <div className="flex h-full items-center gap-6" style={{ padding: `0 ${DUEL.edge}px` }}>
       <Side who={person} size={size} points={points} />
       {person.score !== null && chat.score !== null && (
-        <span className="pb-3 text-[72px] font-extrabold leading-none text-stone-400 dark:text-stone-500">:</span>
+        <span className="pb-3 text-[72px] font-extrabold leading-none text-stone-500 dark:text-stone-400">:</span>
       )}
       <Side who={chat} votes={votes} size={size} points={points} mirrored />
     </div>

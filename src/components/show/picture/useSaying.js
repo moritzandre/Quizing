@@ -13,8 +13,8 @@ import { useEffect, useRef, useState } from "react";
 const CALM = 350;
 /** How long (ms) one thing stays. */
 const TURN = 5000;
-/** Among the news, "Next question in a moment" is none: as soon as there is something to tell, it gives way (ms). */
-const FILLER = { id: "next", turn: 1500 };
+/** Among the news, "More in a moment" is none: as soon as there is something to tell, it gives way (ms). */
+const FILLER = { id: "more", turn: 1500 };
 
 /** As long as `wait` hasn't been true for a moment, the last thing before it stays. */
 function useSettled(thing, wait) {

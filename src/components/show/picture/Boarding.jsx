@@ -17,7 +17,7 @@ import { numberAt } from "../../../lib/stream/delay.js";
 import { partiesOf } from "../../../lib/stream/layouts.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import { Avatar, Words } from "../../ui.jsx";
-import { chatsPlay } from "../broadcast.js";
+import { chatsOf, chatsPlay } from "../broadcast.js";
 import { PLACE } from "./cards.js";
 import { useFit } from "./useFit.js";
 import { useNow } from "./useNow.js";
@@ -69,12 +69,15 @@ function TypeThis({ clock, named, upright }) {
   );
 }
 
+/** What an answer is good for: a chat may play for itself, or together with its streamer. */
+const goodFor = (chats) => (chats.some((one) => one.together) ? "how3team" : chats.length > 1 ? "how3guests" : "how3");
+
 /** How to play along, in three lines. */
-function HowTo({ several, upright }) {
+function HowTo({ chats, upright }) {
   const { t } = useI18n();
   return (
     <ol className={`${panel} qn-stagger flex flex-1 flex-col justify-center gap-4 px-7 py-4 text-left`}>
-      {["how1", "how2", several ? "how3guests" : "how3"].map((id, i) => (
+      {["how1", "how2", goodFor(chats)].map((id, i) => (
         <li key={id} className={`flex items-center gap-5 leading-[1.04] ${upright ? "text-[48px]" : "text-[40px]"}`}>
           <span className="qn-air-key shrink-0 text-[0.95em]" style={{ "--i": i * 3 }}>
             {i + 1}
@@ -92,8 +95,9 @@ function Crew({ cast, upright }) {
   const many = parties.length > (upright ? 3 : 4);
   return (
     <div className="qn-stagger flex flex-wrap items-center justify-center gap-3" style={{ "--after": "0.5s" }}>
-      {parties.map(({ id, person, chat }) => {
-        const who = person ?? chat;
+      {parties.map(({ id, person, chat: own }) => {
+        const who = person ?? own;
+        const chat = own ?? (person.together ? { ...person, emoji: "chat" } : null);
         return (
           <span
             key={id}
@@ -134,7 +138,6 @@ export default function Boarding({ room, upright }) {
     least: 60,
   });
   const until = show.cover?.until;
-  const several = show.cast.filter((one) => one.chat).length > 1;
   return (
     <div
       className={`absolute flex flex-col items-center text-center text-stone-900 dark:text-stone-50 ${playing ? "justify-between gap-4" : "justify-center gap-10"}`}
@@ -155,7 +158,7 @@ export default function Boarding({ room, upright }) {
       )}
       {playing && (
         <div className={`flex w-full min-h-0 flex-1 items-stretch gap-5 ${upright ? "flex-col" : "max-w-[1560px]"}`}>
-          <HowTo several={several} upright={upright} />
+          <HowTo chats={chatsOf(room)} upright={upright} />
           <TypeThis clock={hostNow} named={show.names === "asked"} upright={upright} />
         </div>
       )}
