@@ -37,7 +37,7 @@ const HEAVY = 100_000;
 const BEATS = [4, 4];
 /** … how things stand on a channel (several pages may be loaded at the same time), … */
 const AGAIN = [1, 5];
-/** … and that if it is heavy. */
+/** … and every single picture, or whatever else is heavy. */
 const HEAVY_AGAIN = [0.1, 3];
 /** After this long (ms) without a tick the computer must have been asleep. */
 const NAP = 5000;
@@ -74,7 +74,7 @@ export function hostSide({ topics, links, lock, onMessage }) {
   const latest = new Map(); // channel -> { n, raw }: how things stand
   const seen = new Set(); // ids of the messages that were passed on
   const arrived = new Map(); // id -> when: those to confirm
-  const again = new Map(); // way and channel -> how often we may still say it because somebody asks, …
+  const again = new Map(); // way and channel, or picture -> how often we may still say it because somebody asks, …
   const due = new Map(); // … and { link, name } if somebody has asked in vain
   let number = 0;
   let beatAt = 0;
@@ -120,7 +120,8 @@ export function hostSide({ topics, links, lock, onMessage }) {
   const answer = (link, name) => {
     const often = name === "beat" ? BEATS : isHeavy(name) ? HEAVY_AGAIN : AGAIN;
     const key = onThis(link, name);
-    const limit = `${key} ${often}`;
+    // (The next picture is another one: whoever asks for it hasn't asked for it before.)
+    const limit = isHeavy(name) ? `${key} ${latest.get(name).n}` : key;
     if (!again.has(limit)) again.set(limit, allowance(...often));
     if (!again.get(limit)()) due.set(key, { link, name });
     else if (name === "beat") pulse([link]);
