@@ -43,6 +43,9 @@ const LONGEST = 60000;
 /** After this long (ms) without a tick the device must have been asleep. */
 const NAP = 5000;
 
+/** Adds something to a list that only knows the last so many. */
+const keep = (list, one, most) => list.push(one) > most && list.shift();
+
 /**
  * @param {object} room
  * @param {Record<string, string>} room.topics channel → topic
@@ -69,11 +72,10 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   let redialAt = 0;
   const askedAt = new Map(); // channel -> when we have asked for it last (and for the heartbeat every time)
   // Every heartbeat says what time it is, but it has been on its way for a while. One that confirms a tap shows for how
-  // long: half of the time since the tap was sent. The quickest answer is the most exact one.
-  const trips = []; // of the last taps: { took, ahead } (ms; `ahead` = the host's clock minus ours)
-  // Until there is one: our clock minus the host's, with the way here on top, by the last heartbeats. (Not by all of
-  // them: a clock may be put right in the middle of an evening.)
-  const ways = [];
+  // long: half of the time since the tap was sent. The quickest one is the most exact. (Only the latest count: a clock
+  // may be put right in the middle of an evening.)
+  const trips = []; // how long the last taps took until they were confirmed (ms)
+  const gaps = []; // our clock minus what the last heartbeats said
   lock?.lose(); // (it may have been in a room before)
 
   /** One of the ways that are open, another one every time (in a list, which may be empty). */
@@ -112,23 +114,19 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   const hearBeat = (msg) => {
     modern = true;
     const now = Date.now();
-    const says = Number.isFinite(msg.n);
-    if (says) ways.push(now - msg.n);
-    if (ways.length > 12) ways.shift();
+    const { n, at = n } = msg;
+    if (Number.isFinite(at)) keep(gaps, now - at, 12);
     if (Array.isArray(msg.got))
       for (const id of msg.got) {
         const entry = unconfirmed.get(id);
         // (not one that was sent again: which of the two has arrived?)
-        if (says && entry && entry.saidAt - entry.since < 50) {
-          trips.push({ took: now - entry.saidAt, ahead: msg.n - (entry.saidAt + now) / 2 });
-          if (trips.length > 8) trips.shift();
-        }
+        if (entry && entry.saidAt - entry.since < 50) keep(trips, now - entry.saidAt, 8);
         entry?.onArrived?.();
         unconfirmed.delete(id);
       }
-    if (!(msg.n > Math.max(beat?.n ?? 0, farewell))) return; // late, over the slower way
+    if (!(n > Math.max(beat?.n ?? 0, farewell))) return; // late, over the slower way
     if (msg.bye) {
-      farewell = msg.n;
+      farewell = n;
       beat = null;
       doubts.clear();
       unconfirmed.clear();
@@ -137,7 +135,7 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
       channels.forEach((name) => onMessage(name, null));
       return;
     }
-    beat = { n: msg.n, has: msg.has && typeof msg.has === "object" ? msg.has : {} };
+    beat = { n, has: msg.has && typeof msg.has === "object" ? msg.has : {} };
     for (const name of doubts.keys()) if (beat.has[name]) doubts.delete(name);
   };
 
@@ -222,12 +220,12 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
     },
 
     /** How long a message there and back usually takes (ms), by the last taps; null = we don't know yet. */
-    trip: () => trips.map(({ took }) => took).sort((a, b) => a - b)[trips.length >> 1] ?? null,
+    trip: () => [...trips].sort((a, b) => a - b)[trips.length >> 1] ?? null,
 
     /** What the host's clock says now (ms since 1970). Ours may be wrong by minutes. */
     hostNow() {
-      const best = trips.reduce((a, b) => (b.took < a.took ? b : a), { took: Infinity, ahead: -Math.min(...ways) });
-      return Date.now() + (Number.isFinite(best.ahead) ? best.ahead : 0);
+      const wayHere = trips.length ? Math.min(...trips) / 2 : 0;
+      return Date.now() - (gaps.length ? Math.min(...gaps) - wayHere : 0);
     },
 
     tick() {

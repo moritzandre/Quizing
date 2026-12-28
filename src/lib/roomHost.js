@@ -93,7 +93,11 @@ export function hostSide({ topics, links, lock, onMessage }) {
 
   const pulse = (to, more) => {
     const has = Object.fromEntries([...latest].map(([name, { n }]) => [name, n]));
-    const text = JSON.stringify({ n: next(), has, got: [...arrived.keys()].slice(-MOST_CONFIRMED), ...more });
+    const got = [...arrived.keys()].slice(-MOST_CONFIRMED);
+    const n = next();
+    const now = Date.now();
+    // (Its number is the time as well. But if the clock was put back, it takes a while until that is true again.)
+    const text = JSON.stringify({ n, ...(n - now > 1000 && { at: now }), has, got, ...more });
     to.forEach((link) => send(link, "beat", text));
   };
   const beat = () => {
@@ -183,6 +187,7 @@ export function hostSide({ topics, links, lock, onMessage }) {
     tick() {
       const now = Date.now();
       if (now - tickedAt > NAP) links.forEach((link) => link.hurry());
+      if (now < tickedAt) beatAt = 0; // (somebody has put the clock back)
       tickedAt = now;
       lock?.tick();
       if (now - beatAt >= BEAT) beat();
