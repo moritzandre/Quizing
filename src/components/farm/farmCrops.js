@@ -11,10 +11,13 @@
    left to them, and time alone makes them grow as well, only not quite until
    they are ripe. Somebody who comes later finds them in the middle of it.
 
-   `plantBeds` paints (see farmPainter.js), `tend` lets time go by,
-   `hearInBeds` is told about the game, `drawFront` draws. How far everything
-   has got is in `valley.garden`; it is handed on when the valley has to be
-   painted anew.
+   `plantBeds` paints (see farmPainter.js), `sow` says how a round begins,
+   `tend` lets time go by, `hearInBeds` is told about the game, `drawFront`
+   draws. How far everything has got is in `valley.garden`; it is handed on
+   when the valley has to be painted anew.
+
+   At the end of a quiz the best of all seasons stands in the beds, see
+   `plantFeast` and farmFeast.js.
    ==================================================================== */
 
 import { clamp, seeded } from "../scene/pixelTools.js";
@@ -22,12 +25,15 @@ import { cropPicture, fruitPicture } from "./crops.js";
 import { bends, turned } from "./farmBits.js";
 import { M, inLight } from "./farmBrush.js";
 import { isSeen, swayed } from "./farmWind.js";
+import { apartOf } from "./farmYard.js";
 import { thingPicture } from "./things.js";
 
 /** The last of the stages that crops.js has; 0 is a sprout. −1 = there is nothing to be seen. */
 const RIPE = 4;
-/** How far everything is between two games, for whoever comes in the middle of a round, and when one begins. */
-export const GROWN = { home: RIPE, midway: 2.7, sown: 0.5 };
+/** How far everything is when the quiz gets somewhere, see newGarden(). */
+const GROWN = { home: RIPE, midway: 2.7, sown: 0.5, bare: 0.5 };
+/** So many seconds after the arrival the first leaves come out by themselves, if no wind has brought them until then. */
+const PAUSE = 4;
 /** Which part of the way to ripe a question brings. */
 const QUESTION = 0.38;
 /** How far they get without questions, and how long they take for most of it (seconds). */
@@ -62,6 +68,27 @@ function* stagesOf({ weather, colours }, crop, light) {
   return stages;
 }
 
+/** What stands at x, from the row y on. `stages` = all its pictures, the last ones are how it looks when it is ripe. */
+function plantAt({ W, margin }, crop, x, y, stages, rnd) {
+  const sway = stages[RIPE];
+  const at = Math.round(x);
+  return {
+    crop,
+    x: at,
+    y,
+    left: at - (sway[0].width >> 1),
+    top: y - sway[0].height + 1,
+    sway,
+    stages,
+    phase: x * 0.045,
+    late: rnd() * 0.95 - 0.6, // not all of them get up at the same time
+    wave: (Math.abs(x - margin - W / 2) / W) * 0.7, // when joy reaches it
+  };
+}
+
+/** Which pictures a plant needs at a place: those of its kind, in the light that there is. */
+const lightStep = (scene, x, y) => Math.round(lightAt(scene, x, y - 8 * scene.k) * LIGHTS);
+
 /**
  * Plant the beds.
  * @param {object} scene From farmPainter.js, with `beds` and `lamps`.
@@ -78,24 +105,10 @@ export function* plantBeds(scene) {
     const end = bed.x + bed.w - apart * 0.2;
     for (let x = bed.x + apart * (0.4 + rnd() * 0.3); x < end; x += apart * (0.94 + rnd() * 0.12)) {
       const y = bed.y + Math.floor(rnd() * 2.6);
-      const light = Math.round(lightAt(scene, x, y - 8 * k) * LIGHTS);
+      const light = lightStep(scene, x, y);
       const key = `${crop} ${light}`;
       if (!grown.has(key)) grown.set(key, yield* stagesOf(scene, crop, light));
-      const stages = grown.get(key);
-      const sway = stages[RIPE];
-      const at = Math.round(x);
-      plants.push({
-        crop,
-        x: at,
-        y,
-        left: at - (sway[0].width >> 1),
-        top: y - sway[0].height + 1,
-        sway,
-        stages,
-        phase: x * 0.045,
-        late: rnd() * 0.95 - 0.6, // not all of them get up at the same time
-        wave: (Math.abs(x - margin - W / 2) / W) * 0.7, // when joy reaches it
-      });
+      plants.push(plantAt(scene, crop, x, y, grown.get(key), rnd));
     }
   }
 
@@ -108,18 +121,32 @@ export function* plantBeds(scene) {
     own.forEach((p, i) => Object.assign(p, { crate: side, turn: i / own.length }));
     const light = lightAt(scene, x, y - 6 * k);
     const picture = inLight(thingPicture("crate", weather), colours, light);
-    scene.crates.push({ x, y, picture, n: own.length, got: 0, last: -9 });
+    // what lies in it, one after the other: to the right of its middle, and up
+    const kinds = new Map(own.map(({ crop }) => [crop, null]));
+    for (const crop of kinds.keys()) kinds.set(crop, inLight(fruitPicture(crop), colours, light + 0.12));
+    const heap = own.length ? HEAP.map(([dx, up], i) => ({ dx, up, fruit: kinds.get(own[i % own.length].crop) })) : [];
+    scene.crates.push({ x, y, picture, heap, n: own.length, got: 0, last: -9 });
     yield;
   }
+  // and on their way there they fly through the light of the lanterns
   scene.fruits = {};
   for (const crop of new Set(beds.map((bed) => bed.crop))) {
-    scene.fruits[crop] = turned(inLight(fruitPicture(crop), colours, scene.night ? 0.8 : 0));
+    scene.fruits[crop] = turned(inLight(fruitPicture(crop), colours, scene.night ? 0.55 : 0));
     yield;
   }
   scene.soil = [M.soil + 1, M.soil + 3].map((c) => `rgb(${colours.own[c].map(Math.round).join()})`);
   scene.plants = plants;
   return plants;
 }
+
+/** Where in a crate there is room. */
+const HEAP = [
+  [-4, 9],
+  [4, 9],
+  [0, 11],
+  [-2, 15],
+  [3, 14],
+];
 
 /** Where the crates stand at harvest time: beside the path, in front of the wagon. */
 const crates = ({ W, H, k, margin }) =>
@@ -128,23 +155,76 @@ const crates = ({ W, H, k, margin }) =>
     [25, 262],
   ].map(([x, y]) => [Math.round(margin + W / 2 + x * k), Math.round((y / 270) * H)]);
 
+/** What grows best in every season, for the harvest festival: what stands low, and what stands high. */
+const BEST = [
+  ["pumpkin", "radish", "cabbage", "strawberry", "melon", "hellebore", "carrot", "mushroom"],
+  ["corn", "grape", "sunflower", "leek", "tomato", "wheat", "pea", "sprouts"],
+];
+
+/**
+ * The beds as they are at the harvest festival: with one of everything next to each other, all of it ripe.
+ * @param {object} v The finished valley.
+ * @yields after every kind
+ * @returns {Generator<void, {plants: object[], front: object[]}>} See plantBeds(), and `front` in farmPainter.js.
+ */
+export function* plantFeast(v) {
+  const { beds, W, margin, weather, colours, front } = v;
+  const rnd = seeded(98);
+  const grown = new Map();
+  const plants = [];
+  let n = 0;
+  for (const bed of beds) {
+    const aside = bed.x + bed.w / 2 - margin - W / 2; // how far to the right of the middle
+    const back = beds.every((b) => b.y >= bed.y || Math.sign(b.x - margin - W / 2) !== Math.sign(aside));
+    const kinds = BEST[+(back && Math.abs(aside) > W * 0.3)]; // high ones only where they don't hide the houses
+    let x = bed.x;
+    for (;;) {
+      const crop = kinds[n++ % kinds.length];
+      const apart = apartOf(v, crop);
+      if (x + apart > bed.x + bed.w + apart * 0.3) break;
+      const y = bed.y + Math.floor(rnd() * 2.6);
+      const light = lightStep(v, x + apart / 2, y);
+      const key = `${crop} ${light}`;
+      if (!grown.has(key)) {
+        const ripe = inLight(cropPicture(crop, RIPE, weather), colours, light / LIGHTS);
+        grown.set(key, bends(ripe, bendsOf(ripe.height)));
+        yield;
+      }
+      plants.push(plantAt(v, crop, x + apart / 2, y, Array(RIPE + 1).fill(grown.get(key)), rnd));
+      x += apart * 1.04;
+    }
+  }
+  return { plants, front: [...front.filter((p) => !p.crop), ...plants].sort((a, b) => a.y - b.y) };
+}
+
 /* ---- growing ---- */
 
 /**
- * The state of the beds.
- * @param {number} t When everything was sown.
- * @param {number} grown How far it was then, see GROWN.
- * @param {(x: number) => number} [outAt] When the first leaves come out of the ground at a place on the screen.
+ * The state of the beds when the quiz gets somewhere.
+ * @param {"home"|"midway"|"sown"|"bare"} how Between two games everything is ripe. Whoever tunes in while a round is
+ *   going on finds it in the middle of its growth. When a round begins it has been sown. Bare = the first round is
+ *   about to begin.
+ * @param {number} t Now.
+ * @param {(x: number) => number} [outAt] A wind has sown it: when the first leaves come out at a place on the screen.
+ *   Until then there is still whatever was there before.
  */
-export const newGarden = (t, grown, outAt = () => -Infinity) => ({
+export const newGarden = (how, t, outAt) => ({
   sown: t,
-  from: grown,
-  grown,
-  goal: grown,
-  outAt,
+  from: GROWN[how],
+  grown: GROWN[how],
+  goal: GROWN[how],
+  outAt: outAt || (how === "bare" ? () => t + PAUSE : () => -Infinity),
+  windy: !!outAt,
   cheer: -9, // when somebody was right the last time
   harvest: null, // when it began
 });
+
+/** From now on this is what grows there. */
+export function sow(v, garden, now) {
+  v.garden = garden;
+  if (!garden.windy) for (const p of v.plants) p.stage = undefined;
+  tend(v, now, 0);
+}
 
 /** The harvest: first everything has to get ripe, then one after the other jumps, and that is how long it flies. */
 const RIPEN = 0.7;
@@ -152,28 +232,29 @@ const PICKING = 2.6;
 const FLIGHT = 0.75;
 const leavesAt = (garden, p) => garden.harvest + RIPEN + p.turn * PICKING;
 
-const stageOf = (garden, p) => clamp(Math.floor(garden.grown + p.late + 0.5), 0, RIPE);
+/** Everything is in the crates. */
+export const isHarvested = ({ garden: g }, t) => !!g.harvest && t > g.harvest + RIPEN + PICKING + FLIGHT;
 
-/** Nothing has come out of the ground yet, not even a leaf. */
-export const isBare = ({ plants }) => plants.every((p) => p.stage < 0);
+const stageOf = (garden, p) => clamp(Math.floor(garden.grown + p.late + 0.5), 0, RIPE);
 
 /** Time goes by. @param {object} v The valley. @param {{t: number}} now @param {number} dt */
 export function tend(v, { t }, dt) {
-  const { garden: g, plants, margin } = v;
+  const { garden: g, plants, margin, crates } = v;
   const alone = g.from + Math.max(0, ALONE - g.from) * (1 - Math.exp((g.sown - t) / PATIENCE));
   const goal = g.harvest ? RIPE + 0.2 : Math.max(g.goal, alone);
   g.grown += (goal - g.grown) * (1 - Math.exp(-dt * (g.harvest ? 7 : 0.9)));
-  for (const crate of v.crates) crate.got = 0;
+  for (const crate of crates) crate.got = 0;
   for (const p of plants) {
     let stage = -1;
     if (g.harvest && t > leavesAt(g, p)) {
       const landed = leavesAt(g, p) + FLIGHT;
-      const crate = v.crates[p.crate];
+      const crate = crates[p.crate];
       if (t > landed) {
         crate.got++;
         crate.last = Math.max(crate.last, landed);
       }
     } else if (t > g.outAt(p.x - margin)) stage = stageOf(g, p);
+    else if (g.windy && p.stage !== undefined) continue;
     if (stage === p.stage) continue;
     // whoever sees them for the first time doesn't see them jump
     p.since = p.stage === undefined ? -9 : t;
@@ -187,11 +268,19 @@ export function hearInBeds(v, kind, t) {
   if (kind === "advance") {
     const goal = g.goal + (RIPE - g.goal) * QUESTION;
     // (only a TV that has tried out its sound had its harvest in the middle of a round)
-    if (g.harvest) v.garden = newGarden(t, GROWN.sown);
+    if (g.harvest) v.garden = newGarden("sown", t);
     v.garden.goal = goal;
   }
   if (kind === "correct") g.cheer = t;
   if (kind === "fanfare" && !g.harvest) g.harvest = t;
+}
+
+/** With reduced motion nobody sees anything grow: whatever is under way is finished already. */
+export function skipAhead(v, now) {
+  const { garden: g } = v;
+  g.grown = g.goal;
+  if (g.harvest) g.harvest = -Infinity;
+  sow(v, { ...g, outAt: () => -Infinity, windy: false }, now);
 }
 
 /* ---- drawing ---- */
@@ -209,9 +298,8 @@ function crumbs(ctx, v, x, y, age, snap) {
   }
 }
 
-function drawPlant(ctx, v, p, now, ox, oy) {
+function drawPlant(ctx, v, g, p, now, ox, oy) {
   const { t, snap, still } = now;
-  const { garden: g } = v;
   const [x, y] = [p.x + ox, p.y + oy];
   if (p.stage < 0) {
     if (!g.harvest) return;
@@ -227,15 +315,6 @@ function drawPlant(ctx, v, p, now, ox, oy) {
   if (!still) crumbs(ctx, v, x, y, t - p.since, snap);
 }
 
-/** How they lie in a crate, one after the other: to the right of its middle, and up. */
-const HEAP = [
-  [-4, 9],
-  [4, 9],
-  [0, 11],
-  [-2, 15],
-  [3, 14],
-];
-
 /** The harvest: the crates come down from somewhere, and what is ripe jumps in. */
 function drawHarvest(ctx, v, { t, snap }, ox, oy) {
   const { garden: g, crates: all, plants, fruits, k } = v;
@@ -247,12 +326,8 @@ function drawHarvest(ctx, v, { t, snap }, ox, oy) {
     const y =
       c.y + oy - snap((1 - fall * fall) * 46 * k + hop(age - side * 0.12 - 0.3, 0.2) * 4 + hop(t - c.last, 0.1));
     const x = c.x + ox;
-    const some = plants.filter((p) => p.crate === side);
-    for (let i = 0; i < Math.ceil((c.got / c.n) * HEAP.length); i++) {
-      const [dx, up] = HEAP[i];
-      const [picture] = fruits[some[i % some.length].crop];
-      ctx.drawImage(picture, x + dx - (picture.width >> 1), y - up - (picture.height >> 1));
-    }
+    for (const { dx, up, fruit } of c.heap.slice(0, Math.ceil((c.got / c.n) * c.heap.length)))
+      ctx.drawImage(fruit, x + dx - (fruit.width >> 1), y - up - (fruit.height >> 1));
     ctx.drawImage(c.picture, x - (c.picture.width >> 1), y - c.picture.height + 1);
   }
   for (const p of plants) {
@@ -270,9 +345,10 @@ function drawHarvest(ctx, v, { t, snap }, ox, oy) {
 /** Everything in front of the wagon: the plants, and whatever stands between them; and the harvest. */
 export function drawFront(ctx, v, now, ox, oy) {
   const turn = now.t * 0.7 + Math.sin(now.t * 0.31) * 0.6 + now.turned * 2;
-  for (const p of v.front) {
+  const { front, garden } = v.feast || v;
+  for (const p of front) {
     if (!isSeen(now, p.left + ox, (p.picture || p.sway[0]).width)) continue;
-    if (p.crop) drawPlant(ctx, v, p, now, ox, oy);
+    if (p.crop) drawPlant(ctx, v, garden, p, now, ox, oy);
     else {
       const picture = p.turns ? p.turns[Math.floor((turn - Math.floor(turn)) * p.turns.length)] : p.picture;
       ctx.drawImage(picture, p.left + ox, p.top + oy);

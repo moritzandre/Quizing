@@ -234,16 +234,20 @@ export function ruler({ W, H, k, margin }) {
   return { ...x, x: (place) => Math.round(x[place[0]](+place.slice(1))), v: (n) => Math.round((n / 270) * H) };
 }
 
+/** How far apart plants of a kind are here. */
+export const apartOf = ({ widthOf, k }, crop) => widthOf(crop) * (APART[crop] || 0.915) * clamp(k, 0.86, 1.6);
+
 /** @returns {object[]} `{x, y, w, tall, crop, apart}`; the crops come out of the ground at y */
-function layBeds({ season, wide, H, k, widthOf, ...scene }) {
-  const place = ruler({ H, k, ...scene });
+function layBeds(scene) {
+  const { season, wide, H, k } = scene;
+  const place = ruler(scene);
   const [a, b] = season.crops;
   const high = TALL.includes(a) ? a : TALL.includes(b) ? b : null;
   const low = high === a ? b : a;
   const beds = [];
   const bed = (side, from, to, row, crop) => {
     const [x0, x1] = [Math.round(place[side](from)), Math.round(place[side](to))];
-    const apart = widthOf(crop) * (APART[crop] || 0.915) * clamp(k, 0.86, 1.6);
+    const apart = apartOf(scene, crop);
     if (x1 - x0 > apart * 0.8)
       beds.push({ x: x0, y: Math.round(H - 3 * k - row * 13 * k), w: x1 - x0, tall: crop === high, crop, apart });
   };
