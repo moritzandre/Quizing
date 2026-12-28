@@ -32,7 +32,7 @@ const STEPS = [
   {
     height: 8.3,
     metal: "bg-[linear-gradient(100deg,#b8730c,#f8c22e_20%,#fff0a6_40%,#f2ae1c_64%,#a35f08)] text-[#7a4a06]",
-    edge: "bg-[linear-gradient(100deg,#e59a16,#ffe27a_25%,#fffbe0_45%,#ffd34d_70%,#d78a10)] text-[#7a4a06] farm:bg-linear-to-b farm:from-[#ffdf72] farm:to-[#eda82c] farm:text-[#4d2c04]",
+    edge: "bg-[linear-gradient(100deg,#e59a16,#ffe27a_25%,#fffbe0_45%,#ffd34d_70%,#d78a10)] text-[#7a4a06] farm:bg-linear-to-b farm:from-[#ffdf72] farm:to-[#eda82c] farm:text-[#432402]",
   },
   {
     height: 6.6,
