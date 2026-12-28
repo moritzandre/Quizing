@@ -14,6 +14,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Search, ExternalLink, Loader2 } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { GRID, cellMiddle } from "../lib/stream/mapGrid.js";
 
 // Keyless on purpose. Carto's basemaps, used here before, now answer every request
 // with an "API KEY REQUIRED" picture (HTTP 200, so no tile error fires; seen 12/2026).
@@ -47,6 +48,42 @@ const answerIcon = () =>
 /** What a tooltip says. (Leaflet would read a string as HTML, and the names come from the phones.) */
 const label = (text) => Object.assign(document.createElement("span"), { textContent: text });
 
+/** The world as a chessboard: every other field a shade apart, letters above and below, numbers on both sides. */
+function chessboard() {
+  const layer = L.layerGroup();
+  const half = GRID.step / 2;
+  const dark = [];
+  const write = (text, lat, lng, side) =>
+    L.marker([lat, lng], {
+      interactive: false,
+      keyboard: false,
+      icon: L.divIcon({ className: "", iconSize: null, html: `<b class="qn-map-coordinate qn-${side}">${text}</b>` }),
+    }).addTo(layer);
+  [...GRID.columns].forEach((column, x) => {
+    for (let row = 1; row <= 9; row++) {
+      const { lat, lng } = cellMiddle(column + row);
+      if ((x + row) % 2)
+        dark.push([
+          [lat - half, lng - half],
+          [lat + half, lng - half],
+          [lat + half, lng + half],
+          [lat - half, lng + half],
+        ]);
+      if (!x) [GRID.west, GRID.east].forEach((edge, i) => write(row, lat, edge, i ? "right" : "left"));
+      if (row === 1) [GRID.north, GRID.south].forEach((edge, i) => write(column, edge, lng, i ? "below" : "above"));
+    }
+  });
+  L.polygon(
+    dark.map((field) => [field]),
+    { className: "qn-map-board", weight: 1, interactive: false },
+  ).addTo(layer);
+  return layer;
+}
+/** The edges of the board, and how much room (px) its letters and numbers need around it (below, there are
+    the sources of the map as well). */
+const BOARD = L.latLngBounds([GRID.south, GRID.west], [GRID.north, GRID.east]);
+const MARGIN = { paddingTopLeft: [32, 32], paddingBottomRight: [32, 50] };
+
 const round4 = (n) => Math.round(n * 1e4) / 1e4;
 const wrapLng = (lng) => round4(((((lng + 180) % 360) + 360) % 360) - 180);
 
@@ -60,6 +97,8 @@ const wrapLng = (lng) => round4(((((lng + 180) % 360) + 360) % 360) - 180);
  * @param {boolean} [props.search] Show a place-search box (sets the pin via onPick).
  * @param {(name:string)=>void} [props.onSearchName] Receives a chosen place's short name.
  * @param {boolean} [props.mapillary] Show a Mapillary street-level link-out button.
+ * @param {boolean} [props.grid] Show the whole world as a chessboard, for those who can only write where
+ *   something is (the viewers of a stream, see lib/stream/mapGrid.js).
  * @param {string} [props.className] Sizing classes (must give the map a height).
  */
 export default function LeafletMap({
@@ -71,6 +110,7 @@ export default function LeafletMap({
   search = false,
   onSearchName,
   mapillary = false,
+  grid = false,
   className = "",
 }) {
   const { t } = useI18n();
@@ -84,6 +124,7 @@ export default function LeafletMap({
   tileLayerRef.current = tileLayer;
   const didCenterRef = useRef(false); // center once on mount; don't yank the view while picking
   const freshRef = useRef(true); // a new map is where it should be at once, only later moves are to be seen
+  const boardRef = useRef(null); // the chessboard, while it is on
 
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -103,6 +144,15 @@ export default function LeafletMap({
     layer._qnKey = key;
     layer.addTo(map);
     tileRef.current = layer;
+  };
+
+  // The whole board, as large as the map allows, and its writing as large as a field allows.
+  const fitBoard = () => {
+    const map = mapRef.current;
+    if (!map || !boardRef.current) return;
+    map.fitBounds(BOARD, { ...MARGIN, animate: false });
+    const field = (256 * 2 ** map.getZoom()) / GRID.columns.length;
+    elRef.current.style.setProperty("--field", `${field.toFixed(1)}px`);
   };
 
   // init once
@@ -126,12 +176,16 @@ export default function LeafletMap({
     const obs = new MutationObserver(() => applyTile());
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
-    const tm = setTimeout(() => map.invalidateSize(), 60);
+    const fitIn = () => {
+      map.invalidateSize();
+      fitBoard();
+    };
+    const tm = setTimeout(fitIn, 60);
     // Re-fit when the container resizes — the map now lives in flex layouts that
     // change height (viewport-fit screens, device rotation, mobile browser chrome).
     let ro = null;
     if (typeof ResizeObserver !== "undefined" && elRef.current) {
-      ro = new ResizeObserver(() => map.invalidateSize());
+      ro = new ResizeObserver(fitIn);
       ro.observe(elRef.current);
     }
     return () => {
@@ -140,6 +194,7 @@ export default function LeafletMap({
       clearTimeout(tm);
       map.remove();
       mapRef.current = null;
+      boardRef.current = null;
       tileRef.current = null; // so a remount re-adds the base layer instead of skipping it
       didCenterRef.current = false; // … and looks at the pin again (StrictMode mounts everything twice)
     };
@@ -149,6 +204,23 @@ export default function LeafletMap({
   useEffect(() => {
     applyTile();
   }, [tileLayer]);
+
+  // the chessboard comes and goes; the map only stops between two zoom levels while it is there
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!grid || !map) return;
+    map.options.zoomSnap = 0;
+    map.zoomControl.remove();
+    boardRef.current = chessboard().addTo(map);
+    fitBoard();
+    return () => {
+      if (!boardRef.current) return; // (gone with its map)
+      map.options.zoomSnap = 1;
+      map.zoomControl.addTo(map);
+      boardRef.current.remove();
+      boardRef.current = null;
+    };
+  }, [grid]);
 
   // keep the cursor/interaction hint in sync with whether picking is enabled
   useEffect(() => {
@@ -252,7 +324,9 @@ export default function LeafletMap({
   // that's fine, but on the page they would lie on top of every dialog.
   return (
     <div
-      className={`relative isolate w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${className}`}
+      className={`relative isolate w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${
+        tileLayer === "satellite" ? "qn-map-photo" : ""
+      } ${className}`}
     >
       <div ref={elRef} role="application" aria-label={t("map.label")} className="h-full w-full" />
 

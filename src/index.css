@@ -353,6 +353,58 @@ h2 {
   display: none;
 }
 
+/* The map as a chessboard: SVG and labels that Leaflet draws. In colour, because on a grey map grey
+   fields would look like land. `--field` = the width of a field (px). */
+.qn-map-board {
+  fill: #2563eb;
+  fill-opacity: 0.13;
+  stroke: #1d4ed8;
+  stroke-opacity: 0.35;
+}
+.dark .qn-map-board {
+  fill: #60a5fa;
+  fill-opacity: 0.17;
+  stroke: #93c5fd;
+  stroke-opacity: 0.4;
+}
+.qn-map-photo .qn-map-board {
+  fill: #fff;
+  fill-opacity: 0.16;
+  stroke: #fff;
+  stroke-opacity: 0.45;
+}
+/* Beyond the poles, and before a tile is there, the map goes on in the colour of its sea. */
+.leaflet-container {
+  background: #cfcfd4;
+}
+.dark .leaflet-container {
+  background: #232227;
+}
+.qn-map-photo .leaflet-container {
+  background: #003a4e;
+}
+.qn-map-coordinate {
+  position: absolute;
+  font: 400 clamp(8px, calc(var(--field, 40px) * 0.34), 24px) / 1 var(--font-pixel);
+  color: #fff;
+  text-shadow:
+    0 0 3px #000,
+    0 0 6px #000,
+    0 2px 4px #000;
+}
+.qn-map-coordinate.qn-above {
+  transform: translate(-50%, calc(-100% - 5px));
+}
+.qn-map-coordinate.qn-below {
+  transform: translate(-50%, 7px);
+}
+.qn-map-coordinate.qn-left {
+  transform: translate(calc(-100% - 6px), -50%);
+}
+.qn-map-coordinate.qn-right {
+  transform: translate(8px, -50%);
+}
+
 /* Themed slim scrollbar (Tailwind has no scrollbar utilities). Used by the
    Anythingle guess grid so a long board scrolls inside its box instead of
    overflowing the screen — matches the stone chrome on light + dark. */
