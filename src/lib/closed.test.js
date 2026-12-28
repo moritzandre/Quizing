@@ -268,6 +268,22 @@ describe("the way into a show", () => {
     expect(pc.door.at(-1)).toEqual({ in: false });
   });
 
+  it("ends with a single question for how things stand, however many others come in at the same moment", async () => {
+    const show = await openShow();
+    show.say("state", { step: 1 });
+    const kim = await enter(show.lock.links.guest, { secret: secretOf("K") });
+    kim.say({ type: "knock", name: "Kim" });
+    await settle();
+    net.lose = (_url, topic) => topic === TOPICS.state; // (the answer takes a while)
+    const before = times(kim, "up");
+    await show.admit(kim);
+    for (let i = 0; i < 10; i++) {
+      show.lock.renew("helper"); // (another door)
+      await settle(50);
+    }
+    expect(times(kim, "up") - before).toBe(2); // (over two ways)
+  });
+
   it("never leads through an open room by mistake", () => {
     expect(() => enterRoom({ code: ROOM, listen: ["state"] })).toThrow("closed");
     expect(() => openRoom({ code: ROOM })).toThrow("closed");
@@ -923,5 +939,25 @@ describe("when the host is suddenly gone", () => {
     await settle(12_000);
     expect(kim.got.at(-1)).toEqual(["state", { step: 1 }]);
     expect(kim.door).toHaveLength(3); // (she has never lost her place)
+  });
+
+  it("the show goes on at once when it is back, and a moment later if that happens twice in a row", async () => {
+    let show = await openShow();
+    const kim = await seat(show, "K");
+    const seats = [show.seatOf(kim)];
+    show.say("state", { step: 1 });
+    await settle(150); // (then it happens between two ticks of her page)
+    for (const [step, wait] of [
+      [2, 50],
+      [3, 1000],
+    ]) {
+      show.ways.forEach((way) => way.cut()); // (the brokers say so, and she asks where it is)
+      show.close();
+      kim.say({ type: "buzz" }); // (there is nobody to hear it yet)
+      show = await openShow({ seats });
+      show.say("state", { step });
+      await settle(wait);
+      expect([steps(kim).at(-1), show.heard.length]).toEqual([step, 1]);
+    }
   });
 });

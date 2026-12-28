@@ -268,7 +268,7 @@ export function createHostLock({ seed, counts, seats = [] }) {
   }
   const find = (id) => inside.get(id) ?? outside.get(id);
 
-  /** Whose name is on it: somebody who is in, or somebody else with a ticket. (Everybody with a link could write it.) */
+  /** Whose name is on it: somebody who is in, or somebody else with a ticket. (Anybody with a link could write it.) */
   const whoIs = (device, claim) => {
     const id = idOf(device);
     if (inside.has(id)) return inside.get(id);

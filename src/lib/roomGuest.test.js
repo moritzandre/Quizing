@@ -114,7 +114,7 @@ describe("what time it is at the host's", () => {
       }
   });
 
-  it("isn't lost when the host's clock was hours ahead and is put right, and nobody waits any longer than before", () => {
+  it("isn't lost when the host's clock was hours ahead and is put right, and nobody waits longer than before", () => {
     const guest = meet({ clock: 0, ways: [20] });
     vi.advanceTimersByTime(10_000);
     guest.turnHostsClock(-7_200_000);

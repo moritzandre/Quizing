@@ -22,6 +22,7 @@
    Framework-free.
    ==================================================================== */
 
+import { allowance } from "./allowance.js";
 import { HELLO, parseMessage } from "./roomHost.js";
 
 /** How long (ms) a tap is worth sending again. */
@@ -38,6 +39,8 @@ const ANSWER = 3000;
 const MISSING = 2000;
 /** So long (ms) an answer may be on its way before we ask again, although we have a new reason to. */
 const UNDER_WAY = 1000;
+/** So often (a second, and at once) we ask who it is that speaks up in a closed room: everybody with a link can. */
+const WHO = [1, 1];
 /** All waiting gets longer from one attempt to the next, up to this (ms). */
 const LONGEST = 60000;
 /** After this long (ms) without a tick the device must have been asleep. */
@@ -70,7 +73,8 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   let missing = { since: 0, patience: MISSING };
   let silence = { step: 0, until: Infinity }; // until when it is nothing to worry about
   let redialAt = 0;
-  const askedAt = new Map(); // channel -> when we have asked for it last (and for the heartbeat every time)
+  const askedAt = new Map(); // channel -> when we have asked for it last
+  const mayAskWho = allowance(...WHO);
   // Every heartbeat says what time it is, but it has been on its way for a while. One that confirms a tap shows for how
   // long: half of the time since the tap was sent. The quickest one is the most exact. (Only the latest count: a clock
   // may be put right in the middle of an evening.)
@@ -86,7 +90,7 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   const longer = (step) => Math.min(ANSWER * 2 ** step, LONGEST);
   const question = (link, text, key) => link.send(topics.up, lock ? () => lock.ask(text) : text, key);
   const ask = (to, type, want) => {
-    for (const name of [...want, "beat"]) askedAt.set(name, Date.now());
+    for (const name of want) askedAt.set(name, Date.now());
     to.forEach((link) => question(link, JSON.stringify({ type, want }), `ask ${type}`));
   };
   const isUnderWay = (name) => Date.now() - (askedAt.get(name) ?? 0) < UNDER_WAY;
@@ -94,8 +98,8 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   const isOurs = (name) => !lock || lock.reads(name);
   /** We are here: how do things stand? */
   const greet = (to) => ask(to, "hello", listen.filter(isOurs));
-  /** Somebody speaks up in a closed room: is that the host? */
-  const askWho = () => lock?.doubtful && !isUnderWay("beat") && ask(links, "again", []);
+  /** Somebody speaks up in a closed room: is that the host? (What we have asked before, a new page hasn't heard.) */
+  const askWho = () => lock?.doubtful && mayAskWho() && ask(links, "again", []);
 
   const tap = (to, id, message) => {
     message.saidAt = Date.now();
