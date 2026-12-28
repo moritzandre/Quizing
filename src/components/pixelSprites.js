@@ -31,6 +31,7 @@ export const SPRITE_KEYS = Object.keys(SPRITES);
  * closed. `parts` = the letters of eyes that aren't just black: the white around them, a cat's green.
  */
 export const EYES = {
+  __proto__: null,
   ghost: { rows: [3, 4], lid: "W" },
   invader: { rows: [3], lid: "W" },
   robot: { rows: [3], lid: "W" },
@@ -432,8 +433,8 @@ export const CHAT_SPRITE = {
   chat: [" WWWWW", "WWWWWW", "WWWKWW", "WWWKWW", "WWWWWW", "WWWKWW", "WWWWKK", " WWWWW", "    WW", "     W"],
 };
 
-/** Every character there is, by its key. */
-export const ALL_DRAWINGS = { ...SPRITES, ...XMAS_SPRITES, ...FARM_SPRITES, ...CHAT_SPRITE };
+/** Every character there is, by its key. (The key comes from a phone. Nothing is found under one like "constructor".) */
+export const ALL_DRAWINGS = { __proto__: null, ...SPRITES, ...XMAS_SPRITES, ...FARM_SPRITES, ...CHAT_SPRITE };
 
 /** Characters that have something on their head already (a hat, a comb, ears, leaves, a molehill): no hat for them. */
 const BARE_HEADED = new Set([
@@ -443,6 +444,7 @@ const BARE_HEADED = new Set([
 
 // What every other avatar wears on its head in an edition: full rows (not mirrored).
 export const HATS = {
+  __proto__: null,
   // brim on the left, the tip flopping over to a pompom on the right
   xmas: [
     "    RRRR     ",

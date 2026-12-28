@@ -3,54 +3,58 @@
  * show every name goes through here first: `cleanName` takes out what isn't a name (invisible and turning characters,
  * towers of accents), and the filter finds the words nobody wants on a screen, in disguise as well.
  *
- * Measured with 11,437 names of towns and 39,308 first names: 0.03 % and 0.06 % false alarms, 98 % of the listed words
- * found. No list replaces a hand, though: the host can always hide a name.
+ * Measured with 11,444 names of towns and 37,674 first names: nothing and 0.02 % refused by mistake. No list replaces a
+ * hand, though: the host can always hide a name.
  */
 
 /** The longest name that is shown anywhere (Twitch's own names have 25 characters at the most). */
 export const MAX_NAME = 25;
 
+/** Whatever has no shape of its own, or is only there to turn others round. */
+const UNSEEN = /[\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+/** Signs that don't belong into a name: swastikas, and some that are as wide as a whole line. */
+const UNFIT = /[\u5350\u534D\u0FD5-\u0FD8\uFDFD\u{12000}-\u{1254F}]/gu;
+/** A name has at least one letter, figure or emoji. */
+const SOMETHING = /[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+
 /**
  * What may be shown as a name: one line, no invisible or turning characters, at most one accent on a letter.
  * @param {unknown} raw
  * @param {number} [max] so many characters at most
+ * @returns {string} "" = there is nothing to be seen in it
  */
 export function cleanName(raw, max = MAX_NAME) {
   const s = (typeof raw === "string" ? raw : "")
     .slice(0, 400)
     .normalize("NFKC")
-    .replace(/[\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu, "")
+    .replace(UNSEEN, "")
+    .replace(UNFIT, "")
     .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ")
     .replace(/(\p{M})\p{M}+/gu, "$1")
     .replace(/\s+/g, " ")
     .trim();
   // by whole characters, so that no emoji is cut in half
-  return [...s].slice(0, max).join("").trim();
+  const name = [...s].slice(0, max).join("").trim();
+  return SOMETHING.test(name) ? name : "";
 }
 
-/** Letters of other scripts that look like Latin ones. */
-const LOOKALIKES = {
-  а: "a",
-  е: "e",
-  о: "o",
-  р: "p",
-  с: "c",
-  х: "x",
-  у: "y",
-  і: "i",
-  ј: "j",
-  ѕ: "s",
-  к: "k",
-  м: "m",
-  т: "t",
-  в: "b",
-  н: "h",
-  ɑ: "a",
-  ı: "i",
-  ł: "l",
-  ø: "o",
-  đ: "d",
+/** Letters that look like Latin ones, each before the one it looks like: Cyrillic, Greek, small capitals, odd ones. */
+const LOOKALIKES = new Map(
+  [
+    "аaеeоoрpсcхxуyіiјjѕsкkмmтtвbнhгrєe",
+    "αaβbγyεeηnιiκkνvοoρpςcτtυuχxωwϝfϲc",
+    "ᴀaʙbᴄcᴅdᴇeꜰfɢgʜhɪiᴊjᴋkʟlᴍmɴnᴏoᴘpʀrꜱsᴛtᴜuᴠvᴡwʏyᴢz",
+    "ɑaıiłløođdƒfʄfɡg",
+  ].flatMap((pairs) => pairs.match(/../gu).map((pair) => [...pair])),
+);
+/** Where the alphabets begin that stand in circles, in boxes, and in the flags of countries. */
+const DRESSED_UP = [0x1f150, 0x1f170, 0x1f1e6];
+const letterOf = (ch) => {
+  const code = ch.codePointAt(0);
+  const a = DRESSED_UP.find((first) => code >= first && code < first + 26);
+  return a ? String.fromCharCode(97 + code - a) : (LOOKALIKES.get(ch) ?? ch);
 };
+
 /** Figures and signs that stand in for letters. */
 const FIGURES = {
   0: "o",
@@ -58,6 +62,7 @@ const FIGURES = {
   3: "e",
   4: "a",
   5: "s",
+  6: "g",
   7: "t",
   8: "b",
   9: "g",
@@ -69,7 +74,7 @@ const FIGURES = {
 };
 
 /**
- * A text without its disguise: small letters, no accents, look-alikes replaced. The word list is written like this too.
+ * A text without its disguise: small letters, no accents, look-alikes replaced. The word lists are written like this too.
  * @param {string} s
  */
 export const plain = (s) =>
@@ -80,35 +85,63 @@ export const plain = (s) =>
     .replace(/ö/g, "oe")
     .replace(/ü/g, "ue")
     .replace(/ß/g, "ss")
-    .replace(/./gu, (ch) => LOOKALIKES[ch] ?? ch)
+    .replace(/./gu, letterOf)
     .normalize("NFD")
     .replace(/\p{M}/gu, "");
 
-const withoutFigures = (s) => s.replace(/[01345789@$!€|]/g, (ch) => FIGURES[ch] ?? ch);
+const withoutFigures = (s) => s.replace(/[013456789@$!€|]/g, (ch) => FIGURES[ch] ?? ch);
 const squeeze = (s) => s.replace(/(.)\1+/g, "$1");
 
-/** From this length on, a word counts in the middle of another one as well. Shorter ones would hit half of all towns. */
+/** From this length on, a word counts in the middle of a name as well. Shorter ones would hit half of all towns. */
 const INSIDE = 7;
+
+/** Figures that say something to those who mean it. */
+const NUMBERS = /(?:^|\D)(?:14\D?88|88\D?14)(?:\D|$)|(?:^|[^a-z])hh[^a-z\d]?88(?:\D|$)/;
+
+/**
+ * For words that count wherever they stand: in the middle of a name, in pieces, with letters that are repeated, with an l
+ * for an i or a * for a vowel. Two parts of a name that only happen to have one between them are left alone.
+ */
+function findAnywhere(words, harmless) {
+  if (!words.length) return () => false;
+  const alike = (s) => s.replace(/l/g, "i");
+  const pattern = (word, between) =>
+    alike(word).replace(/(.)\1*/gu, (run, ch) => {
+      const one = `${"aeiou".includes(ch) ? `[${ch}*]` : ch}${between}`;
+      return `${one.repeat([...run].length - 1)}(?:${one})+`;
+    });
+  const anyOf = (between) => words.map((word) => pattern(word, between)).join("|");
+  const inside = new RegExp(anyOf(""), "u");
+  const inPieces = new RegExp(`(?:^|_)(?:${anyOf("_?")})s?(?:_|$)`, "u");
+  return (s) => {
+    const parts = harmless
+      .reduce((left, word) => left.replaceAll(word, "."), s)
+      .split(/[^\p{L}\p{N}*]+/u)
+      .filter(Boolean)
+      .map(alike);
+    return parts.some((part) => inside.test(part)) || inPieces.test(parts.join("_"));
+  };
+}
 
 /**
  * @param {Iterable<string>} words as `plain` writes them
+ * @param {{anywhere?: string[], harmless?: string[]}} [more] `anywhere` = words that count in the middle of others as well,
+ *   however short they are; `harmless` = words of their own that look as if they were one of these
  * @returns {(name: string) => boolean} true = not on a screen, please
  */
-export function makeNameFilter(words) {
+export function makeNameFilter(words, { anywhere = [], harmless = [] } = {}) {
   const whole = new Set([...words].filter((w) => w && !/\s/.test(w)));
   const squeezed = new Set([...whole].filter((w) => w.length >= 5).map(squeeze));
-  const inside = [...whole].filter((w) => w.length >= INSIDE);
-  const insideSqueezed = inside.map(squeeze).filter((w) => w.length >= INSIDE - 1);
+  const long = [...whole].filter((w) => w.length >= INSIDE && /^[\p{L}\p{N}]+$/u.test(w));
+  const isAnywhere = findAnywhere([...anywhere, ...long], harmless);
+  const fine = new Set(harmless);
 
   const hit = (s) => {
-    const parts = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const parts = s.split(/[^\p{L}\p{N}]+/u).filter((part) => part && !fine.has(part));
     if (parts.some((p) => whole.has(p) || squeezed.has(squeeze(p)))) return true;
-    const run = parts.join("");
     // l.e.t.t.e.r.s one by one: only if (nearly) every part is a single one
     const spelled = parts.length > 2 && parts.filter((p) => p.length === 1).length >= parts.length - 1;
-    if (spelled && whole.has(run)) return true;
-    const thin = squeeze(run);
-    return inside.some((w) => run.includes(w)) || insideSqueezed.some((w) => thin.includes(w));
+    return (spelled && whole.has(parts.join(""))) || isAnywhere(s);
   };
 
   return (name) => {
@@ -116,20 +149,23 @@ export function makeNameFilter(words) {
     // a name with a year ("anna1999") is looked at without it, instead of reading the year as letters
     const bare = s.replace(/\d+$/, "").replace(/^\d+/, "");
     const read = withoutFigures(s);
-    return hit(s) || hit(bare) || (read !== s && (hit(read) || hit(withoutFigures(bare))));
+    return NUMBERS.test(s) || hit(s) || hit(bare) || (read !== s && (hit(read) || hit(withoutFigures(bare))));
   };
 }
 
+/** So long (ms) until the list is asked for again, if it couldn't be loaded. */
+const AGAIN = 10_000;
+const load = () =>
+  import("../../data/unwantedWords.js").then(
+    ({ HARMLESS, unwantedWords, wordsAnywhere }) =>
+      makeNameFilter(unwantedWords(), { anywhere: wordsAnywhere(), harmless: HARMLESS }),
+    () => new Promise((resolve) => setTimeout(() => resolve(load()), AGAIN)),
+  );
 let filter = null;
 
-/** The filter with the app's own list. It is loaded when somebody needs it, and only once. */
-export function loadNameFilter() {
-  filter ??= import("../../data/unwantedWords.js").then(
-    (m) => makeNameFilter(m.unwantedWords()),
-    () => {
-      filter = null; // offline for a moment: the next one tries again
-      return () => false;
-    },
-  );
-  return filter;
-}
+/**
+ * The filter with the app's own lists. They are loaded when somebody needs them, and only once. Until they are there,
+ * nobody can say which names are fine: better show none.
+ * @returns {Promise<(name: string) => boolean>} see `makeNameFilter`
+ */
+export const loadNameFilter = () => (filter ??= load());
