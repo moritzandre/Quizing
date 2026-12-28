@@ -31,6 +31,12 @@ describe("the long bed of the quiz", () => {
     expect(breaking(({ plan, page }) => plan.W * plan.zoom <= page.w - 16)).toEqual([]);
   });
 
+  it("leaves the picture of the round its room on a laptop", () => {
+    const laptops = quizzes.filter(({ page, total }) => !page.present && page.w > 640 && total <= 20);
+    expect(laptops.length).toBeGreaterThan(0);
+    for (const { name, page, plan } of laptops) expect((plan.H - OVER) * plan.zoom, name).toBeLessThan(page.h / 8);
+  });
+
   it("is a single row on a TV and on a laptop, and two on a phone, up to twenty rounds", () => {
     const rows = ({ plan }) => new Set(plan.places.map(({ bed }) => bed)).size;
     expect(breaking((quiz) => quiz.total > 20 || rows(quiz) <= (quiz.page.w < 640 ? 2 : 1))).toEqual([]);

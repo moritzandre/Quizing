@@ -59,8 +59,9 @@ export function planBed({ w, h, present, total, current }) {
   const grass = phone ? ENDS.phone : ENDS.least;
   const free = (zoom) => Math.floor(room / zoom) - (EDGE.side + grass) * 2;
   const fit = (zoom) => Math.max(1, Math.floor((free(zoom) - NOW.least) / CELL.least) + 1);
-  // a long quiz gets smaller plots, and a second row only when they can't get any smaller (that is on a phone)
-  let zoom = clamp(Math.round(h / (present ? 270 : 330)), 2, 8);
+  // a long quiz gets smaller plots, and a second row only when they can't get any smaller (that is on a phone); on the
+  // host's page there is a button as well, so the bed is lower there: the picture of the round needs the room
+  let zoom = clamp(Math.round(h / (present ? 270 : 400)), 2, 8);
   while (zoom > 2 && total > fit(zoom)) zoom--;
   const rows = Math.ceil(total / fit(zoom));
   const perRow = Math.ceil(total / rows);
