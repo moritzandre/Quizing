@@ -272,6 +272,7 @@ describe("the log-in", () => {
     meanwhile("/validate", () => account.cancel());
     expect(await logIn()).toEqual({ ok: false, reason: "closed" });
     expect(account.get().who).toBe(null);
+    expect(twitch.live.size).toBe(0); // (Twitch has let somebody in, and that is taken back)
   });
 
   it("can be started once more, and then only the second one counts", async () => {
@@ -412,12 +413,13 @@ describe("somebody who is logged in", () => {
 
   it.each([
     ["new tokens", "/token", () => (runOut(), account.helix("GET", "/x"))],
-    ["the name", "/users", () => logIn()],
+    ["the name", "/users", () => logIn({ other: true }, { user_id: "2", login: "somebody" })],
   ])("stays logged out when that happens while Twitch is looking for %s", async (_, path, act) => {
     meanwhile(path, () => account.logOut());
     await act();
     expect(account.get()).toEqual({ who: null, scopes: [], asking: false, trouble: null });
     expect(await account.helix("GET", "/x")).toMatchObject({ ok: false, reason: "gone" });
+    expect(twitch.live.size).toBe(0); // (not even those that came too late are good for anything)
   });
 
   it("never lets the tokens out of its hands", async () => {

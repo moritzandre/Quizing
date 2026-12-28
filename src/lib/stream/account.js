@@ -174,6 +174,8 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     ok && typeof body?.access_token === "string"
       ? { access: body.access_token, refresh: String(body.refresh_token ?? "") }
       : null;
+  /** Nobody needs these any more: from now on they are good for nothing, whoever may find them. */
+  const revoke = ({ access }) => form("revoke", { token: access });
 
   /** Whose token is this, and what may it do? "gone" = nobody's any more, "offline" = who knows. */
   async function look(access) {
@@ -201,8 +203,12 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     if (tokens !== used) return null; // somebody was quicker
     renewing ??= form("token", { grant_type: "refresh_token", refresh_token: used.refresh }).then((res) => {
       renewing = null;
-      if (tokens !== used) return null; // logged out in the meantime, or logged in once more
       const fresh = tokensOf(res);
+      if (tokens !== used) {
+        // logged out in the meantime, or logged in once more
+        if (fresh && !tokens) revoke(fresh);
+        return null;
+      }
       if (fresh) {
         tokens = fresh;
         return null;
@@ -344,15 +350,17 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
         if (!fresh) return end(res.status && res.status < 500 ? "failed" : "offline");
         checked = Date.now();
         const found = await look(fresh.access);
-        if (over) return;
-        if (typeof found === "string") return end(found === "offline" ? found : "failed");
+        if (over || typeof found === "string") {
+          revoke(fresh);
+          return end(found === "offline" ? found : "failed");
+        }
         const { id, login } = found;
         const same = state.who?.id === id;
         const before = same ? null : tokens;
         adopt(fresh, { id, login, name: same ? state.who.name : login }, found.scopes);
         end();
         askName(state.who);
-        if (before) form("revoke", { token: before.access }); // the other account has been logged out with that
+        if (before) revoke(before); // the other account has been logged out with that
       };
 
       challengeOf(verifier, page.crypto).then((challenge) => {
@@ -386,7 +394,7 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     const used = tokens;
     cancel();
     forget();
-    if (used) await form("revoke", { token: used.access });
+    if (used) await revoke(used);
   }
 
   /** The page is going. If somebody needs the log-in here, the next one should find it. */
