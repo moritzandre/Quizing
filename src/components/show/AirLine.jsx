@@ -4,9 +4,12 @@
    One line above the game, and only when something is out of the ordinary:
    the viewers don't see the quiz, or it stands still. The most pressing
    thing comes first; everything else is in the show's panel.
+
+   With people at home every question starts with one: it is still on its way
+   to them, so it mustn't be read out yet. That takes a second at most times.
    ==================================================================== */
 
-import { AppWindow, Coffee, Copy, FlaskConical, WifiOff } from "lucide-react";
+import { AppWindow, Coffee, Copy, Eye, FlaskConical, Hourglass, WifiOff } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { FOCUS } from "../ui.jsx";
 
@@ -18,6 +21,7 @@ const LOOK = {
     button: "bg-amber-700 hover:bg-amber-800",
   },
   note: { line: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-100" },
+  go: { line: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" },
 };
 
 /**
@@ -25,31 +29,42 @@ const LOOK = {
  * @param {object} props.room what useHostRoom returns
  * @param {boolean} props.rehearsal the chats are made up
  * @param {() => void} props.onGoOn takes away what covers the picture
+ * @param {?("way"|"seen")} [props.common] The question is on its way to people at home, or all of them have it. (The
+ *   line keeps its place as long as the question is on, so that nothing moves when there is nothing left to say. In a low
+ *   window, where the question needs that room, it lies above the header instead.)
+ * @param {boolean} [props.plays] The host plays along, and gets to see it when everybody does.
  */
-export default function AirLine({ room, rehearsal, onGoOn }) {
+export default function AirLine({ room, rehearsal, onGoOn, common = null, plays = false }) {
   const { t } = useI18n();
   const { cover, picture, status, show } = room;
+  // (one that has been in OBS and isn't any more is missing, even if it is still open in a window somewhere)
+  const isMissing = !picture.there || (!!picture.seen && !picture.inObs);
+  // (when there is another line all the time, its place is used)
+  const above = rehearsal || isMissing ? "" : "short:absolute short:inset-x-0 short:top-0.5";
   const whatIsUp = () => {
     if (show.state === "elsewhere")
       return { look: "alarm", Icon: Copy, text: "elsewhere", act: room.openShow, say: "here" };
     // (not for the moment that connecting takes)
     if (status !== "connected") return { look: "alarm", Icon: WifiOff, text: "cutOff", after: "1.5s" };
     if (cover) return { look: "warning", Icon: Coffee, text: `cover.${cover.card}`, act: onGoOn };
+    if (common === "way")
+      return { look: "warning", Icon: Hourglass, text: plays ? "sameMoment" : "onItsWay", lies: above };
     if (rehearsal) return { look: "note", Icon: FlaskConical, text: "rehearsal" };
-    // (one that has been in OBS and isn't any more is missing, even if it is still open in a window somewhere)
-    const isMissing = !picture.there || (!!picture.seen && !picture.inObs);
     if (isMissing) return { look: "warning", Icon: AppWindow, text: "noPicture", after: "3s" };
+    if (common) return { look: "go", Icon: Eye, text: "allSee", until: "2.5s", lies: above };
     return null;
   };
   const news = whatIsUp();
   if (!news) return null;
-  const { look, Icon, text, act, say = "goOn", after = "0s" } = news;
+  const { look, Icon, text, act, say = "goOn", after = "0s", until, lies = "" } = news;
+  // (whoever plays along sees for themselves that it is there now)
+  const moves = !until ? "qn-arrive" : plays ? "invisible" : "qn-leave";
   return (
     <p
       key={text}
       role="status"
-      className={`qn-arrive mx-auto mb-2 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl px-3 py-1.5 text-center text-sm font-semibold ${LOOK[look].line}`}
-      style={{ "--after": after }}
+      className={`${moves} ${lies} mx-auto mb-2 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl px-3 py-1.5 text-center text-sm font-semibold ${LOOK[look].line}`}
+      style={{ "--after": after, animationDelay: until }}
     >
       <span>
         <Icon size={16} className="mr-1.5 inline-block align-[-0.2em]" />

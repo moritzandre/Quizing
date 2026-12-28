@@ -100,6 +100,7 @@ import {
 import {
   FOCUS,
   BAR,
+  COVERED,
   ON_SCENE,
   PLATE,
   SCENE_PLATE,
@@ -322,7 +323,9 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const [tvSound, setTvSound] = useState(false);
   const [volume, setVolume] = useState(100); // clip/audio playback volume (0-100), applied to the stage player
   const goOn = useRef(0); // the timer after which a song goes on
+  const tooEarly = useRef(null); // what was pressed while the question was still on its way to everybody (in a show)
   const sendTransport = (action, at = null) => {
+    if (onAir.unseen) return void (tooEarly.current = [action, at]);
     clearTimeout(goOn.current);
     setTransport((tr) => ({ n: tr.n + 1, action, at }));
   };
@@ -533,11 +536,18 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     !(letOut?.qKey === qKey && letOut.ids.includes(id));
   const answeredIds = open && answersTogether(round) ? people.filter(hasSent).map((p) => p.id) : [];
 
-  // A buzz auto-pauses the clip on whichever screen is the stage (host or TV), and so does a break. (Not a connection
-  // that is gone for a moment: nobody would press "play" again when it is back.)
+  // A buzz auto-pauses the clip on whichever screen is the stage (host or TV), and so does a break. (With people at home
+  // it takes a moment to find out who was first, and it stands still from the first press on. A connection that is gone
+  // for a moment stops nothing: nobody would press "play" again when it is back.)
   useEffect(() => {
-    if (room?.buzz || room?.cover) sendTransport("pause");
-  }, [room?.buzz?.deviceId, !!room?.cover]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (room?.buzz || room?.racing || room?.cover) sendTransport("pause");
+  }, [room?.buzz?.deviceId, room?.racing, !!room?.cover]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What was started too early starts with the question.
+  useEffect(() => {
+    const [action, at] = tooEarly.current ?? [];
+    tooEarly.current = null;
+    if (action && open && !onAir.unseen) sendTransport(action, at);
+  }, [qKey, onAir.unseen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once the answer is out, the song goes on to its end, unless somebody operates it before.
   const wasOpen = useRef(false);
@@ -552,7 +562,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   // Morph round: while the demorph is running, slowly reveal the image on a timer.
   // It pauses whenever a player has buzzed (freezing the points), and stops once
   // revealed or fully clear; clearing the buzzer resumes it.
-  const waits = !!room?.buzz || onAir.stopped;
+  // (With people at home: nor while nobody can press yet, or it isn't known yet who was first.)
+  const waits = !!room?.buzz || !!room?.racing || onAir.dark || onAir.stopped;
   useEffect(() => {
     if (round?.type !== "morph" || !morphRunning || game.revealed || waits || morphP >= 1) return;
     return ticking(MORPH_TICK_MS, (passed) => setMorphP((p) => Math.min(1, p + passed / MORPH_DEMORPH_MS)));
@@ -572,35 +583,40 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   useEffect(() => {
     if (!buzzerOn) return;
     const quick = speedCounts(round); // the phones say so
+    const { again } = onAir; // (it was on before this page was loaded: then nobody at home gets it covered once more)
     if (!open || reviewing) {
       // Idle also covers the pub-quiz review pass: answers are locked, phones rest.
       room.idle();
     } else if (round?.type === "map") {
-      room.collectPins(qKey, { mapTile: q?.phoneTileLayer });
+      room.collectPins(qKey, { mapTile: q?.phoneTileLayer, again });
     } else if (round?.type === "crowdsays") {
       // Opinion vote reuses the choice phone phase (tap one of N); no correct key.
-      room.collectAnswers(qKey, { phase: "choice", options, signs: onAir.signs });
+      room.collectAnswers(qKey, { phase: "choice", options, signs: onAir.signs, again });
     } else if (BINARY_TYPES.includes(round?.type)) {
       // Binary rounds (true/false, higher/lower) reuse the choice phase with fixed labels.
-      room.collectAnswers(qKey, { phase: "choice", options, signs: onAir.signs, quick });
+      room.collectAnswers(qKey, { phase: "choice", options, signs: onAir.signs, quick, again });
     } else if (round?.type === "number") {
-      room.collectAnswers(qKey, { phase: "number" });
+      room.collectAnswers(qKey, { phase: "number", again });
     } else if (round?.type === "typeit") {
-      room.collectAnswers(qKey, { phase: "text", quick });
+      room.collectAnswers(qKey, { phase: "text", quick, again });
     } else if (round?.type === "spectrum") {
       // Slider phase — the poles ride in `options` so the phone can label the ends.
-      room.collectAnswers(qKey, { phase: "slider", options: [q?.left || "", q?.right || ""] });
+      room.collectAnswers(qKey, { phase: "slider", options: [q?.left || "", q?.right || ""], again });
     } else if (HOST_RUN_TYPES.includes(round?.type)) {
       room.idle(); // host-driven rounds — phones aren't used for input
     } else if (batched) {
       // Pub-quiz collect pass for the buzz-style types (classic/hints/connect/
       // video/clip/image/morph/fusion): no buzzer race — phones type an answer,
       // auto-graded against batchAnswerText at the review.
-      room.collectAnswers(qKey, { phase: "text" });
+      room.collectAnswers(qKey, { phase: "text", again });
     } else {
-      room.arm(qKey, { retry: LADDER_TYPES.includes(round?.type) });
+      room.arm(qKey, { retry: LADDER_TYPES.includes(round?.type), again });
     }
   }, [buzzerOn, game.stage, open, reviewing, qKey, round?.type]); // eslint-disable-line react-hooks/exhaustive-deps
+  // How much there is to go by. (With people at home: whoever had less of it when they pressed was quicker.)
+  useEffect(() => {
+    if (buzzerOn && open) room.news(steps);
+  }, [buzzerOn, open, qKey, steps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Whoever joins while the game is running plays along from then on (see admitPhones; in a show they are let in,
   // see show/ShowRoom.jsx).
@@ -918,8 +934,10 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     );
   };
 
+  // (with people at home: not all of them have the question yet, or somebody has just pressed)
+  const notNow = onAir.unseen || !!room?.racing;
   const revealCurrent = () => {
-    if (round.type === "whoknows") return; // (an auction shows its answers itself)
+    if (round.type === "whoknows" || notNow) return; // (an auction shows its answers itself)
     if (onAir.waits && open)
       onAir.conclude(); // (the chats still have some seconds)
     else settle({});
@@ -1264,7 +1282,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   useAutopilot({
     on: onAir.on && onAir.settings.auto && open && together && !batched && !onAir.concluding,
     key: qKey,
-    busy: busy || paused || onAir.stopped,
+    busy: busy || paused || onAir.stopped || onAir.unseen,
     done: tableDone({
       people: people.length,
       answered: answeredIds.length,
@@ -1376,7 +1394,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const cards = openCards(round?.type, q, reviewing ? Infinity : game.hintsShown);
   const nextStep = () => {
     if (open && round?.type === "morph" && !reviewing) setMorphRunning((r) => !r);
-    if (!ladder) return;
+    if (!ladder || onAir.unseen) return;
     if (round.type === "hints" || round.type === "connect") {
       upd({ hintsShown: game.hintsShown + 1 });
       // (one that can be heard plays at once)
@@ -1412,7 +1430,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       }
       switch (cmd.action) {
         case "reveal":
-          if (open && collecting)
+          if (open && collecting && !notNow)
             advance(); // pub-quiz collect: "reveal" locks & moves on instead
           else revealCurrent();
           break;
@@ -1544,7 +1562,6 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
      big button, one for the buzzer of a host who plays along, and one for the break, which nobody hits by accident. */
   const toggleBreak = () => room.setCover(room.cover ? null : { card: "break", until: null });
   const mayBuzz = onAir.plays && open && isBuzzRace(round) && !room.buzz && !room.out.includes(HOST_DEVICE) && !peeked;
-  const buzzIn = () => room.act({ type: "buzz" });
   const onShowKey = (e) => {
     if (e.key === "F9" && !e.repeat) {
       e.preventDefault();
@@ -1555,14 +1572,14 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       return;
     if (e.key === " " && mayBuzz) {
       e.preventDefault();
-      return buzzIn();
+      return onAir.buzzer.press();
     }
     if (e.key !== "Enter" || performance.now() - changed.current < ENTER_MS) return;
     if (recap) return continueAfterRecap();
     if (atStart) return start();
     if (game.stage === "intro") return beginRound();
     if (game.stage === "board" && boardDone(jeopardyBoard(game))) return endRound();
-    if (game.stage !== "question" || !q || room?.buzz) return;
+    if (game.stage !== "question" || !q || room?.buzz || notNow) return;
     if (over) advance();
     else revealCurrent();
   };
@@ -1826,7 +1843,13 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       <Glide className={`z-10 mx-auto w-full shrink-0 px-4 pt-9 ${stageW}`}>
         {!launching && Header}
         {onAir.on && !launching && (
-          <parts.AirLine room={room} rehearsal={onAir.rehearsal} onGoOn={() => room.setCover(null)} />
+          <parts.AirLine
+            room={room}
+            rehearsal={onAir.rehearsal}
+            onGoOn={() => room.setCover(null)}
+            common={onAir.common}
+            plays={onAir.plays}
+          />
         )}
         {hud}
       </Glide>
@@ -1983,18 +2006,28 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       </span>
     </Button>
   ) : batched && !reviewing ? (
-    <Button variant="accent" className="px-6 py-3.5 text-base" onClick={advance}>
+    <Button variant="accent" className="px-6 py-3.5 text-base" onClick={advance} disabled={onAir.unseen}>
       <Check size={18} /> {isLastQ ? t("play.lockReview") : t("play.lockNext")}
     </Button>
   ) : (
-    <Button variant={mayBuzz ? "outline" : "dark"} className="px-6 py-3.5 text-base" onClick={revealCurrent}>
+    <Button
+      variant={mayBuzz ? "outline" : "dark"}
+      className="px-6 py-3.5 text-base"
+      onClick={revealCurrent}
+      disabled={onAir.unseen}
+    >
       {onMap ? <MapPin size={18} /> : <Eye size={18} />} {t(onMap ? "play.revealLocation" : "play.revealAnswer")}
     </Button>
   );
   /* … and in front of it, in a show, the buzzer of a host who plays along. */
   const BuzzBtn = mayBuzz && (
-    <Button variant="accent" className="px-7 py-3.5 text-base" onClick={buzzIn}>
-      <Bell size={18} /> {t("show.game.buzz")}
+    <Button
+      variant="accent"
+      className="px-7 py-3.5 text-base"
+      onClick={onAir.buzzer.press}
+      disabled={onAir.buzzer.dark}
+    >
+      <Bell size={18} /> {t(onAir.buzzer.early ? "show.game.tooEarly" : "show.game.buzz")}
       <kbd className="rounded-sm bg-black/25 px-1.5 py-0.5 font-sans text-xs font-medium">{t("show.game.space")}</kbd>
     </Button>
   );
@@ -2110,8 +2143,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         </span>
       ) : (
         <span
-          key="armed"
-          className="qn-pop inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-1.5 text-sm font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-300"
+          key={onAir.dark ? "soon" : "armed"} // (its place is there before it is true)
+          className={`qn-pop inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-1.5 text-sm font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-300 ${onAir.dark ? "invisible" : ""}`}
         >
           <Radio size={14} className="qn-pulse" /> {t(onAir.on ? "show.game.armed" : "play.buzzArmed")}
         </span>
@@ -2203,10 +2236,14 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   /* ---- what the bodies below are made of ---- */
 
-  /* how many of the chats have voted, and how long they still can. (Not how it stands: whoever sees that votes for it.) */
-  const { voters, left: chatLeft } = onAir;
+  /* how many of the chats have voted, and how long they still can. (Not how it stands: whoever sees that votes for it.
+     As long as the question is on its way, there is only the place for it, about as wide as it will be.) */
+  const { voters } = onAir;
+  const chatLeft = onAir.unseen ? 30 : onAir.left;
   const ChatIn = onAir.waits && open && (voters > 0 || chatLeft > 0) && (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-sm font-medium tabular-nums text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-sm font-medium tabular-nums text-violet-800 dark:bg-violet-950 dark:text-violet-200 ${onAir.unseen ? "invisible" : ""}`}
+    >
       <MessagesSquare size={14} />
       {[
         voters > 0 && t(voters === 1 ? "show.game.vote" : "show.game.votes", { n: voters.toLocaleString(lang) }),
@@ -2221,7 +2258,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const answering = (seen = null, width = "max-w-xl") =>
     me ? (
       <div className={`mt-6 w-full text-left short:mt-4 ${width}`}>
-        <parts.HostPad room={room} me={me}>
+        <parts.HostPad room={room} me={me} covered={onAir.unseen}>
           {seen}
         </parts.HostPad>
       </div>
@@ -3350,6 +3387,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       {BatchExtras}
     </>,
     {
+      width: onAir.plays && onAir.unseen ? `${stageW} ${COVERED}` : stageW,
       hud: Hud,
       foot: !pres && Shortcuts,
       scoring: {
