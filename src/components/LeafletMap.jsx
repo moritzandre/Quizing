@@ -82,15 +82,29 @@ function chessboard() {
 /** The edges of the board, and how much room (px) its letters and numbers need around it (below, there are
     the sources of the map as well). */
 const BOARD = L.latLngBounds([GRID.south, GRID.west], [GRID.north, GRID.east]);
-const MARGIN = { paddingTopLeft: [32, 32], paddingBottomRight: [32, 50] };
+const MARGIN = { top: 32, right: 32, bottom: 50, left: 32 };
+const clearOf = ({ top, right, bottom, left }) => ({
+  paddingTopLeft: [left, top],
+  paddingBottomRight: [right, bottom],
+});
+
+/** Something that is drawn by somebody else, and only has to be in the right place. */
+const guest = (face, place, zIndexOffset) =>
+  L.marker(place, {
+    icon: L.divIcon({ className: "", iconSize: null, html: face }),
+    interactive: false,
+    keyboard: false,
+    zIndexOffset,
+  });
 
 const round4 = (n) => Math.round(n * 1e4) / 1e4;
 const wrapLng = (lng) => round4(((((lng + 180) % 360) + 360) % 360) - 180);
 
 /**
  * @param {object} props
- * @param {{lat:number,lng:number,label?:string}} [props.answer] Answer/editable pin.
- * @param {Array<{lat:number,lng:number,label?:string,color?:string}>} [props.guesses] Guess markers.
+ * @param {{lat:number,lng:number,label?:string,face?:HTMLElement}} [props.answer] Answer/editable pin.
+ * @param {Array<{lat:number,lng:number,label?:string,color?:string,face?:HTMLElement}>} [props.guesses] Guess
+ *   markers. `face` = what there is to see in this place, instead of a pin, or a dot with a name.
  * @param {boolean} [props.showLines] Draw guess→answer lines and fit all into view.
  * @param {(lat:number,lng:number)=>void} [props.onPick] Click handler to place a pin.
  * @param {"map"|"satellite"} [props.tileLayer] Base layer; satellite ignores the theme.
@@ -99,6 +113,8 @@ const wrapLng = (lng) => round4(((((lng + 180) % 360) + 360) % 360) - 180);
  * @param {boolean} [props.mapillary] Show a Mapillary street-level link-out button.
  * @param {boolean} [props.grid] Show the whole world as a chessboard, for those who can only write where
  *   something is (the viewers of a stream, see lib/stream/mapGrid.js).
+ * @param {{top:number,right:number,bottom:number,left:number}} [props.margin] How much room (px) there has to be
+ *   around the chessboard, or around what was guessed.
  * @param {string} [props.className] Sizing classes (must give the map a height).
  */
 export default function LeafletMap({
@@ -111,6 +127,7 @@ export default function LeafletMap({
   onSearchName,
   mapillary = false,
   grid = false,
+  margin = null,
   className = "",
 }) {
   const { t } = useI18n();
@@ -125,6 +142,8 @@ export default function LeafletMap({
   const didCenterRef = useRef(false); // center once on mount; don't yank the view while picking
   const freshRef = useRef(true); // a new map is where it should be at once, only later moves are to be seen
   const boardRef = useRef(null); // the chessboard, while it is on
+  const marginRef = useRef(margin);
+  marginRef.current = margin;
 
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -150,7 +169,7 @@ export default function LeafletMap({
   const fitBoard = () => {
     const map = mapRef.current;
     if (!map || !boardRef.current) return;
-    map.fitBounds(BOARD, { ...MARGIN, animate: false });
+    map.fitBounds(BOARD, { ...clearOf(marginRef.current ?? MARGIN), animate: false });
     const field = (256 * 2 ** map.getZoom()) / GRID.columns.length;
     elRef.current.style.setProperty("--field", `${field.toFixed(1)}px`);
   };
@@ -243,32 +262,33 @@ export default function LeafletMap({
       .forEach((g) => {
         const ll = [g.lat, g.lng];
         pts.push(ll);
-        L.circleMarker(ll, {
-          radius: 8,
-          color: "#ffffff",
-          weight: 2.5,
-          fillColor: g.color || "#78716c",
-          fillOpacity: 1,
-        })
-          .addTo(layer)
-          .bindTooltip(label(g.label || ""), {
-            permanent: true,
-            direction: "top",
-            offset: [0, -8],
-            className: "qn-map-label",
-          });
+        const color = g.color || "#78716c";
+        if (g.face) guest(g.face, ll, 0).addTo(layer);
+        else
+          L.circleMarker(ll, { radius: 8, color: "#ffffff", weight: 2.5, fillColor: color, fillOpacity: 1 })
+            .addTo(layer)
+            .bindTooltip(label(g.label || ""), {
+              permanent: true,
+              direction: "top",
+              offset: [0, -8],
+              className: "qn-map-label",
+            });
         if (showLines && ans) {
-          L.polyline([ll, ans], { color: g.color || "#78716c", weight: 2, dashArray: "4 6", opacity: 0.6 }).addTo(
-            layer,
-          );
+          const look = g.face
+            ? { weight: 6, dashArray: "4 14", opacity: 0.95 }
+            : { weight: 2, dashArray: "4 6", opacity: 0.6 };
+          L.polyline([ll, ans], { color, ...look }).addTo(layer);
         }
       });
 
     if (ans) {
       pts.push(ans);
-      // Non-interactive while picking, so tapping the pin itself relocates it.
-      const m = L.marker(ans, { icon: answerIcon(), interactive: !onPickRef.current && !!answer.label }).addTo(layer);
-      if (answer.label) m.bindTooltip(label(answer.label), { permanent: true, direction: "top", offset: [0, -10] });
+      if (answer.face) guest(answer.face, ans, 1000).addTo(layer);
+      else {
+        // Non-interactive while picking, so tapping the pin itself relocates it.
+        const m = L.marker(ans, { icon: answerIcon(), interactive: !onPickRef.current && !!answer.label }).addTo(layer);
+        if (answer.label) m.bindTooltip(label(answer.label), { permanent: true, direction: "top", offset: [0, -10] });
+      }
     }
 
     // On reveal, frame all the points. Otherwise only center once (initial load)
@@ -276,7 +296,9 @@ export default function LeafletMap({
     const move = freshRef.current ? { animate: false } : {};
     freshRef.current = false;
     if (showLines && pts.length) {
-      map.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 6, ...move });
+      const room = marginRef.current;
+      map.options.zoomSnap = room ? 0 : 1; // (with a margin of its own, it can be exact)
+      map.fitBounds(L.latLngBounds(pts).pad(room ? 0 : 0.3), { maxZoom: 6, ...(room && clearOf(room)), ...move });
       didCenterRef.current = true;
     } else if (!didCenterRef.current && pts.length) {
       map.setView(pts[0], Math.max(map.getZoom(), 4), move);

@@ -1,0 +1,77 @@
+/* ====================================================================
+   FIT — a scene on the stage for viewers, in the largest type it has room for
+   --------------------------------------------------------------------
+   Each scene brings a list of sizes (sizes.js). The one that fits stands in
+   custom properties and attributes on this box, and what is inside goes by
+   them: `text-(length:--ask)`, `group-data-side/fit:flex-row`, …
+
+   Whatever is in it should fill it (SCENE) and put its own children in the
+   middle: a Glide can only see its children move, not itself.
+   ==================================================================== */
+
+import { useFit } from "../useFit.js";
+
+/** One thing below the other, in the middle of the stage. For the Glide in it. */
+export const SCENE = "flex min-h-0 flex-1 flex-col justify-center";
+
+const rem = (px) => `${px / 16}rem`;
+
+const lengths = ({ ask, say, cols = 1, rows = 1, tile = 112, pic = 200, share = 39, field = 32, names = 2 }) => ({
+  "--ask": rem(ask),
+  "--say": rem(say),
+  "--cols": `repeat(${cols}, minmax(0, 1fr))`,
+  "--rows": `repeat(${rows}, minmax(0, 1fr))`,
+  "--tiles": rem(tile),
+  "--pic": rem(pic),
+  "--share": `${share}%`,
+  "--least": rem(field),
+  "--names": names,
+});
+const marks = ({ ask, say, cols = 1, side = false, keep, names, bare = false, plain = false }) => ({
+  "data-side": side ? "" : undefined,
+  "data-bare": bare ? "" : undefined,
+  "data-plain": plain ? "" : undefined,
+  "data-cols": cols,
+  "data-keep": keep,
+  "data-names": names,
+  // (for whoever wants to know what has become of it)
+  "data-fit": [
+    `${ask}/${say}`,
+    cols > 1 && `${cols} cols`,
+    side && "side",
+    keep && `keep ${keep}`,
+    names != null && `names ${names}`,
+    bare && "bare",
+    plain && "plain",
+  ]
+    .filter(Boolean)
+    .join(" "),
+});
+
+function dress(root, size) {
+  for (const [name, value] of Object.entries(lengths(size))) root.style.setProperty(name, value);
+  for (const [name, value] of Object.entries(marks(size)))
+    if (value === undefined) root.removeAttribute(name);
+    else root.setAttribute(name, value);
+}
+
+/**
+ * @param {object} props
+ * @param {import("./sizes.js").Size[]} props.sizes always the same list
+ * @param {string} props.again see useFit
+ * @param {string} [props.className]
+ * @param {import("react").ReactNode} props.children
+ */
+export default function Fit({ sizes, again, className = "", children }) {
+  const { ref, size } = useFit(sizes, dress, again);
+  return (
+    <div
+      ref={ref}
+      className={`group/fit flex min-h-0 flex-1 flex-col justify-center ${className}`}
+      style={lengths(size)}
+      {...marks(size)}
+    >
+      {children}
+    </div>
+  );
+}

@@ -1,0 +1,257 @@
+/* ====================================================================
+   THE STAGE FOR VIEWERS — what utilities can't express
+   --------------------------------------------------------------------
+   Only loaded with it (BigStage.jsx). `qn-picture` is its root. One rem is 16
+   pixels of the screen, however much the frame is scaled (StagePage.jsx), so
+   everything in here has its size on the stream.
+
+   People see it through 6000 kbit/s, on a phone: nothing that has to be read
+   below 32, coloured lines of 4 at least, and nothing flies further than the
+   frame reaches, or it would be cut off in the middle of the picture.
+   ==================================================================== */
+
+.qn-picture {
+  --key: #6d28d9; /* what a chat can type stands on keys of this colour, in the chat's line as well as here */
+  --key-deep: #2a1065;
+  --art: 3px; /* one pixel of the farm's wooden frames */
+  font-family: "Baloo 2 Variable", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.xmas .qn-picture {
+  --key: #b91c1c;
+  --key-deep: #5f0f0f;
+}
+.farm .qn-picture {
+  --key: #a3440f;
+  --key-deep: #5a2408;
+}
+
+/* Only there while sizes are tried out (useFit.js): room for what will come. */
+.qn-spare {
+  display: none;
+}
+.qn-double .qn-spare {
+  display: block;
+}
+/* A long word is only broken when even the smallest size is too large for it. */
+.qn-double [data-lines] {
+  overflow-wrap: normal !important;
+}
+/* Where there isn't room for all of them: the newest ones, or the best. */
+[data-keep="8"] .qn-newest > :nth-last-child(n + 9),
+[data-keep="6"] .qn-newest > :nth-last-child(n + 7),
+[data-keep="5"] .qn-newest > :nth-last-child(n + 6),
+[data-keep="4"] .qn-newest > :nth-last-child(n + 5),
+[data-keep="3"] .qn-newest > :nth-last-child(n + 4),
+[data-keep="2"] .qn-newest > :nth-last-child(n + 3),
+[data-keep="1"] .qn-newest > :nth-last-child(n + 2),
+[data-keep="8"] .qn-best > :nth-child(n + 9),
+[data-keep="6"] .qn-best > :nth-child(n + 7),
+[data-keep="5"] .qn-best > :nth-child(n + 6),
+[data-keep="4"] .qn-best > :nth-child(n + 5),
+[data-keep="3"] .qn-best > :nth-child(n + 4),
+[data-keep="2"] .qn-best > :nth-child(n + 3),
+[data-keep="1"] .qn-best > :nth-child(n + 2) {
+  display: none;
+}
+
+/* Who said what (Plates.jsx): `--names` rows of plates, 68 pixels high and 10 apart. */
+.qn-names {
+  flex-shrink: 0;
+  max-height: calc(var(--names) * 4.875rem - 0.625rem);
+  clip-path: inset(-3rem -2rem 0);
+}
+[data-names="0"] .qn-names {
+  display: none;
+}
+
+/* ---- the editions' own marks on a card, as thick as a stream needs them ---- */
+.space .qn-picture .qn-panel::before {
+  border-width: 5px;
+  mask-size: 44px 44px;
+}
+.space .qn-picture .qn-panel::after {
+  inset: -4px 44px auto;
+  height: 4px;
+}
+.xmas .qn-picture .qn-panel::before {
+  inset: -14px 18px auto;
+  height: 28px;
+  background-size: 96px 28px;
+}
+
+/* ---- pieces that are made for a page with other things on it, and bring sizes of their own ---- */
+.qn-picture [class*="[--tile:"] {
+  --tile: var(--tiles);
+}
+/* a picture in its frame: as large as its place allows (the frame knows its proportions) */
+.qn-media [style*="aspect-ratio"] {
+  position: absolute;
+  inset: 0;
+  width: auto !important;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+}
+/* The map (MapBoard.jsx) is as large as its place allows, and exactly as wide as its fields and the ruler around them ask
+   for: 24 fields, 36 pixels at both sides, 38 above, and an edge of 4. `--shape` = the board alone, `--least` = a field. */
+.qn-atlas-place {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-height: calc(24 / var(--shape) * var(--least) + 2.875rem);
+}
+[data-side] .qn-atlas-place {
+  flex: none;
+  min-height: 0;
+  height: 100%;
+  width: min(calc(24 * var(--least) + 5rem), calc((100cqh - 2.875rem) * var(--shape) + 5rem));
+}
+.qn-atlas {
+  --w: min(100cqw, calc((100cqh - 2.875rem) * var(--shape) + 5rem));
+  width: var(--w);
+  height: calc((var(--w) - 5rem) / var(--shape) + 2.875rem);
+  container-type: inline-size;
+}
+/* nothing on it to press, no edge of its own, and it has a ruler already */
+.qn-map .leaflet-control-zoom,
+.qn-map .qn-map-coordinate {
+  display: none;
+}
+.qn-map > div:has(> .leaflet-container) {
+  border: 0;
+  border-radius: 0;
+}
+/* A grey map is a good ground for coloured dots. But here one has to tell land from sea on a phone, so the greys (the
+   sea has 0.81 and the land 0.93, at night 0.13 and 0.2) move apart, and get the colour of water. */
+.qn-map .leaflet-container {
+  background: #7fa8d6;
+}
+.qn-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
+  filter: brightness(0.63) contrast(5.3) sepia(1) hue-rotate(175deg) saturate(1.5);
+}
+.dark .qn-map .leaflet-container {
+  background: #0c1626;
+}
+.dark .qn-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
+  filter: brightness(2.4) contrast(1.9) sepia(1) hue-rotate(178deg) saturate(1.7);
+}
+.qn-map .qn-map-photo .leaflet-container {
+  background: #003a4e;
+}
+.qn-map .qn-map-board {
+  stroke-width: 2;
+}
+/* (Leaflet gives every picture among its markers the width it comes with, and a hat would no longer fit its head) */
+.qn-map .leaflet-container .leaflet-marker-pane img {
+  width: revert-layer;
+}
+/* below a clip that is only to be heard */
+.qn-media .qn-read {
+  font-size: 2.5rem;
+}
+.qn-media .font-pixel {
+  font-size: 2rem;
+}
+.qn-media .font-pixel.qn-beat {
+  font-size: 2.5rem;
+}
+.qn-media .qn-read {
+  transition: opacity 0.3s;
+}
+.qn-media.qn-under .qn-read {
+  opacity: 0;
+}
+/* ---- one scene goes, the next one comes: the same way as everywhere (motion.css), only not as far ---- */
+.qn-picture .qn-swap-in {
+  animation-name: qn-big-in;
+}
+.qn-picture .qn-swap-out {
+  animation-name: qn-big-out;
+}
+@keyframes qn-big-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes qn-big-out {
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+.xmas .qn-picture .qn-swap-in {
+  animation-name: qn-big-blow-in;
+}
+.xmas .qn-picture .qn-swap-out {
+  animation-name: qn-big-blow-out;
+}
+@keyframes qn-big-blow-in {
+  from {
+    opacity: 0;
+    transform: translateX(7vw) rotate(0.6deg);
+  }
+}
+@keyframes qn-big-blow-out {
+  to {
+    opacity: 0;
+    transform: translateX(-7vw) rotate(-0.8deg);
+  }
+}
+.qn-picture .qn-win {
+  animation-name: qn-big-win;
+}
+@keyframes qn-big-win {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.8);
+  }
+  35% {
+    transform: scale(1.025);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 28px rgb(16 185 129 / 0);
+  }
+}
+
+/* ---- the votes are being counted ---- */
+.qn-count-dot {
+  display: inline-block;
+  animation: qn-count-dot 1.4s calc(var(--i, 0) * 0.18s) ease-in-out infinite;
+}
+@keyframes qn-count-dot {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-0.18em);
+  }
+}
+/* one option after the other lights up */
+.qn-counting::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 6px solid var(--key);
+  border-radius: inherit;
+  opacity: 0;
+  animation: qn-counting 1.8s calc(var(--n, 0) * 0.24s) ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes qn-counting {
+  0%,
+  42%,
+  100% {
+    opacity: 0;
+  }
+  14%,
+  24% {
+    opacity: 1;
+  }
+}

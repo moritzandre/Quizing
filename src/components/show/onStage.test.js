@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import { translate } from "../../i18n/strings.js";
+import "../../i18n/show/stage.js";
+import { ROUND_TYPES } from "../../lib/model.js";
+import {
+  chatsPlay,
+  contentOf,
+  howTo,
+  nowOf,
+  numbered,
+  peoplePlay,
+  percentages,
+  voicesOf,
+  votesFor,
+} from "./onStage.js";
+
+describe("how a round is played", () => {
+  it.each(ROUND_TYPES)("has a sentence for %s in both languages", (roundType) => {
+    for (const roundReveal of ["each", "end"])
+      for (const chats of [true, false]) {
+        const keys = howTo({ roundType, roundReveal }, chats);
+        expect(keys.length).toBeLessThanOrEqual(chats ? 2 : 1);
+        for (const key of keys)
+          for (const lang of ["de", "en"]) {
+            const said = translate(lang, key);
+            expect(said).not.toBe(key);
+            // viewers have neither phones nor buttons
+            expect(said).not.toMatch(/phone|handy|\btap|tippt auf|buzzer/i);
+          }
+      }
+  });
+
+  it("only says what a chat does where one plays along", () => {
+    expect(howTo({ roundType: "choice", roundReveal: "each" }, true)).toContain("show.stage.chat.choice");
+    expect(howTo({ roundType: "choice", roundReveal: "each" }, false)).toEqual(["show.stage.how.choice"]);
+    // an auction is held out loud
+    expect(howTo({ roundType: "whoknows", roundReveal: "each" }, true)).toEqual(["show.stage.how.whoknows"]);
+  });
+
+  it("knows that nobody races when the answers only come at the end", () => {
+    expect(howTo({ roundType: "classic", roundReveal: "end" }, true)).toEqual([
+      "show.stage.how.batch",
+      "show.stage.chat.text",
+    ]);
+    expect(howTo({ roundType: "choice", roundReveal: "end" }, true)[0]).toBe("show.stage.how.choice");
+  });
+});
+
+describe("who plays", () => {
+  const cast = [{ id: "a", chat: null, asks: false }];
+  it("knows a chat as soon as there is one", () => {
+    expect(chatsPlay({ show: { cast }, live: null })).toBe(false);
+    expect(chatsPlay({ show: { cast: [...cast, { id: "b", chat: { login: "mara" } }] }, live: null })).toBe(true);
+    // one that shares a row with its streamer shows up with the first question
+    expect(chatsPlay({ show: { cast }, live: { show: { chats: [{ id: "chat:mara" }] } } })).toBe(true);
+    expect(chatsPlay({ show: null, live: null })).toBe(false);
+  });
+
+  it("knows when only a chat answers", () => {
+    expect(peoplePlay({ show: { cast } })).toBe(true);
+    expect(peoplePlay({ show: { cast: [{ id: "b", chat: { login: "mara" } }] } })).toBe(false);
+    expect(peoplePlay({ show: { cast: [{ id: "a", chat: null, asks: true }] } })).toBe(false);
+  });
+});
+
+describe("what is on right now", () => {
+  it("is nothing as long as the news are about another question", () => {
+    const present = { qKey: "0-1" };
+    expect(nowOf({ present, live: { qKey: "0-0", revealed: true } })).toBe(null);
+    expect(nowOf({ present, live: { qKey: "0-1" } })).toEqual({ qKey: "0-1" });
+    expect(nowOf({ present, live: null })).toBe(null);
+  });
+
+  it("changes with a hint and with the answer, but not with a clock", () => {
+    const now = { qKey: "0-0", revealed: false, hintsShown: 1, clock: { left: 9 } };
+    expect(contentOf({ ...now, clock: { left: 8 } })).toBe(contentOf(now));
+    expect(contentOf({ ...now, hintsShown: 2 })).not.toBe(contentOf(now));
+    expect(contentOf({ ...now, revealed: true })).not.toBe(contentOf(now));
+    expect(contentOf(null)).toBe("");
+  });
+});
+
+describe("the votes of the chats", () => {
+  it("come to a hundred percent, however they are rounded", () => {
+    expect(percentages([1, 1, 1])).toEqual([34, 33, 33]);
+    expect(percentages([2, 1])).toEqual([67, 33]);
+    expect(percentages([0, 5])).toEqual([0, 100]);
+    expect(percentages([0, 0])).toBe(null);
+  });
+
+  it("are counted together", () => {
+    const chats = [{ counts: [30, 10] }, { counts: [0, 60] }, { counts: null }];
+    expect(votesFor({ chats }, 2)).toEqual([30, 70]);
+    // before the answer is out, nobody may know
+    expect(votesFor({ chats: [{ counts: null }] }, 2)).toBe(null);
+    expect(votesFor(null, 2)).toBe(null);
+  });
+});
+
+it("writes numbers at the ends of a scale that has none", () => {
+  expect(numbered("kalt", "heiß")).toEqual(["0 · kalt", "heiß · 100"]);
+  expect(numbered("0 %", "100 %")).toEqual(["0 %", "100 %"]);
+  expect(numbered("", "")).toEqual(["0 ·", "· 100"]);
+});
+
+describe("who said what", () => {
+  const standings = [
+    { id: "a", name: "Mia", color: "#1", emoji: "cat", score: 0 },
+    { id: "b", name: "Lou", color: "#2", emoji: "dog", score: 0 },
+    { id: "chat:mara", name: "Chat von Mara", color: "#3", emoji: "chat", score: 0 },
+  ];
+  const mara = { id: "chat:mara", name: "Chat von Mara", color: "#3", value: 1980, share: null };
+  const results = [
+    { id: "b", said: 1984, pts: 10, off: 0 },
+    { id: "chat:mara", said: 1980, pts: 5, off: 4 },
+    { id: "a", said: 1950, pts: 0, off: 34 },
+  ];
+  const now = { revealed: true, standings, reveal: { results }, show: { chats: [mara] } };
+
+  it("puts the best first, chats among them", () => {
+    const voices = voicesOf(now);
+    expect(voices.map((one) => one.name)).toEqual(["Lou", "Chat von Mara", "Mia"]);
+    expect(voices.map((one) => one.place)).toEqual([0, 1, 2]);
+    expect(voices[1].chat).toBe(mara);
+  });
+
+  it("doesn't forget a chat without a row of its own, nor counts one that said nothing", () => {
+    const jonas = { id: "chat:jonas", name: "Chat von Jonas", color: "#4", value: 1990 };
+    const silent = { id: "chat:lea", name: "Chat von Lea", color: "#5", value: null };
+    const voices = voicesOf({ ...now, show: { chats: [mara, jonas, silent] } });
+    expect(voices.at(-1)).toMatchObject({ name: "Chat von Jonas", said: 1990, pts: 0, emoji: "chat" });
+    expect(voices).toHaveLength(4);
+  });
+
+  it("says nothing before the answer is out", () => {
+    expect(voicesOf({ ...now, revealed: false })).toEqual([]);
+    expect(voicesOf(null)).toEqual([]);
+  });
+});

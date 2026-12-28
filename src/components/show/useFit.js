@@ -13,17 +13,20 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-/** What would load or play as soon as it is on the page. It only has to be as large as it is. */
-const LIVELY = "iframe, video, audio, img, canvas";
+/** What would load or play as soon as it is on the page a second time. */
+const LIVELY = "iframe, video, audio";
 
 function copyOf(root) {
   const copy = root.cloneNode(true);
   const originals = root.querySelectorAll(LIVELY);
   copy.querySelectorAll(LIVELY).forEach((el, i) => {
-    const { offsetWidth, offsetHeight } = originals[i];
-    const dummy = document.createElement("div");
+    const { videoWidth, videoHeight, offsetWidth } = originals[i];
+    if (!offsetWidth) return el.remove();
+    // An empty canvas has proportions of its own as well, so it takes up the same room, whatever size it is given.
+    const dummy = document.createElement("canvas");
     dummy.className = el.className;
-    dummy.style.cssText = `${el.style.cssText};width:${offsetWidth}px;height:${offsetHeight}px;flex-shrink:0`;
+    dummy.style.cssText = el.style.cssText;
+    if (videoWidth) Object.assign(dummy, { width: videoWidth, height: videoHeight });
     el.replaceWith(dummy);
   });
   for (const ghost of copy.querySelectorAll(".qn-ghost")) ghost.remove();
@@ -35,24 +38,33 @@ function copyOf(root) {
   return copy;
 }
 
-/** Is there anything that sticks out, or would have to be scrolled, or a word that is longer than its line? */
-function overflows(copy) {
+const sticksOut = (box, room) =>
+  box.bottom > room.bottom + 1 || box.top < room.top - 1 || box.right > room.right + 1 || box.left < room.left - 1;
+
+/** Is there anything that sticks out or would have to be scrolled, a word that is longer than its line, a text with more lines
+    than this size is meant for? */
+function overflows(copy, lines = {}) {
   const room = copy.getBoundingClientRect();
   for (const el of copy.querySelectorAll("*")) {
     const box = el.getBoundingClientRect();
     if (!box.width || !box.height || el.closest("svg, .leaflet-container, [data-loose]")) continue;
-    if (box.bottom > room.bottom + 1 || box.top < room.top - 1) return true;
-    if (box.right > room.right + 1 || box.left < room.left - 1) return true;
+    if (sticksOut(box, room)) return true;
+    // (its boxes, not its scrollHeight: letters that stand close to each other reach further than their lines)
+    if (el.dataset.tight !== undefined)
+      for (const child of el.children) if (sticksOut(child.getBoundingClientRect(), box)) return true;
     const wide = el.scrollWidth > el.clientWidth + 1;
     const tall = el.scrollHeight > el.clientHeight + 1;
-    if ((wide || tall) && el.dataset.tight !== undefined) return true;
+    if (wide && el.dataset.lines !== undefined) return true;
     if (tall && /auto|scroll/.test(getComputedStyle(el).overflowY)) return true;
+    const most = lines[el.dataset.lines];
+    if (most && el.offsetHeight > (most + 0.5) * parseFloat(getComputedStyle(el).lineHeight)) return true;
   }
   return false;
 }
 
 /**
- * @param {object[]} sizes From the largest to the smallest; always the same list.
+ * @param {object[]} sizes From the largest to the smallest; always the same list. A size may have `lines`: {name: n}, which
+ *   means at most n lines of text in whatever has `data-lines="name"`.
  * @param {(root: HTMLElement, size: object) => void} dress Puts a size on the copy, the way the component itself wears it.
  * @param {string} again When this changes, there is something else in it. Within one question it only ever gets
  *   smaller: a text that grows while somebody is reading it would be odd.
@@ -74,7 +86,7 @@ export function useFit(sizes, dress, again) {
       let n = from;
       for (; n < sizes.length - 1; n++) {
         dress(copy, sizes[n]);
-        if (!overflows(copy)) break;
+        if (!overflows(copy, sizes[n].lines)) break;
       }
       copy.remove();
       now.current = n;

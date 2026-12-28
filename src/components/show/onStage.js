@@ -92,3 +92,33 @@ export function votesFor(show, options) {
  */
 export const numbered = (left, right) =>
   /\d/.test(left + right) ? [left, right] : [`0 · ${left}`.trim(), `${right} · 100`.trim()];
+
+/**
+ * Who said what, now that the answer is out: people and chats, the best first. (A chat that shares a row of the scores with
+ * its streamer has none of its own, but it has said something as well.)
+ * @param {?object} now `live`, as far as it is about this question
+ * @returns {Array<{id: string, name: string, color: string, emoji: string, said: number|string, pts: number, off: ?number,
+ *   place: number, chat: ?object}>} `place` = how many were better, `chat` = its entry in `live.show.chats`
+ */
+export function voicesOf(now) {
+  if (!now?.revealed) return [];
+  const rows = now.reveal?.results ?? [];
+  const chats = now.show?.chats ?? [];
+  const known = rows.flatMap((row) => {
+    const who = now.standings.find((one) => one.id === row.id);
+    if (!who) return [];
+    const place = rows.filter((other) => other.pts > row.pts).length;
+    const { name, color, emoji } = who;
+    const { said, pts, off } = row;
+    return [
+      { id: row.id, name, color, emoji, said, pts, off, place, chat: chats.find((one) => one.id === row.id) ?? null },
+    ];
+  });
+  const others = chats
+    .filter((chat) => chat.value !== null && !known.some((one) => one.id === chat.id))
+    .map((chat) => {
+      const { id, name, color, value: said } = chat;
+      return { id, name, color, emoji: "chat", said, pts: 0, off: null, place: rows.length, chat };
+    });
+  return [...known, ...others];
+}

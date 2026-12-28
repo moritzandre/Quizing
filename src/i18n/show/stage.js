@@ -46,7 +46,9 @@ export const STAGE = {
 
     "show.stage.hintOf": "Hint {n} of {total}",
     "show.stage.clueOf": "Clue {n} of {total}",
+    "show.stage.worth": "{n} points",
     "show.stage.listen": "Listen closely",
+    "show.stage.watch": "Watch closely",
     "show.stage.soundOff": "Your sound is off",
     "show.stage.nobody": "Nobody had it",
     "show.stage.noGuess": "No guess yet",
@@ -89,7 +91,9 @@ export const STAGE = {
 
     "show.stage.hintOf": "Hinweis {n} von {total}",
     "show.stage.clueOf": "Teil {n} von {total}",
-    "show.stage.listen": "Gut hinhören",
+    "show.stage.worth": "{n} Punkte",
+    "show.stage.listen": "Hört genau hin",
+    "show.stage.watch": "Schaut genau hin",
     "show.stage.soundOff": "Dein Ton ist aus",
     "show.stage.nobody": "Das wusste niemand",
     "show.stage.noGuess": "Noch kein Tipp",

@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { ROWS, SHAPE } from "./atlas.js";
+import { sideBySide } from "./spread.js";
+import {
+  SPOKEN,
+  chipSizes,
+  clueSizes,
+  guessSizes,
+  hintSizes,
+  listSizes,
+  mapSizes,
+  optionSizes,
+  scaleSizes,
+  shownSizes,
+  traitSizes,
+  typedSizes,
+} from "./sizes.js";
+
+const both = (list) => ({ upright: list(false), wide: list(true) });
+const LISTS = Object.entries({
+  spoken: { any: SPOKEN },
+  "two options": both((wide) => optionSizes(2, wide)),
+  "four options": both((wide) => optionSizes(4, wide)),
+  "six options": both((wide) => optionSizes(6, wide)),
+  guesses: both(guessSizes),
+  scale: both(scaleSizes),
+  typed: both(typedSizes),
+  shown: both(shownSizes),
+  hints: both(hintSizes),
+  "four clues": both((wide) => clueSizes(4, wide)),
+  "six clues": both((wide) => clueSizes(6, wide)),
+  map: both(mapSizes),
+  "ten places": { upright: listSizes(10, 1.4), wide: listSizes(10, 2), broad: listSizes(10, 2.9) },
+  chips: { few: chipSizes(6), many: chipSizes(20) },
+  traits: both(traitSizes),
+}).flatMap(([name, ways]) => Object.entries(ways).map(([way, list]) => [`${name}, ${way}`, list]));
+
+describe("the sizes of a scene", () => {
+  it("start with what a phone needs, and only what would be cut off otherwise gets too small", () => {
+    for (const [name, list] of LISTS) {
+      expect(list[0].ask, name).toBeGreaterThanOrEqual(64);
+      expect(list[0].say, name).toBeGreaterThanOrEqual(44);
+      const readable = list.filter((size) => Math.min(size.ask, size.say) >= 32);
+      expect(readable.length, name).toBeGreaterThan(list.length * 0.7);
+      expect(list.slice(0, readable.length), name).toEqual(readable);
+    }
+  });
+
+  it("never let a question grow again while somebody reads it", () => {
+    for (const [name, list] of LISTS) {
+      const asks = list.map((size) => size.ask);
+      expect(asks, name).toEqual(asks.toSorted((a, b) => b - a));
+    }
+  });
+
+  it("are the very same list every time", () => {
+    expect(optionSizes(4, true)).toBe(optionSizes(4, true));
+    expect(listSizes(10, 2.9)).toBe(listSizes(10, 2.7));
+    expect(listSizes(10, 2.9)).not.toBe(listSizes(10, 1.4));
+  });
+});
+
+describe("the ruler around the map", () => {
+  it("has higher rows where a map on the web stretches the world", () => {
+    expect(ROWS).toHaveLength(9);
+    expect(ROWS[0]).toBeGreaterThan(ROWS[3]);
+    expect(Math.min(...ROWS)).toBeCloseTo(1, 1); // at the equator a field is a square
+    expect(SHAPE).toBeCloseTo(1.88, 2);
+  });
+});
+
+describe("faces that want to be in the same place", () => {
+  it("stay where they belong as long as there is room", () => {
+    expect(sideBySide([10, 50, 90], 8)).toEqual([10, 50, 90]);
+    expect(sideBySide([], 8)).toEqual([]);
+  });
+
+  it("step aside, each as little as possible, and keep their order", () => {
+    const places = sideBySide([71, 73, 30, 74], 8);
+    expect(places[2]).toBe(30);
+    expect(places[1] - places[0]).toBeCloseTo(8);
+    expect(places[3] - places[1]).toBeCloseTo(8);
+    expect((places[0] + places[1] + places[3]) / 3).toBeCloseTo((71 + 73 + 74) / 3);
+  });
+
+  it("push others along, and never stand over an end", () => {
+    const [a, b, c] = sideBySide([98, 100, 90], 6);
+    expect([c, a, b]).toEqual([88, 94, 100]);
+    expect(sideBySide([0, 0], 6)).toEqual([0, 6]);
+  });
+
+  it("move together when there are more of them than fit", () => {
+    const places = sideBySide(Array(21).fill(50), 8);
+    expect(Math.min(...places)).toBe(0);
+    expect(Math.max(...places)).toBe(100);
+  });
+});

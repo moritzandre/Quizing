@@ -21,10 +21,10 @@ import "./stage.css";
 /** What is drawn for whom … */
 const VIEWS = {
   seat: lazy(() => import("./SeatStage.jsx")),
-  picture: lazy(() => import("../Stage.jsx")),
+  picture: lazy(() => import("./big/BigStage.jsx")),
 };
 /** … and in which sizes. */
-const LOOK = { seat: "qn-present qn-seat px-4 py-3", picture: "qn-present px-4 py-3" };
+const LOOK = { seat: "qn-present qn-seat px-4 py-3", picture: "qn-picture p-2" };
 
 /** Nobody in the audience should ever read an error. What can't be drawn is left out until something else comes. */
 class Net extends Component {
@@ -108,6 +108,12 @@ export default function StagePage() {
     page.classList.add("qn-stage");
     page.style.colorScheme = "normal"; // see StageFrame.jsx
   }, []);
+  // For viewers, it is the size on the screen that counts: there, one rem is 16 pixels, however much larger the frame is
+  // drawn than it is.
+  const rem = now?.view === "picture" ? `${16 / now.scale}px` : "";
+  useLayoutEffect(() => {
+    document.documentElement.style.fontSize = rem;
+  }, [rem]);
   if (!now) return null;
   return (
     <HostLook show={now} edition={now.edition}>

@@ -29,9 +29,10 @@ import { createFeed, feedFrame, seenOf } from "./stageFeed.js";
 /** Relative, so it is found wherever the app lies. With a query, because no page may be put into itself. */
 const ADDRESS = "?stage#/stage";
 
-/** What the editions' effects come out of or keep clear of (scene/fxStage.js looks for these classes). */
+/** What the editions' effects come out of or keep clear of (scene/fxStage.js looks for these classes), and what that is in the
+    frame. (`qn-right` = what was right, without any look of its own.) */
 const LANDMARKS = [
-  ["qn-answer", ".qn-answer, .qn-win"],
+  ["qn-answer", ".qn-answer, .qn-win, .qn-right"],
   ["qn-gate", ".qn-gate"],
   ["qn-gift", ".qn-gift"],
   ["qn-plant", ".qn-plant"],
@@ -89,7 +90,7 @@ export default function StageFrame({ room, view, className = "", scale = 1, loud
   const shown = {
     room: seenOf(room),
     view,
-    scale,
+    scale: cues ? scale : 1, // (a small copy looks like the large one, only smaller)
     loud: heard,
     dark: host?.dark ?? dark,
     lang: host?.lang ?? lang,
