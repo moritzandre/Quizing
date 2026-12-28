@@ -17,9 +17,10 @@ describe("what a helper's tab remembers", () => {
     expect(stepAfter("out", "in")).toBe("out");
   });
 
-  it("knows that somebody has gone by themselves, until they are back in", () => {
-    expect(stepAfter("refused", "left")).toBe("left");
-    expect(stepAfter("in", "left")).toBe("in");
+  it("knows that somebody has gone by themselves, until they knock again", () => {
+    for (const standing of [null, "new", "refused", "out"]) expect(stepAfter(standing, "left")).toBe("left");
+    expect(stepAfter("in", "left")).toBe("left"); // (the host hasn't heard of it yet)
+    expect(stepAfter("in", "asked")).toBe("in");
   });
 
   it("doesn't change as long as the door has nothing to say", () => {
@@ -48,9 +49,11 @@ describe("which page there is to see", () => {
   it("says what has happened to whoever isn't in", () => {
     expect(page("refused", "asked")).toBe("refused");
     expect(page("refused", "in")).toBe("out");
-    expect(page("refused", "left")).toBe("left");
-    expect(page("new", "left")).toBe("left");
-    expect(page(null, "refused")).toBe("refused"); // (a reload doesn't help either)
+    for (const standing of ["refused", "new", "in"]) expect(page(standing, "left")).toBe("left");
+    // a reload doesn't change that, nor does the door, which forgets it after a minute
+    for (const was of ["refused", "out"]) expect([page(null, was), page("new", was)]).toEqual([was, was]);
+    // … but knocking does
+    for (const was of ["left", "refused", "out"]) expect(page("waiting", was)).toBe("waiting");
   });
 
   it("tells a link without its last part from a line that is down", () => {

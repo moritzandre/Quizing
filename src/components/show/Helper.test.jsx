@@ -251,6 +251,7 @@ describe("a helper in front of the door", () => {
     const says = (standing, was, more) => letters(at(standing, was, {}, more));
     expect(says("new", null)).toContain("Asktocomein");
     expect(says("waiting", "asked")).toContain("Thehostcanseeyounow");
+    expect(says("waiting", "asked", { alive: false })).toContain("Assoonasthehostisthere");
     expect(says("refused", "asked")).toContain("Thehosthasn'tletyouin");
     expect(says("refused", "in")).toContain("You'renotinthisshowanymore");
     expect(says("refused", "left")).toContain("Youhaveleft");

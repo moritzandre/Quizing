@@ -63,9 +63,9 @@ function Form({ name: before, busy, onKnock }) {
         if (name.trim() && !busy) onKnock(name.trim());
       }}
     >
-      <h1 className={HEADLINE}>
+      <h2 className={HEADLINE}>
         <Words text={t("show.panel.door.hello")} />
-      </h1>
+      </h2>
       <p className={WHY}>{t("show.panel.door.hello.why")}</p>
       <label className="mt-4 block text-left">
         <span className="mb-1 block text-sm font-semibold">{t("show.panel.door.name")}</span>
@@ -104,9 +104,9 @@ function Waiting({ word, onChange }) {
   const text = `show.panel.door.${word ? "waiting" : "nobody"}`;
   return (
     <div className={CARD}>
-      <h1 className={HEADLINE}>
+      <h2 className={HEADLINE}>
         <Words key={text} text={t(text)} />
-      </h1>
+      </h2>
       {word && <LetterTiles compact letters={word} className="mb-3 mt-5" />}
       <p className={WHY}>{t(`${text}.why`)}</p>
       <button
@@ -130,9 +130,9 @@ function Notice({ kind, since, busy, onKnock }) {
         <Icon size={36} />
       </span>
       <div className={CARD}>
-        <h1 className={HEADLINE}>
+        <h2 className={HEADLINE}>
           <Words text={t(`show.panel.door.${kind}`)} />
-        </h1>
+        </h2>
         <p className={WHY}>{t(`show.panel.door.${kind}.why`)}</p>
         {BACK_IN[kind] && <AgainButton kind={kind} since={since} busy={busy} onKnock={onKnock} />}
       </div>
@@ -143,7 +143,7 @@ function Notice({ kind, since, busy, onKnock }) {
 /**
  * @param {object} props
  * @param {ReturnType<import("./useSteps.js").useSteps>} props.steps
- * @param {?string} props.word Two words that the host sees as well; null = the host hasn't heard us yet.
+ * @param {?string} props.word Two words that the host sees as well; null = the host hasn't heard us yet, or is gone.
  */
 export default function Door({ steps, word }) {
   const { t } = useI18n();

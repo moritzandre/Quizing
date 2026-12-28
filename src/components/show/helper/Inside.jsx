@@ -39,7 +39,7 @@ import Reveal from "./Reveal.jsx";
 
 /** From these widths (px) on, the quiz stands beside the panel, and then the scores beside the quiz. */
 const TWO = 760;
-const THREE = 1180;
+const THREE = 1240;
 
 /** The bar at the bottom. (If there is nothing to press, it isn't there.) */
 const LEAD = `sticky bottom-0 z-30 border-t border-stone-200 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] has-[.grid:empty]:hidden has-[>:empty]:hidden dark:border-stone-700 ${GROUND}`;
@@ -104,7 +104,7 @@ export default function Inside({ room, dock, onLeave }) {
     ),
   };
   const buttons = (kinds) => data && present && <Buttons key="buttons" remote={remote} show={show} kinds={kinds} />;
-  const scores = !waiting && <Scores remote={remote} />;
+  const scores = !waiting && <Scores remote={remote} tight />;
   const question = !present ? (
     <p key="moment" className={`qn-arrive my-6 flex items-center gap-2 text-sm font-semibold ${dock ? "" : ON_SCENE}`}>
       <LoaderCircle size={16} className="motion-safe:animate-spin" /> {t("show.panel.door.moment")}
@@ -112,8 +112,8 @@ export default function Inside({ room, dock, onLeave }) {
   ) : dock ? (
     <Asked key="asked" remote={remote} />
   ) : (
-    // (the parts of the remote bring a margin along)
-    <div key="mirror" className="-mb-3">
+    // (the parts of the remote bring a margin along. And its first line is as high without the clock as with it)
+    <div key="mirror" className="-mb-3 [&>*>:first-child]:min-h-6.75">
       <Mirror remote={remote} />
     </div>
   );
@@ -125,32 +125,59 @@ export default function Inside({ room, dock, onLeave }) {
       <Judge remote={remote} />
     </div>
   );
+  // (On a phone, there is nothing in front of those who fly. So the bar goes, too, with what is in it.)
+  const isAway = flies && !dock && !isBeside;
   const lead = (
-    <div className={LEAD} onClickCapture={guard}>
-      <Pressable cut={cut} className={`mx-auto max-w-lg ${dock ? "px-2" : "px-3"}`}>
-        {flies ? skip : judge || buttons(["on"])}
+    <div
+      inert={isAway}
+      className={`${LEAD} transition-opacity duration-300 ${isAway ? "opacity-0" : ""}`}
+      onClickCapture={guard}
+    >
+      {/* (a new one after the landing: nobody has to see the old button leave once more) */}
+      <Pressable
+        key={stage === "start" ? stage : "quiz"}
+        cut={cut}
+        className={`mx-auto max-w-lg ${dock ? "px-2" : "px-3"}`}
+      >
+        {flies && !isAway ? skip : judge || buttons(["on"])}
       </Pressable>
     </div>
   );
 
   /* ---- where it all stands ---- */
+  // (in a dock, what is rarely needed is folded away)
+  const points =
+    scores &&
+    (dock ? (
+      [
+        <FoldPart key="points" name="points" closed icon={Trophy} title={t("show.panel.helper.points")}>
+          <div className="-mt-5">{scores}</div>
+        </FoldPart>,
+        <FoldPart key="more" name="more" closed icon={SlidersHorizontal} title={t("show.panel.helper.more")}>
+          {buttons(["rest"])}
+        </FoldPart>,
+      ]
+    ) : (
+      <div key="points" className="-mt-2.5">
+        {scores}
+      </div>
+    ));
   const head = !dock && <Head title={room.show?.title || t("host.title")} onLeave={onLeave} />;
   const foot = dock && <Foot onLeave={onLeave} />;
 
   if (!isBeside)
     return (
       <div className="flex min-h-full flex-col">
-        <div className={`mx-auto w-full max-w-lg flex-1 ${dock ? "p-2" : "px-3 pb-3 pt-9"}`}>
+        <Glide className={`mx-auto w-full max-w-lg flex-1 ${dock ? "p-2" : "px-3 pb-3 pt-9"}`}>
           {head}
           <CutOff kind={cut} />
-          {flies && !dock ? (
-            // (nothing in front of those who fly)
-            <>
+          {isAway ? (
+            <div key="flight">
               <div className="mt-3 flex h-12 items-start justify-center">{skip}</div>
               {countdown}
-            </>
+            </div>
           ) : (
-            <Pressable cut={cut} className={dock ? "" : "mt-2.5"}>
+            <Pressable key="panel" cut={cut} className={dock ? "" : "mt-2.5"}>
               {panel({
                 answer: hasAnswer,
                 question,
@@ -159,42 +186,29 @@ export default function Inside({ room, dock, onLeave }) {
                     {buttons(dock ? ["round"] : ["round", "rest"])}
                   </div>
                 ),
-                points: scores && !dock && (
-                  <div key="points" className="-mt-2.5">
-                    {scores}
-                  </div>
-                ),
+                points,
               })}
-              {dock && scores && (
-                <div className="mt-2.5 flex flex-col gap-2.5">
-                  <FoldPart name="points" closed icon={Trophy} title={t("show.panel.helper.points")}>
-                    <div className="-mt-5">{scores}</div>
-                  </FoldPart>
-                  <FoldPart name="more" closed icon={SlidersHorizontal} title={t("show.panel.helper.more")}>
-                    {buttons(["rest"])}
-                  </FoldPart>
-                </div>
-              )}
             </Pressable>
           )}
           {foot}
-        </div>
-        {(!flies || dock) && lead}
+        </Glide>
+        {lead}
       </div>
     );
 
   const isWide = w >= THREE && !!scores;
   return (
     <div className="flex h-full">
-      <div className={`qn-scroll min-w-0 flex-1 overflow-y-auto ${dock ? "p-2.5" : "px-5 pb-6 pt-9"}`}>
+      <Glide className={`qn-scroll min-w-0 flex-1 overflow-y-auto ${dock ? "p-2.5" : "px-5 pb-6 pt-9"}`}>
         {head}
         <CutOff kind={cut} />
         {flies && !dock ? (
           countdown
         ) : (
           <Pressable
+            key="quiz"
             cut={cut}
-            className={`mx-auto grid max-w-240 items-start gap-x-6 ${dock ? "" : "mt-3"} ${isWide ? "grid-cols-[minmax(0,1fr)_clamp(19rem,37%,23rem)]" : ""}`}
+            className={`mx-auto grid max-w-260 items-start gap-x-6 ${dock ? "" : "mt-3"} ${isWide ? "grid-cols-[minmax(0,1fr)_clamp(22rem,40%,26rem)]" : ""}`}
             onClickCapture={guard}
           >
             <Glide className="mx-auto flex w-full max-w-xl flex-col gap-3">
@@ -205,15 +219,15 @@ export default function Inside({ room, dock, onLeave }) {
             {scores && <div className={isWide ? "-mt-5" : "mx-auto w-full max-w-xl"}>{scores}</div>}
           </Pressable>
         )}
-      </div>
+      </Glide>
       <aside
         aria-label={t("show.panel.helper.panel")}
         className={`flex w-88 shrink-0 flex-col border-l border-stone-200 dark:border-stone-700 ${GROUND}`}
       >
-        <div className="qn-scroll min-h-0 flex-1 overflow-y-auto p-3">
+        <Glide className="qn-scroll min-h-0 flex-1 overflow-y-auto p-3">
           <Pressable cut={cut}>{panel({ answer: false })}</Pressable>
           {foot}
-        </div>
+        </Glide>
         {lead}
       </aside>
     </div>

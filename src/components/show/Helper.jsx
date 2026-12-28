@@ -83,7 +83,7 @@ export default function Helper({ room, dock = IN_OBS }) {
               </header>
             )}
             <main className={`flex flex-1 flex-col justify-center py-4 ${dock ? "" : "sm:pb-[13vh]"}`}>
-              <Door steps={steps} word={room?.me.word ?? null} />
+              <Door steps={steps} word={room?.alive ? room.me.word : null} />
             </main>
             {dock && <footer className="self-end">{switches}</footer>}
           </div>

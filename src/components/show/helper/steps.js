@@ -19,8 +19,9 @@ export const PATIENCE = 60_000;
  * @returns {?Step}
  */
 export function stepAfter(standing, was) {
+  if (was === "left") return was; // (until they knock again, also if the host hasn't heard of it)
   if (standing === "in" || standing === "out") return standing;
-  if (standing !== "refused" || was === "left") return was; // (who has left isn't in, either)
+  if (standing !== "refused") return was;
   return was === "in" || was === "out" ? "out" : "refused";
 }
 
@@ -29,9 +30,13 @@ export const isOver = ({ alive, live, show }) =>
   !alive && show?.cover?.card === "thanks" && (live?.stage ?? "lobby") === "lobby";
 
 function pageAt(standing, was) {
-  if (["in", "waiting", "old"].includes(standing)) return standing;
-  if (standing === "new") return { left: "left", asked: "connecting" }[was] ?? "form"; // (who has asked, asks again)
-  return { in: "back", left: "left", refused: "refused", out: "out" }[stepAfter(standing, was)] ?? "connecting";
+  if (standing === "waiting" || standing === "old") return standing;
+  const step = stepAfter(standing, was);
+  // (after a minute the door has forgotten whom it has turned away. This page still says so, until they knock again)
+  if (standing === "in" || ["left", "refused", "out"].includes(step)) return step;
+  if (step === "asked") return "connecting"; // (they have asked, and ask once more by themselves)
+  if (standing === "new") return "form";
+  return step === "in" ? "back" : "connecting";
 }
 
 /** On these pages, we wait for the host. */
