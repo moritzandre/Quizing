@@ -28,7 +28,7 @@ export const MEMORY = {
   quizzes: ["quizzes"],
   game: ["game", "players"],
   evenings: ["leaderboard"],
-  show: ["viewers", "cover"],
+  show: ["viewers", "cover", "showHere"],
   studio: ["studio", "show"],
   guest: ["link", "showKey"],
   twitch: ["twitch"],

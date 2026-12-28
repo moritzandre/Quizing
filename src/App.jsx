@@ -177,8 +177,15 @@ function App() {
 
   // "Delete everything" (on the privacy page): an open room lets go first, or it would write itself down again.
   // If it was pressed in another tab, this one starts anew, because it still knows what is gone.
-  const { disable: closeRoom } = room;
-  useEffect(() => beforeForgetting(() => endShowRef.current()), []);
+  const { disable: closeRoom, endShow: endShowRoom } = room;
+  useEffect(
+    () =>
+      beforeForgetting(() => {
+        show?.end();
+        endShowRoom();
+      }),
+    [show, endShowRoom],
+  );
   useEffect(() => beforeForgetting(closeRoom), [closeRoom]);
   useEffect(() => onForgotten(() => window.location.reload()), []);
 

@@ -111,7 +111,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "studio",
                 name: "Als Host einer Show: das Studio",
-                more: "Einstellungen, Links und die [Gäste](#/privacy/shows), die du reingelassen hast",
+                more: "Einstellungen, Links, die [Gäste](#/privacy/shows), die du reingelassen hast, und zufällige Nummern derer, die du rausgeschickt hast",
                 cells: [
                   "damit du OBS nur einmal einrichtest und deine Gäste nach einem Neuladen noch drin sind",
                   "bis du es löschst, die Gäste bis zum Ende der Show; beendet sie niemand, verfallen sie nach 12 Stunden",
@@ -120,7 +120,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "show",
                 name: "Als Host einer Show: was gerade läuft",
-                more: "wer im Chat mitspielt, mit Punkten und letzten Antworten, wer [nicht mitspielen will](#/privacy/viewers), und ob das Bild zugedeckt ist",
+                more: "wer im Chat mitspielt, mit Punkten und letzten Antworten, wer [nicht mitspielen will](#/privacy/viewers), ob das Bild zugedeckt ist und dass die Show in diesem Tab offen ist",
                 cells: [
                   "damit ein Neuladen niemanden seine Punkte kostet",
                   "bis zum Ende der Show; beendet sie niemand, verfällt es nach 12 Stunden",

@@ -113,7 +113,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "studio",
                 name: "As the host of a show: the studio",
-                more: "settings, links and the [guests](#/privacy/shows) you have let in",
+                more: "settings, links, the [guests](#/privacy/shows) you have let in, and random numbers of those you have sent away",
                 cells: [
                   "so that you set up OBS only once, and your guests are still in after a reload",
                   "until you delete it, the guests until the show is over; if nobody ends it, they expire after 12 hours",
@@ -122,7 +122,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "show",
                 name: "As the host of a show: what is going on",
-                more: "who plays along in the chat, with points and latest answers, who [doesn't want to play](#/privacy/viewers), and whether the picture is covered",
+                more: "who plays along in the chat, with points and latest answers, who [doesn't want to play](#/privacy/viewers), whether the picture is covered, and that the show is open in this tab",
                 cells: [
                   "so that a reload costs nobody their points",
                   "until the show is over; if nobody ends it, it expires after 12 hours",
