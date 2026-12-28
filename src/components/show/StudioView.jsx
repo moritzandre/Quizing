@@ -69,7 +69,7 @@ export default function StudioView({
   const { t } = useI18n();
   const wide = useWindowSize().w >= WIDE;
   const studio = useStudio({ quizzes, show, room, game, onEnd });
-  const { settings, snapshot, guests, players, rundown, untouched, end } = studio;
+  const { settings, snapshot, guests, players, rundown, untouched, elsewhere, end } = studio;
   const { rehearsal } = snapshot;
   const [ending, setEnding] = useState(false);
 
@@ -94,23 +94,28 @@ export default function StudioView({
     <div className={`mx-auto px-5 pb-[max(3rem,16vh)] pt-6 ${wide ? "max-w-[1680px]" : "max-w-6xl"}`}>
       <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* (whoever has only had a look leaves nothing open) */}
-        <BackButton onClick={untouched ? end : onBack} />
+        <BackButton onClick={untouched && !elsewhere ? end : onBack} />
         <h1 className={`flex items-center gap-2 px-3 py-1 text-xl font-bold leading-7 ${PANE}`}>
           <RadioTower size={18} className="text-indigo-600 dark:text-indigo-400" /> {t("show.studio.title")}
         </h1>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            aria-pressed={rehearsal}
-            title={t("show.studio.rehearse.how")}
-            className={`px-3.5 py-2 text-sm ${rehearsal ? "border-amber-500! bg-amber-100! text-amber-950!" : ""}`}
-            onClick={() => show.rehearse(!rehearsal)}
-          >
-            <FlaskConical size={16} /> {t("show.studio.rehearse")}
-          </Button>
-          {!untouched && (
+        <Glide className="ml-auto flex flex-wrap items-center gap-2">
+          {/* (nobody tries things out in the middle of a show) */}
+          {(rehearsal || !game) && !elsewhere && (
             <Button
+              key="rehearse"
+              type="button"
+              variant="outline"
+              aria-pressed={rehearsal}
+              title={t("show.studio.rehearse.how")}
+              className={`px-3.5 py-2 text-sm ${rehearsal ? "border-amber-500! bg-amber-100! text-amber-950!" : ""}`}
+              onClick={() => show.rehearse(!rehearsal)}
+            >
+              <FlaskConical size={16} /> {t("show.studio.rehearse")}
+            </Button>
+          )}
+          {!untouched && !elsewhere && (
+            <Button
+              key="end"
               type="button"
               variant="outline"
               className="qn-pop px-3.5 py-2 text-sm"
@@ -119,36 +124,38 @@ export default function StudioView({
               <Power size={16} /> {t("show.studio.end")}
             </Button>
           )}
-          <div className={`flex items-center p-0.5 ${PANE}`}>
+          <div key="looks" className={`flex items-center p-0.5 ${PANE}`}>
             <LanguageToggle />
             <ThemeToggle />
           </div>
-        </div>
+        </Glide>
       </header>
 
       <OnTop studio={studio} onPlay={play} onAnew={start} onResume={onResume} />
-      <WhoPlays studio={studio} />
-      <div className={`mt-5 grid items-start gap-5 ${wide ? "grid-cols-3" : "md:grid-cols-2"}`}>
-        <Glide className={COLUMN}>
-          <MyChannel key="channel" studio={studio} i={1} />
-          <TheQuiz key="quiz" studio={studio} i={2} />
-          {account && <div key="account">{account}</div>}
-          {!wide && (invited ? say : mods)}
-        </Glide>
-        <Glide className={COLUMN}>
-          <IntoObs key="obs" studio={studio} i={2} />
-          {!wide && invited && <Guests key="guests" studio={studio} i={3} />}
-          {wide || !invited ? say : mods}
-        </Glide>
-        {wide && (
+      <div inert={elsewhere} className={`transition-opacity duration-500 ${elsewhere ? "opacity-50" : ""}`}>
+        <WhoPlays studio={studio} />
+        <div className={`mt-5 grid items-start gap-5 ${wide ? "grid-cols-3" : "md:grid-cols-2"}`}>
           <Glide className={COLUMN}>
-            {invited && <Guests key="guests" studio={studio} i={3} />}
-            {mods}
-            {more}
+            <MyChannel key="channel" studio={studio} i={1} />
+            <TheQuiz key="quiz" studio={studio} i={2} />
+            {account && <div key="account">{account}</div>}
+            {!wide && (invited ? say : mods)}
           </Glide>
-        )}
+          <Glide className={COLUMN}>
+            <IntoObs key="obs" studio={studio} i={2} />
+            {!wide && invited && <Guests key="guests" studio={studio} i={3} />}
+            {wide || !invited ? say : mods}
+          </Glide>
+          {wide && (
+            <Glide className={COLUMN}>
+              {invited && <Guests key="guests" studio={studio} i={3} />}
+              {mods}
+              {more}
+            </Glide>
+          )}
+        </div>
+        {!wide && <div className="mt-5">{more}</div>}
       </div>
-      {!wide && <div className="mt-5">{more}</div>}
       <StartBar studio={studio} onStart={start} onResume={onResume} />
       {ending && <EndShow studio={studio} last={game ?? last} onClose={() => setEnding(false)} onEnd={end} />}
     </div>

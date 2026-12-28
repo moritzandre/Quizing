@@ -42,11 +42,11 @@ const Banner = ({ open, mood, icon: Icon, actions, children }) => (
  */
 export default function OnTop({ studio, onPlay, onAnew, onResume }) {
   const { t } = useI18n();
-  const { door, offline, room, show, snapshot, game } = studio;
+  const { door, elsewhere, offline, room, show, snapshot, game } = studio;
   const { rehearsal } = snapshot;
   const where = game && { n: game.ri + 1, total: game.quiz.rounds.length };
   const small = "px-3.5 py-2 text-sm";
-  const problem = door === "elsewhere" || door === "failed" ? door : offline ? "offline" : null;
+  const problem = elsewhere || door === "failed" ? door : offline ? "offline" : null;
 
   // Only a try can tell whether the other tab is closed by now. If it isn't, these words shake their head.
   const [tried, setTried] = useState(0);
@@ -66,7 +66,7 @@ export default function OnTop({ studio, onPlay, onAnew, onResume }) {
         actions={
           problem !== "offline" && (
             <Button type="button" variant="outline" className={small} onClick={tryAgain}>
-              <RefreshCw size={16} /> {t(`show.studio.top.${problem === "elsewhere" ? "here" : "again"}`)}
+              <RefreshCw size={16} /> {t(`show.studio.top.${elsewhere ? "here" : "again"}`)}
             </Button>
           )
         }
@@ -75,7 +75,7 @@ export default function OnTop({ studio, onPlay, onAnew, onResume }) {
       </Banner>
 
       <Banner
-        open={rehearsal}
+        open={rehearsal && !elsewhere}
         mood="busy"
         icon={FlaskConical}
         actions={
@@ -99,7 +99,7 @@ export default function OnTop({ studio, onPlay, onAnew, onResume }) {
       </Banner>
 
       <Banner
-        open={!!game && !rehearsal}
+        open={!!game && !rehearsal && !elsewhere}
         mood="good"
         icon={Play}
         actions={

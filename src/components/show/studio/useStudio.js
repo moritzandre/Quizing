@@ -25,7 +25,8 @@ let handedOut = false;
 
 /**
  * @param {object} props of StudioView
- * @returns {object} `settings` and `set(patch)`; `snapshot` (chats.js); `door` = the state of the show's room; `room`;
+ * @returns {object} `settings` and `set(patch)`; `snapshot` (chats.js); `door` = the state of the show's room;
+ *   `elsewhere` = another tab has it: the show goes on over there, and nothing that is done here would count; `room`;
  *   `quiz`, `rundown` (rundown.js); `me` = the host as everybody sees them; `guests` of the room, who also know whether
  *   they are `seated`; `players` = who would score; `parties` = who shares a tile of the picture; `chats` = whose chats
  *   are to play; `partOf(login)` = what a chat has to do with the show (see `chatNews`); `unseated` = whose chats don't
@@ -106,6 +107,7 @@ export function useStudio({ quizzes: all, show, room, game, onEnd }) {
     snapshot,
     room,
     door: room.show.state,
+    elsewhere: room.show.state === "elsewhere",
     offline,
     quizzes,
     quiz,

@@ -121,6 +121,7 @@ const STATES = {
   "after the show": { props: { last: { ...GAME, stage: "end" } } },
   "while its room is being opened": door("opening"),
   "when another tab has it": door("elsewhere"),
+  "when another tab plays it": { ...door("elsewhere"), props: { game: GAME } },
   "when its room can't be opened": door("failed"),
   "without a connection": { room: { status: "error" } },
   "with the picture on air": picture({ there: true, onAir: true, seen: now }),
@@ -214,6 +215,19 @@ function givesAway(html) {
     ...(html.match(new RegExp(`${SECRET}.{0,40}`, "gi")) ?? []),
   ];
 }
+/** The buttons that somebody can press: all but those in something that is `inert`. */
+function buttonsOf(html) {
+  let depth = 0; // (in there)
+  const live = html.replace(/<(\/?)[^>]*?(\/?)>|[^<]+/g, (part, ends, alone) => {
+    const goesIn = !ends && !alone && part[0] === "<" && (depth > 0 || part.includes(' inert=""'));
+    const hidden = goesIn || depth > 0;
+    if (goesIn) depth++;
+    else if (ends && depth) depth--;
+    return hidden ? "" : part;
+  });
+  const name = (attributes, inside) => attributes.match(/aria-label="([^"]*)"/)?.[1] ?? inside.replace(/<.*?>/g, "");
+  return [...live.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, how, inside]) => name(how, inside).trim());
+}
 /** What nobody wants to read: the key of a text that is missing, or something that isn't there. */
 const nonsense = (html) => html.match(/\bshow\.\w+[\w.]*|\{\w+\}|\bundefined\b|\bNaN\b|\[object/g) ?? [];
 
@@ -248,6 +262,22 @@ describe("the studio", { timeout: 60_000 }, () => {
     // ten of twelve have one
     expect(text(crowd, "guests").match(/hat keinen Platz am Tisch</g)).toHaveLength(2);
     expect(text(crowd, "chat")).not.toContain("hat keinen Platz am Tisch");
+  });
+
+  it("leaves a show alone that another tab has", () => {
+    const buttons = (state) => buttonsOf(render(StudioView, setUp(STATES[state], "chat")));
+    // (what a button says after it has been pressed is in there as well)
+    const has = (list, names) => names.filter((name) => list.some((one) => one.startsWith(name)));
+    const there = buttons("when another tab plays it");
+    expect(there).toContain("Hier weitermachen");
+    expect(there).toContain("Show starten"); // (it only says why it can't)
+    expect(there.length).toBeLessThan(8);
+    const names = ["Zurück zur Show", "Von vorn anfangen", "Show beenden", "Link kopieren"];
+    expect(has(there, names)).toEqual([]);
+    expect(has(buttons("while the show runs"), [...names, "Proben"])).toEqual(names);
+    // (nobody rehearses in the middle of a show)
+    expect(buttons("with everything there")).toContain("Proben");
+    expect(buttons("in the middle of a rehearsal")).toContain("Proben");
   });
 
   it("only names the best viewers at the end if the host asks for them", () => {

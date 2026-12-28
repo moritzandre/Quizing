@@ -43,9 +43,9 @@ const Lamp = ({ mood, card, children }) => (
  */
 export default function StartBar({ studio, onStart, onResume }) {
   const { t } = useI18n();
-  const { settings, snapshot, guests, picture, partOf, ready, game, quiz, rundown } = studio;
-  const { rehearsal } = snapshot;
-  const running = !!game && !rehearsal;
+  const { settings, snapshot, guests, picture, partOf, ready, game, quiz, rundown, elsewhere } = studio;
+  const rehearsal = snapshot.rehearsal && !elsewhere;
+  const running = !!game && !rehearsal && !elsewhere;
   const chat = chatNews(settings.channel, snapshot, partOf(settings.channel)).mood;
   const [missing] = ready.missing;
   const [look] = ready.look;
@@ -62,19 +62,21 @@ export default function StartBar({ studio, onStart, onResume }) {
       className={`${cardCls} qn-arrive sticky bottom-3 z-20 mt-5 flex items-center gap-x-4 gap-y-1 py-2.5 pl-2.5 pr-3 shadow-xl max-lg:flex-wrap`}
       style={{ "--i": 6 }}
     >
-      <div className="flex shrink-0 items-center">
-        <Lamp card="channel" mood={chat}>
-          {t("show.studio.lamp.chat")}
-        </Lamp>
-        <Lamp card="obs" mood={pictureNews(picture).mood}>
-          {t("show.studio.lamp.picture")}
-        </Lamp>
-        {settings.way === "guests" && (
-          <Lamp card="guests" mood={moodOfGuests(guests.filter(({ role }) => role === "guest"))}>
-            {t("show.studio.lamp.guests")}
+      {!elsewhere && (
+        <div className="flex shrink-0 items-center">
+          <Lamp card="channel" mood={chat}>
+            {t("show.studio.lamp.chat")}
           </Lamp>
-        )}
-      </div>
+          <Lamp card="obs" mood={pictureNews(picture).mood}>
+            {t("show.studio.lamp.picture")}
+          </Lamp>
+          {settings.way === "guests" && (
+            <Lamp card="guests" mood={moodOfGuests(guests.filter(({ role }) => role === "guest"))}>
+              {t("show.studio.lamp.guests")}
+            </Lamp>
+          )}
+        </div>
+      )}
       <div className="min-w-0 flex-1 max-lg:order-3 max-lg:basis-full">
         <div role="status">
           {hint && (
