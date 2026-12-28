@@ -296,8 +296,12 @@ function perchesOf(v) {
       // (a post is higher than the rail)
       return Math.max(top[col - 2], top[col], top[col + 2]);
     };
-    edge("fence", fence.x + 6, gate[0] - 12, rail);
-    edge("fence", gate[0] + 12, fence.x + fence.w - 6, rail);
+    // here and there something is in front of it, or a piece of it hangs down
+    const isEven = (x) => rail(x) < fence.y - 3 && Math.abs(rail(x) - rail(x - 1)) < 2;
+    const shut = [[gate[0] - 12, gate[0] + 12]];
+    for (let x = fence.x; x < fence.x + fence.w; x++) if (!isEven(x)) shut.push([x, x + 1]);
+    for (const [from, to] of openStretches(fence.x + 6, fence.x + fence.w - 6, shut, 14))
+      edge("fence", from, to - 1, rail);
   }
   if (pickets) edge("pickets", pickets[0][0], pickets.at(-1)[0], pickets[0][1], { under: { y: picketed.foot } });
   if (scarecrow) for (const [i, [x, y]] of scarecrow.perches.entries()) edge(i < 2 ? "arm" : "hat", x, x, y);

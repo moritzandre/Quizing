@@ -85,7 +85,7 @@ function* moving(me, w) {
   }
   const [perch, x] = next;
   w.leave(me);
-  yield fly(x, perch.at(x), flight(me, x, perch.at(x), 60, 0.7, 1.8), 14, { rate: 13 });
+  yield fly(x, perch.at(x), flight(me, x, perch.at(x), 60, 0.7, 2.6), 14, { rate: 13 });
   w.mount(me, perch);
 }
 /** Up and away, until everything is calm again. */

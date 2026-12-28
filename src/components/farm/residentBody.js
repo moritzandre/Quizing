@@ -175,8 +175,9 @@ export const isMoving = (me) => !!(me.act && (me.act.way || me.act.to) && !me.as
 /** Is somebody free for a story? */
 export const isFree = (me) => !!me && !me.story && !me.aside && !me.soon && !me.away;
 
+const LYING = ["lie", "cud", "doze", "sleep"];
 /** Has somebody lain down? Then they stay there if only little happens. */
-export const isLying = (me) => me.pose === "lie" || me.pose === "sleep";
+export const isLying = (me) => LYING.includes(me.pose);
 
 function nextAct(me) {
   for (let tries = 0; tries < 6; tries++) {

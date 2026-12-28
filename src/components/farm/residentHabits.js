@@ -18,13 +18,30 @@ export const chance = (p) => Math.random() < p;
 /** A while: mostly about as long as it says, now and then much longer. */
 export const a = (secs) => secs * (chance(0.2) ? between(1.4, 2.4) : between(0.6, 1.3));
 
-/** Standing there. Whoever does so for a while blinks. */
-function* idle(secs) {
+/** Staying like that. Whoever does so for a while blinks, and some of them can hardly keep their eyes open. */
+function* idle(secs, pose = "stand", shut = "blink", drowsy = 0) {
   for (let left = secs; left > 0; ) {
     const now = Math.min(left, between(1.2, 3.4));
-    yield be("stand", now);
+    yield be(pose, now);
     left -= now;
-    if (left > 0.3) yield be("blink", 0.13);
+    if (left > 0.3) yield be(shut, chance(drowsy) ? between(0.6, 2) : 0.13);
+  }
+}
+
+/** How long somebody asleep takes to breathe in and out. */
+const BREATH = 3.2;
+/** Asleep, and breathing. */
+export const asleep = (secs, more, pose = "sleep") => be(pose, secs, 2 / BREATH, more);
+
+/** Down in the grass: chewing the cud, swallowing, looking at nothing. Now and then the eyes fall shut. */
+function* resting(secs, rate) {
+  for (let left = secs; left > 0; ) {
+    const what = Math.random();
+    const now = Math.min(left, between(2, 5));
+    if (what < 0.6) yield be("cud", now, rate);
+    else if (what < 0.85) yield be("lie", now);
+    else yield asleep(now);
+    left -= now;
   }
 }
 
@@ -66,7 +83,9 @@ const HEN = {
   sit: [
     0.8,
     function* () {
-      yield be("sit", a(8));
+      yield be("sit", a(4));
+      if (chance(0.5)) yield asleep(a(6));
+      yield be("sit", a(2));
     },
   ],
   flap: [
@@ -191,7 +210,7 @@ const COW = {
   lie: [
     0.7,
     function* () {
-      yield be("lie", a(16));
+      yield* resting(a(16), 1.8);
     },
   ],
   moo: [
@@ -235,7 +254,7 @@ const SHEEP = {
   lie: [
     1,
     function* () {
-      yield be("lie", a(14));
+      yield* resting(a(14), 1.3);
     },
   ],
   bleat: [
@@ -258,7 +277,7 @@ const PIG = {
   sit: [
     4,
     function* () {
-      yield be("sit", a(6));
+      yield* idle(a(6), "sit", "doze", 0.5);
     },
   ],
   roll: [
@@ -279,7 +298,7 @@ const PIG = {
   sleep: [
     2,
     function* () {
-      yield be("sleep", a(9));
+      yield asleep(a(9));
     },
   ],
   stand: [
@@ -343,7 +362,7 @@ const DUCK_ON_ICE = {
   sleep: [
     1,
     function* () {
-      yield be("sleep", a(9));
+      yield asleep(a(9));
     },
   ],
 };
@@ -353,7 +372,8 @@ export function* slipping(me, w) {
   const glide = (_, __, dt) => {
     v *= Math.exp(-1.9 * dt);
     const x = me.x + me.dir * v * dt;
-    if (w.places.swims(x, me.y, 7)) me.x = x;
+    // (behind the greenhouse nobody would see how it gets up again)
+    if (w.places.swims(x, me.y, 7) && w.places.hidden(x, me.y, me.half, me.high) < 0.4) me.x = x;
     else v = 0;
   };
   yield be("slide", between(1.2, 1.7), 0, { each: glide });
@@ -366,7 +386,7 @@ const DOG = {
   lie: [
     5,
     function* () {
-      yield be("lie", a(7));
+      yield* idle(a(7), "lie", "doze", 0.3);
     },
   ],
   sleep: [
@@ -412,10 +432,10 @@ const DOG_AT_NIGHT = {
   ],
 };
 
-/** Whoever sleeps shows it. */
-export function* sleeping(me, w, secs, pose = "sleep") {
-  for (let left = secs; left > 0; left -= 3.2) {
-    yield be(pose, Math.min(left, 3.2));
+/** Whoever sleeps shows it with every breath. */
+export function* sleeping(me, w, secs, pose) {
+  for (let left = secs; left > 0; left -= BREATH) {
+    yield asleep(Math.min(left, BREATH), undefined, pose);
     if (left > 2.4) w.snore(me);
   }
 }
@@ -534,12 +554,12 @@ export const habitOf = (name, w) =>
   };
 
 /** Asleep, from time to time turning over. */
-export const nightOf = (w, pose = "sleep") =>
+export const nightOf = (w, pose) =>
   function* (me) {
-    yield be(pose, between(0, 4));
+    yield asleep(between(0, 4), undefined, pose);
     for (;;) {
       yield* sleeping(me, w, a(16), pose);
-      yield be(pose, a(8), 0, chance(0.2) ? { dir: -me.dir } : undefined);
+      yield asleep(a(8), chance(0.2) ? { dir: -me.dir } : undefined, pose);
     }
   };
 

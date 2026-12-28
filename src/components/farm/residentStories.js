@@ -14,7 +14,7 @@
 
 import { between, oneOf } from "../scene/pixelTools.js";
 import { be, cast, createBody, flight, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
-import { chance } from "./residentHabits.js";
+import { asleep, chance } from "./residentHabits.js";
 
 /** Wait until that is the case, but no longer than so many seconds. */
 const until = (done, secs) => ({ done, secs });
@@ -146,7 +146,7 @@ const STORIES = {
       const guest = nearest(w.butterflies.filter(isFree), dog.x);
       const [x, y] = [dog.x + dog.dir * 10, dog.y - 4];
       let there = false;
-      cast(dog, [be("sleep", 9, 0, { until: () => there }), be("sleep", 1.5), be("lie", 1.6)].values());
+      cast(dog, [asleep(9, { until: () => there }), asleep(1.5), be("lie", 1.6)].values());
       cast(
         guest,
         (function* () {

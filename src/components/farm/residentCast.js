@@ -28,6 +28,9 @@ const OUT = {
   frost: { hens: 2, sheep: 3, ducks: 2, rooster: ["barn"], cat: ["sill2"] },
 };
 
+/** Where the ducks like it best, measured from the middle of the pond (1 = its rim); the last one is behind the jetty. */
+const ON_POND = [[-0.1, 0.55], [0.38, 0.1], [0.1, 0.3], [0.4, 0.5], [-0.88, 0.2]]; // prettier-ignore
+
 /** Dry places beside the open umbrella, and which way one looks out from under it. */
 function shelters({ thing, places }) {
   const dome = thing("umbrella");
@@ -88,13 +91,18 @@ export function gather(w) {
   // on a phone there is only room for one of them
   for (let i = 0; i < (wide ? sheep : 1 - Math.sign(cows.length)); i++) herd(white ? "sheepInWool" : "sheepAfar", 0);
 
-  /* on the pond */
+  /* on the pond, where one can see them */
   const swims = white ? "duckOnIce" : "duck";
+  const onPond = ([fx, fy]) => {
+    const [x, y] = [Math.round(pond.x + fx * pond.rx), Math.round(pond.y + fy * pond.ry)];
+    const isAlone = w.ducks.every((duck) => Math.abs(duck.x - x) > 16);
+    return isAlone && places.swims(x, y, 5) && places.hidden(x, y, 5, 13) < 0.3 ? { x, y } : null;
+  };
   for (let i = 0; i < (wide ? out.ducks : 1); i++) {
-    const x = Math.round(pond.x + (i ? 0.38 : -0.1) * pond.rx);
-    const y = Math.round(pond.y + (i ? 0.1 : 0.55) * pond.ry);
+    const at = ON_POND.map(onPond).find(Boolean);
+    if (!at) break;
     const habit = night ? nightOf(w) : habitOf(swims, w);
-    w.ducks.push(add("duck", { x, y, dir: i ? -1 : 1 }, { coat: i % 2, habit, wet: !white }));
+    w.ducks.push(add("duck", { ...at, dir: i ? -1 : 1 }, { coat: i % 2, habit, wet: !white }));
   }
 
   /* the pig in its mud, not in front of the door, and not where the hens are */

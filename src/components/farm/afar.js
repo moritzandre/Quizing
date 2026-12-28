@@ -307,7 +307,15 @@ const SHEEP = {
   jump: [{ jump: true }],
   dance: [{ dance: "up" }, { nod: -1 }, { dance: "out" }, { nod: -1 }],
   lie: [{ lie: true, nod: -3 }],
-  sleep: [{ lie: true, blink: true, nod: -5 }],
+  // chewing the cud
+  cud: [
+    { lie: true, nod: -3 },
+    { lie: true, nod: -2 },
+  ],
+  sleep: [
+    { lie: true, blink: true, nod: -5 },
+    { lie: true, blink: true, nod: -4 },
+  ],
   bleat: [{ head: "bleat" }],
 };
 const inWool = (list) => list.map((options) => ({ ...options, wool: "woolly" }));
@@ -332,7 +340,14 @@ export const AFAR = {
         { head: "oh", float: "b" },
       ],
       lie: [{ lie: true, nod: -2 }],
-      sleep: [{ lie: true, blink: true, nod: -4 }],
+      cud: [
+        { lie: true, nod: -2 },
+        { lie: true, nod: -2, head: "chew" },
+      ],
+      sleep: [
+        { lie: true, blink: true, nod: -4 },
+        { lie: true, blink: true, nod: -3 },
+      ],
     },
     pace: { walk: 1 },
     coats: HERD.cow.coats,

@@ -357,6 +357,15 @@ const DUCK_HEAD = {
     " 888    ",
     " 555    ",
   ],
+  // (its eye is so narrow that a shut one would only look smaller)
+  asleep: [
+    " AAA    ",
+    "AAAAaYY ",
+    "AkkAaYYY",
+    "aAAaayy ",
+    " 888    ",
+    " 555    ",
+  ],
 };
 // head under water, feet in the air
 // prettier-ignore
@@ -410,14 +419,14 @@ const WEB = {
   ],
 };
 
-function duck({ head = "up", x = 0, step, blink, swim, dive, wing, slide, sleep }) {
+function duck({ head = "up", x = 0, step, blink, swim, dive, wing, slide, sleep, nod = 0 }) {
   const face = blink ? shut(DUCK_HEAD[head]) : DUCK_HEAD[head];
   if (dive != null) return [[DUCK_DIVING[dive], 5, 0]];
   // the head on its own back
   if (sleep)
     return [
       [DUCK_SITTING, 3, 0],
-      [face, 6, 4, LINE],
+      [face, 6, 4 + nod, LINE],
     ];
   if (swim != null)
     return [
@@ -899,7 +908,7 @@ const CAT_TAIL = {
 /** How far the tail of a cat that lies on an edge hangs down below it. */
 export const TAIL_BELOW = 7;
 
-function cat({ sit, head = "proud", blink, step = 0, stretch, curl, hang, wash, bat, leap }) {
+function cat({ sit, head = "proud", blink, step = 0, stretch, curl, hang, wash, bat, leap, nod = 0 }) {
   const face = blink ? shut(CAT_HEAD[head]) : CAT_HEAD[head];
   if (sit)
     return [
@@ -927,7 +936,7 @@ function cat({ sit, head = "proud", blink, step = 0, stretch, curl, hang, wash, 
   if (curl)
     return [
       [CAT_BODY.curled, 4, 0],
-      [face, 10, 1, LINE],
+      [face, 10, 1 + nod, LINE],
     ];
   if (hang)
     return [
@@ -976,7 +985,11 @@ export const YARD = {
         { wing: "out", lift: 2 },
       ],
       sit: [{ sit: true }],
-      sleep: [{ sit: true, head: "tucked" }],
+      // (whoever sleeps breathes, here and everywhere)
+      sleep: [
+        { sit: true, head: "tucked" },
+        { sit: true, head: "tucked", y: 1 },
+      ],
     },
     pace: { walk: 1, run: 3 },
     coats: [
@@ -1061,7 +1074,10 @@ export const YARD = {
       dive: [{ dive: 0 }, { dive: 1 }],
       flap: [{ wing: "up" }, { wing: "out" }],
       slide: [{ slide: true, head: "gasp" }],
-      sleep: [{ sleep: true, blink: true }],
+      sleep: [
+        { sleep: true, head: "asleep" },
+        { sleep: true, head: "asleep", nod: 1 },
+      ],
     },
     pace: { waddle: 1 },
     coats: [
@@ -1110,7 +1126,11 @@ export const YARD = {
       ],
       bark: [{}, { head: "bark", nod: 1 }],
       lie: [{ lie: true }],
-      sleep: [{ lie: true, blink: true, nod: -3, x: 1 }],
+      doze: [{ lie: true, blink: true }],
+      sleep: [
+        { lie: true, blink: true, nod: -3, x: 1 },
+        { lie: true, blink: true, nod: -2, x: 1 },
+      ],
     },
     pace: { walk: 1, run: 4 },
     coats: [
@@ -1140,7 +1160,10 @@ export const YARD = {
         { sit: true, wash: 0, head: "lick" },
         { sit: true, wash: 1, head: "lick" },
       ],
-      sleep: [{ curl: true, blink: true }],
+      sleep: [
+        { curl: true, blink: true },
+        { curl: true, blink: true, nod: 1 },
+      ],
       lie: [{ hang: "middle" }, { hang: "left" }, { hang: "middle" }, { hang: "right" }],
       look: [{ sit: true, head: "side" }],
       bat: [

@@ -188,6 +188,7 @@ export function createWorld(v) {
     for (let tries = 0; tries < 12; tries++) {
       const goal = [Math.round(x + between(-0.9, 0.9) * rx), Math.round(y + between(-0.3, 0.95) * ry)];
       if (Math.abs(goal[0] - me.x) < 8 || taken(me, ...goal, 2.2, 20)) continue;
+      if (places.hidden(...goal, me.half, me.high) > 0.4) continue;
       let wet = true;
       for (let i = 1; i <= 8 && wet; i++)
         wet = places.swims(me.x + ((goal[0] - me.x) * i) / 8, me.y + ((goal[1] - me.y) * i) / 8, 6);
@@ -198,8 +199,9 @@ export function createWorld(v) {
   /** Where one gets out of the pond next to column x: the last bit of water, and the first bit of meadow. */
   w.bank = (x) => {
     const { pond } = v;
-    let y = pond.y + pond.ry + 6;
+    let y = Math.round(pond.y + pond.ry + 6);
     while (y > pond.y && !places.swims(x, y, 4)) y--;
+    if (y <= pond.y) return null;
     const shore = w.ashore(x, y + 3, 4);
     return shore && Math.abs(shore[0] - x) < 18 ? { wade: [x, y], shore } : null;
   };

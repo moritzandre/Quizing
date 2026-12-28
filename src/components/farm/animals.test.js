@@ -12,13 +12,13 @@ const KINDS = { ...HERD, ...YARD, ...WILD, ...AFAR };
 const PROMISED = {
   cow: { stand: 1, look: 1, graze: 2, chew: 2, walk: 4, tail: 2, moo: 1, jump: 1, lie: 1, sleep: 1 },
   sheep: { stand: 1, look: 1, graze: 2, walk: 4, jump: 1, lie: 1, bleat: 1 },
-  pig: { stand: 1, look: 1, root: 2, walk: 4, jump: 1, sit: 1, roll: 2 },
-  hen: { stand: 1, look: 1, peck: 2, scratch: 2, walk: 4, run: 4, flap: 2, sit: 1, sleep: 1 },
+  pig: { stand: 1, look: 1, root: 2, walk: 4, jump: 1, sit: 1, doze: 1, roll: 2, sleep: 2 },
+  hen: { stand: 1, look: 1, peck: 2, scratch: 2, walk: 4, run: 4, flap: 2, sit: 1, sleep: 2 },
   rooster: { stand: 1, walk: 4, crow: 3, flap: 2 },
   chick: { stand: 1, hop: 2, peck: 1, egg: 4 },
-  duck: { stand: 1, waddle: 4, swim: 2, dive: 1, flap: 2, slide: 1 },
-  dog: { stand: 1, sit: 1, wag: 2, run: 6, bark: 2, lie: 1, sleep: 1 },
-  cat: { sit: 1, walk: 4, stretch: 1, wash: 2, sleep: 1, lie: 3 },
+  duck: { stand: 1, waddle: 4, swim: 2, dive: 1, flap: 2, slide: 1, sleep: 2 },
+  dog: { stand: 1, sit: 1, wag: 2, run: 6, bark: 2, lie: 1, doze: 1, sleep: 2 },
+  cat: { sit: 1, walk: 4, stretch: 1, wash: 2, sleep: 2, lie: 3 },
   crow: { stand: 1, hop: 2, fly: 3, caw: 1, peck: 1 },
   mole: { rise: 3, look: 2, grab: 1, duck: 1, heap: 1 },
   owl: { sit: 1, blink: 1, turn: 1, fly: 3 },
@@ -31,9 +31,9 @@ const PROMISED = {
   butterfly: { fly: 3, sit: 1 },
   snail: { crawl: 3, hide: 1 },
   worm: { peek: 1, wriggle: 3 },
-  cowAfar: { stand: 1, look: 1, graze: 2, chew: 2, walk: 8, tail: 2, moo: 1, jump: 1, dance: 4, float: 2, sleep: 1 },
-  sheepAfar: { stand: 1, look: 1, graze: 2, walk: 8, jump: 1, dance: 4, bleat: 1, sleep: 1 },
-  sheepInWool: { stand: 1, look: 1, graze: 2, walk: 8, jump: 1, dance: 4, bleat: 1, sleep: 1 },
+  cowAfar: { look: 1, graze: 2, chew: 2, walk: 8, tail: 2, moo: 1, jump: 1, dance: 4, float: 2, cud: 2, sleep: 2 },
+  sheepAfar: { stand: 1, look: 1, graze: 2, walk: 8, jump: 1, dance: 4, bleat: 1, cud: 2, sleep: 2 },
+  sheepInWool: { stand: 1, look: 1, graze: 2, walk: 8, jump: 1, dance: 4, bleat: 1, cud: 2, sleep: 2 },
 };
 // prettier-ignore
 const COATS = {

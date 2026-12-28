@@ -598,7 +598,7 @@ function pig({ head = "side", ear = "down", step, blink, nod = 0, x = 0, jump, s
     ];
   }
   if (sit) return [[PIG_TAIL, 2, 1], [PIG_SITTING, 5, 0], ...headAt(-2, 4)];
-  if (sleep) return [[PIG_TAIL, 1, 4], [PIG_BODY, 4, 0], ...headAt(0, -4)];
+  if (sleep) return [[PIG_TAIL, 1, 4], [PIG_BODY, 4, 0], ...headAt(0, nod - 4)];
   if (jump)
     return [
       [PIG_LEG.ahead, 4, 1, FAR | FLIP],
@@ -889,7 +889,12 @@ export const HERD = {
         { nod: -1, blink: true },
       ],
       sit: [{ sit: true }],
-      sleep: [{ sleep: true, blink: true }],
+      doze: [{ sit: true, blink: true }],
+      // (whoever sleeps breathes)
+      sleep: [
+        { sleep: true, blink: true },
+        { sleep: true, blink: true, nod: 1 },
+      ],
       roll: [{ roll: 0 }, { roll: 1 }],
     },
     pace: { walk: 1 },
