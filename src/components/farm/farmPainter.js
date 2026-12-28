@@ -149,6 +149,7 @@ function* paintHills(scene) {
   const at = (list) => (x) => list[clamp(Math.round(x), 0, w - 1)];
   const left = skyline(w, (x) => edge + 5 - u * (0.262 * hump(part(x), -0.02, 0.5) + 0.02 * noise(x / 34, 2)));
   const right = skyline(w, (x) => edge + 5 - u * (0.29 * hump(part(x), 1.02, 0.52) + 0.02 * noise(x / 30, 5)));
+  scene.slopes = [left, right];
   const foot = Math.ceil(edge + u * 0.05);
   const firs = white ? 0.8 : 0.22;
   yield* hill(s, { top: left, foot, cx: w * 0.04, u, seed: 21, kinds });
@@ -437,6 +438,7 @@ function* paintNear(scene) {
     cast(s, fence.sheet, fx, fy, to.v(253), dark, by);
     put(s, fence.sheet, fx, fy);
     scene.pickets = fence.heads.map(([x, y]) => [x + fx, y + fy]);
+    scene.picketed = { sheet: fence.sheet, x: fx, y: fy, foot: to.v(253) };
   }
   const line = washingDay(rail, scene);
 
@@ -481,6 +483,8 @@ function* paintNear(scene) {
     if (i % 4 === 3) yield;
   }
   scene.front = front.sort((a, b) => a.y - b.y);
+  scene.things = things;
+  scene.floor = s;
   const doll = things.find((t) => t.scarecrow);
   if (doll) {
     // both arms and the hat: no bird has ever been afraid of it
@@ -586,7 +590,10 @@ function* paint(scene) {
  *   hoist, vane, bell, silo, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
  * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches} (neither is there on a phone),
  *   `swing`, `washing`, `lamps`
- * - on the hills: `mill` {hub, long, top, windows}, `hamletLights`
+ * - on the hills: `mill` {hub, long, top, windows}, `hamletLights`, `slopes` [left, right]: where the two nearest hills
+ *   end, y for every x
+ * - for whoever walks around (residentPlaces.js): `floor`, the near layer as a sheet of palette numbers; `things` with
+ *   {name, x, y, wide, high, picture, front?, spot?}; `picketed` {sheet, x, y, foot}, the white fence
  * @param {number} W
  * @param {number} H
  * @param {import("./seasons.js").Season} season

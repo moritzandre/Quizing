@@ -7,7 +7,7 @@
    ==================================================================== */
 
 import { SOIL, WATER } from "./palette.js";
-import { FAR, LINE, STEP, pictures, shut, walk } from "./puppet.js";
+import { FAR, LINE, STEP, pictures, shut, swing, tilt, walk } from "./puppet.js";
 
 /* ---- hen ---- */
 
@@ -523,6 +523,39 @@ const DOG_HEAD = {
     "   0kkkk ",
     "    0tt  ",
   ],
+  front: [
+    "1       1",
+    "12     12",
+    "122111122",
+    " 1118111 ",
+    " EK181EK ",
+    " KK181KK ",
+    " 558N855 ",
+    "  88N88  ",
+    "   9k9   ",
+  ],
+  // into the wind, eyes shut
+  windy0: [
+    " 1  1      ",
+    " 11 11     ",
+    "  121121   ",
+    "   221111  ",
+    "   1511188 ",
+    "   15kk888 ",
+    "   255588NN",
+    "    558899N",
+    "     00kk  ",
+  ],
+  windy1: [
+    "11  11     ",
+    "11111111   ",
+    " 22112211  ",
+    "   1111118 ",
+    "   15kk888 ",
+    "   255588NN",
+    "    558899N",
+    "     00kk  ",
+  ],
 };
 // prettier-ignore
 const DOG_LEG = {
@@ -621,8 +654,30 @@ const DOG_RUN = [
   ["long", 3, [12, 5], [2, 5], ["frontAhead", 14, 3], ["frontAhead", 16, 3], ["hindBack", 3, 0], ["hindDown", 5, 0]],
 ];
 
-function dog({ head = "side", tail = "up", blink, sit, lie, run, nod = 0, x = 0 }) {
+function dog({ head = "side", tail = "up", blink, sit, lie, run, step, bow, wind, nod = 0, x = 0 }) {
   const face = blink ? shut(DOG_HEAD[head]) : DOG_HEAD[head];
+  // the invitation to play: chest on the ground, and the other end up in the air
+  if (bow)
+    return [
+      [DOG_LEG.hind, 7, 0, FAR],
+      [DOG_LEG.frontAhead, 14, 0, FAR],
+      [DOG_LEG.hind, 5, 0, LINE],
+      [DOG_LEG.frontAhead, 12, 0, LINE],
+      [DOG_TAIL[tail], tail === "up" ? 3 : 2, 8],
+      [tilt(DOG_BODY.long, -3), 5, 1],
+      [DOG_HEAD.pant, 12, 2, LINE],
+    ];
+  // it stands with its legs apart and hopes that this will be over soon
+  if (wind != null)
+    return [
+      [swing(DOG_LEG.hind, -1), 6, 0, FAR],
+      [swing(DOG_LEG.front, 1), 14, 0, FAR],
+      [swing(DOG_LEG.hind, -2), 3, 0, LINE],
+      [swing(DOG_LEG.front, 2), 12, 0, LINE],
+      [DOG_TAIL.back, 1, wind ? 4 : 5],
+      [DOG_BODY.long, 5, 2],
+      [DOG_HEAD[`windy${wind}`], 9, 3, LINE],
+    ];
   if (sit)
     return [
       [DOG_TAIL.down, 3, 0],
@@ -646,6 +701,20 @@ function dog({ head = "side", tail = "up", blink, sit, lie, run, nod = 0, x = 0 
       leg(nearFront, LINE),
       [DOG_BODY[body], 5, y],
       [DOG_HEAD.run, ...headAt, LINE],
+    ];
+  }
+  if (step != null) {
+    const legs = [[DOG_LEG.hind, 5, LINE], [DOG_LEG.front, 12, LINE], [DOG_LEG.hind, 7, FAR], [DOG_LEG.front, 14, FAR]]; // prettier-ignore
+    const [nearHind, nearFront, farHind, farFront] = walk(legs, step, STEP.middle);
+    const wag = step % 4 < 2 ? "up" : "left";
+    return [
+      farHind,
+      farFront,
+      nearHind,
+      nearFront,
+      [DOG_TAIL[wag], wag === "up" ? 3 : 2, 6],
+      [DOG_BODY.long, 5, 3],
+      [face, 11, 5 + nod, LINE],
     ];
   }
   return [
@@ -763,6 +832,21 @@ const CAT_PAW = [
     "2  ",
   ],
 ];
+// at something that flies past
+// prettier-ignore
+const CAT_REACH = [
+  [
+    " 188",
+    "1288",
+    "12  ",
+  ],
+  [
+    "  88",
+    " 188",
+    "122 ",
+    "12  ",
+  ],
+];
 // prettier-ignore
 const CAT_TAIL = {
   hook: [
@@ -809,13 +893,24 @@ const CAT_TAIL = {
 /** How far the tail of a cat that lies on an edge hangs down below it. */
 export const TAIL_BELOW = 7;
 
-function cat({ sit, head = "proud", blink, step = 0, stretch, curl, hang, wash }) {
+function cat({ sit, head = "proud", blink, step = 0, stretch, curl, hang, wash, bat, leap }) {
   const face = blink ? shut(CAT_HEAD[head]) : CAT_HEAD[head];
   if (sit)
     return [
       [CAT_BODY.sitting, 6, 0],
-      [face, 8, wash == null ? 7 : 6, LINE],
+      [face, head === "side" ? 9 : 8, wash == null ? 7 : 6, LINE],
       wash != null && [CAT_PAW[wash], 11, 3 + wash, LINE],
+      bat != null && [CAT_REACH[bat], 14, [5, 7][bat], LINE],
+    ];
+  if (leap)
+    return [
+      [swing(CAT_LEG, -4), 4, 0, FAR],
+      [swing(CAT_LEG, 4), 13, 1, FAR],
+      [swing(CAT_LEG, -4), 2, 0, LINE],
+      [swing(CAT_LEG, 4), 11, 1, LINE],
+      [CAT_TAIL.hook, 2, 5],
+      [CAT_BODY.walking, 5, 3],
+      [face, 11, 6, LINE],
     ];
   if (stretch)
     return [
@@ -994,12 +1089,19 @@ export const YARD = {
         { tail: "up", head: "pant" },
         { tail: "left", head: "pant" },
       ],
+      walk: pictures(STEP.middle.length, (step) => ({ step, nod: step % 4 < 2 ? 0 : -1 })),
       run: pictures(6, (run) => ({ run })),
+      look: [{ head: "front", x: 1 }],
+      bow: [
+        { bow: true, tail: "up" },
+        { bow: true, tail: "left" },
+      ],
+      wind: [{ wind: 0 }, { wind: 1 }],
       bark: [{}, { head: "bark", nod: 1 }],
       lie: [{ lie: true }],
       sleep: [{ lie: true, blink: true, nod: -3, x: 1 }],
     },
-    pace: { run: 4 },
+    pace: { walk: 1, run: 4 },
     coats: [
       {
         coat: ["#6b6169", "#483f47", "#342c33", "#2b232a", "#251c23"],
@@ -1029,6 +1131,12 @@ export const YARD = {
       ],
       sleep: [{ curl: true, blink: true }],
       lie: [{ hang: "middle" }, { hang: "left" }, { hang: "middle" }, { hang: "right" }],
+      look: [{ sit: true, head: "side" }],
+      bat: [
+        { sit: true, head: "side", bat: 0 },
+        { sit: true, head: "side", bat: 1 },
+      ],
+      leap: [{ leap: true, head: "side" }],
     },
     pace: { walk: 1 },
     coats: [

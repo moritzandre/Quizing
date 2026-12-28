@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AFAR } from "./afar.js";
 import { PACE, POSES, TAIL_BELOW, animal, figure } from "./animals.js";
 import { HERD } from "./herd.js";
 import { FACE, FLIP, LETTERS, STEP, compose, shut, tilt, walk } from "./puppet.js";
 import { WILD } from "./wild.js";
 import { YARD } from "./yard.js";
 
-const KINDS = { ...HERD, ...YARD, ...WILD };
+const KINDS = { ...HERD, ...YARD, ...WILD, ...AFAR };
 
 // what the other pieces of the farm count on: at least so many pictures, in at least so many coats
 const PROMISED = {
@@ -28,8 +29,15 @@ const PROMISED = {
   butterfly: { fly: 3, sit: 1 },
   snail: { crawl: 3, hide: 1 },
   worm: { peek: 1, wriggle: 3 },
+  cowAfar: { stand: 1, look: 1, graze: 2, chew: 2, walk: 8, tail: 2, moo: 1, jump: 1, dance: 4, float: 2, sleep: 1 },
+  sheepAfar: { stand: 1, look: 1, graze: 2, walk: 8, jump: 1, dance: 4, bleat: 1, sleep: 1 },
+  sheepInWool: { stand: 1, look: 1, graze: 2, walk: 8, jump: 1, dance: 4, bleat: 1, sleep: 1 },
 };
-const COATS = { cow: 3, sheep: 3, pig: 2, hen: 3, chick: 2, duck: 2, dog: 2, cat: 3, butterfly: 4 };
+// prettier-ignore
+const COATS = {
+  cow: 3, sheep: 3, pig: 2, hen: 3, chick: 2, duck: 2, dog: 2, cat: 3, butterfly: 4,
+  cowAfar: 3, sheepAfar: 3, sheepInWool: 3,
+};
 
 /** Every picture there is: [name, kind, pose, number]. */
 const PICTURES = Object.entries(POSES).flatMap(([kind, poses]) =>
