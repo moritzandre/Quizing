@@ -96,11 +96,14 @@
   --least: 8px;
   --most: 0.75rem;
 }
-/* Every name is as large as it can be in two lines, but none is much larger than the one that needs the most room. */
+/* Every name is as large as it can be in two lines, but none is much larger than the one that needs the most room. It
+   has some air on both sides, as long as it doesn't need that itself. */
 .farm .qn-board-head {
-  --room: calc(((100cqw + var(--gap)) / var(--cats) - var(--gap) - 4 * var(--px)) * 0.98);
-  padding-inline: calc(2 * var(--px));
+  --column: calc((100cqw + var(--gap)) / var(--cats) - var(--gap));
+  --room: calc(var(--column) - 7 * var(--px));
+  padding-inline: clamp(2 * var(--px), (var(--column) - var(--wide) * var(--least)) / 2, 3.5 * var(--px));
   overflow-wrap: anywhere;
+  text-wrap: balance;
   font-size: clamp(var(--least), min(var(--room) / var(--wide), 1.25 * var(--room) / var(--widest)), var(--most));
   line-height: 1.15;
   letter-spacing: 0;
@@ -154,8 +157,12 @@
     background-position-x: 100%;
   }
 }
+/* A sign begins at a whole pixel of the screen, wherever its column does, and its letters are drawn on a layer of their
+   own: only then they have neither blurred nor coloured edges. (`transform` would be the wrong hint: such a layer keeps
+   the size at which it was painted, and that may have been in the middle of popping up.) */
 .qn-plot-sign {
-  will-change: transform;
+  contain: layout style;
+  will-change: opacity;
   transition: translate 0.35s var(--ease-spring);
 }
 /* A bed stays where it is, whatever lies on it: instead of the whole tile it is the plants that move. The ring around
@@ -181,13 +188,13 @@
   scale: 0.97 1.13;
 }
 .farm button:is(:hover, :focus-visible) > .qn-plot .qn-plot-sign {
-  translate: 0 -5%;
+  translate: 0 calc(-1 * var(--px));
 }
 .farm button:active > .qn-plot .qn-plot-row {
   scale: 1.05 0.88;
 }
 .farm button:active > .qn-plot .qn-plot-sign {
-  translate: 0 5%;
+  translate: 0 var(--px);
 }
 
 /* A plot that has just been played: the sign falls over backwards, everybody jumps, over all other plots, and what is

@@ -77,8 +77,13 @@ const planted = (key, spec) =>
       front: rooted(art.front, rows[0], LEANS.length),
       lamp: placed(art.lamp, zoom),
       sign: rooted(art.sign, h + 1),
-      // the last row and the last column of pixels are empty in every letter of the pixel font
-      face: { height: sign.h * zoom, fontSize: type, paddingLeft: type / 8, paddingTop: type / 8 },
+      // in the middle, but at a whole pixel of the screen, or the pixel font is blurred (the last row and the last
+      // column of pixels are empty in all of its letters)
+      number: (points) => ({
+        fontSize: type,
+        paddingLeft: snap((sign.w * zoom - (String(points).length - 1 / 8) * type) / 2),
+        paddingTop: snap((sign.h * zoom - (7 / 8) * type) / 2),
+      }),
       prize: art.prize && placed({ ...art.prize, x: art.prize.x - sign.x, y: art.prize.y - sign.y }, zoom),
     };
   });
@@ -130,7 +135,10 @@ function Planted({ look, points, opening }) {
         className={`absolute block bg-no-repeat [image-rendering:pixelated] ${opening ? "qn-plot-tip" : "qn-plot-sign"}`}
         style={look.sign}
       >
-        <span className="flex items-center justify-center font-pixel leading-none text-[#4a2814]" style={look.face}>
+        <span
+          className="block text-left font-pixel leading-none whitespace-nowrap text-[#4a2814]"
+          style={look.number(points)}
+        >
           {points}
         </span>
         {look.prize && <Pic style={look.prize} />}
@@ -142,7 +150,7 @@ function Planted({ look, points, opening }) {
 /** What there is until a plot has been painted: a bed, and what it is worth. */
 const Bare = ({ frame, type, children }) => (
   <span
-    className="absolute flex items-center justify-center border-2 border-[#53301a] bg-[#8a5a35] font-pixel leading-none text-[#fff4d8]"
+    className="absolute flex items-center justify-center bg-[#8a5a35] font-pixel leading-none text-[#fff4d8] shadow-[inset_0_0_0_2px_#53301a]"
     style={{ ...frame, fontSize: type }}
   >
     {children}
