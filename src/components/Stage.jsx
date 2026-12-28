@@ -36,8 +36,16 @@ import { RoundGate, RoundTrail } from "./kit.jsx";
  * @param {?{id: string, content: import("react").ReactNode}} [props.instead] What the page has to say itself, in the
  *   place of the game: while there is none yet, or no host.
  * @param {import("react").ReactNode} [props.corner] What the page has to say up on the right.
+ * @param {?object} [props.show] What is different for the guests of a show (show/SeatStage.jsx makes it); in a living
+ *   room there is none of it.
+ * @param {import("react").ReactNode} props.show.head stands in the place of the title,
+ * @param {import("react").ReactNode} props.show.wait and this in that of the clock (with a `key`), while there is one
+ * @param {string} props.show.how how the round is played, for its intro
+ * @param {object} props.show.rules `words` of RoundRules
+ * @param {object} props.show.body more props for RoundBody
+ * @param {(question: import("react").ReactNode) => import("react").ReactNode} props.show.fit makes a question fit
  */
-export default function Stage({ room, loud = false, flying = false, instead = null, corner = null }) {
+export default function Stage({ room, loud = false, flying = false, instead = null, corner = null, show = null }) {
   const { t } = useI18n();
   const { present, live, buzzer } = room;
   const waiting = !!present && beforeStart(present.stage);
@@ -58,22 +66,30 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
       {/* (The room for the clock stays, so that nothing moves when it goes. During the flight, there is nothing
           to read up here.) */}
       <div
-        className={`mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4 transition duration-700 ease-glide ${timed ? "min-h-20" : ""} ${
+        className={`mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4 transition duration-700 ease-glide ${timed ? "min-h-20" : show ? "min-h-10" : ""} ${
           flying ? "-translate-y-full opacity-0" : ""
         }`}
       >
         <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight">
-          <Tv size={20} className="shrink-0" /> <span className="truncate">{present?.quizTitle || "Quiz Night"}</span>
+          {show ? (
+            show.head
+          ) : (
+            <>
+              <Tv size={20} className="shrink-0" />{" "}
+              <span className="truncate">{present?.quizTitle || "Quiz Night"}</span>
+            </>
+          )}
         </h1>
         <Glide className="flex">
-          {asking && live.clock && (
-            <LiveClock
-              key={present.qKey}
-              clock={live.clock}
-              gauge
-              className="qn-pop text-[clamp(1.25rem,3.6vh,2.75rem)]"
-            />
-          )}
+          {show?.wait ||
+            (asking && live.clock && (
+              <LiveClock
+                key={present.qKey}
+                clock={live.clock}
+                gauge
+                className="qn-pop text-[clamp(1.25rem,3.6vh,2.75rem)]"
+              />
+            ))}
         </Glide>
         <div className="flex items-center justify-end gap-2">{corner}</div>
       </div>
@@ -215,11 +231,14 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
             <Words text={present.roundTitle || (type ? t(`round.${type}.label`) : "")} />
           </h2>
           {type && (
-            <p className={`qn-read mt-4 max-w-xl text-balance xl:max-w-4xl ${ON_SCENE}`}>{t(`round.${type}.desc`)}</p>
+            <p className={`qn-read mt-4 max-w-xl text-balance xl:max-w-4xl ${ON_SCENE}`}>
+              {show ? show.how : t(`round.${type}.desc`)}
+            </p>
           )}
-          <RoundRules rules={present.rules} />
+          <RoundRules rules={present.rules} words={show?.rules} />
         </div>
-        <div className="mt-8">
+        {/* (a guest's stage is only a part of their page) */}
+        <div className={show ? "mt-8 short:hidden" : "mt-8"}>
           <RoundTrail current={present.ri} total={present.total} present />
         </div>
       </div>,
@@ -232,8 +251,7 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
   // question, so that nothing of the previous one shows up on the new one: no result, no hints, no "play".
   const now = !live?.qKey || live.qKey === presentQKey ? live : null;
   const revealed = !!now?.revealed;
-  return shell(
-    `question-${presentQKey}`,
+  const question = (
     <div className="flex h-full min-h-0 flex-col">
       {now?.review && (
         <p className="qn-pop mb-3 shrink-0 text-center">
@@ -262,8 +280,10 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
           review={!!now?.review}
           players={standings}
           value={now?.value || 0}
+          {...show?.body}
         />
       </div>
-    </div>,
+    </div>
   );
+  return shell(`question-${presentQKey}`, show ? show.fit(question) : question);
 }

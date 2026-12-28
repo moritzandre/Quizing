@@ -96,6 +96,9 @@ const Letter = ({ on = false, children }) => (
  * @param {string} [props.qKey] Stable per-question key so the player remounts on a new question (even same URL).
  * @param {Array<object>} [props.players] The standings, to show who answered what.
  * @param {number} [props.value] What the question is still worth, shown where that goes down.
+ * @param {?number[]} [props.votes] What the chats of a show have voted for, in percent per option.
+ * @param {boolean} [props.grid] The map is a chessboard: a chat can only write where something is.
+ * @param {string} [props.note] Why there is nothing to be heard, where clips don't play here.
  */
 export default function RoundBody({
   type,
@@ -117,6 +120,9 @@ export default function RoundBody({
   review = false,
   players = [],
   value = 0,
+  votes = null,
+  grid = false,
+  note = null,
 }) {
   const { t } = useI18n();
   // Options sit in boxes that grow with the TV; the phone mirror keeps its fixed padding.
@@ -239,7 +245,7 @@ export default function RoundBody({
             start={q.start}
             end={revealed ? q.end : clipEnd(q, step)}
             slices={parts ? { step, parts, values: q.values, end: q.end } : null}
-            note={stage ? null : t("play.clipElsewhere")}
+            note={stage ? null : (note ?? t("play.clipElsewhere"))}
             transport={transport}
             controls={false}
             volume={volume}
@@ -333,6 +339,7 @@ export default function RoundBody({
               guesses={revealed ? reveal?.guesses || [] : []}
               showLines={revealed}
               tileLayer={q.tileLayer}
+              grid={grid}
               className="h-full w-full"
             />
           )}
@@ -369,13 +376,26 @@ export default function RoundBody({
                   correct
                     ? "qn-win border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
                     : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${revealed ? "scale-95 opacity-60" : ""}`
-                }`}
+                }${votes ? " relative isolate overflow-hidden" : ""}`}
               >
-                {!binary && <Letter on={correct}>{LETTERS[oi]}</Letter>}
+                {votes && (
+                  <span
+                    className={`qn-widen absolute inset-y-0 left-0 -z-10 origin-left ${
+                      correct ? "bg-emerald-200 dark:bg-emerald-500/30" : "bg-stone-200 dark:bg-stone-700"
+                    }`}
+                    style={{ width: `${votes[oi]}%`, "--after": "0.3s" }}
+                  />
+                )}
+                {(!binary || q.signs) && <Letter on={correct}>{q.signs?.[oi] ?? LETTERS[oi]}</Letter>}
                 <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
                 <Faces of={(p) => said[p.id] === oi} players={players} />
                 {correct && (
                   <Check size={compact ? 18 : 26} className="qn-pop shrink-0 text-emerald-600 dark:text-emerald-400" />
+                )}
+                {votes && (
+                  <span className="qn-pop qn-read min-w-[2.6em] shrink-0 text-right font-bold tabular-nums">
+                    <AnimatedNumber value={votes[oi]} from={0} /> %
+                  </span>
                 )}
               </div>
             );
@@ -417,17 +437,20 @@ export default function RoundBody({
                   style={{ width: `${pct}%` }}
                 />
                 <div className="relative flex items-center gap-3">
-                  <Letter>{LETTERS[oi]}</Letter>
+                  <Letter>{q.signs?.[oi] ?? LETTERS[oi]}</Letter>
                   <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
                   <Faces of={(p) => said[p.id] === oi} players={players} />
                   {won && (
                     <Check size={compact ? 18 : 26} className="qn-pop shrink-0 text-rose-600 dark:text-rose-400" />
                   )}
-                  <AnimatedNumber
-                    value={counts[oi]}
-                    pop
-                    className="qn-read text-sm font-bold tabular-nums text-stone-400"
-                  />
+                  {/* (in a show, nobody knows how it stands before the answer is out) */}
+                  {(tally || !q.signs) && (
+                    <AnimatedNumber
+                      value={counts[oi]}
+                      pop
+                      className="qn-read text-sm font-bold tabular-nums text-stone-400"
+                    />
+                  )}
                 </div>
               </div>
             );

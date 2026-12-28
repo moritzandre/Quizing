@@ -17,19 +17,25 @@ const ICONS = {
   batch: ListChecks,
 };
 
-/** @param {{rules: Array<{key: string, n: number}>}} props See `roundRules` (lib/model). */
-export default function RoundRules({ rules }) {
+/**
+ * @param {object} props
+ * @param {Array<{key: string, n: number}>} props.rules See `roundRules` (lib/model).
+ * @param {Record<string, ?string>} [props.words] Where one of them is said in other words: the key of the text. null = it
+ *   isn't said at all.
+ */
+export default function RoundRules({ rules, words = {} }) {
   const { t } = useI18n();
   return (
     <div className="qn-read mt-4 flex flex-wrap justify-center gap-2 text-sm">
       {rules.map(({ key, n }) => {
         const Icon = ICONS[key];
-        return (
+        const text = words[key] === undefined ? `rule.${key}` : words[key];
+        return text === null ? null : (
           <span
             key={key}
             className="inline-flex items-center gap-[0.5em] rounded-full bg-stone-100 px-[1em] py-[0.35em] text-[0.86em] font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-200"
           >
-            <Icon className="size-[1.15em] shrink-0" /> {t(`rule.${key}`, { n })}
+            <Icon className="size-[1.15em] shrink-0" /> {t(text, { n })}
           </span>
         );
       })}

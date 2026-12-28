@@ -1,0 +1,94 @@
+/* ====================================================================
+   WHAT THE STAGE OF A SHOW HAS TO SAY
+   --------------------------------------------------------------------
+   Decided here, drawn by SeatStage.jsx (for guests) and BigStage.jsx (for
+   viewers): how a round is played when a chat takes part, what the votes
+   come to, who had it.
+
+   Pure. Texts come out as the names they have in i18n/show/stage.js.
+   ==================================================================== */
+
+import { BATCH_NATIVE_INPUT } from "../../lib/model.js";
+import { chatPart } from "../../lib/stream/chatRound.js";
+
+/** What `live` says about the question that is on. (It can be a moment behind `present`, or ahead of it.) */
+export const nowOf = ({ present, live }) => (!live?.qKey || live.qKey === present?.qKey ? live : null);
+
+/** Changes whenever there is more (or less) to see of a question: an answer, a hint, a guess, a bid. */
+export function contentOf(now) {
+  if (!now) return "";
+  const { revealed, hintsShown, whoknows: bid, anythingle: any, toplist: top, reveal, review } = now;
+  return JSON.stringify([
+    revealed,
+    review,
+    hintsShown,
+    bid && [bid.phase, bid.winnerId, bid.claimed, bid.picked.length, bid.showAll],
+    any && [any.guesses.length, any.active?.name, !!any.quote, !!any.colors, any.solvedBy?.name],
+    top && [top.found.length, top.active?.name],
+    reveal?.results?.length,
+  ]);
+}
+
+/** Does any chat play in this show? (One that shares a row with its streamer only shows up with the first question.) */
+export const chatsPlay = ({ show, live }) => !!live?.show?.chats.length || !!show?.cast.some((one) => one.chat);
+
+/** Is there anybody who answers by themselves, and not only a chat? */
+export const peoplePlay = ({ show }) => !!show?.cast.some((one) => !one.chat && !one.asks);
+
+const CHAT_DOES = { number: "number", spectrum: "slider", map: "map", typeit: "text", crowdsays: "crowd" };
+
+/**
+ * How a round is played, for its intro.
+ * @param {{roundType: string, roundReveal: string}} present
+ * @param {boolean} chats does any chat play?
+ * @returns {string[]} one or two sentences
+ */
+export function howTo({ roundType, roundReveal }, chats) {
+  const native = BATCH_NATIVE_INPUT.includes(roundType);
+  // (a round for the buzzer where the answers only come at the end: nobody races any more, everybody writes)
+  const written = roundReveal === "end" && !native;
+  const part = chatPart({ type: roundType, reveal: roundReveal });
+  const does = part === "buzzer" ? "buzz" : written ? "text" : (CHAT_DOES[roundType] ?? "choice");
+  return [
+    `show.stage.how.${written ? "batch" : roundType}`,
+    ...(chats && part !== "out" ? [`show.stage.chat.${does}`] : []),
+  ];
+}
+
+/** Whole percentages that come to 100 together; null if there is nothing to divide. */
+export function percentages(counts) {
+  const all = counts.reduce((sum, n) => sum + n, 0);
+  if (!all) return null;
+  const exact = counts.map((n) => (n / all) * 100);
+  const whole = exact.map(Math.floor);
+  let left = 100 - whole.reduce((sum, n) => sum + n, 0);
+  // what is missing goes to those who have lost the most by rounding
+  for (const i of exact.map((_, k) => k).sort((a, b) => exact[b] - whole[b] - (exact[a] - whole[a]))) {
+    if (left-- <= 0) break;
+    whole[i] += 1;
+  }
+  return whole;
+}
+
+/**
+ * What all viewers together have voted for, in percent per option. Which chat chose what is to be seen by the faces, so
+ * the bars belong to everybody.
+ * @param {?{chats: Array<{counts: ?number[]}>}} show `live.show`
+ * @param {number} options how many there are
+ * @returns {?number[]} null as long as nobody may know, or if nobody has voted
+ */
+export function votesFor(show, options) {
+  const counts = (show?.chats ?? []).map((chat) => chat.counts).filter(Boolean);
+  if (!counts.length) return null;
+  return percentages(Array.from({ length: options }, (_, i) => counts.reduce((sum, one) => sum + (one[i] ?? 0), 0)));
+}
+
+/**
+ * The ends of a scale, for those who can only type where on it something is: with the numbers they stand for, unless the
+ * author has written numbers there.
+ * @param {string} left
+ * @param {string} right
+ * @returns {[string, string]}
+ */
+export const numbered = (left, right) =>
+  /\d/.test(left + right) ? [left, right] : [`0 · ${left}`.trim(), `${right} · 100`.trim()];

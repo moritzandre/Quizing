@@ -8,3 +8,35 @@
 .qn-stage body > div:has(> .qn-confetti-piece) {
   display: none !important;
 }
+
+/* The copy on which sizes are tried out (useFit.js). */
+.qn-double {
+  position: absolute !important;
+  left: 0;
+  top: 0;
+  visibility: hidden !important;
+  pointer-events: none;
+}
+.qn-double,
+.qn-double *,
+.qn-double *::before,
+.qn-double *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* A guest sits right in front of it, and the frame is low: type may be smaller than on a TV, and a question wider.
+   Nobody knows what lies behind it on the page around, so it has a ground of its own. */
+.qn-present.qn-seat h2 {
+  max-width: 24em;
+  font-size: clamp(1.5rem, min(4.2vw, 6.8vh), 4.5rem);
+}
+.qn-seat .qn-fitted h2 {
+  width: fit-content;
+  padding: 0.3em 0.7em 0.2em;
+  border-radius: 0.5em;
+  background: color-mix(in srgb, var(--color-white) 82%, transparent);
+}
+.dark .qn-seat .qn-fitted h2 {
+  background: color-mix(in srgb, var(--color-stone-950) 74%, transparent);
+}
