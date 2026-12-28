@@ -5,7 +5,8 @@
    painted on a canvas that fills the rest (arcade/machine.js) and also keeps
    the scores counting, past React. The names stand in front of the lanes of a
    race and below the columns of the other games. Which games there are, and
-   the colours, come from the edition's cabinet.
+   the colours, come from the edition's cabinet, which may also bring a
+   housing of its own instead of the monitor.
    ==================================================================== */
 
 import { useEffect, useRef } from "react";
@@ -14,6 +15,34 @@ import { playSound } from "../../lib/sound.js";
 import { playGame } from "./arcade/machine.js";
 import GameTitle from "./GameTitle.jsx";
 import { rankRecap } from "./recapShared.js";
+
+/** How big the machine is, whatever it looks like: the games have the same room in every edition. */
+const SIZE =
+  "relative mx-auto flex max-h-[min(60rem,130vw)] min-h-80 w-full max-w-[135dvh] flex-1 flex-col gap-1.5 p-2.5 sm:p-3.5 sm:pt-2";
+
+/** The usual housing: an old screen in a frame. */
+function Monitor({ cabinet, className, lanes, title, names, children }) {
+  return (
+    <div
+      className={`qn-panel rounded-2xl border-2 text-stone-100 shadow-2xl ${className} ${cabinet.frame}`}
+      style={{ "--hud": cabinet.hud }}
+    >
+      {title}
+      <div className={`flex min-h-0 flex-1 ${lanes ? "gap-2 sm:gap-3" : "flex-col gap-1.5"}`}>
+        {lanes && names}
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg">
+          {children}
+          {/* the lines of an old screen */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(to_bottom,rgb(0_0_0/0.16)_0_1px,transparent_1px_3px)] shadow-[inset_0_0_3rem_rgb(0_0_0/0.45)]"
+          />
+        </div>
+        {!lanes && names}
+      </div>
+    </div>
+  );
+}
 
 /**
  * @param {object} props See RecapShow.jsx.
@@ -54,6 +83,7 @@ export default function ArcadeRecap({ cabinet, variant, entities, present = fals
     });
   }, [cabinet, name, cast, clock, present, round]);
 
+  const { Case = Monitor } = cabinet;
   const lanes = cabinet.games[name].layout === "lanes";
   const crowded = ranked.length > 6;
   const names = (
@@ -101,24 +131,19 @@ export default function ArcadeRecap({ cabinet, variant, entities, present = fals
     </div>
   );
 
+  const title = (
+    <GameTitle
+      title={t(`recap.${name}`)}
+      caption={caption}
+      present={present}
+      className={cabinet.ink}
+      voice={cabinet.voice}
+    />
+  );
+  const won = ranked.some((e) => e.to > e.from);
   return (
-    <div
-      className={`qn-panel relative mx-auto flex max-h-[min(60rem,130vw)] min-h-80 w-full max-w-[135dvh] flex-1 flex-col gap-1.5 rounded-2xl border-2 p-2.5 text-stone-100 shadow-2xl sm:p-3.5 sm:pt-2 ${cabinet.frame}`}
-      style={{ "--hud": cabinet.hud }}
-    >
-      <GameTitle title={t(`recap.${name}`)} caption={caption} present={present} className={cabinet.ink} />
-      <div className={`flex min-h-0 flex-1 ${lanes ? "gap-2 sm:gap-3" : "flex-col gap-1.5"}`}>
-        {lanes && names}
-        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg">
-          <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />
-          {/* the lines of an old screen */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(to_bottom,rgb(0_0_0/0.16)_0_1px,transparent_1px_3px)] shadow-[inset_0_0_3rem_rgb(0_0_0/0.45)]"
-          />
-        </div>
-        {!lanes && names}
-      </div>
-    </div>
+    <Case {...{ cabinet, lanes, round, clock, won, title, names }} className={SIZE}>
+      <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />
+    </Case>
   );
 }

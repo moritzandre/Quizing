@@ -127,14 +127,14 @@ const beds = new Map(); // how many flowers grow on a score right now
 /** A flower shoots up on somebody's score, opens, and is gone again. */
 function flower(fx, selector) {
   const n = beds.get(selector) || 0;
-  if (n > 3) return;
+  let tile = fx.find(selector); // (gone, if the next screen has come up while the seeds were on their way)
+  if (!tile || n > 3) return;
   beds.set(selector, n + 1);
   const { blooms, petals } = inTheAir();
   const picture = thing(oneOf(blooms));
   const loose = [];
   let t = 0;
   let open = false;
-  let tile = null;
   fx.add((ctx, dt) => {
     t += dt;
     tile = fx.find(selector) || tile; // (the scores change places)
