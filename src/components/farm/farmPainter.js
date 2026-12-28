@@ -74,6 +74,13 @@ function plan(W, H, season, night) {
     part,
     edge,
     z: (n) => Math.round(n * k),
+    // where the land begins, far away
+    backTop: skyline(
+      w,
+      (x) =>
+        edge -
+        u * (0.05 + 0.1 * hump(part(x), 0.27, 0.26) + 0.11 * hump(part(x), 0.76, 0.24) + 0.035 * noise(x / 40, 8)),
+    ),
     // where the meadow in front of us ends: a gentle hump
     meadowTop: skyline(
       w,
@@ -83,6 +90,15 @@ function plan(W, H, season, night) {
 }
 
 /* ---- the layers, from back to front: `{picture, y}`, y = the row where the picture begins ---- */
+
+/** From which row on something is hidden by the land that begins at `top`, however the camera sways. */
+const hiddenBy = (top) => Math.max(...top) + 6;
+
+/** Develop a layer, but only as much of it as there is to be seen: it is drawn anew in every frame. */
+function* layer(s, colours, air, hidden = s.h) {
+  const first = Math.max(0, Math.floor(s.px.findIndex(Boolean) / s.w));
+  return { picture: yield* develop(s, colours, { ...air, rows: [first, hidden] }), y: first };
+}
 
 function* paintAlps(scene) {
   const { H, u, w, look, colours } = scene;
@@ -97,8 +113,7 @@ function* paintAlps(scene) {
     return { x, h, w: h * (1.25 + rnd() * 0.5) };
   });
   yield* mountains(s, { peaks, foot, m: M.alp, seed: 18, snow: scene.white ? 0.75 : 0.32 });
-  const y = Math.floor(foot - u * 0.38);
-  return { picture: yield* develop(s, colours, { far: look.air.alp, rows: [y, foot] }), y };
+  return yield* layer(s, colours, { far: look.air.alp }, hiddenBy(scene.backTop));
 }
 
 /** Which fields there are on the hills (see FIELDS in farmLand.js), the more often the more of them. */
@@ -114,13 +129,8 @@ const FIELDS = {
 };
 
 function* paintBack(scene) {
-  const { H, u, w, look, colours, part, edge, noise, white } = scene;
+  const { H, u, w, look, colours, edge, white, backTop: top } = scene;
   const s = sheet(w, H);
-  const top = skyline(
-    w,
-    (x) =>
-      edge - u * (0.05 + 0.1 * hump(part(x), 0.27, 0.26) + 0.11 * hump(part(x), 0.76, 0.24) + 0.035 * noise(x / 40, 8)),
-  );
   yield* hill(s, { top, foot: edge + 6, cx: w * 0.3, u, seed: 5, kinds: FIELDS[scene.season.key], size: 0.62 });
   const foot = (x) => top[clamp(Math.round(x), 0, w - 1)] + 2;
   const firs = white ? 0.7 : 0.3;
@@ -129,8 +139,7 @@ function* paintBack(scene) {
   yield;
   const { air } = look;
   const mist = (_, y) => (air.floor || 0) * clamp((y - (edge - u * 0.12)) / (u * 0.13), 0, 1);
-  const y = Math.floor(Math.min(...top) - u * 0.05);
-  return { picture: yield* develop(s, colours, { far: air.back, mist, rows: [y, Math.ceil(edge + 6)] }), y };
+  return yield* layer(s, colours, { far: air.back, mist }, Math.ceil(edge + 6));
 }
 
 function* paintHills(scene) {
@@ -193,16 +202,8 @@ function* paintHills(scene) {
   yield;
   const { air } = look;
   const mist = (_, y) => (air.floor || 0) * clamp((y - (edge - u * 0.14)) / (u * 0.15), 0, 1) ** 1.4;
-  const y = Math.floor(Math.min(...left, ...right) - u * 0.1);
-  return {
-    picture: yield* develop(s, colours, {
-      far: air.hills,
-      mist,
-      glow: night ? lampLight(w, H, lamps) : undefined,
-      rows: [y, foot],
-    }),
-    y,
-  };
+  const glow = night ? lampLight(w, H, lamps) : undefined;
+  return yield* layer(s, colours, { far: air.hills, mist, glow }, hiddenBy(scene.meadowTop));
 }
 
 /**
@@ -445,8 +446,7 @@ function* paintNear(scene) {
   scene.lamps = night ? lampsOf(scene, things, hang) : [];
   const light = { far: look.air.near || 0, glow: night ? lampLight(w, h, scene.lamps) : undefined };
   yield;
-  const high = Math.max(0, yard - z(170));
-  const near = { picture: yield* develop(s, colours, { ...light, rows: [high, h] }), y: high };
+  const near = yield* layer(s, colours, light);
   const behind = { picture: yield* develop(rail, colours, { ...light, rows: [to.v(190), to.v(262)] }), y: to.v(190) };
   yield;
 
@@ -536,7 +536,7 @@ function* paint(scene) {
   if (night)
     scene.warm = mixColours({ ...look, light: { tint: "#ffcb80", bright: 0.8, shade: "#3a1f2c", dim: 0.3 } }, false);
   yield;
-  scene.sky = yield* paintSky(scene);
+  scene.sky = yield* paintSky(scene, hiddenBy(scene.backTop));
   scene.stars = night ? scatterStars(scene, look.stars || 0) : [];
   scene.clouds = [];
   scene.lit = night && season.key === "wheat" ? [] : null;

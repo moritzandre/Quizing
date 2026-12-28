@@ -31,11 +31,12 @@ const SPOTS = [
 ];
 
 /**
- * @param {object} scene `{W, H, u, w, h, margin, night, look, disc}`; the picture is w × h, the screen W × H, and
- *   `disc` = where sun or moon stand on it.
+ * @param {object} scene `{W, H, u, w, margin, night, look, disc}`; the picture is `margin` wider than the screen
+ *   (W × H) on either side, and `disc` = where sun or moon stand on it.
+ * @param {number} h How many rows of it are to be seen above the land.
  * @returns {Generator<void, HTMLCanvasElement>}
  */
-export function* paintSky({ W, H, u, w, h, margin, night, look, disc: [sunX, sunY] }) {
+export function* paintSky({ W, H, u, w, margin, night, look, disc: [sunX, sunY] }, h) {
   const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext("2d");
   const img = ctx.createImageData(w, h);

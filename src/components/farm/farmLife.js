@@ -370,7 +370,7 @@ const MIDDLE = { x: 0, y: 0 };
  * @param {object} now
  * @param {number} now.t Seconds.
  * @param {(n: number) => number} now.snap Rounds to what the canvas can show.
- * @param {{x: number, y: number}} [now.cam] Where the camera has got to, −1 … 1.
+ * @param {{x: number, y: number}} [now.cam] Where the camera has got to, x = −1 … 1, y = −0.6 (up) … 1.
  * @param {number} [now.wind] A gust on top of the usual wind.
  * @param {number} [now.turned] How far such gusts have turned the sails.
  * @param {boolean} [now.still] There will be only this one picture.
