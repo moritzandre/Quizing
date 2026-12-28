@@ -344,12 +344,9 @@ export function actAt(t, i, along, seated = -9) {
     act.hat = waves ? 4 * sun : 0;
     arms((waves ? 0 : 0.74 + 0.24 * sway) * sun, (waves ? 0.92 : 0.74 - 0.24 * sway) * sun);
   } else if (t < WINTER) {
-    // autumn: some reach for the leaves, but heads down where the branches hang low
-    const ducks = arc(t, 6.72 + (1 - along) * 0.36, 0.38) + arc(t, 7.28 + (1 - along) * 0.3, 0.36);
+    // autumn: some of them reach for the leaves
     const reach = own < 0.55 ? hold(t, AUTUMN + own * 0.5, 6.62) : 0;
-    act.y = 5 * ducks;
     arms(reach * (0.62 + 0.3 * Math.sin(t * 9 + i * 2)), reach * (0.62 - 0.3 * Math.sin(t * 9 + i * 2)));
-    if (ducks > 0.3) act.arms = ["hat", "hat"];
   } else if (t < JUMP) {
     // winter: they shiver, and lean forward when the wheels slip, as if that could help
     const push = slips.reduce((sum, at) => sum + arc(t, at - 0.03 + own * 0.05, 0.46), 0);
@@ -357,6 +354,10 @@ export function actAt(t, i, along, seated = -9) {
     act.y = -1.5 * push;
     if (t > WINTER + 0.1 + own * 0.25) act.arms = push > 0.3 ? ["across", "push"] : ["rub", "hug"];
   }
+  // Heads down where the branches hang low! At the back they are still at it when winter begins.
+  const ducks = arc(t, 6.72 + (1 - along) * 0.36, 0.38) + arc(t, 7.28 + (1 - along) * 0.3, 0.36);
+  act.y += 5 * ducks;
+  if (ducks > 0.3) act.arms = ["hat", "hat"];
 
   // whee!
   const flies = hold(t, JUMP - 0.04, LAND - 0.02, 0.26, 0.1);

@@ -1,0 +1,470 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { FARM_SEQUENCES, RIDE } from "../../lib/farmSounds.js";
+import { DEPARTURE, LAUNCH, SEATS } from "../../lib/launch.js";
+import { createCrew } from "../scene/journey.js";
+import { createCrowd } from "./rideCrew.js";
+import {
+  AT_EASE,
+  AT_REST,
+  BEATS,
+  THROW,
+  actAt,
+  arrivalAt,
+  bagAt,
+  layDrive,
+  leapAt,
+  restAt,
+  risen,
+  sitsAt,
+} from "./rideMoves.js";
+import { TIMES, layRoad } from "./rideRoad.js";
+import { sunPlace } from "./rideSky.js";
+import { wagonPlan } from "./wagonArt.js";
+import { GAP, LEAP, NOSE, onto, place } from "./wagonPose.js";
+
+const FRAME = 1 / 60;
+const SCREENS = {
+  tv: { W: 480, H: 270 },
+  low: { W: 427, H: 227 },
+  huge: { W: 768, H: 432 },
+  tablet: { W: 256, H: 341 },
+  phone: { W: 195, H: 422 },
+  smallPhone: { W: 180, H: 320 },
+  lyingPhone: { W: 422, H: 195 },
+};
+/** All the numbers of players there can be on the wagon. */
+const CREWS = Array.from({ length: SEATS + 1 }, (_, n) => n);
+/** So many players, each in a colour of their own: by that they can be told apart. */
+const players = (n) =>
+  Array.from({ length: n }, (_, i) => ({ id: `p${i}`, color: `#${(0x305070 + i * 0x0a0b0c).toString(16)}` }));
+
+/* ---- the choreography ---- */
+
+describe("the timetable", () => {
+  it("is the one that the sounds are composed to", () => {
+    expect(RIDE).toMatchObject(TIMES);
+    expect(TIMES.end).toBe(LAUNCH);
+  });
+
+  it("has a stroke of the engine wherever one is to be heard", () => {
+    const heard = FARM_SEQUENCES.launch.filter((s) => s.of === "engine").map((s) => s.start);
+    const bang = TIMES.coughs[1] + 0.5; // (that one is another sound …
+    const whirrs = (at) => at >= TIMES.jump && at < TIMES.land; // … and in the air they all are a single one)
+    const seen = BEATS.filter((at) => Math.abs(at - bang) > 0.01 && !whirrs(at));
+    expect(seen).toHaveLength(heard.length);
+    heard.sort((a, b) => a - b).forEach((at, i) => expect(seen[i]).toBeCloseTo(at, 5));
+  });
+});
+
+describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
+  const sun = sunPlace({ W, H, u: Math.min(W, H) });
+  const drive = layDrive({ W, H }, layRoad({ W, H }), sun);
+  /** Where tractor and wagon for n players are at second t. */
+  const during = (n) => {
+    const { long } = wagonPlan(n);
+    const length = long + GAP + NOSE;
+    const goal = { x: Math.round(Math.min((W - length) / 2, W - length - 4)), y: Math.round(H * 0.91) };
+    return (t) => {
+      if (t < TIMES.land) return place(drive.stateAt(t, { long, length }, goal), long);
+      const own = arrivalAt(t - TIMES.land, W);
+      return place({ ...own, x: goal.x + own.x, road: () => goal.y + risen(t, H) }, long);
+    };
+  };
+  const numbers = ({ cart, tractor }) => [cart.x, cart.y, tractor.x, tractor.y, cart.a * 60, tractor.a * 60];
+  const most = (list) => Math.max(...list.map(Math.abs));
+
+  it("never jumps from one picture to the next, and is smooth in the air", () => {
+    for (const n of [0, 5, 8, 12]) {
+      const at = during(n);
+      let [before, pace] = [numbers(at(0)), null];
+      for (let t = FRAME; t < TIMES.end + 1; t += FRAME) {
+        const now = numbers(at(t));
+        const step = now.map((v, i) => v - before[i]);
+        if (most(step) > H * 0.034 + 1) expect.fail(`${most(step)} px at ${t} s, ${n} players`);
+        if (t > TIMES.jump + 0.05 && t < TIMES.land && most(step.map((v, i) => v - pace[i])) > 0.9)
+          expect.fail(`a jolt at ${t} s, ${n} players`);
+        [before, pace] = [now, step];
+      }
+    }
+  });
+
+  it("hangs in front of the giant sun, and everybody is in it", () => {
+    for (const n of [0, 5, 8, 12]) {
+      const { long, seats } = wagonPlan(n);
+      const { cart, tractor } = during(n)((TIMES.jump + TIMES.land) / 2);
+      const middle = (cart.x + onto(tractor, NOSE, 0)[0]) / 2;
+      expect(Math.abs(middle - sun.x)).toBeLessThan(W * 0.06);
+      // (the longest wagons are a little longer than the smallest suns are wide)
+      for (const [x, y] of [...seats.map((seat) => onto(cart, seat.x, seat.y)), onto(cart, long, -30)])
+        expect(Math.hypot(x - sun.x, y - sun.y)).toBeLessThan(sun.r * 1.35);
+    }
+  });
+
+  it("ends with a bag of seeds that leaves the picture at the top, in the middle", () => {
+    const top = [W / 2, -0.2 * Math.min(W, H)];
+    const last = bagAt(THROW - 0.001, [W * 0.6, H * 0.7], top);
+    expect(Math.abs(last.x - W / 2)).toBeLessThan(1);
+    expect(last.y).toBeLessThan(-20);
+    expect(last.seed.y).toBeLessThan(last.y); // that is what comes down again as the first round
+    expect(bagAt(THROW, [0, 0], top)).toBeNull();
+    expect(TIMES.seeds + THROW).toBeLessThan(TIMES.end);
+  });
+});
+
+describe("the end of the way", () => {
+  it("is where the wagon is parked", () => {
+    for (const { W } of Object.values(SCREENS))
+      for (const s of [TIMES.end - TIMES.land, AT_REST]) {
+        const state = arrivalAt(s, W);
+        for (const key of ["x", "way", "speed", "pan", "lift", "slip", "power"]) expect(state[key]).toBeCloseTo(0, 5);
+        expect(Math.abs(state.lean)).toBeLessThan(s < AT_REST ? 0.05 : 1e-4);
+        expect(state).toMatchObject({ farmer: "idle", dog: { behind: 0 } });
+      }
+    expect(risen(TIMES.end, 270)).toBeLessThan(0.01);
+  });
+
+  it("finds everybody at ease", () => {
+    for (const i of CREWS) {
+      const [before, after] = [actAt(12.6, i, 0.5), actAt(12.61, i, 0.5)];
+      expect(after).toEqual(AT_EASE);
+      expect(before.legs).toBe(AT_EASE.legs);
+      for (const key of ["x", "y", "hat"]) expect(Math.abs(before[key])).toBeLessThan(0.3);
+    }
+  });
+});
+
+describe("everybody", () => {
+  /** Nobody gets anywhere in no time. The most they do is to fall back into the hay when the wagon lands. */
+  const neverJerks = (at, from, to) => {
+    let before = at(from);
+    for (let t = from + FRAME; t < to; t += FRAME) {
+      const act = at(t);
+      for (const key of ["x", "y", "hat"])
+        if (Math.abs(act[key] - before[key]) > 3) expect.fail(`${key}: ${before[key]} to ${act[key]} at ${t} s`);
+      before = act;
+    }
+  };
+
+  it("sits in the hay when it sets off, also whoever has only just come", () => {
+    for (const n of CREWS) for (let i = 0; i < n; i++) expect(leapAt(i, n) + LEAP).toBeLessThanOrEqual(TIMES.go);
+    const station = {
+      platform: { x0: 10, x1: 150 },
+      rows: { back: 202, front: 208 },
+      crewAt: (i) => ({ x: 140 - i * 11, y: i % 2 ? 202 : 208 }),
+    };
+    for (const n of CREWS)
+      for (const late of [9, 0.2, 1, 2, 2.4, 2.9]) {
+        const crew = createCrew(() => () => {}, wagonPlan);
+        const crowd = createCrowd(crew);
+        crowd.at(station, false);
+        crew.set(players(n));
+        for (let clock = 0; clock < 1; clock += FRAME) crowd.step(FRAME, clock, null);
+        for (let t = 0; t < TIMES.go; t += FRAME) {
+          if (t >= late) crew.set(players(Math.min(SEATS, n + 1)));
+          crowd.step(FRAME, 1 + t, t);
+        }
+        for (const { i } of crew.list) expect(crowd.jumped(i, TIMES.go)).toBeGreaterThan(LEAP - 1e-9);
+      }
+  });
+
+  it("is on the move from the horn to the end", () => {
+    const plan = wagonPlan(12);
+    for (const i of plan.seats.keys()) neverJerks((t) => actAt(t, i, sitsAt(plan, i), 1), TIMES.go, 13);
+  });
+
+  it("has something to do in the valley, but not all the time", () => {
+    for (const i of [0, 5, 11]) {
+      const joy = { from: 60, to: 61.4 };
+      neverJerks((t) => restAt(t, i, { joy }), 0, 90);
+      const calm = Array.from({ length: 900 }, (_, k) => restAt(k / 10, i) === AT_EASE).filter(Boolean).length;
+      expect(calm).toBeGreaterThan(500);
+      expect(calm).toBeLessThan(890);
+      expect(restAt(60.5, i, { joy }).arms.every((arm) => arm > 0.5)).toBe(true);
+    }
+  });
+});
+
+/* ---- a whole evening, on a canvas that nobody sees ---- */
+
+// (it takes a second or two to paint what a game needs, and on a busy machine more than that)
+describe("an evening on the farm", { timeout: 40000 }, () => {
+  let now = 0; // ms on the simulated clock
+  let next = null; // what wants to be drawn next
+  let night = false;
+  let still = false;
+  const odd = []; // calls with a number that isn't one: a browser just draws nothing then, and nobody notices
+  let seen = []; // whose face has been drawn on the scene's canvas in this picture, and where: [colour, x, y]
+  const watching = new Set(); // whoever wants to know when size or theme change
+  let sheet; // the scene's canvas
+  let close;
+  let attach;
+  let cue; // emitCue
+
+  /** A canvas that puts up with everything and shows nothing. It only knows where on it something is drawn. */
+  class Canvas {
+    constructor() {
+      Object.assign(this, { width: 1, height: 1, style: {} });
+    }
+    getContext() {
+      if (this.ctx) return this.ctx;
+      let m = [1, 0, 0, 1, 0, 0];
+      const kept = [];
+      const times = (g, h, i, j, k, l) => {
+        const [a, b, c, d, e, f] = m;
+        m = [a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f];
+      };
+      const empty = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+      const known = {
+        canvas: this,
+        save: () => kept.push(m),
+        restore: () => (m = kept.pop()),
+        setTransform: (...to) => (m = to),
+        translate: (x, y) => times(1, 0, 0, 1, x, y),
+        scale: (x, y) => times(x, 0, 0, y, 0, 0),
+        rotate: (a) => times(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0),
+        at: (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]],
+        getImageData: (x, y, w, h) => empty(w, h),
+        createImageData: empty,
+      };
+      const call =
+        (name) =>
+        (...args) => {
+          if (args.some((v) => typeof v === "number" && !Number.isFinite(v))) odd.push(`${name}(${args.join()})`);
+        };
+      this.ctx = new Proxy(known, { get: (_, name) => (name in known ? known[name] : call(name)) });
+      return this.ctx;
+    }
+  }
+  class Watch {
+    constructor(tell) {
+      watching.add((this.tell = tell));
+    }
+    observe() {}
+    disconnect() {
+      watching.delete(this.tell);
+    }
+  }
+
+  // For most of it these sizes will do: a new country has to be painted for every game, and that takes its time.
+  const UPRIGHT = { W: 160, H: 240 };
+  const WIDE = { W: 300, H: 160 };
+
+  /** The page gets another size or theme, or is opened anew. */
+  const show = ({ W, H }, { dark = false, anew = false } = {}) => {
+    night = dark;
+    if (anew) {
+      close?.();
+      sheet = new Canvas();
+    }
+    sheet.parentElement = { clientWidth: W * 2, clientHeight: H * 2 };
+    if (anew) close = attach(sheet);
+    else for (const tell of [...watching]) tell();
+  };
+
+  /** Where everybody's face is, in art pixels (2 × 2 on this page): {colour: [x, y]}. */
+  const faces = () => {
+    const sub = sheet.width / Math.ceil(sheet.parentElement.clientWidth / 2);
+    return Object.fromEntries(seen.map(([color, x, y]) => [color, [x / sub, y / sub]]));
+  };
+  /** Lets the clock run on for some seconds, with so many pictures in each of them. @returns {object} See `faces`. */
+  const play = (seconds, fps = 10, look = () => {}) => {
+    for (let k = 1; k <= seconds * fps; k++) {
+      now += 1000 / fps;
+      const draw = next;
+      [next, seen] = [null, []];
+      draw?.(now);
+      look(k / fps);
+    }
+    return faces();
+  };
+  /** How far somebody has got from one picture to another one. */
+  const far = (a, b) =>
+    Math.max(0, ...Object.keys(a).map((who) => Math.hypot(...a[who].map((v, i) => v - b[who]?.[i]))));
+  /** So far it can be in the same place: they hop about on the platform, and the camera looks around in the valley. */
+  const SAME = 14;
+
+  /** Between two games. Nobody is there any more. */
+  const goHome = () => {
+    cue("here", { n: 0, home: true });
+    expect(play(1)).toEqual({});
+  };
+  /** Everybody waits at the station. */
+  const gather = (n) => {
+    cue("crew", players(n));
+    cue("here", { n: DEPARTURE });
+    return play(4);
+  };
+  /** A game that goes on in its first round, without a ride. */
+  const resume = (n) => {
+    cue("crew", players(n));
+    cue("here", { n: 0 });
+    return play(3);
+  };
+
+  beforeAll(async () => {
+    vi.stubGlobal("HTMLCanvasElement", Canvas);
+    vi.stubGlobal("MutationObserver", Watch);
+    vi.stubGlobal("ResizeObserver", Watch);
+    vi.stubGlobal("document", {
+      createElement: () => new Canvas(),
+      documentElement: { dataset: {}, classList: { contains: (name) => name === "dark" && night } },
+    });
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: still }) });
+    vi.stubGlobal("performance", { now: () => now });
+    vi.stubGlobal("requestAnimationFrame", (draw) => ((next = draw), 1));
+    vi.stubGlobal("cancelAnimationFrame", () => (next = null));
+    vi.resetModules();
+    vi.doMock("../pixelFace.js", async (load) => ({
+      ...(await load()),
+      faceOf: (color) => (ctx, x, y) => ctx === sheet.ctx && seen.push([color, ...ctx.at(x, y)]),
+    }));
+    ({ emitCue: cue } = await import("../../lib/cues.js"));
+    ({ attachFarm: attach } = await import("./farmScene.js"));
+    show(UPRIGHT, { anew: true });
+  });
+  afterEach(() => {
+    expect(odd.splice(0).slice(0, 3)).toEqual([]);
+  });
+  afterAll(() => {
+    vi.doUnmock("../pixelFace.js");
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["smallPhone", 5, false],
+    ["lyingPhone", 12, true],
+  ])("everybody gets from the platform to the yard on a %s, and nobody jumps or gets lost", (screen, n, dark) => {
+    show(SCREENS[screen], { dark });
+    goHome();
+    let before = gather(n);
+    const steady = (s) => {
+      expect(seen).toHaveLength(n);
+      const after = faces();
+      expect(Object.keys(after)).toHaveLength(n);
+      if (far(after, before) > SCREENS[screen].H * 0.034 + 6) expect.fail(`${far(after, before)} px at ${s} s`);
+      before = after;
+    };
+    play(5, 60, steady);
+    cue("launch");
+    play(LAUNCH, 60, steady);
+    cue("warp", { n: 0 });
+    const parked = play(2, 60, steady);
+    expect(far(play(20), parked)).toBeLessThan(SAME); // and there they stay
+  });
+
+  it("the ride goes by the clock, however few pictures there are of it", () => {
+    show(UPRIGHT);
+    goHome();
+    gather(4);
+    cue("launch");
+    const often = Array.from({ length: LAUNCH }, () => play(1, 30));
+    goHome();
+    gather(4);
+    cue("launch");
+    for (const there of often) expect(far(play(1, 1), there)).toBeLessThan(7);
+  });
+
+  it("the ride begins again if the host comes back, and can be cut short", () => {
+    show(UPRIGHT);
+    goHome();
+    const parked = resume(5);
+    goHome();
+    const waiting = gather(5);
+    expect(far(waiting, parked)).toBeGreaterThan(SAME * 2);
+    for (const s of [2, 6, 10.3]) {
+      cue("launch");
+      play(s);
+      cue("here", { n: DEPARTURE });
+      expect(far(play(3), waiting), `after ${s} s`).toBeLessThan(SAME);
+    }
+    cue("launch");
+    play(1.3);
+    cue("here", { n: 0 });
+    cue("warp", { n: 0 });
+    expect(far(play(4), parked)).toBeLessThan(SAME);
+  });
+
+  it("whoever comes during the countdown rides along, and the first round may be a little early", () => {
+    show(UPRIGHT);
+    goHome();
+    const parked = resume(5);
+    goHome();
+    gather(3);
+    cue("launch");
+    play(1);
+    cue("crew", players(4));
+    play(1.7);
+    cue("crew", players(5)); // that one is too late to jump
+    for (const s of [0.5, 4, 3, 1]) {
+      play(s);
+      expect(seen).toHaveLength(5);
+    }
+    let before = faces(); // 11.2 s
+    cue("here", { n: 0 });
+    play(3, 60, () => {
+      expect(far(faces(), before)).toBeLessThan(8);
+      before = faces();
+    });
+    expect(far(before, parked)).toBeLessThan(SAME);
+  });
+
+  it("whoever tunes in on the way waits until the first round, and later ones don't need a ride", () => {
+    show(UPRIGHT);
+    goHome();
+    const waiting = gather(5);
+    expect(far(play(9), waiting)).toBeLessThan(SAME);
+    cue("here", { n: 0 });
+    const parked = play(4);
+    expect(far(parked, waiting)).toBeGreaterThan(SAME * 2);
+    cue("here", { n: 3 });
+    expect(far(play(3), parked)).toBeLessThan(SAME);
+    cue("warp", { n: 4 });
+    expect(far(play(4), parked)).toBeLessThan(SAME);
+  });
+
+  it("the ride goes on in another size and by night, but not after a visit to another edition", () => {
+    show(UPRIGHT);
+    goHome();
+    const parked = resume(5);
+    goHome();
+    const waiting = gather(5);
+    cue("launch");
+    play(4);
+    show(WIDE, { dark: true });
+    play(5.8);
+    expect(seen).toHaveLength(5);
+    show(UPRIGHT); // high up in the air
+    play(0.4);
+    expect(seen).toHaveLength(5);
+    expect(far(play(5), parked)).toBeLessThan(SAME);
+
+    goHome();
+    gather(5);
+    cue("launch");
+    play(5);
+    close();
+    expect(next).toBeNull();
+    now += 2000;
+    show(UPRIGHT, { anew: true });
+    expect(far(play(2), waiting)).toBeLessThan(SAME); // there they wait with whoever has only just tuned in
+    cue("here", { n: 0 });
+    expect(far(play(4), parked)).toBeLessThan(SAME);
+  });
+
+  it("is only two pictures if nothing should move", () => {
+    still = true;
+    cue("crew", players(5));
+    cue("here", { n: DEPARTURE });
+    show(UPRIGHT, { anew: true });
+    const waiting = faces();
+    expect(Object.keys(waiting)).toHaveLength(5);
+    seen = [];
+    cue("launch");
+    expect(seen).toEqual([]);
+    cue("here", { n: 0 });
+    expect(Object.keys(faces())).toHaveLength(5);
+    expect(far(faces(), waiting)).toBeGreaterThan(SAME * 2);
+    expect(next).toBeNull();
+    still = false;
+  });
+});
