@@ -4,11 +4,16 @@
 
 import FxCanvas from "../scene/FxCanvas.jsx";
 import PictureCanvas from "../scene/PictureCanvas.jsx";
+import SongCanvas from "../scene/SongCanvas.jsx";
+import { BARN_BAND } from "./bandEngine.js";
 import { startFarmFx } from "./farmFx.js";
 import { BARN_WALL } from "./frameEngine.js";
 
 /** Seeds that fly to a score, crows that steal, petals in the wind. */
 export const Fx = () => <FxCanvas start={startFarmFx} />;
+
+/** Five animals on a hay wagon, with a barn door behind them. */
+export const SongStage = (props) => <SongCanvas stage={BARN_BAND} {...props} />;
 
 /** The picture on the barn wall, with a bean that climbs around it. */
 export const PictureStage = (props) => <PictureCanvas look={BARN_WALL} {...props} />;
