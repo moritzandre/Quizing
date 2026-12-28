@@ -12,9 +12,12 @@ class FakeEvents {
     this.readyState = 0;
     sockets.push(this);
     const session = { id: `s${sockets.length}`, keepalive_timeout_seconds: 30 };
+    this.wanted = url.includes("?id="); // (whoever is moved brings along what they want)
     setTimeout(() => {
       this.readyState ||= 1;
-      if (greeted) this.note("session_welcome", { session });
+      if (!greeted) return;
+      this.note("session_welcome", { session });
+      setTimeout(() => this.wanted || this.close(4003), 12_400); // Twitch hangs up on whoever wants nothing from it
     }, 10);
     this.pulse = setInterval(() => this.awake && greeted && this.note("session_keepalive", {}), 30_000);
   }
@@ -55,9 +58,9 @@ const usual = (method, path, query, body) => {
       unique_chat_mode: false,
     });
   if (method === "DELETE") return fine();
-  return body.condition.broadcaster_user_id === NUMBERS.foe
-    ? no(403, "unavailable")
-    : fine({ id: `${body.condition.broadcaster_user_id}/${body.type}` });
+  if (body.condition.broadcaster_user_id === NUMBERS.foe) return no(403, "unavailable");
+  sockets[body.transport.session_id.slice(1) - 1].wanted = true;
+  return fine({ id: `${body.condition.broadcaster_user_id}/${body.type}` });
 };
 function fakeAccount() {
   let who = { id: "1", login: "host", name: "Host" };
@@ -276,11 +279,12 @@ describe("when it can't work", () => {
     expect(states().at(-1)).toEqual(["anna", "on"]);
     chat.close();
 
-    [links, sockets] = [[], []];
+    [links, sockets, asked] = [[], [], []];
     answer = (method) => method === "POST" && no(429, "limit"); // (too many pages have it open, say)
     open(["anna"]);
     await pass(200_000);
-    expect(links).toEqual(["connecting", "on", "refused"]);
+    expect(links.filter((link) => link === "refused")).toEqual([links.at(-1)]);
+    expect(entries()).toHaveLength(5); // (although Twitch has greeted us time and again)
   });
 
   it("gives up on a server that never greets", async () => {

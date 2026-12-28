@@ -255,6 +255,9 @@ export function openEventChat(
       return rest();
     }
     if (!res.ok) return again(res, chat.tries++, () => wanted() && enter(login));
+    // (A greeting proves nothing: Twitch greets everybody, and hangs up after some seconds if nothing comes of it.)
+    worked = true;
+    failures = chat.tries = 0;
     tell(login, { state: "on", id: chat.id, ...(set.ok && set.data[0] && modesOf(set.data[0])) });
 
     const follow = async (type, n) => {
@@ -346,14 +349,12 @@ export function openEventChat(
         case "session_welcome":
           line.session = session.id;
           patience = (session.keepalive_timeout_seconds || 30) * 1000 + GRACE;
-          failures = 0;
-          worked = true;
           link("on");
           later(OVERLAP, () => live === line && open.forEach((other) => other !== line && other.leave()));
           if (!moving) {
             round++;
             for (const [login, chat] of chats) {
-              Object.assign(chat, { subs: [], tries: 0 });
+              chat.subs = [];
               if (chat.id) waiting.add(login);
             }
           }
