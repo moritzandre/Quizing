@@ -183,6 +183,8 @@ const SHINING = {
   glasshouse: [62, 0.9, 0, 12],
   scarecrowMist: [30, 0.9, 0.62, 17, 13],
 };
+/** The darker a night, the farther one sees by lamplight. */
+const REACH = 1.35;
 /** Does this thing shine by itself at night? */
 export const shines = (name) => name in SHINING;
 
@@ -673,8 +675,8 @@ export function furnish(scene) {
  */
 export function lampsOf({ house, barn, yard, k }, things, hang) {
   const lamps = [];
-  const lamp = (x, y, r, power, halo = 0) => lamps.push({ x, y, r: r * k, power, halo });
-  const pool = (x, y, r, power) => lamps.push({ x, y, r: r * k, flat: 0.3, power });
+  const lamp = (x, y, r, power, halo = 0) => lamps.push({ x, y, r: r * REACH * k, power, halo });
+  const pool = (x, y, r, power) => lamps.push({ x, y, r: r * REACH * k, flat: 0.3, power });
   for (const p of [...house.windows, ...barn.windows])
     lamp(p.x + p.w / 2, p.y + p.h / 2, p.small ? 9 : (p.w / k) * 1.2 + 13, 0.62);
   const big = house.windows[2];

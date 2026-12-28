@@ -12,7 +12,7 @@
    ==================================================================== */
 
 import { createStage } from "../scene/stage.js";
-import { drawAir, drawLand } from "./farmLife.js";
+import { START, drawAir, drawLand } from "./farmLife.js";
 import { startValley } from "./farmPainter.js";
 import { seasonAt } from "./seasons.js";
 
@@ -25,8 +25,8 @@ let valley = null; // what is to be seen
 let next = null; // the valley that is being painted: {round, valley, work, ready}
 let waiting = false; // the quiz has moved on already, `next` is only not finished yet
 
-/** Everything that moves goes by this (see drawLand). It starts somewhere in the middle, so that the air isn't empty. */
-const now = { t: 60, snap: Math.round, cam: { x: 0, y: 0 }, wind: 0, turned: 0, still: false };
+/** Everything that moves goes by this (see drawLand). */
+const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, wind: 0, turned: 0, still: false };
 
 const wear = () => (document.documentElement.dataset.season = seasonAt(round).time);
 

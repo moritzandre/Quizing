@@ -33,9 +33,10 @@ import {
 } from "./farmBits.js";
 import { M, SHADE, at as toneAt, cast, develop, lampLight, mixColours, put, shadow, sheet } from "./farmBrush.js";
 import { farmhouse } from "./farmHouse.js";
+import { dressCloud, shapeCloud } from "./farmClouds.js";
 import { blades, hamlet, hill, hump, meadow, mountains, river, skyline, wood } from "./farmLand.js";
 import { lookOf } from "./farmLooks.js";
-import { paintCloud, paintSky, scatterStars } from "./farmSky.js";
+import { bathe, paintSky, scatterStars } from "./farmSky.js";
 import { crop, thing } from "./farmStandIns.js";
 import { appleTree } from "./farmTree.js";
 import { furnish, lampsOf, paintGround, ruler, shines, washingDay, yardFence } from "./farmYard.js";
@@ -68,8 +69,8 @@ function plan(W, H, season, night) {
     weather,
     white: weather.snow || weather.frost, // the ground
     look,
-    // Sun or moon, on the screen. On a phone the player's score lies over the top, so they stand below it.
-    disc: [W * look.disc.x, wide ? H * look.disc.y : Math.min(130, H * 0.4) + u * (look.disc.y - 0.2)],
+    // Sun or moon, on the screen. On a phone they stand between the player's score and the headline.
+    discAt: [W * look.disc.x, H * (wide ? look.disc.y : 0.262)],
     noise,
     part,
     edge,
@@ -536,15 +537,14 @@ function* paint(scene) {
   if (night)
     scene.warm = mixColours({ ...look, light: { tint: "#ffcb80", bright: 0.8, shade: "#3a1f2c", dim: 0.3 } }, false);
   yield;
-  scene.sky = yield* paintSky(scene, hiddenBy(scene.backTop));
+  Object.assign(scene, yield* paintSky(scene, hiddenBy(scene.backTop)));
   scene.stars = night ? scatterStars(scene, look.stars || 0) : [];
   scene.clouds = [];
-  scene.lit = night && season.key === "wheat" ? [] : null;
-  for (const [i, [cw, ch]] of (look.clouds?.shapes || []).entries()) {
-    const seed = 60 + i * 7 + season.key.length;
-    scene.clouds.push(paintCloud(cw * k, ch * k, look.clouds.tones, seed));
-    yield;
-    scene.lit?.push(paintCloud(cw * k, ch * k, FLASH, seed));
+  const thunder = night && season.key === "wheat";
+  for (const [i, [cw, ch, kind]] of (look.clouds?.shapes || []).entries()) {
+    const shape = yield* shapeCloud(cw * k, ch * k, kind, 60 + i * 7 + season.key.length);
+    const { tones, dim } = look.clouds;
+    scene.clouds.push({ picture: dressCloud(shape, tones, dim), lit: thunder && dressCloud(shape, FLASH) });
     yield;
   }
   scene.alps = yield* paintAlps(scene);
@@ -552,6 +552,11 @@ function* paint(scene) {
   scene.back = yield* paintBack(scene);
   yield;
   scene.hills = yield* paintHills(scene);
+  yield;
+  const shine = night ? 0.5 : 1;
+  bathe(scene, scene.alps.picture, 0.5 * shine);
+  bathe(scene, scene.back.picture, 0.36 * shine);
+  bathe(scene, scene.hills.picture, 0.18 * shine);
   yield;
   scene.mill = yield* paintMill(scene);
   yield;

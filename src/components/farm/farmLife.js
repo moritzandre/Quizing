@@ -29,6 +29,12 @@ const wrap = (v, n) => ((v % n) + n) % n;
 /** The wind right now: it comes and goes. Around 0 … 1, more in a gust. */
 export const windAt = (t, gust = 0) => 0.42 + 0.3 * Math.sin(t * 0.31) + 0.18 * Math.sin(t * 0.83 + 1) + gust;
 
+/**
+ * The time at which somebody sees the valley first (seconds): by then the air isn't empty any more, and the clouds are
+ * where farmLooks.js wants them.
+ */
+export const START = 60;
+
 /* ---- up in the sky ---- */
 
 function drawClouds(ctx, v, now, ox) {
@@ -37,19 +43,17 @@ function drawClouds(ctx, v, now, ox) {
   if (!look.clouds) return;
   const { at, speed } = look.clouds;
   for (const [i, [shape, x, foot, pace = 1]] of at.entries()) {
-    const c = clouds[shape];
+    const { picture: c, lit } = clouds[shape];
     const span = W + c.width + 80;
-    const px = wrap(x * W + c.width / 2 + 40 + t * speed * pace * v.k, span) - c.width / 2 - 40;
-    const [left, top] = [snap(px - c.width / 2 + ox), Math.round(foot * H - c.height)];
+    const px = wrap(x * W + c.width / 2 + 40 + (t - START) * speed * pace * v.k, span) - c.width / 2 - 40;
+    const [left, top] = [snap(px - c.width / 2 + ox), Math.round(foot * H - c.height * 0.88)];
     ctx.drawImage(c, left, top);
-    if (v.lit && i % 2 === 0) {
-      // far away a thunderstorm goes by, so far that nothing is to be heard
-      const flash = lightning(t, i);
-      if (flash <= 0) continue;
-      ctx.globalAlpha = flash;
-      ctx.drawImage(v.lit[shape], left, top);
-      ctx.globalAlpha = 1;
-    }
+    // far away a thunderstorm goes by, so far that nothing is to be heard
+    const flash = lit && i % 2 === 0 ? lightning(t, i) : 0;
+    if (flash <= 0) continue;
+    ctx.globalAlpha = flash;
+    ctx.drawImage(lit, left, top);
+    ctx.globalAlpha = 1;
   }
 }
 
