@@ -1,0 +1,247 @@
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SAMPLE } from "../../data/sampleQuiz.js";
+import { translate } from "../../i18n/strings.js";
+import { normalizeStudio } from "../../lib/stream/studio.js";
+import { using } from "../noPage.js";
+import ShowRoom from "./ShowRoom.jsx";
+import { tableOf } from "./table.js";
+
+/* What holds a show together, with a room and a conductor that only write down what they are told. */
+
+vi.mock("../../i18n/I18nProvider.jsx", () => ({
+  useI18n: () => ({ lang: "en", t: (...of) => translate("en", ...of) }),
+}));
+vi.mock("../EditionProvider.jsx", () => ({ useEdition: () => ({ edition: "classic" }) }));
+vi.mock("../useNight.js", () => ({ useNight: () => true }));
+
+const person = (id, more) => ({
+  ...{ id, row: id, name: id, role: "guest", standing: "in", invited: true, left: false, channel: id },
+  ...{ color: "#10b981", emoji: "cat", cam: null, ...more },
+});
+const TOM = person("tom");
+const EVA = person("eva", { channel: null });
+const page = { t: (...of) => translate("en", ...of), edition: "classic" };
+
+/** An evening at some moment: `change` goes on from there, `press` is what somebody does in the panel. */
+async function evening({ settings, game, ...start } = {}) {
+  let said = [];
+  const notes = (names) =>
+    Object.fromEntries(names.split(" ").map((name) => [name, (...args) => void said.push([name, ...args])]));
+  const snapshot = {
+    settings: normalizeStudio({ way: "guests", channel: "mira", name: "Mira", hostPlays: true, ...settings }),
+    ...{ rehearsal: false, key: null, aux: { chats: [], link: "on" }, names: { picture: null } },
+  };
+  const show = {
+    ...notes("cast drop hide forget rehearse setDelay"),
+    cover: (card) => void said.push(["covered", card]),
+    get: () => snapshot,
+    subscribe: () => () => {},
+  };
+  let handle = null;
+  let set;
+  const patch = (more) => set((was) => ({ ...was, ...more(was) }));
+  const setGame = (update) => patch((was) => ({ game: update(was.game) }));
+  const room = {
+    ...notes("openShow pushShow pushNames pushHostShow letEverybodyIn refuseAll resetBuzz"),
+    ...notes("lobby pushScores setKnownDevices setRound pushPresent pushLive"),
+    onPanel: (fn) => ((handle = fn), () => {}),
+    setCover: (cover) => patch(() => ({ cover })),
+    // (what the door makes of it, see lib/stream/door.js)
+    admit(id, as) {
+      said.push(["admit", id, as]);
+      patch(({ guests }) => {
+        const before = guests.find((one) => one.id === as && one.role === "guest" && one.standing !== "waiting");
+        const next = guests.map((one) => (one.id === id ? { ...one, row: before?.row ?? one.row } : one));
+        return { guests: next.filter((one) => one !== before) };
+      });
+    },
+    dismiss(id) {
+      said.push(["dismiss", id]);
+      patch(({ guests }) => ({ guests: guests.filter((one) => one.id !== id) }));
+    },
+  };
+  const it = await using(() => {
+    const first = {
+      page: "studio",
+      sealed: true,
+      guests: [TOM, EVA],
+      picture: { there: true },
+      cover: null,
+      buzz: null,
+    };
+    const [now, setNow] = useState({ ...first, game: null, ...start });
+    set = setNow;
+    const { page, game, ...rest } = now;
+    ShowRoom({ show, setGame, game, page, quizzes: [SAMPLE], room: { ...room, ...rest } });
+    return now;
+  });
+  const begin = (id, more) => ({
+    ...{ id, quiz: SAMPLE, mode: "solo", stage: "question", ri: 0, qi: 0, revealed: false, hintsShown: 1 },
+    ...{ awarded: {}, used: {}, tile: null, guesses: {}, show: { id: "s", way: "guests", hostPlays: true, off: [] } },
+    players: tableOf(snapshot.settings, it.now.guests, page).map((one) => ({ ...one, score: 10 })),
+    ...more,
+  });
+  const change = (more) => it.act(() => patch(() => more));
+  if (game) await change({ page: "play", game: begin(game === true ? "g" : game) });
+  return {
+    ...{ it, change, begin, snapshot },
+    press: (action, args = {}, byHost = true) => it.act(() => void handle(action, args, { byHost })),
+    rows: () => it.now.game.players.map(({ name }) => name),
+    /** What the room and the conductor have heard since the last time. */
+    heard(...names) {
+      const now = said;
+      said = [];
+      return names.length ? now.filter(([name]) => names.includes(name)) : now;
+    },
+  };
+}
+
+beforeEach(() => void vi.stubGlobal("document", { title: "Quiz Night" }));
+afterEach(() => void vi.unstubAllGlobals());
+
+describe("who is at the table", () => {
+  it("gets a chair in a running game, too, and leaves with their chat when they are sent away", async () => {
+    const e = await evening({ game: true });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "tom's chat", "eva"]);
+    await e.change({ guests: [TOM, EVA, person("ben")] });
+    expect(e.rows().slice(-2)).toEqual(["ben", "ben's chat"]);
+    expect(
+      e
+        .heard("cast")
+        .at(-1)[1]
+        .map(({ login }) => login),
+    ).toEqual(["mira", "tom", "ben"]);
+
+    await e.change({ buzz: { deviceId: "tom" } });
+    e.heard();
+    await e.press("dismiss", { id: "tom" });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "eva", "ben", "ben's chat"]);
+    expect(e.heard("dismiss", "resetBuzz")).toEqual([["resetBuzz"], ["dismiss", "tom"]]); // (it would stay theirs)
+    await e.it.leave();
+  });
+
+  it("whoever has lost the page, or said goodbye, stays on the board", async () => {
+    const e = await evening({ game: true });
+    await e.change({
+      guests: [
+        { ...TOM, standing: "away", left: true },
+        { ...EVA, standing: "away" },
+      ],
+    });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "tom's chat", "eva"]);
+    await e.it.leave();
+  });
+
+  it("the row that somebody got with a second device goes when the host says who that is", async () => {
+    const e = await evening({ game: true, guests: [{ ...TOM, standing: "away" }] });
+    await e.change({ guests: [{ ...TOM, standing: "away" }, person("pc", { name: "Tom", channel: null })] });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "tom's chat", "Tom"]);
+    await e.press("admit", { id: "pc", as: "tom" });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "Tom", "tom's chat"]); // (under the name they have given now)
+    expect(e.it.now.game.players[2]).toMatchObject({ id: "tom", score: 10, deviceIds: ["pc"] });
+    expect(e.heard("admit")).toEqual([["admit", "pc", "tom"]]);
+    await e.it.leave();
+  });
+
+  it("nobody loses their row to a helper, or to somebody who only waits", async () => {
+    const mod = person("mod", { role: "helper" });
+    const e = await evening({ game: true, guests: [TOM, mod, { ...EVA, standing: "waiting" }] });
+    const before = e.rows();
+    await e.press("admit", { id: "tom", as: "mod" });
+    await e.press("admit", { id: "tom", as: "eva" });
+    expect(e.rows()).toEqual(before);
+    await e.it.leave();
+  });
+});
+
+describe("a chat that sits out", () => {
+  it("does so until further notice: now, and in the next game", async () => {
+    const e = await evening();
+    await e.press("chatOff", { id: "tom", off: true });
+    expect(
+      e
+        .heard("cast")
+        .at(-1)[1]
+        .map(({ login }) => login),
+    ).toEqual(["mira"]);
+    await e.change({ page: "play", game: e.begin("one", { stage: "start" }) });
+    expect(e.it.now.game.show.off).toEqual(["tom"]);
+    await e.press("chatOff", { id: "mira", off: true });
+    await e.press("chatOff", { id: "tom", off: false });
+    expect(e.it.now.game.show.off).toEqual(["mira"]);
+    await e.change({ page: "studio", game: null });
+    await e.change({ page: "play", game: e.begin("two", { stage: "start" }) });
+    expect(e.it.now.game.show.off).toEqual(["mira"]);
+    await e.press("chatOff", { id: "nobody", off: true });
+    expect(e.it.now.game.show.off).toEqual(["mira"]);
+    await e.it.leave();
+  });
+});
+
+describe("what the viewers see", () => {
+  it("is a break while the host is on another page, and what the host has put up stays", async () => {
+    const e = await evening({ game: true });
+    expect(e.heard("covered").at(-1)).toEqual(["covered", null]);
+    await e.change({ page: "home" });
+    expect(e.it.now.cover).toEqual({ card: "break", until: null, auto: true });
+    expect(e.heard("covered")).toEqual([["covered", "break"]]);
+    await e.change({ page: "play" });
+    expect(e.it.now.cover).toBe(null);
+    await e.press("cover", { card: "ads" });
+    await e.change({ page: "studio" });
+    await e.change({ page: "play" });
+    expect(e.it.now.cover).toEqual({ card: "ads", until: null });
+    await e.press("cover", { card: "a picture of a cat" });
+    expect(e.it.now.cover).toBe(null);
+    await e.it.leave();
+  });
+
+  it("is everybody who is there, before the game begins", async () => {
+    const e = await evening();
+    const [, lobby] = e.heard("pushPresent").at(-1);
+    expect(lobby).toMatchObject({ stage: "lobby" });
+    const [, frame] = e.heard("pushShow").at(-1) ?? [];
+    expect(frame).toBe(undefined); // (heard with the one above)
+    await e.change({ guests: [TOM, EVA, person("ben")] });
+    const news = e.heard();
+    const cast = news.findLast(([name]) => name === "pushShow")[1].cast.map(({ name }) => name);
+    expect(cast).toEqual(["Mira", "Mira's chat", "tom", "tom's chat", "eva", "ben", "ben's chat"]);
+    expect(news.findLast(([name]) => name === "pushLive")[1].standings).toHaveLength(7);
+    expect(news.some(([name]) => name === "covered")).toBe(false); // (still "Starting soon")
+    await e.it.leave();
+  });
+
+  it("isn't a question of a game that was left for another one", async () => {
+    const e = await evening({ game: "one" });
+    e.snapshot.key = "one/0-0";
+    await e.change({ game: { ...e.it.now.game, stage: "standings" } });
+    expect(e.heard("drop")).toEqual([]);
+    await e.change({ game: e.begin("two") });
+    expect(e.heard("drop")).toEqual([["drop", "one/0-0"]]);
+    await e.it.leave();
+  });
+});
+
+describe("a helper", () => {
+  it("can do what helps, but nothing to other helpers, and hears no names of viewers", async () => {
+    const mods = [person("mod", { role: "helper" }), person("mod2", { role: "helper", standing: "waiting" })];
+    const knocks = { ...EVA, standing: "waiting" };
+    const e = await evening({ game: true, guests: [TOM, knocks, ...mods] });
+    e.heard();
+    await e.press("dismiss", { id: "mod" }, false);
+    await e.press("admit", { id: "mod2" }, false);
+    await e.press("hideName", { user: "u1", yes: true }, false);
+    await e.press("forgetName", { user: "u1" }, false);
+    await e.press("rehearse", { on: true }, false);
+    expect(e.heard("dismiss", "admit", "hide", "forget", "rehearse")).toEqual([]);
+    await e.press("refuseAll", {}, false);
+    expect(e.heard("dismiss", "refuseAll")).toEqual([["dismiss", "eva"]]);
+    await e.press("chatDelay", { login: "tom", seconds: 12 }, false);
+    expect(e.heard("setDelay")).toEqual([["setDelay", "tom", 12]]);
+    await e.press("hideName", { user: "u1", yes: true });
+    await e.press("refuseAll");
+    expect(e.heard("hide", "refuseAll")).toEqual([["hide", "u1", true], ["refuseAll"]]);
+    await e.it.leave();
+  });
+});
