@@ -1,0 +1,97 @@
+<!doctype html>
+<!--
+  THE WAY BACK FROM THE LOG-IN WITH TWITCH
+
+  src/lib/stream/account.js opens a small window, the host says yes or no there, and Twitch sends the window here, with
+  the answer in the address. This page hands it over to the page with the quiz and closes. What it hands over is a code
+  that is worth nothing without a secret only that page knows; even so it leaves the address bar at once.
+
+  The address of this file is registered with Twitch, letter by letter: don't rename it. It is copied as it is, so it
+  brings its own few words in both languages, and asks nobody for anything.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <title>Quiz Night</title>
+    <style>
+      body {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1.25rem;
+        min-height: 100dvh;
+        margin: 0;
+        padding: 1.5rem;
+        box-sizing: border-box;
+        background: #fafaf9;
+        color: #1c1917;
+        font:
+          1.125rem/1.5 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      p {
+        max-width: 22rem;
+        margin: 0;
+      }
+      .dark body {
+        background: #0c0a09;
+        color: #f5f5f4;
+      }
+    </style>
+    <script>
+      const answer = new URLSearchParams(location.search);
+      history.replaceState(null, "", location.pathname);
+      const state = answer.get("state");
+
+      const read = (key) => {
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      };
+      const theme = read("quiznight.theme");
+      if (theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.classList.add("dark");
+      const lang = (read("quiznight.lang") || navigator.language).slice(0, 2) === "de" ? "de" : "en";
+      document.documentElement.lang = lang;
+
+      const WORDS = {
+        en: {
+          wait: "One moment…",
+          heard: "That's it. You can close this window.",
+          alone: "The page with the quiz hasn't noticed this. Go back to it and start the log-in there once more.",
+        },
+        de: {
+          wait: "Einen Moment…",
+          heard: "Das war's. Du kannst dieses Fenster schließen.",
+          alone:
+            "Die Seite mit dem Quiz hat davon nichts mitbekommen. Geh dorthin zurück und starte die Anmeldung noch einmal.",
+        },
+      };
+      const say = (what) => (document.querySelector("p").textContent = WORDS[lang][what]);
+
+      addEventListener("DOMContentLoaded", () => {
+        say("wait");
+        const alone = setTimeout(say, state ? 3000 : 0, "alone");
+        const line = new BroadcastChannel("twitch-login");
+        line.onmessage = ({ data }) => {
+          if (!state || data?.heard !== state) return;
+          clearTimeout(alone);
+          say("heard");
+          window.close(); // (a browser may refuse that, hence the words)
+        };
+        line.postMessage({ state, code: answer.get("code"), error: answer.get("error") });
+      });
+    </script>
+  </head>
+  <body>
+    <img src="favicon.svg" width="72" height="72" alt="" />
+    <p role="status"></p>
+  </body>
+</html>

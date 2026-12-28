@@ -27,6 +27,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
+          # Optional Twitch account of the host. The client id is public, so it is a repo Actions variable, not a secret.
+          VITE_TWITCH_CLIENT_ID: ${{ vars.VITE_TWITCH_CLIENT_ID }}
           # Optional persistent-player backend. Set these as repo Actions
           # secrets to enable profiles/stats; left empty the app builds fine
           # and runs with no backend (graceful degradation).
