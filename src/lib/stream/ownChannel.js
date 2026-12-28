@@ -16,6 +16,7 @@
 
 import { ticking } from "../ticker.js";
 import { cut, marked } from "./herald.js";
+import { MARK } from "./irc.js";
 import { cleanName } from "./names.js";
 
 /** So much time (ms) between two of a kind. Twitch has two seconds for announcements, and two minutes for shout-outs. */
@@ -257,12 +258,13 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
     return { ok: true, now: ["ACTIVE", "LOCKED"].includes(last?.status) ? last : null };
   }
   /**
-   * Which player stands for which outcome. After the page has been loaded anew, ours is told by the names in it; one that
-   * the host has started by hand is left alone.
+   * Which player stands for which outcome. After the page has been loaded anew, ours is told by its mark and by the names
+   * in it; one that the host has started by hand is left alone.
    * @returns {?Map<string, string>} null = that isn't ours
    */
   function placesIn(now, players) {
     if (now.id === known?.id) return known.places;
+    if (!now.title?.startsWith(MARK)) return null;
     for (const hide of [false, true]) {
       const titles = outcomesOf(players, unnamed, hide);
       const places = (now.outcomes ?? []).map(({ title, id }) => [players[titles.indexOf(title)]?.id, id]);

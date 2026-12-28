@@ -310,12 +310,17 @@ describe("a prediction", () => {
     expect(asked.some(({ to }) => to === "POST /predictions")).toBe(false);
   });
 
-  it("isn't mistaken for one that the host has started by hand", async () => {
-    const theirs = running(["Yes", "No"]);
-    answers = [fine(theirs), fine(theirs), fine(theirs), fine({ ...theirs, outcomes: undefined })];
-    expect(await open()).toEqual({ ok: false, reason: "busy" });
-    expect(await resolve("a")).toEqual({ ok: true });
-    for (let i = 0; i < 2; i++) expect(await channel.prediction.cancel({ players })).toEqual({ ok: true });
+  it("isn't mistaken for one that the host has started by hand, not even if it is about the same players", async () => {
+    for (const theirs of [
+      running(["Yes", "No"], { title: "A leek?" }),
+      running(named, { title: "Who comes last?" }),
+      { ...running([]), title: undefined, outcomes: undefined },
+    ]) {
+      answers = [fine(theirs), fine(theirs), fine(theirs)];
+      expect(await open()).toEqual({ ok: false, reason: "busy" });
+      expect(await resolve("a")).toEqual({ ok: true });
+      expect(await channel.prediction.cancel({ players })).toEqual({ ok: true });
+    }
     expect(settled()).toEqual([]);
   });
 
