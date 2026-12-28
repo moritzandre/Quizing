@@ -4,8 +4,9 @@
    A connection to one public broker (MQTT over WebSocket): dials, dials
    again when it was cut off, and sends at the pace this broker puts up
    with. What is said over it is none of its business (see roomHost.js and
-   roomGuest.js). mqtt is loaded dynamically, so it stays out of the
-   initial bundle until a room opens. Framework-free.
+   roomGuest.js): it carries texts, and bytes if the room is closed. mqtt
+   is loaded dynamically, so it stays out of the initial bundle until a
+   room opens. Framework-free.
    ==================================================================== */
 
 import { createOutbox } from "./outbox.js";
@@ -30,14 +31,16 @@ const loadMqtt = () =>
  * @param {object} way
  * @param {{ url: string, pace?: number, most?: number }} way.broker Its address, how many messages it
  *   takes per outbox.SPAN, and the longest message it takes (a longer one would get us thrown out).
- * @param {string} way.clientId
+ * @param {string} way.clientId Of two connections with the same one, the broker throws one out: it is nobody's business.
  * @param {string[]} way.topics What to listen to.
- * @param {string} [way.lastWord] The topic on which the broker says "" for us when we are suddenly gone.
+ * @param {() => { topic: string, payload: string | Uint8Array }} [way.lastWord] What the broker says for us when we are
+ *   suddenly gone. (It wants to know that at every call.)
  * @param {() => void} way.onUp Connected, and listening.
  * @param {() => void} way.onDown Cut off, or not even through. It dials again by itself.
- * @param {(topic: string, text: string) => void} way.onText
+ * @param {(topic: string, payload: Uint8Array) => void} way.onMessage
  */
-export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onText }) {
+export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onMessage }) {
+  const most = broker.most ?? Infinity;
   let client = null;
   let isUp = false;
   let closed = false;
@@ -45,9 +48,11 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onT
   let pause = null; // timer: until the next call
   let deadline = null; // timer: how long this call may take
 
-  const outbox = createOutbox(({ topic, text }) => {
+  const outbox = createOutbox(({ topic, words }) => {
+    const payload = typeof words === "function" ? words() : words;
+    if (payload == null || payload.length > most) return;
     try {
-      client.publish(topic, text, { qos: 0, retain: false });
+      client.publish(topic, payload, { qos: 0, retain: false });
     } catch {
       /* it is being cut off right now: onDown follows */
     }
@@ -84,7 +89,7 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onT
         reconnectPeriod: 0, // we see to that ourselves
         connectTimeout: PATIENCE,
         keepalive: 30,
-        ...(lastWord ? { will: { topic: lastWord, payload: "", qos: 0, retain: false } } : {}),
+        ...(lastWord ? { will: { ...lastWord(), qos: 0, retain: false } } : {}),
       });
     } catch {
       return lost();
@@ -104,8 +109,16 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onT
     );
     on("close", lost);
     on("error", () => {}); // (a "close" follows; without a listener it would be thrown)
-    // What a broker has kept from earlier may belong to a game that is long over: only live words count.
-    on("message", (topic, payload, packet) => packet?.retain || onText(topic, payload.toString()));
+    on("message", (topic, payload, packet) => {
+      // What a broker has kept from earlier may belong to a game that is long over: only live words count.
+      if (packet?.retain) return;
+      try {
+        onMessage(topic, payload);
+      } catch (error) {
+        // One bad message mustn't stop the others: mqtt would stay deaf until the connection breaks off.
+        (globalThis.reportError ?? console.error)(error);
+      }
+    });
   }
 
   dial();
@@ -118,9 +131,16 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onT
     get failures() {
       return failures;
     },
-    /** Say something, if the line is up. With a `key` it replaces a waiting message with the same key. */
-    send(topic, text, key) {
-      if (isUp && text.length <= (broker.most ?? Infinity)) outbox.add({ topic, text }, key);
+    /**
+     * Say something, if the line is up. With a `key` it replaces a waiting message with the same key.
+     * @param {string} topic
+     * @param {string | (() => ?Uint8Array)} words A text, or what seals one: that is done when it is its turn, because the
+     *   keys may have changed by then. (null = it can't be said now.)
+     * @param {string} [key]
+     */
+    send(topic, words, key) {
+      const fits = typeof words === "function" || words.length <= most;
+      if (isUp && fits) outbox.add({ topic, words }, key);
     },
     /** Call now, if it is only waiting to do so: something may have changed since the last failure. */
     hurry() {

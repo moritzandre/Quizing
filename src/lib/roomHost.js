@@ -13,9 +13,17 @@
      listener who has missed something notices and asks for it,
    - it also confirms the taps that have arrived. Whoever waits for that in
      vain sends theirs again, and one that arrives twice counts once.
+   Whoever asks all the time is only answered now and then, so that nobody
+   can keep the host's line busy.
+
+   In a closed room everything passes through its lock (seal.js). There are
+   two channels more: `names`, and `door`, on which the lock itself says who
+   is let in.
 
    Framework-free; the other half of the conversation is roomGuest.js.
    ==================================================================== */
+
+import { allowance } from "./allowance.js";
 
 /** A heartbeat at least this often (ms) … */
 export const BEAT = 5000;
@@ -25,8 +33,18 @@ const CONFIRM = 250;
 const REMEMBER = 4000;
 /** Longer messages (uploaded pictures) only go one way by themselves, and the others when asked for. */
 const HEAVY = 100_000;
+/** So often (a second, and at once) we say something again because somebody asks for it: a heartbeat, … */
+const BEATS = [4, 4];
+/** … how things stand on a channel (several pages may be loaded at the same time), … */
+const AGAIN = [1, 5];
+/** … and that if it is heavy. */
+const HEAVY_AGAIN = [0.1, 3];
 /** After this long (ms) without a tick the computer must have been asleep. */
 const NAP = 5000;
+/** So many ids are remembered: more than anybody can send while others may still repeat theirs. */
+const MOST_IDS = 50_000;
+/** So many of them are confirmed at once. */
+const MOST_CONFIRMED = 200;
 
 /** What older versions of the app say when they enter a room: they want to hear everything. */
 export const HELLO = '{"type":"hello"}';
@@ -41,16 +59,23 @@ export function parseMessage(text) {
   }
 }
 
+/** Whether this can be somebody's name or number: anything else would only take up room. */
+const isShort = (raw, most) => typeof raw === "string" && raw.length > 0 && raw.length <= most;
+
 /**
  * @param {object} room
  * @param {Record<string, string>} room.topics channel → topic
  * @param {ReturnType<import("./link.js").openLink>[]} room.links The ways out, the best one first.
- * @param {(channel: "up", message: object) => void} room.onMessage Every message once.
+ * @param {ReturnType<import("./seal.js").createHostLock>} [room.lock] Of a closed room.
+ * @param {(channel: "up", message: object, from?: object) => void} room.onMessage Every message once. In a closed room
+ *   the lock says who it is `from`.
  */
-export function hostSide({ topics, links, onMessage }) {
+export function hostSide({ topics, links, lock, onMessage }) {
   const latest = new Map(); // channel -> { n, raw }: how things stand
   const seen = new Set(); // ids of the messages that were passed on
   const arrived = new Map(); // id -> when: those to confirm
+  const again = new Map(); // way and channel -> how often we may still say it because somebody asks, …
+  const due = new Map(); // … and { link, name } if somebody has asked in vain
   let number = 0;
   let beatAt = 0;
   let soon = null;
@@ -58,11 +83,16 @@ export function hostSide({ topics, links, onMessage }) {
 
   /** Rises, even from one visit of the page to the next. */
   const next = () => (number = Math.max(number + 1, Date.now()));
+  const onThis = (link, name) => `${links.indexOf(link)} ${name}`;
+  const send = (link, name, text) => {
+    due.delete(onThis(link, name)); // (whoever has asked for it gets it now)
+    link.send(topics[name], lock ? () => lock.seal(name, text) : text, name);
+  };
 
   const pulse = (to, more) => {
     const has = Object.fromEntries([...latest].map(([name, { n }]) => [name, n]));
-    const text = JSON.stringify({ n: next(), has, got: [...arrived.keys()], ...more });
-    to.forEach((link) => link.send(topics.beat, text, "beat"));
+    const text = JSON.stringify({ n: next(), has, got: [...arrived.keys()].slice(-MOST_CONFIRMED), ...more });
+    to.forEach((link) => send(link, "beat", text));
   };
   const beat = () => {
     beatAt = Date.now();
@@ -78,24 +108,37 @@ export function hostSide({ topics, links, onMessage }) {
     else soon ??= setTimeout(beat, wait);
   };
 
-  const isHeavy = (name) => latest.get(name).raw.length > HEAVY;
+  const isHeavy = (name) => latest.get(name)?.raw.length > HEAVY;
   const give = (link, name) => {
     const { n, raw } = latest.get(name);
-    link.send(topics[name], raw === "{}" ? `{"_n":${n}}` : `{"_n":${n},${raw.slice(1)}`, name);
+    send(link, name, raw === "{}" ? `{"_n":${n}}` : `{"_n":${n},${raw.slice(1)}`);
   };
-  const tell = (link, name) => {
-    if (!isHeavy(name) || link === links.find((l) => l.up)) give(link, name);
-  };
-  const tellAll = (link) => {
-    for (const name of latest.keys()) tell(link, name);
-    pulse([link]);
+  const isFor = (link, name) => !isHeavy(name) || link === links.find((l) => l.up);
+  const tell = (link, name) => isFor(link, name) && give(link, name);
+
+  /** Somebody asks for a channel over this way. If that happens too often, they get their answer a bit later. */
+  const answer = (link, name) => {
+    const often = name === "beat" ? BEATS : isHeavy(name) ? HEAVY_AGAIN : AGAIN;
+    const key = onThis(link, name);
+    const limit = `${key} ${often}`;
+    if (!again.has(limit)) again.set(limit, allowance(...often));
+    if (!again.get(limit)()) due.set(key, { link, name });
+    else if (name === "beat") pulse([link]);
+    else give(link, name);
   };
 
-  return {
-    up: tellAll,
+  const side = {
+    /** What a broker says for us, and where, when we are suddenly gone. */
+    lastWord: () => (lock ? { topic: topics.beat, payload: lock.will() } : { topic: topics.state, payload: "" }),
+
+    up(link) {
+      for (const name of latest.keys()) tell(link, name);
+      pulse([link]);
+    },
 
     /** How things stand on a channel from now on (null = nothing). */
     say(name, content) {
+      if (!topics[name]) return; // (an open room has no secrets)
       const raw = JSON.stringify(content ?? {});
       if (latest.get(name)?.raw === raw) return;
       latest.set(name, { n: next(), raw });
@@ -103,40 +146,53 @@ export function hostSide({ topics, links, onMessage }) {
       if (isHeavy(name)) beat(); // those on the other ways learn that there is something to ask for
     },
 
-    hear(link, _topic, text) {
-      if (text === HELLO) return tellAll(link);
+    hear(link, _topic, payload) {
+      const letter = lock ? lock.open(payload) : { text: payload.toString() };
+      if (!letter) return;
+      const { text, from } = letter;
       const msg = parseMessage(text);
       if (!msg) return;
       if (msg.type === "hello" || msg.type === "again") {
-        const wanted = Array.isArray(msg.want) ? msg.want.filter((name) => latest.has(name)) : [];
-        wanted.forEach((name) => (msg.type === "again" ? give : tell)(link, name));
-        return pulse([link]);
+        const wanted = text === HELLO ? latest.keys() : Array.isArray(msg.want) ? msg.want : [];
+        for (const name of new Set(wanted))
+          if (latest.has(name) && (msg.type === "again" || isFor(link, name))) answer(link, name);
+        return answer(link, "beat");
       }
+      if (lock && !from) return; // (they haven't said who they are)
+
       const { _id: id, ...message } = msg;
-      if (typeof id === "string" && id.length < 40) {
+      const isNumbered = isShort(id, 39);
+      if (lock && !(isNumbered && id.startsWith(`${from.id}-`))) return;
+      if ("deviceId" in message && !isShort(message.deviceId, 64)) return;
+      if (isNumbered) {
         const now = Date.now();
         if (now - (arrived.get(id) ?? 0) < 1000) return; // the same one, over another way
+        arrived.delete(id); // (the latest ones stand at the end)
         arrived.set(id, now);
         confirmSoon();
         if (seen.has(id)) return; // it was sent again, because the confirmation got lost
         seen.add(id);
-        if (seen.size > 2000) seen.delete(seen.values().next().value);
+        if (seen.size > MOST_IDS) seen.delete(seen.values().next().value);
       }
-      onMessage("up", message);
+      onMessage("up", message, from);
     },
 
     tick() {
       const now = Date.now();
       if (now - tickedAt > NAP) links.forEach((link) => link.hurry());
       tickedAt = now;
+      lock?.tick();
       if (now - beatAt >= BEAT) beat();
+      for (const { link, name } of [...due.values()]) answer(link, name);
     },
 
     /** The room closes: tell everybody. */
     close() {
       clearTimeout(soon);
       pulse(links, { bye: true });
-      links.forEach((link) => link.send(topics.state, "", "state")); // (how older versions learn of it)
+      if (!lock) links.forEach((link) => link.send(topics.state, "", "state")); // (how older versions learn of it)
     },
   };
+  lock?.watch((door) => side.say("door", door));
+  return side;
 }
