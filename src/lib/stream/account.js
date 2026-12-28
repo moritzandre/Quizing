@@ -70,6 +70,11 @@ const SHUT = 1500;
 /** Where the tokens lie while the page is being loaded anew, and after what time (ms) nobody has come back for them. */
 const KEEP = "quiznight.twitch";
 const KEPT = 10 * 60_000;
+/**
+ * Only on these pages a show goes on as soon as they have been loaded (App.jsx), and picks the tokens up at once. On any
+ * other one they would stay where they are, for every window that is opened from there.
+ */
+const GOES_ON = /^#\/(studio|play)\b/;
 
 const base64url = (bytes) =>
   btoa(String.fromCharCode(...bytes))
@@ -384,7 +389,7 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
 
   /** The page is going. If somebody needs the log-in here, the next one should find it. */
   function keep() {
-    if (!tokens || !listeners.size) return;
+    if (!tokens || !listeners.size || !GOES_ON.test(page.location.hash)) return;
     const { who, scopes } = state;
     try {
       page.sessionStorage.setItem(KEEP, JSON.stringify({ ...tokens, who, scopes, luggage, at: Date.now() }));
@@ -425,7 +430,10 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     ready: !!clientId,
     /** @returns {AccountState} */
     get: () => state,
-    /** @returns {() => void} no more news, please. (As long as anybody wants news, the log-in survives a reload.) */
+    /**
+     * As long as anybody wants news, the log-in survives a reload of the studio, or of the game.
+     * @returns {() => void} no more news, please
+     */
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

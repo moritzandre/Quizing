@@ -3,7 +3,8 @@
    --------------------------------------------------------------------
    Everything it can do is in lib/stream/desk.js; there is one per page, and
    it goes on while pages come and go. This is how a component looks at it.
-   As long as one does, the log-in survives a reload.
+   As long as one does, the log-in survives a reload of the studio or of the
+   game.
    ==================================================================== */
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";

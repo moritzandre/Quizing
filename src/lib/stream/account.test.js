@@ -95,7 +95,7 @@ const store = new Map();
 function openPage(more) {
   return Object.assign(new EventTarget(), {
     crypto: quick,
-    location: { origin: "https://nova.example", pathname: "/quiz/" },
+    location: { origin: "https://nova.example", pathname: "/quiz/", hash: "#/studio" },
     screenX: 100,
     outerWidth: 1300,
     BroadcastChannel: Line,
@@ -469,10 +469,21 @@ describe("a page that is loaded anew", () => {
     expect(account.get()).toMatchObject({ who: null, trouble: "gone" });
   });
 
-  it("doesn't keep what nobody uses: only a page with a show passes it on", async () => {
+  it("doesn't keep what nobody uses, nor what nobody would pick up where the page comes back", async () => {
     await reload(); // nobody asks for news on this one
     expect(await reload()).toBe(0);
     expect(account.get().who).toBe(null);
+    for (const [hash, left] of [
+      ["#/play", 1],
+      ["#/", 0], // the studio is still open, but this is the way home
+      ["", 0],
+    ]) {
+      await logIn();
+      account.subscribe(() => {});
+      page.location.hash = hash;
+      expect(await reload()).toBe(left);
+      expect(!!account.get().who).toBe(!!left);
+    }
   });
 
   it("knows what has happened while the browser had put it aside", async () => {
