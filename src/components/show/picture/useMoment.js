@@ -27,19 +27,21 @@ export function useMoment(room, missed) {
   const last = useRef(null);
   const now = useRef(null);
   now.current = { ...told, about, missed };
-  const [shown, setShown] = useState(null);
+  const [news, setNews] = useState(null);
   useEffect(() => {
     if (n === null) return;
     const old = last.current === null || n === last.current || n === 0;
     if (n || last.current === null) last.current = n;
-    if (old || now.current.missed) return;
-    const moment = now.current;
-    const timers = [
-      setTimeout(setShown, WAIT[moment.kind], moment),
-      setTimeout(setShown, WAIT[moment.kind] + LENGTH, null),
-    ];
-    return () => timers.forEach(clearTimeout);
+    if (!old && !now.current.missed) setNews(now.current);
   }, [n]);
+  // (Once it is on, it ends by itself, also if the host's page is loaded again and knows nothing of it any more.)
+  const [shown, setShown] = useState(null);
+  useEffect(() => {
+    if (!news) return;
+    const wait = WAIT[news.kind];
+    const timers = [setTimeout(setShown, wait, news), setTimeout(setShown, wait + LENGTH, null)];
+    return () => timers.forEach(clearTimeout);
+  }, [news]);
   // (the end of the game may be known a moment after the winner)
   return shown && (shown.about === about || shown.kind === "wins") ? shown : null;
 }
