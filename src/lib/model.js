@@ -35,6 +35,9 @@ export const ROUND_TYPES = [
 /** Round types that reuse the phone "choice" machinery (auto-scored fixed options). */
 export const BINARY_TYPES = ["choice", "truefalse", "higherlower"];
 
+/** Questions that can have a `note`: something to know about the answer, shown together with it. */
+export const NOTED_TYPES = [...BINARY_TYPES, "number", "typeit", "spectrum"];
+
 /**
  * Round types that can defer all reveals to an end-of-round review (pub-quiz
  * style, round `reveal: "end"`). The host-run interactive formats are excluded —
@@ -1291,6 +1294,8 @@ export function normalizeQuiz(raw) {
               points: num(q?.points, 10),
               note: text(q?.note),
             });
+          // additive: elsewhere it is only there if somebody has written one
+          else if (NOTED_TYPES.includes(r.type) && text(q?.note).trim()) it.note = text(q.note);
           if (r.type === "number")
             Object.assign(it, {
               q: text(q?.q),
@@ -2287,6 +2292,7 @@ const outcomeRows = (raw) =>
 
 /** The answer/reveal fields for the TV (only emitted once the host reveals). */
 function revealData(type, q) {
+  const note = NOTED_TYPES.includes(type) && str(q.note) ? { note: str(q.note) } : {};
   switch (type) {
     case "hints":
     case "jeopardy":
@@ -2302,16 +2308,16 @@ function revealData(type, q) {
     case "map":
       return { answer: { lat: numOrNull(q.lat), lng: numOrNull(q.lng), name: str(q.name) } };
     case "choice":
-      return { correct: num(q.correct, 0), options: strings(q.options) };
+      return { correct: num(q.correct, 0), options: strings(q.options), ...note };
     case "truefalse":
     case "higherlower":
       return { correct: num(q.correct, 0) === 1 ? 1 : 0, note: str(q.note) };
     case "number":
-      return { answer: numOrNull(q.answer), unit: str(q.unit) };
+      return { answer: numOrNull(q.answer), unit: str(q.unit), ...note };
     case "typeit":
-      return { answer: str(q.answer) };
+      return { answer: str(q.answer), ...note };
     case "spectrum":
-      return { target: Math.max(0, Math.min(100, num(q.target, 50))), band: Math.max(1, num(q.band, 15)) };
+      return { target: Math.max(0, Math.min(100, num(q.target, 50))), band: Math.max(1, num(q.band, 15)), ...note };
     case "toplist":
       // The full ranked list, exposed only once the host ends the board.
       return {
@@ -2706,7 +2712,7 @@ export function normalizeLive(raw) {
     if (r.correct != null) reveal.correct = num(r.correct, 0);
     if (Array.isArray(r.options)) reveal.options = strings(r.options).slice(0, 8);
     if (typeof r.unit === "string") reveal.unit = r.unit;
-    if (typeof r.note === "string") reveal.note = r.note; // true/false + higher/lower reveal fact
+    if (typeof r.note === "string") reveal.note = r.note; // something to know about the answer
     if (Array.isArray(r.places)) reveal.places = strings(r.places).slice(0, 50); // what the maps have shown
     if (r.target != null) reveal.target = Math.max(0, Math.min(100, num(r.target, 50))); // spectrum hidden position
     if (r.band != null) reveal.band = Math.max(1, num(r.band, 15)); // spectrum bullseye half-width

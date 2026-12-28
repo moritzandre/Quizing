@@ -2423,6 +2423,29 @@ describe("presenter payloads", () => {
     });
   });
 
+  it("a note on the answer comes with it, and not a moment earlier", () => {
+    const quiz = {
+      rounds: [
+        { type: "choice", questions: [{ q: "?", options: ["a", "b"], correct: 1, note: "why" }] },
+        { type: "truefalse", questions: [{ q: "?", correct: 1, note: "why" }] },
+        { type: "number", questions: [{ q: "?", answer: 4, note: "why" }] },
+        { type: "typeit", questions: [{ q: "?", answer: "x", note: "why" }] },
+        { type: "spectrum", questions: [{ q: "?", target: 40, note: "why" }] },
+        { type: "classic", questions: [{ q: "?", a: "x", note: "why" }] }, // (it has none)
+      ],
+    };
+    const seen = normalizeQuiz(quiz).rounds.map((_, ri) => {
+      const game = normalizeGame({ quiz, players: [{ id: "p", name: "P" }], ri, stage: "question" });
+      const closed = [buildPresentQ(game), buildLive(game)];
+      expect(JSON.stringify(closed.map((said, i) => (i ? normalizeLive : normalizePresent)(said)))).not.toContain(
+        "why",
+      );
+      return normalizeLive(buildLive({ ...game, revealed: true })).reveal.note;
+    });
+    expect(seen.slice(0, 5)).toEqual(Array(5).fill("why"));
+    expect(seen[5]).toBeFalsy();
+  });
+
   it("normalizeLive round-trips a true/false reveal (correct + note for the TV)", () => {
     const n = normalizeLive({ reveal: { correct: 1, note: "It's a myth." } });
     expect(n.reveal).toMatchObject({ correct: 1, note: "It's a myth." });

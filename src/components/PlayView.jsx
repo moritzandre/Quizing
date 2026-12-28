@@ -68,6 +68,7 @@ import {
   buildLive,
   buildHostAux,
   BINARY_TYPES,
+  NOTED_TYPES,
   BATCHABLE_TYPES,
   BATCH_NATIVE_INPUT,
   pickRecapVariant,
@@ -1854,6 +1855,10 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     </div>
   );
   const Reveal = <div className={`mt-7 ${WAY_ON}`}>{RevealBtn}</div>;
+  /* what else there is to know about the answer */
+  const Note = game.revealed && NOTED_TYPES.includes(round.type) && q.note && (
+    <p className={`qn-arrive qn-read mt-4 max-w-xl text-balance text-sm ${ON_SCENE}`}>{q.note}</p>
+  );
   const answerText = "qn-pop qn-answer font-bold text-indigo-600 dark:text-indigo-400";
   /* First the button that reveals the answer (and others next to it). Then the answer pops up,
      followed by what there is to say about it, and the way on. */
@@ -2264,7 +2269,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
         {game.revealed ? (
           <>
             <OutcomeStrip {...how} rows={rows.filter((r) => r.pts)} className="mt-4" />
-            {binary && q.note && <p className={`qn-arrive qn-read mt-4 max-w-xl text-sm ${ON_SCENE}`}>{q.note}</p>}
+            {Note}
             {Onwards}
           </>
         ) : (
@@ -2287,6 +2292,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
             <>
               <GuessTrack {...how} answer={q.answer} className={`mt-3 ${rows.length > 4 ? "short:hidden" : ""}`} />
               <OutcomeStrip {...how} brief={rows.length > 4} after="1.4s" className="mt-5 short:mt-3" />
+              {Note}
             </>
           ),
         })}
@@ -2315,6 +2321,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                 </p>
               )}
               <Outcome {...how} />
+              {Note}
             </>
           ),
         })}
@@ -2343,6 +2350,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
               {t("play.spectrumTargetAt", { n: q.target })}
             </p>
             <Outcome {...how} />
+            {Note}
             {Onwards}
           </>
         ) : (

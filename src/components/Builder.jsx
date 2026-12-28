@@ -657,6 +657,19 @@ function LadderPoints({ item, onChange, t }) {
   );
 }
 
+/** Something to know about the answer, shown together with it. */
+function NoteField({ item, onChange, className = "" }) {
+  const { t } = useI18n();
+  return (
+    <input
+      className={`${inputCls} ${className}`}
+      placeholder={t("builder.revealNote")}
+      value={item.note || ""}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
 /** A standalone "min points (fully revealed)" input for the clip/morph/fusion
  *  ladders, sitting beside their existing points + steps controls. */
 function MinPointsField({ value, onChange, t }) {
@@ -1808,6 +1821,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                 onChange={(e) => qRow(r, item, { points: +e.target.value || 0 })}
                               />
                             </div>
+                            <NoteField item={item} onChange={(note) => qRow(r, item, { note })} className="mt-2" />
                           </div>
                         )}
                       </SortableList>
@@ -1961,12 +1975,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                 ))}
                               </div>
                               <div className="mt-2 flex gap-2">
-                                <input
-                                  className={inputCls}
-                                  placeholder={t("builder.revealNote")}
-                                  value={item.note || ""}
-                                  onChange={(e) => qRow(r, item, { note: e.target.value })}
-                                />
+                                <NoteField item={item} onChange={(note) => qRow(r, item, { note })} />
                                 <input
                                   type="number"
                                   aria-label={t("builder.points")}
@@ -2040,6 +2049,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                 />
                               </label>
                             </div>
+                            <NoteField item={item} onChange={(note) => qRow(r, item, { note })} className="mt-2" />
                           </div>
                         )}
                       </SortableList>
@@ -2136,6 +2146,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                 answer={item.answer}
                                 onChange={(letters) => qRow(r, item, { letters })}
                               />
+                              <NoteField item={item} onChange={(note) => qRow(r, item, { note })} className="mt-3" />
                             </div>
                           );
                         }}
@@ -2232,6 +2243,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                 />
                               </label>
                             </div>
+                            <NoteField item={item} onChange={(note) => qRow(r, item, { note })} className="mt-2" />
                           </div>
                         )}
                       </SortableList>
