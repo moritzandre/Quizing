@@ -28,6 +28,9 @@ function ownSecret(who) {
   return secret;
 }
 
+/** Whose links lead to a page. (With another one it would look as if everything were fine, but nobody would hear it.) */
+const FITS = { seat: ["guest"], helper: ["helper"], picture: ["picture", "stage"] };
+
 /**
  * @param {string} key out of the link
  * @param {?string} who see `useWay`
@@ -35,5 +38,5 @@ function ownSecret(who) {
  */
 export function unlock(key, who) {
   const lock = createGuestLock(key, { secret: who ? ownSecret(who) : null });
-  return lock ? { code: lock.room, lock, extras } : { code: null };
+  return lock && FITS[who ?? "picture"].includes(lock.kind) ? { code: lock.room, lock, extras } : { code: null };
 }

@@ -65,12 +65,12 @@ export function useSeat(code) {
     report.current();
   }, []);
 
-  // (The host's door has to know its key as well, so we say it whenever somebody asks for the address.)
-  const pictureLink = useCallback(() => {
-    const { key, argument } = lock.picture();
-    say({ type: "stage", key }, { life: SCREEN_BEAT });
-    return linkTo(`#/live/${argument}`);
-  }, [lock, say]);
+  // The host's door has to know the key of our picture. It forgets it with us, so we say it whenever we come in: then
+  // the picture that is in somebody's OBS already comes back as well.
+  useEffect(() => {
+    if (inside) say({ type: "stage", key: lock.picture().key }, { life: SCREEN_BEAT });
+  }, [inside, lock, say]);
+  const pictureLink = useCallback(() => linkTo(`#/live/${lock.picture().argument}`), [lock]);
 
   return {
     status,

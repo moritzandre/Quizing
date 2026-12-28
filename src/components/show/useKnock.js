@@ -17,14 +17,15 @@ import { ticking } from "../../lib/ticker.js";
  *   to us: undefined = we haven't heard it yet, null = it doesn't know us
  * @returns {{me: {id: ?string, row: ?string, name: string, role: ?string, word: ?string, standing: ?("new"|"waiting"|
  *   "in"|"refused"|"out"|"old")}, knock: (card: {name: string, channel?: ?string, color?: ?string, emoji?: ?string}) =>
- *   void, leave: () => void}} `standing`: null = we don't know yet, "new" = nobody has knocked, "out" = we were in, and
- *   aren't any more, "old" = the host has made a new link since. `row` = our place at the table. `word` = what the host
- *   sees as well: so both can make sure that they mean the same person.
+ *   void, leave: () => void}} `standing`: null = we don't know yet, "new" = nobody has knocked (or we have left by
+ *   ourselves), "out" = we were in, and aren't any more, "old" = the host has made a new link since. `row` = our place
+ *   at the table. `word` = what the host sees as well: so both can make sure that they mean the same person.
  */
 export function useKnock({ connRef, lock, door }) {
   const [card, setCard] = useState(null); // how we have introduced ourselves, until somebody answers
+  const [left, setLeft] = useState(false); // of our own accord (the door goes on saying for a while that we aren't in)
   const wasIn = useRef(false);
-  const inside = door?.in === true;
+  const inside = door?.in === true && !left;
   const old = !!door?.old;
   const refused = door?.in === false;
 
@@ -42,15 +43,21 @@ export function useKnock({ connRef, lock, door }) {
     return ticking(SCREEN_BEAT, again);
   }, [card, connRef]);
 
+  const knock = useCallback((next) => {
+    setLeft(false);
+    setCard(next);
+  }, []);
   const leave = useCallback(() => {
+    setLeft(true);
     setCard(null);
-    connRef.current?.say({ type: "leave" }, { key: "leave", life: 0 });
+    connRef.current?.say({ type: "leave" }, { key: "knock", life: SCREEN_BEAT }); // (whatever was said last counts)
   }, [connRef]);
 
   let standing = null;
   if (inside) standing = "in";
   else if (old) standing = "old";
   else if (card) standing = "waiting";
+  else if (left) standing = "new";
   else if (refused) standing = wasIn.current ? "out" : "refused";
   else if (door === null) standing = "new";
 
@@ -63,7 +70,7 @@ export function useKnock({ connRef, lock, door }) {
       word: lock?.word() ?? null,
       standing,
     },
-    knock: setCard,
+    knock,
     leave,
   };
 }

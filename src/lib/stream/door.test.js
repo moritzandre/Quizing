@@ -149,6 +149,35 @@ describe("coming in", () => {
     door.hear(knock("Tom"), guest("b"));
     expect(standing(door)).toEqual({ Mia: "in", Mod: "waiting", Tom: "in" });
   });
+
+  it("doesn't let a crowd in just because the link has got around", () => {
+    const door = open();
+    door.letEverybodyIn(true);
+    for (let i = 0; i < 25; i++) door.hear(knock(`Guest ${i}`), guest(`g${i}`));
+    const count = (what) => door.get().guests.filter((one) => one.standing === what).length;
+    expect([count("in"), count("waiting")]).toEqual([20, 5]);
+    door.dismiss("g0");
+    door.letEverybodyIn(true); // (there is one place again)
+    expect([count("in"), count("waiting")]).toEqual([20, 4]);
+    door.admit("g24"); // (the host may)
+    expect(count("in")).toBe(21);
+  });
+
+  it("isn't excited about every millisecond", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    const lags = [141, 152, 160, 139, 149];
+    door.hear({ type: "seat", sound: true, ready: false, lag: 150 }, guest("a"));
+    const before = told.length;
+    for (const lag of lags) door.hear({ type: "seat", sound: true, ready: false, lag }, guest("a"));
+    expect(told.length).toBe(before);
+    expect(door.get().guests[0].lag).toBe(150);
+    door.hear({ type: "seat", sound: true, ready: false, lag: 460 }, guest("a"));
+    expect(door.get().guests[0].lag).toBe(450);
+    door.hear({ type: "seat", sound: true, ready: false, lag: null }, guest("a"));
+    expect(door.get().guests[0].lag).toBe(null);
+  });
 });
 
 describe("going", () => {

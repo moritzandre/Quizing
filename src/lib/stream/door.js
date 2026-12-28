@@ -18,8 +18,13 @@ import { KEPT } from "./viewers.js";
 
 /** More people than this don't wait at a door: somebody is playing tricks. */
 const MOST_WAITING = 30;
+/** Nor do more guests than this come in by themselves: the link has got around, and from now on the host decides. */
+const MOST_BY_THEMSELVES = 20;
 /** So long (ms) somebody who was turned away needn't knock again. */
 const TURNED_AWAY = 60_000;
+
+/** How long it takes somebody to be heard, as exactly (ms) as anybody needs it. (It is never the same twice.) */
+const roughly = (ms) => (ms === null ? null : Math.round(ms / 50) * 50);
 
 const KINDS = ["picture", "guest", "helper"];
 const LOGIN = /^[a-z0-9_]{1,25}$/;
@@ -86,6 +91,13 @@ export function createDoor(
   let everybody = false; // whoever has the link comes in right away
 
   const waiting = () => [...people.values()].filter((one) => one.standing === "waiting");
+  const isOpenTo = ({ role }) => {
+    if (!everybody || role !== "guest") return false; // (never a helper: whoever has that link would see all answers)
+    return (
+      [...people.values()].filter((one) => one.role === "guest" && one.standing !== "waiting").length <
+      MOST_BY_THEMSELVES
+    );
+  };
   const about = ({ id, row, cam, role, standing, name, channel, color, emoji, sound, ready, lag }) => {
     return { id, row, cam, role, standing, name, channel, color, emoji, sound, ready, lag, word: lock.word(id) };
   };
@@ -143,8 +155,7 @@ export function createDoor(
     const cam = was?.cam ?? camera(random);
     const one = { id, key, stage: null, row: id, cam, ...gone, ...card(msg), role, standing: "waiting", at: now() };
     people.set(id, one);
-    // (never a helper: whoever has that link would see all answers)
-    if (everybody && role === "guest") admit(id);
+    if (isOpenTo(one)) admit(id);
     else if (!was || Object.keys(one).some((k) => k !== "at" && was[k] !== one[k])) changed();
   };
 
@@ -195,7 +206,7 @@ export function createDoor(
       }
       const standing = msg.gone ? "away" : "in";
       if (msg.type === "seat" && standing === "in")
-        update(one, { standing, sound: !!msg.sound, ready: !!msg.ready, lag: numOrNull(msg.lag) });
+        update(one, { standing, sound: !!msg.sound, ready: !!msg.ready, lag: roughly(numOrNull(msg.lag)) });
       else update(one, { standing });
       if (msg.type === "stage" && one.stage !== msg.key) {
         one.stage = msg.key;
@@ -216,7 +227,7 @@ export function createDoor(
     /** From now on, whoever has the guests' link comes in right away (or, again, only knocks). */
     letEverybodyIn(yes) {
       everybody = yes;
-      if (yes) waiting().forEach((one) => one.role === "guest" && admit(one.id));
+      waiting().forEach((one) => isOpenTo(one) && admit(one.id));
     },
 
     /** A new link of this kind: the old one is worth nothing any more. Whoever is in stays in. */
