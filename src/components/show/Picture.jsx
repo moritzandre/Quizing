@@ -87,8 +87,8 @@ export default function Picture({ room, lost = false }) {
 
   /* ---- where everything lies ---- */
   const wanted = whereAll(room, upright);
-  const cams = wanted.layout.people.map((place) => place.cam);
-  const cameras = useSteps(playing && cams.some(Boolean) ? JSON.stringify(cams) : null, OPENING, CLOSING);
+  const seen = wanted.layout.people.flatMap(({ cam }, i) => (cam ? [wanted.tiles[i].id, cam] : []));
+  const cameras = useSteps(playing && seen.length ? JSON.stringify(seen) : null, OPENING, CLOSING);
   // As long as a camera can be seen, nothing moves away from under it.
   const kept = useRef(wanted);
   if (!cameras.leaving) kept.current = wanted;
