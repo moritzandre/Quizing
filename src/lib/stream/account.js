@@ -167,15 +167,22 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     }
   }
   // (sent like a form of a web page, which browsers do without asking the other side beforehand)
-  const form = (path, fields) =>
-    request(`${AUTH}/${path}`, { method: "POST", body: new URLSearchParams({ client_id: clientId, ...fields }) });
+  const form = (path, fields, how) =>
+    request(`${AUTH}/${path}`, {
+      method: "POST",
+      body: new URLSearchParams({ client_id: clientId, ...fields }),
+      ...how,
+    });
 
   const tokensOf = ({ ok, body }) =>
     ok && typeof body?.access_token === "string"
       ? { access: body.access_token, refresh: String(body.refresh_token ?? "") }
       : null;
-  /** Nobody needs these any more: from now on they are good for nothing, whoever may find them. */
-  const revoke = ({ access }) => form("revoke", { token: access });
+  /**
+   * Nobody needs these any more: from now on they are good for nothing, whoever may find them. That gets through even if
+   * the page is closed a moment later.
+   */
+  const revoke = ({ access }) => form("revoke", { token: access }, { keepalive: true });
 
   /** Whose token is this, and what may it do? "gone" = nobody's any more, "offline" = who knows. */
   async function look(access) {

@@ -256,7 +256,7 @@ export function privacy({ operator, database, login }) {
         { h: "Als Gast" },
         `Dein Name, deine Figur, deine Punkte und nach jeder Frage auch deine Antwort stehen im Bild, also im Stream und in seinen Aufzeichnungen, dazu dein Kanal, wenn dein Chat mitspielt, und deine Kamera, wenn du sie einschaltest.${
           login
-            ? " Hat der Host sein Twitch-Konto verbunden, kann das Spiel deinen Namen und deine Punkte auch auf seinem Kanal nennen, zum Beispiel im Chat."
+            ? " Hat der Host sein Twitch-Konto verbunden, kann das Spiel deinen Namen und deine Punkte auch auf seinem Kanal nennen, zum Beispiel im Chat, oder dort deinen Kanal empfehlen."
             : ""
         } Ein Spitzname reicht. Von den Zuschauern siehst du nur Summen.`,
         "Die Räume von Shows sind verschlüsselt. Die beiden [öffentlichen Server](#/privacy/home) erfahren weiterhin die IP-Adresse deines Geräts, aber nicht, was gespielt wird. Lesen kann das nur, wer einen Link zur Show hat. Gib deinen also nicht weiter und zeig ihn nicht im Stream.",
@@ -285,7 +285,7 @@ export function privacy({ operator, database, login }) {
                 list: [
                   "Dein Passwort gibst du nur bei Twitch ein. Das Spiel bekommt es nie zu sehen.",
                   "Den Zugang, den es stattdessen bekommt, behält es nur in dem Tab, in dem das Studio offen ist. Er geht an niemanden außer Twitch.",
-                  "Es tut nur, was du im Studio eingeschaltet hast. Was es in deinem Namen in den Chat schreibt, beginnt immer mit `[Quiz-Bot]`.",
+                  "Es liest damit die Chats, die mitspielen, und tut sonst nur, was du im Studio eingeschaltet hast. Was es in deinem Namen in den Chat schreibt, beginnt immer mit `[Quiz-Bot]`.",
                   "Trennen kannst du die Verbindung jederzeit im Studio. Deine Erlaubnis merkt sich Twitch, bis du sie in den [Einstellungen von Twitch](https://www.twitch.tv/settings/connections) entfernst.",
                 ],
               },

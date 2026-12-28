@@ -41,17 +41,19 @@ export function useShow(needed, onBuzz, { signs, onAbandoned }) {
     let made = null;
     let over = false;
     const open = async () => {
-      const [{ createConductor }, { normalizeStudio }, saved] = await Promise.all([
+      const [{ createConductor }, { normalizeStudio }, { deskOf }, saved] = await Promise.all([
         import("../lib/stream/chats.js"),
         import("../lib/stream/studio.js"),
+        import("../lib/stream/desk.js"),
         loadJSON("studio", null),
       ]);
       if (over) return;
-      made = createConductor({
-        memory: viewers,
-        settings: normalizeStudio(saved),
-        onBuzz: (press) => buzz.current(press),
-      });
+      const desk = deskOf();
+      made = createConductor(
+        { memory: viewers, settings: normalizeStudio(saved), onBuzz: (press) => buzz.current(press) },
+        // As soon as the host logs in, the chats are read with that account. Without one, that is how they are read anyway.
+        desk.ready ? { openChat: desk.openChat } : {},
+      );
       setShow(made);
     };
     open().catch((problem) =>

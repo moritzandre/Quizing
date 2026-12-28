@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { deskOf, openDesk } from "./desk.js";
 import { EXTRAS } from "./herald.js";
 import { emitCue } from "../cues.js";
+import { forgetEverything } from "../forget.js";
 import { translate } from "../../i18n/strings.js";
 import "../../i18n/show/account.js";
 
@@ -581,5 +582,25 @@ describe("what a page gets to see", () => {
   it("is one and the same wherever it is asked for", () => {
     expect(deskOf()).toBe(deskOf());
     expect(deskOf().ready).toBe(false); // (this site has no application at Twitch)
+  });
+
+  it("logs out when everything on this device is deleted, and doesn't wait for Twitch", async () => {
+    const left = { access: "a", refresh: "r", who: NOVA, scopes: ALL, luggage: null, at: Date.now() };
+    const shelf = new Map([["quiznight.twitch", JSON.stringify(left)]]);
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key) => shelf.get(key) ?? null,
+      removeItem: (key) => shelf.delete(key),
+    });
+    vi.stubGlobal("addEventListener", () => {});
+    vi.stubGlobal("fetch", (url) => new Promise(() => asked.push(new URL(url).pathname))); // (nobody answers)
+    try {
+      const mine = deskOf("quiz");
+      expect(mine.get().who).toEqual(NOVA);
+      await forgetEverything();
+      expect(mine.get().who).toBe(null);
+      expect(asked).toEqual(["/oauth2/validate", "/oauth2/revoke"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -9,12 +9,23 @@ function tab(hash, { memory = {}, framed = false } = {}) {
   const win = {
     location: { hash },
     history: { replaceState: (_state, _title, to) => (win.location.hash = to) },
-    sessionStorage: { getItem: (k) => memory[k] ?? null, setItem: (k, v) => (memory[k] = v) },
+    sessionStorage: {
+      getItem: (k) => memory[k] ?? null,
+      setItem: (k, v) => (memory[k] = v),
+      removeItem: (k) => delete memory[k],
+    },
     memory,
   };
-  win.parent = framed ? {} : win;
+  win.window = win;
+  win.parent = win.top = framed ? {} : win;
   return win;
 }
+
+/** What happens in a tab before the app is loaded. */
+const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+const NAMES = ["location", "sessionStorage", "history", "document", "localStorage", "window"];
+const early = new Function(...NAMES, /<script>([^]*?)<\/script>/.exec(html)[1]);
+const run = (win) => early(...NAMES.map((name) => win[name]));
 
 describe("addresses", () => {
   it("lead to a page and back", () => {
@@ -63,10 +74,6 @@ describe("addresses", () => {
   });
 
   it("have lost their key before the app is loaded", () => {
-    const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
-    const names = ["location", "sessionStorage", "history", "document", "localStorage", "window"];
-    const early = new Function(...names, /<script>([^]*?)<\/script>/.exec(html)[1]);
-    const run = (win) => early(...names.map((name) => win[name]));
     for (const [seg, name] of Object.entries({ join: "seat", host: "helper", live: "live" })) {
       const win = tab(`#/${seg}/${KEY}`);
       run(win);
@@ -84,6 +91,17 @@ describe("addresses", () => {
     noMemory.sessionStorage = null;
     run(noMemory);
     expect(guestPage(noMemory)).toEqual({ name: "live", code: KEY });
+  });
+
+  it("decide whether a host's access to Twitch, left there by the page before, stays", () => {
+    const left = (hash, how) => {
+      const win = tab(hash, { ...how, memory: { "quiznight.twitch": "x" } });
+      run(win);
+      return "quiznight.twitch" in win.memory;
+    };
+    for (const hash of ["#/studio", "#/play"]) expect(left(hash)).toBe(true);
+    for (const hash of ["", "#/", "#/player", "#/present/ABC123", `#/live/${KEY}`]) expect(left(hash)).toBe(false);
+    expect(left("#/stage", { framed: true })).toBe(true);
   });
 
   it("know a part of a page from a page", () => {

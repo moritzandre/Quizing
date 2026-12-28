@@ -20,6 +20,15 @@
           }
         } catch (e) {}
       })();
+      // While the studio or the game is being loaded anew, a host's access to Twitch waits in the tab's storage
+      // (src/lib/stream/account.js). Any other page throws it away. A frame doesn't: it shares that storage with its page.
+      (function () {
+        try {
+          if (window === window.top && !/^#\/(studio|play)\b/.test(location.hash)) {
+            sessionStorage.removeItem("quiznight.twitch");
+          }
+        } catch (e) {}
+      })();
       // Apply the saved (or OS-preferred) theme, the chosen edition and the wish for less motion
       // (see src/lib/still.js) before paint, to avoid a flash.
       (function () {

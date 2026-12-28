@@ -255,7 +255,7 @@ export function privacy({ operator, database, login }) {
         { h: "As a guest" },
         `Your name, your character, your points and, after each question, your answer are on screen, and so in the stream and its recordings, along with your channel if your chat plays, and your camera if you switch it on.${
           login
-            ? " If the host has connected their Twitch account, the game may also mention your name and your points on their channel, for example in the chat."
+            ? " If the host has connected their Twitch account, the game may also mention your name and your points on their channel, for example in the chat, or recommend your channel there."
             : ""
         } A nickname will do. Of the viewers, you only see totals.`,
         "The rooms of shows are encrypted. The two [public servers](#/privacy/home) still learn your device's IP address, but not what is being played. Only people with a link to the show can read that. So don't pass yours on, and don't show it in the stream.",
@@ -282,7 +282,7 @@ export function privacy({ operator, database, login }) {
                 list: [
                   "You only type your password on Twitch's own page. The game never gets to see it.",
                   "The access it gets instead is kept only in the tab in which the studio is open. It goes to nobody but Twitch.",
-                  "It only does what you have switched on in the studio. Whatever it writes into the chat in your name begins with `[Quiz-Bot]`.",
+                  "It reads the chats that play along with it, and otherwise only does what you have switched on in the studio. Whatever it writes into the chat in your name begins with `[Quiz-Bot]`.",
                   "You can disconnect in the studio at any time. Twitch remembers your permission until you remove it in [Twitch's settings](https://www.twitch.tv/settings/connections).",
                 ],
               },

@@ -25,7 +25,14 @@ describe("the studio", () => {
     const fresh = normalizeStudio(null);
     expect(fresh).toMatchObject({ way: "chat", seconds: 30, auto: true, names: "asked", cameras: "none", open: false });
     expect(normalizeStudio(fresh)).toEqual(fresh);
-    for (const rubbish of ["x", 5, [], { rights: 1, delays: [], scenes: null, seconds: "30", words: {} }])
+    for (const rubbish of [
+      "x",
+      5,
+      [],
+      { rights: 1, delays: [], scenes: null, seconds: "30", words: {} },
+      { twitch: { on: "start", texts: { start: 5, nonsense: "x" } } },
+      { twitch: { on: ["everything"], texts: "x" } },
+    ])
       expect(normalizeStudio(rubbish)).toEqual(fresh);
     const own = {
       ...fresh,
@@ -43,6 +50,7 @@ describe("the studio", () => {
       scenes: { on: true, game: "Quiz", cover: "Pause" },
       delays: { mira_plays: 4.5 },
       open: true,
+      twitch: { on: ["start", "pin"], texts: { start: "Come and play!" } },
     };
     expect(normalizeStudio(JSON.parse(JSON.stringify(own)))).toEqual(own);
     expect(normalizeStudio({ channel: "https://twitch.tv/x", delays: { "a b": 1, tom: -1, eva: 9 } })).toMatchObject({

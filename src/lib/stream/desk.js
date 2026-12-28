@@ -19,6 +19,7 @@
    ==================================================================== */
 
 import { onCue } from "../cues.js";
+import { beforeForgetting } from "../forget.js";
 import { leadersOf, rankStandings } from "../model.js";
 import { ticking } from "../ticker.js";
 import { idsOf, openAccount } from "./account.js";
@@ -365,6 +366,10 @@ const desks = new Map();
  * @param {string} [clientId] the application at Twitch, only in tests: usually it is that of this build
  */
 export function deskOf(clientId) {
-  if (!desks.has(clientId)) desks.set(clientId, openDesk(openAccount({ clientId })));
+  if (!desks.has(clientId)) {
+    const desk = openDesk(openAccount({ clientId }));
+    desks.set(clientId, desk);
+    beforeForgetting(() => void desk.logOut()); // (it has forgotten at once, and nobody has to wait for Twitch)
+  }
   return desks.get(clientId);
 }
