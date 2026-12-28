@@ -11,7 +11,7 @@ import { useEffect, useRef } from "react";
 import { playCanvas } from "../scene/playCanvas.js";
 import { useWindowSize } from "../useWindowSize.js";
 import { createBed, STILL } from "./bedEngine.js";
-import { OVER, planBed } from "./bedPlan.js";
+import { planBed } from "./bedPlan.js";
 import { useOutside } from "./useOutside.js";
 
 /**
@@ -32,7 +32,7 @@ export default function BedTrail({ current, total, present = false }) {
   }, [w, h, present, total, current, night, season]);
 
   if (total < 2) return null;
-  const { W, H, zoom } = planBed({ w, h, present, total, current });
+  const { W, H, zoom, build } = planBed({ w, h, present, total, current });
   return (
     <canvas
       ref={canvas}
@@ -42,7 +42,7 @@ export default function BedTrail({ current, total, present = false }) {
       style={{
         width: W * zoom,
         height: H * zoom,
-        marginTop: -OVER * zoom,
+        marginTop: -build.over * zoom,
         marginLeft: `calc(50% - ${(W * zoom) / 2}px)`,
       }}
     />

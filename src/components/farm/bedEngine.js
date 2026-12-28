@@ -14,7 +14,7 @@
 import { box, clamp, makeCanvas, seeded, smooth } from "../scene/pixelTools.js";
 import { animal, POSES } from "./animals.js";
 import { paintBeds } from "./bedPainter.js";
-import { BED, cropOfRound, FRONT, PATH, TALLEST } from "./bedPlan.js";
+import { cropOfRound, FRONT } from "./bedPlan.js";
 import { crop } from "./crops.js";
 import { BARN, SOIL, STRAW, TRIM, WET_SOIL, WOOD } from "./palette.js";
 import * as art from "./plotArt.js";
@@ -83,19 +83,25 @@ function rooted(picture, most) {
  * @returns {(ctx: CanvasRenderingContext2D, t: number) => void} Draws the bed as it is after t seconds.
  */
 export function createBed({ plan, current, night, season }) {
-  const { places, ends, W, H } = plan;
+  const { places, build, ends, W, H } = plan;
+  const { tallest } = build;
   const here = places[current];
   const quiz = { plan, current, season };
 
   /* ---- light ---- */
 
-  const ground = makeCanvas(W, H);
-  paintBeds(ground.getContext("2d"), quiz, night);
-  const lamp = { x: here.left + here.width - 1, y: here.bed.y + BED - FRONT - 1 };
+  const lamp = { x: here.left + here.width - 1, y: here.bed.y + here.bed.h - FRONT - 1 };
   // it hangs at the side, but what it is there for is the plant
   const light = { x: here.x + 4, y: lamp.y - 3, r: 62 };
-  const lit = night && art.inLight(W, H, [light], (ctx, dark) => paintBeds(ctx, quiz, dark));
   const near = (x, y) => 1.25 - Math.hypot(x - light.x, y - light.y) / light.r;
+  /** What stands still, and what it looks like next to the lantern: the rows in front of this one, or all the rest. */
+  const still = (front) => {
+    const canvas = makeCanvas(W, H);
+    paintBeds(canvas.getContext("2d"), quiz, night, front);
+    return [canvas, night && art.inLight(W, H, [light], (ctx, dark) => paintBeds(ctx, quiz, dark, front))];
+  };
+  const ground = still(false);
+  const before = here.bed !== places.at(-1).bed && still(true);
   /** How bright the lantern is: it takes two attempts to light it, and after that it flickers a little. */
   const brightness = (t) => {
     if (!night || t < LIGHT) return 0;
@@ -126,18 +132,19 @@ export function createBed({ plan, current, night, season }) {
     Array.from({ length: many }, (_, i) =>
       both(`${key} ${i} ${snow} ${most}`, (dark) => rooted(crop(key, i, { night: dark, snow }), most)),
     );
-  const own = growing(5, TALLEST);
+  const own = growing(5, tallest);
   const giant = own[4][0].height < LOW;
-  if (giant) own.push(both(`${key} giant ${snow}`, (dark) => art.giant(key, { night: dark, snow, most: TALLEST })));
+  if (giant) own.push(both(`${key} giant ${snow} ${tallest}`, (dark) => art.giant(key, { night: dark, snow, most: tallest }))); // prettier-ignore
   const ripe = GROW + STAGES[own.length - 1];
   const grown = own.at(-1)[0];
   const plants = [{ x: here.x, y: here.foot, late: 0, stages: own }];
   // where there is room for it, it brings two smaller ones of its kind along, which stand behind it
   if (here.roomy && grown.width < here.width - 4) {
-    const stages = growing(4, TALLEST - 7);
+    const stages = growing(4, tallest - 7);
     const aside = giant ? here.width / 2 - 4 : Math.min(here.width / 2 - 5, grown.width * 0.62);
+    const y = here.foot - build.depth;
     for (const side of [-1, 1])
-      plants.unshift({ x: here.x + Math.round(side * aside), y: here.foot - 4, late: 0.2 + side * 0.07, stages });
+      plants.unshift({ x: here.x + Math.round(side * aside), y, late: 0.2 + side * 0.07, stages });
   }
   const random = seeded(current * 7 + 5);
   const crumbs = Array.from({ length: 18 }, (_, i) => ({
@@ -190,7 +197,7 @@ export function createBed({ plan, current, night, season }) {
   /* ---- whoever comes along ---- */
 
   const who = WALKERS[current % WALKERS.length];
-  const road = here.bed.y + BED + PATH - 3;
+  const road = here.bed.y + here.bed.h + build.road;
   const goal = here.x - Math.max(10, Math.round(here.width * 0.42));
   // the first plot of a row is reached from the edge of the turf
   const start = here.left === here.bed.x + EDGE.side ? here.bed.x - ends + 6 : places[current - 1].x - 10;
@@ -307,7 +314,7 @@ export function createBed({ plan, current, night, season }) {
   /* ---- where the quiz ends ---- */
 
   const last = places.at(-1).bed;
-  const pole = { x: last.x + last.w + 3, y: last.y + BED - 2, h: 25 };
+  const pole = { x: last.x + last.w + 3, y: last.y + last.h - 2, h: last.h + 3 };
   const cloth = [...BARN, TRIM].map((hex) => art.toned(hex, night));
   const wood = WOOD.map((hex) => art.toned(hex, night));
   function drawPennant(ctx, t) {
@@ -329,24 +336,19 @@ export function createBed({ plan, current, night, season }) {
 
   const lantern = night && art.lantern(true);
   return (ctx, t) => {
-    ctx.drawImage(ground, 0, 0);
-    const glow = brightness(t);
-    if (glow) {
-      ctx.globalAlpha = glow;
-      ctx.drawImage(lit, 0, 0);
-      ctx.globalAlpha = 1;
-    }
+    show(ctx, ground, 0, 0, 1, t);
     drawPennant(ctx, t);
-    drawMole(ctx, t);
     for (const plant of plants) drawPlant(ctx, plant, t);
     if (night) {
       const [x, y] = [lamp.x - 3, lamp.y - lantern.height + 2];
       ctx.drawImage(lantern, x, y);
-      if (glow < 0.5) box(ctx, x + 2, y + 5, 3, 3, wood[3]);
+      if (brightness(t) < 0.5) box(ctx, x + 2, y + 5, 3, 3, wood[3]);
     }
     drawCrumbs(ctx, t);
     if (!snow) drawVisitor(ctx, t);
     if (who.child) drawChild(ctx, t);
     drawSomebody(ctx, who.kind, doing(t), t);
+    if (before) show(ctx, before, 0, 0, 1, t);
+    drawMole(ctx, t);
   };
 }
