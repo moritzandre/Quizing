@@ -1,0 +1,10 @@
+/* ====================================================================
+   THE STAGE IN A FRAME (StagePage.jsx, on <html class="qn-stage">)
+   ==================================================================== */
+
+/* What flies around during a game flies over the whole page around this one, not only up to the edge of the
+   frame: its effects and its confetti stand in for these (StageFrame.jsx). */
+.qn-stage #root > canvas,
+.qn-stage body > div:has(> .qn-confetti-piece) {
+  display: none !important;
+}
