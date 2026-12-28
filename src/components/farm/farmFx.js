@@ -56,6 +56,24 @@ function edgeOf(fx, at, i, n) {
   return { a, x: at.x + Math.cos(a) * rx * between(0.6, 1), y: at.y + Math.sin(a) * (at.h / 2) * between(0.6, 1) };
 }
 
+/** Every score that is on this page right now. */
+const allScores = () =>
+  new Set([...document.querySelectorAll("[data-entity]")].map((tile) => scoreOf(tile.dataset.entity)));
+
+/** Draws something that passes behind the scores: it stays longer than a moment, and they are there to be read. */
+function behind(scores, ctx, fx, draw) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, fx.W, fx.H);
+  for (const score of scores) {
+    const at = fx.find(score);
+    if (at) ctx.rect(half(at.x - at.w / 2), half(at.y - at.h / 2), half(at.w), half(at.h));
+  }
+  ctx.clip("evenodd");
+  draw();
+  ctx.restore();
+}
+
 /** Light things fly off an element to all sides. */
 function scatter(fx, selector, n, names, speed = [60, 150]) {
   const at = fx.find(selector);
@@ -308,20 +326,23 @@ function lastBell(fx, pace) {
     late: between(0, 0.4),
     until: between(1.7, 2.4),
   }));
+  const scores = allScores(); // at the lower edge of host and TV
   let t = 0;
   fx.add((ctx, dt) => {
     dt *= pace();
     t += dt;
-    for (const o of chase) {
-      // it comes in over the edge, and is blown out over it again
-      const inside = smooth(o.late, o.late + 0.35, t) - smooth(o.until, o.until + 0.35, t);
-      if (inside <= 0) continue;
-      o.s += o.v * (1.25 - 0.35 * t) * dt;
-      o.phase += o.beat * dt;
-      const [x, y] = at(o.s, (o.d + 3) * inside - 9 * (1 - inside) + Math.sin(o.phase * 0.7) * 3);
-      const picture = o.sides[Math.floor(o.phase) % o.sides.length];
-      ctx.drawImage(picture, half(x - picture.width / 2), half(y - picture.height / 2));
-    }
+    behind(scores, ctx, fx, () => {
+      for (const o of chase) {
+        // it comes in over the edge, and is blown out over it again
+        const inside = smooth(o.late, o.late + 0.35, t) - smooth(o.until, o.until + 0.35, t);
+        if (inside <= 0) continue;
+        o.s += o.v * (1.25 - 0.35 * t) * dt;
+        o.phase += o.beat * dt;
+        const [x, y] = at(o.s, (o.d + 3) * inside - 9 * (1 - inside) + Math.sin(o.phase * 0.7) * 3);
+        const picture = o.sides[Math.floor(o.phase) % o.sides.length];
+        ctx.drawImage(picture, half(x - picture.width / 2), half(y - picture.height / 2));
+      }
+    });
     return t < 2.8;
   });
   for (const side of W < 240 ? [1] : [-1, 1]) ring(fx, W / 2 + side * W * 0.42, side, pace);
@@ -488,32 +509,22 @@ function parade(fx) {
   });
 }
 
-const PLACES = ".qn-climb-row"; // everybody without a step on the podium stands in a list (PodiumClimb.jsx)
-
 /** A balloon rises beside the podium, with somebody in the basket. */
 function rise(fx, i, late) {
   const { W, H } = fx;
   const side = i % 2 ? 1 : -1;
   const x = W / 2 + side * (W / 2 - 29); // close to the edge, or it would hide the podium
   let t = -late;
-  let places = null;
+  let scores = null; // of those who stand in the list beside it
   fx.add((ctx, dt) => {
     t += dt;
     if (t < 0) return true;
     const picture = balloon(i);
     const y = H + 4 - 42 * t - 4 * t * t;
-    places ??= [...document.querySelectorAll(PLACES)].map((row) => PLACES + scoreOf(row.dataset.entity));
-    ctx.save();
-    // it passes behind the list, so that every score can be read
-    ctx.beginPath();
-    ctx.rect(0, 0, W, H);
-    for (const place of places) {
-      const at = fx.find(place);
-      if (at) ctx.rect(half(at.x - at.w / 2), half(at.y - at.h / 2), half(at.w), half(at.h));
-    }
-    ctx.clip("evenodd");
-    ctx.drawImage(picture, half(x - picture.width / 2 + Math.sin(t * 0.9 + i) * 5), half(y));
-    ctx.restore();
+    scores ??= allScores();
+    behind(scores, ctx, fx, () => {
+      ctx.drawImage(picture, half(x - picture.width / 2 + Math.sin(t * 0.9 + i) * 5), half(y));
+    });
     return y > -picture.height;
   });
 }
