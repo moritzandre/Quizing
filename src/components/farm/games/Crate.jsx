@@ -17,7 +17,14 @@ import { OUT, RIM, paintBlind, paintCrate } from "./crate.js";
 import { lanternOf, roosterOf, treadmillOf } from "./crateLife.js";
 
 const PICTURE = "pointer-events-none absolute max-w-none [image-rendering:pixelated]";
-const ABOVE = 8; // the blind starts that far above the opening, so that it can be pulled down a little
+
+/** How the blind goes up: somebody pulls at it, it gives way a little, and off it goes. */
+const PULL = [
+  { transform: "none", easing: "ease-in-out" },
+  { transform: "translateY(2.5%)", offset: 0.28, easing: "cubic-bezier(0.55, 0, 0.6, 1)" },
+  { transform: "translateY(-101%)" },
+];
+const ABOVE = 8; // it starts that far above the opening, so that there is something to pull down
 
 /* ---- day or night, whoever changes it ---- */
 const isNight = () => document.documentElement.classList.contains("dark");
@@ -72,7 +79,7 @@ function Piece({ piece, x, y, q, className = "z-10" }) {
 }
 
 /** A picture that has been painted once. */
-function Still({ paint, q, className, ...rest }) {
+function Still({ paint, q, ...rest }) {
   const canvas = useRef(null);
   useLayoutEffect(() => {
     const picture = paint();
@@ -82,7 +89,35 @@ function Still({ paint, q, className, ...rest }) {
     Object.assign(el.style, { width: `${picture.width * q}px`, height: `${picture.height * q}px` });
     el.getContext("2d").drawImage(picture, 0, 0);
   }, [paint, q]);
-  return <canvas ref={canvas} aria-hidden className={`${PICTURE} ${className}`} {...rest} />;
+  return <canvas ref={canvas} aria-hidden className={PICTURE} {...rest} />;
+}
+
+/** The blind in the opening, until the show begins. */
+function Blind({ hole, q, night, clock }) {
+  const cloth = useRef(null);
+  const [gone, setGone] = useState(false);
+  const [w, h] = [hole.w + 2, hole.h + ABOVE];
+  const paint = useMemo(() => () => paintBlind(w, h, night), [w, h, night]);
+  useEffect(() => {
+    let wait = 5; // tenths of a second; the title card is still in front of it then
+    let move = null;
+    const timer = setInterval(() => {
+      if (wait-- > 0 && !clock()) return;
+      clearInterval(timer);
+      move = cloth.current.animate(PULL, { duration: 620, fill: "forwards" });
+      move.onfinish = () => setGone(true);
+    }, 100);
+    return () => {
+      clearInterval(timer);
+      move?.cancel();
+    };
+  }, [clock]);
+  if (gone) return null;
+  return (
+    <div ref={cloth} className="absolute left-0" style={{ top: -ABOVE * q, height: h * q }}>
+      <Still paint={paint} q={q} />
+    </div>
+  );
 }
 
 /** What moves around the crate. */
@@ -120,7 +155,6 @@ export default function Crate({ className, lanes, round, clock, won, title, name
   const hole = useRef(null);
   const list = useRef(null);
   const [plan, setPlan] = useState(null);
-  const [blind, setBlind] = useState("down");
   const night = useSyncExternalStore(watchNight, isNight);
   const time = round ? seasonAt(round - 1).time : "summer";
 
@@ -136,18 +170,7 @@ export default function Crate({ className, lanes, round, clock, won, title, name
     return () => resize.disconnect();
   }, [lanes]);
 
-  useEffect(() => {
-    let wait = 5; // tenths of a second; the title card is still in front of it then
-    const timer = setInterval(() => {
-      if (wait-- > 0 && !clock()) return;
-      clearInterval(timer);
-      setBlind("up");
-    }, 100);
-    return () => clearInterval(timer);
-  }, [clock]);
-
   const front = useMemo(() => plan && (() => paintCrate({ ...plan, time, night })), [plan, time, night]);
-  const cloth = useMemo(() => plan && (() => paintBlind(plan.hole.w + 2, plan.hole.h + ABOVE, night)), [plan, night]);
   const text = (
     <div ref={list} className={`z-10 flex shrink-0 ${lanes ? "pl-1.5 pr-2 sm:px-3" : "flex-col px-1 py-1 sm:px-5"}`}>
       {names}
@@ -162,15 +185,7 @@ export default function Crate({ className, lanes, round, clock, won, title, name
         {lanes && text}
         <div ref={hole} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           {children}
-          {cloth && blind !== "gone" && (
-            <Still
-              paint={cloth}
-              q={plan.q}
-              className={`left-0 ${blind === "up" ? "qn-blind-up" : ""}`}
-              style={{ top: -ABOVE * plan.q }}
-              onAnimationEnd={() => setBlind("gone")}
-            />
-          )}
+          {plan && <Blind hole={plan.hole} q={plan.q} night={night} clock={clock} />}
         </div>
         {!lanes && text}
       </div>

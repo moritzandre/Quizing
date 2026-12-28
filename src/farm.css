@@ -64,21 +64,3 @@
   color: #ffd36b;
   text-shadow: 0 0 22px rgb(255 190 80 / 0.4);
 }
-
-/* ---- the blind of the crate that the minigames are played in (games/Crate.jsx) ----
-   (Not only in .farm: a TV shows the host's game even if it hasn't changed its clothes yet.) */
-.qn-blind-up {
-  animation: qn-blind-up 0.62s both;
-}
-@keyframes qn-blind-up {
-  from {
-    animation-timing-function: ease-in-out;
-  }
-  28% {
-    transform: translateY(2.5%);
-    animation-timing-function: cubic-bezier(0.55, 0, 0.6, 1);
-  }
-  to {
-    transform: translateY(-101%);
-  }
-}
