@@ -1,0 +1,103 @@
+/* ====================================================================
+   THE STUDIO'S OWN STYLES: what utilities can't say
+   --------------------------------------------------------------------
+   Only loaded with the studio. Little landscapes behind the drawings, one
+   for each edition by day and by night, letters that rise out of a chat,
+   and the dashes that run around what wants to be dragged into OBS.
+   ==================================================================== */
+
+/* ---- a little landscape ----
+   A sky, and a ground of blocks: --soil is as high as --ground, with two hills on it and a
+   lighter edge. --bits = stars, snow, seeds in the air. */
+.qn-land {
+  --ground: 24%;
+  --hill: 7px;
+  --lip: 3px;
+  background:
+    linear-gradient(var(--edge) var(--lip), var(--soil) 0) 6% calc(100% - var(--ground) + var(--hill)) / 21% var(--hill)
+      no-repeat,
+    linear-gradient(var(--edge) var(--lip), var(--soil) 0) 88% calc(100% - var(--ground) + var(--hill)) / 30%
+      var(--hill) no-repeat,
+    linear-gradient(var(--edge) var(--lip), var(--soil) 0) 0 100% / 100% var(--ground) no-repeat,
+    var(--bits, none),
+    var(--sky);
+  image-rendering: pixelated;
+}
+.space .qn-land {
+  --sky: linear-gradient(#b9c4ff, #e9d9fb 70%, #fbe6ee);
+  --soil: #a69bd3;
+  --edge: #c9c1ea;
+}
+.space.dark .qn-land {
+  --sky: linear-gradient(#100b2c, #2b1d62 70%, #56307a);
+  --soil: #4b4178;
+  --edge: #7f74b3;
+  --bits:
+    radial-gradient(#fffc 1px, transparent 1.3px) 5px 9px / 47px 39px,
+    radial-gradient(#fff8 1px, transparent 1.3px) 21px 3px / 71px 53px;
+}
+.xmas .qn-land {
+  --sky: linear-gradient(#a9d3f5, #e6f3fd);
+  --soil: #dbe7f3;
+  --edge: #fff;
+  --bits: radial-gradient(#fff 1.5px, transparent 1.8px) 9px 5px / 43px 37px;
+}
+.xmas.dark .qn-land {
+  --sky: linear-gradient(#0b1836, #2a4578);
+  --soil: #a9bfdd;
+  --edge: #eef5ff;
+  --bits: radial-gradient(#ffffffd0 1.2px, transparent 1.5px) 9px 5px / 43px 37px;
+}
+.farm .qn-land {
+  --sky: linear-gradient(#9fd8ff, #e9f7dc);
+  --soil: #6fa83a;
+  --edge: #9ed05c;
+}
+.farm.dark .qn-land {
+  --sky: linear-gradient(#101c3d, #45406b);
+  --soil: #33561f;
+  --edge: #5c8a37;
+  --bits: radial-gradient(#fff9 1px, transparent 1.3px) 5px 9px / 53px 41px;
+}
+
+/* ---- letters rise out of a chat ---- */
+.qn-rise-up {
+  opacity: 0;
+  animation: qn-rise-up 2.6s calc(var(--i, 0) * 0.55s) ease-out infinite;
+}
+@keyframes qn-rise-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6) rotate(-8deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 1;
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: translateY(-34px) scale(1) rotate(6deg);
+  }
+}
+
+/* ---- drag me ---- */
+.qn-ants {
+  stroke-dasharray: 11 8;
+  animation: qn-ants 0.8s linear infinite;
+}
+@keyframes qn-ants {
+  to {
+    stroke-dashoffset: -19;
+  }
+}
+
+.still .qn-rise-up {
+  opacity: 1;
+  animation: none;
+}
+.still .qn-ants {
+  animation: none;
+}

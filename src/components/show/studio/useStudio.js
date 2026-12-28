@@ -1,0 +1,139 @@
+/* ====================================================================
+   THE STUDIO, in one object
+   --------------------------------------------------------------------
+   What all its cards go by: how the show is set up, who is there, what is
+   going to be played, and what is still missing. Every card gets all of it
+   and picks what it needs.
+   ==================================================================== */
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useI18n } from "../../../i18n/I18nProvider.jsx";
+import { linkTo } from "../../../lib/address.js";
+import { HOST_DEVICE, isChat } from "../../../lib/model.js";
+import { beforeShow, chatsToPlay, isUntouched } from "../../../lib/stream/ready.js";
+import { rundownOf } from "../../../lib/stream/rundown.js";
+import { hostSits } from "../../../lib/stream/studio.js";
+import { useEdition } from "../../EditionProvider.jsx";
+import { useStore } from "../../useStore.js";
+import { hostOf, tableOf } from "../table.js";
+import { partiesOf, useQuizzes } from "./later.js";
+
+const PAGES = { picture: "live", guest: "join", helper: "host" };
+
+/** Has somebody taken one of the links along? (The studio may be left and come back to in between.) */
+let handedOut = false;
+
+/**
+ * @param {object} props of StudioView
+ * @returns {object} `settings` and `set(patch)`; `snapshot` (chats.js); `door` = the state of the show's room; `room`;
+ *   `quiz`, `rundown` (rundown.js); `me` = the host as everybody sees them; `guests` of the room, who also know whether
+ *   they are `seated`; `players` = who would score; `parties` = who shares a tile of the picture; `chats` = whose chats
+ *   are to play; `partOf(login)` = what a chat has to do with the show (see `chatNews`); `unseated` = whose chats don't
+ *   fit on the board; `ready` = what is missing (ready.js); `about` = the show as data/showTexts.js wants to know it;
+ *   `untouched` = somebody only has a look; `address(kind)` = one of the show's links, whole: to be called when somebody
+ *   takes it along, never to be shown; `end()` = the end of the show
+ */
+export function useStudio({ quizzes: all, show, room, game, onEnd }) {
+  const { t, lang } = useI18n();
+  const { edition } = useEdition();
+  const snapshot = useStore(show);
+  const { settings } = snapshot;
+  const { picture } = room;
+  const { links } = room.show;
+  const set = useCallback((patch) => show.set(patch), [show]);
+
+  const quizzes = useQuizzes(all);
+  const quiz = quizzes.find(({ id }) => id === settings.quizId) ?? quizzes[0];
+  useEffect(() => {
+    if (quiz.id !== settings.quizId) set({ quizId: quiz.id }); // (it has been deleted, or there never was one)
+  }, [quiz.id, settings.quizId, set]);
+  const { way, seconds, rights } = settings;
+  const rundown = useMemo(() => rundownOf(quiz, { way, seconds, rights }), [quiz, way, seconds, rights]);
+
+  const me = hostOf(settings, { t, edition });
+  const table = tableOf(settings, room.guests, { t, edition });
+  const guests = room.guests.map((one) => ({
+    ...one,
+    seated: way !== "guests" || one.role !== "guest" || table.some(({ id }) => id === one.row),
+  }));
+  const chats = chatsToPlay(settings, guests);
+  // (whoever was told to sit out in the last game does so in the next one, too)
+  const resting = (room.hostShow?.chats ?? []).filter(({ state }) => state === "off").map(({ login }) => login);
+  const partOf = (login) => ({ plays: table.some(({ chat }) => chat === login), rests: resting.includes(login) });
+  const players = table.filter((one) => !(isChat(one) && resting.includes(one.chat)));
+
+  // Everybody in the picture, the way ShowRoom tells it.
+  const face = (one) => {
+    const mine = one.id === HOST_DEVICE || one.chat === settings.channel;
+    const guest = guests.find(({ row }) => row === one.id);
+    const theirs = guest?.channel === settings.channel ? null : guest?.channel;
+    return {
+      ...one,
+      channel: one.chat || (mine ? settings.channel : theirs),
+      cam: settings.cameras === "all" && settings.cams === "ninja" ? (guest?.cam ?? null) : null,
+      host: mine,
+      asks: false,
+      chat: isChat(one),
+    };
+  };
+  const cast = [...(hostSits(settings) ? [] : [{ ...face(me), asks: true }]), ...players.map(face)];
+
+  const about = {
+    lang,
+    names: settings.names,
+    regulars: settings.regulars,
+    host: settings.name || settings.channel,
+    chats: chats.map(({ login }) => login),
+    guestChats: way === "guests" && settings.guestChats !== "off",
+  };
+
+  const [, setOut] = useState(handedOut);
+  const address = (kind) => {
+    handedOut = true;
+    setTimeout(() => setOut(true)); // (a page that changes while something is picked up ends the drag in Chrome)
+    return linkTo(`#/${PAGES[kind]}/${links?.[kind]}`);
+  };
+  const end = () => {
+    handedOut = false;
+    onEnd();
+  };
+
+  const offline = room.sealed && room.status === "error";
+  return {
+    settings,
+    set,
+    show,
+    snapshot,
+    room,
+    door: room.show.state,
+    offline,
+    quizzes,
+    quiz,
+    rundown,
+    game,
+    me,
+    guests,
+    picture,
+    players,
+    parties: partiesOf(cast),
+    chats,
+    partOf,
+    unseated: chats.filter(({ login }) => !partOf(login).plays).map(({ name }) => name),
+    ready: beforeShow({
+      settings,
+      snapshot,
+      door: room.show,
+      offline,
+      picture,
+      guests,
+      players,
+      part: partOf(settings.channel),
+      rounds: rundown.many,
+    }),
+    about,
+    untouched: isUntouched({ settings, guests, picture, handedOut, game }),
+    linked: !!links,
+    address,
+    end,
+  };
+}
