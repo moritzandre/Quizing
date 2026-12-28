@@ -188,9 +188,9 @@ export function layRoad({ W, H }, long = VEHICLE) {
     // it doesn't notice that the wheels slip: that is what makes the wagon slide back on the screen
     const x = cruise(t) - lurch * smooth(TIMES.go, TIMES.go + 0.3, t) - 2 * slip * smooth(8.2, 9.2, t) - place;
     const down = dip * smooth(TIMES.go + 0.2, TIMES.summer, t);
+    // (not before the wheels are in the air: the wagon would sink together with the ground)
     const up =
-      lift * smooth(TIMES.winter - 0.1, TIMES.jump, t) +
-      (dip + H * 1.1) * smooth(TIMES.jump - 0.1, TIMES.jump + 0.85, t);
+      lift * smooth(TIMES.winter - 0.1, TIMES.jump, t) + (dip + H * 1.1) * smooth(TIMES.jump, TIMES.jump + 0.85, t);
     return { x: t <= TIMES.go ? 0 : x, y: up - down, dip: down };
   };
 
