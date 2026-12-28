@@ -159,8 +159,9 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
   }
 
   async function clipOf(title) {
+    const host = me();
     const made = await helix("POST", "/clips", {
-      broadcaster_id: me(),
+      broadcaster_id: host,
       duration: CLIP,
       ...(title && { title: cut(title, 100) }),
     });
@@ -169,6 +170,7 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
     const { id, edit_url: edit } = made.data[0] ?? {};
     for (let i = 0; i < LOOKS && id; i++) {
       await wait(LOOK_PAUSE);
+      if (me() !== host) return no("gone"); // (and the next one to ask gets a clip of their own)
       const found = await helix("GET", "/clips", { id });
       if (found.ok && found.data.length) return { ok: true, url: page(found.data[0].url), edit: page(edit) };
     }

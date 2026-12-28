@@ -82,6 +82,7 @@ export function openDesk(account, { every = ticking } = {}) {
   const herald = createHerald({ memory: account.memory });
   const plans = []; // what happens later: {at, act}
   let clock = null;
+  let shouting = null; // stops the shout-outs that are on their way
   let over = null; // {id, at}: the show that has been played to the end, and when that was
   let betting = null; // the show whose viewers have been asked to bet
 
@@ -95,6 +96,7 @@ export function openDesk(account, { every = ticking } = {}) {
       const same = now.who?.id === known.who?.id;
       known = now;
       state = { ...state, ...now, ...(!same && NOTHING) };
+      if (!same) shouting?.abort();
     }
     return state;
   }
@@ -111,8 +113,10 @@ export function openDesk(account, { every = ticking } = {}) {
   }
   const job = (key, news) => ({ jobs: { ...get().jobs, [key]: news } });
   const begin = (key, what) => note(key, null, job(key, { ...what, busy: true }));
-  const finish = (key, { ok, reason }, what) =>
+  function finish(key, { ok, reason }, what) {
+    if (!get().jobs[key]) return; // whoever has asked for it isn't there any more
     note(key, ok ? null : reason, job(key, ok ? { ...what, busy: false } : null));
+  }
 
   const may = (key) => account.may(EXTRAS[key].needs);
   const can = (key) => isOn(state.extras, key) && may(key);
@@ -253,7 +257,6 @@ export function openDesk(account, { every = ticking } = {}) {
     return made;
   }
 
-  let shouting = null; // stops the shout-outs that are on their way
   /**
    * Shows the viewers where to follow the guests, one after the other, two minutes apart. See channel.shoutOut.
    * @param {string[]} logins the guests' channels; one that doesn't exist is left out

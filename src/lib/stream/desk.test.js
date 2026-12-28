@@ -352,6 +352,22 @@ describe("the desk", () => {
     expect([desk.get().jobs.clip.busy, desk.get().notes]).toEqual([true, {}]);
   });
 
+  it("makes one for whoever has asked for it, and tells nobody else what has become of it", async () => {
+    answer = (to) => fine(...(to === "GET /clips" ? [] : [{ id: "x" }]));
+    open(["clip"]);
+    desk.subscribe(desk.get); // (a page looks at it)
+    desk.clip(game());
+    await pass(7);
+    account.become({ who: null, scopes: [] });
+    account.become({ who: { id: "2", login: "somebody", name: "Somebody" }, scopes: ALL });
+    await pass(10);
+    desk.clip(game()); // (that is another channel)
+    expect(asked.filter(({ to }) => to === "POST /clips").map(({ query }) => query.broadcaster_id)).toEqual(["1", "2"]);
+    account.become({ who: NOVA });
+    await pass(100);
+    expect(desk.get()).toMatchObject({ notes: {}, jobs: { clip: null } });
+  });
+
   describe("shouts out the guests by the names of their channels", () => {
     const left = () => desk.get().jobs.shout?.left;
     const shouted = () =>
@@ -390,6 +406,19 @@ describe("the desk", () => {
       await pass(1);
       expect(shouted()).toEqual(["9", "8"]); // (ben_live has had one)
       expect(desk.get().jobs.shout).toEqual({ of: "g1", busy: false });
+    });
+
+    it("until the host disconnects, whoever connects after that", async () => {
+      desk.subscribe(desk.get); // (a page looks at it)
+      for (const who of [NOVA, { id: "2", login: "somebody", name: "Somebody" }]) {
+        desk.shoutOut(["ben_live", "cara_live", "dora_live"]);
+        await pass(130);
+        account.become({ who: null, scopes: [] });
+        account.become({ who, scopes: ALL });
+        await pass(260);
+        expect(desk.get()).toMatchObject({ notes: {}, jobs: { shout: null } });
+      }
+      expect(shouted()).toEqual(["9", "8", "7"]);
     });
 
     it("in one line, also if somebody starts them twice", async () => {
