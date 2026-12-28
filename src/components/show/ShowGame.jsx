@@ -66,10 +66,11 @@ export default function ShowGame({ show, room, ...game }) {
       <div className="min-w-0 flex-1">
         <PlayView {...game} show={show} room={room} parts={PARTS} side={{ open, turn }} />
       </div>
+      {/* (above everything that may lie over the game: a break must always be one click away) */}
       {open && beside && (
         <aside
           aria-label={t("show.game.panel")}
-          className={`qn-scroll z-20 h-full w-(--side) shrink-0 overflow-y-auto p-3 ${GROUND}`}
+          className={`qn-scroll z-60 h-full w-(--side) shrink-0 overflow-y-auto p-3 ${GROUND}`}
         >
           {panel}
         </aside>

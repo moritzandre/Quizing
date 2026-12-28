@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SCREEN_LIFE } from "../screens.js";
 import { createDoor } from "./door.js";
 
-/* The door without its locks: they are tried in seal.test.js. */
+/* The door without its locks: with them, it is tried in wayIn.test.js. */
 
 const HOUR = 60 * 60_000;
 let clock = 0;
@@ -104,7 +104,7 @@ describe("coming in", () => {
     const door = open();
     door.hear(knock("Mia"), guest("a"));
     door.admit("a");
-    expect(said).toEqual([["admit", "a", { role: "guest", name: "Mia" }]]);
+    expect(said).toEqual([["admit", "a", { role: "guest", name: "Mia", row: "a" }]]);
     expect(standing(door)).toEqual({ Mia: "in" });
     expect(door.hear({ type: "buzz", qKey: "0-0", name: "Host", deviceId: "host" }, guest("a"))).toEqual({
       type: "buzz",
@@ -136,7 +136,7 @@ describe("coming in", () => {
     expect(door.get().guests).toEqual([expect.objectContaining({ id: "new", row: "old", standing: "in" })]);
     expect(said.slice(1)).toEqual([
       ["dismiss", "old"],
-      ["admit", "new", { role: "guest", name: "Mia" }],
+      ["admit", "new", { role: "guest", name: "Mia", row: "old" }],
     ]);
     expect(open().get().guests).toEqual([expect.objectContaining({ id: "new", row: "old" })]);
   });

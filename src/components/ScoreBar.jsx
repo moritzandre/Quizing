@@ -13,7 +13,10 @@ import { useI18n } from "../i18n/I18nProvider.jsx";
 
 const fmtDelta = (n) => `${n < 0 ? "−" : "+"}${Math.abs(n)}`;
 
-/** Bottom score bar. `fixed` (default) pins it to the viewport; pass false to use it as a flex footer. */
+/**
+ * Bottom score bar. `fixed` (default) pins it to the viewport; pass false to use it as a flex footer. `keys` = the digits
+ * on the keyboard give points as well, so each player shows theirs.
+ */
 export default function ScoreBar({
   players,
   active,
@@ -24,6 +27,7 @@ export default function ScoreBar({
   sign = 1,
   onSignChange,
   fixed = true,
+  keys = true,
 }) {
   const { t } = useI18n();
   const signed = sign * value;
@@ -86,7 +90,7 @@ export default function ScoreBar({
                       : "border-stone-200 bg-white text-stone-900 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
                 }`}
               >
-                {active && i < 9 && (
+                {active && keys && i < 9 && (
                   <span className={`text-xs font-bold ${got ? "text-white/60" : "text-stone-300 dark:text-stone-600"}`}>
                     {i + 1}
                   </span>

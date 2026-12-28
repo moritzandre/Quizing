@@ -31,6 +31,7 @@ export const GAME = {
     "show.game.waitNot": "press again to stop waiting",
     // the host plays along
     "show.game.tapMap": "Tap the map to place your pin",
+    "show.game.armed": "The buzzer is open",
     "show.game.buzz": "Buzz",
     "show.game.space": "space",
     "show.game.yourAnswer": "Your answer",
@@ -70,6 +71,7 @@ export const GAME = {
     "show.game.counting": "Die Stimmen werden gezählt…",
     "show.game.waitNot": "noch mal drücken: nicht mehr warten",
     "show.game.tapMap": "Tippe auf die Karte, um deinen Pin zu setzen",
+    "show.game.armed": "Der Buzzer ist frei",
     "show.game.buzz": "Buzzern",
     "show.game.space": "Leertaste",
     "show.game.yourAnswer": "Deine Antwort",

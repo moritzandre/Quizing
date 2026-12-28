@@ -123,7 +123,7 @@ export function createDoor(
     }
     one.standing = "in";
     remember(); // (first: whoever is told that they are in stays in, whatever happens to this page)
-    lock.admit(id, { role: one.role, name: one.name });
+    lock.admit(id, { role: one.role, name: one.name, row: one.row });
     changed();
   };
 

@@ -1785,6 +1785,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           awarded={{}}
           onAward={toggleAward}
           fixed={false}
+          keys={!onAir.on}
           {...scoring}
         />
       )}
@@ -2045,7 +2046,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           key="armed"
           className="qn-pop inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-1.5 text-sm font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-300"
         >
-          <Radio size={14} className="qn-pulse" /> {t("play.buzzArmed")}
+          <Radio size={14} className="qn-pulse" /> {t(onAir.on ? "show.game.armed" : "play.buzzArmed")}
         </span>
       )}
       {buzzed && !onAir.plays && (
