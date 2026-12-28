@@ -1727,6 +1727,15 @@ const de = {
 export const STRINGS = { en, de };
 
 /**
+ * More texts, for parts that most people never open and that are therefore only loaded on demand (`i18n/show/`). Such
+ * a file calls this as soon as it is loaded, so it is enough to import it where the component is.
+ * @param {{en: Record<string, string>, de: Record<string, string>}} more
+ */
+export function addStrings(more) {
+  for (const lang of LANGS) Object.assign(STRINGS[lang], more[lang]);
+}
+
+/**
  * Translate a key for a language, interpolating {placeholders} from `vars`.
  * Falls back to English, then to the key itself.
  */
