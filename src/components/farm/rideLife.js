@@ -80,6 +80,64 @@ const LAMB_COLORS = {
   p: "#f0a0aa",
   t: "#e6dcdc",
 };
+/** A cow on the ice, its legs in all directions: from the side, from the front, and from behind. */
+const COW = [
+  [
+    "................h..h..",
+    "................hwwh..",
+    "...............bwwwwb.",
+    "...bbbwwwwwbbbwwwkwwp.",
+    "..wbbbbwwwbbbbbwwwwpp.",
+    ".twbbbwwwwwbbbwwwwpnp.",
+    "t.wwwwwwwwwwwwww.ppp..",
+    "t.wwwwwwwwwwwwg.......",
+    "..gwwwwwwwwwwwgw......",
+    "..gww.gppg...gww......",
+    ".gww..........gww.....",
+    "gww............gww....",
+    "kk..............kk....",
+  ],
+  [
+    ".....h......h.....",
+    ".....hwwwwwwh.....",
+    "....bbwwwwwwbb....",
+    ".....wkwwwwkb.....",
+    ".....wwwwwwbb.....",
+    ".....wppppppw.....",
+    "....bpnppppnpb....",
+    "...bbwppppppwbb...",
+    "...bbwwwwwwwwbb...",
+    "...gwwwwwwwwwwg...",
+    ".gww.gwwwwwwg.wwg.",
+    "gww............wwg",
+    "kk..............kk",
+  ],
+  [
+    ".....h......h.....",
+    ".....hwwwwwwh.....",
+    "....bbwwwbbwbb....",
+    ".....wwwbbbww.....",
+    "....wwwwwbwwww....",
+    "...bbwwwttwwwwb...",
+    "...bbbwwttwwwbb...",
+    "...bbwwwttwwwwb...",
+    "...gwwwwttwwwwg...",
+    "...gwwwppppwwwg...",
+    ".gww.gwppppwg.wwg.",
+    "gww............wwg",
+    "kk..............kk",
+  ],
+];
+const COW_COLORS = {
+  w: "#fffdf8",
+  g: "#cfc6d2",
+  b: "#574a52",
+  p: "#f9b9ae",
+  n: "#a8565e",
+  k: "#3a2c30",
+  h: "#e9cf95",
+  t: "#b9a9a4",
+};
 /** Sparrows: sitting, looking around, and two pictures of their flight. */
 const SPARROW = [
   ["..bb..", ".bbkbo", "dbbww.", ".dbw..", "..k..."],
@@ -89,11 +147,24 @@ const SPARROW = [
 ];
 const SPARROW_COLORS = { b: "#a8744a", d: "#6d4630", k: "#2b180e", w: "#f1e2c8", o: "#e8a03c" };
 
+/** Wild geese high up and far away, their wings up, level and down. */
+const GOOSE = [
+  ["d...d", ".dbd.", "..b.."],
+  [".....", "ddbdd", "..b.."],
+  ["..b..", ".dbd.", "d...d"],
+];
+
 const KITES = [
   { a: "#ff5d4a", b: "#ffd84a", c: "#e2433a", d: "#f2b52e" },
   { a: "#58b8f0", b: "#fff6e2", c: "#3a86cc", d: "#e2d3b4" },
 ];
 const KITE = [".....ab.....", "....aabb....", "...aaabbb...", "..aaaabbbb..", ".aaaaabbbbb.", "aaaaaabbbbbb", ".dddddccccc.", "..ddddcccc..", "...dddccc...", "...dddccc...", "....ddcc....", "....ddcc....", ".....dc.....", ".....dc....."]; // prettier-ignore
+
+const FLAME = [
+  ["...a...", "..aa...", "..aba..", ".aabaa.", ".abbba.", ".abcba.", ".abcba.", "..bcb..", "..bbb.."],
+  ["...a...", "...aa..", "..aba..", "..abaa.", ".aabba.", ".abbca.", ".abcba.", "..bcb..", "..bbb.."],
+  [".......", "..a.a..", "..aaa..", ".aaba..", ".abbaa.", ".acbba.", ".abcba.", "..bcb..", "..bbb.."],
+];
 
 /** Leaves on their way down, in four positions. */
 const LEAF = [
@@ -116,7 +187,7 @@ const LEAF_COLORS = [
  * @param {object} middle From `layMiddle`.
  */
 export function createLife({ W, H, night }, land, middle) {
-  const { road, station, spring, summer, autumn } = land;
+  const { road, station, spring, summer, autumn, winter } = land;
   const { base, at, upright } = road;
 
   const finish = (s, season, line) => {
@@ -140,6 +211,20 @@ export function createLife({ W, H, night }, land, middle) {
     lambs: () =>
       LAMB.flatMap((rows) => [false, true].map((flip) => picture(rows, LAMB_COLORS, "spring", ink("#7d6f7a"), flip))),
     sparrows: () => SPARROW.map((rows) => picture(rows, SPARROW_COLORS, "early", INK)),
+    geese: () =>
+      GOOSE.map((rows) => {
+        const s = createSheet(5, 3);
+        grid(s, rows, 0, 0, night ? { d: "#9cc7c2", b: "#c9e2d8" } : { d: "#5d7389", b: "#465a70" });
+        return canvasOf(s);
+      }),
+    /** Once around: looking to the right, at us, to the left, and away. */
+    cow: () =>
+      [
+        [0, false],
+        [1, false],
+        [0, true],
+        [2, false],
+      ].map(([n, flip]) => picture(COW[n], COW_COLORS, "winter", ink("#53465a"), flip)),
     kites: () => KITES.map((colors) => picture(KITE, colors, "autumn", ink("#7a3a24"))),
     leaves: () => LEAF_COLORS.flatMap((colors) => LEAF.map((rows) => picture(rows, colors, "autumn", null))),
     /** Balls of smoke, from the first one out of a chimney to the last. */
@@ -161,6 +246,14 @@ export function createLife({ W, H, night }, land, middle) {
       return canvasOf(s);
     },
   };
+  if (night)
+    /** A torch's flame, how it flickers. */
+    makers.flames = () =>
+      FLAME.map((rows) => {
+        const s = createSheet(7, 9);
+        grid(s, rows, 0, 0, { a: "#ff8a35", b: "#ffcb56", c: "#fff6cf" });
+        return canvasOf(s);
+      });
   const get = (name) => (art[name] ??= makers[name]());
 
   const put = (ctx, canvas, x, foot, snap = Math.round) =>
@@ -291,6 +384,20 @@ export function createLife({ W, H, night }, land, middle) {
       }
   };
 
+  /** Every now and then, wild geese cross the sky over the station: they are coming home from the south. */
+  const drawFlock = (ctx, clock, snap) => {
+    const pace = 15;
+    const x = ((clock * pace) % (W + 900)) - 60;
+    if (x > W + 90) return;
+    for (let i = 0; i < 9; i++) {
+      const row = Math.ceil(i / 2);
+      const side = i % 2 ? 1 : -1;
+      const beat = Math.floor(clock * 4.2 + row * 0.7 + (side > 0 ? 0.4 : 0)) % 4;
+      const y = H * (upright ? 0.33 : 0.27) - x * 0.05 + side * row * 4 + Math.sin(clock * 0.8 + i) * 1.2;
+      ctx.drawImage(get("geese")[beat === 3 ? 1 : beat], snap(x - row * 9 - (side > 0 ? 3 : 0)), snap(y));
+    }
+  };
+
   /* ---- along the road ---- */
 
   const seen = (camera, x, wide = 40) => x > camera.x - wide && x < camera.x + W + wide;
@@ -312,7 +419,8 @@ export function createLife({ W, H, night }, land, middle) {
       if (upright && i) return;
       const sway = t * 1.7 + i * 2;
       const x = hand.x + (i ? 62 : 26) + Math.sin(sway) * 9;
-      const y = hand.y - (i ? 74 : 104) * (upright ? 0.9 : 1) + Math.sin(sway * 1.6) * 5;
+      // on a phone the scarecrow stands in front of the road, and the kite has to get over the trees behind it
+      const y = hand.y - (upright ? 176 : i ? 74 : 104) + Math.sin(sway * 1.6) * 5;
       ctx.fillStyle = night ? "#a08a8a" : "#fff6e0";
       const n = 46;
       for (let k = 1; k < n; k++) {
@@ -376,8 +484,23 @@ export function createLife({ W, H, night }, land, middle) {
       else if (s < 2.4) creature(ctx, "crow", "fly", Math.floor(s * 13 + i) % 3, x + s * (96 - i * 26), y - s * 74 - s * s * 16, { snap });
     }
     drawKite(ctx, t, camera, snap);
-    if (night && seen(camera, autumn.lantern.x)) drawHalo(ctx, autumn.lantern);
+    if (night) {
+      for (const lantern of [autumn.lantern, ...winter.lanterns]) if (seen(camera, lantern.x)) drawHalo(ctx, lantern);
+      for (const [i, torch] of winter.torches.entries()) {
+        if (!seen(camera, torch.x)) continue;
+        drawHalo(ctx, torch);
+        ctx.drawImage(get("flames")[Math.floor(t * 11 + i * 1.7) % FLAME.length], torch.x - 3, torch.y - 5);
+      }
+    }
   }; // prettier-ignore
+
+  /** Somebody has gone onto the frozen lake, and slides to and fro now, always turning. */
+  const drawCow = (ctx, t, snap) => {
+    const { x, y, rx, slide } = middle.lake;
+    const [a, b] = slide.map((v) => x + rx * v);
+    const f = 0.5 - 0.5 * Math.cos(((t - TIMES.winter - 0.4) / 1.7) * Math.PI);
+    put(ctx, get("cow")[Math.floor(t * 5.5) % 4], a + (b - a) * f, y + 4, snap);
+  };
 
   /** What moves in the middle ground (`from` … `to` = the part of it that can be seen). */
   const drawMiddle = (ctx, { t, clock, snap }, from, to) => {
@@ -387,9 +510,11 @@ export function createLife({ W, H, night }, land, middle) {
       const { canvas, x, y } = sails[Math.floor((t || clock) * 9) % sails.length];
       ctx.drawImage(canvas, snap(hub.x + x), snap(hub.y + y));
     }
+    if (t < TIMES.winter - 0.4) return;
     const { chimney } = middle.hut;
-    if (chimney.x > from - 20 && chimney.x < to + 20 && t > TIMES.winter - 1.6)
+    if (chimney.x > from - 20 && chimney.x < to + 20)
       drawSmoke(ctx, chimney.x, chimney.y, clock, { wind: 3, high: 30, many: 6, strong: 0.6, snap });
+    if (middle.lake.x - middle.lake.rx < to) drawCow(ctx, t, snap);
   };
 
   /* ---- in the air ---- */
@@ -413,7 +538,8 @@ export function createLife({ W, H, night }, land, middle) {
   const drawAir = (ctx, { t, snap }, camera, near) => {
     if (t <= TIMES.go || t > TIMES.jump + 1) return;
     const wide = W + 40;
-    const fresh = smooth(TIMES.go, TIMES.go + 0.8, t);
+    // it sets in with the ride, and thins out once the wagon is in the air
+    const fresh = smooth(TIMES.go, TIMES.go + 0.8, t) * (1 - smooth(TIMES.jump, TIMES.jump + 0.8, t));
     for (let i = near ? 0 : 1; i < amount; i += 2) {
       const pace = near ? 1 + dice(i, 1) * 0.55 : 0.62 + dice(i, 1) * 0.34;
       const sx = ((((dice(i, 2) * wide - camera.x * pace) % wide) + wide) % wide) - 20;
@@ -442,13 +568,21 @@ export function createLife({ W, H, night }, land, middle) {
         ctx.fillRect(snap(px), snap(y), 1, 1);
       } else {
         ctx.fillStyle = FLAKES[i % FLAKES.length];
-        const size = near ? 2 + (i % 5 === 0 ? 1 : 0) : 1 + (i % 3 === 0 ? 1 : 0);
-        ctx.fillRect(snap(px), snap(y), size, size);
+        const [fx, fy] = [snap(px), snap(y)];
+        if (near && i % 5 === 0) {
+          // a big one is a little star
+          ctx.fillRect(fx + 1, fy, 1, 3);
+          ctx.fillRect(fx, fy + 1, 3, 1);
+        } else {
+          const size = near || i % 3 === 0 ? 2 : 1;
+          ctx.fillRect(fx, fy, size, size);
+        }
       }
     }
   };
 
   return {
+    drawFlock,
     drawStation,
     drawRoadside,
     drawMiddle,

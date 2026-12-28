@@ -25,6 +25,7 @@ import {
   trace,
 } from "./rideBrush.js";
 import { BACKDROPS, DISC } from "./rideLooks.js";
+import { YEAR } from "./rideRoad.js";
 
 /** How coarse the colours of a sky are: that is what makes it dither. */
 const STEP = 7;
@@ -44,37 +45,33 @@ const over = (c, to, f) => {
 
 /* ---- clouds ---- */
 
-/**
- * Puffs [x, y, r] as one cloud, a few of them at a time: the lower ones are in front, each has a bright crown, and the
- * cloud frays out at its foot.
- */
-function* puffy(w, h, puffs, tones, foot = h, seed = 1, shift = 0) {
-  const s = createSheet(w, h);
-  const noise = valueNoise(seeded(seed * 7 + 3), 32);
-  const order = [...puffs].sort((a, b) => a[1] + a[2] * 0.55 - b[1] - b[2] * 0.55);
+/** Puffs [x, y, r] on a sheet, a few of them at a time; the lower ones are in front. `shade` = the ink of a spot. */
+function* heap(s, puffs, shade) {
   let painted = 0;
-  for (const [cx, cy, r] of order) {
+  for (const [cx, cy, r] of [...puffs].sort((a, b) => a[1] + a[2] * 0.55 - b[1] - b[2] * 0.55)) {
     painted += r * r;
-    if (painted > 6000) {
+    if (painted > 4500) {
       yield;
-      painted = 0;
+      painted = r * r;
     }
-    each(s, cx - r, cy - r, r * 2 + 1, Math.min(r * 2 + 1, foot - cy + r), (x, y) => {
+    each(s, cx - r, cy - r, r * 2 + 1, r * 2 + 1, (x, y) => {
       const nx = (x + 0.5 - cx) / r;
       const ny = (y + 0.5 - cy) / r;
-      const d = nx * nx + ny * ny;
-      if (d > 1 || y > foot - 1.5 - noise(x / 7, 9) * h * 0.12 - (bayer(x, y) - 0.5) * 2) return 0;
-      const own = 0.52 + nx * 0.34 + ny * 0.6 - Math.sqrt(1 - d) * 0.1;
-      const all = (y / foot) * 0.62 + (x / w) * 0.2;
-      return tone(
-        tones,
-        clamp(own * 0.62 + all * 0.62 - 0.13 + (noise((x + shift) / 5, y / 4) - 0.5) * 0.16, 0, 0.999),
-        x,
-        y,
-        0.6,
-      );
+      return nx * nx + ny * ny > 1 ? 0 : shade(x, y, nx, ny);
     });
   }
+}
+
+/** Puffs as a cloud of its own: each has a bright crown, and at its foot it frays out. */
+function* puffy(w, h, puffs, tones, { foot = h, seed = 1 } = {}) {
+  const s = createSheet(w, h);
+  const noise = valueNoise(seeded(seed * 7 + 3), 32);
+  yield* heap(s, puffs, (x, y, nx, ny) => {
+    if (y > foot - 1.5 - noise(x / 7, 9) * h * 0.12 - (bayer(x, y) - 0.5) * 2) return 0;
+    const own = 0.52 + nx * 0.34 + ny * 0.6 - Math.sqrt(1 - nx * nx - ny * ny) * 0.1;
+    const f = own * 0.62 + (y / foot) * 0.38 + (x / w) * 0.12 - 0.13;
+    return tone(tones, clamp(f + (noise(x / 5, y / 4) - 0.5) * 0.16, 0, 0.999), x, y, 0.6);
+  });
   return s;
 }
 
@@ -110,8 +107,7 @@ function* fairCloud(w, tones, seed) {
     h + up,
     all.map(([x, y, r]) => [x, y + up, r]),
     tones,
-    Math.round(h * 0.9) + up,
-    seed,
+    { foot: Math.round(h * 0.9) + up, seed },
   );
 }
 
@@ -128,7 +124,7 @@ function* tower(w, h, tones, seed) {
     for (let x = -half; x <= half; x += w * 0.09)
       puffs.push([lean + x + (rnd() - 0.5) * w * 0.05, y + (rnd() - 0.5) * h * 0.07, w * (0.055 + rnd() * 0.055)]);
   }
-  return yield* puffy(w, h, crowned(puffs, rnd), tones, h + 9, seed);
+  return yield* puffy(w, h, crowned(puffs, rnd), tones, { foot: h + 9, seed });
 }
 
 /** A long flat bank of cloud, lit from above; `ragged` = how much it frays. */
@@ -167,17 +163,23 @@ const VEILS = {
   winter: { long: 150, high: 18, from: 0.44, to: 0.8, power: 0.5 },
 };
 
-/** Where on the screen the sun or the moon of every season stands. */
-const discPlace = ({ W, H }) => ({ x: Math.round(W * DISC.x), y: Math.round(H * DISC.y * (W < H ? 0.72 : 1)) });
+/** Thin clouds high up in the sky of a season: how much of them there is at a place (0 … 1). */
+function wisps(season, W) {
+  const noise = valueNoise(seeded(season.length * 5 + 9), 64);
+  const { long, high, from, to, power } = VEILS[season];
+  return { noise, at: (x, y) => smooth(from, to, fractal(noise, x / long + 5, y / high + (x / W) * 1.3, 4)) * power };
+}
+
+/** Where on the screen the sun or the moon stands all year. */
+export const discPlace = ({ W, H }) => ({ x: Math.round(W * DISC.x), y: Math.round(H * DISC.y * (W < H ? 0.72 : 1)) });
 
 /**
- * The sky of a season, a few rows at a time.
+ * The sky of a season without its sun, a few rows at a time. The glow around the sun is part of it, except in winter:
+ * there it goes down together with the sun.
  * @param {{W: number, H: number, u: number, night: boolean}} home
  * @param {string} season
  * @param {{w: number, horizon: number}} size How wide the picture is, and the last row that can be seen above the hills.
- * @returns {Generator<void, {canvas: HTMLCanvasElement, face: ?{canvas: HTMLCanvasElement, x: number, y: number}}>}
- *   `face` = the sun or the moon as a picture of its own. Only winter has one: there it has to go down before the giant
- *   one comes up. Everybody else's is part of the sky.
+ * @returns {Generator<void, {canvas: HTMLCanvasElement}>}
  */
 export function* paintSky({ W, H, u, night }, season, { w, horizon }) {
   const look = BACKDROPS[season][night ? "night" : "day"];
@@ -185,15 +187,12 @@ export function* paintSky({ W, H, u, night }, season, { w, horizon }) {
   const s = createSheet(w, horizon);
   const stops = look.sky.map(rgb);
   const last = stops.length - 1;
-  const { glow: glowHex, power, thin } = look.disc;
+  const { power } = look.disc;
   const disc = { ...discPlace({ W, H }), r: Math.round(u * look.disc.r) };
-  const reach = disc.r + Math.round(u * 0.17);
-  const own = season === "winter" ? createSheet(reach * 2 + 1, reach * 2 + 1, disc.x - reach, disc.y - reach) : null;
-  const glow = rgb(glowHex);
-  const face = look.disc.tones.map(rgb);
+  const glow = rgb(look.disc.glow);
+  const winter = season === "winter";
   const [light, middle] = look.clouds.map(rgb);
-  const noise = valueNoise(seeded(season.length * 5 + 9), 64);
-  const veil = VEILS[season];
+  const { noise, at: wisp } = wisps(season, W);
   const c = [0, 0, 0];
 
   for (let y = 0, i = 0; y < horizon; y++) {
@@ -223,32 +222,12 @@ export function* paintSky({ W, H, u, night }, season, { w, horizon }) {
           if (chance(x, y, 5) < band * 0.06) over(c, [255, 255, 255], 0.3 + chance(x, y, 6) * 0.55);
         }
       }
-      const near = 0.42 * Math.exp(-(d - disc.r) / (u * 0.07));
-      over(c, glow, power * (0.5 * Math.exp(-(((d - disc.r) / (u * 0.42)) ** 2)) * (own ? 0.4 : 1) + (own ? 0 : near)));
-      if (own && d < reach)
-        dot(
-          own,
-          x,
-          y,
-          pack(...glow, (Math.floor(power * near * smooth(reach, disc.r, d) * 24 + bayer(x, y)) / 24) * 255),
-        );
-      const n = fractal(noise, x / veil.long + 5, y / veil.high + (x / W) * 1.3, 4);
-      const v = smooth(veil.from, veil.to, n) * veil.power;
+      const wide = 0.5 * Math.exp(-((Math.max(0, d - disc.r) / (u * 0.42)) ** 2));
+      over(c, glow, power * (winter ? wide * 0.4 : wide + nearDisc(d - disc.r, u)));
+      const v = wisp(x, y);
       if (v > 0) {
         const lit = clamp(1.1 - d / (u * 1.1), 0.2, 1);
         over(c, night ? middle : light, v * (night ? 0.3 + lit * 0.4 : 0.36 + lit * 0.36));
-      }
-      if (d <= disc.r && !(thin && Math.hypot(dx - disc.r * 0.62, dy + disc.r * 0.2) < disc.r * 0.98)) {
-        let dark = 0.28 + (dy * 0.55 + dx * 0.4) / (disc.r * 1.9);
-        if (night && !thin)
-          for (const [sx, sy, sr] of SEAS)
-            if (Math.hypot(dx / disc.r - sx, dy / disc.r - sy) < sr + (noise(x / 3, y / 3) - 0.5) * 0.1) dark += 0.3;
-        const tones =
-          face[Math.min(face.length - 1, Math.floor(clamp(dark, 0, 0.999) * (face.length - 1) + bayer(x, y)))];
-        if (own) dot(own, x, y, pack(...tones));
-        else over(c, tones, 1);
-        // the evening moon rises behind bars of cloud
-        if (night && season === "autumn" && dy > -disc.r * 0.5) over(c, stops[4], smooth(0.2, 0.62, v) * 0.72);
       }
       s.px[i] = coarse(c, x, y);
     }
@@ -314,9 +293,64 @@ export function* paintSky({ W, H, u, night }, season, { w, horizon }) {
       yield;
     }
   }
-  return { canvas: canvasOf(s), face: own && { canvas: canvasOf(own), x: own.x0, y: own.y0 } };
+  return { canvas: canvasOf(s) };
 }
 const STARS = inks(["#ffffff", "#d3e2ff", "#ffeec8", "#9fb6dc"]);
+/** How bright it is right beside the sun. */
+const nearDisc = (d, u) => 0.42 * Math.exp(-Math.max(0, d) / (u * 0.07));
+
+/** In how many pictures the sun (or the moon) of one season turns into the next one's. */
+export const PHASES = 8;
+
+/**
+ * The sun or the moon behind the seasons. There is only one of it, or two would be in the sky while a front goes by.
+ * By night a year goes by: the full moon wanes to a sickle in summer, is gone for a moment, and comes back as the big
+ * evening moon.
+ * @param {{W: number, H: number, u: number, night: boolean}} home
+ * @param {number} n Which one: `PHASES * i` = the one of season i (0 = spring), and in between it changes.
+ * @returns {{canvas: HTMLCanvasElement, x: number, y: number}} x/y = where its left upper corner belongs.
+ */
+export function paintFace({ W, H, u, night }, n) {
+  const i = Math.min(YEAR.length - 2, Math.floor(n / PHASES));
+  const f = n / PHASES - i;
+  const [from, to] = [YEAR[i], YEAR[i + 1]].map((season) => BACKDROPS[season][night ? "night" : "day"]);
+  const mix = (a, b) => a + (b - a) * f;
+  const { x: cx, y: cy } = discPlace({ W, H });
+  const r = mix(Math.round(u * from.disc.r), Math.round(u * to.disc.r));
+  // winter brings its glow along
+  const glowing = i === 2 ? f : 0;
+  const glow = rgb(to.disc.glow);
+  const reach = Math.ceil(r + (glowing ? u * 0.17 : 1));
+  const s = createSheet(reach * 2 + 1, reach * 2 + 1, cx - reach, cy - reach);
+  // the shadow on it: how far beside its middle, 2.2 = not on it any more
+  const shadow = night ? mix(...[2.2, 0.62, -2.2, -2.2].slice(i, i + 2)) : 2.2;
+  const seen = Math.min(1, Math.abs(shadow) / 0.62);
+  const { noise, at: wisp } = wisps("autumn", W);
+  const bars = night ? [0, 0, 1, 0].slice(i, i + 2).reduce(mix) : 0;
+  const [faceA, faceB] = [from, to].map(({ disc }) => disc.tones.map(rgb));
+  const bar = rgb(BACKDROPS.autumn.night.sky[4]);
+  each(s, s.x0, s.y0, s.w, s.h, (x, y) => {
+    const dx = x + 0.5 - cx;
+    const dy = y + 0.5 - cy;
+    const d = Math.hypot(dx, dy);
+    if (d > r || Math.hypot(dx - r * shadow, dy + r * 0.2 * seen) < r * (1.04 - 0.06 * seen)) {
+      const near = glowing * to.disc.power * nearDisc(d - r, u) * smooth(reach, r, d);
+      return d > r && near > 0.02 ? pack(...glow, (Math.floor(near * 24 + bayer(x, y)) / 24) * 255) : 0;
+    }
+    let dark = 0.28 + (dy * 0.55 + dx * 0.4) / (r * 1.9);
+    if (night && Math.abs(shadow) > 1)
+      for (const [sx, sy, sr] of SEAS)
+        if (Math.hypot(dx / r - sx, dy / r - sy) < sr + (noise(x / 3, y / 3) - 0.5) * 0.1) dark += 0.3;
+    const toneOf = (tones) =>
+      tones[Math.min(tones.length - 1, Math.floor(clamp(dark, 0, 0.999) * (tones.length - 1) + bayer(x, y)))];
+    const c = [...toneOf(faceA)];
+    over(c, toneOf(faceB), f);
+    // the evening moon rises behind bars of cloud
+    if (bars && dy > -r * 0.5) over(c, bar, smooth(0.2, 0.62, wisp(x, y)) * 0.72 * bars);
+    return pack(...c);
+  });
+  return { canvas: canvasOf(s), x: s.x0, y: s.y0 };
+}
 
 /** Stars that twinkle, for scene/sky.js' `drawStars`. */
 export function twinkles({ W, H, u, night }, season) {
@@ -413,33 +447,42 @@ export function* paintJumpSky({ W, H, u, night }) {
 }
 
 /**
- * A sea of clouds far below the jump, lit by the sun behind it. A bit wider than the screen, so that it can drift.
+ * A sea of clouds far below the jump. The sun is behind it: so the crests glow, and what is below them lies in the
+ * shade, the deeper the nearer it is. A bit wider than the screen, so that it can drift.
  * @returns {Generator<void, {canvas: HTMLCanvasElement, y: number}>} `y` = where its upper edge belongs.
  */
 export function* paintSea({ W, H, u, night }) {
-  const tones = inks(BACKDROPS.jump[night ? "night" : "day"].clouds);
+  // by moonlight the darkest tones would turn the clouds into rocks
+  const tones = inks(BACKDROPS.jump[night ? "night" : "day"].clouds).slice(0, night ? 5 : 6);
   const rnd = seeded(9);
+  const noise = valueNoise(seeded(24), 32);
   const top = Math.round(H - u * 0.27);
   const wide = Math.ceil(W * 1.2);
   const s = createSheet(wide, H - top + 2);
-  for (const [row, size, from] of [
-    [0.055, 0.075, 1],
-    [0.12, 0.1, 1],
-    [0.185, 0.135, 0],
+  const light = wide * 0.5;
+  for (const [row, size, shade] of [
+    [0.05, 0.055, 0],
+    [0.095, 0.08, 0.1],
+    [0.15, 0.11, 0.2],
+    [0.215, 0.14, 0.3],
   ]) {
+    const deep = night ? shade * 0.4 : shade;
     const puffs = [];
-    for (let x = -10; x < wide + 10; x += u * size * 0.52) {
+    for (let x = -10; x < wide + 10; x += u * size * (0.55 + rnd() * 0.5)) {
       // it has hills and valleys
       const swell = 0.6 * Math.sin(x / (u * 0.21) + row * 40) + 0.4 * Math.sin(x / (u * 0.09));
-      puffs.push([x, u * (row + 0.045 - swell * 0.022) + u * size * 0.62, u * size * (0.55 + rnd() * 0.45)]);
+      const r = u * size * (0.45 + rnd() * 0.5);
+      puffs.push([x, u * (row - swell * 0.022) + r * 0.7, r]);
     }
-    const all = crowned(puffs, rnd);
-    // piece by piece, or it would take too long
-    for (let from0 = 0; from0 < wide; from0 += 90) {
-      const own = all.filter(([x, , r]) => x + r > from0 && x - r < from0 + 90).map(([x, y, r]) => [x - from0, y, r]);
-      lay(s, yield* puffy(90, s.h, own, tones.slice(from), u * 0.6, 3, from0), from0, 0);
-      yield;
-    }
+    const floor = Math.round(u * (row + size * 0.6));
+    each(s, 0, floor, wide, s.h - floor, (x, y) => tone(tones, 0.62 + deep, x, y, 0.8));
+    yield;
+    yield* heap(s, crowned(puffs, rnd), (x, y, nx, ny) => {
+      const side = clamp((x - light) / (u * 0.9), -1, 1) * 0.42;
+      const f = 0.72 + deep * 0.9 + ny * (0.86 - Math.abs(side) * 0.3) + nx * side;
+      return tone(tones, clamp(f + (noise(x / 5, y / 4) - 0.5) * 0.22, 0, 0.999), x, y, 0.7);
+    });
+    yield;
   }
   return { canvas: canvasOf(s), y: top };
 }
@@ -544,10 +587,10 @@ export function* paintSun(night, r, k = 1) {
         continue;
       }
       if (d > CORONA) continue;
-      // the corona frays out in tongues, dot by dot
+      // the corona frays out in soft tongues, dot by dot
       const [ax, ay] = [x / d / r, y / d / r];
-      const tongue = fractal(noise, ax * 9 + 30, ay * 9 + 30, 3);
-      const f = (d - 1) / ((CORONA - 1) * (0.3 + smooth(0.24, 0.78, tongue) * 0.7));
+      const tongue = fractal(noise, ax * 7 + 30, ay * 7 + 30, 3);
+      const f = (d - 1) / ((CORONA - 1) * (0.56 + smooth(0.2, 0.8, tongue) * 0.44));
       if (f < 1 && bayer(x + 200, y + 200) < thick * (1 - f) ** thin) s.px[i] = corona[f < 0.24 ? 0 : f < 0.55 ? 1 : 2];
     }
   }

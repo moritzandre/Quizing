@@ -35,7 +35,10 @@ import { layMiddle, paintFar, paintMiddle } from "./rideHills.js";
 import { createLife } from "./rideLife.js";
 import { TIMES, VEHICLE, YEAR, layRoad } from "./rideRoad.js";
 import {
+  PHASES,
+  discPlace,
   paintClouds,
+  paintFace,
   paintGeese,
   paintJumpSky,
   paintPuffs,
@@ -131,15 +134,21 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     [`middle ${season}`]: () => inSteps(paintMiddle(home, road, middle, season, ...reach(season, PACES.middle))),
   });
   const piece = ({ x, w }, i) => [`road ${i}`, () => inSteps(paintPiece(x, w))];
+  const faces = Array.from({ length: PHASES * (YEAR.length - 1) + 1 }, (_, n) => [
+    `face ${n}`,
+    () => paintFace(home, n),
+  ]);
   // in the order in which they are seen
   const art = lazily({
     ...backdrop("spring"),
+    "face 0": faces[0][1],
     clouds: () => inSteps(paintClouds(home)),
     "road 0": piece(pieces[0], 0)[1],
     life: () => life,
     ...Object.fromEntries(pieces.map(piece).slice(1, 3)),
     near: () => inSteps(paintNear()),
     veil: () => veil,
+    ...Object.fromEntries(faces.slice(1)),
     ...backdrop("summer"),
     front: () => inSteps(paintFront(home, road)),
     ...Object.fromEntries(pieces.map(piece).slice(3)),
@@ -170,19 +179,28 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     }
   };
 
-  const drawSkies = (ctx, { t, clock, snap }, camera) =>
+  /** The sun or the moon behind the seasons; it changes while a front goes past it. */
+  const disc = discPlace(home);
+  const faceAt = (t, camera) => {
+    let n = 0;
+    for (const season of YEAR.slice(1))
+      n += clamp((disc.x - frontOf(season, t, camera)) / (veil.zone * 0.7) + 0.5, 0, 1) * PHASES;
+    return art.get(`face ${Math.round(n)}`);
+  };
+
+  const drawSkies = (ctx, { t, clock, snap }, camera) => {
+    const face = faceAt(t, camera);
+    // the winter's sun is in a hurry: it goes down before the giant one comes up
+    const down = clamp((t - SUNSET[0]) / (SUNSET[1] - SUNSET[0]), 0, 1) ** 2;
     inOrder(
       ctx,
       [...YEAR, "jump"],
       (name) => (name === "jump" ? turn(t) : frontOf(name, t, camera)),
       (c, name) => {
-        const { canvas, face } = art.get(`sky ${name}`);
-        c.drawImage(canvas, 0, 0);
-        if (face) {
-          // the winter's sun is in a hurry: it goes down before the giant one comes up
-          const down = clamp((t - SUNSET[0]) / (SUNSET[1] - SUNSET[0]), 0, 1) ** 2;
+        c.drawImage(art.get(`sky ${name}`).canvas, 0, 0);
+        // the same one in all of them, so nobody can see that they lie on top of each other
+        if (name !== "jump")
           c.drawImage(face.canvas, snap(face.x + W * 0.05 * down), snap(face.y + (horizon - face.y) * down));
-        }
         if (name !== "spring") return;
         if (night) drawStars(c, stars, clock);
         for (const cloud of art.get("clouds").list) {
@@ -190,9 +208,11 @@ export function createCountry(home, { long = VEHICLE } = {}) {
           const x = (((cloud.x * wide + clock * cloud.speed - camera.x * 0.07) % wide) + wide) % wide;
           c.drawImage(cloud.canvas, snap(x - cloud.canvas.width - 10), cloud.y);
         }
+        life.drawFlock(c, clock, snap);
       },
       "sky",
     );
+  };
 
   const drawLand = (ctx, { t, snap }, camera) =>
     inOrder(

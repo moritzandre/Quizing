@@ -19,7 +19,7 @@ const LOOKS = {
       ["#ffffff", "#ffd34a", 0.8],
       ["#ffe26a", "#e59a2c", 0.6],
     ],
-    night: { own: 0.43, moon: "#0a1b24" },
+    night: { moon: ["#071c25", "#1f5a62", "#bfeade"], own: 0.5 },
   },
   spring: {
     meadow: ["#e4f692", "#bae667", "#8acc51", "#5ea846", "#3f8640", "#2c673a"],
@@ -29,7 +29,7 @@ const LOOKS = {
       ["#fff06a", "#f3b52c", 0.9],
       ["#ffc2dc", "#ff8fb8", 0.6],
     ],
-    night: { own: 0.42, moon: "#0a1e24" },
+    night: { moon: ["#071e26", "#1f5d61", "#c4efe2"], own: 0.5 },
   },
   summer: {
     meadow: ["#d6ed72", "#9ed44f", "#6bb640", "#449339", "#2c733a", "#205735"],
@@ -39,7 +39,7 @@ const LOOKS = {
       ["#ffffff", "#ffcf3a", 0.7],
       ["#6f8dff", "#3a4db8", 0.7],
     ],
-    night: { own: 0.4, moon: "#0d1636" },
+    night: { moon: ["#0a1033", "#26427f", "#bccdff"], own: 0.48 },
   },
   autumn: {
     meadow: ["#f1df88", "#d7c75c", "#aeab4b", "#848c43", "#626f3d", "#485236"],
@@ -48,13 +48,13 @@ const LOOKS = {
       ["#e79ad0", "#9c4f92", 0.4],
       ["#ffb046", "#d86a2c", 1],
     ],
-    night: { own: 0.43, moon: "#1f1328" },
+    night: { moon: ["#190e1f", "#5b3344", "#ffc586"], own: 0.54 },
   },
   winter: {
     meadow: ["#ffffff", "#f5f9fd", "#e4eef7", "#cbdcec", "#abc3dc", "#89a6c7"],
     road: ["#f6f3f0", "#e3dedb", "#c7c0c2", "#a39da8", "#7f7b8f"],
     flowers: [],
-    night: { own: 0.5, moon: "#0d1f3c", shine: 0.2, air: 1 },
+    night: { moon: ["#071631", "#2a5687", "#dcedff"], own: 0.36 },
   },
 };
 
@@ -106,8 +106,8 @@ export const BACKDROPS = {
       disc: { r: 0.062, tones: ["#fffef2", "#f7f1d2", "#ddd1a2"], glow: "#7fd0c4", power: 0.42 },
       clouds: ["#a4d4cc", "#69a6a5", "#3e7b81", "#245963", "#16404b"],
       stars: 1.1,
-      far: { own: 0.24, moon: "#0f343d", shine: 0.26, air: 1 },
-      middle: { own: 0.36, moon: "#0c262d" },
+      far: { moon: ["#10303a", "#21555e", "#669f9f"], own: 0.15 },
+      middle: { moon: ["#0a252d", "#1d5a60", "#a4d8ce"], own: 0.38 },
     },
   },
   summer: {
@@ -132,8 +132,8 @@ export const BACKDROPS = {
       clouds: ["#8c9edb", "#5f72b9", "#415399", "#2b3d7c", "#1d2c62", "#16224f"],
       stars: 1.9,
       milky: true,
-      far: { own: 0.22, moon: "#1a2b66", shine: 0.24, air: 1 },
-      middle: { own: 0.34, moon: "#101d4a" },
+      far: { moon: ["#141f52", "#2b447f", "#7089cb"], own: 0.13 },
+      middle: { moon: ["#0d173e", "#263f7c", "#98aee8"], own: 0.36 },
     },
   },
   autumn: {
@@ -163,19 +163,19 @@ export const BACKDROPS = {
       },
       clouds: ["#ffb76c", "#cb7c52", "#8d4d4d", "#5c3348", "#39233b", "#2a1a31"],
       stars: 0.7,
-      far: { own: 0.24, moon: "#48263d", shine: 0.2, air: 1 },
-      middle: { own: 0.36, moon: "#2a1733" },
+      far: { moon: ["#381c35", "#6f3f4a", "#c98566"], own: 0.17 },
+      middle: { moon: ["#221229", "#5f3445", "#e6a474"], own: 0.42 },
     },
   },
   winter: {
-    haze: "#e6eef3",
-    rock: ["#dbe7f0", "#bfd2e3", "#a3bcd4", "#87a4c3"],
-    snow: ["#ffffff", "#f3f8fc", "#dbe8f2", "#bcd1e5"],
+    haze: "#d5e3ef",
+    rock: ["#d3e2ee", "#b3cade", "#94b1cd", "#7797ba"],
+    snow: ["#ffffff", "#f1f7fc", "#d2e2f0", "#aac4de"],
     snowline: 1,
     woods: [
-      ["#ffffff", "#d3e2ec", "#8fb0ba", "#56808a"],
-      ["#f5fafd", "#c0d5e0", "#7a9ea9", "#476f7a"],
-      ["#fbf9f8", "#d8d0d3", "#a3979f", "#756a78"],
+      ["#ffffff", "#bdd3de", "#6f97a4", "#3c6a78"],
+      ["#f5fafd", "#a9c5d2", "#5b8896", "#30596a"],
+      ["#fbf9f8", "#c8bfc6", "#8d7f8b", "#5f5364"],
     ],
     fields: ["snow", "snow", "furrows", "snow", "snow", "furrows"],
     day: {
@@ -188,8 +188,8 @@ export const BACKDROPS = {
       disc: { r: 0.06, tones: ["#ffffff", "#f0f5f8", "#d0dde6"], glow: "#94c2ea", power: 0.42 },
       clouds: ["#82a8cb", "#547ea8", "#365e89", "#22446d", "#173155"],
       stars: 1.9,
-      far: { own: 0.3, moon: "#173a61", shine: 0.26, air: 1 },
-      middle: { own: 0.4, moon: "#112c4e", shine: 0.22, air: 1 },
+      far: { moon: ["#102c50", "#2b5a8a", "#8bb4da"], own: 0.16 },
+      middle: { moon: ["#0c2342", "#2a5583", "#b6d2ec"], own: 0.3 },
     },
   },
   jump: {

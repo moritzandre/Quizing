@@ -14,6 +14,7 @@ import {
   createSheet,
   dot,
   each,
+  glowing,
   grid,
   ink,
   inks,
@@ -25,7 +26,7 @@ import {
   tone,
   trace,
 } from "./rideBrush.js";
-import { beast } from "./rideProps.js";
+import { beast, prop } from "./rideProps.js";
 import { SNOW, bareTree, boulder, fence, fir, shade } from "./rideTrees.js";
 
 const COLD = ink("#2c3c58");
@@ -34,7 +35,12 @@ const ROCK = inks(["#d3dfec", "#adbfd6", "#879dbd", "#677ea3", "#4f658b", "#3f52
 const WOOD = inks(["#cf9d68", "#a2754a", "#774f33", "#523425"]);
 const STRAW = inks(["#ffe9a0", "#f2c65a", "#cf9636", "#96652a"]);
 const RED = inks(["#ff8a6e", "#e2483c", "#a92c34"]);
+const EARTH = inks(["#bd8e60", "#956842", "#6d4a30", "#4c3324"]);
 const COAL = ink("#33302f");
+const IRON = inks(["#5a5f6e", "#2f3340"]);
+const LIT = glowing(["#fff8d8", "#ffd77a", "#ff9d3c"]);
+/** Ice with a candle in it, from the middle outwards. */
+const GLOW = glowing(["#fff3c4", "#ffcf7e", "#f3a566", "#b98a90"]);
 
 /** A snowman in a summer hat. */
 function paintSnowman(s, x, foot) {
@@ -97,8 +103,8 @@ const LEAP = [
   ".kkkkk...........",
 ];
 
-/** A tall sign on a post, so that it can be seen over the wagon. */
-function paintSign(s, x, foot) {
+/** A tall sign on a post, so that it can be seen over the wagon; a lantern hangs on it. */
+function paintSign(s, x, foot, night) {
   const o = createSheet(44, 88, x - 21, foot - 84);
   bar(o, x - 1, foot - 56, 4, 57, (px) => WOOD[clamp(px - x + 1, 0, 3)]);
   const [cx, cy, r] = [x + 1, foot - 60, 18];
@@ -108,6 +114,8 @@ function paintSign(s, x, foot) {
     return d > r - 2 ? RED[px + py > cx + cy ? 2 : 1] : ink(px + py > cx + cy + 8 ? "#f3b83a" : "#ffd84e");
   });
   grid(o, LEAP, cx - 8, cy - 6, { k: "#3a2a1e" });
+  bar(o, x - 11, foot - 40, 10, 1, IRON[0]);
+  stroke(o, x - 2, foot - 33, x - 7, foot - 39, IRON[1]);
   trace(o, (c) => blend(c, COLD, 0.66));
   // snow on its upper edges
   for (let i = -r; i <= r; i++) {
@@ -116,6 +124,8 @@ function paintSign(s, x, foot) {
     for (let j = 0; j < deep; j++) dot(o, cx + i, top - j, SNOW[j === deep - 1 ? 0 : 1]);
   }
   lay(s, o, o.x0, o.y0);
+  if (night) bar(s, x - 12, foot - 34, 3, 4, (px, py) => LIT[py === foot - 34 ? 1 : 0]);
+  put(s, prop("lanternHanging"), x - 11, foot - 28);
 }
 
 const HARE = [
@@ -139,8 +149,8 @@ const DIGITS = {
   9: ["###", "#.#", "###", "..#", "###"],
 };
 
-/** Three snow hares who say how good the jump was. */
-function paintJury(s, x, foot) {
+/** Three snow hares who say how good the jump was. By night, candles in blocks of ice stand beside them. */
+function paintJury(s, x, foot, night) {
   const o = createSheet(76, 50, x - 38, foot - 46);
   for (const [i, marks] of ["9", "10", "8"].entries()) {
     const hx = x + (i - 1) * 21;
@@ -164,6 +174,22 @@ function paintJury(s, x, foot) {
   });
   trace(o, (c) => blend(c, COLD, 0.62));
   lay(s, o, o.x0, o.y0);
+  if (night)
+    for (const side of [-1, 1])
+      bar(s, x + side * ICE_AT - 3, foot - 8, 7, 9, (px, py) => {
+        const d = Math.hypot(px - x - side * ICE_AT, (py - foot + 3.4) * 0.8);
+        return (px === x + side * ICE_AT - 3 || px === x + side * ICE_AT + 3) && py === foot - 8
+          ? 0
+          : GLOW[clamp(Math.floor(d), 0, 3)];
+      });
+}
+/** How far from the middle of the wall the blocks of ice stand. */
+const ICE_AT = 38;
+
+/** A torch in the snow; its flame flickers, so it is drawn in every frame (rideLife.js). */
+function paintTorch(s, x, foot) {
+  bar(s, x, foot - 15, 2, 16, (px) => WOOD[px === x ? 1 : 3]);
+  bar(s, x - 1, foot - 17, 4, 3, (px, py) => IRON[px > x || py === foot - 15 ? 1 : 0]);
 }
 
 /** A little flag on a stick, as at a ski jump. */
@@ -195,6 +221,27 @@ function paintHeap(s, x, foot, wide, seed) {
       stroke(s, x + dx, foot - high * 0.8, x + dx * 1.8, foot - high * 0.8 - long, WOOD[2]);
 }
 
+/** A mole who wants to know what is going on up there, in a heap of fresh earth. */
+function paintMole(s, x, foot) {
+  each(s, x - 15, foot - 10, 31, 14, (px, py) => {
+    const d = (px - x) / 15;
+    if (Math.abs(d) >= 1) return 0;
+    const top = foot - 8 * (1 - d * d) ** 0.8 - (chance(px >> 1, 5) - 0.5) * 2;
+    if (py < top || py > foot + 2.4 * Math.sqrt(1 - d * d)) return 0;
+    const f = 0.16 + d * 0.26 + (py - top) / 16 + (chance(px >> 1, py >> 1, 3) - 0.5) * 0.5;
+    return EARTH[clamp(Math.floor(f * 4), 0, 3)];
+  });
+  for (const [dx, dy] of [
+    [-18, 1],
+    [-16, -2],
+    [17, 0],
+    [19, 2],
+    [14, 3],
+  ])
+    bar(s, x + dx, foot + dy, 2, 1, EARTH[1]);
+  put(s, beast("mole", "look", 0), x, foot - 2);
+}
+
 /** Tracks of a hare across the slope. */
 function paintTracks(s, x0, x1, at) {
   for (let x = x0, i = 0; x < x1; x += 9, i++) {
@@ -217,6 +264,7 @@ function* paintCliff(s, lip, line) {
   // where the slope we look at breaks off, and how far the wall behind that edge can be seen
   const edge = (d) => lip - 5 - d * 0.16 + (noise(d / 8, 9) - 0.5) * 9 + (noise(d / 2.5, 4) - 0.5) * 3;
   const reach = (d) => edge(d) + 6 + Math.min(1, d / 26) * 15 + d * 0.2 + (noise(d / 6, 2) - 0.5) * 9;
+  const slab = (x, d) => Math.floor(noise((x - d * 0.4) / 6, (d + x * 0.5) / 10) * 6);
   for (let y = top + 5; y < bottom; y++) {
     const d = y - top;
     if (d % 10 === 9) yield;
@@ -225,16 +273,17 @@ function* paintCliff(s, lip, line) {
     for (let x = Math.round(from); x <= to; x++) {
       const f = (x - from) / (to - from);
       // slabs that lean to the right, with snow where they give it a place to lie
-      const slab = noise((x - d * 0.4) / 5, (d + x * 0.5) / 9);
       const shelf = noise(x / 11 + 7, (d - x * 0.3) / 4.5);
-      if (shelf > 0.7) dot(s, x, y, DRIFT[shelf > 0.78 ? (f < 0.4 ? 1 : 2) : 4]);
-      else
-        dot(
-          s,
-          x,
-          y,
-          tone(ROCK, clamp(0.26 + f * 0.36 + (slab - 0.5) * 0.7 + (f < 0.1 ? -0.2 : 0), 0, 0.99), x, y, 0.4),
-        );
+      if (shelf > 0.7) {
+        dot(s, x, y, DRIFT[shelf > 0.78 ? (f < 0.4 ? 1 : 2) : 4]);
+        continue;
+      }
+      // each slab has a bright edge towards the light and a dark one behind it
+      const own = slab(x, d);
+      const step = own - slab(x - 1, d - 1);
+      const deep =
+        0.24 + f * 0.34 + (own - 2.5) * 0.1 + (step < 0 ? -0.24 : step > 0 ? 0.26 : 0) + (f < 0.1 ? -0.2 : 0);
+      dot(s, x, y, tone(ROCK, clamp(deep, 0, 0.99), x, y, 0.2));
     }
   }
   // the last snow of the road reaches out over nothing
@@ -251,8 +300,9 @@ function* paintCliff(s, lip, line) {
       bar(s, x, lower + 1, 1, 2 + Math.round(chance(x, 5) * 7), (_, y) => DRIFT[y > lower + 3 ? 2 : 1]);
   }
 }
+
 /** What stands beside the road in winter. */
-export function layWinter({ u }, { road, year, line }) {
+export function layWinter({ u, night }, { road, year, line, dressed }) {
   const { at, upright } = road;
   const span = at.lip - at.winter;
   const place = (f) => Math.round(at.winter + span * f);
@@ -272,7 +322,13 @@ export function layWinter({ u }, { road, year, line }) {
       x: place(f),
       half: tall * 0.8 * big,
       d: -17,
-      paint: (s, x, foot) => bareTree(s, x, foot, { tall: tall * big, seed, snow: 0.6 + snow(x) * 1.4 }),
+      paint: (s, x, foot) =>
+        bareTree(s, x, foot, {
+          tall: tall * big,
+          seed,
+          snow: 0.6 + snow(x) * 1.4,
+          wear: dressed({ autumn: "orange", winter: "last" }),
+        }),
     });
 
   for (const [f, tall, wide, d] of upright
@@ -280,7 +336,7 @@ export function layWinter({ u }, { road, year, line }) {
         [-0.04, 78, 36, -18],
         [0.34, 92, 42, -17],
         [0.66, 74, 36, -18],
-        [0.92, 52, 27, -17],
+        [0.86, 52, 27, -15],
       ]
     : [
         [-0.04, 74, 36, -18],
@@ -289,7 +345,7 @@ export function layWinter({ u }, { road, year, line }) {
         [0.5, 70, 36, -18.5],
         [0.71, 86, 42, -18],
         [0.83, 60, 31, -17.5],
-        [0.94, 42, 24, -17],
+        [0.91, 42, 24, -15],
       ]) {
     const x = place(f);
     things.push({
@@ -303,7 +359,8 @@ export function layWinter({ u }, { road, year, line }) {
     });
   }
 
-  const [f0, f1] = [place(0.02), place(upright ? 0.8 : 0.58)];
+  const sign = { x: place(upright ? 0.6 : 0.56), d: -11 };
+  const [f0, f1] = [place(0.02), upright ? place(0.8) : sign.x - 16];
   things.push({
     x: (f0 + f1) / 2,
     half: (f1 - f0) / 2 + 6,
@@ -323,20 +380,20 @@ export function layWinter({ u }, { road, year, line }) {
     },
   });
 
-  const sign = { x: place(upright ? 0.6 : 0.6), d: -11 };
   things.push({
     x: sign.x,
     half: 24,
     d: sign.d,
     paint(s, x, foot) {
-      paintSign(s, x, foot);
+      paintSign(s, x, foot, night);
       paintHeap(s, x + 1, foot + 2, 20, 5);
     },
   });
 
   const jury = { x: place(upright ? 0.72 : 0.75), d: upright ? 40 : -12 };
-  things.push({ x: jury.x, half: 40, d: jury.d, paint: (s, x, foot) => paintJury(s, x, foot) });
+  things.push({ x: jury.x, half: 44, d: jury.d, paint: (s, x, foot) => paintJury(s, x, foot, night) });
 
+  /* pennants at the edge; by night, torches show the way up to it */
   for (const [back, i] of [
     [23, 1],
     [6, 0],
@@ -347,6 +404,11 @@ export function layWinter({ u }, { road, year, line }) {
       d: -9,
       paint: (s, x, foot) => paintPennant(s, x, foot, i % 2 ? STRAW : RED),
     });
+  const torches = (night ? [place(upright ? 0.2 : 0.12), place(upright ? 0.5 : 0.43), at.lip - 14] : []).map((x) => ({
+    x,
+    y: line(x) - 27,
+  }));
+  for (const { x } of torches) things.push({ x, half: 6, d: -9, paint: paintTorch });
 
   // the slope below the road
   things.push({
@@ -375,9 +437,15 @@ export function layWinter({ u }, { road, year, line }) {
     [0.94, 26, 34, 6],
   ])
     things.push({ x: place(f), half: wide, d: down, paint: (s, x, foot) => paintHeap(s, x, foot, wide, seed) });
-  /** Somebody who wants to know what is going on up there. */
-  const mole = { x: place(0.36), d: upright ? 34 : 17 };
-  things.push({ x: mole.x, half: 14, d: mole.d, paint: (s, x, foot) => put(s, beast("mole", "look", 0), x, foot) });
+  if (!upright) things.push({ x: place(0.38), half: 21, d: 24, paint: paintMole });
 
-  return { things, snowman, sign, jury };
+  const lanterns = [{ x: sign.x - 11, y: line(sign.x) + sign.d - 32 }];
+  const ice = [-1, 1].map((side) => ({ x: jury.x + side * ICE_AT, y: line(jury.x) + jury.d - 4 }));
+  const light = [
+    { ...lanterns[0], r: 40 },
+    { x: sign.x - 8, y: line(sign.x) + sign.d + 2, r: 44, flat: 0.4, power: 0.7 },
+    ...ice.map((one) => ({ ...one, r: 26, power: 0.8 })),
+    ...torches.map((one) => ({ ...one, r: 40 })),
+  ];
+  return { things, light, lanterns, torches };
 }

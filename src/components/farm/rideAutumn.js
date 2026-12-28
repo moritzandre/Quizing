@@ -314,9 +314,13 @@ export function layAutumn({ u, night }, { road, line, dressed }) {
       },
     });
 
-  /* the lower edge */
+  /* the lower edge; on a phone the snowman stands there right behind the border */
   for (const d of upright ? [32, 46, 62, 74] : [16])
-    for (let x = at.autumn + 10, i = d; x < at.winter + 8; x += (upright ? 40 : 58) + chance(i, 9) * 44, i++) {
+    for (
+      let x = at.autumn + 10, i = d;
+      x < at.winter + (upright ? -14 : 8);
+      x += (upright ? 40 : 58) + chance(i, 9) * 44, i++
+    ) {
       const px = Math.round(x);
       if (upright && d < 70 && [stall, crowd].some((one) => Math.abs(one.x - px) < 52)) continue;
       const kind = chance(i, d, 5);

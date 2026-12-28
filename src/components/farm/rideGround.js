@@ -8,7 +8,7 @@
    ==================================================================== */
 
 import { clamp, seeded, valueNoise } from "../scene/pixelTools.js";
-import { blend, chance, dot, ink, inks, oval, peek, tone } from "./rideBrush.js";
+import { blend, chance, dot, glowing, ink, inks, oval, peek, tone } from "./rideBrush.js";
 import { LOOK_NAMES, PAINTS } from "./rideLooks.js";
 import { SNOW } from "./rideTrees.js";
 
@@ -92,7 +92,9 @@ export function* paintGround(s, road, year) {
     if ((x - s.x0) % 24 === 23) yield;
     if (x > at.lip) break; // behind the edge there is nothing (see rideWinter.js)
     const line = base - Math.round(height(x));
-    const top = Math.round(line - MEADOW - noise(x / 21, 1) * 3 - chance(x, 1) * 2.4);
+    // towards the last edge the ground behind the road gets narrower: a hilltop, not a wall
+    const back = Math.sqrt(Math.min(1, (at.lip - x) / 26));
+    const top = Math.round(line - (MEADOW + noise(x / 21, 1) * 3 + chance(x, 1) * 2.4) * back);
     const upper = EDGE[0] + (noise(x / 8, 5) - 0.5) * 3;
     const lower = EDGE[1] + (noise(x / 9, 8) - 0.5) * 3;
     for (let y = Math.max(s.y0, top); y < bottom; y++) {
@@ -194,15 +196,14 @@ export function snowPatch(s, x, y, rx, ry, seed = 1) {
   }
 }
 
-/** What the snow has left on the road; the sky looks out of it. */
-export function puddle(s, x, y, rx) {
-  oval(s, x, y, rx, Math.max(1.6, rx * 0.17), (px, py, dx, dy) =>
-    dy < -0.45
-      ? ink("#6d5442")
-      : dy > 0.3 && dx > -0.5 && dx < 0.2
-        ? WET_LIGHT
-        : chance(px >> 2, py, 3) > 0.8
-          ? WET_LIGHT
-          : WET,
-  );
+const MIRRORED = glowing(["#ffe2a0", "#e39a48"]);
+
+/** What the snow has left on the road; the sky looks out of it, and so do the lanterns, at the places in `lights`. */
+export function puddle(s, x, y, rx, lights = []) {
+  oval(s, x, y, rx, Math.max(1.6, rx * 0.17), (px, py, dx, dy) => {
+    if (dy < -0.45) return ink("#6d5442");
+    const lamp = Math.min(...lights.map((at) => Math.abs(px - at)));
+    if (lamp < 2 && (lamp === 0 || (py & 1) === 0)) return MIRRORED[lamp];
+    return (dy > 0.3 && dx > -0.5 && dx < 0.2) || chance(px >> 2, py, 3) > 0.8 ? WET_LIGHT : WET;
+  });
 }

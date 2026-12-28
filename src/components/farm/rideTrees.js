@@ -21,7 +21,6 @@ import {
   line,
   oval,
   peek,
-  snowOn,
   tone,
   trace,
 } from "./rideBrush.js";
@@ -378,34 +377,103 @@ export function dotFir(s, x, foot, tall, tones, snowy = 0) {
 
 /* ---- without leaves ---- */
 
-/** Boughs, branches and twigs; the same random numbers give the same tree. */
-function grow(s, x, y, angle, long, r, depth, rnd, bark) {
-  let a = angle;
-  const bend = (rnd() - 0.5) * 0.6;
-  for (let i = 0; i < 3; i++) {
-    const bx = x + (Math.cos(a) * long) / 3;
-    const by = y + (Math.sin(a) * long) / 3;
-    limb(s, x, y, r * (1 - i * 0.12), bx, by, r * (0.88 - i * 0.12), bark);
-    [x, y] = [bx, by];
-    a += bend / 3 + (-1.57 - a) * 0.06;
-    if (i === 1 && depth > 0)
-      grow(s, x, y, a + (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.5), long * 0.55, r * 0.55, depth - 1, rnd, bark);
+/**
+ * A bough and everything that grows out of it, as a list of short pieces {x0, y0, r0, x1, y1, r1}. Every bough has a
+ * part of the sky to itself (`wide` = that angle) and shares it out among its branches: so they fan out and hardly ever
+ * cross, or a crown would be nothing but scribble.
+ */
+function grow(pieces, x, y, a, wide, long, r, depth, rnd) {
+  const n = depth > 0 ? 5 : 3;
+  const bend = (rnd() - 0.5) * 0.8;
+  const first = rnd() < 0.5 ? 1 : -1;
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = [x, y];
+    x += (Math.cos(a) * long) / n;
+    y += (Math.sin(a) * long) / n;
+    pieces.push({ x0, y0, r0: r * (1 - (i / n) * 0.35), x1: x, y1: y, r1: r * (1 - ((i + 1) / n) * 0.35), depth });
+    a += bend / n + (-Math.PI / 2 - a) * 0.05;
+    // short shoots on both sides, on the way
+    if (depth > 0 && (i === 1 || i === 3))
+      grow(
+        pieces,
+        x,
+        y,
+        a + (i === 1 ? first : -first) * (0.62 + rnd() * 0.3),
+        wide * 0.6,
+        long * (0.4 + rnd() * 0.16),
+        r * 0.42,
+        depth - 2,
+        rnd,
+      );
   }
   if (depth <= 0) return;
   for (const side of [-1, 1])
-    grow(s, x, y, a + side * (0.28 + rnd() * 0.3), long * (0.62 + rnd() * 0.18), r * 0.64, depth - 1, rnd, bark);
+    grow(
+      pieces,
+      x,
+      y,
+      a + side * wide * (0.42 + rnd() * 0.22),
+      wide * 0.7,
+      long * (0.64 + rnd() * 0.16),
+      r * 0.62,
+      depth - 1,
+      rnd,
+    );
 }
 
-/** A tree in winter, with snow on every bough (`snow` = how deep). */
-export function bareTree(s, x, foot, { tall, seed = 1, snow = 1.6, lean = 0 }) {
+/**
+ * A tree without leaves. `snow` = how deep it lies on the boughs (0 = none), `wear` = the dress its last leaves come from.
+ */
+export function bareTree(s, x, foot, { tall, seed = 1, snow = 1.6, lean = 0, wear }) {
   const own = createSheet(tall * 1.5, tall * 1.2, x - tall * 0.75, foot - tall * 1.15);
-  const bark = BARE_BARK;
   const rnd = seeded(seed * 17 + 1);
-  const r = tall * 0.04;
-  trunk(own, x, foot, r, tall * 0.36, lean, bark, seed);
-  for (const a of [-2.35, -1.9, -1.45, -1.05, -0.65])
-    grow(own, x + lean, foot - tall * 0.34, a + (rnd() - 0.5) * 0.2, tall * 0.3, r * 0.62, 3, rnd, bark);
-  if (snow) snowOn(own, SNOW, () => snow, x - tall, x + tall, foot - tall * 0.1);
+  const r = tall * 0.042;
+  const pieces = [];
+  // boughs leave the trunk one after the other, the lowest ones lie flat; its top forks
+  const flip = seed % 2 ? 1 : -1;
+  for (const [up, side, off, long, thick] of [
+    [0.3, 1, 1.12, 0.2, 0.5],
+    [0.35, -1, 1.02, 0.22, 0.52],
+    [0.43, 1, 0.68, 0.2, 0.46],
+    [0.48, -1, 0.56, 0.19, 0.44],
+    [0.54, 1, 0.2, 0.18, 0.42],
+    [0.54, -1, 0.16, 0.17, 0.42],
+  ])
+    grow(
+      pieces,
+      x + lean * (up / 0.36),
+      foot - tall * up,
+      -Math.PI / 2 + side * flip * (off + (rnd() - 0.5) * 0.14),
+      0.66,
+      tall * long,
+      r * thick,
+      2,
+      rnd,
+    );
+  // twigs first, so that the big boughs lie in front of them
+  pieces.sort((a, b) => a.depth - b.depth);
+  for (const { x0, y0, r0, x1, y1, r1 } of pieces) limb(own, x0, y0, r0, x1, y1, r1, BARE_BARK, 0.3);
+  limb(own, x + lean * 0.9, foot - tall * 0.34, r * 0.72, x + lean * 1.5, foot - tall * 0.55, r * 0.42, BARE_BARK, 0.3);
+  trunk(own, x, foot, r, tall * 0.36, lean, BARE_BARK, seed);
+  // snow lies along every bough that isn't too steep
+  for (const { x0, y0, r0, x1, y1, depth } of pieces) {
+    const long = Math.hypot(x1 - x0, y1 - y0);
+    const flat = Math.abs(x1 - x0) / long;
+    const deep = Math.min(depth > 0 ? 3 : 1, Math.round(snow * flat * (depth > 1 ? 1.1 : 0.9) - 0.25));
+    for (let i = 0; i <= long; i++) {
+      const [px, py] = [x0 + ((x1 - x0) * i) / long, y0 + ((y1 - y0) * i) / long - Math.max(0, r0 - 0.4)];
+      for (let j = 0; j < deep; j++) dot(own, px, py - 1 - j, SNOW[j === deep - 1 ? 0 : x1 > x0 ? 2 : 1]);
+    }
+  }
+  if (wear)
+    for (const [i, { x1, y1, depth }] of pieces.entries())
+      if (depth <= 0 && chance(i, seed, 6) < 0.2) {
+        const { tones } = wear(x1, y1);
+        const c = tones[Math.floor(chance(i, seed, 7) * 3.2)];
+        dot(own, x1, y1 + 1, c);
+        dot(own, x1 + 1, y1 + 1, c);
+        dot(own, x1, y1 + 2, tones[3]);
+      }
   lay(s, own, own.x0, own.y0);
 }
 

@@ -105,11 +105,12 @@ export function layStation({ W, H }, road) {
   };
 
   const lamps = [
-    { x: house.x + 19, y: foot - 20, r: 30, hangs: true },
-    { x: house.x + 91, y: foot - 20, r: 30, hangs: true },
-    { x: stop.x + 1, y: stop.foot - 48, r: 46 },
-    ...posts.map((x) => ({ x: x + 1, y: base - 14 - 34, r: 42 })),
+    { x: house.x + 19, y: foot - 20, r: 38, hangs: true },
+    { x: house.x + 91, y: foot - 20, r: 38, hangs: true },
+    { x: stop.x + 1, y: stop.foot - 48, r: 50 },
+    ...posts.map((x) => ({ x: x + 1, y: base - 14 - 34, r: 46 })),
   ];
+  const deck = (platform.x1 - platform.x0) * 0.6;
   return {
     rear,
     nose,
@@ -126,11 +127,15 @@ export function layStation({ W, H }, road) {
     signal: { ...signal, y: signal.foot - signal.high + 7 },
     /** What shines at night: the flame's place, `r` = how far its light reaches. */
     lamps,
-    /** Everything that light falls on: around the lanterns, below them, and in front of the windows (for `nightfall`). */
+    /**
+     * Everything that light falls on: around the lanterns, below them, in front of the windows, and where everybody
+     * stands (for `nightfall`).
+     */
     light: [
       ...lamps,
-      ...[stop.x, ...posts].map((x) => ({ x: x + 1, y: base - 8, r: 52, flat: 0.42, power: 0.85 })),
-      ...[14, 52, 93].map((dx) => ({ x: house.x + dx, y: foot - 2, r: 34, flat: 0.8, power: 0.75 })),
+      ...[stop.x, ...posts].map((x) => ({ x: x + 1, y: base - 8, r: 58, flat: 0.42, power: 0.95 })),
+      ...[14, 52, 93].map((dx) => ({ x: house.x + dx, y: foot - 2, r: 36, flat: 0.8, power: 0.85 })),
+      { x: platform.x0 + deck * 0.8, y: platform.front - 2, r: deck, flat: 22 / deck, power: 0.72 },
     ],
     /** Where the smoke comes out. */
     chimney: { x: house.x + 15, y: foot - 76 },
@@ -778,11 +783,13 @@ export function* paintStation(s, station, road, night) {
       }
     }
   });
+  const mirrored = (...places) => (night ? places.map(Math.round) : []);
   if (!upright) {
+    const [px, tx] = [platform.x1 * 0.55, tower.x + 30];
     puddle(s, signal.x - 8, base + 2, 13);
-    puddle(s, platform.x1 * 0.55, base + 3, 17);
-    puddle(s, tower.x + 30, base - 3, 10);
-  } else puddle(s, W * 0.9, base - 3, 9);
+    puddle(s, px, base + 3, 17, mirrored(px - 7, px + 6));
+    puddle(s, tx, base - 3, 10, mirrored(tx + 3));
+  } else puddle(s, W * 0.9, base - 3, 9, mirrored(W * 0.9 + 2));
   yield;
 
   // birches behind the house and by the tower
@@ -881,7 +888,8 @@ const ROOSTER = [
 // turns around or hangs on (`station.signal`, `.vane`, `.flag`). `dark` = the night's version of a colour, null by day.
 
 const finish = (o, dark) => {
-  if (dark) for (let i = 0; i < o.px.length; i++) if (o.px[i]) o.px[i] = dark(o.px[i]);
+  // the light of the station reaches up to them
+  if (dark) for (let i = 0; i < o.px.length; i++) if (o.px[i]) o.px[i] = dark(o.px[i], 1);
   return { canvas: canvasOf(o), x: o.x0, y: o.y0 };
 };
 const [GO, STOP] = glowing(["#7dffb0", "#ff5a4a"]);

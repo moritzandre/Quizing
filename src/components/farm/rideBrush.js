@@ -208,31 +208,6 @@ export function trace(s, c) {
     }
 }
 
-/**
- * Snow on everything that has nothing above it.
- * @param {number[]} tones White … shade.
- * @param {(x: number, y: number) => number} deep How many pixels lie there (0 = none).
- */
-export function snowOn(s, tones, deep, left = s.x0, right = s.x0 + s.w, bottom = s.y0 + s.h) {
-  const { w, px } = s;
-  for (let k = Math.max(s.x0, Math.round(left)); k < Math.min(s.x0 + s.w, Math.round(right)); k++) {
-    const x = k - s.x0;
-    let free = true;
-    for (let y = 1; y < Math.min(s.h, bottom - s.y0); y++) {
-      const i = y * w + x;
-      const full = px[i] !== 0;
-      if (full && free) {
-        // steep places can't hold much
-        const steep = (x > 0 && !px[i - 1 + w * 2] ? 1 : 0) + (x < w - 1 && !px[i + 1 + w * 2] ? 1 : 0);
-        const n = Math.round(deep(k, y + s.y0)) - steep;
-        for (let j = 0; j < n && y - j >= 0; j++) px[i - j * w] = tones[j >= n - 1 ? 0 : 1];
-        if (n > 0) px[i + w] = tones[Math.min(2, tones.length - 1)];
-      }
-      free = !full;
-    }
-  }
-}
-
 /* ---- night ---- */
 
 /** Colours that shine by themselves: the night leaves them alone. */
@@ -252,32 +227,41 @@ const byLamp = (c) =>
     Math.min(255, ((c >>> 16) & 255) * 0.58),
   );
 
+/** How much of a thing's own red, green and blue can be told apart in the dark. */
+const EYES = [0.56, 0.64, 0.76];
+
 /**
- * What the night does to colours.
- * @param {{own: number, moon: string, shine?: number, air?: number}} mood `own` = how much of a colour is left,
- *   `moon` = what is added to it, `shine` = how much whatever is bright (snow, blossoms, white walls) gleams in the
- *   moonlight, `air` = how much of the moon's colour lies on bright things as well (0 … 1): all of it on far hills.
+ * What the night does to colours: the moon has colours of its own for light and dark, and of a thing's own colour only
+ * a part is left.
+ * @param {{moon: [string, string, string], own: number}} mood `moon` = what it makes of something black, of something
+ *   half as bright as it could be, and of something white. `own` = how much of a thing's own colour is left (0 … 1);
+ *   whatever is pink, red or golden keeps more, or blossoms and wheat would look like ashes.
  * @returns {(c: number, lit?: number) => number} `lit` = 0 … 4: how close a lantern is.
  */
-export function nightOf({ own, moon, shine = 0.07, air = 0.5 }) {
-  const [r, g, b] = rgb(moon);
+export function nightOf({ moon, own }) {
+  const [deep, middle, high] = moon.map(rgb);
   const shelves = Array.from({ length: 5 }, () => new Map());
   return (c, lit = 0) => {
     if (shining.has(c)) return c;
     const shelf = shelves[lit];
     let to = shelf.get(c);
     if (to === undefined) {
-      const [red, green, blue] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
-      const light = (red * 0.3 + green * 0.59 + blue * 0.11) / 255;
-      const pale = (light ** 4 * Math.min(red, green, blue)) / Math.max(red, green, blue, 1);
-      // what is close and bright keeps more of its own colour, or blossoms would look like ashes
-      const keep = own * (1 + (1 - air) * 0.6 * pale);
-      const haze = 1 - (1 - air) * light * light;
-      const gleam = shine * light ** 4 * 255;
+      const [r, g, b] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+      const light = ((r * 0.3 + g * 0.59 + b * 0.11) / 255) ** 1.25;
+      const most = Math.max(r, g, b, 1);
+      const rosy = clamp((r - g) / most, 0, 1);
+      // from yellow to orange, but not the green of a meadow
+      const golden = clamp((r - b - Math.max(0, g - r) * 4) / most, 0, 1) ** 1.5 * Math.sqrt(light);
+      const warm = Math.max(rosy * 0.3, golden * 0.6);
+      const keep = Math.min(0.9, own + warm);
       const dark = pack(
-        Math.min(255, red * keep + r * haze + gleam * 0.72),
-        Math.min(255, green * keep + g * haze + gleam * 0.94),
-        Math.min(255, blue * keep + b * haze + gleam),
+        ...[r * (EYES[0] + warm * 0.4), g * EYES[1], b * EYES[2]].map((v, i) => {
+          const pale =
+            light < 0.5
+              ? deep[i] + (middle[i] - deep[i]) * light * 2
+              : middle[i] + (high[i] - middle[i]) * (light * 2 - 1);
+          return Math.min(255, pale * (1 - keep) + v * keep);
+        }),
       );
       shelf.set(c, (to = lit ? blend(dark, byLamp(c), lit * 0.23) : dark));
     }

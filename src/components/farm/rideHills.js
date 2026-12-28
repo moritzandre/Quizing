@@ -118,7 +118,7 @@ function grown(kind, x, y, along, d, f, size, meadow) {
     case "furrows":
       return tone(CROPS.frost, clamp(f + (q < 0.3 ? 0.32 : -0.06), 0, 0.99), x, y, 0.5);
     case "snow":
-      return tone(CROPS.frost, clamp(f - 0.04, 0, 0.99), x, y, 0.8);
+      return tone(CROPS.frost, clamp(f * 1.35 - 0.06, 0, 0.99), x, y, 0.7);
     case "fresh":
       return tone(meadow, clamp(f + (q < 0.3 ? 0.14 : -0.12), 0, 0.99), x, y, 0.4);
     default:
@@ -398,7 +398,8 @@ export function layMiddle({ W }, road) {
     village: on(Math.round(W * (upright ? 0.8 : 0.6)), 0, -1),
     /** What the sails of the windmill turn around. */
     mill: { ...mill, hub: { x: mill.x + 1, y: mill.y - 34 } },
-    lake: { ...lake, rx: upright ? 40 : 58, ry: 7 },
+    /** `slide` = from where to where the cow slides on it in winter (−1 … 1): the part that can be seen for long. */
+    lake: { ...lake, rx: upright ? 40 : 58, ry: 7, slide: upright ? [-0.8, -0.25] : [-0.4, 0.5] },
     hut: { ...hut, chimney: { x: hut.x + 9, y: hut.y - 25 } },
     chapel: on(mid("autumn", "winter", 0.55), 0, -1),
     farm: on(mid("spring", "summer", 0.62), 1, -2),
@@ -568,7 +569,7 @@ function paintFarm(s, { x, y }, look) {
     bar(s, x + 36 + j * 0.7, y - 14 - j, 6 - j * 1.4, 1, (px, py) => hazy(ink("#8ea3ac"), look.haze, look.far, px, py));
 }
 
-const ICE = inks(["#f4fbfe", "#cbe6f2", "#9fcbe2", "#76a9ca"]);
+const ICE = inks(["#f0fbff", "#b6def0", "#83bfdf", "#5899c6"]);
 const POND = inks(["#e2fbfa", "#96d8e4", "#57aecb", "#3780a8"]);
 
 /** A lake; in winter it is frozen, and somebody has drawn circles on it. */
