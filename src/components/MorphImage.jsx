@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { PictureStage } from "./kit.jsx";
 import NoPicture from "./NoPicture.jsx";
 import { GRIDS } from "./scene/pictures.js";
-import { usePicture } from "./usePicture.js";
+import { usePicture, useSeen } from "./usePicture.js";
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const FIRM = 0.999; // from here on nothing hides the picture any more
@@ -41,8 +41,9 @@ function useGrowing(value) {
  * @param {number} [props.progress] 0 = fully morphed → 1 = clear.
  * @param {boolean} [props.revealed] Force the clean image.
  * @param {number|null} [props.value] What an answer is still worth (null = it doesn't matter here).
+ * @param {object} props.about `onThere` and `onFailed`, see useSeen.
  */
-export default function MorphImage({ url, effect, progress = 0, revealed = false, value = null }) {
+export default function MorphImage({ url, effect, progress = 0, revealed = false, value = null, ...about }) {
   const canvasRef = useRef(null);
   const { img, shape, failed } = usePicture(url);
   const t = revealed ? 1 : Math.max(0, Math.min(1, progress));
@@ -69,6 +70,7 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(tmp, 0, 0, tmp.width, tmp.height, 0, 0, canvas.width, canvas.height);
   }, [effect, t, clear, img]);
+  useSeen([img], !url || failed, about); // (after the canvas has been painted)
 
   if (!url || failed) return <NoPicture />;
   if (!img) return null;

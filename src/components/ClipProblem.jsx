@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ExternalLink } from "lucide-react";
 
 /**
@@ -6,8 +7,11 @@ import { ExternalLink } from "lucide-react";
  * @param {React.ReactNode} props.children What is wrong.
  * @param {?string} [props.href] Where the clip can be opened. Only for the host: its title is the answer.
  * @param {string} [props.link] What that link says.
+ * @param {(what: "clip") => void} [props.onFailed]
  */
-export default function ClipProblem({ children, href, link }) {
+export default function ClipProblem({ children, href, link, onFailed }) {
+  useEffect(() => void onFailed?.("clip"), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="flex h-full min-h-40 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-stone-300 bg-white/80 px-6 text-center dark:border-stone-700 dark:bg-stone-950/70">
       <p className="text-sm font-medium text-stone-600 dark:text-stone-300">{children}</p>

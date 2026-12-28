@@ -7,10 +7,12 @@
    every clip they sound on one screen, and the others show that they do.
    ==================================================================== */
 
+import { transportOf } from "../lib/clipTime.js";
 import { onlyHeard } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import MediaPlayer from "./MediaPlayer.jsx";
+import { usePicture, useSeen } from "./usePicture.js";
 
 /** How high something to hear, to watch and to look at gets. */
 const SIZES = {
@@ -21,6 +23,15 @@ const SIZES = {
   // alone on the TV
   tv: { sound: "42vh", film: "50vh", picture: "46vh" },
 };
+
+/** A picture, and whoever wants to know hears when it can be seen, or that it never will. */
+function HintPicture({ src, onThere, onFailed, ...look }) {
+  // (Its own events may come before it is in the page, and then nobody would hear them. So we ask a second one, which the
+  // browser has as soon as this one.)
+  const { img, failed } = usePicture(onThere ? src : "");
+  useSeen([img], failed, { onThere, onFailed });
+  return <img src={src} {...look} />;
+}
 
 /**
  * @param {object} props
@@ -34,6 +45,10 @@ const SIZES = {
  * @param {number} [props.volume]
  * @param {string} [props.place] What the place on a map is called. Only once the answer is out: the name
  *   would often give it away.
+ * @param {() => number} [props.hostNow] See MediaPlayer, and so for the next three.
+ * @param {() => void} [props.onThere] The picture can be seen, or the clip can be played.
+ * @param {(whole: number, place: number, n: number) => void} [props.onHeard]
+ * @param {(what: "picture"|"clip"|"click") => void} [props.onFailed]
  */
 export default function HintMedia({
   hint,
@@ -44,6 +59,10 @@ export default function HintMedia({
   onTransport = null,
   volume = 100,
   place = "",
+  hostNow,
+  onThere,
+  onHeard,
+  onFailed,
 }) {
   const { t } = useI18n();
   if (typeof hint === "string") return <p className="qn-read text-base md:text-lg">{hint}</p>;
@@ -51,21 +70,14 @@ export default function HintMedia({
   const { sound, film, picture } = SIZES[size];
 
   if (hint.type === "image") {
-    return hint.url ? (
-      <img
-        src={hint.url}
-        alt={t("play.hintPicture")}
-        className="mx-auto block max-w-full rounded-xl object-contain"
-        style={{ height: picture }}
-      />
-    ) : null;
+    if (!hint.url) return null;
+    const look = { className: "mx-auto block max-w-full rounded-xl object-contain", style: { height: picture } };
+    return <HintPicture {...look} src={hint.url} alt={t("play.hintPicture")} onThere={onThere} onFailed={onFailed} />;
   }
 
   if (hint.type === "video" || hint.type === "audio") {
     if (!hint.url) return null;
     const heard = !stage || onlyHeard({ url: hint.url, audioOnly: hint.type === "audio" }); // nothing to see
-    // when another clip starts, this one stops
-    const mine = !transport || transport.at == null || transport.at === n;
     return (
       <div className="mx-auto w-full" style={heard ? { height: sound } : { maxWidth: `calc((${film}) * 16 / 9)` }}>
         <MediaPlayer
@@ -74,8 +86,12 @@ export default function HintMedia({
           start={hint.start}
           end={hint.end}
           stage={stage}
-          transport={mine ? transport : { ...transport, action: "pause" }}
+          transport={transportOf(transport, n)}
+          hostNow={hostNow}
           onTransport={onTransport && ((action) => onTransport(action, n))}
+          onThere={onThere}
+          onHeard={onHeard && ((whole, second) => onHeard(whole, second, n))}
+          onFailed={onFailed}
           controls={!!onTransport}
           volume={volume}
           note={stage || hint.type === "audio" ? null : t(onTransport ? "play.playingOnTv" : "play.clipElsewhere")}
