@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from "react";
 const CALM = 350;
 /** How long (ms) one thing stays. */
 const TURN = 5000;
+/** Among the news, "Next question in a moment" is none: as soon as there is something to tell, it gives way (ms). */
+const FILLER = { id: "next", turn: 1500 };
 
 /** As long as `wait` hasn't been true for a moment, the last thing before it stays. */
 function useSettled(thing, wait) {
@@ -27,18 +29,39 @@ function useSettled(thing, wait) {
   return shown.current;
 }
 
-/** Whose turn it is. When something joins them in the middle, the one that is on stays. */
-function useTurn(says, topic) {
-  const [turn, setTurn] = useState({ topic, id: null });
-  const now = (turn.topic === topic && says.find((one) => one.id === turn.id)) || says[0];
+/**
+ * One further. Whatever hasn't been said yet goes before what has: who was first may only be known when the line has got
+ * further down its list.
+ * @param {string[]} ids all there is to say
+ * @param {string[]} said what has been said, the last one is on right now
+ * @returns {string[]} the same with the next one at its end
+ */
+export function sayNext(ids, said) {
+  const fresh = ids.find((id) => !said.includes(id));
+  return fresh ? [...said, fresh] : [ids.find((id) => id !== said.at(-1)) ?? ids[0]];
+}
+
+/** Whose turn it is. When something joins them in the middle, the one that is on stays, but no longer than it would have. */
+function useTurn({ says, topic, mood }) {
+  const [turn, setTurn] = useState({ topic, said: [] });
+  const said = turn.topic === topic ? turn.said : [];
+  const now = says.find((one) => one.id === said.at(-1)) ?? says[0];
   const { id } = now;
-  const all = says.map((one) => one.id).join(" ");
+  const since = useRef(0);
   useEffect(() => {
-    const ids = all.split(" ");
-    if (ids.length < 2) return;
-    const timer = setTimeout(() => setTurn({ topic, id: ids[(ids.indexOf(id) + 1) % ids.length] }), TURN);
+    since.current = performance.now();
+  }, [topic, id]);
+
+  const ids = says.map((one) => one.id);
+  const after = sayNext(ids, [...said.filter((one) => one !== id), id]);
+  const isNews = mood === "news" && after.length > 1; // (otherwise everything has been said, and starts anew)
+  const ms = isNews && id === FILLER.id ? FILLER.turn : TURN;
+  const next = after.join(" ");
+  useEffect(() => {
+    if (next === id) return; // (there is nothing else)
+    const timer = setTimeout(setTurn, since.current + ms - performance.now(), { topic, said: next.split(" ") });
     return () => clearTimeout(timer);
-  }, [all, topic, id]);
+  }, [next, topic, id, ms]);
   return now;
 }
 
@@ -51,5 +74,5 @@ function useTurn(says, topic) {
 export function useSaying(line, about) {
   const topic = `${about} ${line.mood}`;
   const now = useSettled({ ...line, topic }, line.mood === "quiet");
-  return { ...now, said: useTurn(now.says, now.topic) };
+  return { ...now, said: useTurn(now) };
 }

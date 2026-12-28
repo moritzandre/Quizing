@@ -59,6 +59,17 @@ describe("the chat's line", () => {
       expect(lineOf(roomAt(`ask:${type}`))).toMatchObject({ mood: "ask", says: [{ id: "typeWords" }] });
   });
 
+  it("gives an example that suits the question", () => {
+    const asked = (q) => {
+      const room = roomAt("ask:number");
+      return ids({ ...room, present: { ...room.present, q: { ...room.present.q, q } } }, { left: 13 });
+    };
+    expect(asked("The fax is older than the telephone. In which year was it patented?")).toEqual(["typeYear"]);
+    expect(asked("Ein Laserpointer, kaputt. In welchem Jahr war das?")).toEqual(["typeYear"]);
+    expect(asked("How many years did it take?")).toEqual(["typeNumber"]);
+    expect(asked("Wie viele Jahre hat das gedauert?")).toEqual(["typeNumber"]);
+  });
+
   it("only asks for something while it counts", () => {
     const room = roomAt("closing:choice");
     expect(lineOf(room, { left: 4 }).mood).toBe("ask");

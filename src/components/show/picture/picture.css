@@ -191,13 +191,13 @@
 }
 /* when there is nothing to do, it steps back */
 .qn-air-line[data-mood="quiet"] {
-  --paper: #ffffffd9;
+  --paper: #ffffffeb;
   --edge: #ffffff00;
   --named: var(--air);
   color: var(--color-stone-700);
 }
 .dark .qn-air-line[data-mood="quiet"] {
-  --paper: color-mix(in srgb, var(--color-stone-950) 86%, transparent);
+  --paper: color-mix(in srgb, var(--color-stone-950) 92%, transparent);
   --named: var(--color-amber-300);
   color: var(--color-stone-200);
 }

@@ -137,7 +137,7 @@ export default function Picture({ room, lost = false }) {
   const credits = useLeaving(rolling ? [{ key: "credits" }] : [], 280);
 
   /* ---- the cards ---- */
-  const covered = show && ["boarding", "break", "ads", "thanks"].includes(scene) ? scene : null;
+  const covered = show && !playing && scene !== "launch" ? scene : null;
   const cards = useLeaving(covered && steps === 0 ? [{ key: covered, room }] : [], 260);
   // (one after the other: the game comes back when the card has gone)
   const hold = playing && cards.length ? "0.2s" : "0s";

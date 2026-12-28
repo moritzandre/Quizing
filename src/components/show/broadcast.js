@@ -90,9 +90,13 @@ const withoutChats = (people) =>
 /** Best viewers, if anybody may be named. */
 const bestOf = (names) => (names?.top.length ? [say("best", {}, { names: names.top, tone: "gold" })] : []);
 
+/** Whoever asks for a year gets "e.g. 1900", not "e.g. 4000". */
+const YEAR = /\b(which|what) year\b|\bwelche[ms] jahr\b/i;
+
 /** What a chat has to type. */
-function invitation({ phase, type, signs }) {
+function invitation({ phase, type, signs }, question = "") {
   if (phase === "choice") return say("typeSigns", {}, { type, signs: signs ?? [] });
+  if (phase === "number" && YEAR.test(question)) return say("typeYear");
   return say({ number: "typeNumber", slider: "typeScale", map: "typeField" }[phase] ?? "typeWords");
 }
 
@@ -160,7 +164,8 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
   if (chat?.ask) {
     if (chat.chats.length && chat.chats.every((one) => one.sits)) return line("wait", [say("waits")]);
     const over = left === null ? live.closing : left <= 0;
-    return over ? line("wait", [say("counting")], chat.voters) : line("ask", [invitation(chat.ask)], chat.voters);
+    if (over) return line("wait", [say("counting")], chat.voters);
+    return line("ask", [invitation(chat.ask, present.q?.q)], chat.voters);
   }
   return line("quiet", [ahead]);
 }
