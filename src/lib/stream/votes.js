@@ -164,13 +164,15 @@ const TOO_LONG = 200;
 /** Longer than this, and it is a conversation. */
 const LONGEST = 60;
 const MOST_WORDS = 8;
-const LINK = /https?:|www\.|\w\.(?:com|net|org|tv|gg|de|ly|io)\b/;
+/** "bit.ly/x" and "followers . com" as well. (But Dr.Pepper, St.Pauli and will.i.am are answers.) */
+const LINK =
+  /:\/\/|www\.|\w\.\w{2,}\/|\w(?:\.| \. ?)(?:com|net|org|info|biz|tv|gg|de|ly|io|ru|xyz|me|app|link|live|site|online|shop|store|top|club|cc|co|eu)\b/;
 /**
- * What a chat says all the time, and what nobody means as an answer (unless it is the answer). The emotes among it are
- * the ones Twitch doesn't mark. Peperoni, Kekse, Pogba and Omega are none.
+ * What a chat says all the time, and what nobody means as an answer (unless it is the answer), "WWWWW" and "AAAAAH"
+ * included. The emotes among it are the ones Twitch doesn't mark. Peperoni, Kekse, Pogba and Omega are none.
  */
 const NOISE =
-  /^(?:l+o+l+|l+u+l+[wz]?|lma+o+|lmfao|rofl|kek(?:w\w*)?|x+d+|omegalul\w*|pog(?:g\w*|champ\w*|u)?|monka\w*|pepe(?!ron)\w*|sadge|copium|clap|based|cringe|gg+|ggwp|wp|ez|nt|nice|wow|omg|wtf|wth|bruh|true|same|yes|no|yep|nope|ja|nein|doch|ok|okay|idk|kp|ka|keine ahnung|no idea|no clue|weiß nicht|was|what|wie|hä+|huh|hm+|ah+|oh+|ach so|achso|first|last|skip|next|easy|leicht|schwer|hard|f|w|l|a*(?:h+[aei]+|ja+){2,}h*|\d|[^\p{L}\p{N}]+)$/u;
+  /^(?:l+o+l+|l+u+l+[wz]?|lma+o+|lmfao|rofl|kek(?:w\w*)?|x+d+|omegalul\w*|pog(?:g\w*|champ\w*|u)?|monka\w*|pepe(?!ron)\w*|sadge|copium|clap|based|cringe|gg+|ggwp|wp|ez|nt|nice|wow|omg|wtf|wth|bruh|true|same|yes|no|yep|nope|ja|nein|doch|ok|okay|idk|kp|ka|keine ahnung|no idea|no clue|weiß nicht|was|what|wie|hä+|huh|hm+|a+h+|o+h+|ach so|achso|first|last|skip|next|easy|leicht|schwer|hard|[fwl]+|(\p{L})(?: ?\1){2,}|a*(?:h+[aei]+|ja+){2,}h*|\d|[^\p{L}\p{N}]+)$/u;
 const OPENING =
   /^(?:(?:ich (?:glaube?|denke?|sage?|tippe(?: auf)?|würde sagen)|i(?:'d| would)? (?:think|guess|say)|(?:das|es|dat) (?:ist|sind|war|is)|(?:ist|is|war) (?:es|das|it|that)|it'?s|that'?s|vielleicht|maybe|probably|bestimmt|sicher|definitely|safe|antwort|answer)\b[:,]? )+/;
 

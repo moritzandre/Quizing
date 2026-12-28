@@ -186,6 +186,17 @@ describe("words", () => {
     for (const text of ["Peperoni", "Keks", "Kekse", "Pogba", "Omega"]) expect(vote(paris, text)).toBe(text);
   });
 
+  it("are no links, whatever they end with, but may have a full stop in them", () => {
+    all(paris, ["hxxps://x.example", "evil.xyz", "bit.do/abc", "go to evil . com"], null);
+    for (const text of ["Dr.Pepper", "St.Pauli", "will.i.am", "1.FC Köln", "AC/DC"])
+      expect(vote(paris, text)).toBe(text);
+  });
+
+  it("are no screams", () => {
+    all(paris, ["WWWWWW", "w w w", "FF", "AAAAAAAAH", "ooooo"], null);
+    for (const text of ["X", "AA", "Zoo"]) expect(vote(paris, text)).toBe(text);
+  });
+
   it("are always an answer if they are the answer", () => {
     expect(vote({ phase: "text", answers: ["LOL"] }, "lol")).toBe("lol");
     expect(vote({ phase: "text", answers: ["Wasserstoff", "H", "3"] }, "3")).toBe("3");

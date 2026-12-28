@@ -81,12 +81,11 @@ describe("the answers of a chat", () => {
       expect(board(asked([`a: ${text}`]))).toEqual([`${text} 1`]);
   });
 
-  it("are no commands, links, sermons, code, and nothing that a bot says", () => {
+  it("are no commands, links, sermons, code, telephone numbers, and nothing that a bot says", () => {
     const survey = openSurvey();
     const sermon = "salami, ".repeat(30);
-    expect(
-      hear(survey, ["a: !song", "b: look at x.com", "c: @anna ham", `d: ${sermon}`, "e: <b>ham</b>", ": ham"]),
-    ).toEqual(Array(6).fill(null));
+    const lines = ["a: !song", "b: look at x.com", "c: @anna ham", `d: ${sermon}`, "e: <b>ham</b>", "f: 0171 555-0123"];
+    expect(hear(survey, [...lines, ": ham"])).toEqual(Array(7).fill(null));
     expect(survey.take({ ...says("bot", "ham"), bot: true }, 0)).toBe(null);
     expect(survey.groups()).toEqual([]);
     expect(survey.suggestions()).toEqual([]);

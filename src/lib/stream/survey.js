@@ -37,8 +37,8 @@ const TOO_LONG = 200;
 /** Several answers at once: "salami, mushrooms / ham". (Not at an "and": macaroni and cheese is one thing.) */
 const APART = /[,;|](?!\d)| [/+] /;
 const AND = /^\s*(?:und|and|oder|or)\s+/i;
-/** Nobody types these on purpose, unless they are up to something. */
-const CODE = /[<>{}[\]\\]/;
+/** Nobody types these for an answer, unless they are up to something: code, and somebody's telephone number. */
+const NO_ANSWER = /[<>{}[\]\\]|(?:\d\D*){7}/;
 /** (with what joins and colours them) */
 const EMOJI = /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200D|\uFE0F|\u20E3/gu;
 /** What people hang onto an answer: "salami lol", "ham KEKW", "olives :D". (Twitch's own emotes are gone already.) */
@@ -59,7 +59,7 @@ const answersIn = ({ text, words = text }) =>
     : cleanName(words.replace(EMOJI, " "), TOO_LONG)
         .split(APART)
         .map((part, i) => withoutTinsel(i ? part.replace(AND, "") : part))
-        .map((said) => (CODE.test(said) ? null : readVote({ text: said }, { phase: "text" })))
+        .map((said) => (NO_ANSWER.test(said) ? null : readVote({ text: said }, { phase: "text" })))
         .filter(Boolean);
 
 /** Answers with the same key are the same, "KÄÄÄSE" and "käse" as well. */
