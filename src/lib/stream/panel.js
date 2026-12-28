@@ -13,6 +13,7 @@
    Pure and framework-free.
    ==================================================================== */
 
+import { beforeStart } from "../model.js";
 import { answerKey } from "./votes.js";
 
 /** For so many minutes a card can lie over the picture. (Ads on Twitch take three at the most.) */
@@ -216,15 +217,19 @@ export const knowsAnswer = ({ plays }, where) => where === "helper" || !plays;
 
 /**
  * What is going on, as far as the panel has to know it.
- * @param {?{stage: string, revealed: boolean, show: ?object}} live these three of the `live` payload; null = this page
- *   hasn't been told
- * @returns {{stage: ?string, phase: ?string, out: ?boolean}} `phase` = how the chats answer (null = they aren't asked),
- *   `out` = the answer has been given; null = we don't know that
+ * @param {?{stage: string, revealed: boolean, show: ?object, taken?: boolean}} live the first three as in the `live`
+ *   payload, `taken` = somebody has the buzzer; null = this page hasn't been told
+ * @returns {{stage: ?string, phase: ?string, out: ?boolean, taken: boolean}} `phase` = how the chats answer (null = they
+ *   aren't asked), `out` = the answer has been given; null = we don't know that
  */
 export function askedOf(live) {
-  if (!live) return { stage: null, phase: null, out: null };
-  return { stage: live.stage ?? null, phase: live.show?.ask?.phase ?? null, out: !!live.revealed };
+  if (!live) return { stage: null, phase: null, out: null, taken: false };
+  const phase = live.show?.ask?.phase ?? null;
+  return { stage: live.stage ?? null, phase, out: !!live.revealed, taken: !!live.taken };
 }
+
+/** Is there something to answer, or at any moment again? Not before the first round, and not when it's all over. */
+export const isUnderWay = ({ stage }) => stage === null || !(beforeStart(stage) || stage === "end");
 
 /** What the chats have typed shows the way to the answer. So whoever guesses only gets to see it with the answer. */
 export const knowsSayings = (data, where, { out }) => knowsAnswer(data, where) || out === true;

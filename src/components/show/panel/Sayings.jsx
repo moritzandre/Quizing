@@ -40,7 +40,7 @@ function useSteady(rows) {
 }
 
 /** What there is to say or to do about an answer: how it is, or the button with which it becomes something else. */
-function Verdict({ chat, said, right, struck, act }) {
+function Verdict({ chat, said, right, struck, taken, act }) {
   const { t } = useI18n();
   if (struck) return <span className={SMALL}>{t("show.panel.state.wrong")}</span>;
   if (right)
@@ -60,7 +60,7 @@ function Verdict({ chat, said, right, struck, act }) {
       type="button"
       variant="outline"
       className={SLIM}
-      disabled={chat.sits}
+      disabled={chat.sits || taken}
       onClick={() => act("chatTake", { id: chat.id, said })}
     >
       {t("show.panel.take")}
@@ -70,9 +70,10 @@ function Verdict({ chat, said, right, struck, act }) {
 
 /**
  * One list: what all chats have typed, or (`chat`, while there is a buzzer to win) only one of them.
- * @param {{chat: ?object, rows: object[], several: boolean, act: Function}} props `several` = other chats have lists, too
+ * @param {{chat: ?object, rows: object[], several: boolean, taken: boolean, act: Function}} props `several` = other chats
+ *   have lists, too; `taken` = somebody has the buzzer already
  */
-function List({ chat, rows, several, act }) {
+function List({ chat, rows, several, taken, act }) {
   const { lang } = useI18n();
   const [shown, hold] = useSteady(rows);
   return (
@@ -91,7 +92,7 @@ function List({ chat, rows, several, act }) {
             </span>
             <span className="min-w-8 text-right font-semibold tabular-nums">{writeNumber(votes, lang)}</span>
             <span className="flex min-w-19 justify-end">
-              <Verdict {...{ chat, said, right, struck, act }} />
+              <Verdict {...{ chat, said, right, struck, taken, act }} />
             </span>
           </div>
         ))}
@@ -103,7 +104,7 @@ function List({ chat, rows, several, act }) {
 /**
  * @param {object} props
  * @param {object} props.data `host.show`
- * @param {{phase: ?string, out: ?boolean}} props.asked see `askedOf`
+ * @param {{phase: ?string, out: ?boolean, taken: boolean}} props.asked see `askedOf`
  * @param {(action: string, args: object) => void} props.act
  */
 export default function Sayings({ data, asked, act }) {
@@ -117,7 +118,12 @@ export default function Sayings({ data, asked, act }) {
       {/* (there is room for the first three from the start) */}
       <div className="min-h-25.5">
         {groups.map(({ chat, rows }) => (
-          <List key={chat?.id ?? "all"} chat={chat} rows={rows} several={!!chat && data.chats.length > 1} act={act} />
+          <List
+            key={chat?.id ?? "all"}
+            {...{ chat, rows, act }}
+            several={!!chat && data.chats.length > 1}
+            taken={asked.taken}
+          />
         ))}
         {!groups.length && <p className={`pt-1.5 ${SMALL}`}>{t("show.panel.sayings.none")}</p>}
       </div>

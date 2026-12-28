@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   askedOf,
+  isUnderWay,
   knocksOf,
   knowsAnswer,
   knowsSayings,
@@ -228,9 +229,18 @@ describe("the question", () => {
   const live = (revealed, phase) => ({ stage: "question", revealed, show: phase ? { ask: { phase } } : null });
 
   it("is read from what everybody is told", () => {
-    expect(askedOf(live(false, "text"))).toEqual({ stage: "question", phase: "text", out: false });
-    expect(askedOf(live(true, null))).toEqual({ stage: "question", phase: null, out: true });
-    expect(askedOf(undefined)).toEqual({ stage: null, phase: null, out: null });
+    const asked = (...how) => askedOf(live(...how));
+    expect(asked(false, "text")).toEqual({ stage: "question", phase: "text", out: false, taken: false });
+    expect(asked(true, null)).toEqual({ stage: "question", phase: null, out: true, taken: false });
+    expect(askedOf({ ...live(false, "buzz"), taken: true }).taken).toBe(true);
+    expect(askedOf(undefined)).toEqual({ stage: null, phase: null, out: null, taken: false });
+  });
+
+  it("can have an answer from the first round to the last one", () => {
+    const stages = ["lobby", "start", "intro", "question", "board", "end"];
+    const seen = stages.filter((stage) => isUnderWay(askedOf({ stage, revealed: false, show: null })));
+    expect(seen).toEqual(["intro", "question", "board"]);
+    expect(isUnderWay(askedOf(null))).toBe(true); // (a page that hasn't been told rather shows it)
   });
 
   it("can only be taken out of the count once it is over, and where the chats have answered", () => {

@@ -17,7 +17,7 @@ import { FlaskConical, LoaderCircle } from "lucide-react";
 import "../../i18n/show/panel.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { beforeStart } from "../../lib/model.js";
-import { askedOf, knocksOf, peopleOf } from "../../lib/stream/panel.js";
+import { askedOf, isUnderWay, knocksOf, peopleOf } from "../../lib/stream/panel.js";
 import Glide from "../Glide.jsx";
 import { Button, cardCls } from "../ui.jsx";
 import { useClickGuard } from "../useClickGuard.js";
@@ -79,7 +79,9 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
           <Troubles key="others" list={others} most={NOTES} putAway={putAway} />
           {question}
           {/* (whoever plays along at their own page knows that it isn't here) */}
-          {answer && !(isHost && data.plays) && <Answer key="answer" data={data} where={where} asked={asked} />}
+          {answer && isUnderWay(asked) && !(isHost && data.plays) && (
+            <Answer key="answer" data={data} where={where} asked={asked} />
+          )}
           {controls}
           {data.chats.length > 0 && (
             <Chats key="chats" data={data} where={where} asked={asked} question={live?.qKey || data.answer} act={act} />
@@ -106,8 +108,9 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
  * @param {?{mine: object[], first: object[], talk?: object[]}} [props.names] the conductor's, only on the host's own page
  * @param {(action: string, args: object) => void} props.act does it, see the table in the design: "cover", "admit", …
  * @param {"host"|"helper"|"dock"} props.where beside the host's game, on a helper's page, or in the host's own OBS
- * @param {?{stage: string, revealed: boolean, show: ?object, qKey?: string}} [props.live] what is said about the question
- *   in the message `live`. Without it, some things are there that only make sense at another moment
+ * @param {?{stage: string, revealed: boolean, show: ?object, qKey?: string, taken?: boolean}} [props.live] what is said
+ *   about the question in the message `live`, and whether somebody has the buzzer (`taken`). Without it, some things are
+ *   there that only make sense at another moment
  * @param {string} [props.status] of this page's connection to the room
  * @param {() => number} [props.now] the host's clock
  * @param {boolean} [props.answer] false = the page has it somewhere else

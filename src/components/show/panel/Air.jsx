@@ -27,13 +27,13 @@ const CARDS = [
 function HowLong({ minutes, open, label, onPick }) {
   const { t } = useI18n();
   const chip = (on) =>
-    `rounded-lg border px-1 py-1.5 text-[13px] font-semibold tabular-nums transition duration-200 ease-spring active:scale-90 ${FOCUS} ${
+    `flex-1 whitespace-nowrap rounded-lg border px-0.5 py-1.5 text-[13px] font-semibold tabular-nums transition duration-200 ease-spring active:scale-90 ${FOCUS} ${
       on
         ? "border-amber-500 bg-amber-200/70 text-amber-950 dark:border-amber-400 dark:bg-amber-500/30 dark:text-amber-50"
         : "border-stone-300 bg-white text-stone-700 hover:border-stone-400 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-200 dark:hover:border-stone-500"
     }`;
   return (
-    <div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1.5">
+    <div role="group" aria-label={label} className="flex gap-1.5">
       {minutes.map((n) => (
         <button key={n} type="button" className={chip(false)} onClick={() => onPick(n)}>
           {t("show.panel.min", { n })}
