@@ -54,11 +54,12 @@ function Ninja({ id, onSeen }) {
 /**
  * @param {object} props
  * @param {object} props.who an entry of `show.cast`
+ * @param {number} props.i whose turn it is to open
  * @param {number} props.width of the camera itself; the frame lies around it
  * @param {number} props.height
  * @param {boolean} props.open the scenery has a hole here, or a guest's picture may be seen
  */
-export default function Camera({ who, width, height, open }) {
+export default function Camera({ who, i, width, height, open }) {
   const { edition } = useEdition();
   const [seen, setSeen] = useState(false);
   const shown = open && (!who.cam || seen);
@@ -69,14 +70,15 @@ export default function Camera({ who, width, height, open }) {
     <div className="relative" style={{ width: width + 2 * FRAME, height: height + 2 * FRAME }}>
       <div className="absolute overflow-hidden" style={{ left: FRAME, top: FRAME, width, height }}>
         {who.cam && <Ninja id={who.cam} onSeen={setSeen} />}
-        <span data-open={shown} className={`${door} left-0`} style={{ ...half, "--aside": "-101%" }} />
-        <span data-open={shown} className={`${door} left-1/2`} style={{ "--aside": "101%" }}>
+        <span data-open={shown} className={`${door} left-0`} style={{ ...half, "--aside": "-101%", "--i": i }} />
+        <span data-open={shown} className={`${door} left-1/2`} style={{ "--aside": "101%", "--i": i }}>
           <span className="absolute inset-0 -scale-x-100 bg-[length:100%_100%] bg-no-repeat" style={half} />
         </span>
         <span
           className={`absolute inset-x-0 bottom-0 top-[10%] flex items-center justify-center transition duration-300 ${
-            shown ? "translate-y-1/2 scale-50 opacity-0 ease-in" : "delay-150 ease-spring"
+            shown ? "translate-y-1/2 scale-50 opacity-0 delay-[calc(var(--i)*80ms)] ease-in" : "delay-150 ease-spring"
           }`}
+          style={{ "--i": i }}
         >
           <Avatar color={who.color} emoji={who.emoji} name={who.name} size={Math.round(height * 0.52)} />
         </span>

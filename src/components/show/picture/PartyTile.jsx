@@ -306,7 +306,7 @@ export default function PartyTile({ tile, place, i, out, open, alone, apart }) {
       </div>
       {cam && (
         <>
-          <Camera who={who} width={cam.w} height={cam.h} open={open} />
+          <Camera who={who} i={i} width={cam.w} height={cam.h} open={open} />
           {!roomy && <Stuck who={who} size={40} style={{ left: FRAME + 8, top: plate.h + FRAME + 8 }} />}
           {person && chat && <Sticker who={chat} votes={votes} top={plate.h + STICKER.top} roomy={roomy} />}
           {/* (Without a camera, the chat's line says so right beside the tile.) */}

@@ -44,8 +44,10 @@ import { useSteps } from "./picture/useSteps.js";
 import "./picture/picture.css";
 
 /** Cameras: everybody comes in (ms), the scenery opens behind the closed shutters, and then those open. */
-const OPENING = [800, 60];
+const OPENING = [1000, 60];
 const CLOSING = [280, 0];
+/** How long somebody takes who leaves the show (ms, see `qn-air-tile`). */
+const GOING = 420;
 
 /** What a big moment sounds like, if the picture makes the sounds. */
 const SOUNDS = { buzzer: "sparkle", overtakes: "zap", lead: "levelup", allWrong: "shatter", wins: "sparkle" };
@@ -84,39 +86,41 @@ export default function Picture({ room, lost = false }) {
   const upright = isUpright(w, h);
 
   /* ---- where everything lies ---- */
-  const tiles = show ? tilesOf(room) : [];
-  const wanted = layoutOf({
-    upright,
-    ...(show && camerasOf(room, tiles)),
-    people: tiles.length,
-    hostAsks: !!tiles[0]?.person?.asks,
-  });
+  const wanted = whereAll(room, upright);
+  const cams = wanted.layout.people.map((place) => place.cam);
+  const cameras = useSteps(playing && cams.some(Boolean) ? JSON.stringify(cams) : null, OPENING, CLOSING);
   // As long as a camera can be seen, nothing moves away from under it.
   const kept = useRef(wanted);
-  const cams = (layout) => JSON.stringify(layout.people.map((place) => place.cam));
-  const steps = useSteps(playing && cams(kept.current) === cams(wanted), OPENING, CLOSING);
-  if (steps === 0) kept.current = wanted;
-  const layout = steps ? kept.current : wanted;
-  const open = steps === OPENING.length;
-  const out = !playing && steps === 0;
+  if (!cameras.leaving) kept.current = wanted;
+  const { tiles, layout } = kept.current;
+  const open = cameras.done === OPENING.length;
+  const out = !playing && !cameras.done;
   const place = fitInto(layout, { width: w, height: h });
   const seated = tiles.slice(0, layout.people.length).map((tile, i) => ({ tile, place: layout.people[i], i }));
   const holes =
-    steps && inside ? seated.filter(({ tile, place }) => place.cam && !camOf(tile)).map(({ place }) => place.cam) : [];
+    cameras.done && inside
+      ? seated.filter(({ tile, place }) => place.cam && !camOf(tile)).map(({ place }) => place.cam)
+      : [];
 
   /* ---- who has a card of their own, who wears the crown ---- */
   const viewers = names?.top ?? [];
   const own = layout.extra ? seated.find(({ place }) => place.cam)?.tile : null;
   const card = own?.person && own.chat?.score != null ? own.chat : null;
   const alone = tiles.length === 1;
-  const heads = seated.flatMap(({ tile, place }) => {
-    const kind = kindOf({ person: tile.person, chat: tile.chat === card ? null : tile.chat }, place, alone);
+  const heads = seated.flatMap(({ tile: { person, chat }, place }) => {
+    const kind = kindOf({ person, chat: chat === card ? null : chat }, place, alone);
+    const onChat = () =>
+      chat === card ? crownOnCard(layout.extra, viewers.length > 0) : crownAt(kind, place, !!person);
     return [
-      tile.person?.leads && crownAt(kind, place, false),
-      tile.chat?.leads &&
-        (tile.chat === card ? crownOnCard(layout.extra, viewers.length > 0) : crownAt(kind, place, !!tile.person)),
+      person?.leads && { who: person.id, ...crownAt(kind, place, false) },
+      chat?.leads && { who: chat.id, ...onChat() },
     ].filter(Boolean);
   });
+  const people = useLeaving(
+    seated.map((one) => ({ key: one.tile.id, ...one, alone, apart: !!card && one.tile.chat === card })),
+    GOING,
+  );
+  const extras = useLeaving(layout.extra ? [{ key: "extra", box: layout.extra, chat: card }] : [], GOING);
 
   /* ---- big moments, and the end ---- */
   const loud = show?.sound === "picture" && !upright;
@@ -138,7 +142,7 @@ export default function Picture({ room, lost = false }) {
 
   /* ---- the cards ---- */
   const covered = show && !playing && scene !== "launch" ? scene : null;
-  const cards = useLeaving(covered && steps === 0 ? [{ key: covered, room }] : [], 260);
+  const cards = useLeaving(covered && !cameras.done ? [{ key: covered, room }] : [], 260);
   // (one after the other: the game comes back when the card has gone)
   const hold = playing && cards.length ? "0.2s" : "0s";
 
@@ -171,19 +175,17 @@ export default function Picture({ room, lost = false }) {
               <StageFrame room={room} view="picture" className="h-full w-full" loud={upright ? false : undefined} />
             </div>
             {/* (in an order that never changes: a frame loads anew when it is moved, and a guest's camera would be gone) */}
-            {seated.toSorted(byId).map(({ tile, place, i }) => (
+            {people.toSorted(byId).map(({ key, leaving, ...one }) => (
               <PartyTile
-                key={tile.id}
-                tile={tile}
-                place={place}
-                i={i}
-                out={out}
-                open={open && (inside || !!camOf(tile))}
-                alone={alone}
-                apart={!!card && tile.chat === card}
+                key={key}
+                {...one}
+                out={out || leaving}
+                open={open && !leaving && (inside || !!camOf(one.tile))}
               />
             ))}
-            {layout.extra && <Extra box={layout.extra} chat={card} viewers={viewers} out={out} />}
+            {extras.map(({ key, leaving, ...one }) => (
+              <Extra key={key} {...one} viewers={viewers} out={out || leaving} />
+            ))}
             <Crowns at={heads} out={out} />
             <ChatLine room={room} box={layout.line} out={out || moments.some((one) => !one.leaving)} />
             {moments.map(({ key, moment, leaving }) => (
@@ -225,6 +227,18 @@ export default function Picture({ room, lost = false }) {
       )}
     </div>
   );
+}
+
+/** Everybody who plays, and where they and all the rest belong. */
+function whereAll(room, upright) {
+  const tiles = room.show ? tilesOf(room) : [];
+  const layout = layoutOf({
+    upright,
+    ...(room.show && camerasOf(room, tiles)),
+    people: tiles.length,
+    hostAsks: !!tiles[0]?.person?.asks,
+  });
+  return { tiles, layout };
 }
 
 /** The camera that a guest sends by themselves; null = theirs lies under the page. */

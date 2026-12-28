@@ -103,6 +103,7 @@
     opacity 0.35s calc(var(--hold, 0s) + var(--i, 0) * 0.07s) ease-out;
 }
 .qn-air-piece[data-out="true"] {
+  z-index: -1; /* (behind whatever takes its place) */
   translate: 0 var(--from, 80px);
   opacity: 0;
   transition:
@@ -159,6 +160,9 @@
     --paper 0.35s,
     --edge 0.35s,
     color 0.35s,
+    left 0.65s var(--ease-glide),
+    top 0.65s var(--ease-glide),
+    width 0.65s var(--ease-glide),
     translate 0.75s var(--hold, 0s) var(--ease-spring),
     opacity 0.35s var(--hold, 0s) ease-out;
 }
@@ -353,21 +357,29 @@
     inset 0 0 0 4px var(--air-metal-dark),
     inset 0 0 0 8px var(--who);
 }
-/* the shutters in front of a camera: two halves that meet in the middle */
+/* the shutters in front of a camera: two halves that meet in the middle. They close all at once, and open one by one */
 .qn-air-shutter {
-  transition: translate 0.55s cubic-bezier(0.7, 0, 0.25, 1);
+  transition: translate 0.55s calc(var(--i, 0) * 0.08s) cubic-bezier(0.7, 0, 0.25, 1);
 }
 .qn-air-shutter[data-open="true"] {
   translate: var(--aside) 0;
 }
 .qn-air-shutter[data-open="false"] {
-  transition-duration: 0.24s;
-  transition-timing-function: ease-in;
+  transition: translate 0.24s ease-in;
 }
 
-/* ---- the crown goes from one to the next ---- */
+/* ---- the crown goes where its head goes, and to the next head once the points have landed there ---- */
 .qn-air-crown {
+  transition:
+    translate 0.65s var(--ease-glide),
+    opacity 0.25s calc(var(--hold, 0s) + 0.4s);
+}
+.qn-air-crown[data-flies="true"] {
   transition: translate 1s 0.9s var(--ease-glide);
+}
+.qn-air-crown[data-out="true"] {
+  opacity: 0;
+  transition: opacity 0.2s;
 }
 
 /* ---- cards ---- */

@@ -22,7 +22,9 @@ vi.mock("../../useRoom.js", () => ({ usePresenterRoom: () => page.room }));
 vi.mock("../StageFrame.jsx", () => ({ default: ({ view }) => <div data-stage={view} /> }));
 vi.mock("../../pixelAvatar.jsx", () => ({ PixelSprite: () => null, Hat: () => null })); // (hundreds of little squares)
 vi.mock("./useObs.js", () => ({ useObs: () => page.obs, showScene() {} }));
-vi.mock("./useSteps.js", () => ({ useSteps: (on, up) => (on ? up.length : 0) }));
+vi.mock("./useSteps.js", () => ({
+  useSteps: (wanted, up) => ({ done: wanted === null ? 0 : up.length, leaving: false }),
+}));
 vi.mock("./useMoment.js", async () => {
   const { momentOf } = await import("../broadcast.js");
   return { useMoment: (room, missed) => (missed ? null : momentOf(room)) };
