@@ -14,7 +14,10 @@
    Of two answers with as many votes, the one that had them first counts.
    Where one thing is chosen, only the last word of a person counts; where
    words are typed, everybody has three tries. When votes count is not
-   decided here (chatClock.js), nor who may vote (viewers.js).
+   decided here (question.js), nor who may vote (viewers.js).
+
+   A ballot can be written down, so that a reload of the page doesn't cost
+   anybody their vote: ids and what they have said, no names.
 
    Pure and framework-free. Moments are ms after the question was put.
    ==================================================================== */
@@ -36,15 +39,19 @@ const RIGHT = "✓";
 
 /**
  * How many votes everything has, the most first. Of two with as many, the one that had them first.
- * @param {Array<{key: string|number, at: number}>} votes
+ * @param {Array<{key: string|number, value: any, at: number}>} votes
  */
 function count(votes) {
   const found = new Map();
-  for (const vote of [...votes].sort((a, b) => a.at - b.at)) {
-    const one = found.get(vote.key) ?? { ...vote, votes: 0 };
+  for (const { key, value, at } of votes) {
+    const one = found.get(key);
+    if (!one) {
+      found.set(key, { key, value, first: at, full: at, votes: 1 });
+      continue;
+    }
     one.votes += 1;
-    one.full = vote.at; // when it got its last vote
-    found.set(vote.key, one);
+    one.full = Math.max(one.full, at); // when it got its last vote
+    if (at < one.first) Object.assign(one, { first: at, value });
   }
   return [...found.values()].sort((a, b) => b.votes - a.votes || a.full - b.full);
 }
@@ -52,37 +59,58 @@ function count(votes) {
 /** The middle one. (Of an even number the lower one: nobody said what lies between two years.) */
 const middle = (values) => [...values].sort((a, b) => a - b)[(values.length - 1) >> 1];
 
+/** Nobody has the same answer twice. (Two spellings may turn out to be one.) */
+const different = (votes) => votes.filter(({ key }, i) => votes.findIndex((v) => v.key === key) === i);
+
 /**
  * @param {object} asked as for `readVote`, and `correct` = the right option, if there is one
+ * @param {ReturnType<ReturnType<typeof openBallot>["dump"]>} [saved] what was in it before the page was loaded again
  */
-export function openBallot(asked) {
+export function openBallot(asked, saved = { votes: [], struck: [] }) {
   const words = asked.phase === "text" || asked.phase === "buzz";
-  let answers = asked.answers ?? [];
-  const people = new Map(); // user → { chat, name, votes: [{ value, key, at, message }] }
+  const people = new Map(); // user → { chat, newcomer, votes: [{ value, key, at, message }] }
+  const struck = new Set(saved.struck); // "<chat> <key>"
 
-  const keyOf = (value) => (!words ? value : isRight(value, answers) ? RIGHT : answerKey(value));
+  const keyOf = (value) => (!words ? value : isRight(value, asked.answers) ? RIGHT : answerKey(value));
   /** How a typed answer is shown: as its first friend has written it, or as it is right. */
-  const nameOf = ({ key, value }) => (key === RIGHT ? answers[0] : value);
+  const nameOf = ({ key, value }) => (key === RIGHT ? asked.answers[0] : value);
   const right = ({ key }) => (words ? key === RIGHT : key === asked.correct);
-  const votesOf = (chat) => [...people.values()].filter((p) => p.chat === chat).flatMap((p) => p.votes);
+  const isStruck = (chat, key) => struck.has(`${chat} ${key}`);
+  const votersOf = (chat) => [...people.values()].filter((who) => who.chat === chat);
+  const votesOf = (voters) => voters.flatMap((who) => who.votes);
+
+  for (const [user, chat, newcomer, votes] of saved.votes)
+    people.set(user, {
+      chat,
+      newcomer,
+      votes: votes.map(([value, at]) => ({ value, key: keyOf(value), at, message: "" })),
+    });
 
   return {
+    /** What a message means here, see `readVote`; null = it is no answer to this question. */
+    read: (message) => readVote(message, asked),
+    /** @param {string} said typed words */
+    isRight: (said) => words && keyOf(said) === RIGHT,
+    /** Has this person said something? */
+    has: (user) => people.has(user),
+
     /**
      * Somebody has written something.
-     * @param {{user: string, name: string, text: string, words: string, key: string}} message see `chatMessage`
+     * @param {{user: string, text: string, words: string, key: string}} message see `chatMessage`
      * @param {string} chat the login of the channel this person belongs to
      * @param {number} at
+     * @param {{value?: any, newcomer?: boolean}} [more] `value` = what it means, if somebody has read it already;
+     *   `newcomer` = this person has turned up only after the question was put, and can't help to take the buzzer
      * @returns {"new"|"changed"|"same"|null} null = that was no answer; same = nothing is new: they have said that
      *   already, or have no tries left
      */
-    take(message, chat, at) {
-      const value = readVote(message, asked);
+    take(message, chat, at, { value = readVote(message, asked), newcomer = false } = {}) {
       if (value == null) return null;
       const key = keyOf(value);
       const vote = { value, key, at, message: message.key };
       const who = people.get(message.user);
       if (!who) {
-        people.set(message.user, { chat, name: message.name, votes: [vote] });
+        people.set(message.user, { chat, newcomer, votes: [vote] });
         return "new";
       }
       // (whoever says it once more keeps the time of the first time)
@@ -102,20 +130,32 @@ export function openBallot(asked) {
 
     /** This is right as well: from now on, and for everybody who has said it already. */
     accept(answer) {
-      answers = [...answers, answer];
-      if (words) for (const who of people.values()) for (const v of who.votes) v.key = keyOf(v.value);
+      if (!words) return;
+      asked = { ...asked, answers: [...(asked.answers ?? []), answer] };
+      for (const who of people.values())
+        who.votes = different(who.votes.map((vote) => ({ ...vote, key: keyOf(vote.value) })));
     },
+
+    /** That was wrong: with this answer a chat can't take the buzzer again, however it is written. */
+    strike(chat, said) {
+      struck.add(`${chat} ${keyOf(said)}`);
+    },
+
+    /** How many people of a chat have said something. */
+    voters: (chat) => votersOf(chat).length,
 
     /**
      * What a chat says.
      * @param {string} chat
      * @returns {{voters: number, value: any, counts: number[]|null, share: number|null, top: Array<{said: string, votes:
-     *   number, right: boolean}>}} `value` = its answer as a phone would send it (null: nobody has voted); `counts` = votes
-     *   per option; `share` = how many of the voters are right (0…1; null: that can't be said here); `top` = typed answers
+     *   number, right: boolean, struck: boolean}>}} `value` = its answer as a phone would send it (null: nobody has
+     *   voted); `counts` = votes per option; `share` = how many of the voters are right (0…1; null: that can't be said
+     *   here); `top` = typed answers
      */
     tally(chat) {
-      const votes = votesOf(chat);
-      const voters = [...people.values()].filter((p) => p.chat === chat).length;
+      const all = votersOf(chat);
+      const voters = all.length;
+      const votes = votesOf(all);
       const found = count(votes);
       const nothing = { voters, value: null, counts: null, share: null, top: [] };
       if (asked.phase === "choice") {
@@ -125,9 +165,14 @@ export function openBallot(asked) {
       }
       if (!voters) return nothing;
       if (words) {
-        const right = found.find((f) => f.key === RIGHT);
-        const top = found.map((f) => ({ said: nameOf(f), votes: f.votes, right: f === right }));
-        return { ...nothing, value: top[0].said, share: answers.length ? (right?.votes ?? 0) / voters : null, top };
+        const top = found.map((f) => ({
+          said: nameOf(f),
+          votes: f.votes,
+          right: f.key === RIGHT,
+          struck: isStruck(chat, f.key),
+        }));
+        const share = asked.answers?.length ? (top.find((one) => one.right)?.votes ?? 0) / voters : null;
+        return { ...nothing, value: top[0].said, share, top };
       }
       if (asked.phase === "map") {
         const spot = crowdSpot(Object.fromEntries(found.map((f) => [f.key, f.votes])));
@@ -137,34 +182,52 @@ export function openBallot(asked) {
     },
 
     /**
-     * How far a chat is from taking the buzzer.
+     * How far a chat is from taking the buzzer. What is struck counts for nothing, and neither do newcomers: a whole
+     * channel may have dropped in just now.
      * @param {string} chat
      * @param {number} usual how many of its viewers usually answer
-     * @param {(said: string) => boolean} [struck] what counts for nothing: it was wrong, or the host has struck it out
-     * @returns {{said: ?string, votes: number, need: number, agreed: boolean, right: boolean}}
+     * @returns {{said: ?string, votes: number, need: number, agreed: boolean, right: boolean, since: ?number}} `since` =
+     *   when there were enough of them
      */
-    agreement(chat, usual, struck = () => false) {
+    agreement(chat, usual) {
       const small = usual < SMALL_CHAT;
-      const found = count(votesOf(chat)).filter((f) => !struck(nameOf(f)) && (!small || f.key === RIGHT));
+      const votes = votesOf(votersOf(chat).filter((who) => !who.newcomer));
+      const found = count(votes).filter(({ key }) => !isStruck(chat, key) && (!small || key === RIGHT));
       const [first, second] = found;
-      const votes = first?.votes ?? 0;
+      const most = first?.votes ?? 0;
       const need = small ? 1 : Math.max(TOGETHER, Math.ceil(usual * AGREE));
+      const times = votes.filter(({ key }) => key === first?.key).map(({ at }) => at);
       return {
         said: first ? nameOf(first) : null,
-        votes,
+        votes: most,
         need,
-        agreed: votes >= need && votes >= 2 * (second?.votes ?? 0),
+        agreed: most >= need && most >= 2 * (second?.votes ?? 0),
         right: first?.key === RIGHT,
+        since: times.sort((a, b) => a - b)[need - 1] ?? null,
       };
     },
 
     /** Everybody who has said something: for the viewers' own points (ranking.js). */
     people: () =>
-      [...people].map(([user, { chat, name, votes }]) => ({
+      [...people].map(([user, { chat, votes }]) => ({
         user,
         chat,
-        name,
         votes: votes.map((v) => ({ value: v.value, at: v.at, right: right(v) })),
       })),
+
+    /** What `openBallot` needs to go on after a reload (along with `asked`, as it is now). */
+    dump: () => ({
+      votes: [...people].map(([user, { chat, newcomer, votes }]) => [
+        user,
+        chat,
+        newcomer,
+        votes.map(({ value, at }) => [value, at]),
+      ]),
+      struck: [...struck],
+    }),
+    /** What is asked, with everything that has been accepted since. */
+    get asked() {
+      return asked;
+    },
   };
 }

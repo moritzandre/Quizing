@@ -18,12 +18,19 @@
 
 /** What nine of ten viewers need, from seeing the question to sending an answer. */
 export const CHAT_SECONDS = { choice: 12, number: 15, slider: 15, text: 15, map: 20 };
+/** No clock in the picture shows more than this. */
+const LONGEST = 600;
 
 /** The slowest viewers of a channel are further behind than its middle … */
 const SLOWEST = 1.4;
 /** … and the quickest one can't have seen a question and answered it before this. */
 const QUICKEST = 0.5;
 const READING = 1;
+
+/** From when on a viewer can have seen what has just happened (and have written something about it). */
+export const seenAfter = (delay) => (delay * QUICKEST + READING) * 1000;
+/** Until when the last honest votes of a channel arrive, if the picture has counted down so many seconds. */
+export const closesAfter = (seconds, delay) => (seconds + delay * SLOWEST) * 1000;
 
 /**
  * @param {string} phase how the question is answered, see `readVote`
@@ -34,11 +41,12 @@ const READING = 1;
  */
 export function chatClock(phase, { timer = 0, delays = [] } = {}) {
   const behind = Math.max(0, ...delays) * SLOWEST;
-  const seconds = Math.max(CHAT_SECONDS[phase] ?? CHAT_SECONDS.text, Math.floor((timer || 0) - behind));
+  const needed = CHAT_SECONDS[phase] ?? CHAT_SECONDS.text;
+  const seconds = Math.min(LONGEST, Math.max(needed, Math.floor((timer || 0) - behind)));
   return {
     seconds,
-    opens: (delay) => (delay * QUICKEST + READING) * 1000,
-    closes: (delay) => (seconds + delay * SLOWEST) * 1000,
+    opens: seenAfter,
+    closes: (delay) => closesAfter(seconds, delay),
     ends: (seconds + behind) * 1000,
   };
 }

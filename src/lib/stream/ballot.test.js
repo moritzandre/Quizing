@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { openBallot } from "./ballot.js";
-import { chatClock, beforeHearing } from "./chatClock.js";
+import { beforeHearing, chatClock, seenAfter } from "./chatClock.js";
 import { haversineKm } from "../model.js";
 
 let n = 0;
@@ -109,7 +109,11 @@ describe("words", () => {
     ballot.accept("NYC");
     expect(ballot.tally("c")).toMatchObject({ value: "New York City", share: 3 / 4 });
     cast(ballot, "e:nyc!");
-    expect(ballot.tally("c").top[0]).toEqual({ said: "New York City", votes: 4, right: true });
+    expect(ballot.tally("c").top[0]).toEqual({ said: "New York City", votes: 4, right: true, struck: false });
+    // … also what looked like chatting until then, and nobody counts twice who has written it in both ways
+    ballot.accept("KEKW");
+    expect(cast(ballot, "f:kekw d:NYC d:kekw")).toEqual(["new", "changed", "same"]);
+    expect(ballot.tally("c")).toMatchObject({ voters: 6, share: 1 });
   });
 
   it("have no right and wrong where nobody has said what is right", () => {
@@ -125,9 +129,9 @@ describe("the buzzer", () => {
   it("goes to a chat when enough of its viewers agree", () => {
     const ballot = openBallot(asked);
     cast(ballot, "a:Queen b:Abba c:queen");
-    expect(ballot.agreement("c", 40)).toEqual({ said: "Queen", votes: 2, need: 4, agreed: false, right: true });
+    expect(ballot.agreement("c", 40)).toMatchObject({ said: "Queen", votes: 2, need: 4, agreed: false, right: true });
     cast(ballot, "d:QUEEN e:queen");
-    expect(ballot.agreement("c", 40).agreed).toBe(true);
+    expect(ballot.agreement("c", 40)).toMatchObject({ agreed: true, since: 2000 }); // (that was the last one it took)
     // … clearly: another answer with more than half as many friends is a quarrel
     cast(ballot, "f:Abba g:abba");
     expect(ballot.agreement("c", 40).agreed).toBe(false);
@@ -135,17 +139,51 @@ describe("the buzzer", () => {
 
   it("may go to a wrong answer, but not twice", () => {
     const ballot = openBallot(asked);
-    cast(ballot, "a:Abba b:Abba c:Queen");
+    cast(ballot, "a:Abba b:ABBA! c:Queen");
     expect(ballot.agreement("c", 12)).toMatchObject({ said: "Abba", agreed: true, right: false });
-    expect(ballot.agreement("c", 12, (said) => said === "Abba")).toMatchObject({ said: "Queen", votes: 1, need: 2 });
+    ballot.strike("c", "abba");
+    expect(ballot.agreement("c", 12)).toMatchObject({ said: "Queen", votes: 1, need: 2 });
+    expect(ballot.tally("c").top).toMatchObject([
+      { said: "Abba", struck: true },
+      { said: "Queen", struck: false },
+    ]);
+  });
+
+  it("doesn't go to people who have dropped in only just now", () => {
+    const ballot = openBallot(asked);
+    for (const user of ["x", "y", "z"]) ballot.take(says(user, "Queen"), "c", 0, { newcomer: true });
+    expect(ballot.agreement("c", 20)).toMatchObject({ votes: 0, agreed: false });
+    // … though their votes count for what they earn themselves
+    expect(ballot.tally("c")).toMatchObject({ voters: 3, share: 1 });
+    cast(ballot, "a:Queen b:Queen");
+    expect(ballot.agreement("c", 20)).toMatchObject({ votes: 2, agreed: true });
   });
 
   it("goes to a very small chat as soon as somebody is right", () => {
     const ballot = openBallot(asked);
     cast(ballot, "a:Abba b:Abba");
-    expect(ballot.agreement("c", 5)).toEqual({ said: null, votes: 0, need: 1, agreed: false, right: false });
+    expect(ballot.agreement("c", 5)).toMatchObject({ said: null, votes: 0, need: 1, agreed: false, right: false });
     cast(ballot, "c:queen");
     expect(ballot.agreement("c", 5)).toMatchObject({ said: "Queen", agreed: true, right: true });
+  });
+});
+
+describe("a reload of the page", () => {
+  it("costs nobody their vote, and writes no names down", () => {
+    const ballot = openBallot({ phase: "buzz", answers: ["Queen"] });
+    cast(ballot, "anna:Abba ben:Genesis anna:queen cleo:Abba", "mira");
+    ballot.take(says("newbie", "queen"), "mira", 5000, { newcomer: true });
+    ballot.strike("mira", "Abba");
+    ballot.accept("Genesis");
+    const written = JSON.stringify({ asked: ballot.asked, saved: ballot.dump() });
+    const { asked, saved } = JSON.parse(written);
+    const again = openBallot(asked, saved);
+    expect(again.tally("mira")).toEqual(ballot.tally("mira"));
+    expect(again.agreement("mira", 20)).toEqual(ballot.agreement("mira", 20));
+    expect(again.agreement("mira", 20)).toMatchObject({ said: "Queen", votes: 2 });
+    expect(again.take(says("anna", "ABBA"), "mira", 9000)).toBe("same");
+    ballot.take({ ...says("id-7", "queen"), name: "Kaffeefuchs" }, "mira", 0);
+    expect(JSON.stringify(ballot.dump())).not.toContain("Kaffee");
   });
 });
 
@@ -163,6 +201,7 @@ describe("the chat's clock", () => {
     expect(clock.seconds).toBe(23);
     expect(clock.ends).toBe(30_000);
     expect(chatClock("text", { timer: 10, delays: [5] }).seconds).toBe(15);
+    expect(chatClock("text", { timer: 3600, delays: [5] }).seconds).toBe(600); // (no picture counts down from more)
   });
 
   it("waits for the slowest chat, and closes every one in its own time", () => {
@@ -172,7 +211,8 @@ describe("the chat's clock", () => {
     expect(clock.ends).toBe(26_000);
   });
 
-  it("knows what nobody can have heard yet", () => {
+  it("knows what nobody can have seen or heard yet", () => {
+    expect(seenAfter(6)).toBe(4000);
     expect(beforeHearing(8000, 6)).toBe(13_000);
   });
 });
