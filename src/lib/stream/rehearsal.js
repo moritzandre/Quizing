@@ -4,9 +4,11 @@
    To practise with before the first show: made-up viewers who see
    everything some seconds late, think for a while, and then type the way
    people do. Some are quick, some change their minds, most only watch,
-   somebody always writes "lol". It says the same things in the same way as
-   `openChat`, so the game can't tell the difference; only here somebody
-   has to tell the viewers what is on their screens (`ask`).
+   somebody always writes "lol". One in ten is no help at all: those vote
+   for nonsense, and some of them have agreed on which. Every now and then
+   the whole chat shouts the same thing. It says the same things in the same
+   way as `openChat`, so the game can't tell the difference; only here
+   somebody has to tell the viewers what is on their screens (`ask`).
 
    Pure and framework-free.
    ==================================================================== */
@@ -38,6 +40,12 @@ const TALK = {
   en: ["lol", "gg", "haha", "easy", "no idea", "who came up with this", "hello from Dublin", "KEKW", "???", "let's go"],
 };
 
+/** What a whole chat shouts at once, for whatever reason. */
+const WAVES = ["KEKW", "LUL", "W", "F", "GG", "o7", "???"];
+/** One in ten doesn't want to help, and a third of those have agreed on something. */
+const TROLLS = 0.1;
+const GANG = 0.33;
+
 /** Something near 0, mostly within -1…1, seldom beyond 2 (a bell curve). */
 const bell = (random) => (random() + random() + random() + random() - 2) * 1.7;
 const pick = (list, random) => list[Math.floor(random() * list.length)];
@@ -47,8 +55,10 @@ const pick = (list, random) => list[Math.floor(random() * list.length)];
  * @param {object} asked as for `readVote`
  * @param {object} truth `correct`, `answer`, `answers`, `lat`/`lng`: what is right; `wrong`: other words to say
  * @param {boolean} knows
+ * @param {?string} troll what kind of one: "gang" or "loner"; null = none
  */
-function answerOf(asked, truth, knows, random) {
+function answerOf(asked, truth, knows, random, troll) {
+  if (troll) return nonsense(asked, truth, random, troll === "gang");
   const near = knows ? 0.12 : 0.6;
   switch (asked.phase) {
     case "choice": {
@@ -86,6 +96,23 @@ function answerOf(asked, truth, knows, random) {
   }
 }
 
+/** What a troll types: always the same if they have agreed, otherwise whatever comes to mind. */
+function nonsense(asked, truth, random, together) {
+  const n = asked.options?.length ?? 0;
+  switch (asked.phase) {
+    case "choice":
+      return n ? "ABCDEF"[together ? ((truth.correct ?? 0) + 1) % n : Math.floor(random() * n)] : null;
+    case "number":
+      return together ? "69" : "9".repeat(3 + Math.floor(random() * 9));
+    case "slider":
+      return together ? "0" : `${Math.floor(random() * 101)}`;
+    case "map":
+      return together ? "A1" : cellAt(random() * 150 - 75, random() * 360 - 180);
+    default:
+      return together ? "Banana" : pick(["your mom", "me", "Bielefeld", "42", "a potato"], random);
+  }
+}
+
 /**
  * @param {string[]} channels
  * @param {object} on as for `openChat`
@@ -117,6 +144,7 @@ export function openRehearsal(
       words: text,
       bot: false,
       mod: false,
+      known: who.eager > 0.6,
     });
 
   function add(login) {
@@ -124,9 +152,13 @@ export function openRehearsal(
     const people = Array.from({ length: viewers }, (_, i) => ({
       id: `${login}-${i}`,
       name: `${pick(FIRST, random)}_${pick(LAST, random)}${random() < 0.6 ? Math.floor(random() * 99) : ""}`,
-      behind: (delay + (random() < 0.3 ? -delay * 0.6 : bell(random))) * 1000,
+      // most are close together, some are ahead of them, and a few far behind (on a phone, or on the TV)
+      behind:
+        1000 *
+        pick([delay * 0.5, ...Array(6).fill(delay + bell(random) * delay * 0.12), delay * (1.5 + random())], random),
       clever: random(), // how often they know it
       eager: 0.35 + 0.6 * random(), // how often they write at all
+      troll: random() > TROLLS ? null : random() < GANG ? "gang" : "loner",
     }));
     chats.set(login, people);
     later(400, () => {
@@ -153,6 +185,13 @@ export function openRehearsal(
       if (random() < (passed / 1000) * 0.15) say(login, pick(people, random), pick(TALK[lang] ?? TALK.en, random));
   });
 
+  /** Everybody at once. */
+  const shout = (login, people) => {
+    const word = pick(WAVES, random);
+    for (const who of people)
+      if (random() < 0.4) later(who.behind + 2500 * random(), () => chats.has(login) && say(login, who, word));
+  };
+
   on.link?.("connecting");
   channels.forEach(add);
   return {
@@ -166,12 +205,13 @@ export function openRehearsal(
      */
     ask(asked, truth = {}) {
       const mine = ++question;
+      if (random() < 1 / 6) for (const [login, people] of chats) shout(login, people);
       if (!asked) return;
       for (const [login, people] of chats)
         for (const who of people) {
           if (random() > who.eager) continue;
           const think = 1500 + 9000 * random() ** 1.6;
-          const answer = () => answerOf(asked, truth, random() < 0.25 + 0.6 * who.clever, random);
+          const answer = () => answerOf(asked, truth, random() < 0.25 + 0.6 * who.clever, random, who.troll);
           const send = () => {
             const text = chats.has(login) && question - mine < 2 ? answer() : null;
             if (text != null) say(login, who, text);

@@ -79,9 +79,26 @@ describe("a chat that doesn't exist", () => {
       pass(25);
       const all = votes(asked);
       expect(all.length).toBeGreaterThan(40);
-      // (the rest is chatting, which may look like an answer where words are asked)
-      expect(all.filter(near).length / all.length).toBeGreaterThan(0.85);
+      // (the rest are trolls, and chatting that looks like an answer where words are asked)
+      expect(all.filter(near).length / all.length).toBeGreaterThan(0.75);
     }
+  });
+
+  it("has people in it who don't want to help, and moments when everybody shouts", () => {
+    const { chat, messages, votes, pass } = rehearse(400);
+    const asked = { phase: "number" };
+    for (let i = 0; i < 12; i++) {
+      chat.ask(asked, { answer: 1500 });
+      pass(20);
+    }
+    const all = votes(asked);
+    const silly = all.filter((v) => v === 69 || /^9{3,}$/.test(String(v))).length / all.length;
+    expect(silly).toBeGreaterThan(0.04);
+    expect(silly).toBeLessThan(0.2);
+    // the loudest word is a shout, not somebody's small talk
+    const often = {};
+    for (const { text } of messages) if (/[^\d]/.test(text)) often[text] = (often[text] ?? 0) + 1;
+    expect(Math.max(...Object.values(often))).toBeGreaterThan(80);
   });
 
   it("stops when the show is over", () => {
