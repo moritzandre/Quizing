@@ -103,12 +103,14 @@ export default function RecapShow({ Game, variant, entities, present = false, ro
       {act < 2 && (
         <div className="pointer-events-none absolute -inset-x-6 inset-y-0 z-10 flex items-center justify-center overflow-x-clip">
           <div
-            className={`rounded-2xl border-2 border-cyan-300/60 bg-stone-950/85 px-[2.2em] py-[1.4em] text-center font-pixel shadow-[0_0_3rem_rgb(56_189_248/0.4)] ${
+            className={`rounded-2xl border-2 border-cyan-300/60 bg-stone-950/85 px-[2.2em] py-[1.4em] text-center font-pixel shadow-[0_0_3rem_rgb(56_189_248/0.4)] farm:border-[#7f4d26] farm:bg-[#fbf0d6] farm:shadow-[0_0.6rem_0_rgb(25_14_8/0.35)] farm:dark:bg-[#e2cc9c] ${
               act ? "qn-swap-out" : "qn-pop"
             } ${present ? "text-[clamp(1.2rem,4dvh,2.6rem)]" : "text-lg sm:text-2xl"}`}
           >
-            <p className="text-white">{title}</p>
-            {round > 0 && <p className="mt-[0.9em] text-[0.6em] text-cyan-300">{t("recapShow.results")}</p>}
+            <p className="text-white farm:text-[#7c261d]">{title}</p>
+            {round > 0 && (
+              <p className="mt-[0.9em] text-[0.6em] text-cyan-300 farm:text-[#2c5526]">{t("recapShow.results")}</p>
+            )}
           </div>
         </div>
       )}

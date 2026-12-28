@@ -236,7 +236,7 @@ function paintWater(land, W, depth, pad, mood, noise) {
     // lens-shaped patches, flat like everything that lies on water, and higher the nearer they are
     const patch = fractal(noise, px / 17 + 3, Math.log(1 + f * 5) * 9 + 30, 2) - 0.5;
     const tone = pick(shades, clamp(f ** 0.72 * 0.94 + patch * 0.3 * (0.4 + f), 0, 1), px, d);
-    const row = Math.round(shore - d * 1.06 - patch * 2);
+    const row = Math.min(shore, Math.round(shore - d * 1.06 - patch * 2));
     if (row < 1) return tone;
     // the land melts away towards us, first in stripes
     const i = (row * W + clamp(x + Math.round(patch * (2 + d * 0.4)), 0, W - 1)) * 4;

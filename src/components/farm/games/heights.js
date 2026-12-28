@@ -250,7 +250,12 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
     // (nothing may be seen below them)
     const sc = shallows.getContext("2d");
     sc.globalCompositeOperation = "destination-over";
-    box(sc, 0, Math.round(u * 0.08), loop, 26, mix(fluff[1], fluff[2], 0.3));
+    for (let x = 0; x < loop; x++) {
+      const swell = Math.abs(Math.sin((x / loop) * 29)) * 3 + Math.abs(Math.sin((x / loop) * 47)) * 1.5;
+      const top = Math.round(u * 0.08 + 2 - swell);
+      box(sc, x, top, 1, 1, fluff[0]);
+      box(sc, x, top + 1, 1, 30, mix(fluff[1], fluff[2], 0.3));
+    }
   }
   const castle = rise ? createCastle(mood, snap, fluff, (luck * 3) % 1) : null;
   const castleX = Math.round((Math.max(1, Math.round(n * 0.72)) / n) * W - 6);

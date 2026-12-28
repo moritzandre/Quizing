@@ -36,9 +36,13 @@ import { phaseFor } from "../recapShared.js";
  * @property {Record<string, string>} palette The colours its drawings are made of.
  * @property {string[]} sparks What the fireworks are made of.
  * @property {string} [hats] The edition whose hats the players wear (HATS in pixelSprites.js).
- * @property {string} frame Classes for the machine itself, …
- * @property {string} hud … the colour of its edge …
- * @property {string} ink … and a class for the colour of its writing.
+ * @property {string} ink A class for the colour of its writing, …
+ * @property {string} [voice] … and one for the commentator's.
+ * @property {string} [frame] Classes for the monitor …
+ * @property {string} [hud] … and the colour of its edge, …
+ * @property {React.ComponentType} [Case] … or a housing of its own instead: it gets the `cabinet`, a
+ *   `className` for its size, `lanes`, `round`, `clock`, `won` (somebody has scored), the `title` and
+ *   the `names`; its `children` (the game) fill the nearest element around them that is positioned.
  */
 
 export { FACE };
