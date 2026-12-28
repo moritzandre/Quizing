@@ -10,9 +10,9 @@ import { DoorOpen, Hand, Loader2, Unlink } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { fmtClock } from "../../lib/model.js";
 import LetterTiles from "../LetterTiles.jsx";
-import { AvatarGlobe } from "../kit.jsx";
 import { Button, ON_SCENE, Words, cardCls } from "../ui.jsx";
 import KnockButton from "./KnockButton.jsx";
+import SeatGlobe from "./SeatGlobe.jsx";
 import { useUntil } from "./useUntil.js";
 
 /** Whoever was turned away isn't heard for so long (ms), see lib/stream/door.js. */
@@ -77,7 +77,7 @@ export default function SeatNotice({
           <Icon size={44} />
         </span>
       ) : (
-        look && <AvatarGlobe {...look} zoom={2} />
+        look && <SeatGlobe look={look} stands className="max-h-52" />
       )}
       <div className={`${cardCls} w-full p-5 text-center sm:p-6`}>
         <h2 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">

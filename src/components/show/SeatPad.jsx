@@ -28,14 +28,16 @@ import {
 } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { useEdition } from "../EditionProvider.jsx";
-import { AvatarGlobe, FirstBadge } from "../kit.jsx";
+import { FirstBadge } from "../kit.jsx";
 import { Avatar, Button, ON_SCENE, cardCls } from "../ui.jsx";
+import SeatGlobe from "./SeatGlobe.jsx";
 import ShowPad from "./ShowPad.jsx";
+import Shrink from "./Shrink.jsx";
 import { Key } from "./StatusLine.jsx";
 import { counted } from "./counted.js";
 import { HAND_ICONS } from "./handIcons.js";
 import { handsOf, restOf } from "./seatSteps.js";
-import { useDesk, useMedia } from "./useFront.js";
+import { useDesk } from "./useFront.js";
 
 /** What the pad is told while the buzzer is only tried out. */
 const TRIAL = { phase: "buzz", qKey: "trial", asked: "trial", options: [], scores: [], out: [], misses: 0 };
@@ -127,15 +129,17 @@ const Gain = ({ n, look }) => (
   </div>
 );
 
-/** To play with, until there is something to do. */
-function Toy({ look, says = false, className = "" }) {
+/**
+ * To play with, until there is something to do; for whoever has won, it is the trophy. What flies around it ends at the
+ * edge of the pad, as with the buzzers in ShowPad.jsx.
+ */
+function Toy({ look, won, says = false, className = "" }) {
   const { t } = useI18n();
   const { edition } = useEdition();
-  const roomy = useMedia("(min-width: 640px) and (min-height: 640px), (min-height: 800px)");
   return (
-    <div className={`m-auto flex flex-col items-center ${className}`}>
-      <AvatarGlobe key={roomy ? "large" : "small"} {...look} zoom={roomy ? 3 : 2} />
-      {says && <p className={`mt-1 text-center text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>}
+    <div className={`-mx-2 flex min-h-0 flex-1 flex-col items-center justify-center overflow-clip px-2 ${className}`}>
+      <SeatGlobe look={look} won={won} stands={says} />
+      {says && <p className={`mt-1 shrink-0 text-center text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>}
     </div>
   );
 }
@@ -143,13 +147,13 @@ function Toy({ look, says = false, className = "" }) {
 /** "Did you hear that?", and what helps if not. Which of the two is asked is `check.at`. */
 function Hearing({ check }) {
   const { t } = useI18n();
-  const wide = "w-full px-5 py-3.5 text-base";
+  const wide = "w-full shrink-0 px-5 py-3.5 text-base";
   if (check.at === "hear")
     return (
-      <div className="my-auto flex flex-col items-center gap-2.5 py-2">
-        <div className="short:hidden">
+      <div className="my-auto flex min-h-0 flex-col items-center gap-2.5 py-2">
+        <Shrink className="short:hidden">
           <FirstBadge />
-        </div>
+        </Shrink>
         <Button variant="accent" className={wide} onClick={check.yes}>
           <Check size={20} />
           {t("show.seat.heard.yes")}
@@ -232,7 +236,8 @@ export default function SeatPad(props) {
     }
     if (["right", "close", "gain"].includes(kind))
       return { id: `gain-${present.qKey}`, idle, content: <Gain n={vars.n} look={look} /> };
-    return { id: "toy", idle, content: <Toy look={look} /> };
+    const won = kind === "won" || kind === "wonToo";
+    return { id: won ? "trophy" : "toy", idle, content: <Toy look={look} won={won} /> };
   };
   const early = scene === "hello" || scene === "lobby";
   const { trial = false, id, idle, content } = blank ? { id: "blank" } : early ? before() : during();

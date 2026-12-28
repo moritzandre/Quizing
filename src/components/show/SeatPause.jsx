@@ -9,8 +9,8 @@ import { Clapperboard, Coffee, Trophy } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { fmtClock } from "../../lib/model.js";
 import { useEdition } from "../EditionProvider.jsx";
-import { AvatarGlobe } from "../kit.jsx";
 import { ON_SCENE, Words, cardCls } from "../ui.jsx";
+import SeatGlobe from "./SeatGlobe.jsx";
 import { counted } from "./counted.js";
 import { useMedia } from "./useFront.js";
 import { useUntil } from "./useUntil.js";
@@ -24,19 +24,19 @@ const CARDS = { ads: ["ads", Clapperboard], thanks: ["thanks", Trophy] };
  * @param {?number} [props.until] When it goes on (ms since 1970, by the host's clock).
  * @param {() => number} [props.hostNow] What that clock says.
  * @param {{name: string, color: ?string, emoji: ?string}} props.look
- * @param {?{place: number, of: number, score: number}} [props.result] How we did, at the end.
+ * @param {?{place: number, of: number, score: number, leads: number}} [props.result] How we did, at the end; `leads` = 1
+ *   if we have won.
  */
 export default function SeatPause({ card, until = null, hostNow, look, result = null }) {
   const { t } = useI18n();
   const { edition } = useEdition();
-  const roomy = useMedia("(height >= 720px)");
   const low = useMedia("(height < 480px)"); // no room for toys
   const left = useUntil(until, hostNow);
   const [says, Icon] = CARDS[card] ?? ["break", Coffee];
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-4 pb-[8vh] text-center">
-      {!low && <AvatarGlobe key={roomy ? "large" : "small"} {...look} zoom={roomy ? 3 : 2} />}
-      <div className={`${cardCls} w-full max-w-lg p-5 sm:p-6`}>
+      {!low && <SeatGlobe look={look} won={card === "thanks" && !!result?.leads} stands />}
+      <div className={`${cardCls} w-full max-w-lg shrink-0 p-5 sm:p-6`}>
         <h1 className="flex items-center justify-center gap-3 text-balance text-3xl font-bold tracking-tight sm:text-4xl">
           <Icon size={32} className="shrink-0 text-indigo-600 max-sm:hidden dark:text-indigo-300" />
           <span>
@@ -59,7 +59,7 @@ export default function SeatPause({ card, until = null, hostNow, look, result = 
           {t(left === 0 ? "show.seat.pause.soon" : `show.seat.pause.${says}.why`)}
         </p>
       </div>
-      {card !== "thanks" && !low && <p className={`text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>}
+      {card !== "thanks" && !low && <p className={`shrink-0 text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>}
     </div>
   );
 }

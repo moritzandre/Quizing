@@ -90,9 +90,15 @@
   transition: none;
 }
 
-/* The buzzer has a size of its own. In a very low window it gives way a little. */
+/* A buzzer is as large as there is room for (Shrink.jsx), but not so large that nothing else could be seen: neither the
+   scenery in a very low window, nor who is there, on a phone before the game. (There, all of it is one long page.) */
 @media (height < 480px) {
   .qn-table .qn-buzzer {
-    zoom: 0.62;
+    max-height: 10rem;
+  }
+}
+@media (width < 640px) and (max-aspect-ratio: 6/5) {
+  .qn-table[data-at="lobby"] .qn-shrink {
+    max-height: 37dvh;
   }
 }

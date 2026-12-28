@@ -24,6 +24,7 @@ import Swap from "../Swap.jsx";
 import { BigBuzzer, FirstBadge } from "../kit.jsx";
 import { Avatar, Button, FOCUS, cardCls, inputCls } from "../ui.jsx";
 import { useAnswer } from "../useAnswer.js";
+import Shrink from "./Shrink.jsx";
 import StatusLine, { Key } from "./StatusLine.jsx";
 import { HAND_ICONS } from "./handIcons.js";
 import { LETTERS, TAP, focusOf, keyAct } from "./padKeys.js";
@@ -313,10 +314,14 @@ export default function ShowPad(props) {
 
   /* ---- what the question asks for ---- */
   const middle = "m-auto flex w-full flex-col items-center justify-center py-2";
+  // (What flies around a buzzer may reach further than the pad. Then it ends there; nothing is to be scrolled.)
+  const whole = "-mx-2 flex min-h-0 flex-1 flex-col items-center justify-center overflow-clip px-2 py-2";
   const turns = {
     mine: () => (
-      <div className={middle}>
-        <FirstBadge />
+      <div className={whole}>
+        <Shrink>
+          <FirstBadge />
+        </Shrink>
       </div>
     ),
     theirs: () => (
@@ -339,14 +344,16 @@ export default function ShowPad(props) {
       </div>
     ),
     free: () => (
-      <div className={middle}>
-        <div
-          className={`qn-buzzer flex w-full transition-transform ease-spring ${held ? "scale-90 duration-75" : "duration-300"}`}
-        >
-          <BigBuzzer color={me.color} label={t("show.seat.buzz")} onClick={buzz} />
-        </div>
+      <div className={whole}>
+        <Shrink className="qn-buzzer">
+          <div
+            className={`flex w-full transition-transform ease-spring ${held ? "scale-90 duration-75" : "duration-300"}`}
+          >
+            <BigBuzzer color={me.color} label={t("show.seat.buzz")} onClick={buzz} />
+          </div>
+        </Shrink>
         {hand && (
-          <Key down={held} className="mt-2 h-10 w-48 text-[11px] short:hidden">
+          <Key down={held} className="mt-2 h-10 w-48 shrink-0 text-[11px] short:hidden">
             {t("show.seat.space")}
           </Key>
         )}

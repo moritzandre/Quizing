@@ -111,9 +111,9 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
 
   /* ---- how it ended ---- */
   const [result, setResult] = useState(null);
-  const done = scored && mine ? `${mine.place} ${mine.of} ${mine.score}` : null;
+  const done = scored && mine ? `${mine.place} ${mine.of} ${mine.score} ${+mine.leads}` : null;
   useEffect(() => {
-    if (done) setResult(Object.fromEntries(done.split(" ").map((n, i) => [["place", "of", "score"][i], +n])));
+    if (done) setResult(Object.fromEntries(done.split(" ").map((n, i) => [["place", "of", "score", "leads"][i], +n])));
     else if (flying) setResult(null); // (another game)
   }, [done, flying]);
 
