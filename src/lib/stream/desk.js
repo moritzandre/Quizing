@@ -3,8 +3,9 @@
    --------------------------------------------------------------------
    Here the account (account.js), the host's channel (ownChannel.js) and the
    herald (herald.js) sit together, with what the host has switched on. The
-   show only says what is happening ("round 3 begins"), and whatever has
-   been switched on for that moment gets done.
+   show only hands its game over (`watch`). What happens in there is found
+   out here ("round 3 begins"), and whatever has been switched on for that
+   moment gets done.
 
    There is one desk per page, whichever of our pages is up (`deskOf`): the
    log-in can only be renewed once, the pauses between two messages count for
@@ -15,6 +16,7 @@
    Framework-free.
    ==================================================================== */
 
+import { onCue } from "../cues.js";
 import { leadersOf, rankStandings } from "../model.js";
 import { ticking } from "../ticker.js";
 import { idsOf, openAccount } from "./account.js";
@@ -32,6 +34,14 @@ import {
 } from "./herald.js";
 import { openChannel } from "./ownChannel.js";
 import { openReader } from "./reader.js";
+
+/** What it means when a game gets to one of these stages. */
+const BEGINS = { start: "start", intro: "round", end: "end" };
+/**
+ * So many seconds after a moment has begun, it is really to be seen: a round's gate has to open, the standings come after
+ * a minigame, and the winner is the last one to stand on the podium.
+ */
+const UNFOLDS = { round: 2, result: 10, end: 3 };
 
 /**
  * @typedef {import("./account.js").AccountState & {
@@ -127,20 +137,20 @@ export function openDesk(account, { every = ticking } = {}) {
   /**
    * Something happens in the show. Whatever is switched on for this moment gets done now, or as soon as the viewers have
    * seen it: a chat isn't behind, a picture is. Saying the same thing twice does no harm, also after a reload.
-   * @param {"start"|"round"|"result"|"end"|"stop"} moment the show starts · the intro of a round is to be seen · the
-   *   standings after a round are · the winner is · the show is closed, whether it was over or not
+   * @param {"start"|"round"|"result"|"end"|"stop"} moment the show starts · the intro of a round does · the recap after a
+   *   round does · the final scores come up · the show is closed, whether it was over or not
    * @param {object} game as the app keeps it. A player who is a chat, or brings one along, has its channel as `chat`
    * @param {object} [how]
-   * @param {?number} [how.behind] by how many seconds the viewers are behind, if that has been measured. For something
-   *   that is only to be seen in a while, that long is added
+   * @param {?number} [how.behind] by how many seconds the viewers are behind, if that has been measured
    * @param {boolean} [how.rehearsal] the chats are made up. The host's isn't, so nothing happens there
    */
   function tell(moment, game, { behind: measured, rehearsal = false } = {}) {
     if (rehearsal) return;
     if (moment === "start" && !herald.begins(game.id)) return;
+    // (once it is over, closing it doesn't change anything: what there is to say about the end is still said)
+    if ((moment === "end" || moment === "stop") && finished === game.id) return;
     if (moment === "end") finished = game.id;
-    if (moment === "stop" && finished === game.id) return; // (what there is to say about the end is still said)
-    const behind = Number.isFinite(measured) ? measured : BEHIND;
+    const behind = (Number.isFinite(measured) ? measured : BEHIND) + (UNFOLDS[moment] ?? 0);
     // (nobody is asked to type answers into a chat that doesn't play)
     const fits = moment !== "start" || playsAlong(game.players, get().who?.login);
     if (can(moment) && fits) herald.tell(moment, textOf(moment, game), factsIn(game), { lang, behind });
@@ -151,6 +161,23 @@ export function openDesk(account, { every = ticking } = {}) {
     }
     if (plans.length || herald.busy()) wind();
   }
+
+  let playing = null; // {game, how}: the show's game, as it was handed over last
+  /**
+   * The show's game as it is right now: to be handed over whenever something about it has changed, and as often as anybody
+   * likes. What that means for the chat is found out here.
+   * @param {?object} game null = there is none (any more)
+   * @param {Parameters<typeof tell>[2]} [how]
+   */
+  function watch(game, how) {
+    const before = playing;
+    playing = game && { game, how };
+    if (before && before.game.id !== game?.id) tell("stop", before.game, before.how);
+    const moment = BEGINS[game?.stage];
+    if (moment) tell(moment, game, how);
+  }
+  // The recap between two rounds is no stage of the game, but the host's page greets it with a fanfare.
+  onCue((kind) => kind === "fanfare" && playing && tell("result", playing.game, playing.how));
 
   return {
     /** Has this site an application at Twitch? If not, nothing of all this should be offered. */
@@ -212,6 +239,8 @@ export function openDesk(account, { every = ticking } = {}) {
      */
     openChat: (channels, on, how) => openReader(channels, on, { ...how, account }),
 
+    watch,
+    /** For whoever knows better than `watch` what is going on. */
     tell,
     /**
      * Keeps the last 45 seconds as a clip.

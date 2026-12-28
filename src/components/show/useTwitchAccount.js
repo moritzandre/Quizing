@@ -5,6 +5,10 @@
    it goes on while pages come and go. This is how a component looks at it.
    As long as one does, the log-in survives a reload of the studio or of the
    game.
+
+   Whoever holds the show together hands the game over as well, every time
+   it has changed: `watch(game, { behind, rehearsal })` in an effect. The
+   messages and the prediction go by that.
    ==================================================================== */
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";

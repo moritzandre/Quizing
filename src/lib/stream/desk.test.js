@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { deskOf, openDesk } from "./desk.js";
 import { EXTRAS } from "./herald.js";
+import { emitCue } from "../cues.js";
 import { translate } from "../../i18n/strings.js";
 import "../../i18n/show/account.js";
 
@@ -77,7 +78,10 @@ beforeEach(() => {
   [asked, begin] = [[], Date.now()];
   answer = (to) => (to === "POST /chat/messages" ? fine({ is_sent: true }) : fine());
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  desk?.watch(null); // (it still listens)
+  vi.useRealTimers();
+});
 
 describe("the desk", () => {
   it("does nothing by itself, and says nothing that hasn't been switched on", async () => {
@@ -104,12 +108,39 @@ describe("the desk", () => {
     await pass(60);
     expect(posted()).toEqual([
       [1, expect.stringMatching(/^messages \[Quiz-Bot\] We're playing “Friday Night”.* \(pinned\)$/)],
-      [29, "messages [Quiz-Bot] Round 1 of 3: Music"],
-      [70, "messages [Quiz-Bot] In the lead after round 1 of 3: Anna with 40 points"],
-      [130, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"], // (a round without a title of its own)
-      [190, "messages [Quiz-Bot] Anna!"],
+      [31, "messages [Quiz-Bot] Round 1 of 3: Music"], // (the gate opens first)
+      [80, "messages [Quiz-Bot] In the lead after round 1 of 3: Anna with 40 points"], // (there is a minigame before)
+      [132, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"], // (a round without a title of its own)
+      [193, "messages [Quiz-Bot] Anna!"],
     ]);
     expect(vi.getTimerCount()).toBe(0); // the clock stands still when there is nothing to wait for
+  });
+
+  it("finds out by itself what happens in the game that it is handed", async () => {
+    open(["start", "round", "result", "end"]);
+    const hand = (more) => desk.watch(game(more), { behind: 4 });
+    emitCue("fanfare"); // (nobody plays)
+    hand({ stage: "start" });
+    await pass(20);
+    hand({ stage: "intro" });
+    hand({ stage: "question" }); // (the host is quicker than the message)
+    await pass(20);
+    emitCue("correct");
+    hand({ stage: "question", players: [...game().players, { id: "c", name: "Cleo", score: 90 }] });
+    emitCue("fanfare"); // the recap begins
+    await pass(30);
+    hand({ stage: "intro", ri: 1 });
+    await pass(30);
+    hand({ stage: "end", ri: 2 });
+    desk.watch(null);
+    await pass(30);
+    expect(posted()).toEqual([
+      [1, expect.stringContaining("type your answer")],
+      [26, "messages [Quiz-Bot] Round 1 of 3: Music"],
+      [54, "messages [Quiz-Bot] In the lead after round 1 of 3: Cleo with 90 points"],
+      [76, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"],
+      [107, expect.stringContaining("First place: Anna with 40 points")],
+    ]);
   });
 
   it("speaks to a chat as to one that plays, alone or not, and asks nobody for answers who doesn't", async () => {
@@ -122,10 +153,10 @@ describe("the desk", () => {
     desk.tell("start", alone);
     await pass(30);
     desk.tell("result", alone, { behind: 0 });
-    await pass(5);
+    await pass(15);
     expect(posted()).toEqual([
       [31, expect.stringContaining("type your answer")],
-      [61, "messages [Quiz-Bot] After round 1 of 3 you have 60 points"],
+      [70, "messages [Quiz-Bot] After round 1 of 3 you have 60 points"],
     ]);
   });
 
@@ -167,8 +198,8 @@ describe("the desk", () => {
     desk.tell("round", game({ ri: 1 }), { behind: 0 });
     await pass(30);
     expect(posted()).toEqual([
-      [1, "messages [Quiz-Bot] Round 1 of 3: Music"],
-      [21, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"], // (the pause between two messages counts on)
+      [2, "messages [Quiz-Bot] Round 1 of 3: Music"],
+      [22, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"], // (the pause between two messages counts on)
     ]);
   });
 
@@ -202,7 +233,7 @@ describe("the desk", () => {
     await pass(2);
     desk.tell("stop", game({ ri: 2 }));
     await pass(30);
-    expect(posted()).toEqual([[10, expect.stringContaining("First place: Anna with 40 points")]]);
+    expect(posted()).toEqual([[13, expect.stringContaining("First place: Anna with 40 points")]]);
     expect(asked.filter(({ to }) => to === "PATCH /predictions").map(({ body }) => body.status)).toEqual(["RESOLVED"]);
   });
 
@@ -215,25 +246,24 @@ describe("the desk", () => {
       body: { title: "Who wins the quiz?", outcomes: [{ title: "Anna" }, { title: "Ben" }] },
     });
     answer = () => fine(running);
-    desk.tell("end", game(), { behind: 8 });
-    await pass(6);
+    for (let i = 0; i < 3; i++) desk.tell("end", game(), { behind: 8 });
+    await pass(10); // (the winner is the last one on the podium)
     expect(asked.map(({ to }) => to)).not.toContain("PATCH /predictions");
-    await pass(4);
+    await pass(1);
     expect(asked.at(-1)).toMatchObject({
       to: "PATCH /predictions",
       body: { status: "RESOLVED", winning_outcome_id: "o1" },
     });
+    expect(asked.filter(({ to }) => to === "PATCH /predictions")).toHaveLength(1);
   });
 
-  it("gives the bets back when nobody has won, or when the show is ended before its time", async () => {
+  it("gives the bets back when nobody has won, or when the game is gone before it is over", async () => {
     answer = () => fine(running);
-    const draw = game({ players: game().players.map((player) => ({ ...player, score: 5 })) });
-    for (const [moment, how] of [
-      ["end", draw],
-      ["stop", game()],
-    ]) {
+    const draw = game({ stage: "end", players: game().players.map((player) => ({ ...player, score: 5 })) });
+    const middle = game({ stage: "question" });
+    for (const games of [[draw], [middle, null], [middle, { ...middle, id: "g2" }]]) {
       open(["predict"]);
-      desk.tell(moment, how);
+      games.forEach((one) => desk.watch(one));
       await pass(15);
       expect(asked.pop()).toMatchObject({ to: "PATCH /predictions", body: { status: "CANCELED" } });
     }
