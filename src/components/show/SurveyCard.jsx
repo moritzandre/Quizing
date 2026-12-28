@@ -8,9 +8,11 @@
    and a crowd that keeps talking is what makes others join in.
 
    It fills its parent (which has to have a size), and everything on it is
-   as big as that allows. In a box that isn't clearly wider than high (an
-   upright picture for phones, or beside a camera) the crowd gets the whole
-   width, and the number a line of its own.
+   as big as that allows. The clock and what to do have 8.5 % of the height:
+   that makes 56 px in the place that a stream has for cards (1728 x 660),
+   and what viewers have to read isn't smaller there. In a box that isn't
+   clearly wider than high (an upright picture for phones, or beside a
+   camera) the crowd gets the whole width, and the number a line of its own.
    ==================================================================== */
 
 import { memo, useEffect, useRef, useState } from "react";
@@ -49,7 +51,7 @@ function useExit(over) {
 
 /**
  * The biggest type in which a text fits into its place, for any shape of the box: with every line more the type may be
- * wider, but not as high. (The place is 86 % of the box's width and 42 % of its height; a letter is about 0.54 em wide,
+ * wider, but not as high. (The place is 86 % of the box's width and 40 % of its height; a letter is about 0.54 em wide,
  * and a line that is broken loses about four.)
  */
 function sizeOf(text) {
@@ -57,7 +59,7 @@ function sizeOf(text) {
   const longest = Math.max(1, ...text.split(/\s+/).map((word) => word.length));
   const fits = [1, 2, 3, 4, 5, 6].map(
     (lines) =>
-      `min(${wide(lines > 1 ? text.length / lines + 4 : Math.max(1, text.length))}, ${(42 / (1.1 * lines)).toFixed(2)}cqh)`,
+      `min(${wide(lines > 1 ? text.length / lines + 4 : Math.max(1, text.length))}, ${(40 / (1.1 * lines)).toFixed(2)}cqh)`,
   );
   return `min(17cqh, ${wide(longest + 1)}, max(${fits.join(", ")}))`;
 }
@@ -77,7 +79,7 @@ function Gauge(props) {
     return () => seen.disconnect();
   }, []);
   return (
-    <svg viewBox={`0 0 ${room}`} aria-hidden className="h-[1.9em] shrink-0 overflow-visible has-[>*>:empty]:hidden">
+    <svg viewBox={`0 0 ${room}`} aria-hidden className="h-[1.65em] shrink-0 overflow-visible has-[>*>:empty]:hidden">
       <foreignObject width="100%" height="100%" className="overflow-visible">
         <div ref={box} className="mx-auto flex h-[84px] w-max items-end">
           <TimerGauge {...props} />
@@ -143,7 +145,7 @@ export default function SurveyCard({ question, left, seconds, people, lang }) {
       <div className="absolute inset-0 flex flex-col p-[3cqmin] text-stone-900 dark:text-stone-100">
         <div className={`relative min-h-0 flex-1 text-center shadow-2xl ${cardCls}`}>
           <div {...asked} inert={over} className={`${PAGE} justify-evenly ${over ? "qn-swap-out" : "qn-swap-in"}`}>
-            <div className="flex items-center gap-[0.35em] text-[min(7.4cqh,5cqw)]">
+            <div className="flex items-center gap-[0.35em] text-[min(8.5cqh,5cqw)] leading-tight">
               <Gauge left={clock / seconds} hurry={late} />
               <span
                 key={late ? clock : "calm"} // the last seconds are counted out
@@ -164,7 +166,7 @@ export default function SurveyCard({ question, left, seconds, people, lang }) {
               <Words text={question} />
             </h2>
             <p
-              className="qn-arrive flex items-center gap-[0.45em] whitespace-nowrap rounded-[0.5em] bg-indigo-600 px-[0.7em] py-[0.3em] text-[min(7.4cqh,4.6cqw)] font-bold leading-tight text-white shadow-lg"
+              className="qn-arrive flex items-center gap-[0.45em] whitespace-nowrap rounded-[0.5em] bg-indigo-600 px-[0.7em] py-[0.3em] text-[min(8.5cqh,4.6cqw)] font-bold leading-tight text-white shadow-lg"
               style={{ "--after": "0.5s" }}
             >
               <MessageCircle className="qn-float size-[1.05em] shrink-0" strokeWidth={2.6} />
@@ -178,7 +180,7 @@ export default function SurveyCard({ question, left, seconds, people, lang }) {
               </h2>
               {people > 0 && (
                 <p
-                  className="qn-arrive flex items-center gap-[0.45em] text-[min(7.4cqh,4.6cqw)] font-bold leading-tight text-stone-600 dark:text-stone-300"
+                  className="qn-arrive flex items-center gap-[0.45em] text-[min(8.5cqh,4.6cqw)] font-bold leading-tight text-stone-600 dark:text-stone-300"
                   style={{ "--after": "0.4s" }}
                 >
                   {count}

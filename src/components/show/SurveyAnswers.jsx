@@ -129,7 +129,7 @@ export default function SurveyAnswers({ groups, places, children, note, edit }) 
         )}
         <AnimatedNumber
           value={people}
-          className="relative w-9 shrink-0 text-right font-pixel text-[11px] tabular-nums"
+          className="relative min-w-9 shrink-0 text-right font-pixel text-[11px] tabular-nums"
         />
         {one && group !== one && (
           <button
