@@ -71,7 +71,9 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   // Every heartbeat says what time it is, but it has been on its way for a while. One that confirms a tap shows for how
   // long: half of the time since the tap was sent. The quickest answer is the most exact one.
   const trips = []; // of the last taps: { took, ahead } (ms; `ahead` = the host's clock minus ours)
-  let least = Infinity; // until there is one: our clock minus the host's, and the shortest way here on top
+  // Until there is one: our clock minus the host's, with the way here on top, by the last heartbeats. (Not by all of
+  // them: a clock may be put right in the middle of an evening.)
+  const ways = [];
   lock?.lose(); // (it may have been in a room before)
 
   /** One of the ways that are open, another one every time (in a list, which may be empty). */
@@ -111,7 +113,8 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
     modern = true;
     const now = Date.now();
     const says = Number.isFinite(msg.n);
-    if (says) least = Math.min(least, now - msg.n);
+    if (says) ways.push(now - msg.n);
+    if (ways.length > 12) ways.shift();
     if (Array.isArray(msg.got))
       for (const id of msg.got) {
         const entry = unconfirmed.get(id);
@@ -223,7 +226,7 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
 
     /** What the host's clock says now (ms since 1970). Ours may be wrong by minutes. */
     hostNow() {
-      const best = trips.reduce((a, b) => (b.took < a.took ? b : a), { took: Infinity, ahead: -least });
+      const best = trips.reduce((a, b) => (b.took < a.took ? b : a), { took: Infinity, ahead: -Math.min(...ways) });
       return Date.now() + (Number.isFinite(best.ahead) ? best.ahead : 0);
     },
 

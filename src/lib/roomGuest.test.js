@@ -22,6 +22,7 @@ function meet({ clock, ways, isLost = () => false }) {
   const line = (hear) => ({
     up: true,
     failures: 0,
+    hurry() {},
     send: (topic, text) =>
       isLost(topic) || setTimeout(() => hear(topic, { toString: () => text }), ways[turn++ % ways.length]),
   });
@@ -40,6 +41,8 @@ function meet({ clock, ways, isLost = () => false }) {
   return {
     tap: () => at(clock, () => guest.say({ type: "seat" }, { key: "seat" })),
     trip: () => guest.trip(),
+    /** Its clock is put right, or wrong. */
+    turnClock: (by) => (clock += by),
     /** How far the guest is mistaken about the host's clock (ms). */
     wrong: () => Math.abs(at(clock, () => guest.hostNow()) - Date.now()),
   };
@@ -80,6 +83,15 @@ describe("what time it is at the host's", () => {
     vi.advanceTimersByTime(400);
     expect(guest.trip()).toBeNull();
     expect(guest.wrong()).toBeLessThanOrEqual(150);
+  });
+
+  it("is found again when a clock was put right in the middle, also without taps", () => {
+    const guest = meet({ clock: 0, ways: [20] });
+    vi.advanceTimersByTime(30_000);
+    expect(guest.wrong()).toBeLessThanOrEqual(20);
+    guest.turnClock(5000);
+    vi.advanceTimersByTime(70_000);
+    expect(guest.wrong()).toBeLessThanOrEqual(20);
   });
 
   it("isn't learnt from a tap that had to be said twice", () => {

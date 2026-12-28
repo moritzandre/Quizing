@@ -16,8 +16,11 @@ import { memory } from "../memory.js";
 /** So long (ms) a show is remembered that nobody has ended. */
 export const KEPT = 12 * 60 * 60_000;
 
-/** Whether something that was written down `at` (ms) may still be remembered. (A clock can be put back.) */
-export const isFresh = (at, now = Date.now()) => now >= at && now - at < KEPT;
+/**
+ * Whether something that was written down `at` (ms) may still be remembered. (If the clock was put right in the
+ * meantime, that may lie ahead of us: no reason to throw everybody out in the middle of a show.)
+ */
+export const isFresh = (at, now = Date.now()) => Math.abs(now - at) < KEPT;
 
 /**
  * Forget who was in the last show if that is too long ago.

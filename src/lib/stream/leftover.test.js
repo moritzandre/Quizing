@@ -32,8 +32,14 @@ describe("what is left of a show that nobody has ended", () => {
     expect(sessionStorage.getItem("quiznight.viewers")).not.toBeNull();
   });
 
+  it("is still there when the computer's clock was put back in between", () => {
+    leave(NOW + 90_000);
+    expect(clearLeftovers(NOW)).toBe(false);
+    expect(JSON.parse(localStorage.getItem("quiznight.show"))).toEqual(show(NOW + 90_000));
+  });
+
   it("is gone after half a day, all but the keys of its links", () => {
-    for (const at of [NOW - KEPT, NOW + 60_000, undefined]) {
+    for (const at of [NOW - KEPT, NOW + KEPT, undefined]) {
       leave(at);
       expect(clearLeftovers(NOW)).toBe(true);
       expect(JSON.parse(localStorage.getItem("quiznight.show"))).toEqual({
