@@ -106,7 +106,7 @@ function openPage(more) {
       removeItem: (key) => store.delete(key),
     },
     open(url, name, features) {
-      const win = { url, name, features, closed: false, location: {}, close: () => (win.closed = true) };
+      const win = { url, name, features, opener: page, closed: false, location: {}, close: () => (win.closed = true) };
       windows.push(win);
       return win;
     },
@@ -207,6 +207,13 @@ describe("the log-in", () => {
     expect(lines.size).toBe(0);
   });
 
+  it("takes place in a window that nobody can have prepared, and that has no hold on this page", async () => {
+    // (a link can open this very page under any name, and then `open` would find it under that name)
+    open();
+    await logIn();
+    expect(windows).toMatchObject([{ name: "_blank", opener: null }]);
+  });
+
   it("only believes the answer to its own question", async () => {
     open();
     account.logIn();
@@ -273,6 +280,7 @@ describe("the log-in", () => {
     await settle();
     const late = twitch.agree(windows[0].location.href);
     const second = logIn();
+    expect(windows.map(({ closed }) => closed)).toEqual([true, false]);
     expect(await first).toEqual({ ok: false, reason: "closed" });
     expect(await second).toEqual({ ok: true });
     await comeBack(late);

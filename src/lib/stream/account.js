@@ -61,8 +61,8 @@ const HOUR = 60 * 60_000;
 const SOON = 5 * 60_000;
 /** An answer that takes longer than this (ms) won't come. */
 const PATIENCE = 15_000;
-/** The small window, and the channel over which it talks to this page (also in public/twitch-login.html). */
-const WINDOW = "twitch-login";
+/** The channel over which the small window talks to this page (also in public/twitch-login.html). */
+const LINE = "twitch-login";
 const WIDE = 500;
 const HIGH = 800;
 /** A window has to look closed for so long (ms) before anybody hears of it: its last words may be on their way. */
@@ -287,21 +287,23 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
    * @returns {Promise<{ok: true} | {ok: false, reason: string}>}
    */
   function logIn({ scopes = [], other = false } = {}) {
-    giveUp?.();
+    giveUp?.().close();
     const no = (reason) => {
       tell({ trouble: reason });
       return Promise.resolve({ ok: false, reason });
     };
     if (!page.crypto?.subtle) return no("insecure");
-    const win = page.open("about:blank", WINDOW, frame(page));
+    // Without a name of its own: with one, a foreign page could decide which window this is going to be. Every link can
+    // open this page under any name, and then the log-in would come up in place of the quiz.
+    const win = page.open("about:blank", "_blank", frame(page));
     if (!win) return no("blocked");
-    win.focus?.(); // (it may have been there already, behind this one)
+    win.opener = null; // (and whatever is loaded in there can't lead this page anywhere)
 
     const question = secret(page.crypto);
     const verifier = secret(page.crypto);
     // beside the page itself, wherever that is: a site of its own, a folder on GitHub Pages, localhost
     const back = new URL("twitch-login.html", page.location.origin + page.location.pathname).href;
-    const line = new page.BroadcastChannel(WINDOW);
+    const line = new page.BroadcastChannel(LINE);
     tell({ asking: true, trouble: null });
 
     return new Promise((resolve) => {
