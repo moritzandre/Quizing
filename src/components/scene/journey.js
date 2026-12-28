@@ -21,7 +21,8 @@ export const dice = (a, b) => {
  * Pictures that are painted when they are needed, or one by one while there is time.
  * @param {Object<string, () => any>} makers What they return may be unfinished: then it has a `work(until)`, which
  *   goes on until that moment (performance.now()) and returns true once there is nothing left to do.
- * @returns {{get: (name: string) => any, work: () => void}} `work` does a few milliseconds of that in advance.
+ * @returns {{get: (name: string) => any, has: (name: string) => boolean, work: (until?: number) => boolean}} `work` does a
+ *   few milliseconds of that in advance, and says whether everything is there by now; `has` says it of one picture.
  */
 export function lazily(makers) {
   const made = {};
@@ -36,9 +37,11 @@ export function lazily(makers) {
       if (!done.has(name)) finish(name);
       return made[name];
     },
-    work() {
+    has: (name) => done.has(name),
+    work(until = performance.now() + 5) {
       const next = names.find((name) => !done.has(name));
-      if (next) finish(next, performance.now() + 5);
+      if (next) finish(next, until);
+      return done.size === names.length;
     },
   };
 }

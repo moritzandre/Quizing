@@ -344,8 +344,12 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     drawSun,
     /** For the change from one picture to another (rideVeil.js): `sweep` as a front, `fade` dot by dot. */
     veil,
-    /** Paint a few milliseconds in advance; call it once in every frame. */
+    /** Paint a few milliseconds in advance (or until a moment, performance.now()). @returns {boolean} All is there. */
     work: art.work,
+    /** Everything that can be seen while everybody waits is painted. */
+    get ready() {
+      return art.has("life");
+    },
     /** One of the pictures; whatever isn't finished yet is painted on the spot. */
     get: art.get,
     /** The road on the screen at second t: a function that says for every x how far down it is. */

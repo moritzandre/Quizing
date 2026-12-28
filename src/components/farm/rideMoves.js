@@ -299,16 +299,22 @@ export const LAST_LEAP = GO - LEAP;
  * @property {number} hat How high above their head their hat is.
  */
 
+/** Nothing at all: they just sit there. @type {Act} */
+export const AT_EASE = { x: 0, y: 0, arms: [0, 0], legs: "tuck", hat: 0 };
+
+/** Where passenger i sits: 0 = at the very back … 1 = in front, right behind the tractor. `plan` = the wagon's. */
+export const sitsAt = ({ long, seats }, i) => (seats[i] ? (seats[i].x - 26) / (long - 44) : 0);
+
 /**
  * What a passenger does at second t.
  * @param {number} t
  * @param {number} i Who it is.
- * @param {number} along Where they sit: 0 = at the very back … 1 = in front, right behind the tractor.
+ * @param {number} along See `sitsAt`.
  * @param {number} [seated] When they came down in the hay.
- * @returns {Act|null} null = nothing at all.
+ * @returns {Act}
  */
 export function actAt(t, i, along, seated = -9) {
-  if (t > 12.6) return null;
+  if (t > 12.6) return AT_EASE;
   const own = dice(i, 41); // nobody is as quick as the others
   const act = { x: 0, y: 0, arms: [0, 0], legs: "tuck", hat: 0 };
   /** Both arms up in the air, as far as that. */

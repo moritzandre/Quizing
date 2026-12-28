@@ -25,6 +25,7 @@ import { TAU, clamp, makeCanvas } from "../scene/pixelTools.js";
 import { animal } from "./animals.js";
 import { SNOW_UP, once, snowOn, turnOf } from "./easel.js";
 import { FARMER, farmer, hat } from "./farmerArt.js";
+import { drawArms, drawLegs } from "./riderArt.js";
 import { thing } from "./things.js";
 import { BEAM, SHEET, TRACTOR, TURNS, TYRES, beam, body, eye, flap, horn, mudguard, tyre } from "./tractorArt.js";
 import { AXLES, MARGIN, NEST, PENNANT, WAGON, WHEEL, nest, pennant, wagon, wheel } from "./wagonArt.js";
@@ -53,6 +54,8 @@ const cat = (eyes, night) =>
 const BAG = [16, -47];
 /** Where the dog's feet are when it sits in the hay. */
 const DOG_SEAT = [10, -34];
+/** What somebody does with their arms on the way from the platform into the hay. */
+const FLYING = [0.8, 0.8];
 const GLOW = 21;
 /** The light around the lantern. */
 const glow = () =>
@@ -225,9 +228,13 @@ export function createRig(crew) {
       if (!seat || seat.back !== back || seatedFor(s, i) < 0) continue;
       const [dx, dy] = bobs(s, i, seat);
       ctx.drawImage(nest(plan, i, s.night), seat.x - middle, seat.y - middle);
-      const [x, y] = [seat.x + snap(dx), seat.y + snap(dy)];
-      face(ctx, x + 0.5, y + 0.5, s.clock);
+      const act = s.acts(i);
+      const [x, y] = [seat.x + snap(dx + (act?.x || 0)), seat.y + snap(dy + (act?.y || 0))];
+      // (the hay in front of them hides their legs for as long as they sit in it)
+      if (act) drawLegs(ctx, face, x, y, act.legs, s.night);
+      face(ctx, x + 0.5, y + 0.5, s.clock, act ? snap(act.hat) : 0);
       if (s.snow) drawSnow(ctx, s, pictureOf(face), x - FACE.x, y - FACE.y, i);
+      if (act) drawArms(ctx, face, x, y, act.arms, s.night);
     }
   };
 
@@ -241,7 +248,9 @@ export function createRig(crew) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(turn);
+      if (face.color) drawLegs(ctx, face, 0, 0, "tuck", s.night);
       face(ctx, 0, 0, 1);
+      if (face.color) drawArms(ctx, face, 0, 0, FLYING, s.night);
       ctx.restore();
     }
   };

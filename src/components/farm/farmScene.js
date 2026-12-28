@@ -26,7 +26,7 @@
    pieces what time of the year it is.
    ==================================================================== */
 
-import { DEPARTURE, LAUNCH } from "../../lib/launch.js";
+import { DEPARTURE } from "../../lib/launch.js";
 import { createParticles } from "../scene/particles.js";
 import { makeCanvas } from "../scene/pixelTools.js";
 import { createStage } from "../scene/stage.js";
@@ -37,6 +37,7 @@ import { DEPTH, START, drawAir, drawLand, drawSky } from "./farmLife.js";
 import { startValley } from "./farmPainter.js";
 import { createWagon } from "./farmWagon.js";
 import { setGust } from "./farmWind.js";
+import { IN_SIGHT } from "./rideMoves.js";
 import { seasonAt } from "./seasons.js";
 import { createFlight } from "./wagonRide.js";
 
@@ -48,6 +49,7 @@ const FIREWORKS = 9;
 
 let place = "home"; // where the quiz is: "home", "road" or "quiz"
 let round = 0; // whose season the valley shows (during a gust: the one that comes)
+let leaving = false; // everybody is about to gather for the ride, but the station there isn't painted yet
 let coming = null; // the quiz has got somewhere else: {round, windy, how, now}, see travel()
 let scenery = null; // {W, H, u, night}: the same object for as long as size and theme stay
 let valley = null; // on the road it may be missing: it has time until they get there
@@ -69,7 +71,7 @@ const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, gust: null, turne
 /** What a stylesheet has to know. It changes together with most of the picture. */
 function wear() {
   const seen = gust && !gust.turned(now.t) ? gust.from : valley;
-  const time = place === "road" ? ride.season || seasonAt(0).time : seen?.season.time;
+  const time = place === "road" ? seasonAt(0).time : seen?.season.time;
   const { dataset } = document.documentElement;
   if (time && dataset.season !== time) dataset.season = time;
 }
@@ -165,14 +167,15 @@ function travel({ n = 0, home } = {}, opens = false) {
   const to = Math.max(0, n); // the ride ends in the spring of the first round
   if (was === "road") {
     if (goal === "road" && !ride.flying) return false; // they are still waiting
-    if (goal === "quiz" && !n && ride.time > LAUNCH - 0.8) return false; // almost there: they arrive by themselves
+    if (goal === "quiz" && !n && ride.time > IN_SIGHT) return false; // almost there: they arrive by themselves
   } else if (goal === was && to === (coming || { round }).round && (!opens || gust || coming)) return false;
 
   place = goal;
   party = null;
   if (was === "road" || goal === "road") {
     stage.dissolve();
-    ride.wait();
+    if (goal === "road") ride.wait();
+    else ride.leave();
     gust = null;
   }
   let how = "midway"; // somebody tunes in
@@ -193,6 +196,7 @@ function paintAhead(atOnce) {
   if (coming && valley && coming.round === round && !gust) return change(valley);
   if (!coming && (gust || ride.flying)) return; // nothing may hold up the gust, or the ride
   if (!coming && party) return celebrate();
+  if (!coming && place === "home") return ride.prepare(scenery, performance.now() + ASIDE); // the next quiz begins there
   prepare(coming ? coming.round : round + 1);
   if (atOnce) next.ready = next.finish();
   else if (!next.ready) {
@@ -216,7 +220,7 @@ function paintAhead(atOnce) {
  * It is painted while everybody waits. Whatever is still missing when one of these is used is painted on the spot.
  */
 const farm = {
-  /** See startValley() in farmPainter.js. `valley.places.parking` is where the wagon has to get to. */
+  /** See startValley() in farmPainter.js. */
   get valley() {
     if (coming) paintAhead(true);
     return valley;
@@ -227,10 +231,6 @@ const farm = {
   get disc() {
     const { x, y, r } = farm.valley.disc;
     return { x: x + now.snap(now.cam.x * DEPTH.sky), y, r };
-  },
-  /** How the wagon stands in the yard, as a state for `wagon.rig` (RideState in wagonPose.js), on the screen. */
-  get parked() {
-    return wagon.parked(farm.valley, now);
   },
   /**
    * The sky down to the lower edge of the screen, with clouds, stars and birds.
@@ -252,11 +252,17 @@ const farm = {
   air: (ctx) => drawAir(ctx, farm.valley, now),
 };
 
-/** The wagon has stopped in the yard. From now on it is a part of the valley, and the first round can begin. */
+/** The station is painted, or can't wait any longer: everybody gathers there. */
+function depart() {
+  leaving = false;
+  travel({ n: DEPARTURE });
+}
+
+/** The wagon has come down in the yard. From now on it is a part of the valley, and the first round can begin. */
 function arrive() {
   const v = farm.valley;
   place = "quiz";
-  ride.wait();
+  ride.leave();
   settle(v, gardenFor("bare"));
   wear();
 }
@@ -351,7 +357,8 @@ const stage = createStage({
     now.cam.x = Math.sin(now.t * 0.11) * 0.55;
     now.cam.y = Math.sin(now.t * 0.07) * 0.12 - 0.12;
     if (gust?.over(now.t)) gust = null;
-    paintAhead();
+    if (!leaving) paintAhead();
+    else if (ride.prepare(scenery, performance.now() + URGENT)) depart();
     restless += ((coming?.windy ? 0.5 : 0) - restless) * (1 - Math.exp(-dt * 4));
     now.gust = gust || restless > 0.01 ? blows : null;
     setGust(now.gust && ((part) => blows(part * scenery.W)));
@@ -381,11 +388,15 @@ const stage = createStage({
   react(kind, detail) {
     if (kind === "crew") ride.setCrew(detail);
     else if (kind === "here" || kind === "warp") {
-      travel(detail, kind === "warp");
+      // (until the station is painted, everything stays as it is)
+      leaving = !detail?.home && detail?.n === DEPARTURE && place !== "road" && !ride.prepare(scenery, 0);
+      if (!leaving) travel(detail, kind === "warp");
       if (coming?.now) paintAhead(true); // at the end of a ride nobody waits for a picture
     } else if (kind === "launch") {
+      if (leaving) depart();
       if (place === "road") ride.start();
     } else if (kind === "win") invite();
+    else if (kind === "fanfare" && place === "road") ride.cheer(now.t);
     else if (place === "quiz") {
       if (kind === "advance" && party) {
         // back from the podium to a question
@@ -398,6 +409,7 @@ const stage = createStage({
   settle(kind, detail) {
     if (kind === "crew") ride.setCrew(detail);
     if (kind === "here" || kind === "warp") {
+      leaving = false;
       const goes = travel(detail);
       // nobody will see it grow
       if (goes && place === "quiz") coming.how = "midway";

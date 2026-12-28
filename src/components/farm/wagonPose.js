@@ -48,6 +48,8 @@ import { AXLES } from "./wagonArt.js";
  * @property {(i: number) => number} [jumped] Seconds since passenger i has jumped off the platform (negative = still
  *   stands there, and isn't drawn here). LEAP seconds later they are in the hay. Left out = everybody sits.
  * @property {(i: number) => [number, number]} [from] Where the middle of their face was when they did.
+ * @property {(i: number) => (import("./rideMoves.js").Act|null)} [acts] What passenger i does by themselves, on top of how
+ *   the wagon shakes them. For this their faces have to come from `riderOf` in riderArt.js.
  * @property {string} [farmer] "drive", "idle" (up to all kinds of things while waiting), "watch", "wave", "back" (turns
  *   around), "tug" (pulls the starter whenever `power` rises), "horn", "hold" (off the seat, and the hat is up in the
  *   air: it falls back onto the head within 0.12 s after the landing), "brake", "lift" (has the bag of seeds), "throw"
@@ -217,11 +219,15 @@ export function jolt(way) {
 /** What happens while everybody waits, and how often. */
 const SURPRISES = ["hiccup", "cat", "wave", "mouse", "hens", "bark", "back"];
 const EVERY = 3.6;
-/** What is going on at the station: `what`, and how far it has got, `f` = 0 … 1. */
-function surprise(clock) {
+/**
+ * What is going on while the wagon waits: `what`, how far it has got, `f` = 0 … 1, and `since` when.
+ * @param {number} clock
+ */
+export function surprise(clock) {
   const slot = Math.floor(clock / EVERY);
   const f = (clock / EVERY - slot) * 2;
-  return f < 1 ? { what: SURPRISES[turnOf(slot * 3 + Math.floor(slot / 7), 7)], f } : { what: null, f: 0 };
+  const what = f < 1 ? SURPRISES[turnOf(slot * 3 + Math.floor(slot / 7), 7)] : null;
+  return { what, f: what ? f : 0, since: slot * EVERY };
 }
 
 /**
@@ -242,6 +248,7 @@ export function complete(state) {
     landed: -1,
     jumped: () => 99,
     from: () => [0, 0],
+    acts: () => null,
     farmer: "drive",
     dog: null,
     waiting: false,
