@@ -2,16 +2,16 @@
    THE QUIZ
    --------------------------------------------------------------------
    Which one, how long it takes, and what the chat has to do in it. Some of
-   it may be left out on a stream; the studio says what, and why. Clips from
-   elsewhere are named by where they are in the quiz and where they come
-   from, never by what they show: this page may be on the stream, and a
-   title is often the answer.
+   it may be left out on a stream; the studio says what, and why. Clips and
+   pictures from elsewhere are named by where they are in the quiz and where
+   they come from, never by what they show: this page may be on the stream,
+   and a title is often the answer.
    ==================================================================== */
 
 import { useState } from "react";
-import { Check, Film, Image as ImageIcon, ListChecks } from "lucide-react";
+import { Check, Film, Image as ImageIcon, ImageOff, ListChecks } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
-import { clear, rundownOf } from "../../../lib/stream/rundown.js";
+import { allow, clear, rundownOf } from "../../../lib/stream/rundown.js";
 import Modal from "../../Modal.jsx";
 import { QuizEmblem } from "../../kit.jsx";
 import { Button, FOCUS, TypeBadge } from "../../ui.jsx";
@@ -61,6 +61,15 @@ function QuizDialog({ studio, onClose }) {
   );
 }
 
+/** How much of something is in, and what goes with the rest: "2 of 5 are played, one question missing". */
+const inPlay = (t, { n, total, lost }) =>
+  [
+    n ? t("show.studio.clips.some", { n, total }) : t("show.studio.clips.out"),
+    lost > 0 && counted(t, "show.studio.clips.lost", lost),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
 /** The clips of a round, each with a switch of its own. */
 function ClipsOfRound({ round, onClear }) {
   const { t } = useI18n();
@@ -89,7 +98,7 @@ function ClipsOfRound({ round, onClear }) {
             title={
               <>
                 {where(clip)}
-                {nth(clip)}, {t(`show.studio.clip.${clip.kind}`)}
+                {nth(clip)}, {t(`show.studio.clip.${clip.kind}`, { from: clip.from })}
                 <span className="sr-only">: {t("show.studio.clips.mine")}</span>
               </>
             }
@@ -120,7 +129,7 @@ function ClipsOfRound({ round, onClear }) {
 export default function TheQuiz({ studio, i }) {
   const { t, lang } = useI18n();
   const { settings, set, quizzes, quiz, rundown } = studio;
-  const { many, minutes, forChat, rounds, pictures } = rundown;
+  const { many, minutes, forChat, rounds, pictures, servers, lost } = rundown;
   const [picking, setPicking] = useState(false);
 
   const named = (some) =>
@@ -131,8 +140,9 @@ export default function TheQuiz({ studio, i }) {
   const table = rounds.filter(({ gone }) => gone === "table");
   const watch = rounds.filter(({ gone, part }) => !gone && part === "out");
   const clips = rounds.flatMap((round) => round.clips);
-  const shown = clips.filter(({ yes }) => yes).length;
-  const lost = rounds.filter(({ gone }) => gone !== "table").reduce((n, round) => n + round.lost, 0);
+  const cleared = clips.filter(({ yes }) => yes).length;
+  const pictureCount = (some) => some.reduce((sum, { n }) => sum + n, 0);
+  const allowed = pictureCount(servers.filter(({ yes }) => yes));
   const chatPlays = forChat === many ? "all" : forChat ? "some" : "none";
   const withChat = studio.chats.length > 0 || settings.way !== "guests";
 
@@ -181,7 +191,7 @@ export default function TheQuiz({ studio, i }) {
       </div>
 
       <Fold open={!many} className="pt-3">
-        <Notice>{t(clips.length ? "show.studio.quiz.emptyClips" : "show.studio.quiz.empty")}</Notice>
+        <Notice>{t(clips.length || servers.length ? "show.studio.quiz.emptyMedia" : "show.studio.quiz.empty")}</Notice>
       </Fold>
       <Fold open={many > 0 && table.length + watch.length > 0} className="flex flex-col gap-1.5 pt-3">
         {table.length > 0 && <p className={HOW}>{t("show.studio.quiz.table", { rounds: named(table) })}</p>}
@@ -190,34 +200,51 @@ export default function TheQuiz({ studio, i }) {
       {pictures > 0 && (
         <p className={`mt-3 flex gap-2 ${HOW}`}>
           <ImageIcon size={16} className="mt-px shrink-0" />
-          {counted(t, "show.studio.pictures", pictures)}
+          <span>
+            {counted(t, "show.studio.pictures", pictures)}{" "}
+            {settings.way === "guests" && t("show.studio.pictures.guests")}
+          </span>
         </p>
       )}
 
-      {clips.length > 0 && (
+      {clips.length + servers.length > 0 && (
         <div className="mt-4">
-          <Row
-            icon={Film}
-            title={t("show.studio.clips")}
-            value={
-              shown
-                ? t("show.studio.clips.some", { n: shown, total: clips.length })
-                : t("show.studio.clips.out", { n: clips.length })
-            }
-          >
-            <p className={HOW}>
-              {t("show.studio.clips.how")} {lost > 0 && counted(t, "show.studio.clips.lost", lost)}
-            </p>
-            {rounds
-              .filter((round) => round.clips.length)
-              .map((round) => (
-                <ClipsOfRound
-                  key={round.id}
-                  round={round}
-                  onClear={(keys, yes) => set({ rights: clear(quiz, settings.rights, keys, yes) })}
+          {clips.length > 0 && (
+            <Row
+              icon={Film}
+              title={t("show.studio.clips")}
+              value={inPlay(t, { n: cleared, total: clips.length, lost: lost.clips })}
+            >
+              <p className={HOW}>{t("show.studio.clips.how")}</p>
+              {rounds
+                .filter((round) => round.clips.length)
+                .map((round) => (
+                  <ClipsOfRound
+                    key={round.id}
+                    round={round}
+                    onClear={(keys, yes) => set({ rights: clear(quiz, settings.rights, keys, yes) })}
+                  />
+                ))}
+            </Row>
+          )}
+          {servers.length > 0 && (
+            <Row
+              icon={ImageOff}
+              title={t("show.studio.servers")}
+              value={inPlay(t, { n: allowed, total: pictureCount(servers), lost: lost.pictures })}
+            >
+              <p className={HOW}>{t("show.studio.servers.how")}</p>
+              {servers.map(({ from, n, yes }) => (
+                <Switch
+                  key={from}
+                  title={<span className="wrap-anywhere">{t("show.studio.server", { from })}</span>}
+                  how={counted(t, "show.studio.server.many", n)}
+                  on={yes}
+                  onChange={(on) => set({ rights: allow(settings.rights, from, on) })}
                 />
               ))}
-          </Row>
+            </Row>
+          )}
         </div>
       )}
       {picking && <QuizDialog studio={studio} onClose={() => setPicking(false)} />}

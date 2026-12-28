@@ -19,6 +19,7 @@ import "./studio/studio.css";
 import { useState } from "react";
 import { FlaskConical, Power, RadioTower } from "lucide-react";
 import { LanguageToggle, useI18n } from "../../i18n/I18nProvider.jsx";
+import { sentenceFor } from "../../lib/stream/ready.js";
 import { hostSits } from "../../lib/stream/studio.js";
 import Glide from "../Glide.jsx";
 import { BackButton, Button, PANE, ThemeToggle } from "../ui.jsx";
@@ -86,7 +87,7 @@ export default function StudioView({
   };
   const invited = settings.way === "guests" || guests.some(({ role }) => role === "guest");
 
-  const say = <SayThis key="say" studio={studio} i={4} />;
+  const say = sentenceFor(settings) && <SayThis key="say" studio={studio} i={4} />;
   const mods = <Mods key="mods" studio={studio} i={4} />;
   const more = <More key="more" studio={studio} i={5} slim={wide} />;
 
@@ -136,9 +137,18 @@ export default function StudioView({
         <WhoPlays studio={studio} />
         <div className={`mt-5 grid items-start gap-5 ${wide ? "grid-cols-3" : "md:grid-cols-2"}`}>
           <Glide className={COLUMN}>
-            <MyChannel key="channel" studio={studio} i={1} />
+            <MyChannel key="channel" studio={studio} i={1} hasAccount={!!account} />
             <TheQuiz key="quiz" studio={studio} i={2} />
-            {account && <div key="account">{account}</div>}
+            {account && (
+              <div
+                key="account"
+                id="studio-account"
+                className="qn-arrive scroll-my-28 empty:hidden"
+                style={{ "--i": 3 }}
+              >
+                {account}
+              </div>
+            )}
             {!wide && (invited ? say : mods)}
           </Glide>
           <Glide className={COLUMN}>

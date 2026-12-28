@@ -2,8 +2,8 @@
    WHAT THE STUDIO SAYS FIRST
    --------------------------------------------------------------------
    Above all cards, and only when there is something: the room is open in
-   another tab or can't be opened, this is a rehearsal, a show is running.
-   Each comes with what can be done about it.
+   another tab or can't be opened, the browser remembers nothing, this is a
+   rehearsal, a show is running. Each comes with what can be done about it.
    ==================================================================== */
 
 import { useEffect, useState } from "react";
@@ -42,7 +42,7 @@ const Banner = ({ open, mood, icon: Icon, actions, children }) => (
  */
 export default function OnTop({ studio, onPlay, onAnew, onResume }) {
   const { t } = useI18n();
-  const { door, elsewhere, offline, room, show, snapshot, game } = studio;
+  const { door, elsewhere, offline, forgetful, room, show, snapshot, game } = studio;
   const { rehearsal } = snapshot;
   const where = game && { n: game.ri + 1, total: game.quiz.rounds.length };
   const small = "px-3.5 py-2 text-sm";
@@ -72,6 +72,10 @@ export default function OnTop({ studio, onPlay, onAnew, onResume }) {
         }
       >
         {problem && t(`show.studio.top.${problem}`)}
+      </Banner>
+
+      <Banner open={forgetful && !elsewhere} mood="busy">
+        {t("show.studio.top.forgetful")}
       </Banner>
 
       <Banner

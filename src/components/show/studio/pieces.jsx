@@ -256,8 +256,8 @@ export function CopyButton({ text, icon: Icon = Copy, className = "px-3.5 py-2.5
 }
 
 /**
- * A button that asks back once: the first press arms it, the second one counts. Without a text of its own (then it
- * needs an `aria-label`) it is only its icon until it asks.
+ * A button that asks back once: the first press arms it, the second one counts, unless it is only the other half of a
+ * double click. Without a text of its own (then it needs an `aria-label`) it is only its icon until it asks.
  */
 export function TwoTaps({ onConfirm, icon: Icon, className = "px-3.5 py-2.5 text-sm", children, ...props }) {
   const { t } = useI18n();
@@ -267,13 +267,18 @@ export function TwoTaps({ onConfirm, icon: Icon, className = "px-3.5 py-2.5 text
     const id = setTimeout(() => setArmed(false), 3000);
     return () => clearTimeout(id);
   }, [armed]);
+  const press = ({ detail }) => {
+    if (armed && detail > 1) return; // (so quickly nobody has read the question)
+    setArmed(!armed);
+    if (armed) onConfirm();
+  };
   const place = "[grid-area:1/1]";
   return (
     <Button
       type="button"
       variant={armed ? "danger" : "outline"}
       className={className}
-      onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}
+      onClick={press}
       onBlur={() => setArmed(false)}
       {...props}
     >

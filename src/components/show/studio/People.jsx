@@ -20,8 +20,8 @@ import BackIn from "./BackIn.jsx";
 import { SMALL, inARow, spanOf } from "./looks.js";
 import { Light, TwoTaps } from "./pieces.jsx";
 
-/** Somebody at the door. */
-function Knock({ one, studio, i }) {
+/** Somebody at the door. `onGone` = they aren't welcome. */
+function Knock({ one, studio, i, onGone }) {
   const { t } = useI18n();
   const { room, guests } = studio;
   const known = knownAs(guests, one);
@@ -62,7 +62,10 @@ function Knock({ one, studio, i }) {
             type="button"
             variant="outline"
             className="px-3 py-2 text-sm"
-            onClick={() => room.panel("refuse", { id: one.id })}
+            onClick={() => {
+              room.panel("refuse", { id: one.id });
+              onGone(name);
+            }}
           >
             <X size={16} /> {t("show.studio.guests.no")}
           </Button>
@@ -98,7 +101,7 @@ function TheirChat({ channel, news, snapshot }) {
 }
 
 /** Somebody who has come in, or been let in. */
-function Person({ one, studio, i }) {
+function Person({ one, studio, i, onGone }) {
   const { t } = useI18n();
   const { room, settings, snapshot, guests, partOf } = studio;
   const { id, role, name, channel, color, emoji, standing, left, seated, lag } = one;
@@ -153,7 +156,10 @@ function Person({ one, studio, i }) {
         aria-label={t("show.studio.guest.sendAway", { name })}
         title={t("show.studio.guest.sendAway", { name })}
         className="px-2.5 py-2 text-xs"
-        onConfirm={() => room.panel("dismiss", { id })}
+        onConfirm={() => {
+          room.panel("dismiss", { id });
+          onGone(name);
+        }}
       />
     </div>
   );
@@ -164,17 +170,18 @@ const place = ({ standing, left }) => (standing === "waiting" ? 0 : left ? 2 : 1
 
 /**
  * Everybody in one list. Somebody who is let in slides over to the others.
- * @param {{all: object[], studio: object}} props `all` = the guests, or the mods
+ * @param {{all: object[], studio: object, onGone: (name: string) => void}} props `all` = the guests, or the mods;
+ *   `onGone` = somebody has been sent away
  */
-export default function People({ all, studio }) {
+export default function People({ all, studio, onGone }) {
   const people = [...all].sort((a, b) => place(a) - place(b));
   return (
     <Glide className="flex flex-col gap-2">
       {people.map((one, i) =>
         one.standing === "waiting" ? (
-          <Knock key={one.id} one={one} studio={studio} i={i} />
+          <Knock key={one.id} one={one} studio={studio} i={i} onGone={onGone} />
         ) : (
-          <Person key={one.id} one={one} studio={studio} i={i} />
+          <Person key={one.id} one={one} studio={studio} i={i} onGone={onGone} />
         ),
       )}
     </Glide>

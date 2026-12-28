@@ -20,6 +20,8 @@ export const STUDIO = {
     "show.studio.top.offline":
       "The connection is gone. The quiz keeps trying, and your viewers see a break until it is back.",
     "show.studio.top.again": "Try again",
+    "show.studio.top.forgetful":
+      "Your browser doesn't let this page remember anything. After a reload your settings are gone, and the picture in OBS needs a new link. You can allow it in your browser's settings for this page.",
     "show.studio.top.rehearsal":
       "This is a rehearsal: the viewers are made up, nobody reads your real chat, and the picture says “Rehearsal” in a corner.",
     "show.studio.top.play": "Play it through",
@@ -76,6 +78,8 @@ export const STUDIO = {
       "Twitch chat doesn't let anybody read without an account right now. The quiz keeps trying.",
     "show.studio.chat.rehearsal": "Made-up viewers",
     "show.studio.chat.off": "Chat only watches",
+    "show.studio.refused": "With a connected Twitch account, your chat is read all the same.",
+    "show.studio.refused.do": "To the account",
     "show.studio.chat.rests": "Chat sits out",
     "show.studio.chat.back": "Let it play again",
     "show.studio.rests": "Your chat sits out until you let it play again.",
@@ -130,25 +134,34 @@ export const STUDIO = {
       "Left out: {rounds}. People at a table talk about those, and a chat can't join in. With guests, they are played.",
     "show.studio.quiz.watch": "Here the chat only watches: {rounds}.",
     "show.studio.quiz.empty": "Nothing of this quiz is left for a stream. Pick another one.",
-    "show.studio.quiz.emptyClips": "Nothing of this quiz is left without its clips. Pick another one, or clear them.",
+    "show.studio.quiz.emptyMedia":
+      "Without what comes from other sites, nothing of this quiz is left. Pick another one, or clear what you may show.",
     "show.studio.clips": "Clips from elsewhere",
     "show.studio.clips.out": "left out",
     "show.studio.clips.some": "{n} of {total} are played",
     "show.studio.clips.how":
       "Other people's music, films and videos can cost you your recordings, your clips or even your channel. Spotify doesn't allow quizzes at all, and YouTube doesn't allow anything on top of its player. So these are left out, unless you say that you may show them.",
-    "show.studio.clips.lost": "{n} questions go with them.",
-    "show.studio.clips.lost.one": "One question goes with them.",
+    "show.studio.clips.lost": "{n} questions missing",
+    "show.studio.clips.lost.one": "one question missing",
     "show.studio.clips.mine": "I may show this",
     "show.studio.clips.all": "I may show all of round {n}",
     "show.studio.clip.youtube": "from YouTube",
     "show.studio.clip.spotify": "from Spotify",
-    "show.studio.clip.sound": "sound from another site",
-    "show.studio.clip.video": "video from another site",
+    "show.studio.clip.sound": "sound from {from}",
+    "show.studio.clip.video": "video from {from}",
     "show.studio.clip.question": "Question {n}",
     "show.studio.clip.tile": "Column {c}, tile {n}",
     "show.studio.round": "Round {n}",
     "show.studio.pictures": "{n} pictures come from other sites. Only show what you may show.",
     "show.studio.pictures.one": "One picture comes from another site. Only show what you may show.",
+    "show.studio.pictures.guests":
+      "Your guests could look up where such a picture is from, and some addresses give the answer away. That doesn't work with pictures you have uploaded.",
+    "show.studio.servers": "Pictures from unknown servers",
+    "show.studio.servers.how":
+      "Whoever runs such a server sees the internet address of everybody who loads a picture from it: yours, and those of your guests. They can also swap the picture at any time. So only allow servers you know, above all if somebody else has made the quiz.",
+    "show.studio.server": "Show pictures from {from}",
+    "show.studio.server.many": "{n} pictures",
+    "show.studio.server.many.one": "one picture",
 
     "show.studio.obs": "The picture in OBS",
     "show.studio.obs.drag": "Drag me into OBS",
@@ -277,16 +290,21 @@ export const STUDIO = {
 
     "show.studio.say": "To say and to copy",
     "show.studio.say.aloud.chat": "“Chat, you play against me. Just type A, B, C or D.”",
-    "show.studio.say.aloud.guests": "“Every chat plays for its streamer. Just type A, B, C or D in your chat.”",
+    "show.studio.say.aloud.own":
+      "“Chats, you play against each other, and against us. Just type A, B, C or D in your chat.”",
+    "show.studio.say.aloud.team": "“Every chat plays for its streamer. Just type A, B, C or D in your chat.”",
     "show.studio.say.aloud.host": "“I ask, you answer. Just type A, B, C or D in the chat.”",
     "show.studio.say.number": "And before the start: “See the number in the picture? Type it, and you're on board.”",
     "show.studio.say.number.asked":
       "And before the start: “See the number in the picture? Type it, and you're on board, and your name may be on screen.”",
+    "show.studio.say.theirs":
+      "Your own chat only watches. So these texts are for your guests' chats; the one for the panel is in the message to your guests as well.",
     "show.studio.say.pin": "To pin in the chat",
     "show.studio.say.pin.text":
       "Quiz! Just type your answer: A, B, C or D. The same letter twice? Type b) or 2. Don't want to be counted? !quizstop",
     "show.studio.say.panel": "For a panel below your stream",
     "show.studio.say.panel.how": "So that everybody knows what happens to their messages.",
+    "show.studio.say.panel.then": "Add your name and how to reach you, if your page doesn't say so already.",
     "show.studio.say.panel.text":
       "Chat quiz: at every question, the game in {name}'s browser reads this chat and counts what is an answer. It keeps no messages. {names} Everything is deleted after the show, after 12 hours at the latest; recordings of the stream remain. Don't want to be counted? Type !quizstop in the chat. Responsible: [your name and how to reach you]",
     "show.studio.say.panel.names.none": "It doesn't show any names of viewers.",
@@ -367,6 +385,11 @@ export const STUDIO = {
     "show.studio.links": "New links",
     "show.studio.links.how":
       "The links stay the same from show to show. If one has got into the wrong hands, make a new one: the old one stops working at once.",
+    "show.studio.links.new": "New link",
+    "show.studio.links.still":
+      "{name} still has the link. Make a new one, and the old one is worth nothing any more. Whoever is in stays in.",
+    "show.studio.links.stillAll":
+      "All of them still have the link. Make a new one, and the old one is worth nothing any more. Whoever is in stays in.",
     "show.studio.links.picture": "For the picture",
     "show.studio.links.guest": "For guests",
     "show.studio.links.helper": "For mods",
@@ -434,6 +457,8 @@ export const STUDIO = {
     "show.studio.top.offline":
       "Die Verbindung ist weg. Das Quiz versucht es weiter, und deine Zuschauer sehen so lange die Pause.",
     "show.studio.top.again": "Nochmal versuchen",
+    "show.studio.top.forgetful":
+      "Dein Browser lässt diese Seite nichts behalten. Nach dem Neuladen sind deine Einstellungen weg, und das Bild in OBS braucht einen neuen Link. Erlauben kannst du es in den Browser-Einstellungen für diese Seite.",
     "show.studio.top.rehearsal":
       "Das ist eine Probe: Die Zuschauer sind ausgedacht, dein echter Chat wird nicht gelesen, und im Bild steht klein „Probe“.",
     "show.studio.top.play": "Einmal durchspielen",
@@ -490,6 +515,8 @@ export const STUDIO = {
       "Der Twitch-Chat lässt gerade niemanden ohne Konto mitlesen. Das Quiz versucht es weiter.",
     "show.studio.chat.rehearsal": "Ausgedachte Zuschauer",
     "show.studio.chat.off": "Chat schaut nur zu",
+    "show.studio.refused": "Mit einem verbundenen Twitch-Konto wird dein Chat trotzdem gelesen.",
+    "show.studio.refused.do": "Zum Konto",
     "show.studio.chat.rests": "Chat setzt aus",
     "show.studio.chat.back": "Wieder mitspielen lassen",
     "show.studio.rests": "Dein Chat setzt aus, bis du ihn wieder mitspielen lässt.",
@@ -546,26 +573,34 @@ export const STUDIO = {
       "Nicht dabei: {rounds}. Da reden Leute am Tisch miteinander, und ein Chat kann nicht mitreden. Mit Gästen wird es gespielt.",
     "show.studio.quiz.watch": "Hier schaut der Chat nur zu: {rounds}.",
     "show.studio.quiz.empty": "Von diesem Quiz bleibt für einen Stream nichts übrig. Nimm ein anderes.",
-    "show.studio.quiz.emptyClips":
-      "Ohne seine Clips bleibt von diesem Quiz nichts übrig. Nimm ein anderes, oder gib sie frei.",
+    "show.studio.quiz.emptyMedia":
+      "Ohne das, was von anderen Seiten kommt, bleibt von diesem Quiz nichts übrig. Nimm ein anderes, oder gib frei, was du zeigen darfst.",
     "show.studio.clips": "Clips von anderswo",
     "show.studio.clips.out": "nicht dabei",
     "show.studio.clips.some": "{n} von {total} dabei",
     "show.studio.clips.how":
       "Musik, Filme und Videos von anderen können dich Aufzeichnungen, Clips oder sogar den Kanal kosten. Spotify erlaubt gar keine Quizspiele, und bei YouTube darf nichts über dem Player liegen. Darum bleiben sie draußen, außer du sagst, dass du sie zeigen darfst.",
-    "show.studio.clips.lost": "Mit ihnen fallen {n} Fragen weg.",
-    "show.studio.clips.lost.one": "Mit ihnen fällt eine Frage weg.",
+    "show.studio.clips.lost": "{n} Fragen fehlen",
+    "show.studio.clips.lost.one": "eine Frage fehlt",
     "show.studio.clips.mine": "Das darf ich zeigen",
     "show.studio.clips.all": "Alles aus Runde {n} darf ich zeigen",
     "show.studio.clip.youtube": "von YouTube",
     "show.studio.clip.spotify": "von Spotify",
-    "show.studio.clip.sound": "Ton von einer anderen Seite",
-    "show.studio.clip.video": "Video von einer anderen Seite",
+    "show.studio.clip.sound": "Ton von {from}",
+    "show.studio.clip.video": "Video von {from}",
     "show.studio.clip.question": "Frage {n}",
     "show.studio.clip.tile": "Spalte {c}, Feld {n}",
     "show.studio.round": "Runde {n}",
     "show.studio.pictures": "{n} Bilder kommen von anderen Seiten. Zeig nur, was du zeigen darfst.",
     "show.studio.pictures.one": "Ein Bild kommt von einer anderen Seite. Zeig nur, was du zeigen darfst.",
+    "show.studio.pictures.guests":
+      "Deine Gäste könnten nachsehen, woher so ein Bild kommt, und manche Adresse verrät die Antwort. Bei hochgeladenen Bildern geht das nicht.",
+    "show.studio.servers": "Bilder von fremden Servern",
+    "show.studio.servers.how":
+      "Wer so einen Server betreibt, sieht die Internetadresse von allen, die ein Bild von dort laden: deine und die deiner Gäste. Und er kann das Bild jederzeit austauschen. Erlaub also nur Server, die du kennst, vor allem wenn jemand anders das Quiz gemacht hat.",
+    "show.studio.server": "Bilder von {from} zeigen",
+    "show.studio.server.many": "{n} Bilder",
+    "show.studio.server.many.one": "ein Bild",
 
     "show.studio.obs": "Das Bild in OBS",
     "show.studio.obs.drag": "Zieh mich nach OBS",
@@ -697,17 +732,23 @@ export const STUDIO = {
 
     "show.studio.say": "Zum Ansagen und Kopieren",
     "show.studio.say.aloud.chat": "„Chat, ihr spielt gegen mich. Schreibt einfach A, B, C oder D.“",
-    "show.studio.say.aloud.guests":
+    "show.studio.say.aloud.own":
+      "„Chats, ihr spielt gegeneinander und gegen uns. Schreibt einfach A, B, C oder D in euren Chat.“",
+    "show.studio.say.aloud.team":
       "„Jeder Chat spielt für seinen Streamer. Schreibt einfach A, B, C oder D in euren Chat.“",
     "show.studio.say.aloud.host": "„Ich frage, ihr antwortet. Schreibt einfach A, B, C oder D in den Chat.“",
     "show.studio.say.number": "Und vor dem Start: „Seht ihr die Zahl im Bild? Tippt sie ab, dann seid ihr an Bord.“",
     "show.studio.say.number.asked":
       "Und vor dem Start: „Seht ihr die Zahl im Bild? Tippt sie ab, dann seid ihr an Bord, und euer Name darf ins Bild.“",
+    "show.studio.say.theirs":
+      "Dein eigener Chat schaut nur zu. Diese Texte sind also für die Chats deiner Gäste; der fürs Panel steht auch in der Nachricht an sie.",
     "show.studio.say.pin": "Zum Anpinnen im Chat",
     "show.studio.say.pin.text":
       "Quiz! Schreibt eure Antwort einfach in den Chat: A, B, C oder D. Zweimal derselbe Buchstabe? Dann b) oder 2. Nicht mitzählen? !quizstop",
     "show.studio.say.panel": "Für ein Panel unter deinem Stream",
     "show.studio.say.panel.how": "Damit alle wissen, was mit ihren Nachrichten passiert.",
+    "show.studio.say.panel.then":
+      "Schreib noch dazu, wie du heißt und wie man dich erreicht, falls das nicht schon auf deiner Seite steht.",
     "show.studio.say.panel.text":
       "Chat-Quiz: Bei jeder Frage liest das Spiel im Browser von {name} diesen Chat mit und zählt, was eine Antwort ist. Nachrichten behält es nicht. {names} Nach der Show wird alles gelöscht, spätestens nach 12 Stunden; Aufzeichnungen der Sendung bleiben. Nicht mitzählen? Schreib !quizstop in den Chat. Verantwortlich: [dein Name, und wie man dich erreicht]",
     "show.studio.say.panel.names.none": "Namen von Zuschauern zeigt es nicht.",
@@ -788,6 +829,11 @@ export const STUDIO = {
     "show.studio.links": "Neue Links",
     "show.studio.links.how":
       "Die Links bleiben von Show zu Show gleich. Ist einer in falsche Hände geraten, mach einen neuen: Der alte geht dann sofort nicht mehr.",
+    "show.studio.links.new": "Neuer Link",
+    "show.studio.links.still":
+      "{name} hat noch den Link. Mach einen neuen, dann ist der alte nichts mehr wert. Wer schon drin ist, bleibt drin.",
+    "show.studio.links.stillAll":
+      "Sie alle haben noch den Link. Mach einen neuen, dann ist der alte nichts mehr wert. Wer schon drin ist, bleibt drin.",
     "show.studio.links.picture": "Fürs Bild",
     "show.studio.links.guest": "Für Gäste",
     "show.studio.links.helper": "Für Mods",

@@ -6,16 +6,17 @@
    are the clips they haven't said "I may show this" to: studio.js does that
    (`showQuiz`), this tells it.
 
-   What they may show is kept as the clips' places in the quiz. After it has
-   been edited, another clip may lie in the same place; so a mark of what
-   they have really looked at is kept along with it.
+   Pictures are another matter. Whoever runs the server that one comes from
+   sees the internet address of the streamer and of every guest, and can put
+   something else in its place at any time. So servers that the app doesn't
+   know have to be allowed first: the quiz may be a present from a viewer.
 
    Pure and framework-free.
    ==================================================================== */
 
 import { answersTogether, countQuestions, num } from "../model.js";
 import { chatPart } from "./chatRound.js";
-import { foreignMedia } from "./rights.js";
+import { foreignMedia, withoutMedia } from "./rights.js";
 import { showQuiz } from "./studio.js";
 
 /* ---- how long it takes ---- */
@@ -43,6 +44,13 @@ export const minutesOf = (quiz) =>
 
 /* ---- what the streamer may show ---- */
 
+/* Both are kept in one list (`rights` in the settings), what is new in front, since it only holds so many. A clip is its
+   place in a quiz, together with a mark of what was in that quiz at the time: after it has been edited, another clip may
+   lie in the same place. A server is just its name, and counts for every quiz. */
+
+/** Where the quizzes that come with the app have their pictures from. */
+const KNOWN = ["flagcdn.com", "a.espncdn.com", "ddragon.leagueoflegends.com"];
+
 /** A short number for a long text. */
 const short = (text) => {
   let n = 5381;
@@ -51,15 +59,20 @@ const short = (text) => {
 };
 /** Which addresses are where in a quiz. (One that was uploaded is as long as a book: its beginning will do.) */
 const markOf = (quiz) =>
-  `=${short(JSON.stringify(quiz.rounds, (key, value) => (typeof value !== "string" ? value : key === "url" ? value.slice(0, 300) : undefined)))}`;
+  `=${short(JSON.stringify(quiz.rounds, (key, value) => (typeof value !== "string" ? value : key === "url" ? value.slice(0, 300) : undefined)))}/`;
+
+const change = (rights, some, yes) => [...(yes ? some : []), ...rights.filter((one) => !some.includes(one))];
 
 /**
  * The clips somebody has cleared in this very quiz.
  * @param {object} quiz
  * @param {string[]} rights as they are kept in the settings
+ * @returns {string[]} keys of `foreignMedia`
  */
-export const clearedIn = (quiz, rights) =>
-  rights.includes(markOf(quiz)) ? rights.filter((key) => !key.startsWith("=")) : [];
+export function clearedIn(quiz, rights) {
+  const mark = markOf(quiz);
+  return rights.filter((one) => one.startsWith(mark)).map((one) => one.slice(mark.length));
+}
 
 /**
  * The same with some more clips, or some fewer.
@@ -70,49 +83,79 @@ export const clearedIn = (quiz, rights) =>
  * @returns {string[]} for the settings
  */
 export function clear(quiz, rights, keys, yes) {
-  const others = clearedIn(quiz, rights).filter((key) => !keys.includes(key));
-  return [markOf(quiz), ...others, ...(yes ? keys : [])];
+  const mark = markOf(quiz);
+  return change(
+    rights,
+    keys.map((key) => mark + key),
+    yes,
+  );
 }
+
+/** Pictures from this server may be shown, or not any more. */
+export const allow = (rights, server, yes) => change(rights, [server], yes);
 
 /* ---- what is played ---- */
 
 /**
  * @param {object} quiz a valid one
  * @param {{way: string, seconds: number, rights: string[]}} settings of the studio
- * @returns {{quiz: object, minutes: number, many: number, forChat: number, pictures: number, rounds: {id: string, n:
- *   number, type: string, part: "votes"|"buzzer"|"crowd"|"out", gone: null|"table"|"clips", lost: number, clips:
- *   object[]}[]}}
- *   `quiz` = as it will be played, `many` = its rounds, `forChat` = in how many of them the chat has something to do.
+ * @returns {{quiz: object, minutes: number, many: number, forChat: number, lost: {clips: number, pictures: number},
+ *   pictures: number, servers: {from: string, n: number, yes: boolean}[], rounds: {id: string, n: number, type: string,
+ *   part: "votes"|"buzzer"|"crowd"|"out", gone: null|"table"|"media", clips: object[]}[]}}
+ *   `quiz` = as it will be played, `many` = its rounds, `forChat` = in how many of them the chat has something to do,
+ *   `lost` = how many questions are left out because of their clips, or because of their pictures, `pictures` = so many
+ *   from elsewhere are shown, `servers` = the unknown ones, with `n` pictures each, and `yes` if they are allowed.
  *   Of each round: `n` = the how-manieth it is in the quiz, `gone` = why it is left out ("table" = that is a
- *   conversation between people), `lost` = so many questions go with their clips, `clips` = the foreign ones in it as
- *   `foreignMedia` lists them, each with `yes` = the streamer may show it
+ *   conversation between people), `clips` = the foreign ones in it as `foreignMedia` lists them, each with `yes` = the
+ *   streamer may show it
  */
 export function rundownOf(quiz, { way, seconds, rights }) {
   const cleared = clearedIn(quiz, rights);
-  const played = showQuiz(quiz, { way, seconds, rights: cleared });
-  const media = foreignMedia(quiz);
+  const isKnown = (server) => KNOWN.includes(server);
+  const media = foreignMedia(quiz).map((one) => {
+    const { key, kind, from, risky } = one;
+    return {
+      ...one,
+      yes: risky ? cleared.includes(key) : kind !== "picture" || isKnown(from) || rights.includes(from),
+    };
+  });
+  const without = (some) =>
+    withoutMedia(
+      quiz,
+      some.map(({ key }) => key),
+    );
+  const lostTo = (some) => countQuestions(quiz) - countQuestions(without(some));
+  const off = media.filter(({ yes }) => !yes);
+  const left = without(off);
+  // (whatever is still in there may be shown)
+  const played = showQuiz(left, { way, seconds, rights: foreignMedia(left).map(({ key }) => key) });
+
   const rounds = quiz.rounds.map((round, ri) => {
     const part = chatPart(round);
-    const left = played.rounds.find(({ id }) => id === round.id);
-    const questions = countQuestions({ rounds: [round] });
+    const isIn = played.rounds.some(({ id }) => id === round.id);
     return {
       id: round.id,
       n: ri + 1,
       type: round.type,
       part,
-      gone: left ? null : way !== "guests" && part === "out" ? "table" : "clips",
-      lost: left ? questions - countQuestions({ rounds: [left] }) : questions,
-      clips: media
-        .filter((one) => one.ri === ri && one.risky)
-        .map((one) => ({ ...one, yes: cleared.includes(one.key) })),
+      gone: isIn ? null : way !== "guests" && part === "out" ? "table" : "media",
+      clips: media.filter((one) => one.ri === ri && one.risky),
     };
   });
+  const pictures = media.filter(({ kind }) => kind === "picture");
+  const unknown = pictures.filter(({ from }) => !isKnown(from));
   return {
     quiz: played,
     minutes: minutesOf(played),
     many: played.rounds.length,
     forChat: rounds.filter(({ gone, part }) => !gone && part !== "out").length,
-    pictures: media.filter(({ kind }) => kind === "picture").length,
+    lost: { clips: lostTo(off.filter(({ risky }) => risky)), pictures: lostTo(off.filter(({ risky }) => !risky)) },
+    pictures: pictures.filter(({ yes }) => yes).length,
+    servers: [...new Set(unknown.map(({ from }) => from))].map((from) => ({
+      from,
+      n: unknown.filter((one) => one.from === from).length,
+      yes: rights.includes(from),
+    })),
     rounds,
   };
 }

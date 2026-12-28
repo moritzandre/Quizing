@@ -6,10 +6,12 @@
    all the same and says what to do about it.
    ==================================================================== */
 
+import { useState } from "react";
 import { Link, Mail, Users, X } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { farApart } from "../../../lib/stream/ready.js";
 import { Button } from "../../ui.jsx";
+import OldLink from "./OldLink.jsx";
 import People from "./People.jsx";
 import ToCopy from "./ToCopy.jsx";
 import { guestText } from "./later.js";
@@ -20,6 +22,7 @@ import { Card, CopyButton, Fold, Notice, Switch, TwoTaps } from "./pieces.jsx";
 export default function Guests({ studio, i }) {
   const { t, lang } = useI18n();
   const { settings, set, snapshot, guests, room, linked, address, chats, rundown, me, about } = studio;
+  const [gone, setGone] = useState(null);
   const all = guests.filter(({ role }) => role === "guest");
   const waiting = all.filter(({ standing }) => standing === "waiting").length;
   const inside = all.some(({ standing }) => standing === "in");
@@ -51,14 +54,22 @@ export default function Guests({ studio, i }) {
 
       {all.length > 0 && (
         <div className="mb-3">
-          <People all={all} studio={studio} />
+          <People all={all} studio={studio} onGone={(name) => setGone({ name })} />
         </div>
       )}
       <Fold open={waiting > 1} className="pb-4">
-        <TwoTaps icon={X} className="px-3 py-2 text-sm" onConfirm={() => room.panel("refuseAll")}>
+        <TwoTaps
+          icon={X}
+          className="px-3 py-2 text-sm"
+          onConfirm={() => {
+            room.panel("refuseAll");
+            setGone({ name: null });
+          }}
+        >
           {t("show.studio.guests.refuseAll")}
         </TwoTaps>
       </Fold>
+      <OldLink kind="guest" gone={gone} room={room} onChange={setGone} />
       <Fold open={!!apart} className="pb-4">
         <Notice>{apart && t("show.studio.guests.buzzer", { names: inARow(lang, apart) })}</Notice>
       </Fold>
@@ -82,6 +93,7 @@ export default function Guests({ studio, i }) {
         how={t("show.studio.guests.message.how")}
         text={message()}
         whole={() => message(linked ? address("guest") : undefined)}
+        link={room.show.links?.guest}
       />
       <div className="border-t border-stone-200 pt-3.5 dark:border-stone-700">
         <Switch

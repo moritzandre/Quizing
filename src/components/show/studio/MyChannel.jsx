@@ -8,14 +8,14 @@
    ==================================================================== */
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Palette, ShieldCheck, Users } from "lucide-react";
+import { Palette, Plug, ShieldCheck, Users } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { FAR_BEHIND, FEW, behindOf, chatNews, chatRules, readChannel, timeSpan } from "../../../lib/stream/channel.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import Modal from "../../Modal.jsx";
 import { Avatar, Button, FOCUS, PLAYER_COLORS, inputCls, spritesFor } from "../../ui.jsx";
 import BackIn from "./BackIn.jsx";
-import { HOW, SMALL, counted, spanOf } from "./looks.js";
+import { HOW, SMALL, counted, goTo, spanOf } from "./looks.js";
 import { Card, CopyButton, Fold, Light, Notice } from "./pieces.jsx";
 import { useDraft } from "./useDraft.js";
 
@@ -144,8 +144,12 @@ function LookDialog({ me, onChange, onClose }) {
   );
 }
 
-/** @param {object} props the studio, as useStudio makes it */
-export default function MyChannel({ studio, i }) {
+/**
+ * @param {object} props
+ * @param {object} props.studio as useStudio makes it
+ * @param {boolean} props.hasAccount there is a card where the streamer can connect their account
+ */
+export default function MyChannel({ studio, i, hasAccount }) {
   const { t, lang } = useI18n();
   const { settings, set, snapshot, me, room, partOf } = studio;
   const { channel, way, name } = settings;
@@ -170,6 +174,17 @@ export default function MyChannel({ studio, i }) {
     >
       <ChannelField channel={channel} optional={way === "guests"} onTake={(login) => set({ channel: login })} />
 
+      <Fold open={news.key === "refused" && hasAccount} className="pt-3">
+        <Notice
+          action={
+            <Button type="button" variant="outline" className="px-3 py-2 text-sm" onClick={() => goTo("account")}>
+              <Plug size={15} /> {t("show.studio.refused.do")}
+            </Button>
+          }
+        >
+          {t("show.studio.refused")}
+        </Notice>
+      </Fold>
       <Fold open={news.key === "rests"} className="pt-3">
         <Notice action={<BackIn login={channel} room={room} />}>{t("show.studio.rests")}</Notice>
       </Fold>

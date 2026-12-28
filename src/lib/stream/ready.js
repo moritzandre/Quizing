@@ -110,6 +110,20 @@ export function chatsToPlay(settings, guests) {
   return all.filter(({ login }, i) => all.findIndex((one) => one.login === login) === i);
 }
 
+/**
+ * What the streamer says aloud, so that the chats know what to do.
+ * @param {object} settings of the studio
+ * @returns {?("chat"|"host"|"own"|"team")} a chat plays against the host, or is asked by them; several chats play against
+ *   each other, or in a team with their streamers. null = none of them plays
+ */
+export function sentenceFor(settings) {
+  const { way, guestChats, hostPlays } = settings;
+  if (way !== "guests") return way;
+  if (guestChats !== "off") return guestChats;
+  if (!ownChat(settings)) return null;
+  return hostPlays ? "chat" : "host";
+}
+
 /** Two chats that are further apart than this (seconds) have no fair race for the buzzer: the slower one never wins it. */
 const FAR_APART = 3;
 

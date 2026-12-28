@@ -8,6 +8,7 @@ import {
   isUntouched,
   knownAs,
   pictureNews,
+  sentenceFor,
 } from "./ready.js";
 import { normalizeStudio, ownChat } from "./studio.js";
 
@@ -224,6 +225,18 @@ describe("the chats", () => {
     expect(names({ way: "guests", myChat: false })).toEqual(["Jonas", "Tim"]);
     expect(names({ way: "guests", guestChats: "off" })).toEqual(["mara"]);
     expect(names({ way: "chat" })).toEqual(["mara"]);
+  });
+
+  it("are told what fits them, if there is one that plays", () => {
+    const said = (settings) => sentenceFor(normalizeStudio({ channel: "mara", ...settings }));
+    expect([said({}), said({ way: "host", myChat: false }), said({ channel: "" })]).toEqual(["chat", "host", "chat"]);
+    expect(said({ way: "guests" })).toBe("own");
+    expect(said({ way: "guests", guestChats: "team", myChat: false })).toBe("team");
+    // the guests' chats watch: then it is only about the host's own
+    expect(said({ way: "guests", guestChats: "off", hostPlays: true })).toBe("chat");
+    expect(said({ way: "guests", guestChats: "off" })).toBe("host");
+    expect(said({ way: "guests", guestChats: "off", myChat: false })).toBe(null);
+    expect(said({ way: "guests", guestChats: "off", channel: "" })).toBe(null);
   });
 
   it("have no fair race at the buzzer when one is much further behind", () => {

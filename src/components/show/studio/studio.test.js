@@ -7,7 +7,9 @@ import { describe, expect, it, vi } from "vitest";
 import { EDITIONS } from "../../../lib/edition.js";
 import { normalizeQuiz } from "../../../lib/model.js";
 import { foreignMedia } from "../../../lib/stream/rights.js";
+import { clear } from "../../../lib/stream/rundown.js";
 import { WAYS, normalizeStudio } from "../../../lib/stream/studio.js";
+import { storage } from "../../../lib/storage.js";
 import { I18nProvider } from "../../../i18n/I18nProvider.jsx";
 import { EditionContext } from "../../EditionProvider.jsx";
 import StudioView from "../StudioView.jsx";
@@ -15,7 +17,8 @@ import EndShow from "./EndShow.jsx";
 
 vi.hoisted(() => {
   const location = { origin: "https://quiz.example", pathname: "/", href: "https://quiz.example/#/studio" };
-  globalThis.window = { innerWidth: 1280, innerHeight: 680, location, addEventListener: () => {} };
+  const localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.window = { innerWidth: 1280, innerHeight: 680, location, localStorage, addEventListener: () => {} };
 });
 // (React wants to know what a store says on a server; here it says the same as anywhere)
 vi.mock("react", async (original) => ({ ...(await original()), useSyncExternalStore: (_, read) => read() }));
@@ -136,8 +139,19 @@ const STATES = {
     room: { guests: [guest("Jonas", { cam: `${SECRET}Cam` })] },
   },
   "with my camera": { settings: { cameras: "mine" } },
-  "with clips I may show": { settings: { rights: foreignMedia(MIXED).map(({ key }) => key) } },
+  "with clips I may show": {
+    settings: {
+      rights: clear(
+        MIXED,
+        [],
+        foreignMedia(MIXED).map(({ key }) => key),
+        true,
+      ),
+    },
+  },
+  "with a server I know": { settings: { rights: ["example.com"] } },
   "with a quiz of which nothing is left": { settings: { quizId: "songs" } },
+  "without any chat": { settings: { myChat: false, guestChats: "off" } },
   "with everything set differently": {
     settings: {
       myChat: false,
@@ -215,18 +229,22 @@ function givesAway(html) {
     ...(html.match(new RegExp(`${SECRET}.{0,40}`, "gi")) ?? []),
   ];
 }
-/** The buttons that somebody can press: all but those in something that is `inert`. */
-function buttonsOf(html) {
+/** What of it somebody can see and press: all but what is in something `inert`. */
+function live(html) {
   let depth = 0; // (in there)
-  const live = html.replace(/<(\/?)[^>]*?(\/?)>|[^<]+/g, (part, ends, alone) => {
+  return html.replace(/<(\/?)[^>]*?(\/?)>|[^<]+/g, (part, ends, alone) => {
     const goesIn = !ends && !alone && part[0] === "<" && (depth > 0 || part.includes(' inert=""'));
     const hidden = goesIn || depth > 0;
     if (goesIn) depth++;
     else if (ends && depth) depth--;
     return hidden ? "" : part;
   });
+}
+/** The buttons that somebody can press. */
+function buttonsOf(html) {
   const name = (attributes, inside) => attributes.match(/aria-label="([^"]*)"/)?.[1] ?? inside.replace(/<.*?>/g, "");
-  return [...live.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, how, inside]) => name(how, inside).trim());
+  const all = live(html).matchAll(/<button([^>]*)>(.*?)<\/button>/g);
+  return [...all].map(([, how, inside]) => name(how, inside).trim());
 }
 /** What nobody wants to read: the key of a text that is missing, or something that isn't there. */
 const nonsense = (html) => html.match(/\bshow\.\w+[\w.]*|\{\w+\}|\bundefined\b|\bNaN\b|\[object/g) ?? [];
@@ -278,6 +296,42 @@ describe("the studio", { timeout: 60_000 }, () => {
     // (nobody rehearses in the middle of a show)
     expect(buttons("with everything there")).toContain("Proben");
     expect(buttons("in the middle of a rehearsal")).toContain("Proben");
+  });
+
+  it("leaves out what may not be shown, and says how much that is", () => {
+    const text = (state) => render(StudioView, setUp(STATES[state], "chat")).replace(/<.*?>/g, "");
+    const usual = text("with everything there");
+    expect(usual).toContain("Clips von anderswonicht dabei, eine Frage fehlt");
+    expect(usual).toContain("Bilder von fremden Servernnicht dabei, eine Frage fehlt");
+    expect(usual).toContain("Bilder von example.com zeigen");
+    expect(text("with a server I know")).toContain("Bilder von fremden Servern1 von 1 dabei");
+    expect(text("with clips I may show")).toMatch(/Clips von anderswo(\d+) von \1 dabei/);
+  });
+
+  it("only offers something to say to chats that play", () => {
+    const text = (settings, way = "guests") => render(StudioView, setUp({ settings }, way));
+    expect(text({})).toContain("Chats, ihr spielt gegeneinander und gegen uns.");
+    expect(text({ guestChats: "team" })).toContain("Jeder Chat spielt für seinen Streamer.");
+    expect(text({ guestChats: "off" })).toContain("Ich frage, ihr antwortet.");
+    expect(text({ guestChats: "off", myChat: false })).not.toContain("Zum Ansagen und Kopieren");
+    expect(text({}, "chat")).toContain("Chat, ihr spielt gegen mich.");
+  });
+
+  it("warns whoever has a browser that keeps nothing", () => {
+    const warns = () => live(render(StudioView, setUp({}, "chat"))).includes("lässt diese Seite nichts behalten");
+    expect(warns()).toBe(false);
+    const { name } = storage;
+    storage.name = "memory";
+    expect(warns()).toBe(true);
+    storage.name = name;
+  });
+
+  it("shows the way to the account when nobody else may read the chat", () => {
+    const { account } = STATES["with a card for the account"].props;
+    const says = (props) =>
+      buttonsOf(render(StudioView, setUp({ snapshot: { link: "refused", channels: {} }, props }, "chat")));
+    expect(says({ account })).toContain("Zum Konto");
+    expect(says({})).not.toContain("Zum Konto");
   });
 
   it("only names the best viewers at the end if the host asks for them", () => {
