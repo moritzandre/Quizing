@@ -71,7 +71,8 @@ export const PICTURE = {
     "show.picture.chats": "Chats",
     // for the streamer
     "show.picture.rehearsal": "Rehearsal",
-    "show.picture.linkBroken": "Something is missing in this link. Copy it once more in the studio.",
+    "show.picture.linkBroken": "Something is missing in this link. Drag it into OBS once more, out of the studio.",
+    "show.picture.linkOld": "This picture has a new link. Drag it into OBS, out of the studio.",
     "show.picture.oldObs": "Please update OBS",
   },
   de: {
@@ -135,7 +136,8 @@ export const PICTURE = {
     "show.picture.guestsNames": "Gäste",
     "show.picture.chats": "Chats",
     "show.picture.rehearsal": "Probe",
-    "show.picture.linkBroken": "Diesem Link fehlt etwas. Kopiere ihn im Studio noch einmal.",
+    "show.picture.linkBroken": "Diesem Link fehlt etwas. Zieh ihn noch einmal aus dem Studio in OBS.",
+    "show.picture.linkOld": "Für dieses Bild gibt es einen neuen Link. Zieh ihn aus dem Studio in OBS.",
     "show.picture.oldObs": "Bitte OBS aktualisieren",
   },
 };

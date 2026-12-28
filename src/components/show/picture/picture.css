@@ -49,6 +49,24 @@
   --air-metal-dark: #4a2e17;
 }
 
+/* ---- the whole picture comes up, and goes ---- */
+.qn-air-dawn {
+  animation: qn-air-dawn 0.7s ease-out backwards;
+}
+.qn-air-dawn[data-leaving="true"] {
+  animation: qn-air-dusk 0.6s ease-in forwards;
+}
+@keyframes qn-air-dawn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes qn-air-dusk {
+  to {
+    opacity: 0;
+  }
+}
+
 /* ---- corners out of pixels, `--c` = how big one is ---- */
 .qn-air-pixels {
   --c: 8px;
@@ -78,11 +96,11 @@
 }
 
 /* ---- things come in from where they belong, and leave the same way ----
-   `--from` = how far away they are while they are out, `--i` = whose turn it is */
+   `--from` = how far away they are while they are out, `--i` = whose turn it is, `--hold` = what they all wait for */
 .qn-air-piece {
   transition:
-    translate 0.75s calc(var(--i, 0) * 0.07s) var(--ease-spring),
-    opacity 0.35s calc(var(--i, 0) * 0.07s) ease-out;
+    translate 0.75s calc(var(--hold, 0s) + var(--i, 0) * 0.07s) var(--ease-spring),
+    opacity 0.35s calc(var(--hold, 0s) + var(--i, 0) * 0.07s) ease-out;
 }
 .qn-air-piece[data-out="true"] {
   translate: 0 var(--from, 80px);
@@ -139,7 +157,9 @@
   transition:
     --paper 0.35s,
     --edge 0.35s,
-    color 0.35s;
+    color 0.35s,
+    translate 0.75s var(--hold, 0s) var(--ease-spring),
+    opacity 0.35s var(--hold, 0s) ease-out;
 }
 .qn-air-line[data-mood="wait"] {
   --paper: var(--air-pale);
@@ -288,8 +308,8 @@
     top 0.65s var(--ease-glide),
     width 0.65s var(--ease-glide),
     scale 0.45s var(--ease-spring),
-    translate 0.75s calc(var(--i, 0) * 0.07s) var(--ease-spring),
-    opacity 0.35s calc(var(--i, 0) * 0.07s) ease-out;
+    translate 0.75s calc(var(--hold, 0s) + var(--i, 0) * 0.07s) var(--ease-spring),
+    opacity 0.35s calc(var(--hold, 0s) + var(--i, 0) * 0.07s) ease-out;
 }
 .qn-air-tile[data-out="true"] {
   transition:
@@ -358,7 +378,7 @@
   -webkit-text-stroke-color: var(--color-stone-950);
 }
 .qn-air-card[data-leaving="true"] {
-  animation: qn-air-off 0.4s ease-in forwards;
+  animation: qn-air-off 0.26s ease-out forwards;
 }
 @keyframes qn-air-off {
   to {

@@ -212,7 +212,8 @@ export default function ChatLine({ room, box, out = false }) {
   const [beside, size] = useSize();
   const taken = useRoomBeside(topic, size.w);
   const width = box.w - face - 92 - (taken && taken + 20);
-  const phrases = useLeaving([{ key: `${topic} ${said.id}`, said, width }], 220);
+  // (the same call for the next question is a new one, but nobody needs to be told twice that there is nothing to do)
+  const phrases = useLeaving([{ key: `${mood === "quiet" ? mood : topic} ${said.id}`, said, width }], 220);
 
   const color = onlyChat(room)?.color ?? EVERYBODY;
   const who = said.who?.color ?? "#6366f1";

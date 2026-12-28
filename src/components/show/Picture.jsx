@@ -138,10 +138,12 @@ export default function Picture({ room, lost = false }) {
 
   /* ---- the cards ---- */
   const covered = show && ["boarding", "break", "ads", "thanks"].includes(scene) ? scene : null;
-  const cards = useLeaving(covered && steps === 0 ? [{ key: covered, room }] : [], 400);
+  const cards = useLeaving(covered && steps === 0 ? [{ key: covered, room }] : [], 260);
+  // (one after the other: the game comes back when the card has gone)
+  const hold = playing && cards.length ? "0.2s" : "0s";
 
   return (
-    <div className="qn-air qn-present fixed inset-0 overflow-hidden text-stone-900 antialiased select-none dark:text-stone-50">
+    <div className="qn-air fixed inset-0 overflow-hidden text-stone-900 antialiased select-none dark:text-stone-50">
       <Scenery window={{ w, h }} place={place} holes={holes} />
       <div
         className="absolute left-0 top-0 origin-top-left"
@@ -149,6 +151,7 @@ export default function Picture({ room, lost = false }) {
           width: layout.width,
           height: layout.height,
           transform: `translate(${place.x}px, ${place.y}px) scale(${place.scale})`,
+          "--hold": hold,
         }}
       >
         {present && show && (
@@ -162,7 +165,7 @@ export default function Picture({ room, lost = false }) {
             />
             {/* It stays where it is behind a card, so that nothing in it starts anew. */}
             <div
-              className={`absolute transition-opacity duration-500 ${playing && !rolling ? "" : "opacity-0"}`}
+              className={`absolute transition-opacity delay-(--hold) duration-500 ${playing && !rolling ? "" : "opacity-0"}`}
               style={{ left: layout.stage.x, top: layout.stage.y, width: layout.stage.w, height: layout.stage.h }}
             >
               <StageFrame room={room} view="picture" className="h-full w-full" loud={upright ? false : undefined} />
