@@ -22,6 +22,8 @@ import { Button } from "../ui.jsx";
 const TITLES = 5;
 /** Files that are saved at the same moment get in each other's way in some browsers (ms). */
 const APART = 300;
+/** On a phone, the red button appears right under the finger: the second half of a double tap mustn't hit it (ms). */
+const READ_FIRST = 1000;
 /** What it means that they are gone isn't plain to everybody (`legal.lost.….then`). */
 const EXPLAINED = ["studio", "guest", "room", "phone", "looks"];
 
@@ -58,6 +60,7 @@ function losses({ groups, quizzes, game, evenings, host }, t) {
 export default function ForgetEverything({ stored, onLook, database }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
+  const [ready, setReady] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done] = useState(() => !!window.history.state?.forgotten);
@@ -68,6 +71,15 @@ export default function ForgetEverything({ stored, onLook, database }) {
     note.current.scrollIntoView({ block: "center" });
     window.history.replaceState(null, "", window.location.hash);
   }, [done]);
+
+  useEffect(() => {
+    if (!asking) return;
+    const soon = setTimeout(() => setReady(true), READ_FIRST);
+    return () => {
+      clearTimeout(soon);
+      setReady(false);
+    };
+  }, [asking]);
 
   if (done)
     return (
@@ -122,7 +134,7 @@ export default function ForgetEverything({ stored, onLook, database }) {
               <Button variant="ghost" onClick={() => setAsking(false)}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="danger" disabled={busy} onClick={forget}>
+              <Button variant="danger" disabled={busy || !ready} onClick={forget}>
                 {t(quizzes.length && !saved ? "legal.forget.unsaved" : "legal.forget.yes")}
               </Button>
             </>
