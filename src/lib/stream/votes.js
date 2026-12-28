@@ -13,7 +13,7 @@
    Pure and framework-free. Who may vote, how often and when: ballot.js.
    ==================================================================== */
 
-import { foldTyped, matchTyped } from "../model.js";
+import { foldTyped } from "../model.js";
 import { readNumber } from "../guess.js";
 import { readCell } from "./mapGrid.js";
 
@@ -29,6 +29,18 @@ const tidy = (s) =>
 /** Without what people put around an answer: "!b", "#2", "(b)", "b)", "b!!". */
 const bare = (s) => tidy(s).replace(/^[!#("'[ ]+|[)\].,!?"' ]+$/g, "");
 
+/** How something may be written: on some keyboards "Bäume" is "Baume", on others "Baeume". */
+const spellings = (words) => [words, words.normalize("NFC").replace(/[äöü]/gi, "$&e")].map(foldTyped);
+
+/** Worked out once for every list: thousands of messages are held against the same options, or the same answers. */
+function once(work) {
+  const done = new WeakMap();
+  return (list) => {
+    if (!done.has(list)) done.set(list, work(list));
+    return done.get(list);
+  };
+}
+
 /* ---- one of several options ---- */
 
 /**
@@ -38,13 +50,14 @@ const bare = (s) => tidy(s).replace(/^[!#("'[ ]+|[)\].,!?"' ]+$/g, "");
 const LETTER_OR_DIGIT = /^(?:(?:vote|antwort|answer|option)[ :]*)?([a-z]|\d)(?: ?\1){0,5}$/;
 
 /**
- * How else people say yes and no, up and down: the first option, then the second. No single letters besides A and B,
- * which stand on the screen: "W", "F" and "L" are what a chat cheers and mourns with all evening.
+ * How else people say true and false, up and down: the first option, then the second. No single letters besides A and B,
+ * which stand on the screen: "W", "F" and "L" are what a chat cheers and mourns with all evening. And no "yes" or "no",
+ * which people say to each other: of 7,389 messages, those two were 40 of the 47 that would have voted by mistake.
  */
 const SAYINGS = {
   truefalse: [
-    ["true", "yes", "yep", "right", "correct", "wahr", "ja", "jo", "jup", "richtig", "stimmt", "✅", "✔", "☑"],
-    ["false", "no", "nope", "wrong", "falsch", "nein", "nö", "ne", "nee", "stimmt nicht", "❌", "✖", "❎"],
+    ["true", "right", "correct", "wahr", "richtig", "stimmt", "✅", "✔", "☑"],
+    ["false", "wrong", "falsch", "stimmt nicht", "❌", "✖", "❎"],
   ],
   higherlower: [
     ["higher", "high", "up", "more", "over", "höher", "hoeher", "hoch", "mehr", "drüber", "⬆", "↑", "🔼", "🔺"],
@@ -67,11 +80,22 @@ const SAYINGS = {
   ],
 };
 
+/** What the options say, and which one it is. (Very short ones have to be written as they are: "C" isn't "C#".) */
+const placesOf = once((options) => {
+  const places = new Map();
+  options.forEach((option, place) => {
+    const words = bare(option);
+    for (const way of [words, ...(words.length > 2 ? spellings(option) : [])])
+      if (way && !places.has(way)) places.set(way, place);
+  });
+  return places;
+});
+
 function readOption(text, { options = [], type }) {
   const said = bare(text);
   if (!said) return null;
-  const own = options.findIndex((o) => bare(o) === said || (bare(o).length > 2 && matchTyped(said, o)));
-  if (own >= 0) return own; // the option's own words come first: "3" may be what stands at place 4
+  const own = placesOf(options).get(said) ?? placesOf(options).get(foldTyped(said));
+  if (own != null) return own; // the option's own words come first: "3" may be what stands at place 4
   const sign = LETTER_OR_DIGIT.exec(said)?.[1];
   const place = !sign ? -1 : /\d/.test(sign) ? Number(sign) - 1 : sign.charCodeAt(0) - 97;
   if (place >= 0 && place < options.length) return place;
@@ -138,23 +162,27 @@ const COUNTING = [
   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty",
   "null eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn fünfzehn sechzehn siebzehn achtzehn neunzehn zwanzig",
 ];
-const IN_DIGITS = new Map(COUNTING.flatMap((words) => words.split(" ").map((word, n) => [word, String(n)])));
+const IN_DIGITS = new Map(
+  COUNTING.flatMap((words) => words.split(" ").flatMap((word, n) => spellings(word).map((way) => [way, String(n)]))),
+);
 /** (Only in front of something longer: "The Who" and "Die Hard" are nothing without it.) */
 const ARTICLE = /^(?:the|an?|der|die|das|den|dem|ein(?:e[mnrs]?)?) (?=.{5})/;
 /** What is left of an answer without what people add or leave out: "the Eiffel Tower", "Six". */
 const core = (s) => {
   const words = tidy(s).replace(ARTICLE, "");
-  return IN_DIGITS.get(words) ?? words;
+  return IN_DIGITS.get(foldTyped(words)) ?? words;
 };
+
+const waysToWrite = once((answers) => new Set(answers.flatMap((a) => [...spellings(a), ...spellings(core(a))])));
 
 /**
  * Is this one of the right answers? More generous than a phone's typed answers are: at the buzzer a host hears "Eiffel
  * Tower" and lets it pass, and nobody can ask a viewer what they meant.
  * @param {string} said
- * @param {string[]} [answers]
+ * @param {string[]} [answers] (Every list is only read once: one more answer makes a new list.)
  */
 export const isRight = (said, answers = []) =>
-  answers.some((a) => matchTyped(said, a) || matchTyped(core(said), core(a)));
+  [said, core(said)].map(foldTyped).some((way) => way && waysToWrite(answers).has(way));
 
 /** Answers with the same key are the same answer, however they are written. */
 export const answerKey = (said) => foldTyped(core(said));
@@ -186,19 +214,29 @@ const NOISE = new RegExp(
 );
 const OPENING =
   /^(?:(?:ich (?:glaube?|denke?|sage?|tippe(?: auf)?|würde sagen)|i(?:'d| would)? (?:think|guess|say)|(?:das|es|dat) (?:ist|sind|war|is)|(?:ist|is|war) (?:es|das|it|that)|it'?s|that'?s|vielleicht|maybe|probably|bestimmt|sicher|definitely|safe|antwort|answer)\b[:,]? )+/;
+/**
+ * People come and go all evening, and sometimes a whole channel drops in and shouts its battle cry. Twenty who say "hi"
+ * at the same time are more than any answer gets.
+ */
+const GREETING =
+  /^(?:h+i+|he+y+o?|hello+|hallo+|hallöchen|huhu+|moin(?:sen)?|servus|gr[üu]ezi|gr(?:ü|ue)(?:ß|ss) (?:dich|euch|gott)|(?:(?:liebe|viele) )?gr(?:ü|ue)(?:ß|ss)e|greetings|yo+|hola|['’]?n?['’]?abend|guten? (?:morgen|tag|abend|nacht)|good (?:morning|evening|night)|gn8?|wb|welcome|willkommen|bye+|cya|ciao|tschüss?i?|o7)(?: (?:all|alle|an|to|chat|everyone|everybody|guys|there|back|leute|zusammen|zurück|hi|moin))*(?: (?:from|aus) .+)?$|(?:^| )raid(?: |$)/;
+
+/** The text without invisible characters, in one line. */
+const inOneLine = (s) =>
+  String(s ?? "")
+    .replace(/[\p{Cf}\p{Cc}]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const isChatter = (low) =>
+  !low || /^[!/]/.test(low) || low.includes("@") || [LINK, NOISE, GREETING].some((kind) => kind.test(low));
 
 function readWords(text, { answers = [] }, whole) {
-  const [said, all] = [text, whole].map((s) =>
-    String(s ?? "")
-      .replace(/[\p{Cf}\p{Cc}]/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim(),
-  );
+  const said = inOneLine(text);
   // whatever it looks like: an answer may be "LOL", or the name of an emote, or ten words long
-  const right = [all, said].find((s) => isRight(s, answers));
-  if (right) return right;
+  if (isRight(said, answers)) return said;
+  if (whole !== text && isRight(inOneLine(whole), answers)) return inOneLine(whole);
   const low = tidy(said).replace(/[.!?, ]+$/, "");
-  if (!low || /^[!/]/.test(low) || low.includes("@") || LINK.test(low) || NOISE.test(low)) return null;
+  if (isChatter(low)) return null;
   const opening = OPENING.exec(low)?.[0].length ?? 0;
   const answer = said.slice(opening);
   return answer.length <= LONGEST && answer.split(" ").length <= MOST_WORDS ? answer : null;

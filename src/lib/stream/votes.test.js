@@ -47,11 +47,11 @@ describe("one of several options", () => {
     expect(vote({ phase: "choice", options: ["", "", ""] }, "")).toBe(null);
   });
 
-  it("is yes or no in both languages, or A or B, but no cheer", () => {
+  it("is true or false in both languages, or A or B, but neither a cheer nor what people say to each other", () => {
     const fact = { phase: "choice", type: "truefalse", options: ["Wahr", "Falsch"] };
-    all(fact, ["wahr", "true", "ja", "Richtig!", "a", "1", "✅", "✔️"], 0);
-    all(fact, ["falsch", "FALSE", "nein", "nope", "b", "2", "❌"], 1);
-    all(fact, ["W", "WWWW", "F", "t", "L"], null);
+    all(fact, ["wahr", "true", "stimmt", "Richtig!", "a", "1", "✅", "✔️"], 0);
+    all(fact, ["falsch", "FALSE", "stimmt nicht", "b", "2", "❌"], 1);
+    all(fact, ["W", "WWWW", "F", "t", "L", "ja", "nein", "Yes", "nope"], null);
   });
 
   it("is up or down", () => {
@@ -207,6 +207,14 @@ describe("words", () => {
     expect(vote({ phase: "text", answers: [long] }, long.toLowerCase())).toBe(long.toLowerCase());
   });
 
+  it("are no greetings, and no battle cry of a channel that drops in", () => {
+    const hello = ["hi", "Hiii", "hey!", "Hallo zusammen", "moin moin", "servus", "Guten Abend", "'nabend", "wb", "o7"];
+    const from = ["hello from Dublin", "Hi aus Köln!", "Grüße aus Wien", "liebe Grüße an alle", "greetings"];
+    all(paris, [...hello, ...from, "RAID", "MIRA RAID MIRA RAID", "raid <3"], null);
+    for (const text of ["Hello Kitty", "Hey Jude", "Tomb Raider"]) expect(vote(paris, text)).toBe(text);
+    expect(vote({ phase: "buzz", answers: ["Hello"] }, "hello")).toBe("hello");
+  });
+
   it("are right however they are put", () => {
     for (const [said, answer] of [
       ["eiffel tower", "The Eiffel Tower"],
@@ -231,6 +239,7 @@ describe("words", () => {
 
   it("are the same answer however they are written", () => {
     expect(new Set(["The Eiffel Tower", "eiffel tower", "Eiffel-Tower!"].map(answerKey)).size).toBe(1);
+    expect(["Seven", "seven!", "7", "Sieben.", "fünf", "FUENF!"].map(answerKey)).toEqual([..."777755"]);
     expect(answerKey("Rom")).not.toBe(answerKey("Rome"));
   });
 
