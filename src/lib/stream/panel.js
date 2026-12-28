@@ -1,0 +1,286 @@
+/* ====================================================================
+   WHAT THE PANEL OF A SHOW HAS TO SAY
+   --------------------------------------------------------------------
+   Whoever runs a show looks at the panel out of the corner of an eye, for
+   two hours, and has a hundred people waiting whenever something is wrong.
+   So what is fine is a single word, what isn't comes with a sentence that
+   says what helps, and the most pressing one is on top. Here is decided
+   what that is; the words are in i18n/show/panel.js, how it all looks is up
+   to components/show/ShowPanel.jsx.
+
+   Everything is read from `host.show` (payload.js): the host's page, the
+   pages of the helpers and the docks in OBS all have the same.
+   Pure and framework-free.
+   ==================================================================== */
+
+import { answerKey } from "./votes.js";
+
+/** For so many minutes a card can lie over the picture. (Ads on Twitch take three at the most.) */
+export const MINUTES = { soon: [2, 5, 10, 15], break: [1, 3, 5, 10], ads: [1, 2, 3] };
+
+/** From here on (s between two messages) a chat keeps people from changing their vote in time. */
+const SLOW = 10;
+/** From here on (ms) the way of a press is so long that others are faster. */
+const LONG_WAY = 250;
+/** So many of the most frequent answers are listed; where every chat has its own, so many of each. */
+const LISTED = 6;
+const LISTED_EACH = 2;
+
+const isOff = ({ state }) => state === "off";
+const isLost = ({ link }) => link === "lost" || link === "refused";
+/** So many minutes somebody must have followed a channel before they can write there; 0 = just follow it, -1 = no such rule. */
+const isForFollowers = ({ followers }) => followers >= 0;
+const shutsOut = (chat) => chat.emotesOnly || chat.subsOnly || isForFollowers(chat);
+
+/* ---- three lamps ---- */
+
+const lamp = (tone, word) => ({ tone, word });
+
+function chatLamp(data) {
+  const chats = data.chats.filter((chat) => !isOff(chat));
+  if (!chats.length) return lamp("off", "none");
+  if (data.rehearsal) return lamp("made", "rehearsal");
+  if (isLost(data)) return lamp("bad", data.link);
+  if (data.link !== "on") return lamp("wait", "connecting");
+  if (chats.some(({ state }) => state === "missing" || state === "suspended")) return lamp("warn", "missing");
+  if (chats.some(({ state }) => state === "joining")) return lamp("wait", "connecting");
+  return chats.some(shutsOut) ? lamp("warn", "limited") : lamp("good", "on");
+}
+
+function pictureLamp({ there, onAir, seen }) {
+  if (there) return lamp("good", onAir ? "onAir" : "there");
+  return seen ? lamp("bad", "gone") : lamp("warn", "never");
+}
+
+/**
+ * How the three things are doing that a show can't do without.
+ * @param {object} data `host.show`
+ * @param {string} [status] of our own connection to the room: "connected", "connecting", "error"
+ * @returns {Record<"room"|"chat"|"picture", {tone: "good"|"wait"|"warn"|"bad"|"off"|"made", word: string}>} `made` = it
+ *   is only made up
+ */
+export function lampsOf(data, status = "connected") {
+  return {
+    room:
+      status === "connecting"
+        ? lamp("wait", "connecting")
+        : status === "error"
+          ? lamp("bad", "gone")
+          : lamp("good", "on"),
+    chat: chatLamp(data),
+    picture: pictureLamp(data.picture),
+  };
+}
+
+/* ---- what is wrong, and what helps ---- */
+
+/** What a streamer types in the chat to be rid of a rule. */
+const COMMANDS = {
+  emotesOnly: "/emoteonlyoff",
+  subsOnly: "/subscribersoff",
+  followersFor: "/followersoff",
+  followers: "/followersoff",
+  slow: "/slowoff",
+  unique: "/uniquechatoff",
+};
+
+/** Minutes, in the largest unit that comes out even: 1440 → 1 day. */
+function spanOf(minutes) {
+  if (minutes >= 1440 && minutes % 1440 === 0) return { unit: "day", n: minutes / 1440 };
+  return minutes >= 60 && minutes % 60 === 0 ? { unit: "hour", n: minutes / 60 } : { unit: "minute", n: minutes };
+}
+
+/**
+ * Everything that keeps the show from being seen, or viewers from voting; the worst first.
+ * @param {object} data `host.show`
+ * @param {{status?: string, where?: "host"|"helper"|"dock"}} [at] `where` = who is told: a helper can't get at the OBS
+ *   of the host, and hears from the host's room what the host hears from the internet
+ * @returns {Array<{id: string, tone: "bad"|"warn"|"note", text: string, span: ?{unit: string, n: number}, n: number,
+ *   who: string[], all: boolean, command: ?string}>} `text` = the last part of its key; `who` = which chats it is about,
+ *   `all` = there are no others; `command` = what ends it, typed in that chat; `id` stays the same until there is
+ *   something new about it
+ */
+export function troublesOf(data, { status = "connected", where = "host" } = {}) {
+  const { chats, rehearsal, picture } = data;
+  const heard = rehearsal || isLost(data) ? [] : chats.filter((chat) => !isOff(chat));
+  const list = [];
+  const say = (tone, text, { about = [], n = 0, span = null } = {}) => {
+    const who = about.map(({ login }) => login);
+    const id = [text, n, span?.n, ...who].join(" ");
+    list.push({ id, tone, text, span, n, who, all: chats.length <= 1, command: COMMANDS[text] ?? null });
+  };
+  const sayOf = (tone, text, isSo, more = () => ({})) => {
+    const about = heard.filter(isSo);
+    if (about.length) say(tone, text, { about, ...more(about) });
+  };
+  const forHelper = where === "helper" ? "Helper" : "";
+
+  if (status === "connecting" || status === "error") say("bad", `cutOff${forHelper}`);
+  if (!picture.there && picture.seen) say("bad", `pictureGone${forHelper}`);
+  if (chats.some((chat) => !isOff(chat)) && !rehearsal && isLost(data))
+    say("bad", data.link === "lost" ? "chatLost" : "chatRefused");
+  sayOf("bad", "emotesOnly", ({ emotesOnly }) => emotesOnly);
+  sayOf("bad", "subsOnly", ({ subsOnly }) => subsOnly);
+  if (!picture.there && !picture.seen) say("warn", `pictureNever${forHelper}`);
+  sayOf("warn", "missing", ({ state }) => state === "missing");
+  sayOf("warn", "suspended", ({ state }) => state === "suspended");
+  // (each chat may have a time of its own for that. Then it isn't worth a number)
+  const times = new Set(heard.filter(isForFollowers).map(({ followers }) => followers));
+  const [minutes] = times.size === 1 ? times : [0];
+  sayOf("warn", minutes ? "followersFor" : "followers", isForFollowers, () => ({
+    span: minutes ? spanOf(minutes) : null,
+  }));
+  sayOf(
+    "note",
+    "slow",
+    ({ slow }) => slow >= SLOW,
+    (about) => ({ n: Math.max(...about.map(({ slow }) => slow)) }),
+  );
+  sayOf("note", "unique", ({ unique }) => unique);
+  return list;
+}
+
+/* ---- people ---- */
+
+const nameOf = ({ name }) => name.trim().toLowerCase();
+/** Who else helps is the host's own business. */
+const mayKnowOf = (where) => (one) => where === "host" || one.role === "guest";
+
+/**
+ * Who knocks.
+ * @param {object[]} guests of `host.show`
+ * @param {string} where
+ * @returns {object[]} `before` = somebody of the same name who is in already, or has been: "that's Mia again", with
+ *   another device (rather the one who is gone at the moment, if there are several)
+ */
+export function knocksOf(guests, where) {
+  const inside = guests.filter(({ standing }) => standing !== "waiting");
+  return guests
+    .filter(({ standing }) => standing === "waiting")
+    .filter(mayKnowOf(where))
+    .map((one) => {
+      const same = inside.filter((other) => other.role === one.role && nameOf(other) === nameOf(one));
+      return { ...one, before: same.find(({ standing }) => standing === "away") ?? same[0] ?? null };
+    });
+}
+
+/** Who has a place in the show: the guests first, then (only on the host's own page) those who help. */
+export function peopleOf(guests, where) {
+  const inside = guests.filter(({ standing }) => standing !== "waiting").filter(mayKnowOf(where));
+  return ["guest", "helper"].flatMap((role) => inside.filter((one) => one.role === role));
+}
+
+/**
+ * How somebody is doing who is in, the worst first.
+ * @param {object} one of `peopleOf`; `seated` = they have a place at the table, where there is only room for so many
+ * @returns {{tone: "good"|"warn"|"note", word: string}}
+ */
+export function newsOf({ role, standing, sound, ready, lag, seated = true }) {
+  if (standing === "away") return { tone: "warn", word: "away" };
+  if (role === "helper") return { tone: "good", word: "helps" };
+  if (!seated) return { tone: "warn", word: "noPlace" };
+  if (!sound) return { tone: "warn", word: "silent" };
+  if (!ready) return { tone: "warn", word: "notReady" };
+  return lag >= LONG_WAY ? { tone: "note", word: "slow" } : { tone: "good", word: "fine" };
+}
+
+/* ---- what may be seen where ---- */
+
+/**
+ * May this page know the answer? Not if whoever looks at it is guessing: a host who plays along, on their own page or
+ * with a dock in their own OBS. The pages of the helpers always have it: somebody has to judge.
+ */
+export const knowsAnswer = ({ plays }, where) => where === "helper" || !plays;
+
+/**
+ * What is going on, as far as the panel has to know it.
+ * @param {?{stage: string, revealed: boolean, show: ?object}} live these three of the `live` payload; null = this page
+ *   hasn't been told
+ * @returns {{stage: ?string, phase: ?string, out: ?boolean}} `phase` = how the chats answer (null = they aren't asked),
+ *   `out` = the answer has been given; null = we don't know that
+ */
+export function askedOf(live) {
+  if (!live) return { stage: null, phase: null, out: null };
+  return { stage: live.stage ?? null, phase: live.show?.ask?.phase ?? null, out: !!live.revealed };
+}
+
+/** What the chats have typed shows the way to the answer. So whoever guesses only gets to see it with the answer. */
+export const knowsSayings = (data, where, { out }) => knowsAnswer(data, where) || out === true;
+
+/** Can it be decided now that a question doesn't count? Only once it is over, and if the chats have had a part in it. */
+export const mayStrike = ({ phase, out }) => out === null || (out && phase !== null);
+
+/* ---- what the chats say ---- */
+
+/** The time (ms) until the last chat is done. Nobody waits for one that can't be heard. */
+export const timeLeft = (data) =>
+  isLost(data) ? 0 : Math.max(0, ...data.chats.map(({ state, left }) => (state === "on" ? left : 0)));
+
+/** How many have voted, in all chats together. */
+export const votersOf = ({ chats }) => chats.reduce((sum, { voters }) => sum + voters, 0);
+
+/**
+ * The most frequent answers, where words are typed.
+ * @param {object[]} chats of `host.show`
+ * @param {{phase: ?string, out: ?boolean}} asked see `askedOf`
+ * @returns {Array<{chat: ?object, rows: Array<{key: string, said: string, votes: number, right: boolean, struck:
+ *   boolean}>}>} `chat` = whose answers these are: while there is a buzzer to win, every chat has its own. Otherwise the
+ *   same answer is the same for all of them
+ */
+export function sayingsOf(chats, { phase, out }) {
+  if (phase === "buzz" && !out) {
+    const most = chats.length > 1 ? LISTED_EACH : LISTED;
+    return chats
+      .map((chat) => ({ chat, rows: chat.top.slice(0, most).map((one) => ({ ...one, key: answerKey(one.said) })) }))
+      .filter(({ rows }) => rows.length);
+  }
+  const all = new Map();
+  for (const { said, votes, right, struck } of chats.flatMap(({ top }) => top)) {
+    const key = answerKey(said);
+    const same = all.get(key);
+    if (!same) all.set(key, { key, said, votes, right, struck });
+    else Object.assign(same, { votes: same.votes + votes, right: same.right || right, struck: same.struck && struck });
+  }
+  const rows = [...all.values()].sort((a, b) => b.votes - a.votes).slice(0, LISTED);
+  return rows.length ? [{ chat: null, rows }] : [];
+}
+
+/** So far (share, and votes on top) one answer has to be ahead of another before they change places. */
+const AHEAD = 1.15;
+
+/**
+ * Puts answers in an order that somebody can read, and tap on: two that are neck and neck don't change places with
+ * every vote.
+ * @template {{key: string, votes: number}} Row
+ * @param {string[]} before the keys, in the order in which they stand there now
+ * @param {Row[]} rows the most frequent one first
+ * @returns {Row[]}
+ */
+export function steady(before, rows) {
+  const placeOf = ({ key }) => (before.includes(key) ? before.indexOf(key) : before.length);
+  const list = [...rows].sort((a, b) => placeOf(a) - placeOf(b));
+  for (let i = 1; i < list.length; i++)
+    for (let k = i; k > 0 && list[k].votes > list[k - 1].votes * AHEAD + 1; k--)
+      [list[k - 1], list[k]] = [list[k], list[k - 1]];
+  return list;
+}
+
+/**
+ * What the button says that brings the answer.
+ * @param {{closing: boolean, secs: number}} now `closing` = it has been pressed, and the last votes are still coming in;
+ *   `secs` = so long the chats have
+ * @returns {"now"|"chatHas"|"press"|"counting"} "chatHas" = the first press waits for them, "press" = one more doesn't
+ */
+export function revealWord({ closing, secs }) {
+  if (closing) return secs > 0 ? "press" : "counting";
+  return secs > 0 ? "chatHas" : "now";
+}
+
+/* ---- what lies over the picture ---- */
+
+/**
+ * @param {?number} until when it is to be over (ms since 1970), null = open end
+ * @param {number} now
+ * @returns {?number} the seconds that are left
+ */
+export const untilOf = (until, now) => (until == null ? null : Math.max(0, Math.ceil((until - now) / 1000)));
