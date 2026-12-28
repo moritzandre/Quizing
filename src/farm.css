@@ -64,3 +64,91 @@
   color: #ffd36b;
   text-shadow: 0 0 22px rgb(255 190 80 / 0.4);
 }
+
+/* ---- the label on the giant radish (RadishBuzzer.jsx) ----
+   It beckons like the others, but by changing its colour: it can be read at every moment. */
+.qn-beckon {
+  color: #fffdf6;
+  animation: qn-beckon 1.1s steps(1) infinite;
+}
+@keyframes qn-beckon {
+  60%,
+  100% {
+    color: #ffe07a;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qn-beckon {
+    animation: none;
+  }
+}
+
+/* ---- how a round begins (RoundPlant.jsx) ---- */
+
+/* The bud pops after 1.55 s, later than the others' gates and presents open; the round's title waits for that. The pages
+   hand the delay on in a style attribute, hence the !important. */
+.farm .qn-after-gate {
+  --after: 1.9s !important;
+  animation-delay: 1.9s;
+}
+
+/* ---- what falls at a win (HarvestRain.jsx says which of these movements it is) ---- */
+.farm .qn-confetti-piece {
+  animation-name: qn-farm-falls, var(--sways), var(--turns);
+  animation-timing-function: var(--pull), ease-in-out, linear;
+  animation-iteration-count: 1, infinite, infinite;
+  animation-direction: normal, alternate, var(--around);
+  animation-fill-mode: both;
+}
+@keyframes qn-farm-falls {
+  from {
+    transform: translateY(-12vh);
+  }
+  to {
+    transform: translateY(112vh);
+  }
+}
+/* a petal: from side to side, and head over heels */
+@keyframes qn-farm-sails {
+  from {
+    translate: -4vmin 0;
+  }
+  to {
+    translate: 4vmin 0;
+  }
+}
+@keyframes qn-farm-flips {
+  from {
+    rotate: 0.5 1 0.3 0deg;
+  }
+  to {
+    rotate: 0.5 1 0.3 360deg;
+  }
+}
+/* a leaf: like a cradle, fastest at the lowest point */
+@keyframes qn-farm-rocks {
+  from {
+    translate: -5vmin -1.6vmin;
+    rotate: 44deg;
+    animation-timing-function: ease-in;
+  }
+  50% {
+    translate: 0 1.6vmin;
+    rotate: 0deg;
+    animation-timing-function: ease-out;
+  }
+  to {
+    translate: 5vmin -1.6vmin;
+    rotate: -44deg;
+  }
+}
+@keyframes qn-farm-spins {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .farm .qn-confetti-piece {
+    animation: none;
+  }
+}

@@ -724,7 +724,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buzzerOn, scoreSig, deviceSig]);
 
-  // Points fly to whoever has won them.
+  // Points fly to whoever has won them (and somebody may come to fetch those that are lost).
   const scoresBefore = useRef(null);
   useEffect(() => {
     const before = scoresBefore.current;
@@ -732,7 +732,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     if (!before || game.stage !== "question") return;
     for (const p of game.players) {
       const delta = p.score - (before[p.id] ?? p.score);
-      if (delta > 0) emitCue("points", { id: p.id, delta });
+      if (delta) emitCue(delta > 0 ? "points" : "lost", { id: p.id, delta });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scoreSig]);
@@ -2031,7 +2031,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       {room.buzz ? (
         <span
           key={room.buzz.deviceId}
-          className="qn-pop inline-flex items-center gap-2 rounded-full bg-indigo-600 py-1 pl-1.5 pr-4 text-base font-bold text-white shadow-lg"
+          className="qn-first qn-pop inline-flex items-center gap-2 rounded-full bg-indigo-600 py-1 pl-1.5 pr-4 text-base font-bold text-white shadow-lg"
         >
           {buzzed ? (
             <Avatar color={buzzed.color} emoji={buzzed.emoji} name={buzzed.name} size={30} className="qn-hop" />

@@ -29,7 +29,7 @@ const SOURCES = {
   buzz: [".qn-planet", 44, PLASMA],
   coin: [".qn-float-up", 16, GOLD],
   levelup: [".qn-float-up", 30, PARTY],
-  sparkle: [".qn-crown", 34, GOLD],
+  sparkle: [".qn-crown", 34, GOLD, 320], // (it has to land first)
 };
 
 /** A line of light behind something fast; `dx`/`dy` is where it is going. */

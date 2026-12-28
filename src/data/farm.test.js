@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   ALL_DRAWINGS,
   CHAT_SPRITE,
@@ -17,6 +17,13 @@ import {
 } from "../components/pixelSprites.js";
 import { pixelUri } from "../components/pixelArt.js";
 import { FACE, HAT_AT, spriteTop } from "../components/pixelFace.js";
+import { CROPS, FRUITS, cropPicture, fruitPicture } from "../components/farm/crops.js";
+import { EMBLEMS, EMBLEM_KEYS, SIZE } from "../components/farm/emblemArt.js";
+import { GUESTS } from "../components/farm/emblemLife.js";
+import { LIGHT, inTheAir } from "../components/farm/flyArt.js";
+import { SEASONS, seasonAt } from "../components/farm/seasons.js";
+import { lined } from "../components/farm/stencil.js";
+import { THINGS } from "../components/farm/things.js";
 
 /** Letters without a colour of their own: a dark and a light shade of the player's, and nothing at all. */
 const known = (ch) => " DL".includes(ch) || ch in PAINTS;
@@ -109,5 +116,61 @@ describe("hats", () => {
     expect(tilted).not.toBe(straight);
     expect(inside(tilted).endsWith(inside(straight))).toBe(true); // the drawing itself lies on top, as it was
     expect(inside(tilted)).toContain('y="4.5"'); // and between its rows something closes the seam
+  });
+});
+
+/** There is something on a picture, all of it in clean colours, and its size is what it says. */
+function expectPainted({ w, h, px }) {
+  expect(px).toHaveLength(w * h);
+  expect(px.some(Boolean)).toBe(true);
+  for (const color of new Set(px)) expect(color).toMatch(/^(#[0-9a-f]{6})?$/);
+}
+
+describe("the farm's calendar", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("begins again after the last season, and works backwards as well", () => {
+    expect(seasonAt(SEASONS.length)).toBe(SEASONS[0]);
+    expect(seasonAt(-1)).toBe(SEASONS.at(-1));
+    expect(new Set(SEASONS.map(({ key }) => key)).size).toBe(SEASONS.length);
+  });
+
+  it.each([...new Set(SEASONS.flatMap(({ crops }) => crops))])("%s can be sown, grows, and is harvested", (key) => {
+    expect(CROPS).toContain(key);
+    expect(FRUITS).toContain(key);
+    const stages = [0, 1, 2, 3, 4].map((stage) => cropPicture(key, stage));
+    stages.forEach(expectPainted);
+    expect(stages.at(-1).h).toBeGreaterThan(stages[0].h);
+    expectPainted(fruitPicture(key));
+  });
+
+  it.each([...new Set(SEASONS.map(({ time }) => time)), "no season at all"])("%s: all that flies exists", (season) => {
+    vi.stubGlobal("document", { documentElement: { dataset: { season } } });
+    const { petals, leaves, tiny, blooms, crops } = inTheAir();
+    for (const name of [...petals, ...leaves, tiny]) expect(LIGHT).toContain(name);
+    for (const name of blooms) expect(THINGS).toContain(name);
+    for (const key of crops) expect(FRUITS).toContain(key);
+  });
+});
+
+describe("the emblems of the quizzes", () => {
+  it("are a dozen at least, and each of them is in the list once", () => {
+    expect(EMBLEM_KEYS.length).toBeGreaterThanOrEqual(12);
+    expect([...EMBLEM_KEYS].sort()).toEqual(Object.keys(EMBLEMS).sort());
+  });
+
+  it.each(EMBLEM_KEYS)("%s: one thing hops, another one stays, and somebody who exists comes to look", (key) => {
+    const { layers, spills, guest } = EMBLEMS[key]();
+    for (const { drawing } of layers) {
+      const picture = lined(drawing, false);
+      expect([picture.w, picture.h]).toEqual([SIZE, SIZE]);
+      expectPainted(picture);
+    }
+    expect(new Set(layers.map(({ hops }) => hops)).size).toBe(2);
+    expect(spills.length).toBeGreaterThan(0);
+    const [who, x, y, dir] = guest;
+    expect(GUESTS).toHaveProperty(who);
+    for (const at of [x, y]) expect(at > 0 && at < SIZE).toBe(true);
+    expect(Math.abs(dir)).toBe(1);
   });
 });

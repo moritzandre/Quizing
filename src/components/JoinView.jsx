@@ -107,9 +107,10 @@ export default function JoinView({ code }) {
     const prev = prevRef.current;
     const climbed = prev.rank != null && myRank != null && myRank < prev.rank;
     prevRef.current = { score: myScore, rank: myRank };
-    if (prev.score == null || myScore <= prev.score) return;
-    emitCue("points", { id: myId, delta: myScore - prev.score });
-    setTimeout(() => playSound(climbed ? "levelup" : "coin"), POINTS_FLIGHT);
+    const delta = myScore - (prev.score ?? myScore);
+    if (!delta) return;
+    emitCue(delta > 0 ? "points" : "lost", { id: myId, delta });
+    if (delta > 0) setTimeout(() => playSound(climbed ? "levelup" : "coin"), POINTS_FLIGHT);
   }, [myScore, myRank, myId]);
 
   // The scenery travels along with the host's: there at once when we tune in, then with a
