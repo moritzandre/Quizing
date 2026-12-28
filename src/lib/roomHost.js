@@ -37,14 +37,14 @@ const HEAVY = 100_000;
 const BEATS = [4, 4];
 /** … how things stand on a channel (several pages may be loaded at the same time), … */
 const AGAIN = [1, 5];
-/** … and that if it is heavy. */
+/** … and every single picture, or whatever else is heavy. */
 const HEAVY_AGAIN = [0.1, 3];
 /** After this long (ms) without a tick the computer must have been asleep. */
 const NAP = 5000;
 /** So many ids are remembered: more than anybody can send while others may still repeat theirs. */
 const MOST_IDS = 50_000;
-/** So many of them are confirmed at once. */
-const MOST_CONFIRMED = 200;
+/** The heartbeat confirms so many of them, the latest ones. (Everybody hears it, whoever has tapped.) */
+const MOST_CONFIRMED = 50;
 
 /** What older versions of the app say when they enter a room: they want to hear everything. */
 export const HELLO = '{"type":"hello"}';
@@ -59,8 +59,10 @@ export function parseMessage(text) {
   }
 }
 
-/** Whether this can be somebody's name or number: anything else would only take up room. */
-const isShort = (raw, most) => typeof raw === "string" && raw.length > 0 && raw.length <= most;
+/** Whether this can be the id of a tap (see roomGuest.js): anything else would only make the heartbeat longer. */
+const isTap = (raw) => typeof raw === "string" && /^[\w.-]{1,39}$/.test(raw);
+/** … or that of a device. */
+const isDevice = (raw) => typeof raw === "string" && raw.length > 0 && raw.length <= 64;
 
 /**
  * @param {object} room
@@ -74,14 +76,14 @@ export function hostSide({ topics, links, lock, onMessage }) {
   const latest = new Map(); // channel -> { n, raw }: how things stand
   const seen = new Set(); // ids of the messages that were passed on
   const arrived = new Map(); // id -> when: those to confirm
-  const again = new Map(); // way and channel -> how often we may still say it because somebody asks, …
+  const again = new Map(); // way and channel, or picture -> how often we may still say it because somebody asks, …
   const due = new Map(); // … and { link, name } if somebody has asked in vain
   let number = 0;
   let beatAt = 0;
   let soon = null;
   let tickedAt = Date.now();
 
-  /** Rises, even from one visit of the page to the next. */
+  /** Rises, even from one visit of the page to the next (as long as nobody puts the clock back in between). */
   const next = () => (number = Math.max(number + 1, Date.now()));
   const onThis = (link, name) => `${links.indexOf(link)} ${name}`;
   const send = (link, name, text) => {
@@ -91,7 +93,11 @@ export function hostSide({ topics, links, lock, onMessage }) {
 
   const pulse = (to, more) => {
     const has = Object.fromEntries([...latest].map(([name, { n }]) => [name, n]));
-    const text = JSON.stringify({ n: next(), has, got: [...arrived.keys()].slice(-MOST_CONFIRMED), ...more });
+    const got = [...arrived.keys()].slice(-MOST_CONFIRMED);
+    const n = next();
+    const now = Date.now();
+    // (Its number is the time as well. But if the clock was put back, it takes a while until that is true again.)
+    const text = JSON.stringify({ n, ...(n - now > 1000 && { at: now }), has, got, ...more });
     to.forEach((link) => send(link, "beat", text));
   };
   const beat = () => {
@@ -120,7 +126,8 @@ export function hostSide({ topics, links, lock, onMessage }) {
   const answer = (link, name) => {
     const often = name === "beat" ? BEATS : isHeavy(name) ? HEAVY_AGAIN : AGAIN;
     const key = onThis(link, name);
-    const limit = `${key} ${often}`;
+    // (The next picture is another one: whoever asks for it hasn't asked for it before.)
+    const limit = isHeavy(name) ? `${key} ${latest.get(name).n}` : key;
     if (!again.has(limit)) again.set(limit, allowance(...often));
     if (!again.get(limit)()) due.set(key, { link, name });
     else if (name === "beat") pulse([link]);
@@ -138,7 +145,6 @@ export function hostSide({ topics, links, lock, onMessage }) {
 
     /** How things stand on a channel from now on (null = nothing). */
     say(name, content) {
-      if (!topics[name]) return; // (an open room has no secrets)
       const raw = JSON.stringify(content ?? {});
       if (latest.get(name)?.raw === raw) return;
       latest.set(name, { n: next(), raw });
@@ -161,9 +167,9 @@ export function hostSide({ topics, links, lock, onMessage }) {
       if (lock && !from) return; // (they haven't said who they are)
 
       const { _id: id, ...message } = msg;
-      const isNumbered = isShort(id, 39);
+      const isNumbered = isTap(id);
       if (lock && !(isNumbered && id.startsWith(`${from.id}-`))) return;
-      if ("deviceId" in message && !isShort(message.deviceId, 64)) return;
+      if ("deviceId" in message && !isDevice(message.deviceId)) return;
       if (isNumbered) {
         const now = Date.now();
         if (now - (arrived.get(id) ?? 0) < 1000) return; // the same one, over another way
@@ -180,6 +186,7 @@ export function hostSide({ topics, links, lock, onMessage }) {
     tick() {
       const now = Date.now();
       if (now - tickedAt > NAP) links.forEach((link) => link.hurry());
+      if (now < tickedAt) beatAt = 0; // (somebody has put the clock back)
       tickedAt = now;
       lock?.tick();
       if (now - beatAt >= BEAT) beat();

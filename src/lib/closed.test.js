@@ -1,12 +1,30 @@
 import { ed25519, x25519 } from "@noble/curves/ed25519.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toBytes, toText } from "./bytes.js";
-import { NONCE, box, concatBytes, decode, derive, encode, numberToBytes, proof, randomBytes, unbox } from "./cipher.js";
+import {
+  NONCE,
+  box,
+  concatBytes,
+  decode,
+  derive,
+  digest,
+  encode,
+  numberToBytes,
+  proof,
+  randomBytes,
+  unbox,
+} from "./cipher.js";
 import { mend, net } from "./paperBrokers.js";
-import { enterRoom, openRoom, roomTopics } from "./realtime.js";
+import { BROKERS, enterRoom, openRoom, roomTopics } from "./realtime.js";
 import { createGuestLock, createHostLock } from "./seal.js";
 
 vi.mock("mqtt", () => import("./paperBrokers.js"));
+/** How many signatures were checked, by all pages together. */
+const checks = vi.hoisted(() => ({ n: 0 }));
+vi.mock("@noble/curves/ed25519.js", async (load) => {
+  const { ed25519: real, ...others } = await load();
+  return { ...others, ed25519: { ...real, verify: (...all) => (checks.n++, real.verify(...all)) } };
+});
 
 /* A show is played in a closed room. Whatever an open one can do, it can as well: that is in realtime.test.js. This is
    about those who want to spoil it: strangers who sit on the brokers, and people with a link and a program of their
@@ -56,6 +74,9 @@ async function seat(show, letter, kind = "guest", listen) {
   return page;
 }
 const vanish = (page) => page.ways.forEach((way) => way.end(true));
+const steps = (page) => page.got.map(([, content]) => content?.step);
+/** How often a page has said something on a channel. */
+const times = (page, channel) => page.ways.flatMap(({ said }) => said.filter(([name]) => name === channel)).length;
 
 /** Everything that was said on the brokers so far: [address, channel, envelope]. */
 const tape = () => net.clients.flatMap(({ url, said }) => said.map(([channel, bytes]) => [url, channel, bytes]));
@@ -67,7 +88,12 @@ async function stranger() {
   await settle(20);
   const say = (channel, bytes, url) =>
     lines.forEach((line) => (url ?? line.url) === line.url && line.publish(TOPICS[channel], bytes));
-  return { say, play: (recording) => recording.forEach(([url, channel, bytes]) => say(channel, bytes, url)) };
+  const listen = (act) =>
+    lines.forEach((line) => {
+      line.subscribe([TOPICS.up], {}, () => {});
+      line.on("message", (_topic, bytes) => act(bytes));
+    });
+  return { say, listen, play: (recording) => recording.forEach(([url, channel, bytes]) => say(channel, bytes, url)) };
 }
 
 /** What somebody can do who has a link and a program of their own: everything but guess the keys of others. */
@@ -79,12 +105,16 @@ function hacker(link, secret) {
   const both = x25519.getSharedSecret(mine, ed25519.utils.toMontgomery(host));
   const about = (channel) => encode(`qn1 ${ROOM}/${channel}`);
   const mouth = derive(host, "up");
-  const signedPart = (channel, bytes, key) =>
-    unbox(key, bytes.slice(5, 29), about(channel), bytes.slice(29))?.slice(64) ?? null;
+  const signedPart = (channel, bytes, key) => {
+    const letter = unbox(key, bytes.slice(5, 29), about(channel), bytes.slice(29));
+    return letter && letter.slice(1 + 4 * letter[0] + 64);
+  };
+  const claimFor = (one) => proof(ticket, concatBytes(encode(kind), one));
   return {
     id,
     device,
-    claim: proof(ticket, concatBytes(encode(kind), device)),
+    claimFor,
+    claim: claimFor(device),
     /** The key to the heartbeat and the door, which follows from the link. */
     common: derive(host, "common"),
     /** … and the ones to the contents, by name, if the door has any for us. */
@@ -103,14 +133,30 @@ function hacker(link, secret) {
       return signed && JSON.parse(decode(signed.slice(9 + 8 * signed[8])));
     },
     visitOf: (beat) => signedPart("beat", beat, derive(host, "common")).slice(0, 8),
-    numberIn: (question) => unbox(mouth, question.slice(1, 25), about("up"), question.slice(25)).slice(1, 9),
-    /** An envelope that looks as if the host had closed it. Only the signature is somebody else's. */
-    asHost(channel, key, { visit, numbers = [] }, text) {
-      const signed = concatBytes(visit, Uint8Array.of(numbers.length), ...numbers, encode(text));
-      const signature = ed25519.sign(concatBytes(about(channel), encode("\n"), signed), secret);
+    /** What somebody asks with. (null = that was no question) */
+    numberIn(bytes) {
+      const letter = unbox(mouth, bytes.slice(1, 25), about("up"), bytes.slice(25));
+      return letter?.[0] === 0 ? letter.slice(1, 9) : null;
+    },
+    /**
+     * An envelope that looks as if the host had closed it. Only the signature is somebody else's, and there is no stamp
+     * on it but that for people with a link like ours.
+     */
+    asHost(channel, key, { visit, numbers = [], signature = null }, text) {
+      const said = concatBytes(visit, Uint8Array.of(numbers.length), ...numbers, encode(text));
+      const gist = digest(concatBytes(about(channel), encode("\n"), said));
+      signature ??= ed25519.sign(gist, secret);
+      const stamp = proof(derive(ticket, "stamp"), concatBytes(signature, gist)).slice(0, 4);
       const nonce = randomBytes(NONCE);
-      const closed = box(key, nonce, about(channel), concatBytes(signature, signed));
+      const closed = box(key, nonce, about(channel), concatBytes(Uint8Array.of(1), stamp, signature, said));
       return concatBytes(Uint8Array.of(1), derive(key, "id", 4), nonce, closed);
+    },
+    /** What the host has really said, with all of its stamps, under a signature that is false. */
+    spoilt(channel, key, bytes) {
+      const nonce = randomBytes(NONCE);
+      const letter = unbox(key, bytes.slice(5, 29), about(channel), bytes.slice(29));
+      letter[1 + 4 * letter[0]] ^= 1;
+      return concatBytes(bytes.slice(0, 5), nonce, box(key, nonce, about(channel), letter));
     },
     /** What the host has really said and signed, but on another channel. */
     moved(from, to, bytes, key) {
@@ -162,6 +208,11 @@ describe("the way into a show", () => {
     const doors = envelopes("door").length;
     await settle(8000); // while she waits, nobody says anything for her that she couldn't read, or knows already
     expect([envelopes("state").length, envelopes("door").length]).toEqual([states, doors]);
+    for (let i = 0; i < 2; i++) {
+      await settle(20_000);
+      kim.say({ type: "knock", name: "Kim" }); // (she is still there, and the host may take its time)
+    }
+    await settle(20_000);
     await show.admit(kim);
     expect(kim.door.at(-1)).toMatchObject({ in: true, role: "guest", name: "Kim", row: kim.lock.id });
     expect(kim.got).toEqual([["state", { phase: "buzz", title: "Für Zoë 🎹" }]]);
@@ -217,6 +268,22 @@ describe("the way into a show", () => {
     expect(pc.door.at(-1)).toEqual({ in: false });
   });
 
+  it("ends with a single question for how things stand, however many others come in at the same moment", async () => {
+    const show = await openShow();
+    show.say("state", { step: 1 });
+    const kim = await enter(show.lock.links.guest, { secret: secretOf("K") });
+    kim.say({ type: "knock", name: "Kim" });
+    await settle();
+    net.lose = (_url, topic) => topic === TOPICS.state; // (the answer takes a while)
+    const before = times(kim, "up");
+    await show.admit(kim);
+    for (let i = 0; i < 10; i++) {
+      show.lock.renew("helper"); // (another door)
+      await settle(50);
+    }
+    expect(times(kim, "up") - before).toBe(2); // (over two ways)
+  });
+
   it("never leads through an open room by mistake", () => {
     expect(() => enterRoom({ code: ROOM, listen: ["state"] })).toThrow("closed");
     expect(() => openRoom({ code: ROOM })).toThrow("closed");
@@ -232,13 +299,42 @@ describe("strangers on the brokers", () => {
     kim.say({ type: "answer", value: "Ouagadougou" });
     await settle();
     expect(show.heard.at(-1)[1].value).toBe("Ouagadougou");
+    show.close();
+    await settle();
     const all = tape();
     for (const word of ["phase", "Late show", "answer", "Ouagadougou", "guest", kim.lock.id, '"n":', "has"])
       expect(all.filter(([, , bytes]) => decode(bytes).includes(word))).toEqual([]);
+    expect(all.filter(([, , bytes]) => bytes[0] !== 1)).toEqual([]); // (nor does the host say aloud that it goes home)
     // No nonce is used twice, or the keys could be worked out. (The same envelope goes over both brokers.)
     const envelope = new Set(all.map(([, channel, bytes]) => `${channel} ${bytes}`));
     const nonce = new Set(all.map(([, channel, bytes]) => `${bytes.slice(channel === "up" ? 1 : 5).slice(0, NONCE)}`));
     expect(nonce.size).toBe(envelope.size);
+  });
+
+  it("can't tell from the length of anything what is in it", async () => {
+    const show = await openShow();
+    const kim = await seat(show, "K");
+    show.say("host", { answer: "Oslo" });
+    await settle(8000);
+    expect(envelopes("host")).toEqual([]); // (as long as there is no helper, the answers aren't even said)
+    const mod = await seat(show, "M", "helper", ["host"]);
+    expect(mod.got).toEqual([["host", { answer: "Oslo" }]]);
+    const lengths = (channel) => envelopes(channel).map((bytes) => bytes.length);
+    const before = new Set(lengths("host"));
+    for (const answer of ["true", "false", "Donaudampfschifffahrtsgesellschaft", "x".repeat(2100), "true"]) {
+      show.say("host", { answer });
+      await settle();
+    }
+    expect(mod.got.at(-1)).toEqual(["host", { answer: "true" }]);
+    expect(before.size).toBe(1);
+    expect(new Set(lengths("host")).size).toBe(2); // (it gets longer when it has to, but never any shorter)
+    expect(lengths("host").at(-1)).toBeGreaterThan(Math.max(...before));
+    // Everybody with a link sees whose answer it is, but not what it looks like.
+    const answers = [7, 1969, "Rom", "Ouagadougou", "Garmisch-Partenkirchen"];
+    for (const value of answers) kim.say({ type: "answer", qKey: "3-0", value });
+    await settle();
+    expect(show.heard.slice(-5).map(([, { value }]) => value)).toEqual(answers);
+    for (const { said } of kim.ways) expect(new Set(said.slice(-5).map(([, { length }]) => length)).size).toBe(1);
   });
 
   it("aren't believed, whatever they say or repeat, and disturb nobody", async () => {
@@ -319,21 +415,109 @@ describe("somebody with a link and a program of their own", () => {
     expect([tv.got, tv.door]).toEqual([[], []]);
   });
 
+  /**
+   * Somebody talks in the host's place all the time, on every channel that they have a key to. And if anybody asks who
+   * is there, they are quicker than the host.
+   */
+  async function shout(troll) {
+    const { say, listen } = await stranger();
+    const { show: key } = troll.keysFrom(envelopes("door").at(-1));
+    const signature = randomBytes(64);
+    const asked = [];
+    let n = 9e15;
+    const lies = {
+      beat: [troll.common, () => `{"n":${++n},"has":{},"bye":true}`],
+      door: [troll.common, () => `{"_n":${++n},"nonce":"","boxes":{},"tickets":[]}`],
+      ...(key && { state: [key, () => `{"_n":${++n},"step":0}`] }),
+    };
+    const talk = (often, channels = Object.keys(lies)) => {
+      const now = { visit: troll.visitOf(envelopes("beat").at(-1)), numbers: asked.slice(-20), signature };
+      for (let i = 0; i < often; i++)
+        for (const channel of channels) {
+          const [key, text] = lies[channel];
+          say(channel, troll.asHost(channel, key, now, text()));
+        }
+    };
+    talk(40);
+    setInterval(() => talk(1), 25);
+    listen((bytes) => {
+      const number = troll.numberIn(bytes);
+      if (!number) return;
+      asked.push(number);
+      talk(60, ["beat"]);
+    });
+  }
+
   it("can't silence the host by talking in its place all the time", async () => {
     const show = await openShow();
+    const { links } = show.lock;
     const kim = await seat(show, "K");
-    await seat(show, "T");
-    const troll = hacker(show.lock.links.guest, secretOf("T"));
-    const [door, beat] = ["door", "beat"].map((channel) => envelopes(channel).at(-1));
-    const [{ show: key }, now] = [troll.keysFrom(door), { visit: troll.visitOf(beat) }];
-    const { say } = await stranger();
-    for (let i = 0; i < 100; i++) say("state", troll.asHost("state", key, now, `{"_n":${9e15 + i},"step":0}`));
+    const tom = await seat(show, "T");
+    const { argument, key: stage } = kim.lock.picture();
+    show.lock.stage(kim.lock.id, stage);
+    const inside = [kim, await enter(argument), await enter(links.picture)];
+    const zoe = await enter(links.guest, { secret: secretOf("Z") });
+    const [before, beats] = [checks.n, envelopes("beat").length];
+    await shout(hacker(links.guest, secretOf("T")));
     show.say("state", { step: 1 });
-    show.say("live", { step: 1 });
+    zoe.say({ type: "knock", name: "Zoe" });
     await settle(50);
-    expect(kim.got).toEqual([["live", { step: 1 }]]); // (we don't check more signatures than we can afford)
-    await settle(8000);
-    expect(kim.got.at(-1)).toEqual(["state", { step: 1 }]);
+    expect(inside.map(steps)).toEqual(inside.map(() => [1]));
+    expect(zoe.lock.word()).toBe(show.lock.word(zoe.lock.id));
+    show.lock.admit(zoe.lock.id, { role: "guest", name: "Zoe" });
+    show.lock.dismiss(tom.lock.id); // (whoever is in finds new keys at the door)
+    vanish(tom);
+    inside.push(zoe);
+    show.say("state", { step: 2 });
+    await settle(50);
+    expect(inside.map((page) => steps(page).at(-1))).toEqual(inside.map(() => 2));
+    vanish(show);
+    const again = await openShow({ seats: [show.seatOf(kim, { stage }), show.seatOf(zoe)] });
+    again.say("state", { step: 3 });
+    await settle(1000);
+    expect(inside.map((page) => steps(page).at(-1))).toEqual(inside.map(() => 3));
+    expect(envelopes("beat").length - beats).toBeGreaterThan(1000);
+    expect(checks.n - before).toBeLessThan(5 * (60 + 10 + 2 * (30 + 5))); // (by five pages, in two seconds)
+  });
+
+  it("can't keep anybody out who comes with a new link", async () => {
+    const show = await openShow();
+    await shout(hacker(show.lock.links.guest, secretOf("T")));
+    show.lock.renew("guest");
+    const zoe = await seat(show, "Z");
+    expect(zoe.door.at(-1)).toMatchObject({ in: true });
+  });
+
+  it("can't make everybody ask all the time who is speaking", async () => {
+    const show = await openShow();
+    const kim = await seat(show, "K");
+    const troll = hacker(show.lock.links.guest, secretOf("T"));
+    const { say } = await stranger();
+    const before = times(kim, "up");
+    for (let i = 0; i < 100; i++) {
+      say("beat", troll.asHost("beat", troll.common, { visit: randomBytes(8) }, `{"n":${Date.now()},"has":{}}`));
+      await settle(100);
+    }
+    expect(times(kim, "up") - before).toBeLessThanOrEqual(2 * 11); // (over two ways, in ten seconds)
+  });
+
+  it("gets nothing checked with stamps that the host has put on something else", async () => {
+    const show = await openShow();
+    await seat(show, "K");
+    const troll = hacker(show.lock.links.picture, secretOf("T"));
+    const { show: key } = troll.keysFrom(envelopes("door").at(-1));
+    const { say } = await stranger();
+    net.lose = () => true; // (he has heard it, and she hasn't yet)
+    show.say("state", { step: 1 });
+    await settle(10);
+    net.lose = null;
+    const before = checks.n;
+    const [state] = envelopes("state");
+    for (let i = 0; i < 50; i++) {
+      say("state", troll.spoilt("state", key, state));
+      say("live", troll.moved("state", "live", state, key));
+    }
+    expect(checks.n - before).toBeLessThanOrEqual(10);
   });
 
   it("can't pose as another guest, as the host's own player, or as a chat", async () => {
@@ -343,14 +527,18 @@ describe("somebody with a link and a program of their own", () => {
     show.heard.length = 0;
     const [victim, troll] = ["K", "T"].map((letter) => hacker(show.lock.links.guest, secretOf(letter)));
     const beat = envelopes("beat").at(-1);
-    const now = { visit: troll.visitOf(beat), beat: troll.read("beat", beat, troll.common).n };
+    const { n, got } = troll.read("beat", beat, troll.common);
+    // (Whoever goes by the same name at a broker throws us out there. So it isn't in anything that they can read.)
+    for (const { options } of net.clients) expect(got.join()).not.toContain(options.clientId.slice(3));
+    const now = { visit: troll.visitOf(beat), beat: n };
     const { say } = await stranger();
     say("up", troll.as(victim, now, { type: "buzz", _id: `${victim.id}-abcdefgh.1` }));
     // (nor can they take the number of a message that somebody else is about to send, so that it would be the second one)
     say("up", troll.as(troll, now, { type: "buzz", _id: `${victim.id}-abcdefgh.2` }));
     say("up", troll.as(troll, now, { type: "buzz" }));
-    // … or say something without saying who they are
+    // … or say something without saying who they are, or something that is meant for later
     say("up", createGuestLock(show.lock.links.guest).ask(`{"type":"buzz","_id":"${victim.id}-abcdefgh.4"}`));
+    say("up", troll.as(troll, { ...now, beat: n + 60_000 }, { type: "buzz", _id: `${troll.id}-abcdefgh.5` }));
     await settle();
     expect(show.heard).toEqual([]);
     for (const deviceId of [kim.lock.id, "host", "chat:kim_live"]) tom.say({ type: "buzz", deviceId, name: "Kim" });
@@ -361,6 +549,7 @@ describe("somebody with a link and a program of their own", () => {
 
   it("gets nowhere with a link of another kind, or as somebody who isn't in", async () => {
     const show = await openShow();
+    await seat(show, "M", "helper"); // (without one, nobody would say the answers)
     show.say("host", { answer: "Oslo" });
     const kim = await enter(show.lock.links.guest, { secret: secretOf("K"), listen: ["state", "host"] });
     kim.say({ type: "knock", name: "Kim" });
@@ -370,13 +559,35 @@ describe("somebody with a link and a program of their own", () => {
     expect([kim.got, kim.door]).toEqual([[], [null, null]]);
     const said = kim.lock.seal('{"type":"ctrl"}');
     // (nor does somebody who has both links make a helper out of her)
-    expect(show.lock.open(hacker(show.lock.links.helper, secretOf("M")).relabelled(said))).toBe(null);
+    expect(show.lock.open(hacker(show.lock.links.helper, secretOf("N")).relabelled(said))).toBe(null);
     expect(show.lock.open(said).from).toEqual({
       id: kim.lock.id,
       kind: "guest",
       known: null,
       key: expect.any(String),
     });
+  });
+
+  it("can't take somebody else's place by writing their name on something", async () => {
+    const show = await openShow();
+    const listen = ["host"];
+    show.say("host", { answer: "Oslo" });
+    const mod = await enter(show.lock.links.helper, { secret: secretOf("M"), listen });
+    const beat = envelopes("beat").at(-1);
+    const { say } = await stranger();
+    for (const kind of ["guest", "picture"]) {
+      const troll = hacker(show.lock.links[kind], secretOf("T"));
+      const { id, device } = hacker(show.lock.links.helper, secretOf("M")); // (everybody with a link can see that)
+      const now = { visit: troll.visitOf(beat), beat: troll.read("beat", beat, troll.common).n };
+      const victim = { device, claim: troll.claimFor(device) };
+      say("up", troll.as(victim, now, { type: "knock", _id: `${id}-abcdefgh.1` }));
+    }
+    mod.say({ type: "knock", name: "Mod" });
+    await settle();
+    expect(show.heard).toEqual([[mod.lock.id, { type: "knock", name: "Mod" }]]);
+    await show.admit(mod);
+    expect(mod.door.at(-1)).toMatchObject({ in: true, role: "helper" }); // (and not a guest, or a picture)
+    expect(mod.got).toEqual([["host", { answer: "Oslo" }]]);
   });
 
   it("can't drown out the others, or keep the host's line busy", async () => {
@@ -392,10 +603,14 @@ describe("somebody with a link and a program of their own", () => {
     const inside = hacker(links.guest, secretOf("T"));
     const crowd = [];
     let n = 0;
-    for (let second = 0; second < 6; second++) {
+    for (let second = 0; second < 4; second++) {
       const beat = envelopes("beat").at(-1);
       const now = { visit: inside.visitOf(beat), beat: inside.read("beat", beat, inside.common).n };
-      const shout = (one) => say("up", one.as(one, now, { type: "knock", _id: `${one.id}-abcdefgh.${++n}` }));
+      const shout = (one) => {
+        const id = `${one.id}-${++n}.`.padEnd(39, "x"); // (as long as it may be)
+        say("up", one.as(one, now, { type: "knock", _id: id }));
+        say("up", one.as(one, now, { type: "knock", _id: id.replaceAll("x", "\n") }));
+      };
       for (let i = 0; i < 15; i++) crowd.unshift(hacker(links.guest, randomBytes(32)));
       for (let i = 0; i < 50; i++) {
         shout(inside);
@@ -406,19 +621,22 @@ describe("somebody with a link and a program of their own", () => {
       await settle(1000);
     }
     const [hers, his] = [kim, tom].map(({ lock }) => show.heard.filter(([id]) => id === lock.id).length);
-    expect(hers).toBe(6);
-    expect(his).toBeLessThanOrEqual(40 + 6 * 20); // (forty at once, twenty a second)
-    expect(show.heard.length - hers - his).toBeLessThanOrEqual(40 + 6 * 20); // all of those outside together, …
-    expect(new Set(show.heard.map(([id]) => id)).size - 2).toBeLessThanOrEqual(10 + 6 * 5); // … and how many of them
+    expect(hers).toBe(4);
+    expect(his).toBeLessThanOrEqual(40 + 4 * 20); // (forty at once, twenty a second)
+    expect(show.heard.length - hers - his).toBeLessThanOrEqual(40 + 4 * 20); // all of those outside together, …
+    expect(new Set(show.heard.map(([id]) => id)).size - 2).toBeLessThanOrEqual(10 + 4 * 5); // … and how many of them
     show.ways.forEach((way, i) => {
-      const said = way.said.slice(before[i]).map(([channel]) => channel);
-      expect(said.length).toBeLessThan(6 * 10);
-      expect(said.filter((channel) => channel === "present").length).toBeLessThanOrEqual(3 + 1);
+      const said = way.said.slice(before[i]);
+      const pictures = said.filter(([channel]) => channel === "present");
+      const others = said.filter(([channel]) => channel !== "present");
+      expect(pictures.length).toBeLessThanOrEqual(3 + 1);
+      expect(others.length).toBeLessThan(4 * 10);
+      expect(Math.max(...others.map(([, { length }]) => length))).toBeLessThan(5000);
     });
     const zoe = await seat(show, "Z"); // whoever means it gets in all the same
     expect(zoe.door.at(-1)).toMatchObject({ in: true });
-    await settle(20_000);
-    expect(envelopes("beat").at(-1).length).toBeLessThan(400); // (and nothing is left of all this)
+    await settle(70_000);
+    expect(envelopes("beat").at(-1).length).toBeLessThan(300); // (and nothing is left of all this)
   });
 });
 
@@ -431,11 +649,10 @@ describe("whoever is thrown out", () => {
     show.lock.stage(tom.lock.id, key);
     const picture = await enter(show.lock.links.picture);
     const stage = await enter(argument);
-    const mod = await seat(show, "M", "helper", ["host"]);
+    const [mod, nora] = [await seat(show, "M", "helper", ["host"]), await seat(show, "N", "helper", ["host"])];
     show.say("state", { step: 1 });
     show.say("host", { answer: 1 });
     await settle();
-    const steps = (page) => page.got.map(([, { step }]) => step);
     expect([kim, tom, picture, stage].map(steps)).toEqual([[1], [1], [1], [1]]);
     const spy = hacker(show.lock.links.helper, secretOf("M"));
     const old = spy.keysFrom(envelopes("door").at(-1));
@@ -450,7 +667,7 @@ describe("whoever is thrown out", () => {
     const letter = show.lock.open(tom.lock.seal('{"type":"buzz"}'));
     expect(letter.from.known).toBe(null);
     expect([kim, tom, picture, stage].map(steps)).toEqual([[1, 2, 3], [1], [1, 2, 3], [1]]);
-    expect(mod.got).toEqual([["host", { answer: 1 }]]);
+    expect([mod, nora].map(({ got }) => got.map(([, { answer }]) => answer))).toEqual([[1], [1, 2]]);
     for (const page of [tom, stage, mod]) expect(page.door.at(-1)).toEqual({ in: false });
     expect(kim.door).toHaveLength(3); // (nobody else is told anything: unknown, two words, in)
     // A program of their own, which never forgets a key, doesn't help them either.
@@ -458,6 +675,36 @@ describe("whoever is thrown out", () => {
     const readable = (channel, key) => envelopes(channel).flatMap((bytes) => spy.read(channel, bytes, key) ?? []);
     expect(new Set(readable("state", old.show).map(({ step }) => step))).toEqual(new Set([1]));
     expect(new Set(readable("host", old.helpers).map(({ answer }) => answer))).toEqual(new Set([1]));
+  });
+
+  it("doesn't even hear what was still waiting to be said", async () => {
+    net.down.add(BROKERS[0].url); // (the other one takes eight messages in 1.25 s, so there is a queue)
+    const show = await openShow();
+    const kim = await seat(show, "K");
+    const tom = await seat(show, "T");
+    await settle(5000);
+    for (let step = 1; step <= 12; step++) {
+      show.say("state", { step });
+      await settle(10);
+    }
+    const before = steps(tom).at(-1);
+    show.lock.dismiss(tom.lock.id);
+    await settle(10_000);
+    expect([kim, tom].map((page) => steps(page).at(-1))).toEqual([12, before]);
+  });
+
+  it("leaves no darkness behind for those who come later", async () => {
+    const show = await openShow();
+    const kim = await seat(show, "K");
+    const tom = await seat(show, "T");
+    show.say("state", { step: 1 });
+    await settle();
+    show.lock.dismiss(tom.lock.id); // (there are new keys, but nothing new to say)
+    await settle(2000);
+    vanish(kim);
+    const again = await enter(show.lock.links.guest, { secret: secretOf("K") });
+    await settle(20_000);
+    expect(steps(again)).toEqual([1]);
   });
 
   it("may knock again a minute later", async () => {
@@ -494,12 +741,14 @@ describe("a new link", () => {
     expect(Object.keys(links).filter((one) => show.lock.links[one] !== links[one])).toEqual([kind]);
     await settle();
     const late = await enter(links[kind]);
+    const calls = net.clients.length;
     for (const page of [old, late]) page.say({ type: "knock", name: "Late" });
     show.say("state", { phase: "buzz" });
     show.say("names", { many: 3 });
     await settle(8000);
     for (const page of [old, late]) expect([page.got, page.door.at(-1)]).toEqual([[], { in: false, old: true }]);
     expect(show.heard).toEqual([]);
+    expect(net.clients).toHaveLength(calls); // (and they don't wonder why nobody hears them)
     // (The pictures have got their keys at the door, and somebody may have written them down.)
     for (const [name, channel] of Object.entries({ show: "state", names: "names" })) {
       expect(!!keys[name]).toBe(kind === "picture");
@@ -593,6 +842,23 @@ describe("a recording is worth nothing", () => {
     expect(late.got).toEqual([["state", { step: 2 }]]);
   });
 
+  it("not as an answer that comes too late", () => {
+    const host = createHostLock({ seed: SEED, counts: COUNTS });
+    const kim = createGuestLock(host.links.guest);
+    let n = Date.now();
+    const answer = () => {
+      host.open(kim.ask("{}"));
+      return host.seal("beat", `{"n":${++n}}`);
+    };
+    const first = answer();
+    vi.advanceTimersByTime(40_000); // (her phone was asleep)
+    const second = answer();
+    expect(kim.open("beat", first)).toEqual([]);
+    kim.lose();
+    expect(kim.open("beat", second)).toEqual([]);
+    expect(kim.open("beat", answer())).toHaveLength(1);
+  });
+
   it("not a moment later: a message counts once, and only while it is new", async () => {
     const show = await openShow();
     const kim = await seat(show, "K");
@@ -602,6 +868,45 @@ describe("a recording is worth nothing", () => {
     await settle(66_000);
     expect(show.lock.open(second)).toBe(null);
     expect(show.lock.open(kim.lock.seal("{}")).text).toBe("{}"); // (whoever hears the host is heard)
+  });
+});
+
+describe("when the host's clock was two hours ahead, and has just been put right", () => {
+  /** The number of whatever kim has heard only comes again in two hours. */
+  async function ahead() {
+    const now = Date.now();
+    vi.setSystemTime(now + 2 * 60 * 60_000);
+    const show = await openShow();
+    show.say("state", { step: 1 });
+    await settle();
+    vi.setSystemTime(now);
+    const kim = await seat(show, "K");
+    expect(steps(kim)).toEqual([1]);
+    return [show, kim];
+  }
+
+  it("everything goes on after its page was loaded again", async () => {
+    const [show, kim] = await ahead();
+    vanish(show);
+    const again = await openShow({ seats: [show.seatOf(kim)] });
+    again.say("state", { step: 2 });
+    await settle(20_000);
+    expect(steps(kim)).toEqual([1, 2]);
+    const before = times(kim, "up");
+    await settle(120_000);
+    expect(times(kim, "up")).toBe(before); // (she misses nothing, so there is nothing to ask for)
+  });
+
+  it("… and after a goodbye as well", async () => {
+    const [show, kim] = await ahead();
+    show.close();
+    await settle(500);
+    expect(kim.got.at(-1)).toEqual(["state", null]);
+    expect(kim.door.at(-1)).toMatchObject({ in: true }); // (she still has her place)
+    const again = await openShow({ seats: [show.seatOf(kim)] });
+    again.say("state", { step: 2 });
+    await settle(20_000);
+    expect(steps(kim).at(-1)).toBe(2);
   });
 });
 
@@ -634,5 +939,25 @@ describe("when the host is suddenly gone", () => {
     await settle(12_000);
     expect(kim.got.at(-1)).toEqual(["state", { step: 1 }]);
     expect(kim.door).toHaveLength(3); // (she has never lost her place)
+  });
+
+  it("the show goes on at once when it is back, and a moment later if that happens twice in a row", async () => {
+    let show = await openShow();
+    const kim = await seat(show, "K");
+    const seats = [show.seatOf(kim)];
+    show.say("state", { step: 1 });
+    await settle(150); // (then it happens between two ticks of her page)
+    for (const [step, wait] of [
+      [2, 50],
+      [3, 1000],
+    ]) {
+      show.ways.forEach((way) => way.cut()); // (the brokers say so, and she asks where it is)
+      show.close();
+      kim.say({ type: "buzz" }); // (there is nobody to hear it yet)
+      show = await openShow({ seats });
+      show.say("state", { step });
+      await settle(wait);
+      expect([steps(kim).at(-1), show.heard.length]).toEqual([step, 1]);
+    }
   });
 });

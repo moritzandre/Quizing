@@ -37,6 +37,9 @@ export const bytesToNumber = (bytes) => new DataView(bytes.buffer, bytes.byteOff
  */
 export const derive = (secret, purpose, size = 32, salt) => hkdf(sha256, secret, salt, encode(`qn1 ${purpose}`), size);
 
+/** Something long in 32 bytes. Nobody finds anything else that comes to the same ones. */
+export const digest = (bytes) => sha256(bytes);
+
 /** Only whoever has the key can say this about something. */
 export const proof = (key, about) => hmac(sha256, key, about).slice(0, 16);
 

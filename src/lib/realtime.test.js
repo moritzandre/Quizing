@@ -368,8 +368,22 @@ describe.each([
       await settle(9000);
       expect(poor.got).toHaveLength(1);
       expect(times(second, "present")).toBe(1);
+      net.meet = null;
+      expect((await guest(["present"])).got).toHaveLength(1);
+      expect(times(second, "present")).toBe(1);
       await settle(60000);
-      expect(times(first, "present") + times(second, "present")).toBeLessThanOrEqual(3);
+      expect(times(first, "present") + times(second, "present")).toBeLessThanOrEqual(4);
+    });
+
+    it("come in time for whoever can't get them otherwise, however many there have been", async () => {
+      const h = await host();
+      net.down.add(FIRST); // (nobody gets through to it any more)
+      const tv = await guest(["present"]);
+      for (let n = 1; n <= 8; n++) {
+        h.say("present", { ...picture(200_000), n });
+        await settle(4000);
+        expect(tv.got.at(-1)?.[1].n).toBe(n);
+      }
     });
 
     it("never go where they would get us thrown out", async () => {
@@ -402,7 +416,8 @@ describe.each([
       vi.unstubAllGlobals();
     });
 
-    it("never says by which names the brokers know us (whoever goes by the same one throws us out)", async () => {
+    // (Those with a link to a closed one can read some of what is said. That it isn't in there is in closed.test.js.)
+    it.skipIf(closed)("never says by which names the brokers know us: whoever takes one throws us out", async () => {
       const h = await host();
       const phone = await guest();
       h.say("state", { phase: "buzz" });
@@ -423,37 +438,54 @@ describe.each([
       expect(h.got).toEqual([{ type: "buzz", deviceId: "d1" }]);
     });
 
-    it.skipIf(closed)("only answers now and then if somebody asks all the time", async () => {
+    it.skipIf(closed)("only answers now and then if somebody asks all the time, until they stop", async () => {
       const h = await host();
       const phone = await guest();
       const pest = await guest([]);
+      const ask = (...want) =>
+        pest.ways.forEach((way) => way.publish(topics.up, JSON.stringify({ type: "again", want })));
       h.say("state", { step: 0 });
+      h.say("present", { title: "Round 1" });
+      ask("present"); // (something small may be said more often than what comes next)
+      await settle();
       h.say("present", { url: "x".repeat(200_000) });
       await settle(10_000);
       const count = () => h.ways.map((way) => ["state", "present", "beat"].map((channel) => times(way, channel)));
-      const before = count();
+      const since = (before) => count().map((way, i) => way.map((n, channel) => n - before[i][channel]));
+      let before = count();
       for (let i = 1; i <= 200; i++) {
-        for (const way of pest.ways) way.publish(topics.up, '{"type":"again","want":["state","present","state"]}');
+        ask("state", "present", "state");
         if (i % 40 === 0) h.say("state", { step: i / 40 });
         await settle(50);
       }
       expect(phone.got.map(([, { step }]) => step)).toEqual([0, 1, 2, 3, 4, 5]);
-      count().forEach((way, i) => {
-        const [state, present, beat] = way.map((n, channel) => n - before[i][channel]);
+      for (const [state, present, beat] of since(before)) {
         expect(state).toBeLessThanOrEqual(5 + 5 + 10);
         expect(present).toBeLessThanOrEqual(3 + 1);
         expect(beat).toBeLessThanOrEqual(2 + 4 + 40);
-      });
+      }
+      await settle(15_000); // (the last answers)
+      before = count();
+      await settle(30_000);
+      expect(since(before)).toEqual(h.ways.map(() => [0, 0, 6]));
     });
 
-    it.skipIf(closed)("has a heartbeat of the usual length, however many taps there are to confirm", async () => {
+    it.skipIf(closed)("counts every tap once and keeps its heartbeat short, however many there are", async () => {
       const h = await host();
-      const phone = await guest();
-      for (let i = 0; i < 3000; i++) phone.ways[0].publish(topics.up, `{"type":"buzz","_id":"somebody.${i}"}`);
+      const { ways } = await guest();
+      const tap = (id) => ways[0].publish(topics.up, JSON.stringify({ type: "buzz", _id: id }));
+      const beats = () => h.ways[0].said.flatMap(([channel, text]) => (channel === "beat" ? [text] : []));
+      for (let i = 0; i < 3000; i++) tap(`somebody.${i}`);
       await settle(3000);
+      tap("somebody.0"); // (somebody hasn't heard that it has arrived)
+      await settle(300);
       expect(h.got).toHaveLength(3000);
-      const beats = h.ways[0].said.filter(([channel]) => channel === "beat");
-      expect(Math.max(...beats.map(([, text]) => text.length))).toBeLessThan(5000);
+      const { got, ...others } = JSON.parse(beats().at(-1));
+      expect(got).toContain("somebody.0");
+      expect(others).toEqual({ n: expect.any(Number), has: {} }); // (and nothing else, as long as its clock is right)
+      for (let i = 0; i < 1000; i++) tap(`${i}`.padEnd(39, "\n")); // (this is no number, so it isn't confirmed)
+      await settle(3000);
+      expect(Math.max(...beats().map(({ length }) => length))).toBeLessThan(1500);
     });
   });
 

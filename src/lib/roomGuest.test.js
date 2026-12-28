@@ -39,10 +39,20 @@ function meet({ clock, ways, isLost = () => false }) {
   host.say("state", { a: 1 });
   at(clock, () => guest.up(toHost));
   return {
-    tap: () => at(clock, () => guest.say({ type: "seat" }, { key: "seat" })),
+    /** @returns {() => boolean} whether the guest knows by now that it has arrived */
+    tap() {
+      let arrived = false;
+      at(clock, () => guest.say({ type: "seat" }, { key: "seat", onArrived: () => (arrived = true) }));
+      return () => arrived;
+    },
     trip: () => guest.trip(),
-    /** Its clock is put right, or wrong. */
+    /** Its clock is put right, or wrong … */
     turnClock: (by) => (clock += by),
+    /** … or the host's is. */
+    turnHostsClock(by) {
+      vi.setSystemTime(Date.now() + by);
+      clock -= by;
+    },
     /** How far the guest is mistaken about the host's clock (ms). */
     wrong: () => Math.abs(at(clock, () => guest.hostNow()) - Date.now()),
   };
@@ -85,12 +95,36 @@ describe("what time it is at the host's", () => {
     expect(guest.wrong()).toBeLessThanOrEqual(150);
   });
 
-  it("is found again when a clock was put right in the middle, also without taps", () => {
+  it("is found again within a minute when a clock was put right in the middle, with and without taps", () => {
+    for (const taps of [true, false])
+      for (const by of [5000, -5000]) {
+        const guest = meet({ clock: 0, ways: [20] });
+        const minute = () => {
+          for (let i = 0; i < 6; i++) {
+            if (taps) guest.tap();
+            vi.advanceTimersByTime(10_000);
+          }
+        };
+        minute();
+        expect(guest.wrong()).toBeLessThanOrEqual(20);
+        guest.turnClock(by);
+        minute();
+        expect(guest.wrong()).toBeLessThanOrEqual(20);
+        vi.clearAllTimers();
+      }
+  });
+
+  it("isn't lost when the host's clock was hours ahead and is put right, and nobody waits longer than before", () => {
     const guest = meet({ clock: 0, ways: [20] });
-    vi.advanceTimersByTime(30_000);
-    expect(guest.wrong()).toBeLessThanOrEqual(20);
-    guest.turnClock(5000);
-    vi.advanceTimersByTime(70_000);
+    vi.advanceTimersByTime(10_000);
+    guest.turnHostsClock(-7_200_000);
+    vi.advanceTimersByTime(1000);
+    for (let i = 0; i < 12; i++) {
+      const hasArrived = guest.tap();
+      vi.advanceTimersByTime(300);
+      expect(hasArrived()).toBe(true);
+      vi.advanceTimersByTime(4700);
+    }
     expect(guest.wrong()).toBeLessThanOrEqual(20);
   });
 
