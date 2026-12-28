@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import { ROWS, SHAPE } from "./atlas.js";
 import { sideBySide } from "./spread.js";
 import {
+  CATEGORIES,
   SPOKEN,
   chipSizes,
   clueSizes,
   guessSizes,
   hintSizes,
+  introSizes,
+  lineSizes,
   listSizes,
   mapSizes,
   optionSizes,
@@ -25,15 +28,19 @@ const LISTS = Object.entries({
   guesses: both(guessSizes),
   scale: both(scaleSizes),
   typed: both(typedSizes),
-  shown: both(shownSizes),
+  "shown, with a question": both((wide) => shownSizes(wide, true)),
+  "shown, and what is it?": both((wide) => shownSizes(wide, false)),
   hints: both(hintSizes),
   "four clues": both((wide) => clueSizes(4, wide)),
   "six clues": both((wide) => clueSizes(6, wide)),
   map: both(mapSizes),
   "ten places": { upright: listSizes(10, 1.4), wide: listSizes(10, 2), broad: listSizes(10, 2.9) },
-  chips: { few: chipSizes(6), many: chipSizes(20) },
+  chips: { few: chipSizes(false), many: chipSizes(true) },
   traits: both(traitSizes),
 }).flatMap(([name, ways]) => Object.entries(ways).map(([way, list]) => [`${name}, ${way}`, list]));
+
+/** Everything about a size that is there before the answer is. */
+const before = (size) => JSON.stringify({ ...size, reply: undefined, lines: undefined, bare: undefined });
 
 describe("the sizes of a scene", () => {
   it("start with what a phone needs, and only what would be cut off otherwise gets too small", () => {
@@ -53,10 +60,60 @@ describe("the sizes of a scene", () => {
     }
   });
 
+  it("make a long answer smaller, not what was there before it, and never too small to be read", () => {
+    for (const [name, list] of LISTS)
+      for (const [i, size] of list.entries()) {
+        if (!size.reply) continue;
+        expect(before(size), name).toBe(before(list[i - 1]));
+        if (size.ask > 48) expect(size.reply, name).toBeGreaterThanOrEqual(name === "chips, many" ? 28 : 32);
+      }
+    const [first, second] = SPOKEN;
+    expect([first.reply, second.reply]).toEqual([undefined, 80]);
+    expect(SPOKEN.filter((size) => size.ask === first.ask).at(-1).reply).toBe(32);
+  });
+
+  it("rather make an answer a little smaller than leave a single word of it in a second line", () => {
+    for (const list of [SPOKEN, typedSizes(false), shownSizes(false, true)]) {
+      const ways = list.filter((size) => size.ask === 72);
+      const two = ways.findIndex((size) => size.lines.reply !== 1);
+      expect(ways[two - 1].reply).toBe(52);
+      expect(ways[two].reply).toBeGreaterThan(52);
+    }
+  });
+
   it("are the very same list every time", () => {
     expect(optionSizes(4, true)).toBe(optionSizes(4, true));
     expect(listSizes(10, 2.9)).toBe(listSizes(10, 2.7));
     expect(listSizes(10, 2.9)).not.toBe(listSizes(10, 1.4));
+  });
+});
+
+describe("the sizes of what is between the questions", () => {
+  it("keep a round's title large, and rather leave out its rules than make them small", () => {
+    for (const wide of [true, false]) {
+      const list = introSizes(wide);
+      const asks = list.map((size) => size.ask);
+      expect(asks).toEqual(asks.toSorted((a, b) => b - a));
+      const large = list.filter((size) => size.ask >= 64);
+      expect(Math.min(...large.map((size) => size.say))).toBeGreaterThanOrEqual(40);
+      expect(large.at(-1).bare).toBe(true);
+    }
+  });
+
+  it("break a word only where nothing else helps", () => {
+    for (const list of [CATEGORIES, lineSizes(48), lineSizes(32)]) {
+      const first = list.findIndex((size) => size.broken);
+      expect(list.slice(first).every((size) => size.broken)).toBe(true);
+      expect(Math.min(...list.slice(0, first).map((size) => size.say))).toBeLessThanOrEqual(28);
+    }
+  });
+
+  it("never make a line larger than its place asks for", () => {
+    for (const most of [64, 48, 40, 30]) {
+      expect(lineSizes(most)[0]).toMatchObject({ say: most, lines: { say: 1 } });
+      expect(Math.max(...lineSizes(most).map((size) => size.say))).toBe(most);
+    }
+    expect(lineSizes(48)).toBe(lineSizes(48));
   });
 });
 

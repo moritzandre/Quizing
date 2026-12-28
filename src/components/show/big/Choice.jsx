@@ -9,7 +9,7 @@
 import { Check } from "lucide-react";
 import { crowdWinners } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
-import { AnimatedNumber, Avatar, optionsFor } from "../../ui.jsx";
+import { AnimatedNumber, Avatar, optionsFor, Words } from "../../ui.jsx";
 import Glide from "../../Glide.jsx";
 import { percentages, votesFor } from "../onStage.js";
 import Ask from "./Ask.jsx";
@@ -59,9 +59,13 @@ function Option({ n, sign, text, look, percent, reserved, faces, counting }) {
           }`}
         >
           <span className="font-pixel text-[2.5rem] leading-none group-data-plain/fit:text-[2rem]">{sign}</span>
+          {/* (far enough out for the letter to stay the one that they have typed) */}
           {look === "right" && (
-            <span className="qn-pop absolute -left-3.5 -top-3.5 flex size-10 items-center justify-center rounded-full border-4 border-emerald-600 bg-white text-emerald-600">
-              <Check className="size-6" strokeWidth={5} />
+            <span
+              data-loose
+              className="qn-pop absolute -left-5.5 -top-4.5 flex size-9 items-center justify-center rounded-full border-4 border-emerald-600 bg-white text-emerald-600"
+            >
+              <Check className="size-5" strokeWidth={5} />
             </span>
           )}
         </span>
@@ -83,15 +87,17 @@ function Option({ n, sign, text, look, percent, reserved, faces, counting }) {
           </span>
         )}
       </div>
+      {/* (Above the percentage: what the option says doesn't reach that far. In a list they are so
+          small that no hat gets in the way of the number above it.) */}
       {faces.length > 0 && (
         <span
           data-loose
-          className="qn-stagger absolute -top-9 right-[calc(var(--say)*2.6+2rem)] flex origin-right -space-x-3 group-data-[cols=1]/fit:-top-7 group-data-plain/fit:scale-75"
+          className="qn-stagger absolute -top-9 right-5 flex -space-x-3 [--face:3.5rem] group-data-plain/fit:-top-6.5 group-data-plain/fit:[--face:2.75rem] group-data-[cols=1]/fit:-top-5 group-data-[cols=1]/fit:-space-x-2 group-data-[cols=1]/fit:[--face:2.25rem]"
           style={{ "--after": "0.6s" }}
         >
           {faces.map((one) => (
             <span key={one.id}>
-              <Avatar {...one} size="3.5rem" />
+              <Avatar {...one} size="var(--face)" />
             </span>
           ))}
         </span>
@@ -149,13 +155,14 @@ export default function Choice({ type, q, now, revealed, reveal, voices, labels,
           {reveal?.note ? (
             <p
               key="note"
-              className="qn-arrive mx-auto w-fit max-w-full rounded-3xl bg-white/95 px-7 pb-1 pt-2.5 text-center text-balance text-[2.25rem] leading-[1.15] text-stone-800 dark:bg-stone-950/90 dark:text-stone-100"
+              data-lines="reply"
+              className="qn-arrive mx-auto w-fit max-w-full rounded-3xl bg-white/95 px-7 pb-1 pt-2.5 text-center text-balance text-(length:--reply,2.25rem) leading-[1.15] text-stone-800 dark:bg-stone-950/90 dark:text-stone-100"
               style={{ "--after": "0.8s" }}
             >
-              {reveal.note}
+              <Words text={reveal.note} />
             </p>
           ) : (
-            type !== "choice" && !crowd && !revealed && <span key="spare" className="qn-spare h-24" />
+            type !== "choice" && !crowd && !revealed && <span key="spare" className="qn-spare h-25" />
           )}
         </Glide>
       </Glide>

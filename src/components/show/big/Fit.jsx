@@ -16,9 +16,21 @@ export const SCENE = "flex min-h-0 flex-1 flex-col justify-center";
 
 const rem = (px) => `${px / 16}rem`;
 
-const lengths = ({ ask, say, cols = 1, rows = 1, tile = 112, pic = 200, share = 39, field = 32, names = 2 }) => ({
+const lengths = ({
+  ask,
+  say,
+  reply,
+  cols = 1,
+  rows = 1,
+  tile = 112,
+  pic = 200,
+  share = 39,
+  field = 32,
+  names = 2,
+}) => ({
   "--ask": rem(ask),
   "--say": rem(say),
+  "--reply": reply && rem(reply),
   "--cols": `repeat(${cols}, minmax(0, 1fr))`,
   "--rows": `repeat(${rows}, minmax(0, 1fr))`,
   "--tiles": rem(tile),
@@ -27,7 +39,18 @@ const lengths = ({ ask, say, cols = 1, rows = 1, tile = 112, pic = 200, share = 
   "--least": rem(field),
   "--names": names,
 });
-const marks = ({ ask, say, cols = 1, side = false, keep, names, bare = false, plain = false, broken = false }) => ({
+const marks = ({
+  ask,
+  say,
+  reply,
+  cols = 1,
+  side = false,
+  keep,
+  names,
+  bare = false,
+  plain = false,
+  broken = false,
+}) => ({
   "data-side": side ? "" : undefined,
   "data-bare": bare ? "" : undefined,
   "data-plain": plain ? "" : undefined,
@@ -45,13 +68,16 @@ const marks = ({ ask, say, cols = 1, side = false, keep, names, bare = false, pl
     bare && "bare",
     plain && "plain",
     broken && "broken",
+    reply && `reply ${reply}`,
   ]
     .filter(Boolean)
     .join(" "),
 });
 
 function dress(root, size) {
-  for (const [name, value] of Object.entries(lengths(size))) root.style.setProperty(name, value);
+  for (const [name, value] of Object.entries(lengths(size)))
+    if (value === undefined) root.style.removeProperty(name);
+    else root.style.setProperty(name, value);
   for (const [name, value] of Object.entries(marks(size)))
     if (value === undefined) root.removeAttribute(name);
     else root.setAttribute(name, value);
@@ -65,12 +91,13 @@ function dress(root, size) {
  * @param {import("react").ReactNode} props.children
  */
 export default function Fit({ sizes, again, className = "", children }) {
-  const { ref, size } = useFit(sizes, dress, again);
+  const { ref, size, settled } = useFit(sizes, dress, again);
   return (
     <div
       ref={ref}
       className={`group/fit flex min-h-0 flex-1 flex-col justify-center ${className}`}
       style={lengths(size)}
+      data-settled={settled ? "" : undefined}
       {...marks(size)}
     >
       {children}

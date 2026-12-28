@@ -7,6 +7,7 @@
 
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { Avatar } from "../../ui.jsx";
+import Glide from "../../Glide.jsx";
 import Ask from "./Ask.jsx";
 import Fit from "./Fit.jsx";
 import { listSizes } from "./sizes.js";
@@ -30,16 +31,19 @@ function Place({ n, entry, hit, newest }) {
       </span>
       {entry ? (
         <span
-          data-lines="say"
-          className={`min-w-0 flex-1 pt-[0.03em] text-(length:--say) leading-[1.04] [overflow-wrap:anywhere] ${hit ? "" : "qn-arrive text-stone-700 dark:text-stone-200"}`}
+          data-lines="reply"
+          className={`min-w-0 flex-1 text-balance text-(length:--reply,var(--say)) leading-none transition-[font-size] duration-300 [overflow-wrap:anywhere] ${hit ? "" : "qn-arrive text-stone-700 dark:text-stone-200"}`}
         >
-          {entry.name}
-          {entry.value && (
-            <span className="whitespace-nowrap text-[max(0.75em,2rem)] text-stone-500 group-data-bare/fit:hidden dark:text-stone-400">
-              {" "}
-              {entry.value}
-            </span>
-          )}
+          {/* (letters stand a little above the middle of their line) */}
+          <span className="relative top-[0.05em]">
+            {entry.name}
+            {entry.value && (
+              <span className="whitespace-nowrap text-[max(0.75em,2rem)] text-stone-500 group-data-bare/fit:hidden dark:text-stone-400">
+                {" "}
+                {entry.value}
+              </span>
+            )}
+          </span>
         </span>
       ) : (
         <span className="h-3 w-28 rounded-full bg-stone-200 dark:bg-stone-700" />
@@ -62,21 +66,18 @@ export default function TopList({ q, now, revealed, reveal, labels, shape, again
     : labels;
   return (
     <Fit sizes={listSizes(n, shape)} again={again}>
-      <div className="flex min-h-0 flex-1 flex-col gap-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
         <Ask text={q.q} labels={edge} />
-        <ol
-          className="qn-stagger grid min-h-0 flex-1 auto-cols-fr grid-flow-col grid-rows-(--rows) gap-x-5 gap-y-2"
-          style={{ "--after": "0.3s" }}
-        >
+        <Glide className="qn-stagger grid min-h-0 flex-1 auto-cols-fr grid-flow-col grid-rows-(--rows) gap-x-5 gap-y-1.5 [--after:0.3s]">
           {Array.from({ length: n }, (_, i) => {
             const hit = named.get(i);
             return (
-              <li key={i} className="min-h-[calc(var(--say)*1.04+0.9rem)]">
+              <div key={i} className="min-h-[calc(var(--reply,var(--say))+0.9rem)]">
                 <Place n={i + 1} entry={hit ?? all[i]} hit={hit} newest={found.at(-1)?.i === i} />
-              </li>
+              </div>
             );
           })}
-        </ol>
+        </Glide>
       </div>
     </Fit>
   );

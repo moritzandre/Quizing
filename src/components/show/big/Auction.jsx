@@ -16,6 +16,10 @@ import { chipSizes } from "./sizes.js";
 
 /** From here on the clock beats. */
 const SOON = 5;
+/** So many answers get all the room there is in the end. Whether it was enough then stands on the question's edge. */
+const MANY = 13;
+/** So long is an answer, more or less. */
+const TYPICAL = "Weihnachtsbaum";
 
 /** The highest bid so far. It jumps with every new one. */
 function Bid({ who, text }) {
@@ -56,6 +60,19 @@ function Chip({ n = null, text = "", hit = false }) {
   );
 }
 
+const HEAP = "flex flex-wrap justify-center gap-x-3 gap-y-2.5";
+
+/** Room for all the answers that are to come in the end, as far as this size cares about it (`--pic`). */
+const HeapToCome = ({ n, className = "" }) => (
+  <div className={`qn-spare max-h-(--pic) overflow-hidden ${className}`}>
+    <div data-loose className={`${n < MANY ? "text-[2.25rem]" : "text-[1.75rem]"} ${HEAP}`}>
+      {Array.from({ length: Math.min(n, 40) }, (_, i) => (
+        <Chip key={i} text={TYPICAL} />
+      ))}
+    </div>
+  </div>
+);
+
 /** @param {import("./BigQuestion.jsx").Body} props */
 export default function Auction({ q, now, labels, again }) {
   const { t } = useI18n();
@@ -63,17 +80,21 @@ export default function Auction({ q, now, labels, again }) {
   const { phase, winner, winnerId, claimed = 0, picked = [], per = 0, secsLeft = 0, total = 0 } = deal;
   const everything = (phase === "done" && deal.showAll && deal.answers) || [];
   const named = new Set(picked.map((one) => one.i));
+  const many = total >= MANY;
   const soon = secsLeft <= SOON;
+  const delivered = deal.result === "deliver";
+  const result = phase === "done" && t(delivered ? "play.wkDelivered" : "play.wkBust", { n: picked.length * per });
   const edge =
     phase === "answering" && winner
       ? [
           { id: "who", who: winner, text: `${winner.name} ${t("play.wkClaimsN", { n: claimed })}`, look: "key" },
           { id: "clock", text: `${Math.max(0, secsLeft)} s`, look: soon ? "red" : "gold", beats: soon },
         ]
-      : [...labels, total > 0 && { id: "total", text: t("play.wkTotal", { n: total }) }].filter(Boolean);
-  const delivered = deal.result === "deliver";
+      : many && result
+        ? [{ id: "result", text: result, look: delivered ? "right" : "red" }]
+        : [...labels, total > 0 && { id: "total", text: t("play.wkTotal", { n: total }) }].filter(Boolean);
   return (
-    <Fit sizes={chipSizes(everything.length || claimed)} again={again}>
+    <Fit sizes={chipSizes(many)} again={again}>
       <Glide className={`${SCENE} gap-6`}>
         <Ask key="ask" text={q.q} labels={edge} />
         {phase === "auction" &&
@@ -92,34 +113,41 @@ export default function Auction({ q, now, labels, again }) {
               {t("play.wkAuctionTitle")}
             </p>
           ))}
-        {phase === "done" && (
+        {result && !many && (
           <p key="result" className="mx-auto max-w-full">
             <span
               className={`block rounded-[2rem] border-4 px-9 pt-1.5 text-center text-[3.5rem] leading-[1.35] text-white ${
                 delivered ? "qn-win border-white bg-emerald-600" : "qn-shake border-white bg-red-600"
               }`}
             >
-              {t(delivered ? "play.wkDelivered" : "play.wkBust", { n: picked.length * per })}
+              {result}
             </span>
           </p>
         )}
-        {phase !== "auction" && (
-          <div
-            key="chips"
-            className="qn-stagger flex flex-wrap justify-center gap-3 text-(length:--say)"
-            style={{ "--after": "0.2s" }}
-          >
-            {everything.length > 0
-              ? everything.map((text, i) => (
-                  <div key={i} className="max-w-full">
-                    <Chip n={deal.ordered ? i + 1 : null} text={text} hit={named.has(i)} />
-                  </div>
-                ))
-              : Array.from({ length: Math.max(claimed, picked.length) }, (_, i) => (
-                  <div key={`${i} ${picked[i]?.text ?? ""}`} className="max-w-full">
-                    {picked[i] ? <Chip text={picked[i].text} hit /> : <Chip n={i + 1} />}
-                  </div>
-                ))}
+        {phase === "answering" && !many && <span key="result-to-come" className="qn-spare h-[5.6rem]" />}
+        {phase === "auction" ? (
+          <HeapToCome key="to-come" n={total} />
+        ) : (
+          <div key="chips" className="grid" style={{ "--after": "0.2s" }}>
+            <div
+              data-lines="reply"
+              className="self-center text-(length:--reply,var(--say)) leading-none [grid-area:1/1]"
+            >
+              <Glide className={`qn-stagger ${HEAP}`}>
+                {everything.length > 0
+                  ? everything.map((text, i) => (
+                      <div key={i} className="max-w-full">
+                        <Chip n={deal.ordered ? i + 1 : null} text={text} hit={named.has(i)} />
+                      </div>
+                    ))
+                  : Array.from({ length: Math.max(claimed, picked.length) }, (_, i) => (
+                      <div key={`${i} ${picked[i]?.text ?? ""}`} className="max-w-full">
+                        {picked[i] ? <Chip text={picked[i].text} hit /> : <Chip n={i + 1} />}
+                      </div>
+                    ))}
+              </Glide>
+            </div>
+            {!everything.length && <HeapToCome n={total} className="[grid-area:1/1]" />}
           </div>
         )}
       </Glide>

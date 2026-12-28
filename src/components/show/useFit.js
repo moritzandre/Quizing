@@ -11,7 +11,11 @@
    are going to be.
    ==================================================================== */
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+/** How a scene is told that its size has changed while it was on: it is drawn once more then, so that a Glide in it sees what
+    has moved. */
+export const Resized = createContext(() => {});
 
 /** What would load or play as soon as it is on the page a second time. */
 const LIVELY = "iframe, video, audio";
@@ -50,8 +54,11 @@ function overflows(copy, lines = {}) {
     if (!box.width || !box.height || el.closest("svg, .leaflet-container, [data-loose]")) continue;
     if (sticksOut(box, room)) return true;
     // (its boxes, not its scrollHeight: letters that stand close to each other reach further than their lines)
-    if (el.dataset.tight !== undefined)
-      for (const child of el.children) if (sticksOut(child.getBoundingClientRect(), box)) return true;
+    if (el.dataset.tight !== undefined) {
+      const [left, top] = [box.left + el.clientLeft, box.top + el.clientTop];
+      const inside = { left, top, right: left + el.clientWidth, bottom: top + el.clientHeight };
+      for (const child of el.children) if (sticksOut(child.getBoundingClientRect(), inside)) return true;
+    }
     const wide = el.scrollWidth > el.clientWidth + 1;
     const tall = el.scrollHeight > el.clientHeight + 1;
     if (wide && el.dataset.lines !== undefined) return true;
@@ -64,18 +71,26 @@ function overflows(copy, lines = {}) {
 
 /**
  * @param {object[]} sizes From the largest to the smallest; always the same list. A size may have `lines`: {name: n}, which
- *   means at most n lines of text in whatever has `data-lines="name"`.
+ *   means at most n lines of text in whatever has `data-lines="name"`. One with a `reply` differs from the one before it only
+ *   in the size of the answer (`data-lines="reply"`), and as long as there is none, nobody needs to try it.
  * @param {(root: HTMLElement, size: object) => void} dress Puts a size on the copy, the way the component itself wears it.
  * @param {string} again When this changes, there is something else in it. Within one question it only ever gets
  *   smaller: a text that grows while somebody is reading it would be odd.
- * @returns {{ref: import("react").RefObject<HTMLElement>, size: object}} `ref` belongs on the element that is as large as
- *   the room there is. `data-tight` on something in it = nothing may stick out of this one either, `data-loose` = whatever
- *   is in there looks after itself.
+ * @returns {{ref: import("react").RefObject<HTMLElement>, size: object, settled: boolean}} `ref` belongs on the element that
+ *   is as large as the room there is. `data-tight` on something in it = nothing may reach its border either,
+ *   `data-loose` = whatever is in there looks after itself. `settled` = it has been seen, so from now on a new size is a change.
  */
 export function useFit(sizes, dress, again) {
   const ref = useRef(null);
   const [at, setAt] = useState(0);
+  const [settled, setSettled] = useState(false);
   const now = useRef(0);
+  const seen = useRef(false);
+  const tell = useContext(Resized);
+  useEffect(() => {
+    seen.current = true;
+    setSettled(true);
+  }, []);
   useLayoutEffect(() => {
     const root = ref.current;
     const look = (from) => {
@@ -83,12 +98,15 @@ export function useFit(sizes, dress, again) {
       const copy = copyOf(root);
       // (not where the real one is: that may be flying in as a whole)
       (root.closest("[data-page]") ?? document.body).append(copy);
+      const answered = !!copy.querySelector('[data-lines="reply"]');
       let n = from;
       for (; n < sizes.length - 1; n++) {
+        if (sizes[n].reply && !answered) continue;
         dress(copy, sizes[n]);
         if (!overflows(copy, sizes[n].lines)) break;
       }
       copy.remove();
+      if (seen.current && n !== now.current) tell();
       now.current = n;
       setAt(n);
     };
@@ -107,6 +125,6 @@ export function useFit(sizes, dress, again) {
       gone = true;
       resized.disconnect();
     };
-  }, [again, sizes, dress]);
-  return { ref, size: sizes[at] };
+  }, [again, sizes, dress, tell]);
+  return { ref, size: sizes[at], settled };
 }

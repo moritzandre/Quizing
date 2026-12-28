@@ -3,6 +3,7 @@ import { translate } from "../../i18n/strings.js";
 import "../../i18n/show/stage.js";
 import { ROUND_TYPES } from "../../lib/model.js";
 import {
+  cardsOf,
   chatsPlay,
   contentOf,
   howTo,
@@ -71,12 +72,23 @@ describe("what is on right now", () => {
     expect(nowOf({ present, live: null })).toBe(null);
   });
 
+  const present = { roundType: "hints", q: { hints: ["red", "round", "…"] } };
+  const now = { qKey: "0-0", revealed: false, hintsShown: 1, clock: { left: 9 } };
+
   it("changes with a hint and with the answer, but not with a clock", () => {
-    const now = { qKey: "0-0", revealed: false, hintsShown: 1, clock: { left: 9 } };
-    expect(contentOf({ ...now, clock: { left: 8 } })).toBe(contentOf(now));
-    expect(contentOf({ ...now, hintsShown: 2 })).not.toBe(contentOf(now));
-    expect(contentOf({ ...now, revealed: true })).not.toBe(contentOf(now));
-    expect(contentOf(null)).toBe("");
+    const content = (news) => contentOf(present, { ...now, ...news });
+    expect(content({ clock: { left: 8 } })).toBe(content());
+    expect(content({ hintsShown: 2 })).not.toBe(content());
+    expect(content({ revealed: true })).not.toBe(content());
+    expect(contentOf(present, null)).toBe("");
+  });
+
+  it("is no hint that is open, but hasn't arrived yet", () => {
+    expect(cardsOf(present, { ...now, hintsShown: 2 })).toEqual(["red", "round"]);
+    expect(cardsOf(present, { ...now, hintsShown: 3 })).toEqual(["red", "round"]);
+    expect(contentOf(present, { ...now, hintsShown: 3 })).toBe(contentOf(present, { ...now, hintsShown: 2 }));
+    const all = { roundType: "hints", q: { hints: ["red", "round", "sour"] } };
+    expect(contentOf(all, { ...now, hintsShown: 3 })).not.toBe(contentOf(present, { ...now, hintsShown: 3 }));
   });
 });
 

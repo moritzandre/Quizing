@@ -41,17 +41,18 @@ export const STAGE = {
 
     // the table is done, the chats have some seconds left: what viewers read, and what guests read
     "show.stage.counting": "Votes are in. We're counting",
+    "show.stage.countingShort": "We're counting",
     "show.stage.chatVotes": "The chat is still voting",
     "show.stage.chatsVote": "The chats are still voting",
 
     "show.stage.hintOf": "Hint {n} of {total}",
     "show.stage.clueOf": "Clue {n} of {total}",
     "show.stage.worth": "{n} points",
+    "show.stage.worthOne": "1 point",
     "show.stage.listen": "Listen closely",
     "show.stage.watch": "Watch closely",
     "show.stage.soundOff": "Your sound is off",
     "show.stage.nobody": "Nobody had it",
-    "show.stage.noGuess": "No guess yet",
     "show.stage.km": "{n} km",
   },
   de: {
@@ -86,17 +87,18 @@ export const STAGE = {
     "show.stage.quick": "Schnelle Spieler: bis zu {n} % extra",
 
     "show.stage.counting": "Stimmen sind drin. Wir zählen",
+    "show.stage.countingShort": "Wir zählen",
     "show.stage.chatVotes": "Der Chat stimmt noch ab",
     "show.stage.chatsVote": "Die Chats stimmen noch ab",
 
     "show.stage.hintOf": "Hinweis {n} von {total}",
     "show.stage.clueOf": "Teil {n} von {total}",
     "show.stage.worth": "{n} Punkte",
+    "show.stage.worthOne": "1 Punkt",
     "show.stage.listen": "Hört genau hin",
     "show.stage.watch": "Schaut genau hin",
     "show.stage.soundOff": "Dein Ton ist aus",
     "show.stage.nobody": "Das wusste niemand",
-    "show.stage.noGuess": "Noch kein Tipp",
     "show.stage.km": "{n} km",
   },
 };

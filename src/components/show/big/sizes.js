@@ -14,7 +14,8 @@
  * @typedef {object} Size
  * @property {number} ask the question's type
  * @property {number} say that of answers, hints, names
- * @property {{ask?: number, say?: number}} [lines] so many of each and no more, or it is time for a smaller size
+ * @property {number} [reply] that of what comes later, if it can't be as large as it would like to (withReplies)
+ * @property {{ask?: number, say?: number, reply?: number}} [lines] so many of each and no more, or it is time for a smaller size
  * @property {number} [cols] how many stand side by side
  * @property {boolean} [side] the question stands beside everything else, not above it
  * @property {number} [keep] there is only room for so many of them
@@ -24,7 +25,7 @@
  * @property {boolean} [broken] a word may be broken where there is no room for all of it
  * @property {number} [field] a field of the map is at least so wide
  * @property {number} [tile] a digit or letter of a puzzle
- * @property {number} [pic] how high a picture among hints is
+ * @property {number} [pic] how high a picture among hints is, or what else needs room of its own
  * @property {number} [share] so much of the width belongs to a question that has something beside it (percent)
  */
 
@@ -33,22 +34,51 @@ const each = (size, ...ways) => ways.map((way) => ({ ...size, ...way }));
 
 const size = (ask, say, askLines, sayLines, more) => ({ ask, say, lines: { ask: askLines, say: sayLines }, ...more });
 
+const REPLIES = [80, 72, 64, 60, 56, 52, 48, 44, 40, 36, 34, 32];
+
+/**
+ * Nobody knows how long the answer will be while a question gets its size. Once it is out, whatever was there before stays
+ * as it is, and only the answer looks for a size that it has room in. So behind every size there are the same ones with a
+ * smaller answer, and only then a smaller question.
+ * @param {Size[]} list
+ * @param {"ask"|"say"|number} as how large the answer would like to be: as the question, whose place it takes; as whatever
+ *   has a board of its own (rather a little smaller in one line than with a single word in the second one); or so large
+ */
+const withReplies = (list, as) =>
+  list.flatMap((one) => {
+    const most = one[as] ?? as;
+    const smaller = REPLIES.filter((reply) => reply < most);
+    const named = (reply, lines) => ({ ...one, reply, lines: { ...one.lines, reply: lines } });
+    const inOneLine = as === "say" && [
+      { ...one, lines: { ...one.lines, reply: 1 } },
+      ...smaller.filter((reply) => reply >= Math.max(52, most * 0.7)).map((reply) => named(reply, 1)),
+      ...(one.lines.say === 1 ? [] : [named(most, one.lines.say)]),
+    ];
+    return [
+      ...(inOneLine || [{ ...one, lines: { ...one.lines, reply: one.lines?.[as] } }]),
+      ...smaller.map((reply) => named(reply, reply > 60 ? 2 : reply > 44 ? 3 : undefined)),
+    ];
+  });
+
 /** Texts that nobody has planned for: whatever it takes. */
 const LAST = [size(48, 40), size(44, 40), size(40, 36), size(36, 32), size(32, 32), size(28, 28), size(24, 24)];
 
 /** A question, and below it what was right. */
-export const SPOKEN = [
-  size(104, 88, 1, 1),
-  size(96, 80, 2, 1),
-  size(88, 80, 2, 1),
-  size(80, 72, 3, 1),
-  size(72, 64, 3, 2),
-  size(64, 60, 4, 2),
-  size(60, 56),
-  size(56, 52),
-  size(52, 48),
-  ...LAST,
-];
+export const SPOKEN = withReplies(
+  [
+    size(104, 88, 1, 1),
+    size(96, 80, 2, 1),
+    size(88, 80, 2, 1),
+    size(80, 72, 3, 1),
+    size(72, 64, 3, 2),
+    size(64, 60, 4, 2),
+    size(60, 56),
+    size(56, 52),
+    size(52, 48),
+    ...LAST,
+  ],
+  "say",
+);
 
 const bare = { bare: true };
 const broken = { broken: true };
@@ -116,7 +146,7 @@ export const lineSizes = (most) =>
 const BESIDE = { cols: 1, side: true };
 
 /**
- * A question and its options.
+ * A question and its options, and maybe a note below them once it is over (of 36 pixels if there is room).
  * @param {number} n how many there are
  * @param {boolean} wide the stage is about twice as wide as it is high
  * @returns {Size[]}
@@ -125,7 +155,7 @@ export const optionSizes = (n, wide) =>
   once(`options ${n} ${wide}`, () => {
     const upright = n === 2 ? [2, 1] : [1, 2];
     const cols = (wide ? (n === 3 ? [3, 1] : n > 4 ? [2, 3] : [2]) : upright).map((cols) => ({ cols }));
-    return [
+    const list = [
       ...each(size(96, 60, 1, 1), ...cols),
       ...each(size(88, 60, 2, 1), ...cols),
       ...each(size(80, 56, 2, 1), ...cols),
@@ -148,6 +178,7 @@ export const optionSizes = (n, wide) =>
         [20, 20, { plain: true }],
       ].flatMap(([ask, say, more]) => each(size(ask, say, undefined, undefined, more), ...cols, BESIDE)),
     ];
+    return withReplies(list, 36);
   });
 
 /** A question, the number it is about, and who said what. (On a wide stage the number is beside the track, not above it.) */
@@ -207,7 +238,7 @@ export const typedSizes = (wide) =>
     const all = (ask, say, askLines, sayLines, tile, names, more) =>
       size(ask, say, askLines, sayLines, { tile, names, ...more });
     const last = LAST.map((one) => ({ ...one, tile: 80, names: 1, ...(wide && BESIDE) }));
-    return wide
+    const list = wide
       ? [
           all(96, 88, 1, 1, 144, 2),
           all(96, 88, 2, 1, 144, 1),
@@ -233,15 +264,20 @@ export const typedSizes = (wide) =>
           all(52, 44, 5, 2, 88, 1),
           ...last,
         ];
+    return withReplies(list, "say");
   });
 
-/** Something to look at or to listen to, and a question about it: beside it on a wide stage, otherwise above it. */
-export const shownSizes = (wide) =>
-  once(`shown ${wide}`, () => {
+/**
+ * Something to look at or to listen to, and a question about it: beside it on a wide stage, otherwise above it.
+ * @param {boolean} wide
+ * @param {boolean} asked it is a question of its own, so the answer doesn't take its place
+ */
+export const shownSizes = (wide, asked) =>
+  once(`shown ${wide} ${asked}`, () => {
     const at = wide ? { side: true } : {};
     // (German has words that need half of a small stage for themselves)
     const more = wide ? [{ ...at, share: 48 }] : [];
-    return [
+    const list = [
       size(80, 72, wide ? 3 : 1, 1, at),
       size(72, 64, wide ? 4 : 2, wide ? 2 : 1, at),
       size(64, 60, wide ? 5 : 3, 2, at),
@@ -261,6 +297,7 @@ export const shownSizes = (wide) =>
         [24, 24],
       ].map(([ask, say]) => size(ask, say, undefined, undefined, wide ? { ...at, share: 54 } : at)),
     ];
+    return withReplies(list, asked ? "say" : "ask");
   });
 
 /** One hint after the other. When there are many, the first ones have to go. */
@@ -269,7 +306,7 @@ export const hintSizes = (wide) =>
     const at = wide ? { side: true } : {};
     const ask = wide ? 72 : 64;
     const all = (say, pic, more) => size(ask, say, undefined, undefined, { ...at, pic, ...more });
-    return [
+    const list = [
       all(60, 300),
       all(56, 260),
       all(52, 220),
@@ -285,6 +322,7 @@ export const hintSizes = (wide) =>
       all(40, 200, { keep: 1 }),
       ...LAST.map((last) => ({ ...last, ...at, pic: 160, keep: 1 })),
     ];
+    return withReplies(list, "ask");
   });
 
 /** Clues on a table, all of them the same size. @param {number} n how many there will be */
@@ -294,7 +332,7 @@ export const clueSizes = (n, wide) =>
     const best = wide ? (n < 4 ? n : n < 7 ? 3 : 4) : 2;
     const ways = (wide && n === 4 ? [4, 2] : [best]).map((cols) => ({ cols }));
     const others = [...ways, { cols: Math.max(1, best - 1) }];
-    return [
+    const list = [
       [80, 72],
       [72, 64],
       [72, 56],
@@ -312,6 +350,7 @@ export const clueSizes = (n, wide) =>
     ].flatMap(([ask, say, more]) =>
       each(size(ask, say, ask > 48 ? 1 : undefined, undefined, more), ...(say < 40 ? others : ways)),
     );
+    return withReplies(list, "ask");
   });
 
 /**
@@ -363,12 +402,27 @@ export const mapSizes = (beside) =>
           [28, 28, undefined, 18, plain],
           [24, 24, undefined, 16, plain],
         ];
-    return list.map(([ask, say, lines, field, more]) => size(ask, say, lines, 2, { field, side: beside, ...more }));
+    return withReplies(
+      list.map(([ask, say, lines, field, more]) => size(ask, say, lines, 2, { field, side: beside, ...more })),
+      beside ? "say" : "ask", // (beside it, the answer lies on the map)
+    );
   });
+
+/** Names that are too long for their places: the type of all of them, and in how many lines. */
+const NAMES = [
+  [48, 1],
+  [44, 1],
+  [40, 1],
+  [36, 1],
+  [40, 2],
+  [36, 2],
+  [34, 2],
+  [32, 2],
+];
 
 /**
  * A list with places that are named one by one. Where there isn't room for everything, the names stay and what is known
- * about them (`bare`) has to go.
+ * about them (`bare`) has to go, and then the question has to get smaller: once they are out, it is about the names.
  * @param {number} n how many there are
  * @param {number} shape the stage is so many times as wide as it is high
  */
@@ -379,56 +433,55 @@ export const listSizes = (n, shape) => {
     // (always the same number of columns if there is any way to do it: a place that somebody has found stays where it is)
     const best = broad ? (n > 12 ? 4 : n > 6 ? 3 : 2) : n > 12 ? 3 : wide || n > 5 ? 2 : 1;
     const ways = [best, best > 1 ? best - 1 : 2].map((cols) => ({ cols, rows: Math.ceil(n / cols) }));
-    const all = (ask, say, askLines, sayLines, more) =>
-      each(size(ask, say, askLines, sayLines, more), ...(ask < 64 ? ways : [ways[0]]));
-    const plain = { bare: true, plain: true };
+    // `say` is what every place has room for from the start, before anything is known about any of them.
+    const all = (ask, say, askLines, more) =>
+      each(size(ask, say, askLines, undefined, more), ...(ask < 64 ? ways : [ways[0]])).flatMap((one) => {
+        const named = (reply, lines, less) => ({ ...one, ...less, reply, lines: { ...one.lines, reply: lines } });
+        return [
+          { ...one, lines: { ...one.lines, reply: 1 } },
+          ...NAMES.filter(([reply]) => reply < say).map(([reply, lines]) => named(reply, lines)),
+          ...NAMES.filter(([reply]) => reply < 44).map(([reply, lines]) => named(reply, lines, bare)),
+          ...(ask > 48 ? [] : [30, 28].map((reply) => named(reply, 2, bare))),
+        ];
+      });
+    const plain = { plain: true };
     return [
-      ...all(80, 52, 1, 1),
-      ...all(72, 48, 1, 1),
-      ...all(64, 44, 1, 1),
-      ...all(64, 44, 2, 1),
-      ...all(64, 40, 2, 1),
-      ...all(64, 40, 2, 2),
-      ...all(64, 36, 2, 2),
-      ...all(64, 40, 2, 1, bare),
-      ...all(64, 36, 2, 2, bare),
-      ...all(64, 34, 2, 2, bare),
-      ...all(56, 36, 2, 2),
-      ...all(56, 34, 2, 2),
-      ...all(56, 36, 2, 2, bare),
-      ...all(56, 34, 3, 2, bare),
-      ...all(56, 34, 3, 2, plain),
-      ...all(48, 34, 3, 2, plain),
-      ...all(48, 32, 4, 2, plain),
-      ...all(40, 32, undefined, 3, plain),
-      ...all(32, 32, undefined, undefined, plain),
-      ...all(28, 28, undefined, undefined, plain),
-      ...all(24, 24, undefined, undefined, plain),
+      ...all(80, 52, 1),
+      ...all(72, 48, 1),
+      ...all(64, 44, 1),
+      ...all(64, 44, 2),
+      ...all(64, 40, 2),
+      ...all(64, 36, 2),
+      ...all(56, 36, 2),
+      ...all(56, 34, 3),
+      ...all(56, 34, 3, plain),
+      ...all(48, 34, 3, plain),
+      ...all(48, 32, 4, plain),
+      ...all(40, 32, undefined, plain),
+      ...[32, 28, 24].flatMap((px) => each(size(px, px, undefined, undefined, { ...plain, ...bare }), ...ways)),
     ];
   });
 };
 
-/** A question and a heap of short answers. @param {number} n how many there are */
-export const chipSizes = (n) =>
-  once(`chips ${n > 14}`, () =>
+/**
+ * A question and a heap of short answers. In the end there are all of them, so a question is only larger than it has to be
+ * if there will be room for them, too (`pic`).
+ * @param {boolean} many so many that nobody will read each of them: they may be a little smaller than usual
+ */
+export const chipSizes = (many) =>
+  once(`chips ${many}`, () =>
     [
-      ...(n > 14 ? [] : [[80, 60], [72, 60], [72, 56]]), // prettier-ignore
-      [64, 56],
-      [64, 52],
-      [64, 48],
-      [64, 44],
-      [64, 40],
-      [64, 36],
-      [64, 32],
-      [56, 32],
-      [48, 32],
-      [44, 32],
-      [40, 32],
-      [36, 32],
-      [32, 32],
-      [28, 28],
-      [24, 24],
-    ].map(([ask, say]) => size(ask, say)),
+      [80, 999],
+      [72, 999],
+      [64, many ? 240 : 84],
+      [56, 0],
+      [48, 0],
+      [40, 0],
+    ].flatMap(([ask, pic]) => {
+      const least = ask === 40 ? 20 : many ? 28 : 32;
+      const replies = [56, 52, 48, 44, 40, 36, 34, 32, 28, 24, 20].filter((reply) => reply >= least);
+      return [undefined, ...replies].map((reply) => size(ask, 60, undefined, undefined, { pic, reply }));
+    }),
   );
 
 /** The newest guess at a character, and as many of those before it as there is room for. */

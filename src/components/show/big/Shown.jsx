@@ -6,7 +6,7 @@
    out. "What is it?" isn't worth keeping then: the board says what it was.
    ==================================================================== */
 
-import { clipEnd, clipLadderActive, onlyHeard, openCards } from "../../../lib/model.js";
+import { clipEnd, clipLadderActive, onlyHeard } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import FusionImage from "../../FusionImage.jsx";
 import Glide from "../../Glide.jsx";
@@ -20,7 +20,7 @@ import Solution from "./Solution.jsx";
 import { shownSizes } from "./sizes.js";
 
 /** What there is to see, as large as its parent. */
-function Exhibit({ type, q, now, revealed, loud }) {
+function Exhibit({ type, q, now, cards, revealed, loud }) {
   const step = now?.step ?? 0;
   if (type === "image") return <QuizPicture url={q.url} revealed={revealed} />;
   if (type === "morph") {
@@ -29,7 +29,7 @@ function Exhibit({ type, q, now, revealed, loud }) {
   }
   if (type === "fusion")
     return <FusionImage urlA={q.urlA} urlB={q.urlB} steps={q.steps} step={step} revealed={revealed} />;
-  if (type === "jeopardy") return <Medium medium={openCards(type, q, 1)[0]} n={0} now={now} loud={loud} />;
+  if (type === "jeopardy") return <Medium medium={cards[0]} n={0} now={now} loud={loud} />;
   const parts = clipLadderActive(q) ? q.steps + 1 : 0;
   return (
     <MediaPlayer
@@ -53,7 +53,7 @@ function Exhibit({ type, q, now, revealed, loud }) {
 const WHAT = { video: "show.stage.watch", fusion: "play.whoOrWhat" };
 
 /** @param {import("./BigQuestion.jsx").Body} props */
-export default function Shown({ type, q, qKey, now, revealed, reveal, labels, wide, loud, again }) {
+export default function Shown({ type, q, qKey, now, cards, revealed, reveal, labels, wide, loud, again }) {
   const { t } = useI18n();
   const asked = type === "jeopardy" ? q.clue : ["morph", "fusion"].includes(type) ? "" : q.q;
   const clip = type === "video" || type === "clip";
@@ -61,7 +61,7 @@ export default function Shown({ type, q, qKey, now, revealed, reveal, labels, wi
   const answer = reveal?.answer || null;
   const over = !wide && !!asked; // above each other, there is only room for the answer on the lower edge of the picture
   return (
-    <Fit sizes={shownSizes(wide)} again={again}>
+    <Fit sizes={shownSizes(wide, !!asked)} again={again}>
       <Glide className={`flex min-h-0 flex-1 ${wide ? "items-center gap-8" : "flex-col gap-6"}`}>
         <Glide key="words" className={`flex shrink-0 flex-col gap-6 ${wide ? "order-2 w-(--share)" : ""}`}>
           <Ask key="ask" text={asked || t(what)} labels={labels} answer={asked ? null : answer} />
@@ -79,7 +79,7 @@ export default function Shown({ type, q, qKey, now, revealed, reveal, labels, wi
             data-loose
             className={`qn-media qn-arrive absolute inset-x-0 top-0 [container-type:size] ${over ? "bottom-10" : "bottom-0"} ${over && answer ? "qn-under" : ""}`}
           >
-            <Exhibit type={type} q={q} now={now} revealed={revealed} loud={loud} />
+            <Exhibit type={type} q={q} now={now} cards={cards} revealed={revealed} loud={loud} />
           </div>
           {over && answer && (
             <Solution text={answer} className="absolute bottom-0 left-1/2 w-max max-w-[94%] -translate-x-1/2" />

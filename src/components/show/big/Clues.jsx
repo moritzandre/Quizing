@@ -5,7 +5,6 @@
    everybody sees how many are still to come.
    ==================================================================== */
 
-import { openCards } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import Ask from "./Ask.jsx";
 import CardNumber from "./CardNumber.jsx";
@@ -15,9 +14,8 @@ import Medium from "./Medium.jsx";
 import { clueSizes } from "./sizes.js";
 
 /** @param {import("./BigQuestion.jsx").Body} props */
-export default function Clues({ q, qKey, now, revealed, reveal, labels, wide, loud, again }) {
+export default function Clues({ q, qKey, now, cards, revealed, reveal, labels, wide, loud, again }) {
   const { t } = useI18n();
-  const cards = openCards("connect", q, now?.review ? Infinity : (now?.hintsShown ?? 1));
   const all = Math.max(cards.length, q.clues?.length ?? 0);
   return (
     <Fit sizes={clueSizes(all, wide)} again={again}>

@@ -60,7 +60,7 @@ export default function SeatStage({ room, ...more }) {
       grid: !now?.revealed && now?.show?.ask?.phase === "map",
       note: t("show.stage.soundOff"),
     },
-    fit: (question) => <Fitted again={contentOf(now)}>{question}</Fitted>,
+    fit: (question) => <Fitted again={contentOf(present, now)}>{question}</Fitted>,
   };
   return <Stage room={shown} show={show} {...more} />;
 }

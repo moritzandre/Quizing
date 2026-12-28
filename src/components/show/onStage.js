@@ -8,20 +8,25 @@
    Pure. Texts come out as the names they have in i18n/show/stage.js.
    ==================================================================== */
 
-import { BATCH_NATIVE_INPUT, chatDevice } from "../../lib/model.js";
+import { BATCH_NATIVE_INPUT, chatDevice, FACE_DOWN, openCards } from "../../lib/model.js";
 import { chatPart } from "../../lib/stream/chatRound.js";
 
 /** What `live` says about the question that is on. (It can be a moment behind `present`, or ahead of it.) */
 export const nowOf = ({ present, live }) => (!live?.qKey || live.qKey === present?.qKey ? live : null);
 
+/** The hints or clues that are open, or what a jeopardy tile has to show. (The next one may be open already, but still on
+    its way.) */
+export const cardsOf = ({ roundType, q }, now) =>
+  openCards(roundType, q, now?.review ? Infinity : (now?.hintsShown ?? 1)).filter((one) => one !== FACE_DOWN);
+
 /** Changes whenever there is more (or less) to see of a question: an answer, a hint, a guess, a bid. */
-export function contentOf(now) {
+export function contentOf(present, now) {
   if (!now) return "";
-  const { revealed, hintsShown, whoknows: bid, anythingle: any, toplist: top, reveal, review } = now;
+  const { revealed, whoknows: bid, anythingle: any, toplist: top, reveal, review } = now;
   return JSON.stringify([
     revealed,
     review,
-    hintsShown,
+    cardsOf(present, now).length,
     bid && [bid.phase, bid.winnerId, bid.claimed, bid.picked.length, bid.showAll],
     any && [any.guesses.length, any.active?.name, !!any.quote, !!any.colors, any.solvedBy?.name],
     top && [top.found.length, top.active?.name],

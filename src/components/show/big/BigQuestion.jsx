@@ -5,10 +5,12 @@
    stays the same scene from the question to the answer.
    ==================================================================== */
 
-import { clipLadderActive, onlyHeard, openCards } from "../../../lib/model.js";
+import { useReducer } from "react";
+import { clipLadderActive, onlyHeard } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { TYPES } from "../../ui.jsx";
-import { chatsPlay, contentOf, nowOf, voicesOf } from "../onStage.js";
+import { cardsOf, chatsPlay, contentOf, nowOf, voicesOf } from "../onStage.js";
+import { Resized } from "../useFit.js";
 import Auction from "./Auction.jsx";
 import Choice from "./Choice.jsx";
 import Clues from "./Clues.jsx";
@@ -61,6 +63,7 @@ const MELTS = {
  * @property {string} qKey
  * @property {?object} now what `live` says about it
  * @property {boolean} revealed
+ * @property {Array<string|object>} cards the hints or clues that are open, or what a jeopardy tile has to show
  * @property {?object} reveal `live.reveal`, once the answer is out
  * @property {ReturnType<typeof voicesOf>} voices who said what, once the answer is out
  * @property {boolean} chats a chat plays along
@@ -81,19 +84,29 @@ const MELTS = {
  */
 export default function BigQuestion({ room, loud, category = "", shape, wide }) {
   const { t } = useI18n();
+  const [, drawAgain] = useReducer((n) => n + 1, 0);
   const { present } = room;
   const { roundType: type, roundTitle, qKey, q = {} } = present;
   const now = nowOf(room);
   const revealed = !!now?.revealed;
-  const Scene = type === "jeopardy" && openCards(type, q, 1).length ? Shown : (SCENES[type] ?? Spoken);
+  const cards = cardsOf(present, now);
+  const Scene = type === "jeopardy" && cards.length ? Shown : (SCENES[type] ?? Spoken);
 
   const closing = !!now?.closing && !revealed;
   const title = category || roundTitle || t(`round.${type}.label`);
   const steps = type === "hints" ? q.hints?.length : type === "connect" ? q.clues?.length : 0;
-  const at = { n: Math.min(steps, Math.max(1, now?.hintsShown ?? 1)), total: steps };
+  const at = { n: Math.max(1, cards.length), total: steps };
   const worth = now?.value > 0 && !revealed && !now.review && MELTS[type]?.(q, loud);
   const labels = closing
-    ? [{ id: "counting", text: t("show.stage.counting"), look: "key", dots: true }]
+    ? [
+        {
+          id: "counting",
+          text: t("show.stage.counting"),
+          short: t("show.stage.countingShort"),
+          look: "key",
+          dots: true,
+        },
+      ]
     : [
         now?.review && { id: "review", text: t("play.reviewBadge"), look: "key" },
         steps > 0 && !now?.review
@@ -110,24 +123,32 @@ export default function BigQuestion({ room, loud, category = "", shape, wide }) 
               spare: now?.review,
               icon: TYPES[type].icon,
             },
-        worth && { id: "worth", text: t("show.stage.worth", { n: now.value }), look: "gold", beats: true },
+        worth && {
+          id: "worth",
+          text: t(now.value === 1 ? "show.stage.worthOne" : "show.stage.worth", { n: now.value }),
+          look: "gold",
+          beats: true,
+        },
         type === "jeopardy" && q.points > 0 && { id: "points", text: String(q.points), look: "gold" },
       ].filter(Boolean);
   return (
-    <Scene
-      type={type}
-      q={q}
-      qKey={qKey}
-      now={now}
-      revealed={revealed}
-      reveal={(revealed && now.reveal) || null}
-      voices={voicesOf(now)}
-      chats={chatsPlay(room)}
-      labels={labels}
-      wide={wide}
-      shape={shape}
-      loud={loud}
-      again={`${wide} ${contentOf(now)}`}
-    />
+    <Resized value={drawAgain}>
+      <Scene
+        type={type}
+        q={q}
+        qKey={qKey}
+        now={now}
+        cards={cards}
+        revealed={revealed}
+        reveal={(revealed && now.reveal) || null}
+        voices={voicesOf(now)}
+        chats={chatsPlay(room)}
+        labels={labels}
+        wide={wide}
+        shape={shape}
+        loud={loud}
+        again={`${wide} ${contentOf(present, now)}`}
+      />
+    </Resized>
   );
 }

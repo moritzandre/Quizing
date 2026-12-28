@@ -14,6 +14,7 @@ const LOOKS = {
   gold: "bg-amber-400 text-stone-950",
   key: "bg-(--key) text-white",
   red: "bg-red-600 text-white",
+  right: "qn-right bg-emerald-600 text-white",
 };
 
 /** Three dots that wait for something. */
@@ -38,7 +39,7 @@ const LETTERS = { narrow: 15, middle: 28 };
  * @property {string} text
  * @property {string} [short] instead of it where the board is too narrow for it
  * @property {boolean} [spare] where the board is narrow, there is only room for the others
- * @property {"plain"|"gold"|"key"|"red"} [look]
+ * @property {"plain"|"gold"|"key"|"red"|"right"} [look]
  * @property {React.ElementType} [icon]
  * @property {{name: string, color?: string, emoji?: string}} [who] whom it is about
  * @property {boolean} [dots] it goes on
@@ -49,7 +50,7 @@ const LETTERS = { narrow: 15, middle: 28 };
 function Labels({ labels, className = "" }) {
   return (
     <Glide
-      className={`@container flex justify-center gap-3 whitespace-nowrap group-data-plain/fit:hidden ${className}`}
+      className={`@container flex justify-center gap-3 whitespace-nowrap transition-opacity duration-300 group-data-plain/fit:opacity-0 ${className}`}
     >
       {labels.map(({ id, text, short, spare, look = "plain", icon: Icon, who, dots, beats }) => {
         const [long, instead] =
@@ -57,9 +58,9 @@ function Labels({ labels, className = "" }) {
         return (
           <span
             key={id}
-            className={`qn-pop flex h-14 min-w-0 items-center gap-3 rounded-full border-[5px] border-white pt-1 text-[2.25rem] leading-[1.2] dark:border-stone-900 ${who ? "pl-1 pr-6" : "px-6"} ${spare ? "@max-[34rem]:hidden" : ""} ${LOOKS[look]}`}
+            className={`qn-pop flex h-14 min-w-0 items-center gap-3 rounded-full border-[5px] border-white pt-1 text-[2.25rem] leading-[1.2] dark:border-stone-900 @max-[24rem]:text-[2rem] ${who ? "pl-1 pr-6" : "px-6 @max-[24rem]:px-5"} ${spare ? "@max-[34rem]:hidden" : ""} ${LOOKS[look]}`}
           >
-            {Icon && <Icon className="-mt-1 size-9 shrink-0" strokeWidth={2.75} />}
+            {Icon && <Icon className="-mt-1 size-9 shrink-0 @max-[24rem]:hidden" strokeWidth={2.75} />}
             {who && (
               <span data-loose className="-mt-1 flex shrink-0">
                 <Avatar {...who} size="2.75rem" />
@@ -81,6 +82,9 @@ function Labels({ labels, className = "" }) {
   );
 }
 
+/** Once it has been seen, it shrinks when something else needs the room (instead of being another one all of a sudden). */
+const SHRINKS = "group-data-settled/fit:duration-500 group-data-settled/fit:ease-glide";
+
 /**
  * @param {object} props
  * @param {string} props.text
@@ -94,30 +98,33 @@ export default function Ask({ text, labels = [], answer = null, className = "", 
   // where a question had room, there is room for more than a whisper (beside something else only for a word)
   const larger = solved && answer.length * 1.5 < text.length;
   const scale = !larger ? "" : answer.length < 9 ? "scale-140" : "scale-140 group-data-side/fit:scale-100";
-  const line =
-    "text-balance text-(length:--ask) leading-[1.08] tracking-normal [grid-area:1/1] [overflow-wrap:anywhere]";
+  const line = "text-balance leading-[1.08] tracking-[-0.01em] [grid-area:1/1] [overflow-wrap:anywhere]"; // (as every headline has it)
+  const asked = `text-(length:--ask) group-data-settled/fit:transition-[font-size] ${SHRINKS}`;
   return (
-    <div className={`relative shrink-0 pt-7 group-data-plain/fit:pt-0 ${className}`}>
+    <div
+      className={`relative shrink-0 pt-7 group-data-plain/fit:pt-0 group-data-settled/fit:transition-[padding] ${SHRINKS} ${className}`}
+    >
       <div className={`rounded-[2rem] ${solved ? "qn-win" : ""}`}>
         <div
-          className={`qn-panel rounded-[2rem] border-4 px-10 pb-4 pt-11 text-center transition-colors duration-500 group-data-plain/fit:pb-3 group-data-plain/fit:pt-5 ${
+          className={`qn-panel rounded-[2rem] border-4 px-10 pb-4 pt-11 text-center transition-colors duration-500 group-data-plain/fit:pb-3 group-data-plain/fit:pt-5 group-data-settled/fit:transition-[padding,color,background-color,border-color] ${
             solved
               ? "border-emerald-500 bg-emerald-100 text-stone-950 dark:border-emerald-500 dark:bg-emerald-950 dark:text-white"
               : "border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900"
           }`}
         >
-          <div className="grid items-center">
-            {/* (it still takes up its room, so that nothing below it moves) */}
+          {/* (not wider than the board, or useFit would never notice a word that is) */}
+          <div className="grid grid-cols-[minmax(0,1fr)] items-center">
+            {/* (it still takes up its room, line by line, so that nothing below it moves) */}
             {solved && (
-              <p aria-hidden className={`invisible ${line}`}>
-                {text}
+              <p aria-hidden className={`invisible ${asked} ${line}`}>
+                <Words text={text} />
               </p>
             )}
             <h2
               key={solved ? "answer" : "question"}
               data-type={solved ? "answer" : "question"}
-              data-lines="ask"
-              className={line}
+              data-lines={solved ? "reply" : "ask"}
+              className={`${solved ? "text-(length:--reply,var(--ask))" : asked} ${line}`}
             >
               <span className={larger ? `inline-block ${scale}` : ""}>
                 <Words text={solved ? answer : text} />

@@ -164,6 +164,18 @@
 }
 .qn-media .font-pixel.qn-beat {
   font-size: 2.5rem;
+  padding-inline: 0.3em;
+}
+/* (what it is worth now, between what it was worth and what it will be: where there is little room, only now) */
+@container (max-width: 34rem) {
+  .qn-media .font-pixel.qn-beat {
+    font-size: 2rem;
+  }
+}
+@container (max-width: 26rem) {
+  .qn-media div:has(> :nth-child(4)) > div > .font-pixel:not(.qn-beat) {
+    opacity: 0;
+  }
 }
 .qn-media .qn-read {
   transition: opacity 0.3s;

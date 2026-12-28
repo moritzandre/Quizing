@@ -5,7 +5,6 @@
    them than fit, the first ones leave.
    ==================================================================== */
 
-import { openCards } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import Glide from "../../Glide.jsx";
 import Ask from "./Ask.jsx";
@@ -16,9 +15,8 @@ import Medium from "./Medium.jsx";
 import { hintSizes } from "./sizes.js";
 
 /** @param {import("./BigQuestion.jsx").Body} props */
-export default function Hints({ q, qKey, now, revealed, reveal, labels, wide, loud, again }) {
+export default function Hints({ qKey, now, cards, revealed, reveal, labels, wide, loud, again }) {
   const { t } = useI18n();
-  const cards = openCards("hints", q, now?.review ? Infinity : (now?.hintsShown ?? 1));
   return (
     <Fit sizes={hintSizes(wide)} again={again}>
       <Glide className={`flex min-h-0 flex-1 ${wide ? "items-center gap-8" : "flex-col gap-6"}`}>
