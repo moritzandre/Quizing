@@ -21,7 +21,7 @@ const en = {
   "account.first":
     "At first it only asks to read chats. Everything else stays off until you switch it on, and you see every text before anybody else does.",
   "account.onlyYou": "Only you connect. Your guests and your viewers don't have to do anything.",
-  "account.again": "Twitch will also ask about what you switched on last time: {list}.",
+  "account.again": "Twitch will ask you about reading chats, and about what you switched on last time: {list}.",
   "account.quoted": "“{what}”",
   "account.connect": "Connect with Twitch",
   "account.how":
@@ -139,7 +139,8 @@ const de = {
   "account.first":
     "Am Anfang will es nur Chats lesen. Alles andere ist aus, bis du es einschaltest, und jeden Text siehst du, bevor ihn sonst jemand sieht.",
   "account.onlyYou": "Nur du verbindest dich. Deine Gäste und Zuschauer müssen nichts tun.",
-  "account.again": "Twitch fragt dich auch gleich nach dem, was beim letzten Mal eingeschaltet war: {list}.",
+  "account.again":
+    "Twitch fragt dich nach dem Lesen der Chats und nach dem, was beim letzten Mal eingeschaltet war: {list}.",
   "account.quoted": "„{what}“",
   "account.connect": "Mit Twitch verbinden",
   "account.how":

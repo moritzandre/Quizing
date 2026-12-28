@@ -392,11 +392,12 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [] }) 
         </ul>
       </div>,
       <div key="first" className={`space-y-1.5 ${SMALL} ${COMES}`}>
-        <p>{t("account.first")}</p>
-        {again.length > 0 && (
+        {again.length > 0 ? (
           <p className="font-medium text-stone-700 dark:text-stone-200">
             {t("account.again", { list: new Intl.ListFormat(lang).format(again) })}
           </p>
+        ) : (
+          <p>{t("account.first")}</p>
         )}
         <p>{t("account.onlyYou")}</p>
       </div>,
