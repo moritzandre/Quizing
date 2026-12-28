@@ -3,8 +3,9 @@
    --------------------------------------------------------------------
    The card in the studio (components/show/TwitchAccount.jsx), what can go
    wrong with the account, and the words that the app posts in the host's
-   chat (`account.text.…`, see lib/stream/herald.js for the {words} in them).
-   Loaded together with the card.
+   chat (`account.text.…`, see lib/stream/herald.js for the {words} in them;
+   `….alone` = the chat is the only player). A quiz stands in quotation marks:
+   its title may well end with a question mark. Loaded together with the card.
    ==================================================================== */
 
 import { addStrings } from "../strings.js";
@@ -33,6 +34,8 @@ const en = {
   "account.connectedAs": "You're connected as {name}.",
   "account.disconnect": "Disconnect",
   "account.other": "Another account",
+  "account.elsewhere":
+    "In the studio, your channel is {channel}. Messages, clips and predictions would end up on {name} instead.",
   "account.left": "Disconnected. Nothing from Twitch is kept here any more.",
   "account.permission": "Twitch remembers your permission until you remove it there:",
 
@@ -90,6 +93,7 @@ const en = {
   "account.toTwitch": "Continue to Twitch",
   "account.notNow": "Not now",
 
+  "account.not.start": "The chat of {name} isn't playing this time, so this won't be posted.",
   "account.not.predict":
     "Your channel can't have predictions yet: Twitch only offers them once monetization is set up. Everything else works all the same.",
   "account.not.ads": "Twitch has nothing to say about ads on your channel, so there probably aren't any.",
@@ -118,11 +122,13 @@ const en = {
   "account.trouble.players": "A prediction needs two to ten players.",
 
   "account.text.start":
-    "We're playing {quiz}, and you're all in it: just type your answer here in the chat. The picture always says what to type. You'd rather not be counted? Type !out",
+    "We're playing “{quiz}”, and you're all in it: just type your answer here in the chat. The picture always says what to type. You'd rather not be counted? Type !out",
   "account.text.round": "Round {round} of {rounds}: {title}",
   "account.text.result": "In the lead after round {round} of {rounds}: {leader} with {points} points",
-  "account.text.end": "That was {quiz}. The win goes to {winner} with {points} points. Thanks for playing along!",
-  "account.text.clip": "{quiz}: the finale",
+  "account.text.result.alone": "After round {round} of {rounds} you have {points} points",
+  "account.text.end": "That was “{quiz}”. First place: {winner} with {points} points. Thanks for playing along!",
+  "account.text.end.alone": "That was “{quiz}”, and you've scored {points} points. Thanks for playing along!",
+  "account.text.clip": "The finale of “{quiz}”",
   "account.text.predict": "Who wins the quiz?",
 };
 
@@ -152,6 +158,8 @@ const de = {
   "account.connectedAs": "Du bist als {name} verbunden.",
   "account.disconnect": "Trennen",
   "account.other": "Anderes Konto",
+  "account.elsewhere":
+    "Im Studio ist {channel} dein Kanal. Nachrichten, Clips und Vorhersagen würden aber bei {name} landen.",
   "account.left": "Getrennt. Hier ist nichts von Twitch mehr gespeichert.",
   "account.permission": "Twitch merkt sich deine Erlaubnis, bis du sie dort entfernst:",
 
@@ -209,6 +217,7 @@ const de = {
   "account.toTwitch": "Weiter zu Twitch",
   "account.notNow": "Jetzt nicht",
 
+  "account.not.start": "Der Chat von {name} spielt diesmal nicht mit, also wird das nicht gepostet.",
   "account.not.predict":
     "Auf deinem Kanal gibt es noch keine Vorhersagen: Twitch bietet sie erst an, wenn die Monetarisierung eingerichtet ist. Alles andere geht trotzdem.",
   "account.not.ads": "Zu Werbung auf deinem Kanal sagt Twitch nichts, wahrscheinlich läuft dort also keine.",
@@ -240,11 +249,13 @@ const de = {
   "account.trouble.players": "Für eine Vorhersage braucht es zwei bis zehn Spieler.",
 
   "account.text.start":
-    "Wir spielen {quiz}, und ihr spielt mit: Schreibt eure Antwort einfach hier in den Chat. Im Bild steht immer, was gefragt ist. Ihr wollt nicht mitgezählt werden? Dann schreibt !raus",
+    "Wir spielen „{quiz}“, und ihr spielt mit: Schreibt eure Antwort einfach hier in den Chat. Im Bild steht immer, was gefragt ist. Ihr wollt nicht mitgezählt werden? Dann schreibt !raus",
   "account.text.round": "Runde {round} von {rounds}: {title}",
   "account.text.result": "In Führung nach Runde {round} von {rounds}: {leader} mit {points} Punkten",
-  "account.text.end": "Das war {quiz}. Der Sieg geht an {winner} mit {points} Punkten. Danke fürs Mitspielen!",
-  "account.text.clip": "{quiz}: das Finale",
+  "account.text.result.alone": "Nach Runde {round} von {rounds} habt ihr {points} Punkte",
+  "account.text.end": "Das war „{quiz}“. Platz 1: {winner} mit {points} Punkten. Danke fürs Mitspielen!",
+  "account.text.end.alone": "Das war „{quiz}“, und ihr habt {points} Punkte geholt. Danke fürs Mitspielen!",
+  "account.text.clip": "Das Finale von „{quiz}“",
   "account.text.predict": "Wer gewinnt das Quiz?",
 };
 

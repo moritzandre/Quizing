@@ -19,7 +19,18 @@ import { leadersOf, rankStandings } from "../model.js";
 import { ticking } from "../ticker.js";
 import { idsOf, openAccount } from "./account.js";
 import { openChannel } from "./channel.js";
-import { BEHIND, EXTRAS, compose, createHerald, factsOf, isOn, normalizeExtras, permissionsFor } from "./herald.js";
+import {
+  BEHIND,
+  EXTRAS,
+  compose,
+  createHerald,
+  factsOf,
+  isOn,
+  normalizeExtras,
+  permissionsFor,
+  playsAlong,
+  usualText,
+} from "./herald.js";
 import { openReader } from "./reader.js";
 
 /**
@@ -72,9 +83,9 @@ export function openDesk(account, { every = ticking } = {}) {
   const can = (key) => isOn(state.extras, key) && may(key);
 
   /** The host's own words, or the usual ones. */
-  const textOf = (key) => state.extras.texts[key] ?? t(`account.text.${key}`);
+  const textOf = (key, { players }) => state.extras.texts[key] ?? t(usualText(key, players));
   const factsIn = (game) => factsOf(game, (type) => t(`round.${type}.label`));
-  const titleOf = (key, game) => compose(key, textOf(key), factsIn(game), lang);
+  const titleOf = (key, game) => compose(key, textOf(key, game), factsIn(game), lang);
 
   /** Posts what the herald has handed out. */
   async function post({ kind, text }) {
@@ -117,11 +128,13 @@ export function openDesk(account, { every = ticking } = {}) {
    * seen it: a chat isn't behind, a picture is. Saying the same thing twice does no harm.
    * @param {"start"|"round"|"result"|"end"|"stop"} moment the show starts · the intro of a round is to be seen · the
    *   standings after a round are · the winner is · the show has been ended before its time
-   * @param {object} game as the app keeps it
+   * @param {object} game as the app keeps it. A player who is a chat, or brings one along, has its channel as `chat`
    * @param {{behind?: number}} [how] by how many seconds the viewers are behind, if that has been measured
    */
   function tell(moment, game, { behind = BEHIND } = {}) {
-    if (can(moment)) herald.tell(moment, textOf(moment), factsIn(game), { lang, behind });
+    // (nobody is asked to type answers into a chat that doesn't play)
+    const fits = moment !== "start" || playsAlong(game.players, get().who?.login);
+    if (can(moment) && fits) herald.tell(moment, textOf(moment, game), factsIn(game), { lang, behind });
     if (moment === "stop") herald.hush();
     if (can("predict")) {
       if (moment === "end") plans.push({ at: Date.now() + behind * 1000, act: () => bet(moment, game) });

@@ -33,7 +33,9 @@ import {
   isOn,
   normalizeExtras,
   permissionsFor,
+  playsAlong,
   troubleWith,
+  usualText,
 } from "../../lib/stream/herald.js";
 import { Lamp } from "../Devices.jsx";
 import Glide from "../Glide.jsx";
@@ -242,9 +244,11 @@ function Words({ name, text, usual, facts, by, loud, open, onOpen, onText }) {
  * @param {(extras: {on: string[], texts: Record<string, string>}) => void} props.onExtras The host has switched something
  *   on or off, or changed a text: to be stored, and to be handed to `useTwitchAccount`.
  * @param {?object} [props.quiz] The one that will be played, so that the texts look like they will.
- * @param {{name: string}[]} [props.players] The same for those who will play it.
+ * @param {{name: string, chat?: string}[]} [props.players] The same for those who will play it, as they are in a game:
+ *   `chat` = the channel whose chat it is, or whose chat plays together with this one.
+ * @param {string} [props.channel] The host's channel, as the studio knows it. If the account is another one, it is said.
  */
-export default function TwitchAccount({ twitch, onExtras, quiz, players = [] }) {
+export default function TwitchAccount({ twitch, onExtras, quiz, players = [], channel }) {
   const { t, lang } = useI18n();
   const heading = useId();
   const [wanted, setWanted] = useState(null); // the extra that Twitch has to be asked for
@@ -267,6 +271,13 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [] }) 
     },
     (type) => t(`round.${type}.label`),
   );
+
+  /** What Twitch would allow, but what won't work with those who play. */
+  const misfit = (key) => {
+    if (key === "start" && players.length && !playsAlong(players, who.login))
+      return t("account.not.start", { name: who.name });
+    return key === "predict" && players.length === 1 ? t("account.trouble.players") : null;
+  };
 
   // (A log-in takes a while. What gets changed is what is chosen by then.)
   const save = (change) => onExtras(normalizeExtras(change(twitch.get().extras)));
@@ -307,7 +318,8 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [] }) 
     const { posts, words, needs } = EXTRAS[key];
     const on = isOn(extras, key);
     const asked = (on || key === wanted) && !twitch.may(key);
-    const usual = t(`account.text.${key}`);
+    const usual = t(usualText(key, cast));
+    const wrong = !asked && (notes[key] ? t(troubleWith(key, notes[key])) : on && misfit(key));
     const pinned = key === "start" && isOn(extras, "pin");
     const lacking = [...new Set([...permissionsFor(extras), ...needs])].filter((one) => !twitch.scopes.includes(one));
     return (
@@ -346,9 +358,9 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [] }) 
             }}
           />
         )}
-        {notes[key] && !asked && (
+        {wrong && (
           <p role="status" className={`mt-2 px-3 py-2 ${NOTICE} ${COMES}`}>
-            {t(troubleWith(key, notes[key]))}
+            {wrong}
           </p>
         )}
         {key === "start" && on && !asked && extraOf("pin")}
@@ -429,6 +441,11 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [] }) 
         </Button>
       </span>
     </div>,
+    channel && channel !== who.login && (
+      <p key="elsewhere" role="status" className={`px-3 py-2 ${NOTICE} ${COMES}`}>
+        {t("account.elsewhere", { channel, name: who.name })}
+      </p>
+    ),
     waiting && !question && <Waiting key="waiting" onAgain={() => logIn({ other: true })} />,
     problem,
     <div key="chat" className={`[--i:1] ${LINE} ${COMES}`}>

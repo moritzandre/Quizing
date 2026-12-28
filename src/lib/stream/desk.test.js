@@ -53,7 +53,7 @@ const game = (more) => ({
   },
   ri: 0,
   players: [
-    { id: "a", name: "Anna", score: 40 },
+    { id: "a", name: "Anna", score: 40, chat: "nova_plays" }, // (the host, and the chat plays along with her)
     { id: "b", name: "Ben", score: 10 },
   ],
   ...more,
@@ -103,13 +103,30 @@ describe("the desk", () => {
     desk.tell("end", game({ ri: 2 }));
     await pass(60);
     expect(posted()).toEqual([
-      [1, expect.stringMatching(/^messages \[Quiz-Bot\] We're playing Friday Night.* \(pinned\)$/)],
+      [1, expect.stringMatching(/^messages \[Quiz-Bot\] We're playing “Friday Night”.* \(pinned\)$/)],
       [29, "messages [Quiz-Bot] Round 1 of 3: Music"],
       [70, "messages [Quiz-Bot] In the lead after round 1 of 3: Anna with 40 points"],
       [130, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"], // (a round without a title of its own)
       [190, "messages [Quiz-Bot] Anna!"],
     ]);
     expect(vi.getTimerCount()).toBe(0); // the clock stands still when there is nothing to wait for
+  });
+
+  it("speaks to a chat as to one that plays, alone or not, and asks nobody for answers who doesn't", async () => {
+    open(["start", "result"]);
+    for (const chat of [undefined, "ben_live"])
+      desk.tell("start", game({ players: [{ id: "a", name: "Anna", score: 0, chat }] }));
+    await pass(30);
+    expect(posted()).toEqual([]);
+    const alone = game({ players: [{ id: "chat:nova_plays", name: "Chat", score: 60, chat: "nova_plays" }] });
+    desk.tell("start", alone);
+    await pass(30);
+    desk.tell("result", alone, { behind: 0 });
+    await pass(5);
+    expect(posted()).toEqual([
+      [31, expect.stringContaining("type your answer")],
+      [61, "messages [Quiz-Bot] After round 1 of 3 you have 60 points"],
+    ]);
   });
 
   it("can say it louder, but only a message can be pinned", async () => {

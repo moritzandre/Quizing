@@ -109,6 +109,18 @@ export function marked(text) {
   return cut(line.startsWith(`${MARK} `) ? line : `${MARK} ${line}`, LONGEST);
 }
 
+/** What speaks of who is ahead. A chat that is the only player isn't ahead of anybody, so it is told in other words. */
+const RANKS = ["result", "end"];
+/**
+ * The text that counts until the host has written another one: a key of i18n/show/account.js.
+ * @param {string} key one of `EXTRAS` that has a text
+ * @param {{chat?: string}[]} players `chat` = the channel whose chat it is, or whose chat plays together with this one
+ */
+export const usualText = (key, players) =>
+  `account.text.${key}${RANKS.includes(key) && players.length === 1 && players[0].chat ? ".alone" : ""}`;
+/** Does the chat of this channel play? Only then can it be asked to type its answers. */
+export const playsAlong = (players, login) => players.some(({ chat }) => chat === login);
+
 /**
  * What the texts can speak of, out of a game as the app keeps it. (Or out of a quiz and whoever will play it.)
  * @param {{id?: string, quiz: {title: string, rounds: {title: string, type: string}[]}, ri?: number,
@@ -182,8 +194,12 @@ export function createHerald({ now = Date.now, memory } = {}) {
       if (kind === "result" && round >= rounds) return false;
       const message = compose(kind, text, facts, lang);
       if (!message) return false;
+      const at = now() + (kind === "start" ? 0 : behind * 1000);
       if (kind === "end") waiting.clear();
-      waiting.set(kind, { once, text: message, at: now() + (kind === "start" ? 0 : behind * 1000) });
+      // (what comes first in the picture is said first, also when the host was quicker than expected)
+      for (const one of waiting.values()) one.at = Math.min(one.at, at);
+      waiting.delete(kind);
+      waiting.set(kind, { once, text: message, at });
       return true;
     },
 

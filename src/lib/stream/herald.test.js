@@ -9,7 +9,9 @@ import {
   marked,
   normalizeExtras,
   permissionsFor,
+  playsAlong,
   troubleWith,
+  usualText,
 } from "./herald.js";
 import { TROUBLES } from "./account.js";
 import { STRINGS, translate } from "../../i18n/strings.js";
@@ -21,7 +23,7 @@ const players = [
   { name: "Cara", score: 10 },
 ];
 const facts = { quiz: "Friday Night", round: 2, rounds: 6, title: "Music", players };
-const usual = (lang, key) => translate(lang, `account.text.${key}`);
+const usual = (lang, key, who = players) => translate(lang, usualText(key, who));
 
 describe("what can be switched on", () => {
   it("is off until somebody switches it on, and rubbish switches nothing on", () => {
@@ -73,21 +75,35 @@ describe("the words", () => {
   it("say what happens, in both languages, and always who is writing", () => {
     const all = (lang) => MESSAGES.map((kind) => compose(kind, usual(lang, kind), facts, lang));
     expect(all("en")).toEqual([
-      expect.stringMatching(/^\[Quiz-Bot\] .*Friday Night.*!out/),
+      expect.stringMatching(/^\[Quiz-Bot\] .*“Friday Night”.*!out/),
       "[Quiz-Bot] Round 2 of 6: Music",
       "[Quiz-Bot] In the lead after round 2 of 6: Anna and Ben with 40 points",
-      expect.stringMatching(/^\[Quiz-Bot\] That was Friday Night\. .*Anna and Ben with 40 points/),
+      expect.stringMatching(/^\[Quiz-Bot\] That was “Friday Night”\. .*: Anna and Ben with 40 points/),
     ]);
     expect(all("de")).toEqual([
-      expect.stringMatching(/^\[Quiz-Bot\] .*Friday Night.*!raus/),
+      expect.stringMatching(/^\[Quiz-Bot\] .*„Friday Night“.*!raus/),
       "[Quiz-Bot] Runde 2 von 6: Music",
       "[Quiz-Bot] In Führung nach Runde 2 von 6: Anna und Ben mit 40 Punkten",
-      expect.stringMatching(/^\[Quiz-Bot\] Das war Friday Night\. .*Anna und Ben mit 40 Punkten/),
+      expect.stringMatching(/^\[Quiz-Bot\] Das war „Friday Night“\. .*: Anna und Ben mit 40 Punkten/),
     ]);
     for (const lang of ["en", "de"]) {
-      expect(compose("clip", usual(lang, "clip"), facts, lang)).toMatch(/^Friday Night/); // a title, no message
+      expect(compose("clip", usual(lang, "clip"), facts, lang)).toMatch(/^\w[^[]*Friday Night/); // a title, no message
       expect(usual(lang, "predict").length).toBeLessThanOrEqual(EXTRAS.predict.most);
     }
+  });
+
+  it("don't tell a chat that it leads when nobody plays against it", () => {
+    const chat = { name: "Chat", chat: "nova_plays", score: 60 };
+    const said = (lang, kind, who) => compose(kind, usual(lang, kind, who), { ...facts, players: who }, lang);
+    expect(said("en", "result", [chat])).toBe("[Quiz-Bot] After round 2 of 6 you have 60 points");
+    expect(said("en", "end", [chat])).toMatch(/That was “Friday Night”, and you've scored 60 points\./);
+    expect(said("de", "result", [chat])).toBe("[Quiz-Bot] Nach Runde 2 von 6 habt ihr 60 Punkte");
+    expect(said("de", "end", [chat])).toMatch(/Das war „Friday Night“, und ihr habt 60 Punkte geholt\./);
+    expect(said("en", "result", [{ ...chat, score: 0 }])).toBe(null); // nothing to be proud of
+    expect(said("en", "result", [chat, players[2]])).toMatch(/: Chat with 60 points$/);
+    expect(said("en", "result", [players[0]])).toMatch(/: Anna with 40 points$/); // (that is no chat)
+    expect(usualText("start", [chat])).toBe("account.text.start");
+    expect([playsAlong([players[0], chat], "nova_plays"), playsAlong([chat], "ben_live")]).toEqual([true, false]);
   });
 
   it("only use what belongs there: {words} that don't are left out, a sentence with a gap isn't said", () => {
@@ -169,6 +185,19 @@ describe("the herald", () => {
       [0, "start"],
       [20, "result"],
       [40, "round"],
+    ]);
+  });
+
+  it("says who leads before the next round, also when the host cuts the standings short", () => {
+    start();
+    tell("round");
+    clock += 2000; // (a round that takes no time at all)
+    tell("result", {}, { behind: 18 }); // they are to be seen when the minigame is over
+    clock += 3000;
+    tell("round", { round: 3 }, { behind: 8 }); // but the host doesn't wait for that
+    expect(hear(60)).toEqual([
+      [8, "result"],
+      [28, "round"],
     ]);
   });
 
