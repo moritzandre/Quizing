@@ -274,7 +274,7 @@ export function createCastle(mood, snap, clouds, luck) {
   const hand = paintHand(luck < 0.5 ? "flat" : "thumb", mood, warm);
   const rnd = seeded(77);
   const island = oneCloud(150, clouds, rnd);
-  const front = [oneCloud(58, clouds, rnd), oneCloud(46, clouds, rnd), oneCloud(64, clouds, rnd)];
+  const front = [58, 46, 64].map((w) => oneCloud(w, clouds, rnd, true));
   const flag = ["#f7cb55", "#df9f2f"].map(tint);
   const dark = tint("#5b6f86");
 
@@ -347,9 +347,9 @@ export function createCastle(mood, snap, clouds, luck) {
         ctx.drawImage(grip, fx + 40, snap(top + 35));
       }
       // the clouds in front of it
-      ctx.drawImage(front[0], left - 26, snap(y - 17));
-      ctx.drawImage(front[1], left + 26, snap(y - 11));
-      ctx.drawImage(front[2], left + 60, snap(y - 19));
+      ctx.drawImage(front[1], left + 27, snap(y - 7));
+      ctx.drawImage(front[0], left - 21, snap(y - 16));
+      ctx.drawImage(front[2], left + 55, snap(y - 18));
       if (since < 0) {
         // he snores: a bubble, and what comes with it
         const r = 1 + Math.round((0.5 + 0.5 * Math.sin(t * 1.7 - 1.2)) * 4);

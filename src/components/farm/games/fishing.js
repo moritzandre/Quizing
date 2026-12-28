@@ -14,7 +14,7 @@ import { shatter } from "../../recap/arcade/machine.js";
 import { glyphsForDelta } from "../../recap/recapShared.js";
 import { dice, settleDown } from "../../scene/journey.js";
 import { TAU, between, box, clamp, makeCanvas, oneOf, rasterise, smooth, withOutline } from "../../scene/pixelTools.js";
-import { LAMP } from "../palette.js";
+import { INK, LAMP } from "../palette.js";
 import { seasonAt } from "../seasons.js";
 import { ALAS, BOW, sprite } from "./art.js";
 import { JUNK, LARGE, SMALL, catchOf, lootOf } from "./catch.js";
@@ -29,6 +29,8 @@ const BITES = 5; // nobody gets more than that on the hook, however many points 
 const PLOP = 0.1; // the float is in the water again
 const STRIKE = 0.5; // it goes under
 const OUT = 0.64; // whatever it was leaves the water
+
+const LINE = INK.day;
 
 const PRIZES = ["chest", "tub", "sub", "diver"];
 const GAGS = ["ducks", "bather", "heron", "mole"];
@@ -113,7 +115,7 @@ export const fishing = {
         hop: 0, // … and how much of a hop is left of it
         jolt: 0,
         seen: -1, // how far things were in the last frame
-        bow: withOutline(a.paint(BOW), "#2b180e"),
+        bow: withOutline(a.paint(BOW), LINE),
         gauge: null,
       });
     }
@@ -129,7 +131,7 @@ export const fishing = {
       // the gauge: white and red like the ones along a river, up to the frog in the player's colour
       const post = makeCanvas(7, climb + 9);
       const pc = post.getContext("2d");
-      box(pc, 0, 0, 7, climb + 9, mood.ink);
+      box(pc, 0, 0, 7, climb + 9, LINE);
       for (let y = 1; y < climb + 8; y++)
         for (let x = 1; x < 6; x++) {
           const mark = Math.floor((climb + 7 - y) / 4) % 2;
@@ -268,13 +270,13 @@ export const fishing = {
       const my = a.hy - Math.cos(angle) * long * 0.6;
       a.tx = mx + Math.sin(over) * long * 0.44;
       a.ty = my - Math.cos(over) * long * 0.44;
-      const ink = look.mood.ink;
-      box(g, a.hx - 2 - Math.sin(angle) * 2, a.hy + 2, 3, 2, ink);
+      const wood = look.night ? "#c99a5b" : LINE; // (bamboo; it has to stand out from what is behind it)
+      box(g, a.hx - 2 - Math.sin(angle) * 2, a.hy + 2, 3, 2, LINE);
       for (let i = 0; i <= long; i++) {
         const s = i / long;
         const x = (1 - s) ** 2 * a.hx + 2 * s * (1 - s) * mx + s * s * a.tx;
         const y = (1 - s) ** 2 * a.hy + 2 * s * (1 - s) * my + s * s * a.ty;
-        g.fillStyle = i < 5 ? "#f0c983" : ink;
+        g.fillStyle = i < 5 ? "#f0c983" : wood;
         g.fillRect(Math.round(x), Math.round(y), i < 5 ? 2 : 1, 1);
       }
       box(g, a.hx + 1, a.hy, 2, 2, "#c9d6d8"); // the reel
@@ -371,8 +373,8 @@ export const fishing = {
       const busy = Math.min(1, a.pull * 2);
       const lx = waving ? a.sx - 7 : a.sx + 1 + (a.hx - 3 - a.sx) * busy;
       const ly = waving ? deck - 8 - jump + Math.sin(after * 15 + a.i) * 2 : deck + 2 - jump + (a.hy - 1 - deck) * busy;
-      sleeve(g, a, a.sx - 4, deck - 2 - jump, lx, ly, look.mood);
-      sleeve(g, a, a.sx + 6, deck - 2 - jump, a.hx, a.hy, look.mood);
+      sleeve(g, a, a.sx - 4, deck - 2 - jump, lx, ly, look.night);
+      sleeve(g, a, a.sx + 6, deck - 2 - jump, a.hx, a.hy, look.night);
       if (!a.gain && !flat && a.finished === false)
         g.drawImage(sprite("kingfisher"), Math.round(a.tx - 4), Math.round(a.ty - 9));
     };
@@ -419,7 +421,7 @@ export const fishing = {
     const float = (ctx, x, y, dip) => {
       const [X, Y] = [Math.round(x), snap(y + dip)];
       const h = Math.max(0, 5 - Math.round(dip));
-      ctx.fillStyle = look.mood.ink;
+      ctx.fillStyle = LINE;
       ctx.fillRect(X - 2, Y - 3, 5, Math.min(h, 4));
       ctx.fillStyle = "#e8482f";
       ctx.fillRect(X, Y - 5, 1, 2);

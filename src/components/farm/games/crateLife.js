@@ -82,7 +82,7 @@ export function lanternOf(night, dir, room) {
   );
   const reach = dir ? 17 : 0; // from the crate to the hook
   const R = dir ? Math.min(25, room - reach) : Math.min(15, room + 5); // of its light
-  const W = Math.max(reach + R, R * 2);
+  const W = R + (dir ? reach : R);
   const H = R + 24;
   const x0 = dir < 0 ? W : 0; // the side of the crate
   const hook = dir ? x0 + dir * reach : R;

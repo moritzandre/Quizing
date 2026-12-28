@@ -290,8 +290,8 @@ export const beanstalk = {
       const mind = Math.sin(t * 0.7 + a.i * 2);
       const wave = Math.sin(t * (up ? 15 : 5) + a.i) * (up ? 2 : Math.max(0, mind) * 2);
       const lifted = Math.max(up, smooth(0.2, 0.7, mind), a.woe > 0.1 ? 1 : 0);
-      sleeve(ctx, a, x - 6, seat - 3, x - 9 - lifted, seat + 2 - lifted * 9 + wave, mood);
-      sleeve(ctx, a, x + 5, seat - 3, x + 8, up > 0.5 ? seat - 9 - wave : seat - 6, mood);
+      sleeve(ctx, a, x - 6, seat - 3, x - 9 - lifted, seat + 2 - lifted * 9 + wave, mood.night);
+      sleeve(ctx, a, x + 5, seat - 3, x + 8, up > 0.5 ? seat - 9 - wave : seat - 6, mood.night);
       if (a.woe > 0.1)
         ctx.drawImage(alas, Math.round(x - 2), Math.round(seat - TALL - 9 - Math.abs(Math.sin(a.woe * 9)) * 2));
     };

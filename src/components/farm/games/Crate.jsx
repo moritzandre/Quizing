@@ -43,8 +43,9 @@ function planOf(crate, sign, hole, list) {
   };
   const W = Math.ceil(w / q) + OUT * 2;
   const H = Math.ceil(h / q) + OUT * 2;
-  // the room on both sides of it; is there enough for something to hang there?
-  const room = Math.floor((document.documentElement.clientWidth - w) / 2 / q) - OUT;
+  // the room beside it (on the right, where it may be a little wider than its place); is there enough
+  // for something to hang there?
+  const room = Math.floor((document.documentElement.clientWidth + w) / 2 / q) - Math.ceil(w / q) - OUT;
   const beside = room >= 32;
   const y = beside ? 30 : rect(hole).y + 16;
   const lamps = [
@@ -88,13 +89,14 @@ function Life({ plan, night, clock, won }) {
   const lanterns = useMemo(() => [-1, 1].map((dir) => lanternOf(night, beside ? dir : 0, room)), [night, beside, room]);
   const wheel = useMemo(() => beside && treadmillOf(night, clock, room), [night, clock, beside, room]);
   const rooster = useMemo(() => roosterOf(night, clock, won), [night, clock, won]);
+  const perch = Math.min(Math.round(W * 0.84), W + room - rooster.W);
   return (
     <>
       {lanterns.map((piece, i) => (
         <Piece key={i} piece={piece} x={lamps[i][0] - piece.flame[0]} y={lamps[i][1] - piece.flame[1]} q={q} />
       ))}
       {wheel && <Piece piece={wheel} x={W} y={Math.round(H * 0.6)} q={q} />}
-      <Piece piece={rooster} x={Math.round(W * 0.84)} y={-rooster.H + 1} q={q} className="-z-10" />
+      <Piece piece={rooster} x={perch} y={-rooster.H + 1} q={q} className="-z-10" />
     </>
   );
 }
@@ -145,7 +147,7 @@ export default function Crate({ className, lanes, round, clock, won, title, name
   const front = useMemo(() => plan && (() => paintCrate({ ...plan, time, night })), [plan, time, night]);
   const cloth = useMemo(() => plan && (() => paintBlind(plan.hole.w + 2, plan.hole.h + ABOVE, night)), [plan, night]);
   const text = (
-    <div ref={list} className={`z-10 flex shrink-0 ${lanes ? "pl-1.5 pr-2 sm:pr-3" : "flex-col px-1 py-1 sm:px-5"}`}>
+    <div ref={list} className={`z-10 flex shrink-0 ${lanes ? "pl-1.5 pr-2 sm:px-3" : "flex-col px-1 py-1 sm:px-5"}`}>
       {names}
     </div>
   );

@@ -7,9 +7,10 @@
    ==================================================================== */
 
 import { withOutline } from "../../scene/pixelTools.js";
+import { INK } from "../palette.js";
 import { mix } from "./country.js";
 
-const LINE = "#2b180e";
+const LINE = INK.day; // (at night as well: they sit in the light of a lantern)
 const BOOTS = ["#d3553a", "#f2b53f", "#5f9f3c", "#3f8fb4", "#b06ab0"];
 
 // prettier-ignore
@@ -55,10 +56,10 @@ export function strand(g, x0, y0, x1, y1, w, color) {
     g.fillRect(Math.round(x0 + ((x1 - x0) * i) / len), Math.round(y0 + ((y1 - y0) * i) / len), w, w);
 }
 
-/** A player's arm from the shoulder to the hand, in the colours of the hour (see moodOf). */
-export function sleeve(g, a, x0, y0, x1, y1, { ink, night }) {
+/** A player's arm from the shoulder to the hand. */
+export function sleeve(g, a, x0, y0, x1, y1, night) {
   const [lit, shade] = night ? ["#e2d8c6", "#b5a893"] : ["#fff6e4", "#dcc9a8"];
-  strand(g, x0 - 1, y0 - 1, x1 - 1, y1 - 1, 4, ink);
+  strand(g, x0 - 1, y0 - 1, x1 - 1, y1 - 1, 4, LINE);
   strand(g, x0, y0 + 1, x1, y1 + 1, 1, shade);
   strand(g, x0 + 1, y0 + 1, x1 + 1, y1 + 1, 1, shade);
   strand(g, x0, y0, x1, y1, 1, lit);
