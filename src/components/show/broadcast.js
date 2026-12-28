@@ -155,6 +155,7 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
     const news = chat ? results({ present, live, names }, lang) : [];
     return line(news.length ? "news" : "quiet", [...news, ...best, say("next")]);
   }
+  if (live?.review) return line("quiet", [say("answers"), ...best]); // (the same questions once more: all votes are in)
   if (buzzer) return line("buzz", [say("buzzed", { name: buzzer.name }, { who: buzzer })]);
   if (chat?.ask) {
     if (chat.chats.length && chat.chats.every((one) => one.sits)) return line("wait", [say("waits")]);
