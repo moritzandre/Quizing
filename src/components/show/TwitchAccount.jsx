@@ -150,7 +150,7 @@ function Editor({ name, text, usual, onText, onDone }) {
   const { t } = useI18n();
   const field = useRef(null);
   const [draft, setDraft] = useState(text);
-  const { words, most, posts } = EXTRAS[name];
+  const { words, most, pressed } = EXTRAS[name];
   useEffect(() => {
     const el = field.current;
     el.focus();
@@ -190,7 +190,7 @@ function Editor({ name, text, usual, onText, onDone }) {
           </button>
         ))}
       </div>
-      {posts && <p className={SMALL}>{t("account.mark")}</p>}
+      {!pressed && <p className={SMALL}>{t("account.mark")}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {draft !== usual && (
           <Button type="button" variant="ghost" className="mr-auto px-2 py-1.5 text-xs" onClick={() => change(usual)}>

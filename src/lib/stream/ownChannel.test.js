@@ -256,6 +256,7 @@ describe("a prediction", () => {
   const named = ["Anna", "Ben", "Ben (2)", "Player 4", `${"\u{1F600}".repeat(12)}…`];
   const running = (titles, more) => ({
     id: "p1",
+    title: "[Quiz-Bot] Who wins the quiz?",
     status: "ACTIVE",
     outcomes: titles.map((title, i) => ({ id: `o${i + 1}`, title })),
     ...more,
@@ -274,7 +275,7 @@ describe("a prediction", () => {
     expect(await open()).toEqual({ ok: true });
     expect(asked[1].body).toEqual({
       broadcaster_id: "1",
-      title: "Who wins the quiz?",
+      title: "[Quiz-Bot] Who wins the quiz?",
       outcomes: named.map((title) => ({ title })),
       prediction_window: 120,
     });

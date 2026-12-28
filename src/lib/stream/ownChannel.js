@@ -288,7 +288,7 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
     /**
      * Lets the viewers bet on who wins. If it is open already, because the page has been loaded anew, that is fine.
      * @param {object} what
-     * @param {string} what.title
+     * @param {string} what.title it begins with "[Quiz-Bot]", whatever is written
      * @param {{id: string, name: string}[]} what.players two to ten
      * @param {number} [what.seconds] how long bets are taken
      */
@@ -305,7 +305,7 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
             {},
             {
               broadcaster_id: me(),
-              title: cut(title, TITLE),
+              title: marked(title, TITLE),
               outcomes: outcomesOf(players, unnamed, hide).map((one) => ({ title: one })),
               prediction_window: seconds,
             },

@@ -66,6 +66,7 @@ const posted = () =>
     .map(({ to, body, at }) => [at, `${to.slice(11)} ${body.message}${body.pin ? " (pinned)" : ""}`]);
 const running = {
   id: "p1",
+  title: "[Quiz-Bot] Who wins the quiz?",
   status: "ACTIVE",
   outcomes: [
     { id: "o1", title: "Anna" },
@@ -269,7 +270,7 @@ describe("the desk", () => {
     await pass(1);
     expect(asked.at(-1)).toMatchObject({
       to: "POST /predictions",
-      body: { title: "Who wins the quiz?", outcomes: [{ title: "Anna" }, { title: "Ben" }] },
+      body: { title: "[Quiz-Bot] Who wins the quiz?", outcomes: [{ title: "Anna" }, { title: "Ben" }] },
     });
     answer = () => fine(running);
     for (let i = 0; i < 3; i++) desk.tell("end", game(), { behind: 8 });

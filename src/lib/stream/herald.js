@@ -11,8 +11,9 @@
 
    - Everything is off until the host switches it on, and every text can be
      read and changed before anybody else sees it.
-   - Every message begins with "[Quiz-Bot]": in Germany it has to be seen
-     that a program writes with a person's account (§ 18 (3) MStV).
+   - Every message begins with "[Quiz-Bot]", and so does a prediction: in
+     Germany it has to be seen that a program writes with a person's account
+     (§ 18 (3) MStV). Only what the host presses a button for does without.
    - One message in twenty seconds at the most, each thing once, and never
      one per question.
    - A message is never quicker than the picture. The viewers are some
@@ -44,7 +45,8 @@ const WRITE = "user:write:chat";
 /**
  * All that can be switched on, in the order of the card.
  * `needs` = the permissions, as Twitch calls them. `words` = the {words} that its text may contain; what has none has no
- * text. `most` = so many characters. `posts` = a message that the app writes by itself, `of` = only counts with that one.
+ * text. `most` = so many characters. `posts` = a message in the chat, `pressed` = its text only appears when the host
+ * presses a button, `of` = only counts with that one.
  */
 export const EXTRAS = {
   start: { needs: [WRITE], words: ["quiz", "rounds"], most: LONGEST, posts: true },
@@ -53,7 +55,7 @@ export const EXTRAS = {
   result: { needs: [WRITE], words: ["leader", "points", "round", "rounds", "quiz"], most: LONGEST, posts: true },
   end: { needs: [WRITE], words: ["winner", "points", "quiz"], most: LONGEST, posts: true },
   loud: { needs: ["moderator:manage:announcements"], of: ["start", "round", "result", "end"] },
-  clip: { needs: ["clips:edit"], words: ["quiz"], most: 100 },
+  clip: { needs: ["clips:edit"], words: ["quiz"], most: 100, pressed: true },
   ads: { needs: ["channel:read:ads"] },
   shout: { needs: ["moderator:manage:shoutouts"] },
   predict: { needs: ["channel:manage:predictions"], words: ["quiz"], most: 45 },
@@ -100,13 +102,15 @@ export const permissionsFor = (extras) => [
 export const cut = (text, most) =>
   text.length <= most ? text : `${text.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
 
-/** Text as the app may post it: marked, in one line, not too long. "" = there is nothing to post. */
-export function marked(text) {
-  const line = String(text ?? "")
+const inOneLine = (text) =>
+  String(text ?? "")
     .replace(/\s+/g, " ")
     .trim();
+/** Text as the app may post it: marked, in one line, not too long. "" = there is nothing to post. */
+export function marked(text, most = LONGEST) {
+  const line = inOneLine(text);
   if (!line || line === MARK) return "";
-  return cut(line.startsWith(`${MARK} `) ? line : `${MARK} ${line}`, LONGEST);
+  return cut(line.startsWith(`${MARK} `) ? line : `${MARK} ${line}`, most);
 }
 
 /** What speaks of who is ahead. A chat that is the only player isn't ahead of anybody, so it is told in other words. */
@@ -149,7 +153,7 @@ export function factsOf({ id, quiz, ri = 0, players }, label) {
  * @returns {string|null} null: something the text speaks of doesn't exist (nobody leads), so there is nothing to say
  */
 export function compose(key, text, facts, lang = "en") {
-  const { words, most, posts } = EXTRAS[key];
+  const { words, most, pressed } = EXTRAS[key];
   const first = leadersOf(rankStandings(facts.players));
   const names = first.map(({ name }) => cleanName(name)).filter(Boolean);
   const leader = names.length ? new Intl.ListFormat(lang).format(names) : null;
@@ -161,7 +165,7 @@ export function compose(key, text, facts, lang = "en") {
     return known[word];
   });
   if (hole) return null;
-  return (posts ? marked(said) : cut(said.replace(/\s+/g, " ").trim(), most)) || null;
+  return (pressed ? cut(inOneLine(said), most) : marked(said, most)) || null;
 }
 
 /**

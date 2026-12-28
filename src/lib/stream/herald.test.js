@@ -87,8 +87,8 @@ describe("the words", () => {
       expect.stringMatching(/^\[Quiz-Bot\] Das war „Friday Night“\. .*: Anna und Ben mit 40 Punkten/),
     ]);
     for (const lang of ["en", "de"]) {
-      expect(compose("clip", usual(lang, "clip"), facts, lang)).toMatch(/^\w[^[]*Friday Night/); // a title, no message
-      expect(usual(lang, "predict").length).toBeLessThanOrEqual(EXTRAS.predict.most);
+      expect(compose("predict", usual(lang, "predict"), facts, lang)).toMatch(/^\[Quiz-Bot\] W.* Quiz\?$/i);
+      expect(compose("clip", usual(lang, "clip"), facts, lang)).toMatch(/^\w[^[]*Friday Night/); // (the host makes that)
     }
   });
 
@@ -140,7 +140,11 @@ describe("the words", () => {
       expect(marked(long).length).toBeLessThanOrEqual(500);
       expect(marked(long)).toMatch(/[x😀]…$/u);
     }
-    expect(compose("predict", "x".repeat(90), facts)).toHaveLength(45);
+    for (const [key, most] of [
+      ["predict", 45],
+      ["clip", 100],
+    ])
+      expect(compose(key, "x".repeat(200), facts)).toHaveLength(most);
   });
 });
 
