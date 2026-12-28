@@ -9,10 +9,12 @@ import { useEffect, useState } from "react";
 import { SkipForward } from "lucide-react";
 import { NO_SKIP } from "../lib/launch.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { useEdition } from "./EditionProvider.jsx";
 import { Button } from "./ui.jsx";
 
 export default function SkipFlight({ className = "", onSkip }) {
   const { t } = useI18n();
+  const { edition } = useEdition();
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setReady(true), NO_SKIP);
@@ -25,7 +27,7 @@ export default function SkipFlight({ className = "", onSkip }) {
       className={`qn-arrive px-3.5 py-2.5 text-sm opacity-80 hover:opacity-100 ${className}`}
       onClick={onSkip}
     >
-      <SkipForward size={16} /> {t("start.skip")}
+      <SkipForward size={16} /> {t(`start.skip.${edition}`)}
     </Button>
   );
 }

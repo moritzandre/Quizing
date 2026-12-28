@@ -5,15 +5,17 @@
 @import "./scene.css";
 @import "./space.css";
 @import "./xmas.css";
+@import "./farm.css";
 
 /* Manual (class-based) dark mode: `dark:` applies under <html class="dark">
    instead of following the OS preference, so the in-app toggle controls it. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Editions: <html> wears `space` (the standard one) or `xmas`. Their variants outrank
+/* Editions: <html> wears `space` (the standard one), `xmas` or `farm`. Their variants outrank
    `dark:` (combine as `xmas:dark:` where the two themes need to differ). */
 @custom-variant space (&:where(.space, .space *));
 @custom-variant xmas (&:where(.xmas, .xmas *));
+@custom-variant farm (&:where(.farm, .farm *));
 
 /* A default that gives way: `soft:w-full` only counts on an element that brings no width of its own.
    (Of two plain utilities for one property the later in the style sheet wins, not the later class.) */

@@ -1,0 +1,66 @@
+/* ====================================================================
+   FARM EDITION — tokens, wooden frames and keyframes
+   --------------------------------------------------------------------
+   Everything here is scoped to <html class="farm"> (EditionProvider). Like
+   space.css and xmas.css it re-tints Tailwind's palette variables, so most
+   components need no change; what else is here can't be said in utilities.
+   ==================================================================== */
+
+/* ---- palette ---- */
+.farm {
+  /* the app's accent (indigo) becomes leaf green, with a lot of sun in it */
+  --color-indigo-50: #f4fbe6;
+  --color-indigo-100: #e4f5c8;
+  --color-indigo-200: #cbeb9b;
+  --color-indigo-300: #a9da68;
+  --color-indigo-400: #82c13f;
+  --color-indigo-500: #62a226;
+  --color-indigo-600: #4a821a;
+  --color-indigo-700: #3a6718;
+  --color-indigo-800: #315317;
+  --color-indigo-900: #2a4617;
+  --color-indigo-950: #13260a;
+  --qn-count-edge: #6d2814; /* below the numbers of the countdown (Countdown.jsx) */
+}
+/* Day: neutrals are parchment and wood. */
+.farm:not(.dark) {
+  --color-stone-50: #fffaf0;
+  --color-stone-100: #fbf1dc;
+  --color-stone-200: #efdcb6;
+  --color-stone-300: #dabf8d;
+  --color-stone-400: #846a48;
+  --color-stone-500: #6b5236;
+  --color-stone-600: #553e27;
+  --color-stone-700: #432f1d;
+  --color-stone-800: #312113;
+  --color-stone-900: #24170c;
+  --color-stone-950: #170e06;
+}
+/* Night: dark walnut by lamplight. */
+.farm.dark {
+  --color-stone-300: #e8d5b4;
+  --color-stone-400: #c9ab84;
+  --color-stone-500: #a98863;
+  --color-stone-600: #7a5a3c;
+  --color-stone-700: #533a25;
+  --color-stone-800: #392717;
+  --color-stone-900: #281a0f;
+  --color-stone-950: #180f08;
+}
+
+/* The page surface: a plain sky until the painted scene behind it has loaded. */
+.farm .qn-app-bg {
+  background: linear-gradient(to bottom, #8fd3ec 0%, #cdeef0 40%, #f7f3d3 66%, #b9dc7c 74%, #7fb84a 100%);
+}
+.farm.dark .qn-app-bg {
+  background: linear-gradient(to bottom, #0b1a24 0%, #123044 40%, #235264 66%, #1f4a3a 74%, #12301f 100%);
+}
+
+/* A revealed answer: terracotta by day, honey by lamplight. */
+.farm .qn-answer {
+  color: #a3440f;
+}
+.farm.dark .qn-answer {
+  color: #ffd36b;
+  text-shadow: 0 0 22px rgb(255 190 80 / 0.4);
+}

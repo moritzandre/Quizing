@@ -217,7 +217,7 @@ const FRESH_ROUND = { ...FRESH_QUESTION, qi: 0, tile: null, batch: {}, reviewing
 /** Host-facing game screen; drives a game object via setGame (persisted by the app shell). */
 export default function PlayView({ game: saved, setGame, onExit, room }) {
   const { t } = useI18n();
-  const { edition, xmas } = useEdition();
+  const { edition } = useEdition();
   const game = { ...saved, players: dressed(saved.players) };
   const quiz = game.quiz;
   const round = quiz.rounds[game.ri];
@@ -518,7 +518,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   const deviceSig = game.players.map((p) => (p.deviceIds || []).join(".")).join("|");
   useEffect(() => {
     if (!buzzerOn || game.stage === "end") return;
-    setGame((g) => admitPhones(g, room.participants, (i) => ({ color: colorAt(i), emoji: emojiAt(i, xmas) })));
+    setGame((g) => admitPhones(g, room.participants, (i) => ({ color: colorAt(i), emoji: emojiAt(i, edition) })));
   }, [buzzerOn, room?.participants, deviceSig, qKey, game.stage === "end"]); // eslint-disable-line react-hooks/exhaustive-deps
   // In a team game they need to know the teams. (The room has forgotten them if this page was loaded anew.)
   useEffect(() => {

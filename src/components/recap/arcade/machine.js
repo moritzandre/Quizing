@@ -19,7 +19,7 @@
    Lengths are art pixels, times are seconds.
 
    Which games there are and how the machine looks is up to the edition: see
-   space/games/index.js and xmas/games/index.js.
+   the games/index.js of space, xmas and farm.
    ==================================================================== */
 
 import { FACE, colorOf, faceOf } from "../../pixelFace.js";
@@ -34,7 +34,7 @@ import { phaseFor } from "../recapShared.js";
  * @property {Record<string, object>} games By their names in RECAP_VARIANTS (lib/model.js).
  * @property {Record<string, string>} palette The colours its drawings are made of.
  * @property {string[]} sparks What the fireworks are made of.
- * @property {boolean} [hats] The players wear Santa hats.
+ * @property {string} [hats] The edition whose hats the players wear (HATS in pixelSprites.js).
  * @property {string} frame Classes for the machine itself, …
  * @property {string} hud … the colour of its edge …
  * @property {string} ink … and a class for the colour of its writing.

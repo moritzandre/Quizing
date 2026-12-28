@@ -9,7 +9,7 @@
    ==================================================================== */
 
 import { lazy } from "react";
-import { XMAS_RECAP_VARIANTS } from "../lib/model.js";
+import { RECAP_VARIANTS } from "../lib/model.js";
 import { prefersReducedMotion } from "./ui.jsx";
 import RecapBoard from "./recap/RecapBoard.jsx";
 import RecapShow from "./recap/RecapShow.jsx";
@@ -23,14 +23,19 @@ const arcade = (load) =>
       }))
       .catch(() => ({ default: RecapBoard })),
   );
-const SpaceArcade = arcade(() => import("./space/games/index.js"));
-const XmasArcade = arcade(() => import("./xmas/games/index.js"));
+const ARCADES = {
+  classic: arcade(() => import("./space/games/index.js")),
+  xmas: arcade(() => import("./xmas/games/index.js")),
+  farm: arcade(() => import("./farm/games/index.js")),
+};
+/** Whose game it is. (The host's: a TV may still be on its way into the edition the host wears.) */
+const ownerOf = (variant) => Object.keys(ARCADES).find((edition) => RECAP_VARIANTS[edition].includes(variant));
 
 /**
  * @param {object} props
  * @param {Array<{id:string,name:string,color?:string,emoji?:string,from:number,to:number}>} props.entities
  * @param {boolean} [props.present] Larger sizing for the TV.
- * @param {string} [props.variant] One of RECAP_VARIANTS / XMAS_RECAP_VARIANTS (model.js).
+ * @param {string} [props.variant] One of RECAP_VARIANTS (model.js).
  * @param {number} [props.round] 1-based round number for the title card (0 = unknown).
  * @param {number} [props.total] Total rounds (0 = unknown).
  */
@@ -39,7 +44,7 @@ export default function RoundRecap({ entities = [], present = false, variant = "
   if (prefersReducedMotion()) return <RecapBoard entities={entities} present={present} />;
   return (
     <RecapShow
-      Game={XMAS_RECAP_VARIANTS.includes(variant) ? XmasArcade : SpaceArcade}
+      Game={ARCADES[ownerOf(variant)] || ARCADES.classic}
       variant={variant}
       entities={entities}
       present={present}

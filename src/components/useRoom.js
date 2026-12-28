@@ -182,7 +182,7 @@ export function useHostRoom() {
     scoresRef.current = Array.isArray(standings) ? standings : null;
     pushStateRef.current();
   }, []);
-  // Tell the room which edition (classic / xmas) to wear.
+  // Tell the room which edition to wear.
   const setEdition = useCallback((edition) => {
     if (editionRef.current === edition) return;
     editionRef.current = edition;

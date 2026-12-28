@@ -17,7 +17,8 @@
           if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
             root.add("dark");
           }
-          root.add(localStorage.getItem("quiznight.edition") === "xmas" ? "xmas" : "space");
+          var e = localStorage.getItem("quiznight.edition");
+          root.add(e === "xmas" || e === "farm" ? e : "space");
         } catch (e) {}
       })();
     </script>

@@ -1,5 +1,5 @@
 /* ====================================================================
-   EDITION — the versions of the app: the standard one and Christmas
+   EDITION — the versions of the app: the standard one, Christmas, a farm
    --------------------------------------------------------------------
    Pure logic, no DOM. Everyone starts in the standard version ("classic");
    the switch on the home screen changes it, and this device remembers the
@@ -9,7 +9,10 @@
    ==================================================================== */
 
 /** The versions the app can wear; the first one is the default. */
-export const EDITIONS = ["classic", "xmas"];
+export const EDITIONS = ["classic", "xmas", "farm"];
+
+/** The class an edition puts on <html>: its stylesheet and the Tailwind variant of that name hang off it. */
+export const EDITION_CLASS = { classic: "space", xmas: "xmas", farm: "farm" };
 
 /** Coerce an untrusted value (from storage or the broker) to a valid edition. */
 export const normalizeEdition = (v) => (EDITIONS.includes(v) ? v : EDITIONS[0]);

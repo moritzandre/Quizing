@@ -525,23 +525,24 @@ export const ANYTHINGLE_TRAITS = [
   { key: "year", label: "Debut year", type: "number", band: ANY_CLOSE_BAND },
 ];
 
-/** Between-rounds recap minigame skins; the host picks one at random per round. */
-export const RECAP_VARIANTS = ["invaders", "race", "stacker", "whales", "cows"];
+/** The minigames between the rounds, by edition; the host picks one of its own at random. */
+export const RECAP_VARIANTS = {
+  classic: ["invaders", "race", "stacker", "whales", "cows"],
+  xmas: ["sleigh", "tree", "snowman"],
+  farm: ["fishing", "beanstalk", "pigrace", "mine"],
+};
 
-/** The Christmas Edition's own recap minigames. */
-export const XMAS_RECAP_VARIANTS = ["sleigh", "tree", "snowman"];
-
-const recapVariantOr = (v) => (RECAP_VARIANTS.includes(v) || XMAS_RECAP_VARIANTS.includes(v) ? v : RECAP_VARIANTS[0]);
+const recapVariantOr = (v) => (Object.values(RECAP_VARIANTS).flat().includes(v) ? v : RECAP_VARIANTS.classic[0]);
 
 /**
  * The next recap minigame: random among the edition's own, never the same one
  * twice in a row.
- * @param {string} edition "classic" | "xmas"
+ * @param {string} edition One of EDITIONS (lib/edition.js).
  * @param {string|null} [previous] The skin shown after the last round.
  * @param {() => number} [rnd] Random source (0..1), replaceable in tests.
  */
 export function pickRecapVariant(edition, previous = null, rnd = Math.random) {
-  const pool = (edition === "xmas" ? XMAS_RECAP_VARIANTS : RECAP_VARIANTS).filter((v) => v !== previous);
+  const pool = (RECAP_VARIANTS[edition] || RECAP_VARIANTS.classic).filter((v) => v !== previous);
   return pool[Math.floor(rnd() * pool.length)];
 }
 

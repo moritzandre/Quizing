@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { EDITIONS } from "./edition.js";
 import {
   ytId,
   mediaSource,
@@ -59,7 +60,6 @@ import {
   normalizeLive,
   recapStory,
   RECAP_VARIANTS,
-  XMAS_RECAP_VARIANTS,
   pickRecapVariant,
   jeopardyBoard,
   boardDone,
@@ -2228,16 +2228,14 @@ describe("presenter payloads", () => {
     expect(buildLive(game(), { recapVariant: "nope" }).recapVariant).toBe("invaders");
   });
 
-  it("the Christmas recaps reach the TV as well", () => {
-    for (const v of XMAS_RECAP_VARIANTS)
+  it("the recaps of every edition reach the TV", () => {
+    for (const v of Object.values(RECAP_VARIANTS).flat())
       expect(normalizeLive(buildLive(game(), { recapVariant: v })).recapVariant).toBe(v);
   });
 
   it("pickRecapVariant stays within the edition and never repeats itself", () => {
-    for (const [edition, pool] of [
-      ["classic", RECAP_VARIANTS],
-      ["xmas", XMAS_RECAP_VARIANTS],
-    ]) {
+    expect(Object.keys(RECAP_VARIANTS)).toEqual(EDITIONS);
+    for (const [edition, pool] of Object.entries(RECAP_VARIANTS)) {
       let previous = null;
       const seen = new Set();
       for (let i = 0; i < 60; i++) {
@@ -2248,7 +2246,7 @@ describe("presenter payloads", () => {
       }
       expect(seen.size).toBe(pool.length);
     }
-    expect(pickRecapVariant("xmas", null, () => 0.999)).toBe(XMAS_RECAP_VARIANTS.at(-1));
+    expect(pickRecapVariant("xmas", null, () => 0.999)).toBe(RECAP_VARIANTS.xmas.at(-1));
   });
 
   describe("jeopardy board", () => {

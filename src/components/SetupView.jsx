@@ -40,7 +40,7 @@ const addCls = `inline-flex items-center gap-1 self-start rounded-lg px-2 py-1.5
  */
 export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) {
   const { t } = useI18n();
-  const { xmas } = useEdition();
+  const { edition } = useEdition();
   const [mode, setMode] = useState("solo");
   const [names, setNames] = useState(() => (defaults.length ? defaults : ["", ""]).map(blank));
   const [teams, setTeams] = useState(() => [blank(), blank()]);
@@ -60,7 +60,7 @@ export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) 
     profileId: p.profileId,
   }));
   // The phones come first; everyone gets the picture that is shown next to their name.
-  const face = (i) => ({ color: colorAt(i), emoji: emojiAt(i, xmas) });
+  const face = (i) => ({ color: colorAt(i), emoji: emojiAt(i, edition) });
   const manualPlayers = names
     .map((p, i) => ({ name: p.name.trim(), ...face(phonePlayers.length + i) }))
     .filter((p) => p.name);
@@ -103,7 +103,7 @@ export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) 
     name: p.name,
     score: 0,
     color: p.color || colorAt(i),
-    emoji: p.emoji || emojiAt(i, xmas),
+    emoji: p.emoji || emojiAt(i, edition),
     members: p.members,
   }));
   const crewSig = JSON.stringify(crew);
@@ -126,7 +126,7 @@ export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) 
           key={p.deviceId}
           className="qn-pop inline-flex items-center gap-2 rounded-full bg-stone-100 py-1 pl-1 pr-3 text-sm font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-200"
         >
-          <Avatar color={p.color || colorAt(i)} emoji={p.emoji || emojiAt(i, xmas)} name={p.name} size={26} />
+          <Avatar color={p.color || colorAt(i)} emoji={p.emoji || emojiAt(i, edition)} name={p.name} size={26} />
           {p.name}
           {/* whoever closes the page can't say goodbye, and somebody's second phone is one too many */}
           <button

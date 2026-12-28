@@ -2,9 +2,10 @@
    EDITION KIT — the pieces every edition brings in its own design
    --------------------------------------------------------------------
    The game asks for "the round gate" or "the buzzer" and gets a present
-   and a bauble at Christmas, a warp gate and a planet otherwise. Each
-   edition exports the same names from its own kit (space/kit.jsx and
-   xmas/kit.jsx), which is one chunk that only that edition downloads.
+   and a bauble at Christmas, a plant and a radish on the farm, a warp gate
+   and a planet otherwise. Each edition exports the same names from its own
+   kit (space/kit.jsx, xmas/kit.jsx and farm/kit.jsx), which is one chunk
+   that only that edition downloads.
 
    A piece must never take the game down with it: until the chunk is there,
    and for good when it can't be loaded (offline, or replaced by a new
@@ -22,6 +23,7 @@ import { Avatar, FOCUS, PLAYER_COLORS, TYPES, accentFor } from "./ui.jsx";
 const SOURCES = {
   classic: () => import("./space/kit.jsx"),
   xmas: () => import("./xmas/kit.jsx"),
+  farm: () => import("./farm/kit.jsx"),
 };
 
 const loading = {}; // edition → promise

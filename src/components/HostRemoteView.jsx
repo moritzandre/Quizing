@@ -23,7 +23,6 @@ import {
   RotateCcw,
   Maximize,
   Pause,
-  Rocket,
   Tv,
   Wifi,
   WifiOff,
@@ -46,6 +45,7 @@ import {
   Avatar,
   Button,
   ScoreGain,
+  SetOffIcon,
   Words,
 } from "./ui.jsx";
 import {
@@ -254,7 +254,7 @@ export default function HostRemoteView({ code }) {
       <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
         {stage === "lobby" ? t("start.lobby") : t("start.facts", { rounds: present.total, n: standings.length })}
       </p>
-      <Glide className="mt-3 flex flex-wrap justify-center gap-2 xmas:gap-y-3">
+      <Glide className="mt-3 flex flex-wrap justify-center gap-2 xmas:gap-y-3 farm:gap-y-3">
         {standings.map((s) => (
           <span key={s.id} title={s.name} className="qn-pop inline-flex">
             <Avatar color={s.color} emoji={s.emoji} name={s.name} size={36} />
@@ -283,7 +283,7 @@ export default function HostRemoteView({ code }) {
           {TypeIcon && <TypeIcon size={15} className="shrink-0" />}
           <span className="truncate font-medium text-stone-700 dark:text-stone-200">
             {stage === "lobby"
-              ? t("start.board")
+              ? t(`start.board.${edition}`)
               : stage === "start"
                 ? t(`start.headline.${edition}`)
                 : roundLabel || t("host.title")}
@@ -357,7 +357,7 @@ export default function HostRemoteView({ code }) {
         <Glide key="controls" className="grid grid-cols-2 gap-2.5">
           {stage === "start" && (
             <Button key="launch" className={`${WIDE} py-5 text-xl`} onClick={() => sendCtrl("start")}>
-              <Rocket size={22} className="xmas:hidden" /> {t("start.button")}
+              <SetOffIcon /> {t("start.button")}
             </Button>
           )}
           {waiting && (

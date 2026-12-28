@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { STRINGS, translate } from "./strings.js";
-import { RECAP_VARIANTS, ROUND_TYPES, XMAS_RECAP_VARIANTS } from "../lib/model.js";
+import { RECAP_VARIANTS, ROUND_TYPES } from "../lib/model.js";
 
 // English ordinals need their own word ("8th"), German ones only the number ("8."); callers pass both.
 const holes = (s) => (s.replace("{nth}", "{n}").match(/\{\w+\}/g) || []).sort();
@@ -19,8 +19,7 @@ describe("string catalogs", () => {
   it("name every round type and every recap minigame", () => {
     for (const type of ROUND_TYPES)
       for (const part of ["label", "desc"]) expect(STRINGS.en).toHaveProperty([`round.${type}.${part}`]);
-    for (const variant of [...RECAP_VARIANTS, ...XMAS_RECAP_VARIANTS])
-      expect(STRINGS.en).toHaveProperty([`recap.${variant}`]);
+    for (const variant of Object.values(RECAP_VARIANTS).flat()) expect(STRINGS.en).toHaveProperty([`recap.${variant}`]);
   });
 
   it("fall back to English, then to the key", () => {

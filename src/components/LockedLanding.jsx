@@ -23,7 +23,7 @@ import { Button, EditionSwitch, PANE, ThemeToggle, cardCls, colorAt, emojiAt } f
  */
 export default function LockedLanding({ admin, onHostOffline }) {
   const { t } = useI18n();
-  const { xmas } = useEdition();
+  const { edition } = useEdition();
   const [signingIn, setSigningIn] = useState(false);
   const [who] = useState(() => Math.floor(Math.random() * 100)); // somebody to play with, a new one each time
   return (
@@ -33,7 +33,7 @@ export default function LockedLanding({ admin, onHostOffline }) {
         <LanguageToggle />
         <ThemeToggle />
       </div>
-      <AvatarGlobe color={colorAt(who)} emoji={emojiAt(who, xmas)} zoom={2.6} every={9} />
+      <AvatarGlobe color={colorAt(who)} emoji={emojiAt(who, edition)} zoom={2.6} every={9} />
       <div className="mt-2">
         <Wordmark className="text-5xl sm:text-6xl" />
       </div>

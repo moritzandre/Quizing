@@ -120,7 +120,7 @@ function drawBoots(ctx, x, y, step) {
  * @param {ReturnType<import("../scene/particles.js").createParticles>} fx The scene's sparks and smoke.
  */
 export function createFlight(fx) {
-  const crew = createCrew((color, emoji, i) => faceOf(colorOf(color), emoji, { hats: true, i }), sleighPlan);
+  const crew = createCrew((color, emoji, i) => faceOf(colorOf(color), emoji, { hats: "xmas", i }), sleighPlan);
   let trip = null; // for the current size and theme
   let since = null; // when the countdown began (ms), null = everybody waits
   let clock = 0; // a clock of its own for everything that waits

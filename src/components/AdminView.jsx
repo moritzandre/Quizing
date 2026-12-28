@@ -51,7 +51,7 @@ const fmtDate = (iso, lang) => {
 
 /** Edit any player (admin-gated): name, avatar, remove PIN lock, delete. */
 function EditPlayerModal({ player, onClose, onChanged, t }) {
-  const { xmas } = useEdition();
+  const { edition } = useEdition();
   const [name, setName] = useState(player.name || "");
   const [emoji, setEmoji] = useState(player.emoji || PLAYER_SPRITES[0]);
   const [color, setColor] = useState(player.color || PLAYER_COLORS[0]);
@@ -118,7 +118,7 @@ function EditPlayerModal({ player, onClose, onChanged, t }) {
 
       <p className="mb-1.5 font-pixel text-[8px] uppercase tracking-widest text-stone-400">{t("admin.character")}</p>
       <div className="flex flex-wrap gap-1.5">
-        {spritesFor(xmas).map((key) => (
+        {spritesFor(edition).map((key) => (
           <button
             type="button"
             key={key}

@@ -1,19 +1,21 @@
 /* ====================================================================
    WORDMARK — the app's name as a headline
    --------------------------------------------------------------------
-   Its full stop is up to the edition (TitleDot in kit.jsx). In the Christmas
-   Edition the Q wears a Santa hat.
+   Its full stop is up to the edition (TitleDot in kit.jsx), and so is what the
+   Q wears: a Santa hat at Christmas, one of straw on the farm.
    ==================================================================== */
 
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
 import { TitleDot } from "./kit.jsx";
-import { SantaHat } from "./pixelAvatar.jsx";
+import { Hat } from "./pixelAvatar.jsx";
+import { HATS } from "./pixelSprites.js";
 
 /** @param {{className?: string}} props Its size. */
 export default function Wordmark({ className = "" }) {
   const { t } = useI18n();
-  const { xmas } = useEdition();
+  const { edition } = useEdition();
+  const special = edition in HATS;
   return (
     <>
       <h1
@@ -22,9 +24,9 @@ export default function Wordmark({ className = "" }) {
         <span className="qn-word">
           <span className="relative">
             Q
-            {xmas && (
+            {special && (
               <span aria-hidden className="absolute -left-[0.08em] top-[0.12em] size-[0.78em]">
-                <SantaHat />
+                <Hat edition={edition} />
               </span>
             )}
           </span>
@@ -35,8 +37,10 @@ export default function Wordmark({ className = "" }) {
           <TitleDot />
         </span>
       </h1>
-      {xmas && (
-        <p className="mt-2 font-pixel text-[10px] uppercase text-red-700 dark:text-amber-300">{t("xmas.edition")}</p>
+      {special && (
+        <p className="mt-2 font-pixel text-[10px] uppercase text-red-700 dark:text-amber-300 farm:text-[#8f3517] farm:dark:text-amber-300">
+          {t(`${edition}.edition`)}
+        </p>
       )}
     </>
   );

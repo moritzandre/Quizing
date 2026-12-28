@@ -13,7 +13,8 @@ describe("launch", () => {
 
   it("has words for it in every edition", () => {
     for (const edition of EDITIONS)
-      for (const key of ["start.headline", "start.now"]) expect(STRINGS.en).toHaveProperty([`${key}.${edition}`]);
+      for (const key of ["headline", "now", "board", "skip", "phone"])
+        expect(STRINGS.en).toHaveProperty([`start.${key}.${edition}`]);
   });
 
   it("tells the scenery only what it needs to know about the players", () => {

@@ -6,21 +6,21 @@
    minigames between the rounds, and for the crew that travels along.
    ==================================================================== */
 
-import { BARE_HEADED, EYES, FESTIVE, SANTA_HAT, SPRITES, XMAS_SPRITES, mirrorRow, shade } from "./pixelSprites.js";
+import { ALL_DRAWINGS, EYES, HATS, PAINTS, SPRITES, mirrorRow, shade, wearsHat } from "./pixelSprites.js";
 import { box, makeCanvas, rasterise, stamp } from "./scene/pixelTools.js";
 
 /** An avatar's diameter. */
 export const FACE = 15;
-/** Where the Santa hat sits, seen from the avatar's upper left corner. */
-const HAT = { x: 1.5, y: -5 };
+/** Where an edition's hat sits, seen from the avatar's upper left corner. */
+const HAT_AT = { xmas: { x: 1.5, y: -5 }, farm: { x: 0, y: -4 } };
 
 /** A player's colour, or one that will do. */
 export const colorOf = (color) => (/^#[0-9a-f]{6}$/i.test(color) ? color : "#6366f1");
 
 /** An avatar as a round badge: with its eyes open, and shut. */
 export function paintFace(color, emoji) {
-  const rows = (SPRITES[emoji] || XMAS_SPRITES[emoji] || SPRITES.ghost).map(mirrorRow);
-  const palette = { ...FESTIVE, D: shade(color, -0.42), L: shade(color, 0.4) };
+  const rows = (ALL_DRAWINGS[emoji] || SPRITES.ghost).map(mirrorRow);
+  const palette = { ...PAINTS, D: shade(color, -0.42), L: shade(color, 0.4) };
   const eyes = EYES[emoji];
   const mid = (FACE - 1) / 2;
   return [false, true].map((shut) => {
@@ -39,22 +39,22 @@ export function paintFace(color, emoji) {
   });
 }
 
-let hat = null;
+const hats = {}; // edition → its hat, painted
 
 /**
  * How to draw somebody's face: `(ctx, x, y, t)` with its middle at x/y. It blinks now and then.
  * @param {string} color
  * @param {string} emoji
- * @param {{hats?: boolean, i?: number}} [look] `hats` = with a Santa hat, unless it has something on its
- *   head already; `i` = they don't all blink at once.
+ * @param {{hats?: string, i?: number}} [look] `hats` = with the hat of that edition, unless it has something
+ *   on its head already; `i` = they don't all blink at once.
  */
-export function faceOf(color, emoji, { hats = false, i = 0 } = {}) {
+export function faceOf(color, emoji, { hats: edition, i = 0 } = {}) {
   const faces = paintFace(color, emoji);
-  const covered = hats && !BARE_HEADED.has(emoji);
-  if (covered) hat ??= rasterise(SANTA_HAT);
+  const hat = wearsHat(edition, emoji) && (hats[edition] ??= rasterise(HATS[edition], PAINTS));
+  const at = HAT_AT[edition];
   return (ctx, x, y, t) => {
     const shut = (t * 0.7 + i * 0.63) % 3 < 0.09;
     ctx.drawImage(faces[shut ? 1 : 0], x - FACE / 2, y - FACE / 2);
-    if (covered) ctx.drawImage(hat, x - FACE / 2 + HAT.x, y - FACE / 2 + HAT.y);
+    if (hat) ctx.drawImage(hat, x - FACE / 2 + at.x, y - FACE / 2 + at.y);
   };
 }

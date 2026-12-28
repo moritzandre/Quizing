@@ -2,16 +2,17 @@
    EDITION PROVIDER — which version of the app is on right now
    --------------------------------------------------------------------
    React binding over lib/edition.js. Holds this device's choice
-   (quiznight.edition: classic | xmas, classic by default) and, on phones /
-   TV / host remote, the edition the HOST broadcasts, which wins while in a
-   room.
+   (quiznight.edition: classic | xmas | farm, classic by default) and, on
+   phones / TV / host remote, the edition the HOST broadcasts, which wins
+   while in a room.
    Puts the edition's class on <html> (like `dark`): `space` for the
-   standard one, `xmas` for Christmas. The variants of the same name and the
-   colours in space.css / xmas.css hang off it. Also picks the sound set.
+   standard one, `xmas` and `farm` for the others. The variants of the same
+   name and the colours in the stylesheets of the same name hang off it. Also
+   picks the sound set.
    ==================================================================== */
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { normalizeEdition } from "../lib/edition.js";
+import { EDITIONS, EDITION_CLASS, normalizeEdition } from "../lib/edition.js";
 import { setSoundEdition } from "../lib/sound.js";
 
 const EDITION_KEY = "quiznight.edition";
@@ -38,8 +39,7 @@ export function EditionProvider({ children }) {
   const edition = followed || choice;
 
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle("xmas", edition === "xmas");
-    document.documentElement.classList.toggle("space", edition !== "xmas");
+    for (const e of EDITIONS) document.documentElement.classList.toggle(EDITION_CLASS[e], e === edition);
     setSoundEdition(edition);
   }, [edition]);
 
@@ -68,7 +68,7 @@ export function useEdition() {
 /**
  * Wear the host's edition while this page is in a room (null = not known yet, so
  * the device's own setting applies). Reverts when the page is left.
- * @param {"classic"|"xmas"|null} edition
+ * @param {"classic"|"xmas"|"farm"|null} edition
  */
 export function useFollowEdition(edition) {
   const { follow } = useEdition();

@@ -587,7 +587,7 @@ export default function RoundBody({
         {wkk.phase === "auction" ? (
           <Glide className="mt-[4vh] flex flex-col items-center gap-[3vh]">
             <p
-              className={`qn-arrive text-3xl font-bold ${SCENE_PLATE} text-violet-700 dark:text-violet-300 xmas:dark:text-amber-300`}
+              className={`qn-arrive text-3xl font-bold ${SCENE_PLATE} text-violet-700 dark:text-violet-300 xmas:dark:text-amber-300 farm:text-[#8f3517] farm:dark:text-amber-300`}
             >
               {t("play.wkAuctionTitle")}
             </p>

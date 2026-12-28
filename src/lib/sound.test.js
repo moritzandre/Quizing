@@ -3,9 +3,11 @@ import { EDITIONS } from "./edition.js";
 import { LAUNCH } from "./launch.js";
 
 const KINDS =
-  "reveal correct wrong timeup buzz win fanfare select coin levelup zap shatter thud moo sparkle rattle unwrap jingle warp toy first launch".split(
+  "reveal correct wrong timeup buzz win fanfare select coin levelup zap shatter thud moo sparkle warp toy first launch".split(
     " ",
   );
+/** What is only to be heard in one edition. */
+const OWN = { xmas: ["rattle", "unwrap", "jingle"], farm: ["sow", "bloom"] };
 
 /** Web Audio, as far as lib/sound.js needs it. It writes down what is done to it, and what a browser would refuse. */
 const made = { gains: [], sources: [], wrong: [] };
@@ -86,13 +88,11 @@ describe("sounds", () => {
   it("can all be played, in every edition", () => {
     for (const edition of EDITIONS) {
       sound.setSoundEdition(edition);
-      for (const kind of KINDS) {
+      for (const kind of [...KINDS, ...(OWN[edition] || [])]) {
         const before = made.sources.length;
         sound.playSound(kind);
         expect(made.wrong, `${edition}: ${kind}`).toEqual([]);
-        // (what only belongs to Christmas has no sound in space)
-        if (edition === "xmas" || !["rattle", "unwrap", "jingle"].includes(kind))
-          expect(made.sources.length, `${edition}: ${kind}`).toBeGreaterThan(before);
+        expect(made.sources.length, `${edition}: ${kind}`).toBeGreaterThan(before);
       }
     }
   });

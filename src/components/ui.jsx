@@ -6,8 +6,8 @@
    ==================================================================== */
 
 import { useState, useEffect, useRef } from "react";
-import { PixelSprite, SantaHat } from "./pixelAvatar.jsx";
-import { SPRITE_KEYS, XMAS_SPRITE_KEYS, BARE_HEADED } from "./pixelSprites.js";
+import { PixelSprite, Hat } from "./pixelAvatar.jsx";
+import { ALL_DRAWINGS, FARM_SPRITE_KEYS, SPRITE_KEYS, XMAS_SPRITE_KEYS, wearsHat } from "./pixelSprites.js";
 import { useEdition } from "./EditionProvider.jsx";
 import {
   MessageSquare,
@@ -37,6 +37,8 @@ import {
   Volume2,
   VolumeX,
   Rocket,
+  Sprout,
+  Tractor,
   TreePine,
 } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -250,25 +252,26 @@ export const PLAYER_COLORS = [
 export const PLAYER_SPRITES = SPRITE_KEYS;
 export const PLAYER_EMOJI = SPRITE_KEYS;
 /** Every character an avatar can be, whichever edition is on (a Santa picked in December stays one). */
-export const ALL_SPRITES = [...SPRITE_KEYS, ...XMAS_SPRITE_KEYS];
-/** The characters to offer: the Christmas Edition puts its own first. */
-export const spritesFor = (xmas) => (xmas ? [...XMAS_SPRITE_KEYS, ...SPRITE_KEYS] : SPRITE_KEYS);
+export const ALL_SPRITES = Object.keys(ALL_DRAWINGS);
+const OWN_SPRITES = { xmas: XMAS_SPRITE_KEYS, farm: FARM_SPRITE_KEYS };
+/** The characters to offer: an edition that has some of its own puts them first. */
+export const spritesFor = (edition) => [...(OWN_SPRITES[edition] || []), ...SPRITE_KEYS];
 export const colorAt = (i) => PLAYER_COLORS[((i % PLAYER_COLORS.length) + PLAYER_COLORS.length) % PLAYER_COLORS.length];
-export const spriteAt = (i, xmas = false) => {
-  const keys = spritesFor(xmas);
+export const spriteAt = (i, edition) => {
+  const keys = spritesFor(edition);
   return keys[((i % keys.length) + keys.length) % keys.length];
 };
 export const emojiAt = spriteAt;
 
 /**
  * Player avatar: a pixel-art character (sprite key in `emoji`) on a colored tile,
- * else the name's initial. In the Christmas Edition everyone gets a Santa hat.
+ * else the name's initial. At Christmas everyone gets a Santa hat, on the farm one of straw.
  * `size` is a number of pixels, or a CSS length for one that grows with the text ("1.6em").
  */
 export function Avatar({ color, emoji, name, size = 28, className = "" }) {
   const part = (share) => (typeof size === "number" ? Math.round(size * share) : `calc(${size} * ${share})`);
-  const { xmas } = useEdition();
-  const hat = xmas && !BARE_HEADED.has(emoji);
+  const { edition } = useEdition();
+  const hat = wearsHat(edition, emoji);
   const tile = color || "#78716c";
   const base = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full leading-none shadow-sm ring-2 ring-white/70 dark:ring-white/15 ${hat ? "" : className}`;
   const disc = (
@@ -292,7 +295,7 @@ export function Avatar({ color, emoji, name, size = 28, className = "" }) {
       style={{ width: size, height: size }}
     >
       {disc}
-      <SantaHat />
+      <Hat edition={edition} />
     </span>
   );
 }
@@ -430,15 +433,16 @@ export const BAR = `flex items-center justify-between gap-2 px-1 py-0.5 sm:px-2 
 
 /** Standard button with dark / accent / outline / ghost / danger variants.
     Subtly 8-bit: blocky corners + a hard "arcade" shadow that presses flat.
-    In space they glow violet / blue, at Christmas they are Santa red / fir green;
-    what else an edition does to them is in its style sheet (`qn-key`). */
+    In space they glow violet / blue, at Christmas they are Santa red / fir green, on the
+    farm terracotta / leaf green; what else an edition does to them is in its style sheet
+    (`qn-key`). */
 export function Button({ variant = "dark", className = "", children, ...props }) {
   const off =
     "disabled:bg-stone-200 disabled:bg-none disabled:text-stone-400 disabled:shadow-none dark:disabled:bg-stone-800 dark:disabled:text-stone-500";
   const variants = {
-    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d]",
+    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d] farm:bg-linear-to-b farm:from-[#c9592f] farm:to-[#a03f1f] farm:shadow-[0_4px_0_0_#6d2814]",
     accent:
-      "qn-key text-white hover:brightness-115 bg-linear-to-b from-sky-500 to-blue-700 shadow-[0_4px_0_0_#173a8f] xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_4px_0_0_#14532d]",
+      "qn-key text-white hover:brightness-115 bg-linear-to-b from-sky-500 to-blue-700 shadow-[0_4px_0_0_#173a8f] xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_4px_0_0_#14532d] farm:from-[#5f9d26] farm:to-[#477d19] farm:shadow-[0_4px_0_0_#2f5311]",
     outline:
       "border border-stone-300 bg-white/90 text-stone-900 hover:bg-white dark:border-stone-600 dark:bg-stone-900/90 dark:text-stone-100 dark:hover:bg-stone-800",
     ghost: "text-stone-500 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200",
@@ -504,7 +508,7 @@ export function Segments({ options, value, onChange, label, className = "" }) {
     >
       <span
         aria-hidden
-        className="absolute inset-y-1 left-1 rounded-lg bg-violet-600 transition-transform duration-500 ease-spring xmas:bg-red-700"
+        className="absolute inset-y-1 left-1 rounded-lg bg-violet-600 transition-transform duration-500 ease-spring xmas:bg-red-700 farm:bg-[#a8451f]"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }}
       />
       {options.map(({ key, label: text, icon: Icon }) => (
@@ -513,7 +517,7 @@ export function Segments({ options, value, onChange, label, className = "" }) {
           type="button"
           aria-pressed={value === key}
           onClick={() => onChange(key)}
-          className={`relative inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-300 ${FOCUS} ${
+          className={`relative inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-300 ${options.length > 2 ? "max-sm:px-2.5 max-sm:[&>svg]:hidden" : ""} ${FOCUS} ${
             value === key
               ? "text-white"
               : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"
@@ -628,6 +632,14 @@ export function SoundToggle({ className = "" }) {
   );
 }
 
+/** On the button that starts the quiz: what everybody travels with. (Santa's sleigh has no icon.) */
+export const SetOffIcon = () => (
+  <>
+    <Rocket size={22} className="hidden space:block" />
+    <Tractor size={22} className="hidden farm:block" />
+  </>
+);
+
 /** Sun/moon button that flips the app between light and dark. */
 export function ThemeToggle({ className = "" }) {
   const { t } = useI18n();
@@ -644,9 +656,10 @@ export function ThemeToggle({ className = "" }) {
 const VERSIONS = [
   { key: "classic", icon: Rocket },
   { key: "xmas", icon: TreePine },
+  { key: "farm", icon: Sprout },
 ];
 
-/** Switches between the standard version and the Christmas Edition. */
+/** Switches between the versions of the app. */
 export function EditionSwitch({ className = "" }) {
   const { t } = useI18n();
   const { edition, setEdition } = useEdition();

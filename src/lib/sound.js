@@ -3,13 +3,15 @@
    --------------------------------------------------------------------
    Short synthesized cues for game moments, with a persisted mute.
    Framework-free; components call playSound(kind) and toggle via setMuted.
-   The Christmas Edition swaps in its own set (struck bells, sleigh bells,
-   carol fanfares) via setSoundEdition. Every call is also announced as a
-   cue (lib/cues.js), so the scenery reacts even when the sound is muted.
+   Every other edition swaps in its own set via setSoundEdition: struck bells,
+   sleigh bells and carol fanfares at Christmas, what is to be heard on a farm
+   (farmSounds.js). Every call is also announced as a cue (lib/cues.js), so the
+   scenery reacts even when the sound is muted.
    ==================================================================== */
 
 import { emitCue } from "./cues.js";
 import { carolNotes, noteHz } from "../data/carols.js";
+import { FARM_SEQUENCES } from "./farmSounds.js";
 
 const MUTE_KEY = "quiznight.muted";
 
@@ -328,10 +330,11 @@ const XMAS_SEQUENCES = {
   ],
 };
 
-let edition = "classic";
-/** Pick the sound set: "xmas" or "classic" (driven by EditionProvider). */
-export function setSoundEdition(next) {
-  edition = next === "xmas" ? "xmas" : "classic";
+const SETS = { classic: SEQUENCES, xmas: XMAS_SEQUENCES, farm: FARM_SEQUENCES };
+let set = SEQUENCES;
+/** Pick the sound set of an edition (driven by EditionProvider). */
+export function setSoundEdition(edition) {
+  set = SETS[edition] || SEQUENCES;
 }
 
 let flight = null; // the sound of the last launch goes through here
@@ -363,17 +366,17 @@ export function onAudible(act) {
 
 /**
  * Play a named cue. Silent when muted or WebAudio is unavailable, but always
- * announced to the scenery. A round opens with "warp" (space), or with "rattle"
- * and "unwrap" (Christmas); "first" = this phone won the buzzer race; "toy" =
- * somebody plays with what's on the waiting screen; "launch" = the countdown and
- * the flight to the first round.
- * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"sparkle"|"rattle"|"unwrap"|"jingle"|"warp"|"toy"|"first"|"launch"} kind
+ * announced to the scenery. A round opens with "warp" (space), with "rattle"
+ * and "unwrap" (Christmas), or with "sow" and "bloom" (farm); "first" = this phone
+ * won the buzzer race; "toy" = somebody plays with what's on the waiting screen;
+ * "launch" = the countdown and the flight to the first round.
+ * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"sparkle"|"rattle"|"unwrap"|"jingle"|"sow"|"bloom"|"warp"|"toy"|"first"|"launch"} kind
  * @param {any} [detail] For the scenery only, see lib/cues.js.
  */
 export function playSound(kind, detail) {
   emitCue(kind, detail);
   if (muted) return;
-  const seq = (edition === "xmas" && XMAS_SEQUENCES[kind]) || SEQUENCES[kind];
+  const seq = set[kind] || SEQUENCES[kind];
   if (!seq) return;
   try {
     const ac = audioCtx();

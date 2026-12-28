@@ -80,11 +80,11 @@ export default function JoinView({ code }) {
   const { t } = useI18n();
   const room = usePlayerRoom(code);
   useFollowEdition(room.edition); // the phone wears what the host's screen wears
-  const { edition, xmas } = useEdition();
+  const { edition } = useEdition();
   const pb = usePlayerbase(); // optional shared playerbase (Supabase, gated)
   const [draftName, setDraftName] = useState("");
   const [teamId, setTeamId] = useState(null);
-  const sprites = spritesFor(xmas);
+  const sprites = spritesFor(edition);
   const [pickedEmoji, setPickedEmoji] = useState(() => sprites[hashIdx(room.deviceId, sprites.length)]);
   const [pickedColor, setPickedColor] = useState(() => PLAYER_COLORS[hashIdx(room.deviceId, PLAYER_COLORS.length)]);
   const [joined, setJoined] = useState(false);
@@ -526,7 +526,7 @@ export default function JoinView({ code }) {
         <p className="text-sm font-medium text-stone-600 dark:text-stone-300">{t("join.pickAvatar")}</p>
       </div>
       {/* pixel-character grid — each tile previews the sprite in the chosen colour */}
-      <div className="flex flex-wrap gap-1.5 xmas:gap-y-2.5">
+      <div className="flex flex-wrap gap-1.5 xmas:gap-y-2.5 farm:gap-y-2.5">
         {sprites.map((key) => (
           <button
             type="button"
@@ -1099,7 +1099,7 @@ export default function JoinView({ code }) {
       <h2 className="text-3xl font-bold">
         <Words text={t(soon ? "start.soon" : "join.youreIn")} />
       </h2>
-      <p className={`mt-1 text-sm ${ON_SCENE}`}>{t(soon ? "start.phone" : "join.watchScreen")}</p>
+      <p className={`mt-1 text-sm ${ON_SCENE}`}>{t(soon ? `start.phone.${edition}` : "join.watchScreen")}</p>
       <div className="mt-5">
         <AvatarGlobe {...look} name={room.name} />
         <p className={`mt-2 text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>

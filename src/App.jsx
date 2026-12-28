@@ -247,7 +247,7 @@ function App() {
           name: p.name,
           score: 0,
           color: p.color || colorAt(i),
-          emoji: p.emoji || emojiAt(i, xmas),
+          emoji: p.emoji || emojiAt(i, edition),
           ...(p.profileId ? { profileId: p.profileId } : {}),
         };
         if (deviceIds.length) base.deviceIds = deviceIds;

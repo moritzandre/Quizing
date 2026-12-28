@@ -3,19 +3,18 @@
    --------------------------------------------------------------------
    Between the lobby and the first round: the phones, the TV, the remote
    and this computer, each with a lamp that says how it is doing. The
-   sleigh or the rocket with everybody in it stands below, in the scenery
+   sleigh, the rocket or the hay wagon with everybody in it stands below, in the scenery
    (the lower quarter of the page stays free for it). The big button starts
    the countdown on every screen at once; while it takes off, there is
    nothing in front of it but the numbers.
    ==================================================================== */
 
-import { Rocket } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
 import Countdown from "./Countdown.jsx";
 import { NoRoom, PcCard, PhonesCard, RemoteCard, TvCard } from "./Devices.jsx";
 import SkipFlight from "./SkipFlight.jsx";
-import { Button, ON_SCENE, Words, cardCls } from "./ui.jsx";
+import { Button, ON_SCENE, SetOffIcon, Words, cardCls } from "./ui.jsx";
 
 /** The countdown and the flight, on the host's page. */
 export const Launching = ({ onSkip }) => (
@@ -65,7 +64,7 @@ export default function StartView({ quiz, players, room, soundOnTv, setSoundOnTv
       )}
       <div className="qn-arrive sticky bottom-3 z-10 mt-6 short:mt-4" style={{ "--i": 6 }}>
         <Button className="px-9 py-4 text-xl short:py-3.5" onClick={onStart}>
-          <Rocket size={22} className="xmas:hidden" /> {t("start.button")}
+          <SetOffIcon /> {t("start.button")}
         </Button>
       </div>
     </div>

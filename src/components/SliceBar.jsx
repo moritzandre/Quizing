@@ -14,7 +14,7 @@ const TRACK = "relative h-[0.6em] w-full overflow-hidden rounded-full border tra
 const OPEN = "border-stone-900/10 bg-stone-200 dark:border-white/15 dark:bg-stone-700";
 const LOCKED = "border-dashed border-stone-400 dark:border-stone-500";
 const FILL =
-  "absolute inset-0 origin-left bg-indigo-500 space:bg-linear-to-r space:from-violet-500 space:to-cyan-400 xmas:bg-[repeating-linear-gradient(-45deg,#dc2626_0_0.35em,#fff_0.35em_0.7em)]";
+  "absolute inset-0 origin-left bg-indigo-500 space:bg-linear-to-r space:from-violet-500 space:to-cyan-400 xmas:bg-[repeating-linear-gradient(-45deg,#dc2626_0_0.35em,#fff_0.35em_0.7em)] farm:bg-linear-to-r farm:from-[#6bab2c] farm:to-[#f7cb55]";
 
 /**
  * @param {object} props

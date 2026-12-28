@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { EDITIONS, normalizeEdition, seasonGreeting } from "./edition.js";
+import { EDITIONS, EDITION_CLASS, normalizeEdition, seasonGreeting } from "./edition.js";
 import { emitCue, onCue } from "./cues.js";
 import { STRINGS } from "../i18n/strings.js";
 
@@ -12,9 +12,10 @@ describe("edition", () => {
       expect(normalizeEdition(junk)).toBe("classic");
   });
 
-  it("has a name for every version", () => {
+  it("has a name and a class of its own for every version", () => {
     for (const edition of EDITIONS)
       for (const lang of ["en", "de"]) expect(STRINGS[lang]).toHaveProperty([`edition.${edition}`]);
+    expect(new Set(EDITIONS.map((edition) => EDITION_CLASS[edition])).size).toBe(EDITIONS.length);
   });
 
   it("greets on the right days, with words for all of them", () => {

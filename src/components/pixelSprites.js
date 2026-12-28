@@ -6,7 +6,7 @@
    incl. the centre) and mirrored to a full 11-wide row at render time.
    Pixel chars: 'W' white, 'K' near-black, 'D' a dark shade of the tile
    colour, 'L' a light shade, ' ' transparent (the tile shows through).
-   The Christmas characters also use the fixed colours of FESTIVE.
+   The characters of the other editions also use the fixed colours of PAINTS.
    The renderer (PixelSprite) lives in pixelAvatar.jsx.
    ==================================================================== */
 
@@ -62,6 +62,20 @@ export const FESTIVE = {
   M: "#94a3b8", // metal
   m: "#475569",
 };
+
+/** Fixed colours that only the farm's artwork needs (avatars, straw hats). */
+export const RUSTIC = {
+  H: "#ffe08a", // straw
+  h: "#d9982c", // straw in the shade
+  P: "#f9a8b8", // pig
+  p: "#d9708a",
+  E: "#8fcf4d", // young leaves
+  V: "#7b3f8c", // aubergine
+  v: "#4f2560",
+};
+
+/** Every fixed colour an avatar can be painted in. */
+export const PAINTS = { ...FESTIVE, ...RUSTIC };
 
 // Christmas characters. They are a separate list so the default avatars that are
 // dealt out by index in the classic edition don't shift.
@@ -176,22 +190,46 @@ export const XMAS_SPRITES = {
 
 export const XMAS_SPRITE_KEYS = Object.keys(XMAS_SPRITES);
 
-/** Characters that already wear something on their head: no Santa hat for them. */
-export const BARE_HEADED = new Set(["santa", "reindeer", "snowman", "elf", "tree", "gift"]);
+// Who lives and grows on the farm.
+// prettier-ignore
+export const FARM_SPRITES = {};
 
-// The Santa hat every other avatar wears in the Christmas Edition: full rows (not
-// mirrored), brim on the left, the tip flopping over to a pompom on the right.
-export const SANTA_HAT = [
-  "    RRRR     ",
-  "   RRRRRRR   ",
-  "  RRRRRRRRR  ",
-  "  RRRRRRrRRR ",
-  " RRRRRRr rRRR",
-  " RRRRRRr  WWW",
-  "WWWWWWWWW WWW",
-  "WWWWWWWWW wWw",
-  " wwwwwww     ",
-];
+export const FARM_SPRITE_KEYS = Object.keys(FARM_SPRITES);
+
+/** Every character there is, by its key. */
+export const ALL_DRAWINGS = { ...SPRITES, ...XMAS_SPRITES, ...FARM_SPRITES };
+
+/** Characters that already wear something on their head: no hat for them. */
+const BARE_HEADED = new Set(["santa", "reindeer", "snowman", "elf", "tree", "gift"]);
+
+// What every other avatar wears on its head in an edition: full rows (not mirrored).
+export const HATS = {
+  // brim on the left, the tip flopping over to a pompom on the right
+  xmas: [
+    "    RRRR     ",
+    "   RRRRRRR   ",
+    "  RRRRRRRRR  ",
+    "  RRRRRRrRRR ",
+    " RRRRRRr rRRR",
+    " RRRRRRr  WWW",
+    "WWWWWWWWW WWW",
+    "WWWWWWWWW wWw",
+    " wwwwwww     ",
+  ],
+  // of straw, with a red ribbon
+  farm: [
+    "     HHHHH     ",
+    "    HHHHHHh    ",
+    "    HHHHHhh    ",
+    "    RRRRRrr    ",
+    " HHHHHHHHHHHhh ",
+    "HHHHHHHHHHHHhhh",
+    " hhhhhhhhhhhhh ",
+  ],
+};
+
+/** Whether this character wears the hat of that edition (which may have none). */
+export const wearsHat = (edition, sprite) => edition in HATS && !BARE_HEADED.has(sprite);
 
 /** Lighten (amt>0, toward white) or darken (amt<0, toward black) a #rrggbb colour. */
 export function shade(hex, amt) {

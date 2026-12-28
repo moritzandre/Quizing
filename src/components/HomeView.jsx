@@ -66,7 +66,7 @@ function SeasonGreeting() {
 /** A game that was left before it was over. */
 function RunningGame({ game, onResume, onDiscard }) {
   const { t } = useI18n();
-  const { xmas } = useEdition();
+  const { edition } = useEdition();
   const more = game.players.length - FACES;
   return (
     <div className="qn-panel qn-arrive mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-5 py-4 shadow-sm dark:border-indigo-500/30 dark:bg-indigo-500/10">
@@ -87,7 +87,7 @@ function RunningGame({ game, onResume, onDiscard }) {
           <Avatar
             key={p.id}
             color={p.color || colorAt(i)}
-            emoji={p.emoji || emojiAt(i, xmas)}
+            emoji={p.emoji || emojiAt(i, edition)}
             name={p.name}
             size={34}
           />
