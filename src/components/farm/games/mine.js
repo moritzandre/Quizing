@@ -208,7 +208,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
   let spots = [];
   const earth = createEarth({
     ...{ W, sky, deep, night },
-    furnish: (ctx) => (spots = furnishEarth(ctx, { W, sky, deep, day, summit, wide: heap })),
+    furnish: (ctx) => (spots = furnishEarth(ctx, { W, sky, deep, day, round, summit, wide: heap })),
   });
   earth.work(Math.ceil(sky / 16) + 1);
   const pictures = ["lit", "dark"].map((which) => [which, earth[which].getContext("2d")]);
@@ -334,16 +334,22 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     };
   }
 
-  /** Little neighbours live between the shafts, where neither the river nor the mole gets in their way. */
+  /** Little neighbours live between the shafts, where nothing gets in their way: river, crystals, mole, each other. */
   function moveIn() {
-    const gaps = Math.max(1, n - 1);
     const homes = paintLodgers().map(({ picture, eyes }) => ({ lit: picture, dark: unlit(picture, where), eyes }));
-    return Array.from({ length: Math.min(6, n + 2) }, (_, k) => {
-      const gap = n > 1 ? 1 + ((k * 2 + Math.floor(luck(30) * gaps)) % gaps) : 0.25 + (k % 2) * 0.5;
+    const found = [];
+    for (let k = 0; k < 24 && found.length < Math.min(6, n + 2); k++) {
+      const [far, low] = [(k * 0.755 + luck(30)) % 1, (k * 0.57 + luck(31)) % 1]; // (steps that spread them well)
+      const gap = n > 1 ? 1 + Math.floor(far * (n - 1)) : 0.25 + (k % 2) * 0.5;
       const x = Math.round(gap * column + (luck(40 + k) - 0.5) * Math.max(0, column - wide - 20));
-      const y = Math.round(BASE + 12 + (((k % 3) + luck(50 + k)) / 3) * (at.embers - BASE - 26));
-      return { ...homes[k % 2], x, y };
-    }).filter(({ x, y }) => Math.abs(y + 14 - mole.yAt(x)) > 15 && (y < at.river[0] - 14 || y > at.river[1] + 4));
+      const y = Math.round(BASE + 12 + low * (at.embers - BASE - 26));
+      if (y > at.river[0] - 14 && y < at.river[1] + 4) continue;
+      if (Math.abs(y + 14 - mole.yAt(x)) < 16) continue;
+      const taken = [...spots, ...found.map((one) => [one.x, one.y + 5])];
+      if (taken.some(([sx, sy]) => Math.abs(sx - x) < 15 && Math.abs(sy - y - 5) < 15)) continue;
+      found.push({ ...homes[(found.length + Math.floor(luck(32) * 3)) % 3], x, y });
+    }
+    return found;
   }
 
   /* ---- what flies about (it stays behind when the camera goes down) ---- */

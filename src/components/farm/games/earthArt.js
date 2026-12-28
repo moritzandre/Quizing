@@ -567,12 +567,13 @@ export function paintFrontGold(W, h) {
  * @param {number} size.sky
  * @param {number} size.deep
  * @param {object} size.day What the farm on top looks like (see year.js).
+ * @param {number} size.round Every round there are other things in it.
  * @param {number} size.summit Where in the cave the gold lies highest …
  * @param {number} size.wide … and how wide that heap is.
  * @returns {Array<[number, number, string]>} Where something glitters.
  */
-export function furnishEarth(ctx, { W, sky, deep, day, summit, wide }) {
-  const rnd = seeded(17);
+export function furnishEarth(ctx, { W, sky, deep, day, round, summit, wide }) {
+  const rnd = seeded(17 + round * 5);
   const at = strata(deep);
   const spots = [];
   const find = (name, x, y, line = "#4a2a1a") =>
@@ -615,7 +616,7 @@ export function furnishEarth(ctx, { W, sky, deep, day, summit, wide }) {
   ["pot", "boot", "key", "bottle"].forEach((name, k) =>
     find(name, W * (0.08 + k * 0.25 + rnd() * 0.08), 25 + rnd() * 12),
   );
-  ctx.drawImage(paintBones(), Math.round(W * 0.5 - (W < 200 ? 59 : 20)), 46);
+  ctx.drawImage(paintBones(), Math.round(W < 200 ? W / 2 - 59 : W * (0.2 + rnd() * 0.3)), 46);
   for (const f of [0.06, 0.27, 0.93]) find("shell", W * f, 58 + rnd() * 14);
 
   // the bed of the river: a low cave from one side to the other

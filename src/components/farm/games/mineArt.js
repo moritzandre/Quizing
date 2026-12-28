@@ -344,13 +344,12 @@ export const paintHen = () => FANS.hen.map((rows) => withOutline(rasterise(rows,
 const LODGERS = [
   ["  kkkkkkkkk  ", " kGGkkkkkGGk ", "kGPPGkkkGPPGk", "kGPPGGGGGPPGk", "kkGGGGGGGGGkk", "kkGWKGGGWKGkk", "kkGKKGGGKKGkk", "kkkGGgPgGGkkk", " kkkGgGgGkkk ", "  kkkkkkkkk  "],
   ["  kkkkkkkkk  ", " kkkkPPPkkkk ", "kkkPPPPPPkkkk", "kYYYYPYYYYkkk", "kYWKYYYWKYkkk", "kYYYYPYYYYkkk", "kkkPPPPPPkkkk", "kkkkPKKPpkkkk", " kkkkPPPpkkk ", "  kkkPPPpkk  "],
+  ["  BBkkkkkBB  ", " kBPBkkkBPBk ", "kkBPBkkkBPBkk", "kkkBBBBBBBkkk", "kkBWKBBBWKBkk", "kkBKKBpBKKBkk", "kkBWWWWWWWBkk", "kkkBWKWKWBOkk", " kkkBWWWBOOk ", "  kkkkkkkOe  "],
 ];
-/** Who lives down here, in a hole of its own, 13 × 10: a mouse, and a worm that reads too much. `eyes` = where they are. */
+const EYES = [[3, 8, 5], [2, 7, 4], [3, 8, 4]]; // prettier-ignore
+/** Who lives down here, in a hole of its own, 13 × 10: a mouse, a worm that reads too much, a rabbit. And their `eyes`. */
 export const paintLodgers = () =>
-  LODGERS.map((rows, k) => ({
-    picture: rasterise(rows, { ...PAINT, k: "#1f1426" }),
-    eyes: k ? [2, 7, 4] : [3, 8, 5],
-  }));
+  LODGERS.map((rows, k) => ({ picture: rasterise(rows, { ...PAINT, k: "#1f1426" }), eyes: EYES[k] }));
 
 /** A "z" of somebody who is fast asleep, small and big. */
 export const paintSnores = () =>
