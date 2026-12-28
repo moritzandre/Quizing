@@ -412,7 +412,7 @@ export function openSurvey({
     /**
      * What only one person has said, the latest last: fun to read out. "Slami" and "gotta be salami" are nothing new.
      * @param {number} [most]
-     * @returns {string[]}
+     * @returns {object[]} some of `groups`
      */
     once(most = 6) {
       const open = look().groups.filter((g) => !g.hidden);
@@ -421,14 +421,13 @@ export function openSurvey({
         .filter((g) => g.people > 1)
         .map((g) => readForm(g.said));
       const words = new Set(known.map((form) => form.letters));
-      const isNew = (said) => {
+      const isNew = ({ said }) => {
         const form = readForm(said);
         return !form.words.some((word) => words.has(word)) && !known.some((other) => isAlike(other, form));
       };
       return open
         .filter((g) => g.people === 1)
         .slice(-4 * most)
-        .map((g) => g.said)
         .filter(isNew)
         .slice(-most);
     },

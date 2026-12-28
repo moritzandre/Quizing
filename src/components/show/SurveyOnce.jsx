@@ -24,14 +24,17 @@ export default function SurveyOnce({ survey, left }) {
   const turn = Math.ceil(left / STAY);
   const [now, setNow] = useState(() => ({ turn, answers: survey.once(HANDFUL) }));
   if (now.turn !== turn) setNow({ turn, answers: survey.once(HANDFUL) });
-  if (!now.answers.length) return null;
+  // … but not a moment longer than a moderator lets them.
+  const known = new Set(survey.groups().map((g) => g.key));
+  const answers = now.answers.filter(({ key }) => known.has(key));
+  if (!answers.length) return null;
   return (
     <div>
       <p className="mb-1.5 text-xs font-medium text-stone-500 dark:text-stone-400">{t("survey.once")}</p>
       <div key={now.turn} className="qn-stagger flex max-h-32 flex-wrap gap-1.5 overflow-hidden">
-        {now.answers.map((said) => (
+        {answers.map(({ key, said }) => (
           <span
-            key={said}
+            key={key}
             className="max-w-full truncate rounded-full bg-stone-100 px-3 py-1.5 text-sm font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-200"
           >
             {said}

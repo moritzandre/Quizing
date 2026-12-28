@@ -233,8 +233,9 @@ describe("what only one person has said", () => {
   it("is there to be read out, the latest last, without slips of the finger", () => {
     const lines = ["a: Kleber", "b: Slami", "c: Liebe", "d: gotta be salami", "e: Beton"];
     const survey = asked([...crowd(5, "Salami"), ...lines]);
-    expect(survey.once()).toEqual(["Kleber", "Liebe", "Beton"]);
-    expect(survey.once(1)).toEqual(["Beton"]);
+    const once = (most) => survey.once(most).map((g) => g.said);
+    expect(once()).toEqual(["Kleber", "Liebe", "Beton"]);
+    expect(once(1)).toEqual(["Beton"]);
   });
 });
 
