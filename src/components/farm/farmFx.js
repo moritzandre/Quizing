@@ -60,13 +60,13 @@ function edgeOf(fx, at, i, n) {
 const allScores = () =>
   new Set([...document.querySelectorAll("[data-entity]")].map((tile) => scoreOf(tile.dataset.entity)));
 
-/** Draws something that passes behind the scores: it stays longer than a moment, and they are there to be read. */
-function behind(scores, ctx, fx, draw) {
+/** Draws something that passes behind these signs: it stays longer than a moment, and they are there to be read. */
+function behind(signs, ctx, fx, draw) {
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, fx.W, fx.H);
-  for (const score of scores) {
-    const at = fx.find(score);
+  for (const sign of signs) {
+    const at = fx.find(sign);
     if (at) ctx.rect(half(at.x - at.w / 2), half(at.y - at.h / 2), half(at.w), half(at.h));
   }
   ctx.clip("evenodd");
@@ -326,12 +326,13 @@ function lastBell(fx, pace) {
     late: between(0, 0.4),
     until: between(1.7, 2.4),
   }));
-  const scores = allScores(); // at the lower edge of host and TV
+  // the scores at the lower edge, and at the TV's upper one the clock, which says what has happened
+  const signs = [...allScores(), ".qn-beat"];
   let t = 0;
   fx.add((ctx, dt) => {
     dt *= pace();
     t += dt;
-    behind(scores, ctx, fx, () => {
+    behind(signs, ctx, fx, () => {
       for (const o of chase) {
         // it comes in over the edge, and is blown out over it again
         const inside = smooth(o.late, o.late + 0.35, t) - smooth(o.until, o.until + 0.35, t);
