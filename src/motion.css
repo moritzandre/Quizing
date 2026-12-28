@@ -168,6 +168,30 @@
     transform: translateX(-34vw) rotate(-3deg);
   }
 }
+/* … and on the farm it is pulled out like a carrot, and the next one grows */
+.farm .qn-swap-in {
+  animation-name: qn-grow-in;
+}
+.farm .qn-swap-out {
+  animation-name: qn-pull-out;
+}
+@keyframes qn-grow-in {
+  from {
+    opacity: 0;
+    transform: translateY(24vh);
+  }
+}
+@keyframes qn-pull-out {
+  30% {
+    opacity: 1;
+    transform: translateY(1.6vh) rotate(0.6deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-30vh) rotate(-3deg);
+  }
+}
 
 /* a small thing that is no longer needed (Glide.jsx) */
 .qn-leave {

@@ -193,7 +193,7 @@ export default function HostRemoteView({ code }) {
         <div className="qn-float mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
           <Gamepad2 size={34} className="text-stone-400" />
         </div>
-        <h2 className="text-2xl font-bold">
+        <h2 className="qn-headline text-2xl font-bold">
           <Words text={online ? t("host.waiting") : t("present.connecting")} />
         </h2>
         <p className={`mt-2 ${ON_SCENE}`}>{t("present.roomCode", { code })}</p>

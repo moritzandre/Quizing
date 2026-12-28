@@ -41,7 +41,7 @@ export default function StartView({ quiz, players, room, soundOnTv, setSoundOnTv
   return (
     <div className="my-auto flex flex-col items-center pb-[25vh] pt-3 text-center">
       <p className={`text-sm font-medium uppercase tracking-widest ${ON_SCENE}`}>{t(`start.headline.${edition}`)}</p>
-      <h2 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl short:md:text-4xl">
+      <h2 className="qn-headline mt-2 text-4xl font-bold tracking-tight md:text-5xl short:md:text-4xl">
         <Words text={quiz.title} />
       </h2>
       <p className={`mt-2 text-sm ${ON_SCENE}`}>

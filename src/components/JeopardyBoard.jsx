@@ -63,7 +63,7 @@ export default function JeopardyBoard({ board, onPick, size = "host" }) {
       {cats.map((c, ci) => (
         <div
           key={ci}
-          className={`flex items-center justify-center rounded-xl bg-stone-900 text-center font-semibold uppercase tracking-wide text-white dark:bg-stone-700 ${s.head}`}
+          className={`qn-plank flex items-center justify-center rounded-xl bg-stone-900 text-center font-semibold uppercase tracking-wide text-white dark:bg-stone-700 farm:bg-linear-to-b farm:from-[#8a5730] farm:to-[#6d4223] farm:shadow-[0_3px_0_0_#3c2412] ${s.head}`}
         >
           {c.name || "—"}
         </div>

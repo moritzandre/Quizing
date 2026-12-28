@@ -101,7 +101,9 @@ const Address = ({ url, whole }) => (
 const Code = ({ url, className = "size-28" }) => {
   const qr = useQr(url, 480);
   return (
-    <div className={`shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-stone-900/10 ${className}`}>
+    <div
+      className={`shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-stone-900/10 farm:ring-2 farm:ring-(color:--qn-wood) ${className}`}
+    >
       {qr && <img src={qr} alt={url} className="qn-pop size-full" />}
     </div>
   );

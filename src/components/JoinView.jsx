@@ -889,7 +889,7 @@ export default function JoinView({ code }) {
       iLocked ? (
         <div className="m-auto py-2 text-center">
           <FirstBadge />
-          <h2 className="text-3xl font-bold">
+          <h2 className="qn-headline text-3xl font-bold">
             <Words text={t("join.youreInFirst")} />
           </h2>
           <p className={`mt-2 ${ON_SCENE}`}>{t("join.answerOutLoud")}</p>
@@ -901,7 +901,7 @@ export default function JoinView({ code }) {
               <Avatar color={faster.color} emoji={faster.emoji} name={faster.name} size={104} className="qn-hop" />
             </div>
           )}
-          <h2 className="text-2xl font-bold">
+          <h2 className="qn-headline text-2xl font-bold">
             <Words
               text={
                 ours
@@ -922,7 +922,7 @@ export default function JoinView({ code }) {
               <X size={26} strokeWidth={4} />
             </span>
           </div>
-          <h2 className="text-2xl font-bold">
+          <h2 className="qn-headline text-2xl font-bold">
             <Words text={t("join.wasWrong")} />
           </h2>
           <p className={`mt-2 text-sm ${ON_SCENE}`}>
@@ -1097,7 +1097,7 @@ export default function JoinView({ code }) {
   const soon = waiting && ranked.length > 0;
   const lobby = () => (
     <div className={`my-auto py-2 text-center ${waiting ? "pb-[22vh]" : ""}`}>
-      <h2 className="text-3xl font-bold">
+      <h2 className="qn-headline text-3xl font-bold">
         <Words text={t(soon ? "start.soon" : "join.youreIn")} />
       </h2>
       <p className={`mt-1 text-sm ${ON_SCENE}`}>{t(soon ? `start.phone.${edition}` : "join.watchScreen")}</p>
@@ -1133,7 +1133,11 @@ export default function JoinView({ code }) {
       <div className="mx-auto mb-3 w-full max-w-md shrink-0 px-4">
         <div className={BAR}>
           <h1 className="px-1.5 py-1.5 font-pixel text-xs leading-tight text-stone-900 dark:text-stone-50">
-            QUIZ<span className="text-indigo-600 dark:text-indigo-300"> NIGHT</span>
+            QUIZ
+            <span className="text-indigo-600 dark:text-indigo-300 farm:text-indigo-700 farm:dark:text-indigo-300">
+              {" "}
+              NIGHT
+            </span>
           </h1>
           <div className="flex items-center gap-1">
             <span

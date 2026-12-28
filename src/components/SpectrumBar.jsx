@@ -43,10 +43,10 @@ export default function SpectrumBar({
         compact={compact}
       />
       <div
-        className={`relative ${compact ? "h-6" : "h-9 md:h-11"} overflow-hidden rounded-full ring-2 ring-white/70 dark:ring-stone-950/60`}
+        className={`relative ${compact ? "h-6" : "h-9 md:h-11"} qn-trough overflow-hidden rounded-full ring-2 ring-white/70 dark:ring-stone-950/60`}
       >
         <div
-          className={`absolute inset-0 bg-linear-to-r from-cyan-400 via-violet-400 to-rose-400 transition duration-700 ${show ? "brightness-75 saturate-50" : ""}`}
+          className={`absolute inset-0 bg-linear-to-r from-cyan-400 via-violet-400 to-rose-400 transition duration-700 farm:via-yellow-300 ${show ? "brightness-75 saturate-50" : ""}`}
         />
         {!revealed && (
           <div className="qn-seek absolute inset-y-0 left-0 w-full" aria-hidden>

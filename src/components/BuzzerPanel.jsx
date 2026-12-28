@@ -110,7 +110,7 @@ export default function BuzzerPanel({ room }) {
           )}
 
           <div className="mt-4 text-center">
-            <div className="mx-auto flex aspect-square w-full max-w-64 items-center justify-center overflow-hidden rounded-2xl bg-white text-stone-400 shadow-md ring-1 ring-stone-900/10">
+            <div className="qn-frame mx-auto flex aspect-square w-full max-w-64 items-center justify-center overflow-hidden rounded-2xl bg-white text-stone-400 shadow-md ring-1 ring-stone-900/10 farm:max-w-72 farm:p-[calc(var(--art)*8)] farm:shadow-none farm:ring-0">
               {qr ? (
                 <img src={qr} alt={room.link} className="qn-pop size-full" />
               ) : (
