@@ -10,8 +10,9 @@ const KINDS = { ...HERD, ...YARD, ...WILD, ...AFAR };
 
 // what the other pieces of the farm count on: at least so many pictures, in at least so many coats
 const PROMISED = {
-  cow: { stand: 1, look: 1, graze: 2, chew: 2, walk: 4, tail: 2, moo: 1, jump: 1, lie: 1, sleep: 1 },
-  sheep: { stand: 1, look: 1, graze: 2, walk: 4, jump: 1, lie: 1, bleat: 1 },
+  cow: { stand: 1, look: 1, graze: 2, chew: 2, walk: 4, tail: 2, moo: 1, jump: 1, dance: 4, lie: 1, cud: 2, sleep: 2 },
+  sheep: { stand: 1, look: 1, graze: 2, walk: 4, jump: 1, dance: 4, lie: 1, cud: 2, sleep: 2, bleat: 1 },
+  sheepInFleece: { stand: 1, look: 1, graze: 2, walk: 4, jump: 1, dance: 4, lie: 1, cud: 2, sleep: 2, bleat: 1 },
   pig: { stand: 1, look: 1, root: 2, walk: 4, jump: 1, sit: 1, doze: 1, roll: 2, sleep: 2 },
   hen: { stand: 1, look: 1, peck: 2, scratch: 2, walk: 4, run: 4, flap: 2, sit: 1, sleep: 2 },
   rooster: { stand: 1, walk: 4, crow: 3, flap: 2 },
@@ -38,7 +39,7 @@ const PROMISED = {
 // prettier-ignore
 const COATS = {
   cow: 3, sheep: 3, pig: 2, hen: 3, chick: 2, duck: 2, dog: 2, cat: 3, butterfly: 4,
-  cowAfar: 3, sheepAfar: 3, sheepInWool: 3,
+  sheepInFleece: 3, cowAfar: 3, sheepAfar: 3, sheepInWool: 3,
 };
 
 /** Every picture there is: [name, kind, pose, number]. */
