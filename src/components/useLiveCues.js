@@ -19,9 +19,9 @@ import { hushSound, playSound } from "../lib/sound.js";
  *   whether everybody is on the way to the first round (`launching`), who holds the buzzer
  *   (`lockedBy`, a deviceId) and how many `misses` there were so far.
  * @param {{loud?: boolean, gate?: boolean}} [opts] `loud` = this screen makes the sound of that flight (the host's
- *   leaves it to us). `gate` = it shows how a round begins (<RoundGate/>), and that takes the scenery there.
+ *   leaves it to us). `gate` = in an intro, <RoundGate/> takes the scenery to the round; without one, we do.
  */
-export function useLiveCues({ present, live, launching, lockedBy, misses }, { loud = false, gate = false } = {}) {
+export function useLiveCues({ present, live, launching, lockedBy, misses }, { loud = false, gate = true } = {}) {
   const before = useRef(null);
   const waiting = !!present && beforeStart(present.stage);
 
@@ -61,12 +61,10 @@ export function useLiveCues({ present, live, launching, lockedBy, misses }, { lo
     };
     const was = before.current;
     before.current = now;
-    if (now.at !== was?.at) {
-      // (An intro travels there, but it can be cut short; and to the first one, everybody has just flown.)
-      const travels = now.stage === "intro" && !(was && beforeStart(was.stage));
-      if (!travels) emitCue("here", { n: waiting ? DEPARTURE : now.ri });
-      else if (!gate) emitCue(was ? "warp" : "here", { n: now.ri });
-    }
+    // (An intro flies there itself, but it can be cut short; and to the first one, everybody has just flown.)
+    if (now.at !== was?.at && (now.stage !== "intro" || (was && beforeStart(was.stage))))
+      emitCue("here", { n: waiting ? DEPARTURE : now.ri });
+    else if (!gate && now.stage === "intro" && now.at !== was?.at) emitCue(was ? "warp" : "here", { n: now.ri });
     if (!was) return; // tuning in is not an event
 
     if (now.recap && !was.recap) emitCue("fanfare");
