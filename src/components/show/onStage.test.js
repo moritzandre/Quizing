@@ -11,6 +11,7 @@ import {
   numbered,
   peoplePlay,
   percentages,
+  streamerOf,
   voicesOf,
   votesFor,
 } from "./onStage.js";
@@ -61,6 +62,16 @@ describe("who plays", () => {
     expect(peoplePlay({ show: { cast } })).toBe(true);
     expect(peoplePlay({ show: { cast: [{ id: "b", chat: { login: "mara" } }] } })).toBe(false);
     expect(peoplePlay({ show: { cast: [{ id: "a", chat: null, asks: true }] } })).toBe(false);
+  });
+
+  it("knows whose chat it is, if its name says so", () => {
+    const mara = { id: "a", name: "Mara", channel: "mara_plays", chat: false };
+    const show = { cast: [mara, { id: "chat:mara_plays", name: "Maras Chat", channel: "mara_plays", chat: true }] };
+    const chat = (name) => ({ id: "chat:mara_plays", name });
+    expect(streamerOf({ show }, chat("Maras Chat"))).toBe("Mara");
+    expect(streamerOf({ show }, chat("Der Chat"))).toBe(null);
+    expect(streamerOf({ show }, mara)).toBe(null);
+    expect(streamerOf({ show: null }, chat("Maras Chat"))).toBe(null);
   });
 });
 
