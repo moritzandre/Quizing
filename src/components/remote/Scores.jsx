@@ -1,0 +1,93 @@
+/* ====================================================================
+   THE REMOTE: the scores, and the points to give or take
+   ==================================================================== */
+
+import { Minus, Plus, X } from "lucide-react";
+import { useI18n } from "../../i18n/I18nProvider.jsx";
+import Glide from "../Glide.jsx";
+import { AnimatedNumber, Avatar, FOCUS, PLATE, ScoreGain } from "../ui.jsx";
+import Step from "./Step.jsx";
+
+/**
+ * A line and a list, for a parent that puts them below one another.
+ * @param {{remote: object}} props What useRemote returns.
+ */
+export default function Scores({ remote }) {
+  const { t } = useI18n();
+  const { now, awarding, asking, revealed, value, players, buzzer, out, sendCtrl } = remote;
+  return (
+    <>
+      <div className="mb-2 mt-5 flex min-h-9 items-center justify-between gap-2">
+        <p className={`text-sm font-medium ${PLATE}`}>{awarding ? t("host.award", { n: value }) : t("host.scores")}</p>
+        {awarding && now?.allowNegative && (
+          <div className="inline-flex shrink-0 overflow-hidden rounded-lg border border-stone-300 bg-white text-sm font-semibold dark:border-stone-600 dark:bg-stone-900">
+            <button
+              onClick={() => sendCtrl("sign", { sign: 1 })}
+              className="px-3 py-1.5 text-emerald-600 dark:text-emerald-400"
+            >
+              +{value}
+            </button>
+            <button
+              onClick={() => sendCtrl("sign", { sign: -1 })}
+              className="px-3 py-1.5 text-red-600 dark:text-red-400"
+            >
+              −{value}
+            </button>
+          </div>
+        )}
+      </div>
+      <Glide className="qn-stagger flex flex-col gap-1.5">
+        {players.map((s) => (
+          <div
+            key={s.id}
+            className={`relative flex items-center gap-2 rounded-xl border px-2.5 py-2 transition-colors duration-500 ${
+              buzzer?.id === s.id
+                ? "border-indigo-400 bg-indigo-50 dark:border-indigo-400/70 dark:bg-indigo-500/10"
+                : "border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900"
+            }`}
+          >
+            <Avatar
+              key={s.score}
+              color={s.color}
+              emoji={s.emoji}
+              name={s.name}
+              size={28}
+              className={s.score ? "qn-hop" : ""}
+            />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+              {s.name}
+              {/* wrong just now: the others may try */}
+              {asking && !revealed && out.includes(s.id) && (
+                <X size={16} strokeWidth={4} className="qn-pop ml-1 inline text-red-500" />
+              )}
+            </span>
+            <AnimatedNumber value={s.score} pop className="min-w-7 shrink-0 text-center font-pixel text-sm" />
+            <ScoreGain value={s.score} className="-top-1 left-1/2 text-base" />
+            {/* fine tweak ±1 */}
+            <Step label="-1" className="p-2" onClick={() => sendCtrl("adjust", { id: s.id, delta: -1 })}>
+              <Minus size={14} />
+            </Step>
+            <Step label="+1" className="p-2" onClick={() => sendCtrl("adjust", { id: s.id, delta: 1 })}>
+              <Plus size={14} />
+            </Step>
+            {/* take / give the round's points */}
+            {awarding &&
+              [-value, value].map((delta) => (
+                <button
+                  key={delta < 0 ? "take" : "give"}
+                  onClick={() => sendCtrl("adjust", { id: s.id, delta })}
+                  aria-label={`${delta < 0 ? "-" : "+"}${value}`}
+                  className={`qn-pop shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-bold text-white transition duration-200 ease-spring active:scale-75 ${
+                    delta < 0 ? "bg-red-600" : "bg-emerald-600"
+                  } ${FOCUS}`}
+                >
+                  {delta < 0 ? "−" : "+"}
+                  {value}
+                </button>
+              ))}
+          </div>
+        ))}
+      </Glide>
+    </>
+  );
+}
