@@ -204,8 +204,8 @@ const CARROT = [
   "  y  ",
 ];
 
-function mole({ rise = 3, head = "right", grab, y = 0 }) {
-  if (rise === 0) return [[HEAP.moving, 2, 0]];
+function mole({ rise = 3, head = "right", grab, still, y = 0 }) {
+  if (rise === 0) return [[still ? HEAP.low : HEAP.moving, 2, 0]];
   if (rise === 1)
     return [
       [HEAP.low, 2, 0],
@@ -663,6 +663,8 @@ export const WILD = {
       look: [{ head: "left" }, { head: "right" }],
       grab: [{ head: "grin", grab: true }],
       duck: [{ head: "peek" }],
+      // what he leaves behind
+      heap: [{ rise: 0, still: true }],
     },
     coats: [
       {

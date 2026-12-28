@@ -20,7 +20,7 @@ const PROMISED = {
   dog: { stand: 1, sit: 1, wag: 2, run: 6, bark: 2, lie: 1, sleep: 1 },
   cat: { sit: 1, walk: 4, stretch: 1, wash: 2, sleep: 1, lie: 3 },
   crow: { stand: 1, hop: 2, fly: 3, caw: 1, peck: 1 },
-  mole: { rise: 3, look: 2, grab: 1, duck: 1 },
+  mole: { rise: 3, look: 2, grab: 1, duck: 1, heap: 1 },
   owl: { sit: 1, blink: 1, turn: 1, fly: 3 },
   frog: { sit: 1, croak: 1, jump: 2 },
   mouse: { sit: 1, nibble: 2, run: 2 },

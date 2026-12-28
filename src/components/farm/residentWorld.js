@@ -40,18 +40,20 @@ export function createWorld(v) {
 
   /* ---- homes ---- */
 
-  // the flock has a few places it likes, spread over the yard
+  const { steps, door } = v.house;
+  const doorstep = { x: Math.round(steps.x + steps.w * 0.62), y: Math.max(steps.y, door.y) + 1 };
+  // the flock has a few places it likes, spread over the yard, but none right under the nose of the dog
   const haunts = [];
+  const isNear = (h, x, y, far) => Math.abs(h.x - x) < far * k && Math.abs(h.y - y) < 26 * k;
   for (const f of wide ? [0.4, 0.88, 0.24, 0.62] : [0.7, 0.3]) {
     const x0 = left + W * f;
     const spot = places.roomFor(Math.round(38 * Math.max(0.8, k)), 7, 13, (x, y) =>
-      haunts.some((h) => Math.abs(h.x - x) < 44 && Math.abs(h.y - y) < 26)
+      isNear(doorstep, x, y, 46) || haunts.some((h) => isNear(h, x, y, 44))
         ? Infinity
         : Math.abs(x - x0) + Math.abs(y - v.yard - 14 * k) * 0.7,
     );
     if (spot && Math.abs(spot.x - x0) < W * 0.2) haunts.push(spot);
   }
-  const { steps, door } = v.house;
   const hives = thing("hives");
   const w = {
     v,
@@ -66,11 +68,13 @@ export function createWorld(v) {
     t: 0,
     haunts,
     haunt: haunts[0] || { x: mid, y: H - 8 },
-    doorstep: { x: Math.round(steps.x + steps.w * 0.62), y: Math.max(steps.y, door.y) + 1 },
+    doorstep,
     hive: hives ? [hives.x + 8, hives.y - 11] : null,
     everybody: [],
     hens: [],
     ducks: [],
+    butterflies: [],
+    sparrows: [],
     trail: [], // where the hen with the chicks has walked
     stir: 0, // how many are on their way
     hush: 0, // until then nobody sets out
@@ -90,16 +94,14 @@ export function createWorld(v) {
   };
   /** In which direction somebody has to look to see that place. */
   w.toward = (me, x) => (x < me.x ? -1 : 1);
-  /** Would somebody get in the way of others there? */
-  const taken = (me, x, y, far = 1.5) =>
+  /** Would somebody get in the way of others there? Or hide them: whoever is `deep` pixels behind them can be seen. */
+  const taken = (me, x, y, far = 1.5, deep = 7) =>
     w.everybody.some((o) => {
       if (o === me || o.layer !== me.layer || o.depth != null || o.away) return false;
       const goal = o.act?.way?.at(-1);
       const apart = (me.half + o.half) * far;
-      return (
-        (Math.abs(o.x - x) < apart && Math.abs(o.y - y) < 5) ||
-        (goal && Math.abs(goal[0] - x) < apart && Math.abs(goal[1] - y) < 5)
-      );
+      const isClose = (ox, oy) => ((ox - x) / apart) ** 2 + ((oy - y) / deep) ** 2 < 1;
+      return isClose(o.x, o.y) || (!!goal && isClose(...goal));
     });
 
   /* ---- ways ---- */
@@ -185,13 +187,21 @@ export function createWorld(v) {
     const { x, y, rx, ry } = v.pond;
     for (let tries = 0; tries < 12; tries++) {
       const goal = [Math.round(x + between(-0.9, 0.9) * rx), Math.round(y + between(-0.3, 0.95) * ry)];
-      if (Math.abs(goal[0] - me.x) < 8 || taken(me, ...goal, 1.3)) continue;
+      if (Math.abs(goal[0] - me.x) < 8 || taken(me, ...goal, 2.2, 20)) continue;
       let wet = true;
       for (let i = 1; i <= 8 && wet; i++)
         wet = places.swims(me.x + ((goal[0] - me.x) * i) / 8, me.y + ((goal[1] - me.y) * i) / 8, 6);
       if (wet) return [goal];
     }
     return null;
+  };
+  /** Where one gets out of the pond next to column x: the last bit of water, and the first bit of meadow. */
+  w.bank = (x) => {
+    const { pond } = v;
+    let y = pond.y + pond.ry + 6;
+    while (y > pond.y && !places.swims(x, y, 4)) y--;
+    const shore = w.ashore(x, y + 3, 4);
+    return shore && Math.abs(shore[0] - x) < 18 ? { wade: [x, y], shore } : null;
   };
   /** Things worth having a look at (or a sniff), and where to stand for that: `[{x, y, dir}]`. */
   w.sights = (me) =>
@@ -341,7 +351,7 @@ export function createWorld(v) {
 
   w.notes = (x, y, dir, n = 2) => {
     for (let i = 0; i < n; i++)
-      w.mark("note", x + dir * i * 5, y, { i: i % 2, vx: dir * 7, vy: -9, sway: 1.5, life: 1.7, delay: i * 0.3 });
+      w.mark("note", x + dir * i * 7, y - i * 2, { i: i % 2, vx: dir * 7, vy: -9, sway: 1, life: 1.7, delay: i * 0.4 });
   };
   w.heart = (me, delay = 0) =>
     w.mark("heart", me.x + between(-3, 3), me.y - me.high - 1, {
@@ -357,13 +367,12 @@ export function createWorld(v) {
     if (w.t < snored + 2.6) return;
     snored = w.t;
     for (const i of [0, 1])
-      w.mark("zzz", me.x + me.dir * (me.half + 1 + i * 3), me.y - me.high * 0.75 - i * 5, {
+      w.mark("zzz", me.x + me.dir * (me.half + 2 + i * 6), me.y - me.high * 0.6 - 1 - i * 7, {
         i,
-        vx: me.dir * 1.5,
-        vy: -4,
-        sway: 1,
-        life: 2.2,
-        delay: i * 0.7,
+        vx: me.dir * 1.2,
+        vy: -3.4,
+        life: 2.1,
+        delay: i * 0.6,
       });
   };
   w.puff = (x, y, n = 2) => {

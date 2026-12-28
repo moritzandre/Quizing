@@ -96,6 +96,9 @@ export const go = (way, gait, pace = 1) => ({ way, gait, pace, leg: 0 });
  *   `even`: at the same speed from beginning to end; `flutter`: up and down on the way, by so many pixels.
  */
 export const fly = (x, y, secs, arc = 12, more) => ({ to: [x, y], secs, arc, pose: "fly", rate: 9, ...more });
+/** How long somebody is in the air until that place, at so many pixels per second. */
+export const flight = (me, x, y, speed, least = 0.6, most = 5) =>
+  clamp(Math.hypot(x - me.x, y - me.y) / speed, least, most);
 
 /* ---- somebody ---- */
 
@@ -140,6 +143,7 @@ export function createBody(kind, { x, y, dir = 1, coat = 0, night = false, habit
     habit,
     story: false, // are they in one at the moment?
     away: false, // not there yet, or not any more
+    over: false, // they won't be needed again
     aside: null,
     soon: null, // the next aside, until its time has come
     ...more,

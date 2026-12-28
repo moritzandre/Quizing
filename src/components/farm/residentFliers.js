@@ -7,12 +7,9 @@
    habit works: see residentHabits.js.
    ==================================================================== */
 
-import { between, clamp, oneOf } from "../scene/pixelTools.js";
-import { be, cast, fly } from "./residentBody.js";
+import { between, oneOf } from "../scene/pixelTools.js";
+import { be, cast, flight, fly } from "./residentBody.js";
 import { a, chance } from "./residentHabits.js";
-
-/** Seconds from here to there, at so many pixels per second. */
-const time = (me, x, y, speed, least, most) => clamp(Math.hypot(x - me.x, y - me.y) / speed, least, most);
 
 /** From flower to flower, and never straight ahead. */
 export const butterflyHabit = (w) =>
@@ -22,7 +19,7 @@ export const butterflyHabit = (w) =>
       const goal = w.flower(me);
       if (goal) {
         const [x, y] = goal;
-        const secs = time(me, x, y, 34, 0.9, 2.6);
+        const secs = flight(me, x, y, 34, 0.9, 2.6);
         yield fly((me.x + x) / 2 + between(-12, 12), Math.min(me.y, y) - between(8, 24), secs, 0, wings);
         yield fly(x, y, secs, 3, wings);
       }
@@ -45,11 +42,11 @@ export const beeHabit = (w) =>
       for (let n = oneOf([1, 2, 2, 3]); n > 0; n--) {
         const goal = w.flower(me);
         if (!goal) break;
-        const secs = time(me, ...goal, 26, 0.8, 3.4);
+        const secs = flight(me, ...goal, 26, 0.8, 3.4);
         yield { ...fly(goal[0], goal[1] - 1, secs, 7, { rate: 16, flutter: 2 }), each: () => (me.alpha = 1) };
         yield be("fly", between(0.9, 2.2), 14);
       }
-      yield fly(x, y, time(me, x, y, 26, 0.8, 3.4), 6, { rate: 16, flutter: 2 });
+      yield fly(x, y, flight(me, x, y, 26, 0.8, 3.4), 6, { rate: 16, flutter: 2 });
     }
   };
 
@@ -88,7 +85,7 @@ function* moving(me, w) {
   }
   const [perch, x] = next;
   w.leave(me);
-  yield fly(x, perch.at(x), time(me, x, perch.at(x), 60, 0.7, 1.8), 14, { rate: 13 });
+  yield fly(x, perch.at(x), flight(me, x, perch.at(x), 60, 0.7, 1.8), 14, { rate: 13 });
   w.mount(me, perch);
 }
 /** Up and away, until everything is calm again. */
@@ -101,11 +98,18 @@ export function startle(me, w, delay) {
       yield be("sit", delay);
       w.leave(me);
       yield fly(me.x + side * between(70, 130), -14, between(1, 1.5), 0, { rate: 15 });
-      yield be("fly", between(6, 15), 0, { each: () => (me.alpha = 0) });
-      me.alpha = 1;
-      yield* moving(me, w);
+      yield* comingBack(me, w, between(6, 15));
     })(),
   );
+}
+/** Here again, after so many seconds, from above. */
+export function* comingBack(me, w, secs) {
+  w.leave(me);
+  me.alpha = 0;
+  yield be("fly", secs);
+  [me.x, me.y] = [me.x < w.mid ? w.left - 10 : w.right + 10, between(0.1, 0.4) * w.v.H];
+  me.alpha = 1;
+  yield* moving(me, w);
 }
 
 /** Out of the loft, a few turns around the roof, and back in. */
@@ -119,7 +123,7 @@ export const batHabit = (w) =>
       [me.x, me.y] = [x, y + 8 * k];
       for (let n = oneOf([3, 4, 5]); n > 0; n--) {
         const goal = [between(x - 78 * k, right - 8), y - between(24, 66) * k];
-        const way = fly(...goal, time(me, ...goal, 62, 0.6, 1.6), between(-12, 12), wings);
+        const way = fly(...goal, flight(me, ...goal, 62, 0.6, 1.6), between(-12, 12), wings);
         yield { ...way, each: () => (me.alpha = 1) };
       }
       yield fly(x, y + 8 * k, 1, 0, wings);

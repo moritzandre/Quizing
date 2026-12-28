@@ -462,22 +462,6 @@ const CAT = {
   ],
 };
 
-const CROW = {
-  look: [
-    5,
-    function* (me) {
-      yield* idle(a(2.2));
-      if (chance(0.6)) yield be("stand", a(1), 0, { dir: -me.dir });
-    },
-  ],
-  hop: [
-    1,
-    function* () {
-      yield be("hop", 0.4, 6);
-    },
-  ],
-};
-
 const OWL = {
   sit: [
     5,
@@ -510,7 +494,6 @@ const REPERTOIRE = {
   dog: DOG,
   dogAtNight: DOG_AT_NIGHT,
   cat: CAT,
-  crow: CROW,
   owl: OWL,
 };
 /** The pose somebody goes back to between two things. */

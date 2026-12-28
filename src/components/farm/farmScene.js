@@ -31,9 +31,9 @@ const now = { t: 60, snap: Math.round, cam: { x: 0, y: 0 }, wind: 0, turned: 0, 
 
 /** Who lives here (see drawLand for where they are drawn). */
 const residents = createResidents();
-now.pasture = () => residents.drawBack(now.ctx, now);
-now.yard = () => residents.drawYard(now.ctx, now);
-now.front = () => residents.drawAir(now.ctx, now);
+now.pasture = () => residents.drawBack(now.ctx, now, valley);
+now.yard = () => residents.drawYard(now.ctx, now, valley);
+now.front = () => residents.drawAir(now.ctx, now, valley);
 
 const wear = () => (document.documentElement.dataset.season = seasonAt(round).time);
 
@@ -50,7 +50,7 @@ function change() {
   valley = next.valley;
   next = null;
   waiting = false;
-  residents.settle(valley, round);
+  residents.settle(valley);
   wear();
 }
 
@@ -69,7 +69,7 @@ const stage = createStage({
     valley = job.valley;
     next = null;
     waiting = false;
-    residents.settle(valley, round);
+    residents.settle(valley);
     wear();
     return { W, H, night };
   },
@@ -78,7 +78,8 @@ const stage = createStage({
     // a slow look around: what is near moves more than what is far away
     now.cam.x = Math.sin(now.t * 0.11) * 0.55;
     now.cam.y = Math.sin(now.t * 0.07) * 0.12 - 0.12;
-    residents.step(dt, now);
+    residents.step(dt);
+    now.wind = residents.wind();
     if (!next) prepare(round + 1);
     if (!next.ready) next.ready = next.work(performance.now() + (waiting ? URGENT : ASIDE));
     if (waiting && next.ready) change();

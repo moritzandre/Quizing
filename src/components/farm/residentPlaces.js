@@ -94,12 +94,13 @@ function measureGround(v) {
       until[x] = Math.min(until[x], p.y - 1);
   }
   const taken = new Uint8Array(w * rows);
-  for (const t of things) {
-    if (t.spot || t.front) continue;
-    const [l, r] = [Math.max(0, Math.round(t.x - t.wide * 0.44)), Math.min(w, Math.round(t.x + t.wide * 0.44))];
-    for (let y = Math.max(y0, t.y - depthOf(t.wide)); y < Math.min(H, t.y + 2); y++)
-      taken.fill(1, (y - y0) * w + l, (y - y0) * w + r);
-  }
+  const take = (x, y, wide) => {
+    const [l, r] = [Math.max(0, Math.round(x - wide * 0.44)), Math.min(w, Math.round(x + wide * 0.44))];
+    for (let row = Math.max(y0, y - depthOf(wide)); row < Math.min(H, y + 2); row++)
+      taken.fill(1, (row - y0) * w + l, (row - y0) * w + r);
+  };
+  for (const t of things) if (!t.spot && !t.front) take(t.x, t.y, t.wide);
+  if (v.parking) take(v.parking.x, v.parking.y, v.parking.w);
   // the meadow goes on behind the white fence
   const hasBoard = (x, y) => {
     if (!picketed) return false;
@@ -217,7 +218,10 @@ function cutOut({ picketed, near }) {
   return { x: x + sheet.w / 2, y: foot, left: x, top: y, wide: sheet.w, high: foot - y, picture };
 }
 
-/** Everything somebody can walk behind, from back to front: `{y, left, top, wide, high, picture}`. */
+/**
+ * Everything somebody can walk behind, from back to front: `{y, left, top, wide, high, picture}`. The hay wagon has no
+ * picture here: it is drawn by somebody else, whenever it is there.
+ */
 function screensOf(v) {
   const list = v.things
     .filter((t) => !t.spot && !t.front)
@@ -225,6 +229,10 @@ function screensOf(v) {
       return { y, left: Math.round(x - picture.width / 2), top: y - picture.height + 2, wide, high, picture };
     });
   if (v.picketed) list.push(cutOut(v));
+  if (v.parking) {
+    const { x, y, w: wide, high } = v.parking;
+    list.push({ y, left: Math.round(x - wide / 2), top: y - high, wide, high, picture: null });
+  }
   return list.sort((a, b) => a.y - b.y);
 }
 
@@ -247,19 +255,24 @@ const TOPS = { bale: 0.8, roundbale: 0.3, bench: 0.9, well: 0.4, cartHay: 0.4, d
 /**
  * Edges somebody can sit on or walk along.
  * @returns {object[]} `{on, x, to, at}`: what it is, from where to where, and `at(x)` = where the feet are; `under` =
- *   the thing it belongs to
+ *   the thing it belongs to, if that stands in the yard; `under.y` is where
  */
 function perchesOf(v) {
-  const { house, barn, tree, fence, gate, pickets, scarecrow, railing, w, k } = v;
+  const { house, barn, tree, fence, gate, pickets, picketed, scarecrow, railing, w, k } = v;
   const list = [];
   const edge = (on, x, to, y, more) => {
     const at = typeof y === "function" ? y : () => Math.round(y);
     if (to - x >= 0) list.push({ on, x: Math.round(x), to: Math.round(to), at, ...more });
   };
-  // the ridge of the farmhouse is a bit crooked, and there is a chimney in the way
+  // the ridge of the farmhouse is a bit crooked, there is a chimney in the way, and one end of it is in the tree
   const ridge = house.roof;
-  const chimneys = house.chimneys.map(([x]) => [x - 8 * k, x + 8 * k]);
-  const [free] = openStretches(ridge[0][0], ridge.at(-1)[0], chimneys, 12 * k);
+  const { x: cx, y: cy, rx: crx, ry: cry } = tree.crown;
+  const leaves = [
+    ridge[0][0] - 1,
+    cx + crx * Math.sqrt(Math.max(0, 1 - ((ridge[0][1] - 8 * k - cy) / cry) ** 2)) + 16 * k,
+  ];
+  const shut = [leaves, ...house.chimneys.map(([x]) => [x - 8 * k, x + 8 * k])];
+  const [free] = openStretches(ridge[0][0], ridge.at(-1)[0], shut, 12 * k);
   if (free)
     edge("roof", ...free, (x) => {
       const i = clamp(ridge.findIndex(([rx]) => rx > x) - 1, 0, ridge.length - 2);
@@ -286,7 +299,7 @@ function perchesOf(v) {
     edge("fence", fence.x + 6, gate[0] - 12, rail);
     edge("fence", gate[0] + 12, fence.x + fence.w - 6, rail);
   }
-  if (pickets) edge("pickets", pickets[0][0], pickets.at(-1)[0], pickets[0][1]);
+  if (pickets) edge("pickets", pickets[0][0], pickets.at(-1)[0], pickets[0][1], { under: { y: picketed.foot } });
   if (scarecrow) for (const [i, [x, y]] of scarecrow.perches.entries()) edge(i < 2 ? "arm" : "hat", x, x, y);
   for (const t of v.things) {
     if (!TOPS[t.name] || t.spot || t.front) continue;

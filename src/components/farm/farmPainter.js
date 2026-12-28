@@ -139,6 +139,7 @@ function* paintBack(scene) {
   yield;
   const { air } = look;
   const mist = (_, y) => (air.floor || 0) * clamp((y - (edge - u * 0.12)) / (u * 0.13), 0, 1);
+  scene.farside = s;
   return yield* layer(s, colours, { far: air.back, mist }, Math.ceil(edge + 6));
 }
 
@@ -158,6 +159,8 @@ function* paintHills(scene) {
   yield* hill(s, { top: right, foot, cx: w * 0.97, u, seed: 34, kinds });
   wood(s, { foot: at(right), from: [w * 0.84, w + 6], rows: 3, r: u * 0.022, seed: 33, firs });
   yield;
+
+  scene.hillside = s;
 
   // the river comes through the valley between them; in the mist season it lies somewhere below the mist
   scene.riverGlints = [];
@@ -593,9 +596,9 @@ function* paint(scene) {
  *   `swing`, `washing`, `lamps`
  * - on the hills: `mill` {hub, long, top, windows}, `hamletLights`, `slopes` [left, right]: where the two nearest hills
  *   end, y for every x
- * - for whoever walks around (residentPlaces.js): `floor` and `railing`, the near layer and the one with the fence as
- *   sheets of palette numbers; `things` with {name, x, y, wide, high, picture, front?, spot?}; `picketed` {sheet, x, y,
- *   foot}, the white fence
+ * - for whoever walks around (residentPlaces.js): `floor`, `railing`, `hillside` and `farside`, the near layer, the one
+ *   with the fence, the two nearest hills and the one behind them as sheets of palette numbers; `things` with {name, x,
+ *   y, wide, high, picture, front?, spot?}; `picketed` {sheet, x, y, foot}, the white fence
  * @param {number} W
  * @param {number} H
  * @param {import("./seasons.js").Season} season

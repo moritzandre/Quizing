@@ -82,6 +82,8 @@ const ART = {
         "        h        ",
         "        h        ",
         "        h        ",
+        "        h        ",
+        "        h        ",
         "        H        ",
         "        H        ",
       ],
@@ -244,6 +246,9 @@ const ART = {
     plain: true,
     art: [[" wbbww ", "wwbbwbb", "ssssswk", " k  k  "], [" wbbw  ", "wwbbwb ", "sssswbb", " k  k  "]],
   },
+  // and behind them even less than that
+  sheepSpeck: { ink: inks("wk", pens(["#fffdf6", "#8d8580"])), plain: true, art: [["wwk", "ww "], ["ww ", "wwk"]] },
+  cowSpeck: { ink: inks("wbk", pens(["#fff8ea", "#b07a4c", "#8a6a50"])), plain: true, art: [["wbbk", "wwb "], ["wbb ", "wwbk"]] },
 };
 
 /** Its lights go round, and when it has been caught it blushes. */

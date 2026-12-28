@@ -10,7 +10,8 @@
 import { between, clamp } from "../scene/pixelTools.js";
 import { be, cast, createBody, fly, go } from "./residentBody.js";
 import { chickHabit, habitOf, nightOf, slipping } from "./residentHabits.js";
-import { batHabit, beeHabit, butterflyHabit, sparrowHabit } from "./residentFliers.js";
+import { batHabit, beeHabit, butterflyHabit, comingBack, sparrowHabit } from "./residentFliers.js";
+import { letIn, poseMole } from "./residentGuests.js";
 
 /**
  * Who is out: how many hens and chicks, the coats of the cows, how many sheep and ducks, whether the pig has its mud;
@@ -121,12 +122,12 @@ export function gather(w) {
     }
   };
   if (night) {
-    inBarn("rooster", 0, { dir: -1, habit: nightOf(w, "blink") });
+    w.rooster = inBarn("rooster", 0, { dir: -1, habit: nightOf(w, "blink") });
     const hen = inBarn("hen", 2, { habit: nightOf(w) });
     if (wide) inBarn("hen", 1, { dir: -1, coat: 1, habit: nightOf(w) });
     chicksOf(hen, () => nightOf(w, "blink"));
   } else if (wet) {
-    inBarn("rooster", 0, { dir: -1, habit: habitOf("rooster", w) });
+    w.rooster = inBarn("rooster", 0, { dir: -1, habit: habitOf("rooster", w) });
     const habit = habitOf("henInRain", w);
     const mother = add("hen", { ...doorway, dir: -1 }, { habit });
     w.hens = [mother];
@@ -143,7 +144,7 @@ export function gather(w) {
       if (hen) w.hens.push(hen);
     }
     if (out.chicks && w.hens.length) chicksOf(w.hens[0], (i) => chickHabit(w, w.hens[0], i));
-    upOn("rooster", out.rooster, 0.55, { dir: -1, habit: habitOf("rooster", w) });
+    w.rooster = upOn("rooster", out.rooster, 0.5, { habit: habitOf("rooster", w) });
   }
 
   /* cat and dog */
@@ -156,8 +157,10 @@ export function gather(w) {
     w.owl = upOn("owl", ["tree"], 0, { habit: habitOf("owl", w) });
     for (let i = 0; i < (out.bats || 0); i++) add("bat", { x: barn.hoist[0], y: barn.hoist[1] }, { ...air, alpha: 0, habit: batHabit(w) }); // prettier-ignore
   } else {
-    for (const [i, coat] of (out.butterflies || []).entries())
-      add("butterfly", { x: i ? right + 9 : left - 9, y: v.yard - 20 * k }, { ...air, coat, habit: butterflyHabit(w) });
+    for (const [i, coat] of (out.butterflies || []).entries()) {
+      const at = { x: i ? right + 9 : left - 9, y: v.yard - 20 * k };
+      w.butterflies.push(add("butterfly", at, { ...air, coat, habit: butterflyHabit(w) }));
+    }
     for (let i = 0; w.hive && i < (out.bees || 0); i++)
       add("bee", { x: w.hive[0], y: w.hive[1] }, { ...air, alpha: 0, habit: beeHabit(w) });
     for (let i = 0; !wet && i < (wide ? 3 : 2); i++) {
@@ -166,8 +169,57 @@ export function gather(w) {
       if (!edge) break;
       [me.x, me.y, me.dir] = [edge[1], edge[0].at(edge[1]), i % 2 ? 1 : -1];
       w.everybody.push(w.mount(me, edge[0]));
+      w.sparrows.push(me);
     }
   }
+  letIn(w);
+}
+
+/* ---- one picture ---- */
+
+/** Good ways to sit still, one after the other, so that neighbours don't look the same. */
+const STILL = {
+  hen: [["peck"], ["look"], ["sit"]],
+  chick: [["stand"], ["peck"], ["stand"]],
+  rooster: [["crow", 2]],
+  cowAfar: [["look"], ["graze"]],
+  sheepAfar: [["graze"], ["lie"]],
+  sheepInWool: [["look"], ["graze"], ["lie"]],
+  pig: [["roll"]],
+  duck: [["swim"], ["dive"], ["swim", 1]],
+  dog: [["lie"]],
+  cat: [["lie", 1]],
+  owl: [["turn"]],
+  sparrow: [["sit"], ["peck"]],
+  butterfly: [["sit"]],
+};
+/** At night they sleep, but for two of them. */
+const AWAKE = ["cat", "owl"];
+
+/**
+ * There will only be one picture of them: everybody in a good place, and the mole has a look at it as well.
+ * @returns {() => void} undo
+ */
+export function arrange(w) {
+  const before = w.everybody.map((me) => [me, { ...me }]);
+  const seen = {};
+  for (const me of w.everybody) {
+    if (me.kind === "bee" || me.kind === "bat" || me.kind === "crow") continue;
+    me.alpha = 1;
+    if (me.kind === "mole") {
+      poseMole(w, me);
+      continue;
+    }
+    if (me.kind === "butterfly") [me.x, me.y] = w.flower(me) || [me.x, me.y];
+    if (w.night && !AWAKE.includes(me.kind)) {
+      [me.pose, me.i] = [me.kind === "rooster" || me.kind === "chick" ? "blink" : "sleep", 0];
+      continue;
+    }
+    const n = (seen[me.kind] = (seen[me.kind] ?? -1) + 1);
+    const ways = me.kind === "duck" && !me.wet ? [["stand"], ["sleep"]] : STILL[me.kind];
+    [me.pose, me.i = 0] = ways[n % ways.length];
+  }
+  return () => before.forEach(([me, was]) => Object.assign(me, was));
 }
 
 /* ---- another season ---- */
@@ -275,6 +327,7 @@ function* following(w, me, n) {
 export function welcome(w, before, after) {
   const there = before.everybody.filter((me) => !me.away && me.alpha > 0);
   const late = [];
+  for (const me of w.sparrows) cast(me, comingBack(me, w, after + between(1, 7)));
   for (const me of w.everybody) {
     if (me.guest) continue;
     const i = there.findIndex((old) => old.kind === me.kind && old.looks.coat === me.looks.coat);
