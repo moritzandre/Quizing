@@ -38,7 +38,7 @@ export default function Wordmark({ className = "" }) {
         </span>
       </h1>
       {special && (
-        <p className="mt-2 font-pixel text-[10px] uppercase text-red-700 dark:text-amber-300 farm:text-[#8f3517] farm:dark:text-amber-300">
+        <p className="qn-plate mt-2 font-pixel text-[10px] uppercase text-red-700 dark:text-amber-300 farm:mx-auto farm:mt-3 farm:w-fit farm:rounded farm:px-2 farm:py-1 farm:text-[#8f3517] farm:dark:text-amber-300">
           {t(`${edition}.edition`)}
         </p>
       )}

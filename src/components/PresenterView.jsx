@@ -127,7 +127,7 @@ export default function PresenterView({ code }) {
           flying ? "-translate-y-full opacity-0" : ""
         }`}
       >
-        <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight">
+        <h1 className="qn-plate flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight farm:w-fit farm:rounded-lg farm:px-3 farm:py-1.5">
           <Tv size={20} className="shrink-0" /> <span className="truncate">{present?.quizTitle || "Quiz Night"}</span>
         </h1>
         <Glide className="flex">
@@ -140,7 +140,7 @@ export default function PresenterView({ code }) {
             />
           )}
         </Glide>
-        <div className="flex items-center justify-end gap-2">
+        <div className="qn-plate flex items-center justify-end gap-2 farm:justify-self-end farm:rounded-lg farm:px-2 farm:py-0.5">
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${
               online
@@ -266,7 +266,7 @@ export default function PresenterView({ code }) {
         <div className="qn-float mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
           <Tv size={36} className="text-stone-400" />
         </div>
-        <h2 className="text-3xl font-bold">
+        <h2 className="qn-headline text-3xl font-bold">
           <Words text={online ? t("present.waiting") : t("present.connecting")} />
         </h2>
         <p className={`mt-2 ${ON_SCENE}`}>{t("present.roomCode", { code })}</p>
@@ -295,7 +295,7 @@ export default function PresenterView({ code }) {
     return shell(
       `recap-${live.recapRound}`,
       <>
-        <h2 className="mb-6 text-center text-3xl font-bold">
+        <h2 className="qn-headline mb-6 text-center text-3xl font-bold">
           <Words text={t("play.roundRecap")} />
         </h2>
         <RoundRecap
@@ -321,7 +321,7 @@ export default function PresenterView({ code }) {
     return shell(
       "standings",
       <>
-        <h2 className="mb-6 text-center text-3xl font-bold">
+        <h2 className="qn-headline mb-6 text-center text-3xl font-bold">
           <Words text={t("present.standings")} />
         </h2>
         <PodiumClimb standings={standings} present />
@@ -336,7 +336,7 @@ export default function PresenterView({ code }) {
     return shell(
       `board-${present.ri}`,
       <>
-        <h2 className="mb-6 shrink-0 text-center text-3xl font-bold tracking-tight">
+        <h2 className="qn-headline mb-6 shrink-0 text-center text-3xl font-bold tracking-tight">
           <Words text={present.roundTitle || t("play.pickTile")} />
         </h2>
         <JeopardyBoard board={present.board} size="tv" />
@@ -354,7 +354,7 @@ export default function PresenterView({ code }) {
           <p className={`text-sm font-medium uppercase tracking-widest ${ON_SCENE}`}>
             {t("play.round", { n: present.ri + 1 })}
           </p>
-          <h2 className="mt-2 text-5xl font-bold tracking-tight">
+          <h2 className="qn-headline mt-2 text-5xl font-bold tracking-tight">
             <Words text={present.roundTitle || (type ? t(`round.${type}.label`) : "")} />
           </h2>
           {type && (

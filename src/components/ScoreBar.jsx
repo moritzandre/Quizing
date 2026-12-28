@@ -29,7 +29,7 @@ export default function ScoreBar({
   const signed = sign * value;
   return (
     <div
-      className={`z-20 border-t border-stone-200 bg-white/95 transition-colors dark:border-stone-700 dark:bg-stone-900/95 ${
+      className={`qn-shelf z-20 border-t border-stone-200 bg-white/95 transition-colors dark:border-stone-700 dark:bg-stone-900/95 ${
         fixed ? "fixed inset-x-0 bottom-0" : "shrink-0"
       }`}
     >
@@ -58,7 +58,9 @@ export default function ScoreBar({
             )}
             <p
               className={`text-center text-xs font-medium uppercase tracking-wide ${
-                signed < 0 ? "text-red-600 dark:text-red-400" : "text-indigo-600 dark:text-indigo-400"
+                signed < 0
+                  ? "text-red-600 dark:text-red-400"
+                  : "text-indigo-600 farm:text-indigo-700 dark:text-indigo-400 farm:dark:text-indigo-400"
               }`}
             >
               {t("play.tapToScore", { delta: fmtDelta(signed) })}
@@ -87,7 +89,9 @@ export default function ScoreBar({
                 }`}
               >
                 {active && i < 9 && (
-                  <span className={`text-xs font-bold ${got ? "text-white/60" : "text-stone-300 dark:text-stone-600"}`}>
+                  <span
+                    className={`text-xs font-bold ${got ? "text-white/60 farm:text-white" : "text-stone-300 farm:text-stone-400 dark:text-stone-600 farm:dark:text-stone-400"}`}
+                  >
                     {i + 1}
                   </span>
                 )}

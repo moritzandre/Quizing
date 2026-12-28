@@ -31,7 +31,7 @@ export default function Departure({ code, lobby, title, rounds, crew }) {
       <p className={`qn-read font-medium uppercase tracking-widest ${ON_SCENE}`}>
         {t(`start.${lobby ? "board" : "headline"}.${edition}`)}
       </p>
-      <h2 className="mt-[1.5vh] font-bold tracking-tight">
+      <h2 className="qn-headline mt-[1.5vh] font-bold tracking-tight">
         <Words text={title} />
       </h2>
       <div className="mt-[3vh] flex min-h-0 w-full flex-1 items-center justify-center gap-[3vw] space:pr-[31vw]">

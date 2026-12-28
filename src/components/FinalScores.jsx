@@ -32,17 +32,17 @@ const STEPS = [
   {
     height: 8.3,
     metal: "bg-[linear-gradient(100deg,#b8730c,#f8c22e_20%,#fff0a6_40%,#f2ae1c_64%,#a35f08)] text-[#7a4a06]",
-    edge: "bg-[linear-gradient(100deg,#e59a16,#ffe27a_25%,#fffbe0_45%,#ffd34d_70%,#d78a10)] text-[#7a4a06]",
+    edge: "bg-[linear-gradient(100deg,#e59a16,#ffe27a_25%,#fffbe0_45%,#ffd34d_70%,#d78a10)] text-[#7a4a06] farm:from-[#ffdf72] farm:to-[#eda82c]",
   },
   {
     height: 6.6,
     metal: "bg-[linear-gradient(100deg,#68748f,#bfc9da_20%,#f7f9fd_40%,#aebace_64%,#5a6680)] text-[#475069]",
-    edge: "bg-[linear-gradient(100deg,#97a3ba,#e6ebf4_25%,#ffffff_45%,#d3dbe8_70%,#8995ad)]",
+    edge: "bg-[linear-gradient(100deg,#97a3ba,#e6ebf4_25%,#ffffff_45%,#d3dbe8_70%,#8995ad)] farm:from-[#e6eff0] farm:to-[#a9bdc3]",
   },
   {
     height: 5.2,
     metal: "bg-[linear-gradient(100deg,#7a3d1b,#d6813f_20%,#fac99c_40%,#bf672a_64%,#6a3214)] text-[#5e2c11]",
-    edge: "bg-[linear-gradient(100deg,#b0622c,#f3ad75_25%,#ffe2c7_45%,#e2935a_70%,#a05524)]",
+    edge: "bg-[linear-gradient(100deg,#b0622c,#f3ad75_25%,#ffe2c7_45%,#e2935a_70%,#a05524)] farm:from-[#f0a56b] farm:to-[#c06f35]",
   },
 ];
 
@@ -73,32 +73,33 @@ function Step({ player: { name, color, emoji, score, place }, won, up, zoom, eve
         <>
           <span
             aria-hidden
-            className="qn-spin absolute left-1/2 top-[-2.2em] size-[17em] -translate-x-1/2 rounded-full bg-[repeating-conic-gradient(rgb(253_224_71/0.42)_0_10deg,transparent_10deg_24deg)] [mask:radial-gradient(closest-side,#000_35%,transparent)]"
+            className="qn-spin farm:hidden absolute left-1/2 top-[-2.2em] size-[17em] -translate-x-1/2 rounded-full bg-[repeating-conic-gradient(rgb(253_224_71/0.42)_0_10deg,transparent_10deg_24deg)] [mask:radial-gradient(closest-side,#000_35%,transparent)]"
           />
           <AvatarGlobe color={color} emoji={emoji} name={name} zoom={zoom} wait={up + 1.1} every={every} />
         </>
       ) : (
         <>
           <Avatar color={color} emoji={emoji} name={name} size={Math.round(30 * zoom)} className="qn-float shadow-lg" />
-          <span className="my-[0.4em] max-w-full truncate rounded-[0.6em] bg-white/85 px-[0.6em] py-[0.1em] font-bold text-stone-800 dark:bg-stone-950/75 dark:text-stone-100">
+          <span className="my-[0.4em] max-w-full truncate rounded-[0.6em] bg-white/85 px-[0.6em] py-[0.1em] font-bold text-stone-800 dark:bg-stone-950/75 dark:text-stone-100 farm:rounded-[0.25em] farm:bg-white farm:dark:bg-stone-900">
             {name}
           </span>
         </>
       )}
       <div
-        className={`qn-step relative flex w-full flex-col items-center gap-[0.5em] rounded-t-[0.4em] font-pixel leading-none ${metal}`}
+        data-place={place}
+        className={`qn-step relative flex w-full flex-col items-center gap-[0.5em] rounded-t-[0.4em] font-pixel leading-none farm:rounded-none ${metal}`}
         style={{ height: `${height + DEEP}em`, marginBottom: `-${DEEP}em` }}
       >
         {/* the edge they stand on */}
         <span
-          className={`-mx-[0.3em] flex shrink-0 items-center justify-center self-stretch rounded-[0.3em] uppercase shadow-[0_0.18em_0_rgb(0_0_0/0.28)] ${edge} ${won ? "h-[1.7em]" : "h-[0.8em]"}`}
+          className={`qn-plank -mx-[0.3em] flex shrink-0 items-center justify-center self-stretch rounded-[0.3em] uppercase shadow-[0_0.18em_0_rgb(0_0_0/0.28)] farm:rounded-[0.125em] ${edge} ${won ? "h-[1.7em]" : "h-[0.8em]"}`}
         >
           {won && <span className="text-[0.72em]">{t("play.winner")}</span>}
         </span>
-        <span className="[text-shadow:0_0.07em_0_rgb(255_255_255/0.6)]">
+        <span className="qn-place [text-shadow:0_0.07em_0_rgb(255_255_255/0.6)]">
           <span className={place ? "text-[1.6em]" : "text-[2.2em]"}>{place + 1}</span>
         </span>
-        <span className="rounded-[0.35em] bg-stone-950/85 px-[0.7em] py-[0.35em] text-amber-300 shadow-[inset_0_0.12em_0_rgb(0_0_0/0.6)]">
+        <span className="rounded-[0.35em] bg-stone-950/85 px-[0.7em] py-[0.35em] text-amber-300 shadow-[inset_0_0.12em_0_rgb(0_0_0/0.6)] farm:rounded-[0.125em] farm:bg-[#3a2415] farm:shadow-[0_0_0_0.125em_#1f120a,inset_0_0.125em_0_#1f120a]">
           <AnimatedNumber value={score} from={0} delay={(up + 0.35) * 1000} pop className="text-[0.9em]" />
         </span>
       </div>
@@ -162,7 +163,7 @@ export default function FinalScores({ standings, subtitle, present = false, chil
     <div className="mx-auto flex w-full flex-col items-center text-center">
       {cheering && winners.length > 0 && <Confetti count={Math.round(Math.min(150, w / 10))} />}
       {!steps.length && <Trophy className="mb-3 text-amber-500" size={present ? 64 : 44} />}
-      <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+      <h2 className="qn-headline text-3xl font-bold tracking-tight sm:text-4xl">
         <Words text={draw ? t("play.draw") : t("play.finalScores")} />
       </h2>
       {subtitle && <p className={`mt-1 text-sm font-medium ${ON_SCENE}`}>{subtitle}</p>}
