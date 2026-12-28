@@ -480,7 +480,9 @@ describe.each([
       tap("somebody.0"); // (somebody hasn't heard that it has arrived)
       await settle(300);
       expect(h.got).toHaveLength(3000);
-      expect(JSON.parse(beats().at(-1)).got).toContain("somebody.0");
+      const { got, ...others } = JSON.parse(beats().at(-1));
+      expect(got).toContain("somebody.0");
+      expect(others).toEqual({ n: expect.any(Number), has: {} }); // (and nothing else, as long as its clock is right)
       for (let i = 0; i < 1000; i++) tap(`${i}`.padEnd(39, "\n")); // (this is no number, so it isn't confirmed)
       await settle(3000);
       expect(Math.max(...beats().map(({ length }) => length))).toBeLessThan(1500);
