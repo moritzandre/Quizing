@@ -81,4 +81,12 @@
   .qn-beckon {
     animation: none;
   }
+
+/* ---- how a round begins (RoundPlant.jsx) ---- */
+
+/* The bud pops after 1.55 s, later than the others' gates and presents open; the round's title waits for that. The pages
+   hand the delay on in a style attribute, hence the !important. */
+.farm .qn-after-gate {
+  --after: 1.9s !important;
+  animation-delay: 1.9s;
 }

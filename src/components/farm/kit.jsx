@@ -6,3 +6,4 @@ export { default as FirstBadge } from "./Rosette.jsx";
 export { default as LetterTile } from "./LetterTile.jsx";
 export { default as TimerGauge } from "./PetalClock.jsx";
 export { default as BigBuzzer } from "./RadishBuzzer.jsx";
+export { default as RoundGate } from "./RoundPlant.jsx";
