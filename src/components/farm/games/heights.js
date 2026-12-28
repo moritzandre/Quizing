@@ -276,7 +276,9 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
   }
   const crest = rise ? crestOf(shallows) : null;
   const castle = rise ? createCastle(mood, snap, fluff, (luck * 3) % 1) : null;
+  // between two of them, and in a high picture above their heads: he has to see who is there
   const castleX = Math.round((Math.max(1, Math.round(n * 0.72)) / n) * W - 6);
+  const castleY = Math.round(Math.min(H * 0.66, 88));
   const bank = rise ? cloudBank({ W, H: Math.max(8, (H * 0.86 - u * 0.6) / 1.45), u }, fluff) : null;
   // single clouds that go by in front of everybody
   const passing = rise
@@ -303,7 +305,7 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
       const row = snap(surface + y);
       ctx.drawImage(picture, snap(x), row);
       ctx.drawImage(picture, snap(x) + loop, row);
-      if (!i && castle) castle.draw(ctx, castleX, Math.round(H * 0.66) - rest * 0.5, t, since);
+      if (!i && castle) castle.draw(ctx, castleX, castleY - rest * 0.5, t, since);
     });
     garland(ctx, t, -rest * 0.8);
   };

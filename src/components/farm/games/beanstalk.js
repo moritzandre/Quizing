@@ -40,7 +40,7 @@ const SHOOTS = 5; // nobody grows in more fits than that, however many points it
 
 const GAP = 11; // from one leaf to the next
 const HOP = 26; // about as far does a goat jump
-const TALL = 24; // somebody who sits, from the leaf up to the top of the hat
+const TALL = 20; // somebody who sits, from the leaf up to the top of the head
 const TOP = 47; // the row in which whoever leads sits in the end: above them there has to be room for the bell
 
 // what happens on the way to the last shoot of whoever leads, 0…1
@@ -153,7 +153,7 @@ export const beanstalk = {
 
       // whoever leads flies up to the bell: with the last shoot, or if they had points enough before, when it is over
       const flight = last ? (f - LEAP) / (1 - LEAP) : a.leads && a.gain <= 0 ? (after - 0.1) / 0.5 : 0;
-      a.leap = flight > 0 && flight < 1 ? 4 * flight * (1 - flight) * Math.max(8, a.y - TALL - 13) : 0;
+      a.leap = flight > 0 && flight < 1 ? 4 * flight * (1 - flight) * Math.max(8, a.y - TALL - a.hat - 13) : 0;
       const now = a.done + f;
       if (a.rung >= 0) a.rung += dt;
       else if (a.leads && (flight >= (DING - LEAP) / (1 - LEAP) || (a.finished && a.gain > 0))) {
@@ -302,7 +302,7 @@ export const beanstalk = {
       sleeve(ctx, a, x - 6, seat - 3, x - 9 - lifted, seat + 2 - lifted * 9 + wave, mood.night);
       sleeve(ctx, a, x + 5, seat - 3, x + 8, up > 0.5 ? seat - 9 - wave : seat - 6, mood.night);
       if (a.woe > 0.1)
-        ctx.drawImage(alas, Math.round(x - 2), Math.round(seat - TALL - 9 - Math.abs(Math.sin(a.woe * 9)) * 2));
+        ctx.drawImage(alas, Math.round(x - 2), Math.round(seat - TALL - a.hat - 9 - Math.abs(Math.sin(a.woe * 9)) * 2));
     };
 
     /** The hens in the yard can't believe it. */

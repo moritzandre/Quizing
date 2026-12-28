@@ -370,9 +370,14 @@ export const fishing = {
       a.faceX = a.sx + 2 - back + wobble + (alas ? Math.sin(t * 40) * 0.8 : 0);
       a.faceY = deck - 11 + a.pull * 1.2 - jump + breath;
       a.face(g, snap(a.faceX), snap(a.faceY), t);
-      if (a.crab)
-        g.drawImage(catchOf("crab", Math.floor(t * (after ? 8 : 2.6)) % 2), snap(a.faceX - 8.5), snap(a.faceY - 21));
-      if (alas) g.drawImage(sign, Math.round(a.faceX - 2), Math.round(a.faceY - 21 - Math.abs(Math.sin(f * 20)) * 2));
+      if (a.crab) {
+        const pinches = Math.floor(t * (after ? 8 : 2.6)) % 2;
+        g.drawImage(catchOf("crab", pinches), snap(a.faceX - 8.5), snap(a.faceY - 17 - a.hat));
+      }
+      if (alas) {
+        const bounce = Math.abs(Math.sin(f * 20)) * 2;
+        g.drawImage(sign, Math.round(a.faceX - 2), Math.round(a.faceY - 17 - a.hat - bounce));
+      }
       rod(g, a, t);
       // one hand on the rod, the other one in their lap, until there is something to pull at, or to wave about
       const waving = after > 0 && a.gain > 0;
@@ -513,7 +518,7 @@ export const fishing = {
       // up, over the head, and into the basket (a crab has other plans)
       const g = (f - OUT) / (1 - OUT);
       const crab = a.haul[k] === "crab";
-      const [ex, ey] = crab ? [a.faceX, a.faceY - 14] : [a.creel, a.deck - 8];
+      const [ex, ey] = crab ? [a.faceX, a.faceY - 10 - a.hat] : [a.creel, a.deck - 8];
       const [cx, cy] = [(a.fx + ex) / 2 + 3, a.deck - 78];
       const x = (1 - g) ** 2 * a.fx + 2 * g * (1 - g) * cx + g * g * ex;
       const y = (1 - g) ** 2 * (a.fy - 2) + 2 * g * (1 - g) * cy + g * g * ey;

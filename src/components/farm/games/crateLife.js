@@ -397,7 +397,7 @@ export function roosterOf(night, clock, won, head) {
       v += ((goal - up) * (party ? 260 : 120) - v * (party ? 17 : 15)) * dt;
       up += v * dt;
       if (up < 1) return;
-      const crow = party && over > 0.22 && over < 1.15;
+      const crow = party && head > 20 && over > 0.22 && over < 1.15; // (he has to stretch his neck for that)
       const picture = crow ? loud : calm;
       const x = 5 + (crow ? Math.sin(t * 40) * 0.4 : 0);
       const y = H - up - 3;

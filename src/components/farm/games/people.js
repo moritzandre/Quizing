@@ -6,6 +6,7 @@
    are art pixels, times are seconds.
    ==================================================================== */
 
+import { wearsHat } from "../../pixelSprites.js";
 import { withOutline } from "../../scene/pixelTools.js";
 import { INK } from "../palette.js";
 import { mix } from "./country.js";
@@ -37,7 +38,10 @@ const LEG = [
   "SSss",
 ];
 
-/** Dress a player: `body`, two `legs` (the left one points to the left) and the colour of their `skin`. */
+/**
+ * Dress a player: `body`, two `legs` (the left one points to the left) and the colour of their `skin`; `hat` = how far
+ * it stands above their head, if they have one.
+ */
 export function dress(a) {
   const boot = BOOTS[a.i % BOOTS.length];
   const leg = { S: boot, s: mix(boot, LINE, 0.35), l: mix(a.color, LINE, 0.3) };
@@ -45,6 +49,7 @@ export function dress(a) {
     body: withOutline(a.paint(BODY, { W: "#fff6e4", w: "#dcc9a8", Y: "#ffd36b" }), LINE),
     legs: [LEG.map((row) => [...row].reverse().join("")), LEG].map((rows) => withOutline(a.paint(rows, leg), LINE)),
     skin: mix(a.color, "#ffffff", 0.42),
+    hat: wearsHat("farm", a.emoji) ? 4 : 0,
   });
 }
 

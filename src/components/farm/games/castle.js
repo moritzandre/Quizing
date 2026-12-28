@@ -104,15 +104,59 @@ const FACE_W = 64;
 const CAP = 14; // that much of his nightcap stands up above the picture of his face
 const FACE_H = 62 + CAP;
 
-/** @param {"in"|"out"|"wide"|"glad"} mien Asleep, breathing in or out; startled; laughing. */
-function paintGiant(mien, mood, tint) {
+/** His nightcap: it stands up, bends over to the left, and hangs down beside his ear. */
+function paintNightcap(tint, line) {
+  const canvas = makeCanvas(FACE_W, FACE_H);
+  const ctx = canvas.getContext("2d");
+  const cream = [tint("#fff3dc"), tint("#e3cda6")];
+  const cloth = ["#c79ade", "#9a66b4", "#744690", "#50306a"].map(tint);
+  const curve = (f, a, b, c, d) => (1 - f) ** 3 * a + 3 * (1 - f) ** 2 * f * b + 3 * (1 - f) * f * f * c + f ** 3 * d;
+  const spine = Array.from({ length: 41 }, (_, i) => {
+    const f = i / 40;
+    return { f, x: curve(f, 32, 37, 3, 5), y: curve(f, 18, -11, -11, 25), r: 18 * (1 - f) ** 0.8 + 2 };
+  });
+  const brim = (x) => 18 - Math.round(Math.sqrt(Math.max(0, 1 - ((x - 32) / 20.6) ** 2)) * 4);
+  for (let y = -CAP; y < 28; y++)
+    for (let x = 0; x < FACE_W; x++) {
+      // which part of it is this?
+      let near = 1;
+      let part = 0;
+      let beside = 0;
+      for (const s of spine) {
+        const d = Math.hypot(x - s.x, y - s.y) / s.r;
+        if (d < near && (s.f > 0.5 || y < brim(x) + 2))
+          [near, part, beside] = [d, s.f, (x - s.x + (y - s.y) * 0.7) / 16];
+      }
+      if (near === 1) continue;
+      const striped = Math.floor(part * 8) % 2;
+      const tone = striped ? cream[beside < 0.2 ? 0 : 1] : pick(cloth, clamp(0.36 + beside * 0.5, 0, 1), x, y + CAP);
+      box(ctx, x, y + CAP, 1, 1, tone);
+    }
+  const tip = spine.at(-1);
+  ball(ctx, tip.x, tip.y + 3 + CAP, 4, ["#ffe48a", "#f7cb55", "#c98f2f"].map(tint), -1);
+  const lined = withOutline(canvas, line);
+  const lc = lined.getContext("2d");
+  for (let x = 12; x <= 52; x++) {
+    const y = brim(x) + CAP + 1;
+    box(lc, x + 1, y, 1, 6, cream[x < 44 ? 0 : 1]);
+    box(lc, x + 1, y + 5, 1, 1, cream[1]);
+  }
+  return lined;
+}
+
+/**
+ * @param {"in"|"out"|"wide"|"glad"} mien Asleep, breathing in or out; startled; laughing.
+ * @param {(hex: string) => string} tint What a colour looks like up there.
+ * @param {string} line The colour of the line around him.
+ * @param {HTMLCanvasElement} cap
+ */
+function paintGiant(mien, tint, line, cap) {
   const canvas = makeCanvas(FACE_W, FACE_H);
   const ctx = canvas.getContext("2d");
   ctx.translate(0, CAP);
   const skin = ["#ffe6c8", "#f9c79c", "#e39b6e", "#b56d4a"].map(tint);
   const pink = ["#ffc7a8", "#f59a7c", "#d96f58", "#a84a40"].map(tint);
   const hair = ["#ffd98a", "#e8a848", "#b97428", "#7d4a1c"].map(tint);
-  const line = mix(tint("#5a2f20"), mood.ink, 0.3);
   const asleep = mien === "in" || mien === "out";
   const puff = mien === "out" ? 1 : 0;
   const rnd = seeded(9);
@@ -178,53 +222,15 @@ function paintGiant(mien, mood, tint) {
     for (let dx = -6; dx <= 5; dx++)
       box(ctx, x + dx, 24 + high + Math.round((dx * side) / 4 + (dx / 6) ** 2 * 1.4), 1, 3, hair[dx < 0 ? 1 : 2]);
   }
-  // a nightcap: it stands up, bends over to the left, and hangs down beside his ear
-  const cap = [tint("#fff3dc"), tint("#e3cda6")];
-  const cloth = ["#c79ade", "#9a66b4", "#744690", "#50306a"].map(tint);
-  const curve = (f, a, b, c, d) => (1 - f) ** 3 * a + 3 * (1 - f) ** 2 * f * b + 3 * (1 - f) * f * f * c + f ** 3 * d;
-  const at = (f) => [curve(f, 32, 37, 3, 5), curve(f, 18, -11, -11, 25)];
-  const brim = (x) => 18 - Math.round(Math.sqrt(Math.max(0, 1 - ((x - 32) / 20.6) ** 2)) * 4);
-  const cloths = makeCanvas(FACE_W, FACE_H);
-  const cc = cloths.getContext("2d");
-  for (let y = -CAP; y < 28; y++)
-    for (let x = 0; x < FACE_W; x++) {
-      // which part of it is this?
-      let near = 1;
-      let part = 0;
-      let beside = 0;
-      for (let i = 0; i <= 40; i++) {
-        const [px, py] = at(i / 40);
-        const d = Math.hypot(x - px, y - py) / (18 * (1 - i / 40) ** 0.8 + 2);
-        if (d < near && (i > 20 || y < brim(x) + 2)) [near, part, beside] = [d, i / 40, (x - px + (y - py) * 0.7) / 16];
-      }
-      if (near < 1)
-        box(
-          cc,
-          x,
-          y + CAP,
-          1,
-          1,
-          Math.floor(part * 8) % 2
-            ? cap[beside < 0.2 ? 0 : 1]
-            : pick(cloth, clamp(0.36 + beside * 0.5, 0, 1), x, y + CAP),
-        );
-    }
-  const [tx, ty] = at(1).map(Math.round);
-  ball(cc, tx, ty + 3 + CAP, 4, ["#ffe48a", "#f7cb55", "#c98f2f"].map(tint), -1);
-  ctx.drawImage(withOutline(cloths, line), -1, -1 - CAP);
-  for (let x = 12; x <= 52; x++) {
-    box(ctx, x, brim(x), 1, 6, x < 44 ? cap[0] : cap[1]);
-    box(ctx, x, brim(x) + 5, 1, 1, cap[1]);
-  }
+  ctx.drawImage(cap, -1, -1 - CAP);
   return withOutline(canvas, line);
 }
 
 /** His hand: four fingers on the wall, a flat hand that claps, or a thumb. */
-function paintHand(kind, mood, tint) {
+function paintHand(kind, tint, line) {
   const canvas = makeCanvas(26, 24);
   const ctx = canvas.getContext("2d");
   const skin = ["#ffe6c8", "#f9c79c", "#e39b6e", "#b56d4a"].map(tint);
-  const line = mix(tint("#5a2f20"), mood.ink, 0.3);
   const finger = (x, y, w, h) => {
     for (let j = 0; j < h; j++) {
       const round = j < 2 ? 2 - j : 0;
@@ -269,9 +275,13 @@ export function createCastle(mood, snap, clouds, luck) {
   // (he sleeps with the light on)
   const warm = (hex) => (night ? mix(moonlit(hex, 0.34), sky[1], 0.08) : tint(hex));
   const wall = paintCastle(mood, tint);
-  const faces = Object.fromEntries(["in", "out", "wide", "glad"].map((mien) => [mien, paintGiant(mien, mood, warm)]));
-  const grip = paintHand("grip", mood, warm);
-  const hand = paintHand(luck < 0.5 ? "flat" : "thumb", mood, warm);
+  const line = mix(warm("#5a2f20"), mood.ink, 0.3);
+  const cap = paintNightcap(warm, line);
+  const faces = Object.fromEntries(
+    ["in", "out", "wide", "glad"].map((mien) => [mien, paintGiant(mien, warm, line, cap)]),
+  );
+  const grip = paintHand("grip", warm, line);
+  const hand = paintHand(luck < 0.5 ? "flat" : "thumb", warm, line);
   const rnd = seeded(77);
   const island = oneCloud(150, clouds, rnd);
   const front = [58, 46, 64].map((w) => oneCloud(w, clouds, rnd, true));
