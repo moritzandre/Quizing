@@ -546,6 +546,9 @@ export function createRig(crew) {
     /** It starts all over again: `emit` forgets what has just happened. */
     reset: () => dust.reset(),
 
+    /** Every cloud that it can make, as a list of functions that paint one each: for whoever has time to do it early. */
+    clouds: (night) => dust.pictures(night),
+
     /**
      * What will be needed on the way, painted bit by bit: made for `lazily` in scene/journey.js. For whoever is there
      * by then; if somebody else comes along, the wagon is painted once more, which takes a moment.

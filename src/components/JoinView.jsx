@@ -268,7 +268,9 @@ export default function JoinView({ code }) {
   // Our avatar: the team's in team mode, else the one we picked.
   const look = { color: myEntity?.color || pickedColor, emoji: needsTeam ? myEntity?.emoji : pickedEmoji };
   // Who travels along: everybody, once the host has gathered them; until then only we, if we are in.
-  const crew = waiting ? crewOf(ranked.length ? ranked : joined ? [{ id: room.deviceId, ...look }] : []) : null;
+  const everybody = room.state?.scores || []; // (not `ranked`: they keep their seats when somebody overtakes them)
+  const onlyMe = joined ? [{ id: room.deviceId, ...look }] : [];
+  const crew = world == null ? null : crewOf(everybody.length ? everybody : onlyMe);
   const crewSig = JSON.stringify(crew);
   useEffect(() => {
     if (crew) emitCue("crew", crew);

@@ -73,7 +73,7 @@ export default function PresenterView({ code }) {
     };
   }, [soundOn]);
   useEffect(() => tellHost({ sound: soundOn }), [soundOn, tellHost]);
-  useLiveCues(room, { loud: !!live?.soundOnTv && soundOn });
+  useLiveCues(room, { loud: !!live?.soundOnTv && soundOn, gate: true });
 
   // The host wants to hear whether that works.
   const [ringing, setRinging] = useState(false);

@@ -693,12 +693,12 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     room?.setRound(atStart ? DEPARTURE : game.ri, launching);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.ri, game.stage === "intro", atStart, launching]);
-  // Who sits in the sleigh, or the rocket.
+  // Who sits in the sleigh, in the rocket, or on the hay wagon, which stays here for the whole quiz.
   const crew = crewOf(game.players);
   const crewSig = JSON.stringify(crew);
   useEffect(() => {
-    if (atStart) emitCue("crew", crew);
-  }, [atStart, crewSig]); // eslint-disable-line react-hooks/exhaustive-deps
+    emitCue("crew", crew);
+  }, [crewSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Every screen counts down and takes off when it hears about `launching`; when the time is over, this one
      says that we have arrived. (Without motion, there is only the countdown.) If the TV makes the sound, it
