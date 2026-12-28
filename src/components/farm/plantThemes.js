@@ -212,7 +212,7 @@ function coarseWing(x, y, size) {
 
 /* ---- the emblems ----
    `act: [seconds, pause, poses]` is how long the little act takes, how long it rests afterwards, and in how many
-   pictures it is shown; `paint(ctx, f)` paints it, f from 0 (at rest) to 1. */
+   pictures it is shown; `paint(ctx, f)` paints it, f from 0 (at rest) to 1. `isOut(f)`: right now it doesn't shine. */
 
 const EMBLEMS = {
   // somebody asks something: a squash with a crooked neck, and a tomato for the dot
@@ -220,7 +220,7 @@ const EMBLEMS = {
     act: [0.8, 3.6, 16],
     paint(ctx, f) {
       const neck = curve(
-        "9.8,14.6,2.8 10,9.6,3.8 14.8,5.6,4.5 23.4,5.4,4.7 30.8,8.8,5 31,14.8,4.8 25.6,18.8,4.5 22.4,21.8,4.3 22,23.6,4.1",
+        "9.8,14.8,2.8 10,10,3.8 14.8,6.4,4.4 23.4,6.2,4.6 30.8,9.4,4.9 31,15,4.8 25.6,18.8,4.5 22.4,21.8,4.3 22,23.6,4.1",
       );
       const skin = (x, y) => {
         const { at, side } = along(neck, x, y);
@@ -275,8 +275,9 @@ const EMBLEMS = {
   // it dawns on you: a glass gourd with a glowing sprout in it
   hints: {
     act: [0.9, 2.8, 9],
+    isOut: (f) => [1, 2, 5].includes(Math.round(f * 9)), // it flickers
     paint(ctx, f) {
-      const dark = [1, 2, 5].includes(Math.round(f * 9)); // it flickers
+      const dark = this.isOut(f);
       const glass = joined(egg(22, 15.4, 13.6, 13.4), tube("22,22,9.4 22,30.6,6"));
       const tones = dark
         ? ["#e9dfb9", "#dccf9d", "#cbb981", "#b39c65", "#947b4c", "#735b37"]
@@ -308,13 +309,13 @@ const EMBLEMS = {
   connect: {
     act: [0.9, 3.4, 12],
     paint(ctx, f) {
-      const pull = (hump(f, 0, 0.5) + hump(f, 0.5, 1)) * 1.3;
+      const slack = (hump(f, 0, 0.5) + hump(f, 0.5, 1)) * 1.7; // they get loose, and tight again, twice
       const link = (cx, cy) =>
         Array.from({ length: 29 }, (_, i) => {
           const [c, s] = [Math.cos((i / 28) * TAU), Math.sin((i / 28) * TAU)];
           return [cx + Math.sign(c) * Math.abs(c) ** 0.7 * 10.4, cy + Math.sign(s) * Math.abs(s) ** 0.7 * 8.6, 4.3];
         });
-      const [a, b] = [link(15.4 - pull, 14.2 - pull), link(28.6 + pull, 28.8 + pull)];
+      const [a, b] = [link(15.4 + slack, 14.2 + slack), link(28.6 - slack, 28.8 - slack)];
       const cucumber = (x, y) => {
         const { at, side } = along(a, x, y);
         return Math.sin(at * 150) + Math.abs(side) * 0.35 > 1.05 ? LEAF : LEAF_2;
@@ -322,10 +323,10 @@ const EMBLEMS = {
       const pumpkin = (x, y) => (Math.abs(Math.abs(along(b, x, y).side) - 1.6) < 0.5 ? ORANGE_2 : ORANGE);
       mould(ctx, tube(a), cucumber, { gloss: "#f4ffd8" });
       mould(ctx, tube(b), pumpkin, { gloss: "#fff3d8" });
-      const over = cut(tube(a), (x, y) => x > 21 && x < 33 && y < 24.5 + pull);
+      const over = cut(tube(a), (x, y) => x > 21 && x < 33 && y < 24.5);
       mould(ctx, over, cucumber, { gloss: "#f4ffd8" });
-      leaf(ctx, 7, 6.4, -0.5, 9, 3, 0.4);
-      mould(ctx, tube(`36,${38.4 + pull / 2},1.8 38,41,1.4`), WOOD);
+      leaf(ctx, 7 + slack, 6.4 + slack, -0.5, 9, 3, 0.4);
+      mould(ctx, moved(tube("36,38.4,1.8 38,41,1.4"), -slack, -slack), WOOD);
     },
   },
 
@@ -333,7 +334,7 @@ const EMBLEMS = {
   video: {
     act: [2.4, 4, 24],
     paint(ctx, f) {
-      const [cx, cy] = [20.4, 18.6];
+      const [cx, cy] = [20.4, 19.6];
       mould(ctx, tube(curve("20,30,2.2 20.6,37,2.2 22,43,2.4")), LEAF);
       for (const [turn, long, wide, tones] of [
         [0.24, 9.6, 3.6, YELLOW_2],
@@ -526,8 +527,8 @@ const EMBLEMS = {
         return Math.abs(Math.sin(lon * 6)) < 0.24 ? furrow : sea;
       };
       mould(ctx, egg(cx, cy, r), skin, { soft: 0.8, gloss: "#ffffff" });
-      leaf(ctx, 32.4, 5, -1.9, 7, 2, -0.6);
-      leaf(ctx, 33, 5, -0.8, 8, 2.2, 0.7);
+      leaf(ctx, 32.2, 5.4, -2.2, 6, 2, -0.5);
+      leaf(ctx, 33, 5.4, -0.6, 8, 2.2, 0.6);
       mould(ctx, tube("31.5,8.6,5.8 29.4,13.4,3.6 26.6,20.4,0.7"), (x, y) => (y > 14.5 ? WHITE : RADISH), {
         gloss: "#ffffff",
       });
@@ -538,7 +539,7 @@ const EMBLEMS = {
   choice: {
     act: [2.2, 3, 22],
     paint(ctx, f) {
-      mould(ctx, tube("22,2,1.6 22,42,1.8"), LEAF);
+      mould(ctx, tube("22,3,1.6 22,42,1.8"), LEAF);
       for (const [i, tones] of [RED, BLUE, YELLOW, APPLE].entries()) {
         const x = i % 2 ? 32.6 : 11.4;
         const y = (i > 1 ? 33 : 12.4) - hump(f, i / 4, (i + 1) / 4) * 2; // one after the other
@@ -581,7 +582,7 @@ const EMBLEMS = {
   higherlower: {
     act: [1.6, 3, 16],
     paint(ctx, f) {
-      const up = 1.6 - hump(f, 0, 0.5) * 2.6;
+      const up = 2.4 - hump(f, 0, 0.5) * 2.6;
       mould(ctx, tube(`11.4,${16 + up},3.4 11.4,${40.6 + up},3.2`), LEAF_2, { gloss: "#eaffb8" });
       const half = (side) =>
         blade([4, 12, 20, 24].map((y, i) => [11.4 + side * [0, 3.6, 7, 8.4][i], y, [1, 4.6, 2.6, 0.6][i]]));
@@ -594,9 +595,9 @@ const EMBLEMS = {
       }
       const down = hump(f, 0.5, 1) * 2.4 - 1;
       for (const stalk of [
-        "32,18,1.6 30,11,1.6 27.4,4,2.6",
-        "33,18,1.6 34.4,11,1.6 37.4,4.6,2.6",
-        "32.4,18,1.6 32.4,2.6,2.6",
+        "32,18,1.6 30,12,1.6 27.4,5.6,2.4",
+        "33,18,1.6 34.4,12,1.6 37.4,6.2,2.4",
+        "32.4,18,1.6 32.4,4.4,2.4",
       ])
         mould(ctx, moved(tube(curve(stalk)), 0, down), LEAF);
       const root = tube("32.4,20.6,8.6 32.4,24.4,8 32.4,32,4.8 32.4,41.4,0.9");
@@ -610,7 +611,7 @@ const EMBLEMS = {
   number: {
     act: [1.4, 2.8, 14],
     paint(ctx, f) {
-      mould(ctx, tube(curve("22,13,3 22.6,7,2.4 27,3,2.6")), STALK);
+      mould(ctx, tube(curve("22,13,3 22.6,7.6,2.4 27,4,2.6")), STALK);
       leaf(ctx, 20, 10, -2.75, 14, 4.6, -0.5);
       scratch(ctx, curve("25,9,0 31,6,0 35,9,0 32.4,11.4,0 31.6,8.6,0", 5), LEAF[2]);
       mould(ctx, ribbed(22, 26.4, 20.6, 16.2, 9), ORANGE, { gloss: "#fff3d8", soft: 0.8 });
@@ -658,7 +659,7 @@ const EMBLEMS = {
     act: [2.4, 2.6, 24],
     paint(ctx, f) {
       for (const [a, long, wide, bend] of pointsOf(
-        "-2.7,15,3.6,0.5 -0.44,15,3.6,-0.5 -2.1,15,3.8,0.3 -1.05,15,3.8,-0.3 -1.57,14,3.6,0",
+        "-2.7,14,3.6,0.5 -0.44,14,3.6,-0.5 -2.1,13,3.8,0.3 -1.05,13,3.8,-0.3 -1.57,12,3.6,0",
       ))
         leaf(ctx, 22, 13.6, a, long, wide, bend);
       const body = tube("22,26,15.4 22,33,9 22,42.6,0.8");
@@ -787,7 +788,7 @@ const EMBLEMS = {
           py < top + 1 ? null : Math.sin(px * 2.3 + Math.sin(py * 0.5) * 0.8) > 0.6 ? WOOD_2 : WOOD;
         mould(ctx, tube(`${x},${top + 3},7 ${x},36,7 ${x},40,7.6`), bark, { shade: 0.05 });
         mould(ctx, egg(x, top + 1.6, 7, 2.9), rings(x, top + 1.6, 7, 2.9, 4), { rim: 0.3 });
-        write(ctx, place, x - (place === 1 ? 2 : 3), top + 7, "#fff3dc", WOOD[4]);
+        write(ctx, place, x - (place === 1 ? 2 : 3), top + 5.8, "#fff3dc", WOOD[4]);
       }
       const cy = 12.4 - hump(f, 0, 0.5) * 1.6 - hump(f, 0.5, 1);
       const wide = Math.max(0.15, Math.abs(Math.cos(f * TAU))); // it turns around
@@ -842,7 +843,7 @@ const ring = (tones) =>
     mould(ctx, tube(line), tones, { rim: 0 });
   });
 const note = (tones, two) =>
-  paint(two ? 13 : 9, 13, (ctx) => {
+  paint(two ? 13 : 10, 13, (ctx) => {
     scratch(ctx, "5.5,9 5.5,2", LEAF[3]);
     if (two) {
       scratch(ctx, "11.5,8 11.5,2", LEAF[3]);
@@ -902,7 +903,7 @@ const wrong = () =>
   });
 const upward = () =>
   paint(11, 13, (ctx) => {
-    mould(ctx, tube("5.5,6,1.2 5.5,11.4,1.2"), LEAF_2);
+    mould(ctx, tube("5.5,6,1.2 5.5,10.9,1.2"), LEAF_2);
     mould(
       ctx,
       joined(blade("5.5,1,0.4 5.5,4,2.4 5.5,7,1.6"), blade("5.5,3,1 1.6,8,0.8"), blade("5.5,3,1 9.4,8,0.8")),
@@ -916,7 +917,7 @@ const carrot = () =>
   });
 const priceTag = (n, tones) =>
   paint(12, 16, (ctx) => {
-    mould(ctx, tube("6,10,1.1 6,14.8,1"), WOOD);
+    mould(ctx, tube("6,10,1.1 6,13.8,1"), WOOD);
     mould(ctx, slab(1, 1, 10, 11, 2, 1), CREAM);
     write(ctx, n, n === "1" ? 4 : 3, 3, tones[2]);
   });
@@ -952,7 +953,7 @@ const starFruit = (tones) =>
   });
 const mushroom = () =>
   paint(11, 11, (ctx) => {
-    mould(ctx, tube("5.5,6,1.7 5.5,9,1.7"), WHITE);
+    mould(ctx, tube("5.5,6,1.7 5.5,8.4,1.7"), WHITE);
     mould(
       ctx,
       cut(egg(5.5, 5.6, 4.6, 4.4), (_, y) => y < 6),
@@ -1019,17 +1020,29 @@ const grown = {}; // type → its pictures
  * What grows on the plant of this round type.
  * @param {string} type A ROUND_TYPES key.
  * @returns {{pose: (i: number) => HTMLCanvasElement, steps: number, seconds: number, pause: number,
- *   bits: HTMLCanvasElement[], foot: number}} `pose(0)` is the emblem at rest, `pose(i)` its act (`steps` pictures
- *   that take `seconds`, then a `pause`). A pose is painted when it is asked for the first time. `foot` is the
- *   emblem's lower edge.
+ *   bits: HTMLCanvasElement[], foot: number, isOut: (i: number) => boolean}} `pose(0)` is the emblem at rest,
+ *   `pose(i)` its act (`steps` pictures that take `seconds`, then a `pause`). `foot` is the emblem's lower edge.
+ *   `isOut(i)`: in this pose no light comes from it. All pictures are painted when they are asked for the first time.
  */
 export function themeOf(type) {
   const key = EMBLEMS[type] ? type : "classic";
   if (grown[key]) return grown[key];
-  const { act, paint: draw } = EMBLEMS[key];
-  const [seconds, pause, steps] = act;
-  const atRest = painted(EMBLEM, EMBLEM, (ctx) => draw(ctx, 0));
-  const poses = [inked(atRest)];
-  const pose = (i) => (poses[i] ??= paint(EMBLEM, EMBLEM, (ctx) => draw(ctx, i / steps)));
-  return (grown[key] = { pose, steps, seconds, pause, bits: BITS[key](), foot: footOf(atRest) + 1 });
+  const emblem = EMBLEMS[key];
+  const [seconds, pause, steps] = emblem.act;
+  const poses = [];
+  let bits;
+  let foot;
+  return (grown[key] = {
+    steps,
+    seconds,
+    pause,
+    isOut: (i) => !!emblem.isOut?.(i / steps),
+    pose: (i) => (poses[i] ??= paint(EMBLEM, EMBLEM, (ctx) => emblem.paint(ctx, i / steps))),
+    get bits() {
+      return (bits ??= BITS[key]());
+    },
+    get foot() {
+      return (foot ??= footOf(painted(EMBLEM, EMBLEM, (ctx) => emblem.paint(ctx, 0))) + 1);
+    },
+  });
 }

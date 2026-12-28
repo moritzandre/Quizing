@@ -11,7 +11,7 @@
    ==================================================================== */
 
 import { playCanvas } from "../scene/playCanvas.js";
-import { TAU, between, box, clamp, oneOf, smooth } from "../scene/pixelTools.js";
+import { TAU, between, box, clamp, makeCanvas, oneOf, smooth } from "../scene/pixelTools.js";
 import { wantsStill } from "../scene/stage.js";
 import { LAMP, WATER, WET_SOIL, atNight } from "./palette.js";
 import {
@@ -22,6 +22,7 @@ import {
   canOf,
   glowOf,
   lanternOf,
+  lazily,
   lookOf,
   plantOf,
   robinOf,
@@ -42,6 +43,8 @@ const EARTH = 100; // where the stem comes out of the heap
 const TALL = 22; // how high the stem is in the end
 const FLOOR = 109; // where things that fall come to rest
 const SIGN = { x: 24, y: 111 };
+const REACH = 44; // how far a lamp shines at night
+const SHIMMER = 36; // … and how much of the air around the blossom it fills
 const CAN = { x: 110, y: 110, foot: [23, 31], spout: [-20, -22] }; // where it is put down; its foot in the picture; from there to the spout
 
 /* The timetable, in seconds. */
@@ -64,6 +67,13 @@ const swing = (since, size, speed, fade) => (since < 0 ? 0 : size * Math.exp(-fa
 /** Goes from 0 to 1, overshoots, and settles there. */
 const spring = (since, speed, fade) => (since < 0 ? 0 : 1 - Math.exp(-fade * since) * Math.cos(speed * since));
 const mix = (a, b, f) => a + (b - a) * f;
+
+/** At night there is a light in the bud. It gets brighter, flashes when the bud pops, and goes on shining, unless what has
+    come out is a light bulb that flickers. */
+function budLight(t, theme) {
+  if (t < POPS) return 0.5 * smooth(SWELLS[2], POPS, t);
+  return (0.75 + 0.25 * Math.exp(-4 * (t - POPS))) * (theme.isOut(poseAt(t, theme)) ? 0.3 : 1);
+}
 
 /** The wind of the new season: 0 = calm, 1 = as strong as it gets. */
 const windAt = (t) => smooth(GUST, GUST + 0.25, t) * (1 - smooth(GUST + 0.45, GUST + 1.5, t));
@@ -166,39 +176,69 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
   const views = {}; // by day, by night
   const view = () => {
     const night = document.documentElement.classList.contains("dark");
-    return (views[night] ??= {
-      night,
-      plant: plantOf(n, night),
-      ...bedOf(n, night),
-      seed: seedOf(n, night),
-      sign: signOf(n, night),
-      can: canOf(night),
-      lantern: lanternOf(night),
-      glow: night ? glowOf(44) : null,
-      guest: winter ? robinOf(night) : beeOf(night),
-    });
+    return (views[night] ??= Object.assign(
+      lazily({
+        seed: () => seedOf(n, night),
+        sign: () => signOf(n, night),
+        can: () => canOf(night),
+        lantern: () => lanternOf(night),
+        glow: () => glowOf(REACH, "things"),
+        shimmer: () => glowOf(SHIMMER, "air"),
+        guest: () => (winter ? robinOf(night) : beeOf(night)),
+      }),
+      { night, plant: plantOf(n, night), ground: bedOf(n, night) },
+    ));
   };
-  // What isn't there yet is painted meanwhile, one thing per frame, so that nothing stutters when it is needed.
-  const parts = ["stem", "bud0", "lower", "bud1", "upper", "bud2", "calyx", "back", "front", "tendrils"];
-  const poses = Array.from({ length: theme.steps }, (_, i) => i);
+  // Everything is painted when somebody asks for it. So that nothing stutters when it is needed, we ask beforehand, for
+  // one thing per frame: first for what grows, then for what comes out of it.
+  const ahead = [
+    ({ ground }) => ground.heaps,
+    ...["stem", "bud0", "lower", "bud1", "upper", "bud2"].map((part) => (look) => look.plant[part]),
+    ({ ground }) => ground.crumbs,
+    (look) => look.night && look.shimmer,
+    ...["calyx", "back", "front", "tendrils"].map((part) => (look) => look.plant[part]),
+    () => theme.pose(0),
+    () => theme.foot,
+    () => theme.bits,
+    (look) => look.guest,
+  ];
+  const poses = Array.from({ length: theme.steps }, (_, i) => () => theme.pose(i));
   const paintAhead = (t) => {
-    if (parts.length)
-      view().plant[parts.shift()]; // to ask for it is enough
-    else if (t > SITS + 0.3 && poses.length) theme.pose(poses.shift());
+    const ask = ahead.shift() || (t > SITS + 0.3 ? poses.shift() : null);
+    ask?.(view());
   };
 
   // four of the bits stay on the plant, as little fruits
   const fruits = [0, 1, 2, 3].map((i) => ({
-    picture: theme.bits[i % theme.bits.length],
     pair: i < 2 ? "upper" : "lower",
     side: i % 2,
     at: POPS + 0.05 + i * 0.05,
   }));
-  const emblem = { picture: null, x: EMBLEM / 2, y: theme.foot, at: null }; // `at` = the rest of what `put` wants to know
+  const emblem = { picture: null, x: EMBLEM / 2, y: EMBLEM, at: null }; // `at` = the rest of what `put` wants to know
   let loose = []; // what flies around, or lies there for a while
   let landed = false;
   let popped = false;
   let nextWater = POURS;
+
+  const lit = makeCanvas(REACH * 2 * sub, REACH * 2 * sub);
+  /** At night a lamp shines on what has been painted so far, but not on the air. The light doesn't sway with the lamp:
+      its pattern would crawl over things. */
+  const shine = (ctx, look, x, y, strength) => {
+    if (!look.night || !strength) return;
+    const [left, top] = [Math.round(x) - REACH, Math.round(y) - REACH];
+    const light = lit.getContext("2d");
+    light.imageSmoothingEnabled = false;
+    light.clearRect(0, 0, lit.width, lit.height);
+    light.drawImage(canvas, -left * sub, -top * sub);
+    light.globalCompositeOperation = "color-dodge";
+    light.globalAlpha = clamp(strength, 0, 1);
+    light.drawImage(look.glow, 0, 0, lit.width, lit.height);
+    light.globalAlpha = 1;
+    light.globalCompositeOperation = "destination-in";
+    light.drawImage(canvas, -left * sub, -top * sub);
+    light.globalCompositeOperation = "source-over";
+    ctx.drawImage(lit, left, top, REACH * 2, REACH * 2);
+  };
 
   const crumbs = (count, speed, tones) => {
     for (let i = 0; i < count; i++) {
@@ -353,19 +393,20 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
     }
   };
 
-  const drawBed = (ctx, t, look) => {
-    ctx.drawImage(look.bed, 0, BED_Y);
-    ctx.drawImage(look.around, 0, BED_Y);
+  const drawBed = (ctx, t, { night, ground }) => {
+    ctx.drawImage(ground.bed, 0, BED_Y);
+    ctx.drawImage(ground.around, 0, BED_Y);
     const restless = smooth(0.7, 0.92, t) * (t < SPROUTS ? 1 : 0);
-    const wet = clamp(Math.floor((t - POURS - 0.1) / 0.05), 0, look.heaps.length - 1);
+    const wet = Math.floor((t - POURS - 0.1) / 0.05);
     const high = 1 - swing(t - LANDS, 0.2, 24, 9) + restless * 0.14 + swing(t - SPROUTS, 0.12, 22, 8);
     ctx.save();
     ctx.translate(MID + Math.sin(t * 82) * 0.8 * restless, HEAP_Y + HEAP.h - 2);
     ctx.scale(1 + (1 - high) * 0.4, high);
-    ctx.drawImage(look.heaps[wet], -HEAP.w / 2, 2 - HEAP.h);
+    const heap = wet > 0 ? ground.heaps[Math.min(wet, ground.heaps.length - 1)] : ground.heap;
+    ctx.drawImage(heap, -HEAP.w / 2, 2 - HEAP.h);
     if (restless) {
       // it breaks open
-      ctx.fillStyle = look.night ? "#0f1a20" : "#22130a";
+      ctx.fillStyle = night ? "#0f1a20" : "#22130a";
       for (const crack of CRACKS)
         for (let k = 0, x = 0, y = 0; k < crack.length * restless; k += 2) {
           const [to, down] = [crack[k], crack[k + 1]];
@@ -397,24 +438,18 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
   };
 
   /** The sign, with the lantern that hangs on it. */
-  const drawSign = (ctx, t, { sign, lantern, glow }, wind) => {
+  const drawSign = (ctx, t, look, wind) => {
+    const { sign, lantern } = look;
     const shake = swing(t - LANDS, 0.07, 26, 6) + swing(t - SPROUTS, 0.05, 24, 6) + wind * 0.035;
     ctx.save();
     ctx.translate(SIGN.x, SIGN.y);
     ctx.rotate(shake);
     ctx.drawImage(sign, -sign.width / 2, 1 - sign.height);
-    ctx.translate(sign.width / 2 - 8, -13);
-    ctx.rotate(-shake + Math.sin(t * 1.6) * 0.09 - wind * 0.5 + swing(t - LANDS, 0.4, 13, 3));
-    if (glow) {
-      // its light falls on what is there, not on the air
-      ctx.globalCompositeOperation = "source-atop";
-      ctx.globalAlpha = 0.9 + Math.sin(t * 7) * Math.sin(t * 2.3) * 0.1;
-      ctx.drawImage(glow, -glow.width / 2, 8 - glow.height / 2);
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 1;
-    }
-    ctx.drawImage(lantern, -4.5, -1);
     ctx.restore();
+    const [x, y] = [SIGN.x + sign.width / 2 - 8, SIGN.y - 13];
+    shine(ctx, look, x, y + 7, 0.88 + Math.sin(t * 7) * Math.sin(t * 2.3) * 0.12);
+    const sways = Math.sin(t * 1.6) * 0.09 - wind * 0.5 + swing(t - LANDS, 0.4, 13, 3);
+    put(ctx, { picture: lantern, x: 4.5, y: 1 }, x, y, sways);
   };
 
   /** How a leaf is right now: how far it has unfolded, and how the wind moves it. */
@@ -438,7 +473,7 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
     const since = t - fruit.at;
     if (since < 0 || !tip) return;
     const f = Math.min(1, since / 0.45);
-    const { picture } = fruit;
+    const picture = theme.bits[i % theme.bits.length];
     const x = mix(s.x(0), tip[0], f);
     const y = mix(s.y - 16, tip[1], f) - Math.sin(f * Math.PI) * 15;
     ctx.save();
@@ -467,11 +502,10 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
     const rows = Math.min(plant.stem.picture.height, Math.ceil(EARTH + 1 - top));
     for (let i = 0; i < rows; i++)
       ctx.drawImage(plant.stem.picture, 0, i, 17, 1, snap(s.x(i) - plant.stem.x), top + i, 17, 1);
-    if (plant.tendrils)
-      plant.tendrils.forEach((tendril, i) => {
-        const open = spring(t - SPROUTS - 0.3, 14, 6);
-        if (open > 0) put(ctx, tendril, s.x(9), s.y + 9 + i, Math.sin(t * 1.4 + i) * 0.06 * s.alive, open);
-      });
+    plant.tendrils.forEach((tendril, i) => {
+      const open = spring(t - SPROUTS - 0.3, 14, 6);
+      if (open > 0) put(ctx, tendril, s.x(9), s.y + 9 + i, Math.sin(t * 1.4 + i) * 0.06 * s.alive, open);
+    });
     ["lower", "upper"].forEach((pair, k) =>
       plant[pair].forEach((leaf, i) => {
         const at = leaves[k][i];
@@ -486,11 +520,12 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
       });
     drawLoose(ctx, true);
     hang(true);
+    shine(ctx, look, MID, EARTH - TALL - 14, budLight(t, theme));
     if (t < POPS) drawBud(ctx, t, plant, s);
     else drawBlossom(ctx, t, plant, s);
     hang(false);
     drawDrop(ctx, t, look, leaves[1][1]);
-    ctx.drawImage(look.crumbs, MID - 10, EARTH - 4);
+    ctx.drawImage(look.ground.crumbs, MID - 10, EARTH - 4);
     return s;
   };
 
@@ -526,6 +561,7 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
     const bob = Math.sin(since * 1.9) * 0.9 * s.alive;
     const turn = s.tilt * 1.3 - swing(since, 0.32, 9, 4) + Math.sin(since * 1.3) * 0.03 * s.alive;
     emblem.picture = theme.pose(poseAt(t, theme));
+    emblem.y = theme.foot;
     emblem.at = [x, y - 2 - bob - jump, turn, size * (1 + flat * 0.6), size * (1 - flat)];
     put(ctx, emblem, ...emblem.at);
 
@@ -573,11 +609,11 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
     put(ctx, { picture, x: picture.width / 2, y: picture.height - 1 }, x, y, 0, right ? -1 : 1, 1);
   };
   const drawFireflies = (ctx, t) => {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 9; i++) {
       const glow = Math.sin(t * (1.1 + i * 0.13) + i * 2.1) * smooth(QUIET, QUIET + 1, t);
       if (glow < 0.1) continue;
-      const x = Math.round(MID + Math.sin(t * 0.33 + i * 1.9) * (38 + i * 4));
-      const y = Math.round(72 + Math.sin(t * 0.52 + i * 2.7) * 24);
+      const x = Math.round(MID + Math.sin(t * 0.33 + i * 1.9) * (30 + i * 3));
+      const y = Math.round(64 + Math.sin(t * 0.52 + i * 2.7) * 28);
       ctx.globalAlpha = glow * 0.5;
       ctx.fillStyle = "#c6ee6a";
       ctx.fillRect(x - 1, y, 3, 1);
@@ -609,6 +645,11 @@ export function openPlant(canvas, { type, n, sub, onLand, onPop }) {
     }
     move(dt, windAt(t));
 
+    if (look.night && t > SWELLS[2]) {
+      ctx.globalAlpha = budLight(t, theme);
+      ctx.drawImage(look.shimmer, MID - SHIMMER, EARTH - TALL - 22 - SHIMMER);
+      ctx.globalAlpha = 1;
+    }
     drawBed(ctx, t, look);
     drawSeed(ctx, t, look);
     const s = drawPlant(ctx, t, look);

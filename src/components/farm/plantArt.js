@@ -8,7 +8,7 @@
    ==================================================================== */
 
 import { bayer } from "../pixelArt.js";
-import { TAU, box, clamp, makeCanvas, seeded, stamp } from "../scene/pixelTools.js";
+import { TAU, box, makeCanvas, seeded, stamp } from "../scene/pixelTools.js";
 import {
   along,
   around,
@@ -35,6 +35,25 @@ import { writeNumber } from "./plantThemes.js";
 const EARTHY = ["#a48f79", "#6d5847", "#4a3728", "#33241a", "#22160e"];
 const SNOW = ["#ffffff", "#f2f8fc", "#d6e6f1", "#abc7dc", "#7f9fbd"];
 const MOSS = ["#d3ecb0", "#93c47d", "#5c9a62", "#3a7350", "#225240"];
+
+/**
+ * Things that are only made when somebody asks for them, and then kept. To paint a part takes a moment, so the engine
+ * asks for one after the other as long as there is time.
+ * @param {Record<string, () => any>} makers
+ */
+export function lazily(makers) {
+  const things = {};
+  for (const [name, make] of Object.entries(makers))
+    Object.defineProperty(things, name, {
+      configurable: true,
+      get() {
+        const value = make();
+        Object.defineProperty(things, name, { value });
+        return value;
+      },
+    });
+  return things;
+}
 
 /* ---- weather on a leaf ---- */
 
@@ -625,40 +644,28 @@ function paintTendril({ stem }, side, night) {
 
 const grown = {}; // round's look + time of day → its parts
 /**
- * The parts of a round's plant. Each is `{picture, x, y}`, held at the point x/y. A part is only painted when somebody
- * asks for it: that takes a moment, so the engine asks for one after the other as long as there is time.
+ * The parts of a round's plant, painted when somebody asks for them. Each is `{picture, x, y}`, held at the point x/y.
  * @param {number} n The round's number (1-based).
  * @param {boolean} night
  */
 export function plantOf(n, night) {
   const look = lookOf(n);
-  const id = `${look.key} ${night}`;
-  if (grown[id]) return grown[id];
-  const parts = {};
-  const lazily = (name, paint) =>
-    Object.defineProperty(parts, name, {
-      configurable: true,
-      enumerable: true,
-      get() {
-        const value = paint();
-        Object.defineProperty(parts, name, { value, enumerable: true });
-        return value;
-      },
-    });
-  lazily("stem", () => paintStem(look, night));
-  lazily("bud0", () => paintBud(look, 0, night));
-  lazily("bud1", () => paintBud(look, 1, night));
-  lazily("bud2", () => paintBud(look, 2, night));
-  lazily("upper", () => [paintLeaf(look, -1, 0, night), paintLeaf(look, 1, 0, night)]);
-  lazily("lower", () => [paintLeaf(look, -1, 1, night), paintLeaf(look, 1, 1, night)]);
-  lazily("calyx", () => paintCalyx(look, night));
+  const { bloom, stem } = look;
   // of the petals at the back the outer ones are nearer to us, at the front it is the one in the middle
   const outwards = (a, b) => Math.abs(a) - Math.abs(b);
-  lazily("back", () => [...look.bloom.back].sort(outwards).map((a) => paintPetal(look, a, false, night)));
-  lazily("front", () => [...look.bloom.front].sort(outwards).reverse().map((a) => paintPetal(look, a, true, night))); // prettier-ignore
-  if (look.stem.kind === "ribs" || look.stem.kind === "twisted")
-    lazily("tendrils", () => [paintTendril(look, -1, night), paintTendril(look, 1, night)]);
-  return (grown[id] = parts);
+  const climbs = stem.kind === "ribs" || stem.kind === "twisted";
+  return (grown[`${look.key} ${night}`] ??= lazily({
+    stem: () => paintStem(look, night),
+    bud0: () => paintBud(look, 0, night),
+    bud1: () => paintBud(look, 1, night),
+    bud2: () => paintBud(look, 2, night),
+    upper: () => [-1, 1].map((side) => paintLeaf(look, side, 0, night)),
+    lower: () => [-1, 1].map((side) => paintLeaf(look, side, 1, night)),
+    calyx: () => paintCalyx(look, night),
+    back: () => [...bloom.back].sort(outwards).map((a) => paintPetal(look, a, false, night)),
+    front: () => [...bloom.front].sort(outwards).reverse().map((a) => paintPetal(look, a, true, night)), // prettier-ignore
+    tendrils: () => (climbs ? [-1, 1].map((side) => paintTendril(look, side, night)) : []),
+  }));
 }
 
 /** The seed that this round's plant comes from. */
@@ -822,11 +829,9 @@ function paintHeap(tones, white, night) {
 }
 
 const LAST = 5; // the heap gets wet in so many steps
-/** The heap's pictures from dry to wet: the water runs down from the top. */
-function paintHeaps(look, night) {
-  const white = look.grass === SNOW;
-  const dry = paintHeap(SOIL, white, night);
-  const wet = paintHeap(WET_SOIL, white, night);
+/** The heap's pictures from `dry` to wet: the water runs down from the top. */
+function paintHeaps(dry, look, night) {
+  const wet = paintHeap(WET_SOIL, look.grass === SNOW, night);
   const { w, h } = HEAP;
   const pixels = (heap) =>
     painted(w, h, (ctx) => ctx.drawImage(heap, 0, 0))
@@ -857,17 +862,19 @@ const paintCrumbs = (night) =>
 
 const beds = {};
 /**
- * The bed of a round, by day or by night: `bed` (with the meadow), `around` (what lies in the grass), `heaps` (from dry
- * to wet), `crumbs` (they lie in front of the stem).
+ * The bed of a round, by day or by night, painted when somebody asks for it: `bed` (with the meadow), `around` (what
+ * lies in the grass), `heap` (still dry), `heaps` (from dry to wet), `crumbs` (they lie in front of the stem).
  */
 export function bedOf(n, night) {
   const look = lookOf(n);
-  return (beds[`${look.key} ${night}`] ??= {
-    bed: paintBed(look, night),
-    around: paintAround(look, night),
-    heaps: paintHeaps(look, night),
-    crumbs: paintCrumbs(night),
-  });
+  const ground = (beds[`${look.key} ${night}`] ??= lazily({
+    bed: () => paintBed(look, night),
+    around: () => paintAround(look, night),
+    heap: () => paintHeap(SOIL, look.grass === SNOW, night),
+    heaps: () => paintHeaps(ground.heap, look, night),
+    crumbs: () => paintCrumbs(night),
+  }));
+  return ground;
 }
 
 /* ---- the sign, the lantern, the watering can ---- */
@@ -916,16 +923,33 @@ export const lanternOf = (night) => {
   return inked(picture, night);
 };
 
-/** What a small light does to the dark around it, in fat dithered steps. */
-export function glowOf(r) {
+// Light from its edge to its middle: a tone, and how strong it is. In the air it turns from orange to yellow. On things
+// it has a dim tone, because it is laid over them with "color-dodge": they get brighter and warmer, and only what is
+// dark stays dark.
+const LIGHT = {
+  air: [
+    ["#e8812c", 0.16],
+    ["#f5a03c", 0.28],
+    [LAMP[2], 0.4],
+    [LAMP[1], 0.52],
+  ],
+  things: [0.16, 0.34, 0.56, 0.8].map((strong) => ["#94703a", strong]),
+};
+/**
+ * The light of a lamp, weaker and weaker in fat dithered steps.
+ * @param {number} r How far it reaches.
+ * @param {"air"|"things"} on What it falls on.
+ */
+export function glowOf(r, on) {
   const picture = makeCanvas(r * 2, r * 2);
   const ctx = picture.getContext("2d");
   for (let y = 0; y < r * 2; y++)
     for (let x = 0; x < r * 2; x++) {
       const step = Math.floor((1 - Math.hypot(x + 0.5 - r, y + 0.5 - r) / r) * 4.4 + bayer(x, y) * 0.9 - 0.2);
       if (step < 1) continue;
-      ctx.globalAlpha = [0, 0.09, 0.19, 0.3, 0.42][Math.min(4, step)];
-      box(ctx, x, y, 1, 1, LAMP[clamp(4 - step, 1, 3)]);
+      const [tone, strong] = LIGHT[on][Math.min(3, step - 1)];
+      ctx.globalAlpha = strong;
+      box(ctx, x, y, 1, 1, tone);
     }
   return picture;
 }

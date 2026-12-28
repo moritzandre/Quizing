@@ -4,6 +4,9 @@ import { LOOKS, lookOf } from "./plantArt.js";
 import { EMBLEM, THEME_KEYS, themeOf } from "./plantThemes.js";
 import { SEASONS } from "./seasons.js";
 
+/** Pictures that are painted right up to an edge other than the lower one: there is no room for the line around them. */
+const cramped = new Set();
+
 /** As much of a canvas as the painters need: it only remembers which of its pixels have something on them. */
 function fakeCanvas() {
   const canvas = { width: 0, height: 0, getContext: () => ctx };
@@ -20,6 +23,7 @@ function fakeCanvas() {
     globalCompositeOperation: "source-over",
     fillRect(x, y, w, h) {
       if (ctx.globalCompositeOperation !== "source-over") return; // that would only tint what is there already
+      if (x < 1 || y < 1 || x + w >= canvas.width) cramped.add(canvas);
       for (let j = Math.max(0, y); j < Math.min(canvas.height, y + h); j++)
         for (let i = Math.max(0, x); i < Math.min(canvas.width, x + w); i++)
           data()[(j * canvas.width + i) * 4 + 3] = 255;
@@ -64,6 +68,7 @@ describe("what grows on the wonder plant", () => {
       expect(Math.max(right - left, bottom - top)).toBeGreaterThanOrEqual(36);
       if (!i) expect(Math.abs(bottom + 1 - theme.foot)).toBeLessThanOrEqual(1);
     }
+    expect(cramped.size).toBe(0);
   });
 
   it.each(ROUND_TYPES)("%s: small bits, more than one of them", (type) => {
