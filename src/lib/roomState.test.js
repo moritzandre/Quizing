@@ -8,6 +8,8 @@ describe("normalizeState", () => {
       phase: "choice",
       qKey: "1-2",
       asked: "abc",
+      opened: "def",
+      opens: 1_800_000_000_400,
       quick: true,
       options: ["Yes", "No"],
       here: ["a", "b"],
@@ -20,6 +22,8 @@ describe("normalizeState", () => {
     expect(state).toMatchObject({
       phase: "choice",
       qKey: "1-2",
+      opened: "def",
+      opens: 1_800_000_000_400,
       quick: true,
       options: ["Yes", "No"],
       here: ["a", "b"],
@@ -42,9 +46,13 @@ describe("normalizeState", () => {
   });
 
   it("makes something of anything", () => {
-    const junk = [7, "x", [], {}, { here: 5, scores: "x", teams: [null, {}], screens: [null, 3], tvWish: [], out: {} }];
+    const junk = [
+      ...[7, "x", [], {}, { opened: 7, opens: "soon" }],
+      { here: 5, scores: "x", teams: [null, {}], screens: [null, 3], tvWish: [], out: {} },
+    ];
+    const nothing = { phase: "idle", qKey: null, opened: "", opens: null, edition: null, tvWish: null, out: [] };
     for (const raw of junk) {
-      expect(normalizeState(raw)).toMatchObject({ phase: "idle", qKey: null, edition: null, tvWish: null, out: [] });
+      expect(normalizeState(raw)).toMatchObject(nothing);
       expect(atBuzzer(normalizeState(raw))).toEqual({ buzzer: null, out: [] });
     }
   });

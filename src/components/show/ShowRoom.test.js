@@ -144,6 +144,14 @@ describe("who is at the table", () => {
     await e.it.leave();
   });
 
+  it("the panel hears whose buzzer works, and not which question they have", async () => {
+    const said = ["tried", "0-0|a", ""].map((ready, i) => person(`g${i}`, { ready }));
+    const e = await evening({ game: true, guests: said });
+    const [, { guests }] = e.heard("pushHostShow").at(-1);
+    expect(guests.map(({ ready }) => ready)).toEqual([true, true, false]);
+    await e.it.leave();
+  });
+
   it("nobody loses their row to a helper, or to somebody who only waits", async () => {
     const mod = person("mod", { role: "helper" });
     const e = await evening({ game: true, guests: [TOM, mod, { ...EVA, standing: "waiting" }] });

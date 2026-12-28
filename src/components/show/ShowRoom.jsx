@@ -181,7 +181,11 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
       chats: [...aux.chats, ...sitting.map((chat) => ({ ...chat, state: "off" }))],
       answer,
       plays: hostSits(rules),
-      guests: guests.map((one) => ({ ...one, seated: players.some(({ id }) => id === one.row) })),
+      guests: guests.map((one) => ({
+        ...one,
+        ready: !!one.ready, // (their buzzer works. Which question they have is for the host's page only)
+        seated: players.some(({ id }) => id === one.row),
+      })),
       cover,
       picture,
     }),

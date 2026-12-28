@@ -13,18 +13,29 @@ import Pad from "../Pad.jsx";
  * @param {object} props
  * @param {object} props.room what useHostRoom returns
  * @param {{id: string, name: string, color?: string, emoji?: string}} props.me the host's player
+ * @param {boolean} [props.covered] Nobody sees the question yet. The pad has its size already, but it listens to nothing.
  * @param {import("react").ReactNode} [props.children] What is there while nothing is asked.
  */
-export default function HostPad({ room: { told, act }, me, children }) {
+export default function HostPad({ room: { told, act }, me, covered = false, children }) {
   const on = {
     buzz: () => act({ type: "buzz" }),
     sendPin: (lat, lng) => act({ type: "pin", lat, lng }),
     sendAnswer: (value) => act({ type: "answer", value }),
   };
-  // (a box of its own: the pad fills whatever it lies in, and here that is as high as what is in it)
+  // (A box of its own: the pad fills whatever it lies in, and here that is as high as what is in it. When the question
+  // opens it is a new one, which flies in like everything else, and can put the cursor into its field.)
   return (
     <div>
-      <Pad state={told} deviceId={HOST_DEVICE} me={me} on={on} signs={told?.signs} keys id="seen">
+      <Pad
+        key={covered ? "covered" : "open"}
+        state={told}
+        deviceId={HOST_DEVICE}
+        me={me}
+        on={on}
+        signs={told?.signs}
+        keys={!covered}
+        id="seen"
+      >
         {children}
       </Pad>
     </div>

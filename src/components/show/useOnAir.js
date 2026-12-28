@@ -7,6 +7,10 @@
    have said, and sees to it that no answer comes out before the last viewer
    has had their time.
 
+   And when people play from home, a question opens for everybody at the same
+   moment (lib/stream/buzzer.js). This says how long it is still on its way,
+   and what has to wait for that.
+
    In a living room there is no conductor, and none of this happens.
    ==================================================================== */
 
@@ -18,6 +22,7 @@ import { momentAfter } from "../../lib/stream/moments.js";
 import { showLive } from "../../lib/stream/payload.js";
 import { ticking } from "../../lib/ticker.js";
 import { useStore } from "../useStore.js";
+import { usePress } from "./usePress.js";
 
 const NOTHING = { answers: {}, pins: {}, shares: {}, crowd: null };
 /** Whatever is wrong with a chat: so long (ms) after its time is over, the show goes on without it. */
@@ -43,7 +48,8 @@ export const byChat = (buzz) => !!buzz && buzz.deviceId !== HOST_DEVICE && isRes
  * @returns {{on: boolean, part: string, plays: boolean, waits: boolean, ready: ?object, done: boolean, said: object,
  *   voters: number, left: number, closing: boolean, concluding: boolean, stopped: boolean, held: boolean, signs: ?string[],
  *   live: ?object, settings: ?object, rehearsal: boolean, finish: {current: ?() => void}, conclude: () => void,
- *   closeTable: (reveal?: boolean) => void, accept: Function, strike: () => void}}
+ *   closeTable: (reveal?: boolean) => void, accept: Function, strike: () => void, again: boolean, unseen: boolean,
+ *   dark: boolean, common: ?("way"|"seen"), buzzer: {dark: boolean, early: boolean, press: () => boolean}}}
  *   `part` = what the chats do in this round (chatRound.js); `plays` = the host answers as well, so nothing on this page
  *   may give anything away; `waits` = the chats answer along with everybody else, and the answer waits for them; `said` =
  *   what they have said, by device, once all of them are `ready`, and `done` = one of them could be heard, too (a chat
@@ -51,7 +57,11 @@ export const byChat = (buzz) => !!buzz && buzz.deviceId !== HOST_DEVICE && isRes
  *   done, they aren't, and `concluding` = then the answer is to come by itself; `stopped` = the picture is covered, or we
  *   are cut off from it; `held` = the table's time stands still, for whatever reason; `live` = the show's part of the
  *   message `live`; `conclude` = the table is done: `finish` is called as soon as the chats are, or at once when it is
- *   asked again
+ *   asked again; `unseen` = people play from home, and not all of them have the question yet: a host who plays along
+ *   mustn't see it either, and nothing runs; `dark` = nobody can answer yet, for that reason or because the buzzer opens
+ *   once more in a moment; `again` = it could be seen on this page before, so it isn't covered any more, whatever happens;
+ *   `common` = what the line above the game says about it: it is on its way, or everybody has it (null: nobody had to be
+ *   waited for); `buzzer` = that of a host who plays along, see usePress.js
  */
 export function useOnAir({ show, room, game, round, q, qKey, options, open, reviewing, timer, value, steps, lang }) {
   const snapshot = useStore(show);
@@ -66,8 +76,29 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
     [on, options?.join("|"), game.qi], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  /* ---- with people at home, a question opens for everybody at the same moment ---- */
+  // (All of it is known while the page is being drawn. A moment later would be too late: a host who plays along would
+  // have seen the question for an instant, and the chats would have been asked.)
+  const shown = useRef(open ? qKey : null); // the question that can be seen here
+  const again = shown.current === qKey;
+  const playsAtHome = ({ id, role, standing }) =>
+    role === "guest" && standing === "in" && game.players.some(({ deviceIds }) => deviceIds?.includes(id));
+  const covered = !!room?.covered;
+  const fair = on && room.fair && (covered || room.guests.some(playsAtHome));
+  const isNew = open && !reviewing && !again && !HOST_RUN_TYPES.includes(round?.type);
+  const unseen = fair && isNew && room.seen !== qKey;
+  const dark = unseen || (open && covered);
+  useEffect(() => {
+    shown.current = open && !unseen ? qKey : null;
+  });
+  const sent = useRef(null); // the question that everybody has got covered at first
+  if (unseen) sent.current = qKey;
+  else if (game.stage !== "question") sent.current = null;
+  const buzzIn = () => room.act({ type: "buzz" });
+  const fairly = usePress(dark, buzzIn);
+
   /* ---- the conductor hears what happens to a question ---- */
-  const asks = open && !reviewing && part !== "out";
+  const asks = open && !unseen && !reviewing && part !== "out";
   const begun = useRef(new Set()); // those that have been put, and whose answer isn't out yet
   const over = useRef(new Set()); // … and those where it is
   useEffect(() => {
@@ -90,11 +121,12 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
   }, [show, key, asks, value]);
   const buzz = room?.buzz ?? null;
   const { out, misses } = room ?? {};
+  // (A chat that wasn't let through tries again when it hears that the buzzer is free. So it is told when that is true.)
   useEffect(() => {
-    if (!asks || part !== "buzzer") return;
+    if (!asks || part !== "buzzer" || covered) return;
     const by = { by: buzz?.deviceId ?? null, said: buzz?.said ?? null };
     show.buzzer(key, { ...by, out: out ?? [], fresh: steps, misses });
-  }, [show, key, asks, part, buzz, out, misses, steps]);
+  }, [show, key, asks, part, buzz, out, misses, steps, covered]);
   const isOut = on && game.stage === "question" && game.revealed && part !== "out";
   useEffect(() => {
     if (!isOut || over.current.has(key)) return;
@@ -192,7 +224,12 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
     closing: !!closing,
     concluding: wanted,
     stopped,
-    held: stopped || !!closing,
+    held: stopped || !!closing || dark || !!room?.racing,
+    again,
+    unseen,
+    dark,
+    common: unseen ? "way" : sent.current === qKey && !reviewing ? "seen" : null,
+    buzzer: fair ? fairly : { dark: false, early: false, press: buzzIn },
     signs,
     live,
     settings: snapshot?.settings ?? null,

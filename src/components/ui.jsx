@@ -430,6 +430,9 @@ export const SCENE_PLATE = `mx-auto ${PLATE_BG}`;
 export const PANE = "rounded-xl border border-stone-900/10 bg-white/80 dark:border-white/10 dark:bg-stone-950/75";
 /** The bar along the top of a screen: one pane under everything in it. */
 export const BAR = `flex items-center justify-between gap-2 px-1 py-0.5 sm:px-2 ${PANE}`;
+/** A question that mustn't be seen yet, in a show with people at home: it is all there already, and flies in as soon as
+    this is taken away. (For whatever carries `qn-swap-in`.) */
+export const COVERED = "invisible [animation-play-state:paused]! **:[animation-play-state:paused]!";
 
 /** Standard button with dark / accent / outline / ghost / danger variants.
     Subtly 8-bit: blocky corners + a hard "arcade" shadow that presses flat.
