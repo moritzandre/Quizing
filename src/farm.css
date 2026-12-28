@@ -81,6 +81,7 @@
   .qn-beckon {
     animation: none;
   }
+}
 
 /* ---- how a round begins (RoundPlant.jsx) ---- */
 
@@ -89,6 +90,7 @@
 .farm .qn-after-gate {
   --after: 1.9s !important;
   animation-delay: 1.9s;
+}
 
 /* ---- what falls at a win (HarvestRain.jsx says which of these movements it is) ---- */
 .farm .qn-confetti-piece {

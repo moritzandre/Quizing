@@ -2,20 +2,22 @@
    FARM KIT — this edition's version of every piece in ../kit.jsx
    ==================================================================== */
 
-export { default as FirstBadge } from "./Rosette.jsx";
-export { default as LetterTile } from "./LetterTile.jsx";
-export { default as TimerGauge } from "./PetalClock.jsx";
-export { default as BigBuzzer } from "./RadishBuzzer.jsx";
-export { default as RoundGate } from "./RoundPlant.jsx";
-export { default as AvatarGlobe } from "./Meadow.jsx";
+import FxCanvas from "../scene/FxCanvas.jsx";
 import PictureCanvas from "../scene/PictureCanvas.jsx";
+import { startFarmFx } from "./farmFx.js";
 import { BARN_WALL } from "./frameEngine.js";
+
+/** Seeds that fly to a score, crows that steal, petals in the wind. */
+export const Fx = () => <FxCanvas start={startFarmFx} />;
 
 /** The picture on the barn wall, with a bean that climbs around it. */
 export const PictureStage = (props) => <PictureCanvas look={BARN_WALL} {...props} />;
-import FxCanvas from "../scene/FxCanvas.jsx";
-import { startFarmFx } from "./farmFx.js";
 
-export const Fx = () => <FxCanvas start={startFarmFx} />;
+export { default as LetterTile } from "./LetterTile.jsx";
+export { default as RoundGate } from "./RoundPlant.jsx";
+export { default as TimerGauge } from "./PetalClock.jsx";
+export { default as BigBuzzer } from "./RadishBuzzer.jsx";
+export { default as FirstBadge } from "./Rosette.jsx";
+export { default as AvatarGlobe } from "./Meadow.jsx";
 export { default as Confetti } from "./HarvestRain.jsx";
 export { default as QuizEmblem } from "./CropEmblem.jsx";

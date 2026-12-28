@@ -25,6 +25,7 @@ import { mishap, robbery } from "./farmMishaps.js";
 import { FALLEN, inTheAir, sides } from "./flyArt.js";
 import { carry, crumb, heavy, light, toss } from "./loose.js";
 import { WET_SOIL } from "./palette.js";
+import { bloomFx } from "./plantEngine.js";
 import { balloon, cloud, pennant, swallow } from "./skyArt.js";
 import { strawman } from "./strawman.js";
 import { thing } from "./things.js";
@@ -417,16 +418,6 @@ function pop(fx) {
   for (const dir of [-1, 1]) flutter(fx, x, y, dir, 0.12);
 }
 
-/** It pops like corn in a pan, and that is what jumps out with it. */
-function popcorn(fx) {
-  const bud = budOf(fx);
-  if (!bud) return;
-  toss(
-    fx,
-    many(16, (i) => heavy(oneOf(sides("popcorn")), bud.x, bud.y, (i % 2 ? 1 : -1) * between(20, 170), -between(110, 260), { age: -i * 0.03, spin: between(-9, 9) })), // prettier-ignore
-  );
-}
-
 /* ---- the big moments ---- */
 
 /** Handfuls of petals, blossoms and straw, thrown up from both lower corners. */
@@ -640,9 +631,9 @@ export function startFarmFx(canvas) {
       crumbs(fx, 0, 8); // the seed has landed …
       crumbs(fx, 700, 16); // … and here comes the plant
     },
-    bloom(_, fx) {
+    bloom(round, fx) {
       pop(fx);
-      popcorn(fx);
+      bloomFx(fx, round); // its own petals, and bits of what the round is about; the emblem stays in front of it all
     },
     advance: (_, fx) => breeze(fx),
     fanfare: (_, fx) => swoop(fx),
