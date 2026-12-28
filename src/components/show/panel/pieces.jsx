@@ -122,6 +122,8 @@ export function FoldPart({ name, closed = false, icon, title, aside, className =
 
 /** How long (ms) a button waits for the second press. */
 const ARMED = 3000;
+/** Whoever clicks twice by habit hasn't read the question. */
+const DOUBLE_CLICK = 400;
 
 /**
  * A Button that asks back once: the first press arms it, the second one counts. Both of its texts lie on one another, so
@@ -129,16 +131,24 @@ const ARMED = 3000;
  * @param {object} props Those of a Button, and
  * @param {() => void} props.onClick what is to be done after the second press
  * @param {string} [props.sure] what it asks
- * @param {boolean} [props.bare] it is only an icon (and has an `aria-label`), and has no words until it asks
+ * @param {string} [props.label] = it is only an icon, and this is what it does. It has no words until it asks
  */
-export function Careful({ onClick, sure, bare = false, variant = "outline", className = KEY, children, ...props }) {
+export function Careful({ onClick, sure, label, variant = "outline", className = KEY, children, ...props }) {
   const { t } = useI18n();
   const [armed, setArmed] = useState(false);
+  const since = useRef(0);
   useEffect(() => {
     if (!armed) return;
     const id = setTimeout(() => setArmed(false), ARMED);
     return () => clearTimeout(id);
   }, [armed]);
+  const press = () => {
+    const now = performance.now();
+    if (armed && now - since.current < DOUBLE_CLICK) return;
+    since.current = now;
+    setArmed(!armed);
+    if (armed) onClick();
+  };
   const question = sure ?? t("show.panel.sure");
   const place = "col-start-1 row-start-1 inline-flex items-center justify-center gap-[inherit]";
   return (
@@ -146,13 +156,13 @@ export function Careful({ onClick, sure, bare = false, variant = "outline", clas
       type="button"
       variant={armed ? "danger" : variant}
       className={`${className} ${armed ? "border border-red-600" : ""}`}
-      onClick={() => {
-        setArmed(!armed);
-        if (armed) onClick();
-      }}
+      aria-label={label && armed ? `${question} ${label}` : label}
+      title={label}
+      onClick={press}
+      onKeyDown={(e) => e.repeat && e.preventDefault()} // (a key that is held down isn't a second press)
       {...props}
     >
-      {bare ? (
+      {label ? (
         armed ? (
           question
         ) : (

@@ -24,10 +24,8 @@ function HideIt({ one: { user, name, hidden }, act }) {
     <>
       {hidden && (
         <Careful
-          bare
           variant="ghost"
-          aria-label={t("show.panel.viewers.forget", { name })}
-          title={t("show.panel.viewers.forget", { name })}
+          label={t("show.panel.viewers.forget", { name })}
           className="h-7 min-w-7 px-1.5 py-0 text-xs"
           onClick={() => act("forgetName", { user, yes: true })}
         >
@@ -70,8 +68,8 @@ export default function Viewers({ names: { mine = [], first = [] }, chats, act }
   const row = (one) => <Viewer key={one.user} one={one} home={homeOf(one)} act={act} />;
   return (
     <FoldPart name="viewers" icon={Trophy} title={t("show.panel.viewers")}>
-      {first.length > 0 && (
-        <div className="mb-1 rounded-lg bg-stone-100/80 px-2 py-1.5 dark:bg-stone-800/60">
+      <Fold open={first.length > 0} className="pb-1">
+        <div className="rounded-lg bg-stone-100/80 px-2 py-1.5 dark:bg-stone-800/60">
           <h3 className={`font-semibold ${SMALL}`}>{t("show.panel.viewers.first")}</h3>
           {first.map((one) => (
             <div key={one.user} className="flex min-h-7 items-center gap-2 text-[13px]">
@@ -82,7 +80,7 @@ export default function Viewers({ names: { mine = [], first = [] }, chats, act }
             </div>
           ))}
         </div>
-      )}
+      </Fold>
       <Glide className="flex flex-col">{mine.slice(0, SHOWN).map(row)}</Glide>
       {mine.length > SHOWN && (
         <>

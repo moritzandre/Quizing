@@ -2,9 +2,9 @@
    THE PANEL: what the chats have typed
    --------------------------------------------------------------------
    Where words are asked for, somebody always has a spelling that nobody has
-   thought of. One tap, and it is right as well, for everybody who has typed
-   it. At the buzzer it is a chat's press instead: then the host says
-   whether it was right. (What is right presses by itself.)
+   thought of. Two taps, and it is right as well, for everybody who has typed
+   it. At the buzzer one is enough, and it is a chat's press: then the host
+   says whether it was right. (What is right presses by itself.)
 
    The list only changes its order when one is clearly ahead, and not at all
    as long as a hand is over it.
@@ -21,18 +21,18 @@ import { SMALL, STRUCK } from "./looks.js";
 import { Careful, Face } from "./pieces.jsx";
 
 const SLIM = "h-7 min-w-19 px-2 py-0 text-xs";
+/** So high is a line (rem; `h-8.5`), and there is room for so many of them from the start. */
+const LINE = 2.125;
+const ROOM = 3;
 
-/** @returns {[object[], object]} the rows in the order in which they are to stand, and what the list around them needs */
-function useSteady(rows) {
+/** @returns {[object[], object]} the lists, each in the order in which it is to stand there, and what the box around them needs */
+function useSteady(lists) {
   const shown = useRef([]);
   const [held, setHeld] = useState(false);
-  const next =
-    held && rows.length
-      ? shown.current.map((row) => rows.find(({ key }) => key === row.key) ?? row)
-      : steady(
-          shown.current.map(({ key }) => key),
-          rows,
-        );
+  const next = lists.map(({ chat, rows }) => {
+    const before = shown.current.find((list) => list.chat?.id === chat?.id);
+    return { chat, rows: steady(before?.rows ?? [], rows, held) };
+  });
   useEffect(() => {
     shown.current = next;
   });
@@ -75,13 +75,12 @@ function Verdict({ chat, said, right, struck, taken, act }) {
  */
 function List({ chat, rows, several, taken, act }) {
   const { lang } = useI18n();
-  const [shown, hold] = useSteady(rows);
   return (
-    <div {...hold} className={several ? "relative pl-7" : ""}>
+    <div className={several ? "relative pl-7" : ""}>
       {several && <Face chat={chat} size={20} className="absolute left-0 top-1.75" />}
       <Glide className="flex flex-col">
-        {shown.map(({ key, said, votes, right, struck }) => (
-          <div key={key} className="flex min-h-8.5 items-center gap-2 text-[13px]">
+        {rows.map(({ key, said, votes, right, struck }) => (
+          <div key={key} className="flex h-8.5 items-center gap-2 text-[13px]">
             <span
               title={said}
               className={`min-w-0 flex-1 truncate font-medium ${
@@ -109,15 +108,17 @@ function List({ chat, rows, several, taken, act }) {
  */
 export default function Sayings({ data, asked, act }) {
   const { t } = useI18n();
-  const groups = sayingsOf(data.chats, asked);
-  const inWords = asked.phase === "text" || asked.phase === "buzz";
-  if (!inWords && !groups.length) return null;
+  const [lists, hold] = useSteady(sayingsOf(data.chats, asked));
+  const lines = lists.reduce((sum, { rows }) => sum + rows.length, 0);
   return (
     <div className="mt-1.5 border-t border-stone-200 pt-1.5 dark:border-stone-700">
       <h3 className={`font-semibold ${SMALL}`}>{t("show.panel.sayings")}</h3>
-      {/* (there is room for the first three from the start) */}
-      <div className="min-h-25.5">
-        {groups.map(({ chat, rows }) => (
+      <div
+        {...hold}
+        style={{ height: `${Math.max(ROOM, lines) * LINE}rem` }}
+        className="overflow-y-clip transition-[height] duration-500 ease-glide motion-reduce:transition-none"
+      >
+        {lists.map(({ chat, rows }) => (
           <List
             key={chat?.id ?? "all"}
             {...{ chat, rows, act }}
@@ -125,7 +126,7 @@ export default function Sayings({ data, asked, act }) {
             taken={asked.taken}
           />
         ))}
-        {!groups.length && <p className={`pt-1.5 ${SMALL}`}>{t("show.panel.sayings.none")}</p>}
+        {!lists.length && <p className={`pt-1.5 ${SMALL}`}>{t("show.panel.sayings.none")}</p>}
       </div>
     </div>
   );

@@ -15,19 +15,11 @@ import { Careful } from "../panel/pieces.jsx";
 /** Out again. (Whoever does that by accident would have to be let in once more, so it asks back.) */
 function Switches({ onLeave }) {
   const { t } = useI18n();
-  const label = t("show.panel.helper.leave");
   return (
     <span className="flex shrink-0 items-center">
       <LanguageToggle />
       <ThemeToggle />
-      <Careful
-        bare
-        variant="ghost"
-        aria-label={label}
-        title={label}
-        className="h-9 px-2 py-0 text-sm"
-        onClick={onLeave}
-      >
+      <Careful variant="ghost" label={t("show.panel.helper.leave")} className="h-9 px-2 py-0 text-sm" onClick={onLeave}>
         <LogOut size={18} />
       </Careful>
     </span>

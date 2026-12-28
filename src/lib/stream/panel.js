@@ -231,8 +231,13 @@ export function askedOf(live) {
 /** Is there something to answer, or at any moment again? Not before the first round, and not when it's all over. */
 export const isUnderWay = ({ stage }) => stage === null || !(beforeStart(stage) || stage === "end");
 
-/** What the chats have typed shows the way to the answer. So whoever guesses only gets to see it with the answer. */
-export const knowsSayings = (data, where, { out }) => knowsAnswer(data, where) || out === true;
+/**
+ * Is there a list of what the chats have typed? Where words are asked for, from the start: then it doesn't have to open
+ * with the first of them. But it shows the way to the answer, so whoever guesses only gets to see it with the answer.
+ */
+export const listsSayings = (data, where, { phase, out }) =>
+  (knowsAnswer(data, where) || out === true) &&
+  (phase === "text" || phase === "buzz" || data.chats.some(({ top }) => top.length > 0));
 
 /** Can it be decided now that a question doesn't count? Only once it is over, and if the chats have had a part in it. */
 export const mayStrike = ({ phase, out }) => out === null || (out && phase !== null);
@@ -277,15 +282,25 @@ const AHEAD = 1.15;
 
 /**
  * Puts answers in an order that somebody can read, and tap on: two that are neck and neck don't change places with
- * every vote.
+ * every vote. And as long as a hand is over them, everything stays where it is; what is new comes last, if there is room.
  * @template {{key: string, votes: number}} Row
- * @param {string[]} before the keys, in the order in which they stand there now
+ * @param {Row[]} shown as they stand there now
  * @param {Row[]} rows the most frequent one first
+ * @param {boolean} [held] there is a hand over them
  * @returns {Row[]}
  */
-export function steady(before, rows) {
-  const placeOf = ({ key }) => (before.includes(key) ? before.indexOf(key) : before.length);
+export function steady(shown, rows, held = false) {
+  const placeOf = ({ key }) => {
+    const at = shown.findIndex((row) => row.key === key);
+    return at < 0 ? shown.length : at;
+  };
+  const isNew = (row) => placeOf(row) === shown.length;
   const list = [...rows].sort((a, b) => placeOf(a) - placeOf(b));
+  // (nothing of it left: that's another question)
+  if (held && !list.every(isNew)) {
+    const kept = shown.map((old) => rows.find(({ key }) => key === old.key) ?? old);
+    return [...kept, ...list.filter(isNew)].slice(0, Math.max(shown.length, rows.length));
+  }
   for (let i = 1; i < list.length; i++)
     for (let k = i; k > 0 && list[k].votes > list[k - 1].votes * AHEAD + 1; k--)
       [list[k - 1], list[k]] = [list[k], list[k - 1]];

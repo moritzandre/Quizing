@@ -4,7 +4,7 @@ import {
   isUnderWay,
   knocksOf,
   knowsAnswer,
-  knowsSayings,
+  listsSayings,
   lampsOf,
   mayStrike,
   newsOf,
@@ -219,9 +219,9 @@ describe("a host who plays along", () => {
   });
 
   it("sees what the chats have typed as soon as the answer is out, and not as long as that isn't sure", () => {
-    const seen = (out) => knowsSayings(plays, "host", { out });
+    const seen = (out) => listsSayings(plays, "host", { phase: "text", out });
     expect([seen(false), seen(null), seen(true)]).toEqual([false, false, true]);
-    expect(knowsSayings(plays, "helper", { out: false })).toBe(true);
+    expect(listsSayings(plays, "helper", { phase: "text", out: false })).toBe(true);
   });
 });
 
@@ -310,15 +310,35 @@ describe("the chats", () => {
     expect(sayingsOf([], { phase: "text", out: false })).toEqual([]);
   });
 
+  it("have a list of what they have typed from the start, but only where there are words to type", () => {
+    const lists = (phase, top = []) =>
+      listsSayings(show({ chats: [chat("ann", { top })] }), "host", { phase, out: false });
+    expect([lists("text"), lists("buzz"), lists("choice"), lists(null)]).toEqual([true, true, false, false]);
+    expect(lists(null, [said("Paris", 3)])).toBe(true); // (a page that hasn't been told goes by what there is)
+  });
+
+  const order = (before, votes, held) =>
+    steady(
+      before.map((key) => ({ key, votes: 0 })),
+      Object.entries(votes).map(([key, n]) => ({ key, votes: n })),
+      held,
+    ).map(({ key }) => key);
+
   it("have answers that only change places when one is clearly ahead", () => {
-    const rows = (votes) => Object.entries(votes).map(([key, n]) => ({ key, votes: n }));
-    const order = (before, votes) => steady(before, rows(votes)).map(({ key }) => key);
     expect(order([], { a: 9, b: 5, c: 1 })).toEqual(["a", "b", "c"]);
     expect(order(["a", "b"], { b: 11, a: 10 })).toEqual(["a", "b"]);
     expect(order(["a", "b"], { b: 14, a: 10 })).toEqual(["b", "a"]);
     expect(order(["a", "b", "c"], { c: 40, b: 11, a: 10 })).toEqual(["c", "a", "b"]);
     expect(order(["a", "b"], { new: 7, a: 6, b: 6 })).toEqual(["a", "b", "new"]);
     expect(order(["a", "gone", "b"], { b: 3, a: 3 })).toEqual(["a", "b"]);
+  });
+
+  it("have answers that stay where they are as long as a hand is over them", () => {
+    expect(order(["a", "b"], { b: 40, a: 10 }, true)).toEqual(["a", "b"]);
+    expect(order(["a", "b"], { c: 50, b: 40, a: 10 }, true)).toEqual(["a", "b", "c"]);
+    expect(order(["a", "gone"], { c: 50, a: 10 }, true)).toEqual(["a", "gone"]); // (there is only room for two)
+    expect(order(["a", "b"], { x: 3, y: 2 }, true)).toEqual(["x", "y"]); // (another question)
+    expect(order(["a", "b"], {}, true)).toEqual([]);
   });
 });
 

@@ -45,7 +45,6 @@ function Person({ one, secs, act }) {
   const { tone, word } = newsOf(one);
   // (nobody has to know that to the second)
   const time = secs < 60 ? `${secs} s` : `${Math.floor(secs / 60)} min`;
-  const sendAway = t("show.panel.sendAway", { name });
   const row = (
     <div className="flex min-h-10 items-center gap-2.5">
       <Avatar
@@ -67,10 +66,8 @@ function Person({ one, secs, act }) {
         </p>
       </div>
       <Careful
-        bare
         variant="ghost"
-        aria-label={sendAway}
-        title={sendAway}
+        label={t("show.panel.sendAway", { name })}
         className="h-8 px-2 py-0 text-xs"
         onClick={() => act("dismiss", { id })}
       >

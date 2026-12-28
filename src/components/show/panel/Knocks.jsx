@@ -1,9 +1,10 @@
 /* ====================================================================
    THE PANEL: somebody is knocking
    --------------------------------------------------------------------
-   Everybody at the table is waiting for them, so this is close to the top.
-   Whoever has been in before, and comes back with another device, gets
-   their own place back.
+   Everybody at the table is waiting for them, so this is close to the top,
+   and letting them in takes one tap. Whoever has been in before, and comes
+   back with another device, gets their own place back. "No" asks back: for
+   a minute after that, they couldn't even knock again.
    ==================================================================== */
 
 import { DoorOpen, X } from "lucide-react";
@@ -45,9 +46,9 @@ function Knock({ one, act }) {
         >
           {!before && <DoorOpen size={15} />} {t("show.panel.letIn")}
         </Button>
-        <Button type="button" variant="outline" className={KEY} onClick={() => act("refuse", { id })}>
+        <Careful onClick={() => act("refuse", { id })}>
           <X size={15} /> {t("show.panel.no")}
-        </Button>
+        </Careful>
       </div>
     </div>
   );

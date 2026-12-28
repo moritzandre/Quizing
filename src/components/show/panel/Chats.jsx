@@ -15,7 +15,7 @@ import { ChevronDown, MessagesSquare, Minus, Plus, Undo2 } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { writeNumber } from "../../../lib/guess.js";
 import { ENOUGH } from "../../../lib/stream/delay.js";
-import { knowsSayings, mayStrike, votersOf } from "../../../lib/stream/panel.js";
+import { listsSayings, mayStrike, votersOf } from "../../../lib/stream/panel.js";
 import { Avatar, Button, FOCUS } from "../../ui.jsx";
 import Sayings from "./Sayings.jsx";
 import { useLeft } from "./clocks.js";
@@ -198,6 +198,7 @@ export default function Chats({ data, where, asked, question, act }) {
   const voters = votersOf(data);
   const isAsked = asked.phase !== null || asked.stage === null; // (or we don't know)
   const only = chats.length === 1;
+  const hasSayings = listsSayings(data, where, asked);
   return (
     <Part
       icon={MessagesSquare}
@@ -232,7 +233,7 @@ export default function Chats({ data, where, asked, question, act }) {
           <Chat key={chat.id} chat={chat} data={data} only={only} asked={isAsked} act={act} />
         ))}
       </ul>
-      {knowsSayings(data, where, asked) && <Sayings data={data} asked={asked} act={act} />}
+      <Fold open={hasSayings}>{hasSayings && <Sayings data={data} asked={asked} act={act} />}</Fold>
       <Strike asked={asked} act={act} />
     </Part>
   );

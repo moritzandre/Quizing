@@ -49,7 +49,8 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
   // Whenever something comes or goes, everything below it moves: a click that is on its way was meant for something else.
   // (The box with the breaks doesn't move, so it isn't in here.)
   const guard = useClickGuard(
-    [...bad, ...others, ...knocks].map(({ id }) => id).join() + [people.length, asked.phase, asked.out, data.rehearsal],
+    [...bad, ...others, ...knocks].map(({ id }) => id).join() +
+      [people.length, asked.phase, asked.out, data.rehearsal, names?.first?.length],
   );
 
   return (
