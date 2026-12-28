@@ -33,9 +33,10 @@ export const tableDone = ({ people, answered, timeUp, chatsDone }) =>
  * @param {boolean} table.done see `tableDone`
  * @param {boolean} table.timeUp then there is nothing left to change one's mind about
  * @param {string} table.said what has been answered so far: with every change it waits a moment longer
+ * @param {number} [table.grace] so long (ms)
  * @param {() => void} table.reveal
  */
-export function useAutopilot({ on, key, busy, done, timeUp, said, reveal }) {
+export function useAutopilot({ on, key, busy, done, timeUp, said, grace = GRACE, reveal }) {
   const act = useRef(reveal);
   act.current = reveal;
   const seen = useRef(null); // the question that was open, with nobody done yet and its clock running
@@ -44,7 +45,7 @@ export function useAutopilot({ on, key, busy, done, timeUp, said, reveal }) {
   }, [on, busy, done, key]);
   useEffect(() => {
     if (!on || busy || !done || seen.current !== key) return;
-    let left = timeUp ? 0 : GRACE;
+    let left = timeUp ? 0 : grace;
     return ticking(100, (passed) => {
       if (left == null) return;
       left -= passed;
@@ -52,5 +53,5 @@ export function useAutopilot({ on, key, busy, done, timeUp, said, reveal }) {
       left = null; // (once is enough: asked twice, the chats would be cut off)
       act.current();
     });
-  }, [on, busy, done, timeUp, said, key]);
+  }, [on, busy, done, timeUp, said, grace, key]);
 }

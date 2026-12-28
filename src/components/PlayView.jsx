@@ -172,6 +172,7 @@ const MORPH_RETRY = 0.2; // so much clearer the picture has to be before a wrong
 const FANFARE_MS = 900; // so long the song waits before it goes on after the answer
 const SAME_TAP_MS = 700; // twice on the same answer within this time counts as once
 const CHAT_SAYS_MS = 2500; // so long everybody can read what a chat has said at the buzzer before it counts
+const PIN_GRACE = 4000; // so long somebody who has set a pin may still move it, before the autopilot goes on
 const ENTER_MS = 800; // Enter doesn't mean what has come up less than this ago
 /** Commands of the remote that are meant for the moment in which they were tapped. */
 const GOES_ON = ["start", "startRound", "reveal", "advance", "skipRound"];
@@ -409,7 +410,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const watch = useRef({ ms: 0, since: null });
   const [laps, setLaps] = useState(0); // it was set back to zero this often
   const [took, setTook] = useState({ said: {}, ms: {} }); // by player: the answer, and when it came
-  const open = game.stage === "question" && !game.revealed;
+  const open = game.stage === "question" && !game.revealed && !recap; // (the last one of a round may have been skipped)
 
   /* The chats, if this is a show: see show/useOnAir.js. */
   const steps = game.hintsShown + morphStep;
@@ -490,28 +491,34 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const locked = reviewing ? game.batch?.[game.qi] || {} : null;
   const own = locked ? {} : mapByEntity(room?.answers);
   const { answers: chatAnswers, pins: chatPins, shares: chatShares, crowd } = onAir.said;
-  const alone = ([id]) => own[id] == null;
+  const sent = { answers: own, pins: { ...game.guesses, ...mapByEntity(room?.pins) } }; // by people, not by chats
+  // (In the review a chat may be counted once more, because something else is right as well. That goes for whatever was
+  // its own word, and not where the streamer's answer counts.)
+  const chatSpeaks = ([id]) =>
+    locked ? id in (locked.shares ?? {}) || locked.answers?.[id] == null : sent.answers[id] == null;
+  const counted = Object.fromEntries(Object.entries(mapByEntity(chatShares)).filter(chatSpeaks));
   const given = {
     ids: game.players.map((p) => p.id),
-    answers: locked ? locked.answers || {} : { ...mapByEntity(chatAnswers), ...own },
+    answers: { ...mapByEntity(chatAnswers), ...(locked ? locked.answers : sent.answers) },
     // (in the review a pin set by hand comes first, so that an answer on paper can still be added)
-    pins: locked
-      ? { ...locked.pins, ...game.guesses }
-      : { ...mapByEntity(chatPins), ...game.guesses, ...mapByEntity(room?.pins) },
+    pins: locked ? { ...locked.pins, ...game.guesses } : { ...mapByEntity(chatPins), ...sent.pins },
     took: took.ms,
-    shares: locked ? locked.shares : Object.fromEntries(Object.entries(mapByEntity(chatShares)).filter(alone)),
+    shares: locked ? { ...locked.shares, ...counted } : counted,
     crowd: locked ? locked.crowd : crowd,
   };
   const rows = game.stage === "question" ? answerRows(round, q, { ...given, awarded: game.awarded }) : [];
   const onMap = round?.type === "map";
-  const answered = (p) => (onMap ? !!given.pins[p.id] : (given.answers[p.id] ?? "") !== "");
+  const isIn = ({ answers, pins }, { id }) => (onMap ? !!pins[id] : (answers[id] ?? "") !== "");
+  const answered = (p) => isIn(given, p);
+  // (Where a streamer and their chat are one, the chat may be done while the streamer is still thinking.)
+  const hasSent = (p) => isIn(sent, p);
   // Nobody waits for a chat to tap something, nor, in a show, for a guest who has gone home. (Their row stays.)
   const isHere = (p) =>
     !onAir.on ||
     (p.deviceIds ?? []).some(
       (id) => id === HOST_DEVICE || room.guests.some((one) => one.id === id && one.standing === "in" && !one.left),
     );
-  const people = game.players.filter((p) => !isChat(p) && (isHere(p) || answered(p)));
+  const people = game.players.filter((p) => !isChat(p) && (isHere(p) || hasSent(p)));
   /* What somebody has typed stands on a stream if it was right. Otherwise the host has a look at it first. */
   const [letOut, setLetOut] = useState(null); // {qKey, ids}
   const isHeld = ({ id, said, pts }) =>
@@ -520,17 +527,17 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     said !== "" &&
     pts <= 0 &&
     !(letOut?.qKey === qKey && letOut.ids.includes(id));
-  const answeredIds = open && answersTogether(round) ? people.filter(answered).map((p) => p.id) : [];
+  const answeredIds = open && answersTogether(round) ? people.filter(hasSent).map((p) => p.id) : [];
 
-  // A buzz auto-pauses the clip on whichever screen is the stage (host or TV).
+  // A buzz auto-pauses the clip on whichever screen is the stage (host or TV), and so does a break.
   useEffect(() => {
-    if (room?.buzz) sendTransport("pause");
-  }, [room?.buzz?.deviceId]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (room?.buzz || onAir.stopped) sendTransport("pause");
+  }, [room?.buzz?.deviceId, onAir.stopped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once the answer is out, the song goes on to its end, unless somebody operates it before.
   const wasOpen = useRef(false);
   useEffect(() => {
-    const goesOn = wasOpen.current && game.revealed && round?.type === "clip";
+    const goesOn = wasOpen.current && game.revealed && round?.type === "clip" && !onAir.stopped;
     wasOpen.current = open;
     if (!goesOn) return;
     goOn.current = setTimeout(() => sendTransport("play"), FANFARE_MS);
@@ -540,10 +547,11 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   // Morph round: while the demorph is running, slowly reveal the image on a timer.
   // It pauses whenever a player has buzzed (freezing the points), and stops once
   // revealed or fully clear; clearing the buzzer resumes it.
+  const waits = !!room?.buzz || onAir.stopped;
   useEffect(() => {
-    if (round?.type !== "morph" || !morphRunning || game.revealed || room?.buzz || morphP >= 1) return;
+    if (round?.type !== "morph" || !morphRunning || game.revealed || waits || morphP >= 1) return;
     return ticking(MORPH_TICK_MS, (passed) => setMorphP((p) => Math.min(1, p + passed / MORPH_DEMORPH_MS)));
-  }, [round?.type, morphRunning, game.revealed, room?.buzz, morphP >= 1]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [round?.type, morphRunning, game.revealed, waits, morphP >= 1]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Whoever was wrong may try again as soon as there is something new to go by: the next hint, a
   // longer clip, a picture that has become a good deal clearer.
@@ -559,7 +567,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   useEffect(() => {
     if (!buzzerOn) return;
     const quick = speedCounts(round); // the phones say so
-    if (game.stage !== "question" || game.revealed || reviewing) {
+    if (!open || reviewing) {
       // Idle also covers the pub-quiz review pass: answers are locked, phones rest.
       room.idle();
     } else if (round?.type === "map") {
@@ -587,7 +595,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     } else {
       room.arm(qKey, { retry: LADDER_TYPES.includes(round?.type) });
     }
-  }, [buzzerOn, game.stage, game.revealed, reviewing, qKey, round?.type]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [buzzerOn, game.stage, open, reviewing, qKey, round?.type]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Whoever joins while the game is running plays along from then on (see admitPhones; in a show they are let in,
   // see show/ShowRoom.jsx).
@@ -1117,9 +1125,9 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   // still award one more answer (which regrants the clock) or end the turn.
   // (Every answer starts it anew.)
   useEffect(() => {
-    if (wk.phase !== "answering" || wkLeft <= 0) return;
+    if (wk.phase !== "answering" || wkLeft <= 0 || onAir.stopped) return;
     return everySecond((secs) => setWkLeft((left) => Math.max(0, left - secs)));
-  }, [wk.phase, wkLeft > 0, wk.picked.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wk.phase, wkLeft > 0, wk.picked.length, onAir.stopped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Somebody has gone home, or is in the game twice (another browser on the same phone, say). */
   const sitOut = (login) =>
@@ -1141,6 +1149,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     // (the remote may send anything, and a round without questions has nothing to show)
     if (!Number.isInteger(ri) || ri < 0 || nextNonEmpty(quiz, ri) !== ri) return;
     setNav(false);
+    if (atStart) show?.begin(); // (without the flight)
     if (ri !== game.ri || atStart) upd({ ...FRESH_ROUND, ri, stage: "intro" });
   };
 
@@ -1243,10 +1252,12 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       people: people.length,
       answered: answeredIds.length,
       timeUp,
-      chatsDone: !onAir.waits || !!onAir.ready,
+      // (a chat that can't be heard is "done" as well: then the question waits for its time to be up)
+      chatsDone: !onAir.waits || (!!onAir.ready && onAir.voters > 0),
     }),
     timeUp,
-    said: JSON.stringify(own),
+    said: JSON.stringify(sent),
+    grace: onMap ? PIN_GRACE : undefined,
     reveal: revealCurrent,
   });
 
@@ -1270,14 +1281,21 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   // The host has said that something else is right as well: whoever has said so gets the points now. (What
   // was given and taken by hand stays as it is.)
   const graded = useRef(null);
+  const foundOut = useRef(game.revealed); // the answer was out before this page was there …
   useEffect(() => {
     if (!onAir.on) return;
-    if (!game.revealed) return void (graded.current = null);
+    if (!game.revealed) {
+      graded.current = null;
+      foundOut.current = false;
+      return;
+    }
+    // … so what the chats have said comes back in a moment. That isn't news: they have been paid for it.
+    if (foundOut.current && !graded.current && onAir.waits && !onAir.ready) return;
     const worth = scoreAnswers(round, q, given);
     const was = graded.current;
     graded.current = worth;
     const more = Object.entries(was ? worth : {})
-      .map(([id, pts]) => [id, pts - (was[id] ?? 0)])
+      .map(([id, pts]) => [id, pts - Math.max(was[id] ?? 0, game.awarded[id] ?? 0)])
       .filter(([, pts]) => pts > 0);
     if (!more.length) return;
     const won = Object.fromEntries(more);
@@ -1309,7 +1327,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
     // nobody gets anything for this question, whatever they have said
     strike() {
-      if (!scoreActive || !together) return;
+      if (!scoreActive || onAir.part === "out") return;
       onAir.strike();
       setGame((now) => ({
         ...now,

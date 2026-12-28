@@ -9,7 +9,7 @@
    in the show's panel.
    ==================================================================== */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { emitCue } from "../../lib/cues.js";
 import { DEPARTURE, crewOf } from "../../lib/launch.js";
 import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat, withoutPlayer } from "../../lib/model.js";
@@ -125,6 +125,15 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
   useEffect(() => {
     if (sealed) pushNames(names.picture);
   }, [sealed, names.picture, pushNames]);
+
+  // A game that was left in the middle of a question, for another one: the viewers aren't asked any more.
+  const gameId = game?.id ?? null;
+  const lastGame = useRef(gameId);
+  useEffect(() => {
+    const { key } = show.get();
+    if (lastGame.current !== gameId && key?.startsWith(`${lastGame.current}/`)) show.drop(key);
+    lastGame.current = gameId;
+  }, [show, gameId]);
 
   // Between games: who is there, and where the journey starts.
   const waiting = !game;

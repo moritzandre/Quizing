@@ -716,6 +716,7 @@ export function useHostRoom() {
 
   return {
     ...door,
+    misses: missesRef.current, // (it never changes without `out`)
     pushNames,
     told,
     act,

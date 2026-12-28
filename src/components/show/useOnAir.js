@@ -72,9 +72,10 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
   useEffect(() => {
     if (!on) return;
     // Whatever was left without an answer: it never comes out. (In the first pass of a pub-quiz round it is still to come.)
-    const later = round?.reveal === "end" ? `${game.id}/${game.ri}-` : null;
+    const later = round?.reveal === "end" && game.stage === "question" ? `${game.id}/${game.ri}-` : null;
+    const isLeft = (other) => other !== key || (!asks && !game.revealed);
     for (const other of begun.current)
-      if (other !== key && !(later && other.startsWith(later))) {
+      if (isLeft(other) && !(later && other.startsWith(later))) {
         begun.current.delete(other);
         show.drop(other);
       }
@@ -87,10 +88,12 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
     if (asks) show.worth(key, value);
   }, [show, key, asks, value]);
   const buzz = room?.buzz ?? null;
-  const out = room?.out;
+  const { out, misses } = room ?? {};
   useEffect(() => {
-    if (asks && part === "buzzer") show.buzzer(key, { by: buzz?.deviceId ?? null, out: out ?? [], fresh: steps });
-  }, [show, key, asks, part, buzz, out, steps]);
+    if (!asks || part !== "buzzer") return;
+    const by = { by: buzz?.deviceId ?? null, said: buzz?.said ?? null };
+    show.buzzer(key, { ...by, out: out ?? [], fresh: steps, misses });
+  }, [show, key, asks, part, buzz, out, misses, steps]);
   const isOut = on && game.stage === "question" && game.revealed && part !== "out";
   useEffect(() => {
     if (!isOut || over.current.has(key)) return;
@@ -116,7 +119,11 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
 
   const finish = useRef(null); // (the page says what is to be done)
   const [closed, setClosed] = useState(null); // {key, reveal, since}: the table is done with this question
-  const closing = open && closed?.key === key ? closed : null;
+  const answering = open && !reviewing;
+  const closing = answering && closed?.key === key ? closed : null;
+  useEffect(() => {
+    if (!answering) setClosed(null); // (it may be put once more: in the review, or when the round starts anew)
+  }, [answering]);
   const closeTable = (reveal = false) => {
     const now = performance.now();
     if (!closing) {

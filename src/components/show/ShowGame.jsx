@@ -61,8 +61,11 @@ export default function ShowGame({ show, room, ...game }) {
       <ShowPanel data={room.hostShow} names={names} act={room.panel} where="host" />
     </ErrorBoundary>
   );
+  // Enter goes on, and space buzzes. So a button that was clicked lets go of the keys again: otherwise they would press
+  // it once more. (Whoever gets there with the keyboard keeps it.)
+  const letGo = (e) => e.detail > 0 && e.target.closest("button, a")?.blur();
   return (
-    <div className="flex h-[100dvh]" style={{ "--side": open && beside ? COLUMN : "0px" }}>
+    <div className="flex h-[100dvh]" style={{ "--side": open && beside ? COLUMN : "0px" }} onClickCapture={letGo}>
       <div className="min-w-0 flex-1">
         <PlayView {...game} show={show} room={room} parts={PARTS} side={{ open, turn }} />
       </div>
