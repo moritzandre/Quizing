@@ -7,7 +7,11 @@ import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "./ui.jsx";
 import { I18nContext } from "../i18n/I18nProvider.jsx";
 
-/** Catches render errors and shows a friendly retry screen. */
+/**
+ * Catches render errors and shows a friendly retry screen, or what `instead` gives where only a part of a page is
+ * missing and the rest has to go on.
+ * @prop {(again: () => void) => import("react").ReactNode} [instead]
+ */
 export default class ErrorBoundary extends Component {
   static contextType = I18nContext;
   constructor(props) {
@@ -19,6 +23,7 @@ export default class ErrorBoundary extends Component {
   }
   render() {
     const { t } = this.context;
+    if (this.state.error && this.props.instead) return this.props.instead(() => this.setState({ error: null }));
     if (this.state.error) {
       return (
         <div className="flex min-h-screen items-center justify-center bg-stone-50 px-6 font-sans dark:bg-stone-950">

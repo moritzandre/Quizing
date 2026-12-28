@@ -47,6 +47,7 @@ const AdminView = lazy(() => import("./components/AdminView.jsx"));
 // A game for an audience.
 const StudioView = lazy(() => import("./components/show/StudioView.jsx"));
 const ShowRoom = lazy(() => import("./components/show/ShowRoom.jsx"));
+const ShowGame = lazy(() => import("./components/show/ShowGame.jsx"));
 
 /** Pages that stand alone, for whoever isn't the host: they are there before anything of the host's is loaded. */
 const ALONE = {
@@ -385,6 +386,8 @@ function App() {
     );
 
   const home = () => go({ name: "home" });
+  // (the chats of a show take a moment longer than this page, and without them it would be a game like any other)
+  const Game = !game?.show ? PlayView : show && ShowGame;
 
   return (
     <div className="qn-app-bg min-h-screen font-sans text-stone-900 antialiased transition-colors dark:text-stone-100">
@@ -443,19 +446,22 @@ function App() {
               <div className="pt-[42vh]">{loading}</div>
             ))}
 
-          {view.name === "play" && game && (
-            <PlayView
-              game={game}
-              setGame={persistGame}
-              room={room}
-              show={game.show ? show : null}
-              takeOff={takeOff.current === game.id}
-              onExit={() => {
-                if (game.stage === "end") persistGame(null);
-                go({ name: game.show ? "studio" : "home" });
-              }}
-            />
-          )}
+          {view.name === "play" &&
+            game &&
+            (Game ? (
+              <Game
+                game={game}
+                setGame={persistGame}
+                room={room}
+                {...(game.show ? { show, takeOff: takeOff.current === game.id } : {})}
+                onExit={() => {
+                  if (game.stage === "end") persistGame(null);
+                  go({ name: game.show ? "studio" : "home" });
+                }}
+              />
+            ) : (
+              <div className="pt-[42vh]">{loading}</div>
+            ))}
 
           {view.name === "builder" && (
             <Builder initial={view.draft} note={view.note} onSave={saveQuiz} onCancel={home} />

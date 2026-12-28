@@ -11,7 +11,9 @@ import {
   normalizePresent,
   normalizeQuiz,
   openCards,
+  questionKey,
   scoreAnswers,
+  takesTurns,
 } from "../model.js";
 
 /* What lib/model.js knows of a show: a chat among the players, and what is said about it. */
@@ -50,7 +52,39 @@ describe("a game for an audience", () => {
     expect(isChat(TOM)).toBe(false);
     expect(isChat({ ...TOM, chat: "tom" })).toBe(false); // a streamer whose chat plays along: somebody sits there
     expect(["host", "chat:mira", "chat:", "k3v0", undefined].map(isReserved)).toEqual([true, true, true, false, false]);
-    expect(anyTurnOrder([CHAT, { ...TOM, score: 5 }])).toEqual(["tom"]);
+  });
+
+  it("asks only guests, one after the other, where answers are given out loud", () => {
+    const host = { id: "host", name: "Mira", deviceIds: ["host"] }; // (who judges them, and sees what is right)
+    expect([CHAT, TOM, host].map(takesTurns)).toEqual([false, true, false]);
+    expect(anyTurnOrder([CHAT, host, { ...TOM, score: 5 }])).toEqual(["tom"]);
+  });
+
+  it("remembers what the chats have said until a pub-quiz round is gone through", () => {
+    const batch = {
+      0: { answers: { tom: 1, "chat:mira": 0 }, shares: { "chat:mira": 0.4, x: 7, y: "a" }, crowd: [3, -1, "x"] },
+      1: { answers: { tom: 0 }, shares: {}, crowd: null },
+    };
+    const kept = game(HINTS, { batch });
+    expect(kept.batch).toEqual({
+      0: { answers: { tom: 1, "chat:mira": 0 }, pins: {}, shares: { "chat:mira": 0.4 }, crowd: [3, 0, 0] },
+      1: { answers: { tom: 0 }, pins: {} },
+    });
+    expect(normalizeGame(travel(kept)).batch).toEqual(kept.batch);
+  });
+
+  it("calls a question the same everywhere", () => {
+    const board = { type: "jeopardy", categories: [{ name: "A", questions: [{ q: "1" }, { q: "2" }] }] };
+    for (const [round, more, key] of [
+      [HINTS, {}, "0-0"],
+      [board, { tile: { ci: 0, qi: 1 } }, "0-0-0-1"],
+      [board, { stage: "board" }, "0-0"],
+    ]) {
+      const now = game(round, more);
+      expect(questionKey(now)).toBe(key);
+      expect(buildPresentQ(now).qKey).toBe(key);
+      expect(buildLive(now, {}).qKey).toBe(key);
+    }
   });
 
   it("pays a chat for the part of it that was right", () => {

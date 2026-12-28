@@ -19,6 +19,7 @@ import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { useEdition } from "../EditionProvider.jsx";
 import { useNight } from "../useNight.js";
 import { useStore } from "../useStore.js";
+import { useShowQuizzes } from "./quizzes.js";
 import { answerLine, hostOf, tableOf } from "./table.js";
 
 /** What a helper may do in the panel. Names of viewers, and who else helps, are the host's own business. */
@@ -36,11 +37,12 @@ function useSame(thing) {
  * @param {object} props.room what useHostRoom returns
  * @param {?object} props.game the show's; null = everybody is still getting ready, or it is over
  * @param {(update: (game: object) => object) => void} props.setGame
- * @param {object[]} props.quizzes to choose from in the studio
+ * @param {object[]} props.quizzes the ones that this browser has
  * @param {string} props.page the one that is open: "studio", "play", or another one
  */
-export default function ShowRoom({ show, room, game, setGame, quizzes, page }) {
+export default function ShowRoom({ show, room, game, setGame, quizzes: given, page }) {
   const { t, lang } = useI18n();
+  const quizzes = useShowQuizzes(given);
   const { edition } = useEdition();
   const dark = useNight();
   const { settings, rehearsal, aux, names } = useStore(show);
@@ -50,6 +52,16 @@ export default function ShowRoom({ show, room, game, setGame, quizzes, page }) {
   useEffect(() => {
     if (here) openShow();
   }, [here, openShow]);
+
+  // Whoever picks a window in OBS should see which one is not for the viewers.
+  useEffect(() => {
+    if (!here) return;
+    const before = document.title;
+    document.title = t("show.window");
+    return () => {
+      document.title = before;
+    };
+  }, [here, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---- who is at the table ---- */
   // (what kind of show it is can't be changed in the middle of it)
@@ -67,7 +79,7 @@ export default function ShowRoom({ show, room, game, setGame, quizzes, page }) {
 
   // Whose chats are asked: not of those that sit out.
   const chats = useSame(chatsIn(players).filter(({ login }) => !off.includes(login)));
-  useEffect(() => show.cast(chats), [show, chats]);
+  useEffect(() => void show.cast(chats), [show, chats]);
 
   /* ---- the picture ---- */
   const quiz = game?.quiz ?? quizzes.find(({ id }) => id === settings.quizId) ?? null;
@@ -129,7 +141,7 @@ export default function ShowRoom({ show, room, game, setGame, quizzes, page }) {
     else if (!away && breaks) setCover(null);
   }, [away, breaks, !cover, setCover]); // eslint-disable-line react-hooks/exhaustive-deps
   const card = cover?.card ?? (game ? null : "soon");
-  useEffect(() => show.cover(card), [show, card]);
+  useEffect(() => void show.cover(card), [show, card]);
 
   /* ---- the helpers, and the host's own panel ---- */
   const question = game?.stage === "question" ? currentQuestion(game) : null;

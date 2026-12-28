@@ -397,6 +397,11 @@ export const HOST_DEVICE = "host";
 export const chatDevice = (login) => `chat:${login}`;
 /** A player who is nothing but a chat: nobody sits there who could take a turn. */
 export const isChat = (player) => !!player?.chat && player.id === chatDevice(player.chat);
+/**
+ * Who can be asked in turns, bid at an auction, or be paid when somebody goes bust: the people at the table. A chat only
+ * watches these rounds, and a host who runs them sees all the answers.
+ */
+export const takesTurns = (player) => !isChat(player) && player?.id !== HOST_DEVICE;
 /** Ids that only the host's page gives away. Whoever goes by one of them in the network is lying. */
 export const isReserved = (deviceId) => deviceId === HOST_DEVICE || str(deviceId).startsWith(chatDevice(""));
 
@@ -989,7 +994,7 @@ export function isAnyTarget(target, guess) {
  */
 export function anyTurnOrder(players) {
   return (Array.isArray(players) ? players : [])
-    .filter((p) => !isChat(p)) // (rounds with turns are a conversation at the table)
+    .filter(takesTurns)
     .map((p, i) => ({ id: str(p?.id), i, score: num(p?.score, 0) }))
     .filter((p) => p.id)
     .sort((a, b) => a.score - b.score || a.i - b.i)
@@ -1588,6 +1593,10 @@ function normalizeBatch(raw) {
       for (const [pid, p] of Object.entries(v.pins))
         if (p && numOrNull(p.lat) != null && numOrNull(p.lng) != null) pins[str(pid)] = { lat: +p.lat, lng: +p.lng };
     out[k] = { answers, pins };
+    // (in a show, how many of a chat were right, and what the crowd has voted for)
+    const shares = Object.entries(scoreMap(v.shares)).filter(([, share]) => share >= 0 && share <= 1);
+    if (shares.length) out[k].shares = Object.fromEntries(shares);
+    if (Array.isArray(v.crowd)) out[k].crowd = v.crowd.slice(0, 8).map((votes) => Math.max(0, num(votes, 0)));
   }
   return out;
 }

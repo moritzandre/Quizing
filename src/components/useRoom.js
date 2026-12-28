@@ -130,12 +130,13 @@ export function useHostRoom() {
   const inFlightCreatesRef = useRef({}); // deviceId -> reqId currently mid-create (NOT broadcast, idempotency only)
   const knownDevicesRef = useRef(null); // Set of deviceIds linked to a scoring entity (null = not in a game / no gating)
   const showRef = useRef(null); // what a show adds to `state` (lib/stream/payload.js), null in a living room
+  const [told, setTold] = useState(null); // what `state` said last, for a host who plays along like everybody else
   const auxRef = useRef({}); // what is for the host's remotes only: { game, show }
   const participantsRef = useRef({});
   participantsRef.current = participants;
 
   const pushState = useCallback(() => {
-    connRef.current?.say("state", {
+    const content = {
       ...phaseRef.current,
       here: Object.keys(participantsRef.current), // who we know; a phone missing here joins again
       lockedBy: lockedRef.current,
@@ -160,7 +161,9 @@ export function useHostRoom() {
       // results of relayed player-creation, keyed by the requesting deviceId
       // (just { reqId, id } — no PII; the PIN never travels through the broker).
       ...(Object.keys(createdRef.current).length ? { created: createdRef.current } : {}),
-    });
+    };
+    connRef.current?.say("state", content);
+    if (showRef.current) setTold({ ...normalizeState(content), signs: content.signs ?? null });
   }, []);
   const pushStateRef = useRef(pushState);
   pushStateRef.current = pushState;
@@ -531,6 +534,7 @@ export function useHostRoom() {
     inFlightCreatesRef.current = {};
     knownDevicesRef.current = null;
     showRef.current = null;
+    setTold(null);
     auxRef.current = {};
     Object.values(leaveTimersRef.current).forEach(clearTimeout);
     leaveTimersRef.current = {};
@@ -713,6 +717,7 @@ export function useHostRoom() {
   return {
     ...door,
     pushNames,
+    told,
     act,
     halt,
     buzzFor,

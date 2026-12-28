@@ -23,6 +23,7 @@ const savedMute = () => {
   }
 };
 let muted = savedMute();
+let elsewhere = false;
 
 export const isMuted = () => muted;
 
@@ -35,6 +36,19 @@ export function ignoreMute() {
   muted = false;
   return () => {
     muted = savedMute();
+  };
+}
+
+/**
+ * For the host's page, while the sounds of a show come out of its picture in OBS: whoever sits here hears them there,
+ * and not twice. The scenery goes on hearing about them.
+ * @returns {() => void} This page makes its own sounds again.
+ */
+export function soundElsewhere() {
+  elsewhere = true;
+  hushSound();
+  return () => {
+    elsewhere = false;
   };
 }
 
@@ -551,7 +565,7 @@ export function onAudible(act) {
  */
 export function playSound(kind, detail) {
   emitCue(kind, detail);
-  if (muted) return;
+  if (muted || elsewhere) return;
   const seq = stepsOf(kind);
   if (!seq) return;
   try {
