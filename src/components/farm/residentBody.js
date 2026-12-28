@@ -74,7 +74,8 @@ const GRAVITY = 260; // art pixels per second²
  * @param {number} [rate] Pictures per second.
  * @param {object} [more] `first`: the picture it begins with; `hold`: it ends with the last picture and doesn't start
  *   again; `hop`: jump again and again, that fast; `air`: the pose while jumping; `dir`: turn that way first;
- *   `each(me, t, dt)`: what else changes meanwhile; `until()`: it is over as soon as that is true.
+ *   `each(me, t, dt)`: what else changes meanwhile (`me` is whoever does it: after a change of season that may be
+ *   somebody else than the one it was made for); `until()`: it is over as soon as that is true.
  */
 export const be = (pose, secs, rate = 0, more) => ({ pose, secs, rate, ...more });
 
@@ -114,6 +115,7 @@ export const flight = (me, x, y, speed, least = 0.6, most = 5) =>
  * @param {string} [who.layer] Where they are drawn: "back", "yard" or "air", see residents.js.
  * @param {number} [who.depth] Who is drawn first, if that isn't up to y.
  * @param {object} [who.perch] What they sit on, one of the perches in residentPlaces.js.
+ * @param {object} [who.places] Where they may be, see createPlaces() there.
  */
 export function createBody(kind, { x, y, dir = 1, coat = 0, night = false, habit = null, depth = null, ...more }) {
   const [half, high] = SIZE[kind];

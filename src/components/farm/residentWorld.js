@@ -141,11 +141,11 @@ export function createWorld(v) {
     !taken(me, x, y);
   w.isGood = isGood;
   w.crowded = (me, x, y) => taken(me, x, y, 1.6);
-  /** A good place somewhere around another one, or null. */
-  w.around = (me, x, y, wide, deep) => {
+  /** A good place somewhere around another one, or null. `ok(x, y)`: what else it has to be like. */
+  w.around = (me, x, y, wide, deep, ok) => {
     for (let tries = 0; tries < 24; tries++) {
       const [px, py] = [Math.round(x + between(-wide, wide)), Math.round(y + between(-deep, deep))];
-      if (isGood(me, px, py)) return [px, py];
+      if (isGood(me, px, py) && (!ok || ok(px, py))) return [px, py];
     }
     return null;
   };

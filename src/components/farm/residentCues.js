@@ -14,7 +14,7 @@
 import { between, clamp, oneOf } from "../scene/pixelTools.js";
 import { be, cast, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
 import { startle } from "./residentFliers.js";
-import { cawing, hideMole, moleParty, peek } from "./residentGuests.js";
+import { cawing, hideMole, mock, moleParty, peek } from "./residentGuests.js";
 import { chance } from "./residentHabits.js";
 import { seasonAt } from "./seasons.js";
 
@@ -23,7 +23,7 @@ const SWEEP = 1.4;
 /** When the hay wagon is back after the start: a little before it touches down (lib/launch.js, wagonRide.js). */
 const BACK = 10.4;
 /** So long it rains on the scarecrow. */
-const SHOWER = 3.6;
+export const SHOWER = 3.6;
 
 /** Something that happens only once during an act. */
 const once = (what) => {
@@ -104,18 +104,17 @@ function dance(me, w, secs) {
   return steps;
 }
 
+/** Pushed along the ground, as far as there is ground. */
+const push = (speed, roll) => (me, t, dt) => {
+  const x = me.x + speed * Math.max(0, 1 - t) * dt;
+  const { places } = me;
+  if (me.wet || me.kind === "duck" ? places.swims(x + 5, me.y, 5) : places.fits(x + 3, me.y, 3)) me.x = x;
+  if (roll) me.spin = t < 0.85 ? Math.floor(t * 9) % 4 : 0;
+};
 /** What the wind does to them. It comes from the left. */
-function blown(me, w) {
-  const still = me.perch || me.layer === "back";
-  /** Pushed along the ground, as far as there is ground. */
-  const push = (speed, roll) => (_, t, dt) => {
-    const x = me.x + speed * Math.max(0, 1 - t) * dt;
-    const { places } = w;
-    if (!still && (me.wet ? places.swims(x + 5, me.y, 5) : places.fits(x + 3, me.y, 3))) me.x = x;
-    if (roll) me.spin = t < 0.85 ? Math.floor(t * 9) % 4 : 0;
-  };
+function blown(me) {
   if (me.kind === "hen" || me.kind === "chick") {
-    if (still) return [be("sit", 1.4, 0, { dir: -1 })];
+    if (me.perch) return [be("sit", 1.4, 0, { dir: -1 })];
     const small = me.kind === "chick";
     return [
       be(small ? "hop" : "flap", 0.25, 14, { hop: small ? 60 : 48 }),
@@ -154,11 +153,11 @@ export function createCues(w, teller) {
   let ring = 0; // how far the bell in the barn swings
   let rung = 0;
   let breeze = 0;
-  let cloud = null; // {t, secs, x, y}, the one over the scarecrow
+  let cloud = null; // {t, x, y}, the one over the scarecrow
   let pressed = -9;
   let crew = 0;
   let awaited = 0; // when the wagon will be here with everybody on it; 0 = it isn't on its way
-  let mocked = chance(0.5); // who was it last time when an answer was wrong?
+  let mocked = chance(0.5); // was it the crow last time when an answer was wrong?
 
   /** Everybody who can be seen, but not the small fry. */
   const all = (what) => {
@@ -210,29 +209,39 @@ export function createCues(w, teller) {
     if (row) cast(duck, [go(row, w.v.white ? "waddle" : "swim", 2)].values());
   };
 
-  /** They all come running, as far as they can. */
+  /** They all come running, as far as they can: the tall ones at the back, and nobody on anybody's feet. */
   const gather = () => {
-    const [x, y] = w.ashore(w.mid, w.v.yard + 20 * w.k, 6) || [w.mid, w.v.yard + 20 * w.k];
+    const { k } = w;
+    const [x, y] = w.ashore(w.mid, w.v.yard + 20 * k, 6) || [w.mid, w.v.yard + 20 * k];
+    const coming = [];
     all((me) => {
-      if (me.perch || me.wet || me.layer === "back" || me.kind === "chick" || me.kind === "duck") {
-        interrupt(me, between(0.2, 0.7), alert(me, 1.4, w.toward(me, x)), joy(me, 1.5), alert(me, 1));
-        return;
-      }
-      const spot = w.around(me, x, y, 46 * w.k, 11 * w.k);
+      if (!me.perch && ["hen", "dog", "pig"].includes(me.kind)) coming.push(me);
+      else interrupt(me, between(0.2, 0.7), alert(me, 1.4, w.toward(me, x)), joy(me, 1.5), alert(me, 1));
+    });
+    const spots = [];
+    const isFine = (px, py) =>
+      w.places.hidden(px, py, 6, 13) < 0.12 &&
+      spots.every(([sx, sy]) => Math.abs(sx - px) > 19 || Math.abs(sy - py) > 8);
+    coming.sort((a, b) => b.high - a.high || a.x - b.x);
+    for (const [i, me] of coming.entries()) {
+      const side = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 26 * k;
+      const spot = w.around(me, x + side, y + (me.kind === "hen" ? 5 : -4) * k, 17 * k, 6 * k, isFine);
       const way = spot && w.way(me, ...spot);
-      if (!way) return;
+      if (!way) continue;
+      spots.push(spot);
+      const isSlow = me.kind === "pig";
       cast(
         me,
         (function* () {
           yield be("look", between(0.1, 0.4));
-          yield go(way, me.kind === "pig" ? "walk" : "run", me.kind === "pig" ? 2.4 : 1);
+          yield go(way, isSlow ? "walk" : "run", isSlow ? 3 : 1);
           yield be("look", between(0.3, 0.7), 0, { dir: w.toward(me, x) });
           yield joy(me, between(1.2, 1.7));
           yield be("look", between(0.6, 1.4));
-          if (me.kind !== "hen") yield* w.goHome(me, "walk", me.kind === "pig" ? 1.6 : 1);
+          if (me.kind !== "hen") yield* w.goHome(me, "walk", isSlow ? 1.8 : 1);
         })(),
       );
-    });
+    }
   };
 
   const MOMENTS = {
@@ -265,11 +274,11 @@ export function createCues(w, teller) {
     wrong() {
       quiet(2);
       mocked = !mocked;
-      if (w.crow && !w.crow.away) interrupt(w.crow, 0.15, ...cawing(), ...cawing(), be("stand", 0.6));
-      else if (w.v.scarecrow && !mocked) {
-        const { x, y, high } = w.v.scarecrow;
-        cloud = { t: 0, secs: SHOWER, x, y: y - high - 9 };
-      }
+      const { scarecrow } = w.v;
+      if (w.crow && (mocked || !w.crow.away)) mock(w);
+      else if (cloud) cloud.t = Math.min(cloud.t, 0.6);
+      else if (scarecrow) cloud = { t: 0, x: scarecrow.x, y: scarecrow.y - scarecrow.high - 9 };
+      else peek(w, "umbrella"); // he has seen it coming
       all((me) => chance(0.4) && interrupt(me, between(0.2, 0.7), alert(me, between(0.8, 1.3))));
     },
     timeup() {
@@ -297,8 +306,8 @@ export function createCues(w, teller) {
       all((me) => interrupt(me, between(0, 0.6), ...dance(me, w, between(8.6, 9.8))));
       if (w.crow && !w.crow.away) interrupt(w.crow, 0.4, ...dance(w.crow, w, 8));
       w.later(1.2, () => moleParty(w, 7));
-      for (let i = 0; i < 12; i++)
-        w.later(0.5 + i * 0.75, () => {
+      for (let i = 0; i < 24; i++)
+        w.later(0.4 + i * 0.38, () => {
           const me = oneOf(w.everybody.filter((o) => !o.away && !o.tiny));
           if (i % 3) w.notes(me.x + me.dir * 6, me.y - me.high, me.dir, 1);
           else w.heart(me);
@@ -317,7 +326,7 @@ export function createCues(w, teller) {
       w.saucer.caught();
       // from left to right, as the wind goes
       const when = (me) => 0.05 + clamp((me.x - w.left) / w.v.W, 0, 1) * SWEEP;
-      all((me) => interrupt(me, when(me), ...blown(me, w)));
+      all((me) => interrupt(me, when(me), ...blown(me)));
       for (const me of w.everybody) if (!me.away && isLight(me)) cast(me, blownAway(me, w));
     },
     here(detail) {
@@ -390,7 +399,7 @@ export function createCues(w, teller) {
       const swing = Math.sin(rung * 7.4) * ring;
       return swing > 0.3 ? "bellRight" : swing < -0.3 ? "bellLeft" : "bell";
     },
-    /** Weather for one. */
+    /** Weather for one: `{x, y, t}`, or null. It lasts for SHOWER seconds. */
     cloud: () => cloud,
   };
 }

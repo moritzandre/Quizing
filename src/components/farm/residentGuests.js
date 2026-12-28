@@ -262,49 +262,59 @@ export function moleParty(w, secs) {
 
 /* ---- the crow ---- */
 
-/** On the arm, on the hat, on the other arm; and now and then a straw. */
 const crowHabit = (w) =>
   function* (me) {
-    const posts = w.places.perches.filter((p) => p.on === "arm" || p.on === "hat");
     let pause = between(6, 20);
     for (;;) {
       me.away = true;
       me.alpha = 0;
       yield be("stand", pause);
       pause = between(22, 60);
-      let post = oneOf(posts);
-      [me.x, me.y] = [w.left - 18, post.at(post.x) - between(50, 90)];
-      me.away = false;
-      me.alpha = 1;
-      w.leave(me);
-      yield fly(post.x, post.at(post.x), 2.8, -8, { rate: 8, glide: 0.74 });
-      w.mount(me, post);
-      for (let n = oneOf([4, 5, 6, 8]); n > 0; n--) {
-        yield be("stand", between(1, 3), 0, chance(0.4) ? { dir: -me.dir } : undefined);
-        yield be("blink", 0.13);
-        const what = Math.random();
-        if (what < 0.45) {
-          yield be("peck", 0.35);
-          w.mark("straw", me.x + me.dir * 5, me.y - 2, { i: oneOf([0, 1]), vx: me.dir * 9, vy: -14, fall: 60, life: 1.1 }); // prettier-ignore
-          yield be("peck", 0.3);
-        } else if (what < 0.65) yield* cawing();
-        else if (what < 0.9) {
-          post = oneOf(posts.filter((p) => p !== me.perch));
-          w.leave(me);
-          yield fly(post.x, post.at(post.x), 0.5, 8, { rate: 11 });
-          w.mount(me, post);
-        }
-      }
-      w.leave(me);
-      yield fly(w.left - 30, me.y - between(60, 100), 2.4, 0, { rate: 9 });
+      yield* visiting(me, w);
     }
   };
+/** On the arm, on the hat, on the other arm; and now and then a straw. `hurry`: there is something to laugh about. */
+function* visiting(me, w, hurry = false) {
+  const posts = w.places.perches.filter((p) => p.on === "arm" || p.on === "hat");
+  let post = oneOf(posts);
+  [me.x, me.y] = [w.left - 18, post.at(post.x) - between(50, 90)];
+  me.away = false;
+  me.alpha = 1;
+  w.leave(me);
+  yield fly(post.x, post.at(post.x), hurry ? 1.5 : 2.8, -8, { rate: 8, glide: 0.74 });
+  w.mount(me, post);
+  if (hurry) for (const n of [1, 2]) yield* n === 1 ? cawing() : [be("stand", 0.4), ...cawing()];
+  for (let n = oneOf(hurry ? [1, 2, 3] : [4, 5, 6, 8]); n > 0; n--) {
+    yield be("stand", between(1, 3), 0, chance(0.4) ? { dir: -me.dir } : undefined);
+    yield be("blink", 0.13);
+    const what = Math.random();
+    if (what < 0.45) {
+      yield be("peck", 0.35);
+      w.mark("straw", me.x + me.dir * 5, me.y - 2, { i: oneOf([0, 1]), vx: me.dir * 9, vy: -14, fall: 60, life: 1.1 }); // prettier-ignore
+      yield be("peck", 0.3);
+    } else if (what < 0.65) yield* cawing();
+    else if (what < 0.9) {
+      post = oneOf(posts.filter((p) => p !== me.perch));
+      w.leave(me);
+      yield fly(post.x, post.at(post.x), 0.5, 8, { rate: 11 });
+      w.mount(me, post);
+    }
+  }
+  w.leave(me);
+  yield fly(w.left - 30, me.y - between(60, 100), 2.4, 0, { rate: 9 });
+}
 /** That was funny. */
 export function* cawing() {
   for (let i = oneOf([2, 3]); i > 0; i--) {
     yield be("caw", 0.26);
     yield be("stand", 0.14);
   }
+}
+/** Somebody has got something wrong? It comes over just for that. */
+export function mock(w) {
+  const { crow } = w;
+  if (crow.away) cast(crow, visiting(crow, w, true));
+  else interrupt(crow, 0.15, ...cawing(), be("stand", 0.4), ...cawing(), be("stand", 0.6));
 }
 
 /* ---- the herds on the hills ---- */
@@ -335,14 +345,17 @@ function createHerds(w) {
     const open = [];
     for (let x = left + 9; x < right - 9; x += 2)
       for (let y = start; y < H * 0.8; y += 2) if (isOpen(hill, x, y) && !isHidden(x, y)) open.push([x, y]);
-    // a herd is where there is room for one, and some way from the next
-    const around = ([x, y]) => open.filter(([ox, oy]) => Math.abs(ox - x) < hill.half * 6 && Math.abs(oy - y) < 6);
+    // a herd is where there is room for one side by side, and some way from the next
+    const reach = hill.half * 6;
+    const around = ([x, y]) => open.filter(([ox, oy]) => Math.abs(ox - x) < reach && Math.abs(oy - y) < 6);
+    const isWide = (spots) => spots.some(([x]) => x > spots[0][0] + reach);
     hill.dots = [];
     for (const name of hill.names) {
       const free = open.filter(([x]) => !hill.dots.some((d) => Math.abs(d.x - x) < 40 * k));
       if (!free.length) break;
-      const [spots] = Array.from({ length: 12 }, () => around(oneOf(free))).sort((a, b) => b.length - a.length);
-      for (let tries = 0, n = 4; tries < 40 && n > 0; tries++) {
+      const found = Array.from({ length: 16 }, () => around(oneOf(free))).filter(isWide);
+      const spots = found.sort((a, b) => b.length - a.length)[0] || [];
+      for (let tries = 0, n = 4; tries < 40 && n > 0 && spots.length; tries++) {
         const [x, y] = oneOf(spots);
         if (hill.dots.some((d) => Math.abs(d.x - x) < hill.half * 3 && Math.abs(d.y - y) < 4)) continue;
         hill.dots.push({ name, x, y, i: 0, wait: between(1, 12) });

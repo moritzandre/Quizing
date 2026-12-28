@@ -25,7 +25,7 @@ import { DEPTH } from "./farmLife.js";
 import { bit, mud } from "./residentArt.js";
 import { drawBody, stepBody } from "./residentBody.js";
 import { arrange, gather, welcome } from "./residentCast.js";
-import { createCues } from "./residentCues.js";
+import { SHOWER, createCues } from "./residentCues.js";
 import { createTeller } from "./residentStories.js";
 import { createWorld } from "./residentWorld.js";
 import { thing } from "./things.js";
@@ -210,8 +210,8 @@ export function createResidents() {
       const cloud = cues.cloud();
       if (cloud) {
         const picture = bit("cloud", 0, w.night);
-        const { t, secs, x, y } = cloud;
-        ctx.globalAlpha = Math.min(1, t * 3, (secs - t) * 2.5);
+        const { t, x, y } = cloud;
+        ctx.globalAlpha = Math.min(1, t * 3, (SHOWER - t) * 2.5);
         const drift = snap(x + Math.sin(t * 2) * 1.5);
         ctx.drawImage(picture, drift - (picture.width >> 1) + ox, snap(y - picture.height + 3) + oy);
         ctx.globalAlpha = 1;

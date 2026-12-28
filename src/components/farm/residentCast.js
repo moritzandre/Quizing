@@ -44,7 +44,7 @@ export function gather(w) {
   const wet = season.air === "rain";
 
   const add = (kind, at, more) => {
-    const me = createBody(kind, { night, ...at, ...more });
+    const me = createBody(kind, { night, places, ...at, ...more });
     me.home = [me.x, me.y];
     w.light(me);
     w.everybody.push(me);
@@ -85,7 +85,8 @@ export function gather(w) {
     });
   const { cows = [], sheep } = out;
   for (const coat of wide ? cows : cows.slice(0, 1)) herd("cowAfar", coat);
-  for (let i = 0; i < (wide ? sheep : 1); i++) herd(white ? "sheepInWool" : "sheepAfar", 0);
+  // on a phone there is only room for one of them
+  for (let i = 0; i < (wide ? sheep : 1 - Math.sign(cows.length)); i++) herd(white ? "sheepInWool" : "sheepAfar", 0);
 
   /* on the pond */
   const swims = white ? "duckOnIce" : "duck";
@@ -115,7 +116,7 @@ export function gather(w) {
   const doorway = { x: barn.nests[2][0], y: barn.door.y + 1 };
   const chicksOf = (mother, habit) => {
     w.mother = mother;
-    for (let i = 0; i < (out.chicks || 0); i++) {
+    for (let i = 0; i < Math.min(out.chicks || 0, wide ? 3 : 2); i++) {
       const [x, y] = night ? [mother.x + [8, -8, 12][i], mother.y + 1] : w.behind(mother, i);
       const chick = add("chick", { x, y, dir: mother.dir }, { coat: i === 1 ? 1 : 0, habit: habit(i), tiny: true });
       if (night) w.mount(chick, { on: "nest", x, to: x, at: () => y });
@@ -224,12 +225,16 @@ export function arrange(w) {
 
 /* ---- another season ---- */
 
+const isNear = (me, [x, y], far = 3) => Math.abs(me.x - x) + Math.abs(me.y - y) < far;
+
 /** The old one goes on living as the new one, if that place is still a good one. */
 function stays(w, old, me) {
   if (me.perch || old.perch) {
     if (me.perch?.on !== old.perch?.on) return false;
     me.x = clamp(old.x, me.perch.x, me.perch.to);
     me.y = me.perch.at(me.x);
+  } else if (old.home && isNear(old, old.home) && isNear(old, me.home, 8)) {
+    // whoever was at home is at home
   } else {
     const { x0, x1 } = w.places.pasture;
     if (me.layer === "back") me.x = clamp(old.x, x0 + me.half, x1 - me.half);
@@ -237,9 +242,12 @@ function stays(w, old, me) {
       return false;
     } else [me.x, me.y] = [old.x, old.y];
   }
-  for (const key of ["dir", "lift", "up", "spin", "aside", "soon", "pose", "i"]) me[key] = old[key];
+  for (const key of ["dir", "lift", "up", "spin", "pose", "i"]) me[key] = old[key];
+  // for a moment both of them are there, and each goes on for itself
+  me.aside = old.aside && { ...old.aside };
+  me.soon = old.soon && { ...old.soon };
   // the pig's mud may be somewhere else now, and in the rain the hens want to get to somewhere dry
-  if (["dog", "pig", "hen"].includes(me.kind) && !me.perch)
+  if (["dog", "pig", "hen"].includes(me.kind) && !me.perch && !isNear(me, me.home))
     cast(
       me,
       (function* () {
