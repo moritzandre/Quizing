@@ -30,7 +30,7 @@ async function evening({ settings, game, ...start } = {}) {
     Object.fromEntries(names.split(" ").map((name) => [name, (...args) => void said.push([name, ...args])]));
   const snapshot = {
     settings: normalizeStudio({ way: "guests", channel: "mira", name: "Mira", hostPlays: true, ...settings }),
-    ...{ rehearsal: false, key: null, aux: { chats: [], link: "on" }, names: { picture: null } },
+    ...{ rehearsal: false, key: null, channels: {}, aux: { chats: [], link: "on" }, names: { picture: null } },
   };
   const show = {
     ...notes("cast drop hide forget rehearse setDelay"),

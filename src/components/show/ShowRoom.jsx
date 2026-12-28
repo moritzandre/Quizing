@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { emitCue } from "../../lib/cues.js";
 import { DEPARTURE, crewOf } from "../../lib/launch.js";
 import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat, withoutPlayer } from "../../lib/model.js";
+import { behindOf } from "../../lib/stream/channel.js";
 import { COVERS, showHost, showState } from "../../lib/stream/payload.js";
 import { chatsIn, hostSits, rowsOf, withCast } from "../../lib/stream/studio.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
@@ -21,6 +22,7 @@ import { useNight } from "../useNight.js";
 import { useStore } from "../useStore.js";
 import { useShowQuizzes } from "./quizzes.js";
 import { answerLine, hostOf, tableOf } from "./table.js";
+import { useTwitchAccount } from "./useTwitchAccount.js";
 
 /** What a helper may do in the panel. Names of viewers, and who else helps, are the host's own business. */
 const FOR_HELPERS = ["cover", "admit", "refuse", "dismiss", "refuseAll", "chatDelay", "chatOff"];
@@ -48,8 +50,14 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
   const quizzes = useShowQuizzes(given);
   const { edition } = useEdition();
   const dark = useNight();
-  const { settings, rehearsal, aux, names } = useStore(show);
+  const { settings, rehearsal, aux, names, channels } = useStore(show);
   const { sealed, guests, picture, cover, setCover, openShow } = room;
+
+  // What the app posts in the host's chat, and the bets there, go by what happens in the game. (Only if the host has
+  // logged in, and switched it on.)
+  const { watch } = useTwitchAccount({ extras: settings.twitch });
+  const { seconds: behind } = behindOf(settings.channel, { settings, channels });
+  useEffect(() => watch(game, { behind, rehearsal }), [watch, game, behind, rehearsal]);
 
   const here = page === "studio" || page === "play";
   useEffect(() => {

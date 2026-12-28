@@ -51,6 +51,7 @@ const LegalView = lazy(() => import("./components/LegalView.jsx"));
 const AdminView = lazy(() => import("./components/AdminView.jsx"));
 // A game for an audience.
 const StudioView = lazy(() => import("./components/show/StudioView.jsx"));
+const ShowAccount = lazy(() => import("./components/show/ShowAccount.jsx"));
 const ShowRoom = lazy(() => import("./components/show/ShowRoom.jsx"));
 const ShowGame = lazy(() => import("./components/show/ShowGame.jsx"));
 
@@ -277,6 +278,15 @@ function App() {
     saveJSON("leaderboard", next);
   }, [game]);
 
+  /** The game of a show that nobody is going to finish any more: what its viewers have bet on it is given back. */
+  const giveUp = () => {
+    if (game?.show)
+      import("./lib/stream/desk.js").then(
+        ({ deskOf }) => deskOf().watch(null),
+        () => {},
+      );
+  };
+
   const clearLeaderboard = () => {
     setLeaderboard([]);
     removeKey("leaderboard");
@@ -297,6 +307,7 @@ function App() {
   const startGame = (quiz, players, mode = "solo", asShow = null) => {
     const teams = mode === "teams";
     if (!asShow) {
+      giveUp();
       if (!room.enabled) room.disable(); // (so that no room of another evening comes back with this game)
       // Only remember manually-typed solo names — phone players rejoin via the
       // room and teams are session-specific, so persisting them seeds dupes.
@@ -473,7 +484,10 @@ function App() {
                 }
                 go({ name: "play" });
               }}
-              onDiscard={() => persistGame(null)}
+              onDiscard={() => {
+                giveUp();
+                persistGame(null);
+              }}
               onLeaderboard={() => go({ name: "leaderboard" })}
               onAdmin={() => go({ name: "admin" })}
             />
@@ -498,6 +512,11 @@ function App() {
                 room={room}
                 game={game?.show && game.stage !== "end" ? game : null}
                 last={ended}
+                account={
+                  import.meta.env.VITE_TWITCH_CLIENT_ID ? (
+                    <ShowAccount show={show} room={room} quizzes={allQuizzes} />
+                  ) : null
+                }
                 onStart={({ quiz, players, show: asShow }) => startGame(quiz, players, "solo", asShow)}
                 onResume={() => go({ name: "play" })}
                 onBack={home}

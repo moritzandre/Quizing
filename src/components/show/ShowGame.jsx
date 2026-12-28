@@ -25,6 +25,8 @@ import HostPad from "./HostPad.jsx";
 import HowTo from "./HowTo.jsx";
 import Ready from "./Ready.jsx";
 import ShowPanel from "./ShowPanel.jsx";
+import TwitchNow from "./TwitchNow.jsx";
+import { useTwitchAccount } from "./useTwitchAccount.js";
 
 const PARTS = { AirLine, HostDeck, HostJudge, HostPad, HowTo, Ready, createClips };
 
@@ -40,7 +42,9 @@ const GROUND = "border-l border-stone-200 bg-stone-50 dark:border-stone-700 dark
  */
 export default function ShowGame({ show, room, ...game }) {
   const { t } = useI18n();
-  const { settings, names } = useStore(show);
+  const { settings, rehearsal, names } = useStore(show);
+  const twitch = useTwitchAccount();
+  const invited = room.guests.filter(({ role, standing }) => role === "guest" && standing !== "waiting");
   const beside = useWindowSize().w >= ROOM_FOR_BOTH;
   const [wish, setWish] = useState(null); // {beside, open}: how the host wants it, as long as the window stays like this
   const open = wish?.beside === beside ? wish.open : beside;
@@ -61,7 +65,15 @@ export default function ShowGame({ show, room, ...game }) {
         </div>
       )}
     >
-      <ShowPanel data={room.hostShow} names={names} act={room.panel} where="host" />
+      <div className="flex flex-col gap-3">
+        <TwitchNow
+          twitch={twitch}
+          game={game.game}
+          rehearsal={rehearsal}
+          guests={[...new Set(invited.map(({ channel }) => channel).filter(Boolean))]}
+        />
+        <ShowPanel data={room.hostShow} names={names} act={room.panel} where="host" />
+      </div>
     </ErrorBoundary>
   );
   // Enter goes on, and space buzzes. So a button that was clicked lets go of the keys again: otherwise they would press
