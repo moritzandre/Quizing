@@ -217,6 +217,23 @@ describe("coming in", () => {
     expect(said.at(-1)).toEqual(["admit", "new", { role: "guest", name: "Mia", row: "old" }]);
   });
 
+  it("doesn't give the same place to two devices", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("phone"));
+    door.admit("phone");
+    door.hear(knock("Mia"), guest("pc"));
+    door.admit("pc", "phone");
+    // (the page on the phone is still open, and somebody presses "knock again")
+    clock += 61_000;
+    door.hear(knock("Mia's sister"), guest("phone"));
+    door.admit("phone");
+    const rows = door.get().guests.map((one) => [one.id, one.row]);
+    expect(rows).toEqual([
+      ["pc", "phone"],
+      ["phone", expect.stringMatching(/^[\w-]{20}$/)],
+    ]);
+  });
+
   it("isn't excited about every millisecond", () => {
     const door = open();
     door.hear(knock("Mia"), guest("a"));

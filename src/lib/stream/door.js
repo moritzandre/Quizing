@@ -180,7 +180,9 @@ export function createDoor(
     const was = people.get(id);
     if (!was && waiting().length >= MOST_WAITING) return;
     const role = kind === "helper" ? "helper" : "guest";
-    const { row = id, cam = camera(random), invited = false } = was ?? {};
+    // (their old place may be somebody else's by now: their own, with another device)
+    const isTaken = [...people.values()].some((one) => one.row === id);
+    const { row = isTaken ? toText(random(15)) : id, cam = camera(random), invited = false } = was ?? {};
     const place = { row, cam, invited, left: false, had: !!(was?.left || was?.had) };
     const one = { id, key, stage: null, ...place, ...gone, ...card(msg), role, standing: "waiting", at: now() };
     people.set(id, one);

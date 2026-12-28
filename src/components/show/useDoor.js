@@ -25,7 +25,7 @@ export const showWasHere = () => keptHere.read() === true;
 const NOBODY = { links: null, guests: [], picture: { there: false, onAir: false, seen: null } };
 /** So long (ms) the last words of a room have to get out. */
 const FAREWELL = 1200;
-/** So often (ms) we try once more to open one, if another tab had it, or the browser couldn't load a part of it. */
+/** So often (ms) we try once more to open one, if the browser couldn't load a part of it. */
 const ONCE_MORE = 5000;
 
 /** The guests that are here, listed like the players' phones of a living room. */
@@ -52,6 +52,7 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
   const doorRef = useRef(null);
   const wanted = useRef(null); // the attempt to open it that is under way, or has succeeded
   const parting = useRef(null); // a room that is still saying goodbye
+  const wasElsewhere = useRef(false); // another tab has had it, and the show has gone on there
   const [state, setState] = useState("closed");
   const [now, setNow] = useState(NOBODY);
 
@@ -127,7 +128,14 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
       if (wanted.current !== mine) return;
       if (elsewhere) {
         wanted.current = null;
+        wasElsewhere.current = true;
         setState("elsewhere");
+        return;
+      }
+      if (wasElsewhere.current) {
+        // (What this tab knows of the game is old by now. So it begins anew, with what the other one has saved.)
+        keptHere.write(true);
+        window.location.reload();
         return;
       }
       leave(); // (a living room that was open can be brought back later)
@@ -180,7 +188,9 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
 
   useEffect(() => {
     if (state === "open") return ticking(5000, () => doorRef.current?.tick());
-    if (state === "elsewhere" || state === "failed") return ticking(ONCE_MORE, openShow);
+    // (Not if another tab has it: while that one is only being loaded again, nobody has it for a moment, and the show
+    // would go on in a tab that the host has forgotten. So there they say when it is this one's turn.)
+    if (state === "failed") return ticking(ONCE_MORE, openShow);
   }, [state, openShow]);
 
   /* ---- who comes in ---- */

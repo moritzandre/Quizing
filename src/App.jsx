@@ -249,8 +249,11 @@ function App() {
     // the game itself has to be saved (a function would be stored as nothing, and a
     // reload would lose the game) and because a quick second tap builds on the first.
     const g = typeof next === "function" ? next(gameRef.current) : next;
+    if (g === gameRef.current) return;
     gameRef.current = g;
     setGame(g);
+    // (Another tab has the show: what is saved is its game, and what this tab knows of it is old.)
+    if (g?.show && room.show.state === "elsewhere") return;
     if (isOn(g)) saveJSON("game", g);
     else removeKey("game");
   };

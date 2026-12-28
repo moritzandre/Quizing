@@ -512,13 +512,15 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const answered = (p) => isIn(given, p);
   // (Where a streamer and their chat are one, the chat may be done while the streamer is still thinking.)
   const hasSent = (p) => isIn(sent, p);
-  // Nobody waits for a chat to tap something, nor, in a show, for a guest who has gone home. (Their row stays.)
-  const isHere = (p) =>
+  // Nobody waits for a chat to tap something, nor, in a show, for a guest who has gone home. (Their row stays.) Whoever
+  // has only lost the page may be back in a moment. If all of them have, they are waited for like anybody else.
+  const isOneOf = (p, test) =>
     !onAir.on ||
-    (p.deviceIds ?? []).some(
-      (id) => id === HOST_DEVICE || room.guests.some((one) => one.id === id && one.standing === "in" && !one.left),
-    );
-  const people = game.players.filter((p) => !isChat(p) && (isHere(p) || hasSent(p)));
+    hasSent(p) ||
+    (p.deviceIds ?? []).some((id) => id === HOST_DEVICE || room.guests.some((one) => one.id === id && test(one)));
+  const seated = game.players.filter((p) => !isChat(p) && isOneOf(p, ({ left }) => !left));
+  const here = seated.filter((p) => isOneOf(p, ({ standing }) => standing === "in"));
+  const people = here.length ? here : seated;
   /* What somebody has typed stands on a stream if it was right. Otherwise the host has a look at it first. */
   const [letOut, setLetOut] = useState(null); // {qKey, ids}
   const isHeld = ({ id, said, pts }) =>
@@ -1138,8 +1140,9 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const removePlayer = ({ id, chat, deviceIds = [] }) => {
     if (deviceIds.includes(room?.buzz?.deviceId)) room.resetBuzz(); // (or it would stay theirs)
     if (onAir.on) {
-      if (chat) sitOut(chat);
-      deviceIds.filter((device) => !isReserved(device)).forEach(room.dismiss);
+      if (chat && deviceIds.every(isReserved)) sitOut(chat);
+      // (a guest takes their chat along)
+      deviceIds.filter((device) => !isReserved(device)).forEach((device) => room.panel("dismiss", { id: device }));
     } else room?.forget(deviceIds);
     if (guessFor === id) setGuessFor(null);
     setGame((prev) => withoutPlayer(prev, id));
@@ -1258,6 +1261,10 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     timeUp,
     said: JSON.stringify(sent),
     grace: onMap ? PIN_GRACE : undefined,
+    missing: seated
+      .filter((p) => !people.includes(p))
+      .map(({ id }) => id)
+      .join(),
     reveal: revealCurrent,
   });
 
