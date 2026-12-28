@@ -42,6 +42,7 @@ import {
   LADDER_TYPES,
   isBuzzRace,
   admitPhones,
+  questionKey,
   auctionOf,
   withoutPlayer,
   momentOf,
@@ -256,7 +257,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   // The countdown of a question. Who Knows More has a clock per answer instead (`wkSecs`), and
   // in the review pass the answers are locked in already.
   const timerSecs = reviewing || round?.type === "whoknows" ? 0 : round?.timer || 0;
-  const qKey = isJeop ? `${game.ri}-${game.tile?.ci}-${game.tile?.qi}` : `${game.ri}-${game.qi}`;
+  const qKey = questionKey(game);
 
   /* --- all hooks must run unconditionally, before any early return --- */
 

@@ -2066,8 +2066,8 @@ export function summarizeForProfile(game, deviceId) {
    Answers and map coordinates live in `live` and are only sent once revealed,
    so the TV can never leak them (and map pins stay hidden until reveal). */
 
-/** Which question a payload is about (at jeopardy, that includes the open tile). */
-const questionKey = (game) =>
+/** What a question is called, in the game and in everything that is said about it (at jeopardy: with the open tile). */
+export const questionKey = (game) =>
   [num(game.ri, 0), num(game.qi, 0), game.tile?.ci, game.tile?.qi].filter((n) => n != null).join("-");
 
 /**
