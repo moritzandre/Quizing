@@ -501,7 +501,7 @@ export const fishing = {
         return float(ctx, a.fx, a.fy, calm + nibble + a.scare * 2);
       }
       if (passes(STRIKE)) {
-        sound("zap"); // the reel sings
+        sound("zap"); // the reel sings, and out it comes
         splash(a, a.fx, a.fy, 0.5);
       }
       if (f < OUT) {
@@ -511,10 +511,7 @@ export const fishing = {
         if (Math.random() < dt * 30) drops(x, a.fy, 1, 34);
         return;
       }
-      if (passes(OUT)) {
-        sound("shatter");
-        splash(a, a.fx, a.fy, LARGE.includes(a.haul[k]) ? 1.25 : 0.9);
-      }
+      if (passes(OUT)) splash(a, a.fx, a.fy, LARGE.includes(a.haul[k]) ? 1.25 : 0.9);
       // up, over the head, and into the basket (a crab has other plans)
       const g = (f - OUT) / (1 - OUT);
       const crab = a.haul[k] === "crab";
@@ -588,7 +585,7 @@ export const fishing = {
         return;
       }
       if (passes(0.66)) {
-        sound("shatter");
+        sound(look.mood.ice ? "shatter" : "thud");
         splash(a, big.x, big.y, 2.4);
         drops(big.x - 10, big.y, 16, 90, 0.4);
         drops(big.x + 10, big.y, 16, 90, 0.4);
