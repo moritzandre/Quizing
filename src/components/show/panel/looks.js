@@ -7,6 +7,8 @@ export const SMALL = "text-xs leading-snug text-stone-500 dark:text-stone-400";
 export const STRUCK = "text-stone-500 line-through dark:text-stone-400";
 /** For a Button of the panel. */
 export const KEY = "px-2.5 py-2 text-[13px] leading-tight";
+/** What the panel stands on, where it isn't the scenery. */
+export const GROUND = "bg-stone-50 dark:bg-stone-950";
 
 /** How something is doing: its dot, and the word beside it. */
 export const TONES = {
