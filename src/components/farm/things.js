@@ -11,23 +11,17 @@
    same ground.
    ==================================================================== */
 
-import { frosted, lined, moonlit, remember, sketch, snowed, toCanvas } from "./stencil.js";
+import { lined, remember, sketch, toCanvas, weathered } from "./stencil.js";
 import { THING_ART } from "./thingArt.js";
 
 /** Everything there is, by name. */
 export const THINGS = Object.keys(THING_ART);
 
-/** Without the line at both sides: a piece that goes on in the next one. */
-const opened = ({ w, h, px }) => ({ w: w - 2, h, px: px.filter((_, i) => i % w && (i + 1) % w) });
-
 /** A thing as a list of colours (see Picture in stencil.js). */
-export function thingPicture(name, { night = false, snow = false, frost = false } = {}) {
-  const { ink, lit, art, hangs, open } = THING_ART[name];
-  let picture = lined(sketch({ ...ink, ...(night && lit) }, art), !hangs);
-  if (open) picture = opened(picture);
-  if (frost) picture = frosted(picture);
-  if (snow) picture = snowed(picture, { endless: open });
-  return night ? moonlit(picture, lit && Object.values(lit).map((pen) => pen.color)) : picture;
+export function thingPicture(name, when = {}) {
+  const { ink, lit, art, hangs, endless } = THING_ART[name];
+  const picture = lined(sketch({ ...ink, ...(when.night && lit) }, art), !hangs, endless);
+  return weathered(picture, when, { shining: lit && Object.values(lit).map((pen) => pen.color) });
 }
 
 const once = remember();
@@ -60,8 +54,8 @@ export const thing = (name, { night = false, snow = false, frost = false } = {})
  * @returns {{x: number, y: number, w: number, h: number}} Upper left corner and size.
  */
 export function spot(name, which) {
-  const { art, spots, open, hangs } = THING_ART[name];
+  const { art, spots, endless, hangs } = THING_ART[name];
   const [x, y, w = 1, h = 1] = spots[which];
   const tall = (art.length || art.size[1]) + (hangs ? 1 : 0); // what hangs has a line below it, too
-  return { x: x + (open ? 0 : 1), y: y - tall, w, h };
+  return { x: x + (endless ? 0 : 1), y: y - tall, w, h };
 }

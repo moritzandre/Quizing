@@ -9,7 +9,6 @@
    ==================================================================== */
 
 import { makeCanvas, pack, rgb } from "../scene/pixelTools.js";
-import { atNight } from "./palette.js";
 
 /**
  * @typedef {object} Pen One tone of a material.
@@ -26,6 +25,8 @@ import { atNight } from "./palette.js";
  * @property {number} w
  * @property {number} h
  * @property {string[]} px "#rrggbb" row by row, "" = see-through.
+ * @property {number[]} [rim] How bright the moon shines on each of them, 0 = not at all.
+ * @property {boolean} [endless] It goes on at both sides in one like itself.
  */
 
 const hex = (channels) => `#${channels.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
@@ -118,29 +119,54 @@ export function sketch(ink, art) {
  * The dark line around everything: one pixel wider on both sides and on top.
  * @param {Drawing} s
  * @param {boolean} [stands] It stands on the ground: no line below it.
+ * @param {boolean} [endless] It goes on at both sides in one like itself: no line there, and no wider.
  * @returns {Picture}
  */
-export function lined(s, stands = true) {
-  const w = s.w + 2;
+export function lined(s, stands = true, endless = false) {
+  const w = s.w + (endless ? 0 : 2);
   const h = s.h + (stands ? 1 : 2);
   const px = Array(w * h).fill("");
+  const rim = Array(w * h).fill(0);
+  const own = (x, y) => at(s, endless ? (x + w) % w : x - 1, y - 1);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const own = at(s, x - 1, y - 1);
-      if (own) px[y * w + x] = own.color;
-      else {
-        const [below, right, left, above] = [
-          at(s, x - 1, y),
-          at(s, x, y - 1),
-          at(s, x - 2, y - 1),
-          at(s, x - 1, y - 2),
-        ];
-        const pen = [below, right, left, above].find((next) => next?.line);
-        // the light comes from the upper left, so the line is a little softer there
-        if (pen) px[y * w + x] = left || above ? pen.line : pen.lit;
+      const i = y * w + x;
+      const pen = own(x, y);
+      const [below, right, left, above] = [own(x, y + 1), own(x + 1, y), own(x - 1, y), own(x, y - 1)];
+      if (pen) {
+        px[i] = pen.color;
+        rim[i] = above ? (left ? 0 : 0.14) : 0.28; // the moon stands in the upper left
+      } else {
+        const next = [below, right, left, above].find((neighbour) => neighbour?.line);
+        // so does the sun: the line is a little softer there
+        if (next) px[i] = left || above ? next.line : next.lit;
       }
     }
-  return { w, h, px };
+  return { w, h, px, rim, endless };
+}
+
+const DARK = rgb("#16324a");
+const MOONBEAM = "#cfe6f7";
+
+/**
+ * A tone by night. The dark takes the colour from hills and meadows (`atNight` in palette.js), but what stands right in
+ * front of us keeps most of it, like the animals: a tomato has to be red even then.
+ */
+function byNight(color) {
+  const tones = rgb(color);
+  const grey = tones[0] * 0.3 + tones[1] * 0.59 + tones[2] * 0.11;
+  return hex(tones.map((v, i) => Math.max(0, (grey + (v - grey) * 1.3) * 0.64) + DARK[i] * 0.3));
+}
+
+/**
+ * The same by night, with a rim of moonlight just inside of the line.
+ * @param {Picture} s
+ * @param {string[]} [shining] Tones that shine by themselves and stay as they are.
+ * @returns {Picture}
+ */
+export function moonlit(s, shining = []) {
+  const tone = (color, i) => (shining.includes(color) ? color : mix(byNight(color), MOONBEAM, s.rim?.[i] ?? 0));
+  return { ...s, px: s.px.map((color, i) => color && tone(color, i)) };
 }
 
 const SNOW = ["#ffffff", "#e6f0fb", "#bdd2ea"];
@@ -150,11 +176,12 @@ const SNOW = ["#ffffff", "#e6f0fb", "#bdd2ea"];
  * @param {Picture} s
  * @param {object} [how]
  * @param {number} [how.deep] How much of it lies on something wide, in pixels.
- * @param {boolean} [how.endless] It goes on at both sides in a picture like itself.
+ * @param {boolean} [how.night] It falls on a picture that is moonlit already.
  * @returns {Picture}
  */
-export function snowed(s, { deep = 3, endless = false } = {}) {
-  const { w } = s;
+export function snowed(s, { deep = 3, night = false } = {}) {
+  const tones = night ? SNOW.map(byNight) : SNOW;
+  const { w, endless } = s;
   const h = s.h + 2;
   const px = [...Array(w * 2).fill(""), ...s.px];
   const top = Array.from({ length: w }, (_, x) => {
@@ -172,7 +199,7 @@ export function snowed(s, { deep = 3, endless = false } = {}) {
     const thick = Math.min(deep, edge + 1);
     const from = Math.max(0, top[x] - thick + 1);
     const to = Math.min(h - 1, top[x] + ((x * 5) % 7 < 3 && edge ? 1 : 0)); // here and there it hangs over
-    for (let y = from; y <= to; y++) px[y * w + x] = SNOW[y === to && thick > 1 ? 2 : y > from + 1 ? 1 : 0];
+    for (let y = from; y <= to; y++) px[y * w + x] = tones[y === to && thick > 1 ? 2 : y > from + 1 ? 1 : 0];
   }
   return { w, h, px };
 }
@@ -182,29 +209,34 @@ const RIME = ["#ffffff", "#d9ecfb"];
 /**
  * Hoarfrost: everything that looks up into the cold sky has turned white.
  * @param {Picture} s
+ * @param {boolean} [night] It forms on a picture that is moonlit already.
  * @returns {Picture}
  */
-export function frosted({ w, h, px: before }) {
+export function frosted(s, night = false) {
+  const [white, pale] = night ? RIME.map(byNight) : RIME;
+  const { w, px: before } = s;
   const px = [...before];
   before.forEach((color, i) => {
     const [x, y] = [i % w, Math.floor(i / w)];
     if (!color || before[i - w]) return;
-    px[i] = RIME[(x + y) % 3 ? 0 : 1];
-    if ((x * 3 + y * 5) % 7 < 3 && before[i + w]) px[i + w] = mix(before[i + w], RIME[1], 0.55);
+    px[i] = (x + y) % 3 ? white : pale;
+    if ((x * 3 + y * 5) % 7 < 3 && before[i + w]) px[i + w] = mix(before[i + w], pale, 0.55);
   });
-  return { w, h, px };
+  return { ...s, px };
 }
 
 /**
- * The same by night.
+ * All of that, as far as it applies. The night comes first: a lantern shines, but not the snow that lies on it.
  * @param {Picture} s
- * @param {string[]} [shining] Tones that shine by themselves.
+ * @param {{night?: boolean, snow?: boolean, frost?: boolean}} [when]
+ * @param {{shining?: string[], deep?: number}} [how] See `moonlit` and `snowed`.
  * @returns {Picture}
  */
-export const moonlit = (s, shining = []) => ({
-  ...s,
-  px: s.px.map((color) => (color && !shining.includes(color) ? atNight(color) : color)),
-});
+export function weathered(s, { night = false, snow = false, frost = false } = {}, { shining, deep } = {}) {
+  if (night) s = moonlit(s, shining);
+  if (frost) s = frosted(s, night);
+  return snow ? snowed(s, { deep, night }) : s;
+}
 
 /* ---- onto the screen ---- */
 

@@ -9,13 +9,7 @@
    ==================================================================== */
 
 import { ART } from "./cropArt.js";
-import { frosted, lined, moonlit, remember, sketch, snowed, toCanvas } from "./stencil.js";
-
-function weathered(picture, { night = false, snow = false, frost = false } = {}) {
-  if (frost) picture = frosted(picture);
-  if (snow) picture = snowed(picture, { deep: 2 });
-  return night ? moonlit(picture) : picture;
-}
+import { lined, remember, sketch, toCanvas, weathered } from "./stencil.js";
 
 /** Everything that grows, by key. */
 export const CROPS = Object.keys(ART).filter((key) => ART[key].stages);
@@ -23,11 +17,11 @@ export const CROPS = Object.keys(ART).filter((key) => ART[key].stages);
 export const FRUITS = Object.keys(ART);
 
 /** A plant as a list of colours (see Picture in stencil.js). */
-export const cropPicture = (key, stage, options) =>
-  weathered(lined(sketch(ART[key].ink, ART[key].stages[stage])), options);
+export const cropPicture = (key, stage, when) =>
+  weathered(lined(sketch(ART[key].ink, ART[key].stages[stage])), when, { deep: 2 });
 
 /** What is harvested of it as a list of colours. */
-export const fruitPicture = (key, options) => weathered(lined(sketch(ART[key].ink, ART[key].fruit), false), options);
+export const fruitPicture = (key, when) => weathered(lined(sketch(ART[key].ink, ART[key].fruit), false), when);
 
 const once = remember();
 

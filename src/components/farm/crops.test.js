@@ -4,7 +4,7 @@ import { ART } from "./cropArt.js";
 import { crop, cropPicture, CROPS, fruit, fruitPicture, FRUITS } from "./crops.js";
 import { INK, LAMP } from "./palette.js";
 import { SEASONS } from "./seasons.js";
-import { lined, sketch } from "./stencil.js";
+import { drawn, inks, lined, moonlit, pens, sketch, snowed } from "./stencil.js";
 import { THING_ART } from "./thingArt.js";
 import { spot, thing, thingPicture, THINGS } from "./things.js";
 
@@ -67,6 +67,21 @@ describe("the drawings", () => {
       });
     }
     expect(open).toEqual([]);
+  });
+
+  it("get a rim of moonlight just inside of that line, and never on it", () => {
+    const wrong = [];
+    for (const { name, ink, art, stands } of DRAWINGS) {
+      const inside = sketch(ink, art);
+      const { w, rim } = lined(inside, stands);
+      const isInside = (x, y) => x >= 0 && y >= 0 && x < inside.w && Boolean(inside.px[y * inside.w + x]);
+      rim.forEach((light, i) => {
+        const [x, y] = [(i % w) - 1, Math.floor(i / w) - 1];
+        const edge = isInside(x, y) && !(isInside(x, y - 1) && isInside(x - 1, y));
+        if (light > 0 !== edge) wrong.push(`${name} at ${x}/${y}`);
+      });
+    }
+    expect(wrong).toEqual([]);
   });
 
   it("know no black: nothing is darker than the farm's darkest tone, by day or by night", () => {
@@ -157,15 +172,20 @@ describe("the things", () => {
         }
   });
 
-  it.each([{}, { snow: true }, { frost: true }])("have a rail that goes on in the next one: %o", (when) => {
-    const rail = thingPicture("rail", when);
-    expect(rail.w).toBe(16);
-    for (let y = 0; y < rail.h; y++) {
-      // no line at the sides: where there is wood, there is wood from one edge to the other
-      const row = rowOf(rail, y);
-      expect(row.every(Boolean) || !row.some(Boolean)).toBe(true);
-    }
-  });
+  it.each([{}, { snow: true }, { frost: true }, { night: true }])(
+    "have a rail that goes on in the next one: %o",
+    (when) => {
+      const rail = thingPicture("rail", when);
+      expect(rail.w).toBe(16);
+      for (let y = 0; y < rail.h; y++) {
+        // no line at the sides: where there is wood, there is wood from one edge to the other
+        const row = rowOf(rail, y);
+        expect(row.every(Boolean) || !row.some(Boolean)).toBe(true);
+        // and it looks the same there as anywhere else
+        for (const color of [...row.slice(0, 2), ...row.slice(-2)]) expect(row.slice(2, -2)).toContain(color);
+      }
+    },
+  );
 });
 
 describe("weather and night", () => {
@@ -209,6 +229,26 @@ describe("weather and night", () => {
         ).toEqual([]);
     });
     expect(lit).toEqual(["lantern", "lanternHanging"]);
+  });
+
+  it("lets a lantern shine in the snow, but not the snow on it", () => {
+    for (const cold of [{ snow: true }, { frost: true }]) {
+      const flame = Object.values(THING_ART.lantern.lit).map((pen) => pen.color);
+      const lantern = thingPicture("lantern", { night: true, ...cold });
+      expect(colorsOf(lantern).has(LAMP[2])).toBe(true);
+      expect(rowOf(lantern, 0).filter((color) => flame.includes(color))).toEqual([]);
+      expect(rowOf(lantern, 1).filter((color) => flame.includes(color))).toEqual([]);
+    }
+  });
+
+  it("does the same to drawings of other pieces", () => {
+    const [red, glow] = ["#d3553a", "#ffcf6b"];
+    const own = lined(drawn(["rrr", "rgr"], inks("r", pens([red], "#42140e"), "g", pens([glow]))));
+    expect(snowed(own)).toMatchObject({ w: own.w, h: own.h + 2 });
+    expect(moonlit(own, [glow]).px.map((color) => color === glow)).toEqual(own.px.map((color) => color === glow));
+    // a petal in the wind has no line around it, and an older picture may lie under its snow already
+    expect(moonlit({ w: 2, h: 1, px: [red, ""] }).px).toEqual([expect.not.stringContaining(red), ""]);
+    expect(colorsOf(moonlit(snowed(own))).has("#ffffff")).toBe(false);
   });
 });
 

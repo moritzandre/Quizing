@@ -989,7 +989,7 @@ export const THING_ART = {
 
   rail: {
     ink: inks("12345", OLD),
-    open: true,
+    endless: true,
     spots: { top: [0, 3, 16] },
     art: [
       "                ",
