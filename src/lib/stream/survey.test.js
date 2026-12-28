@@ -219,6 +219,27 @@ describe("what is probably the same", () => {
     expect(survey.groups()).toHaveLength(6);
   });
 
+  it("is only worth a tap if it changes the board, however many shout something that nobody will see", () => {
+    const survey = asked(
+      [
+        ...crowd(40, "Salami"),
+        ...crowd(30, "Oliven"),
+        ...crowd(6, "Tomate"),
+        ...crowd(5, "Tomaten"),
+        ...crowd(4, "Zwiebeln"),
+        ...crowd(3, "Zwiebel"),
+        ...crowd(900, "Boo"),
+      ],
+      { unwanted: (said) => said === "boo" },
+    );
+    const about = (places) => survey.suggestions(places).map(({ from }) => from.said);
+    expect(about(2)).toEqual([]);
+    expect(about(3)).toEqual(["Tomaten", "Zwiebel"]); // (each of them might take the third place)
+    survey.merge(keyOf(survey, "Tomate"), keyOf(survey, "Tomaten"));
+    expect(about(3)).toEqual([]); // (it is taken, by more than all the onions there are)
+    expect(about(4)).toEqual(["Zwiebel"]);
+  });
+
   it("isn't suggested again once the host has said no", () => {
     const survey = asked(["a: Kirsche", "b: Kirsche", "c: Kirche"]);
     const [{ from, into }] = survey.suggestions();

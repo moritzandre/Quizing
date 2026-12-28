@@ -218,7 +218,7 @@ export default function SurveyDialog({ listen, removed, onAsk, onRound, onClose,
         {step === "tidy" ? (
           <>
             <div className="order-1 min-h-0 md:order-none">
-              <SurveySame pairs={survey.suggestions()} edit={edit} />
+              <SurveySame pairs={survey.suggestions(wanted ?? MOST)} edit={edit} />
             </div>
             <div className="order-3 md:order-none">
               <SurveySettings

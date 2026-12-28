@@ -182,6 +182,8 @@ const isSure = (from, into, areFew) =>
   undoubled(from.letters) === undoubled(into.letters) ||
   (isSlip(from.letters, into.letters) ? areFew : from.words.length > into.words.length);
 
+/** More pairs than these only come from a chat that is up to something. */
+const MOST_PAIRS = 20;
 /** Only the biggest answers get onto a board, so only what might belong to one of these is worth a look … */
 const BIG = 40;
 const LOOKED_AT = 400;
@@ -389,24 +391,28 @@ export function openSurvey({
     groups: () => look().groups,
 
     /**
-     * What is probably the same: singular and plural, a slip of the finger, one word more.
-     * @param {number} [most]
+     * What is probably the same: singular and plural, a slip of the finger, one word more. The host is live, so they
+     * only hear of what would change the board: two that don't even reach its last place together may stay as they are.
+     * @param {number} [places] So many the board may have.
      * @returns {Array<{from: object, into: object, sure: boolean}>} two groups each, of which the smaller one would go
      *   into the bigger one; first those that nobody has to look at twice, and of these the biggest first
      */
-    suggestions(most = 8) {
+    suggestions(places = 8) {
       const { groups, isApart } = look();
-      const open = groups.filter((g) => !g.hidden && g.people > CRUMB * groups[0].people).slice(0, LOOKED_AT);
+      const shown = groups.filter((g) => !g.hidden);
+      const last = shown[places - 1]?.people ?? 0;
+      const open = shown.filter((g) => g.people > CRUMB * shown[0].people).slice(0, LOOKED_AT);
       const forms = open.map((g) => [g.said, ...g.spellings.slice(0, 4)].map(readForm));
       const pairs = open.flatMap((from, i) => {
         const near = open.slice(0, Math.min(i, BIG)).flatMap((into, j) => {
+          if (from.people + into.people < last) return [];
           const areFew = from.people <= Math.max(1, FEW * into.people);
           const alike = forms[i].flatMap((a) => forms[j].filter((b) => isAlike(a, b)).map((b) => isSure(a, b, areFew)));
           return alike.length && !isApart(from.key, into.key) ? { from, into, sure: alike.includes(true) } : [];
         });
         return near.find((pair) => pair.sure) ?? near[0] ?? [];
       });
-      return pairs.sort((a, b) => b.sure - a.sure).slice(0, most);
+      return pairs.sort((a, b) => b.sure - a.sure).slice(0, MOST_PAIRS);
     },
 
     /**
