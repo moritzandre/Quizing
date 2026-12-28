@@ -26,6 +26,7 @@ import { bit, mud } from "./residentArt.js";
 import { drawBody, stepBody } from "./residentBody.js";
 import { arrange, gather, welcome } from "./residentCast.js";
 import { SHOWER, createCues } from "./residentCues.js";
+import { firstVisit } from "./residentGuests.js";
 import { createTeller } from "./residentStories.js";
 import { createWorld } from "./residentWorld.js";
 import { thing } from "./things.js";
@@ -45,6 +46,7 @@ const rowOf = (me) => me.depth ?? me.y;
 export function createResidents() {
   let now = null; // {w, teller, cues}: the valley as they know it
   let past = null; // the one before, for a few seconds
+  const visit = firstVisit(); // when somebody from very far away comes by
   const line = []; // who is being drawn, from back to front
 
   /** Whoever is further away is drawn first. Hardly anything changes from one frame to the next. */
@@ -111,7 +113,7 @@ export function createResidents() {
       const goesOn = v && v !== valley && v.W === valley.W && v.H === valley.H && v.night === valley.night;
       past = goesOn ? now : null;
       const w = createWorld(valley);
-      gather(w);
+      gather(w, visit);
       if (past) welcome(w, past.w, GUST);
       const teller = createTeller(w);
       now = { w, teller, cues: createCues(w, teller) };

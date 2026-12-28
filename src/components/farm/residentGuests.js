@@ -399,9 +399,12 @@ function createHerds(w) {
 const LIFTED = 17; // how high the cow is taken
 const ABOVE = 50; // how high above the ground the saucer stands
 
-function createSaucer(w) {
+/** When it comes for the first time, in seconds of night: late enough that nobody believes whoever has seen it. */
+export const firstVisit = () => ({ due: between(300, 900) });
+
+/** @param {object} w @param {{due: number}} visit From firstVisit(); the seasons may change, but that goes on. */
+function createSaucer(w, visit) {
   const { places, k } = w;
-  let wait = between(80, 150);
   let scene = "away";
   let t = 0;
   let cow = null;
@@ -418,9 +421,10 @@ function createSaucer(w) {
     const herd = w.everybody.filter((o) => o.layer === "back" && isFree(o));
     [cow] = herd.sort((a, b) => Math.abs(b.x - w.mid) - Math.abs(a.x - w.mid));
     if (!cow) {
-      wait = 20;
+      visit.due = 20;
       return;
     }
+    visit.due = between(1200, 2400);
     next("coming");
     const floats = POSES[cow.kind].float ? "float" : "jump";
     cast(
@@ -452,7 +456,7 @@ function createSaucer(w) {
   return {
     step(dt) {
       if (scene === "away") {
-        if ((wait -= dt) <= 0 && w.t > w.hush) arrive();
+        if ((visit.due -= dt) <= 0 && w.t > w.hush) arrive();
         return;
       }
       t += dt;
@@ -476,10 +480,7 @@ function createSaucer(w) {
         const f = clamp(t / 1.5, 0, 1);
         at.x = cow.x + side * f * f * 120;
         at.y = high - f * f * f * 230 * k;
-        if (f === 1) {
-          next("away");
-          wait = between(240, 420);
-        }
+        if (f === 1) next("away");
       }
       cow.glow = Math.max(cow.glow, light * 0.55);
       if (scene === "leaving") w.light(cow);
@@ -512,19 +513,19 @@ function createSaucer(w) {
       ctx.drawImage(picture, snap(at.x) + ox - picture.width / 2, snap(at.y + wobble) + oy - picture.height);
     },
     /** For tests: come now. */
-    call: () => (wait = 0),
+    call: () => (visit.due = 0),
   };
 }
 
 const NOBODY = { step() {}, caught() {}, drawLight() {}, draw() {}, call() {} };
 
-/** Let them in: `w.mole`, `w.crow`, `w.herds`, `w.saucer`. */
-export function letIn(w) {
+/** Let them in: `w.mole`, `w.crow`, `w.herds`, `w.saucer`. `visit`: see firstVisit(). */
+export function letIn(w, visit) {
   const { v, night, everybody } = w;
   const guest = { x: w.left, y: v.yard, night, away: true, alpha: 0, tiny: true, guest: true };
   everybody.push((w.mole = createBody("mole", { ...guest, habit: moleHabit(w) })));
   if (v.scarecrow && !night) everybody.push((w.crow = createBody("crow", { ...guest, habit: crowHabit(w) })));
   w.herds = createHerds(w);
   // on a phone there is no pasture behind a fence, and no room above it
-  w.saucer = night && v.wide ? createSaucer(w) : NOBODY;
+  w.saucer = night && v.wide ? createSaucer(w, visit) : NOBODY;
 }

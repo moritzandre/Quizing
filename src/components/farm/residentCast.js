@@ -39,8 +39,8 @@ function shelters({ thing, places }) {
   return [-1, 1].map((dir) => [Math.round(dome.x + dir * (dome.wide / 2 + 2)), y, dir]).filter(([x]) => places.fits(x, y, 2)); // prettier-ignore
 }
 
-/** Send everybody to where they belong. */
-export function gather(w) {
+/** Send everybody to where they belong. `visit`: see firstVisit() in residentGuests.js. */
+export function gather(w, visit) {
   const { v, night, places, k, mid, left, right } = w;
   const { season, wide, white, W, barn, pond } = v;
   const out = OUT[season.key];
@@ -181,7 +181,7 @@ export function gather(w) {
       w.sparrows.push(me);
     }
   }
-  letIn(w);
+  letIn(w, visit);
 }
 
 /* ---- one picture ---- */
