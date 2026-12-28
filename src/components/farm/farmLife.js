@@ -24,6 +24,8 @@ import { breeze, gustOf, isSeen, swayed, windAt } from "./farmWind.js";
 
 /** How far each layer moves with the camera, in art pixels. */
 export const DEPTH = { sky: 1.5, clouds: 2.4, alps: 3.4, back: 5, hills: 7, near: 10 };
+/** When the land comes up from below, what is far away has less of a way than what is near: only this part of it. */
+const RISE = { alps: 0.62, back: 0.7, hills: 0.82 };
 
 /** What has to be added to places on the near layer to find them on the screen: [x, y]. */
 export const nearAt = (v, { snap, cam }) => [snap(cam.x * DEPTH.near) - v.margin, snap(cam.y * DEPTH.near)];
@@ -206,22 +208,20 @@ function steam(ctx, { t, snap }, x, y) {
 
 /* ---- on the hills ---- */
 
-/** The hills, and the shadows of the clouds that wander over them. They are only painted anew once these have moved. */
-function drawHills(ctx, v, now, x, y) {
-  const { hills, shadows } = v;
-  if (shadows) {
-    const at = Math.floor(now.t * 3 * v.k) % hills.picture.width;
-    if (shadows.at !== at) {
-      const { ctx: own, tile } = shadows;
-      own.globalCompositeOperation = "copy";
-      own.drawImage(hills.picture, 0, 0);
-      own.globalCompositeOperation = "source-atop";
-      own.drawImage(tile, at, 0);
-      own.drawImage(tile, at - tile.width, 0);
-      shadows.at = at;
-    }
+/** The hills with the shadows of the clouds that wander over them. They are only painted anew once these have moved. */
+function hillsOf({ hills, shadows, k }, { t }) {
+  if (!shadows) return hills.picture;
+  const at = Math.floor(t * 3 * k) % hills.picture.width;
+  if (shadows.at !== at) {
+    const { ctx: own, tile } = shadows;
+    own.globalCompositeOperation = "copy";
+    own.drawImage(hills.picture, 0, 0);
+    own.globalCompositeOperation = "source-atop";
+    own.drawImage(tile, at, 0);
+    own.drawImage(tile, at - tile.width, 0);
+    shadows.at = at;
   }
-  ctx.drawImage(shadows ? shadows.canvas : hills.picture, x, y + hills.y);
+  return shadows.canvas;
 }
 
 function drawMill(ctx, v, now, ox, oy) {
@@ -395,9 +395,9 @@ const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} v From startValley() in farmPainter.js.
  * @param {Now} now
- * @param {?{x: number, y: number, size?: number}} [disc] Where on the screen the middle of sun or moon is, if it isn't
- *   where it always is in this valley, and how many times as big; null = not in the picture. Then the sky reaches down
- *   to the lower edge of the screen.
+ * @param {?{x: number, y: number, r?: number}} [disc] Where on the screen the middle of sun or moon is, and how big it is
+ *   (its radius), if it isn't as it always is over this valley; null = it isn't in the picture. In both cases the sky
+ *   reaches down to the lower edge of the screen, because the land may be somewhere else as well.
  */
 export function drawSky(ctx, v, now, disc) {
   const { snap, t, cam } = now;
@@ -411,7 +411,7 @@ export function drawSky(ctx, v, now, disc) {
     if (!now.still && season.time === "winter") shootingStar(ctx, v, now, season.key === "frost" ? 6.5 : 17);
     ctx.restore();
   }
-  if (disc) drawDisc(ctx, v.disc, snap(disc.x) + x, snap(disc.y), disc.size);
+  if (disc) drawDisc(ctx, v.disc, disc, snap);
   drawClouds(ctx, v, now, cam.x * DEPTH.clouds);
   if (v.balloon) drawBalloon(ctx, v, now);
   if (!night) drawBirds(ctx, v, now);
@@ -422,35 +422,46 @@ export function drawSky(ctx, v, now, disc) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} v From startValley() in farmPainter.js.
  * @param {Now} now
- * @param {number} [rise] How much lower than usual it lies, in art pixels: so it can come up from below.
+ * @param {number} [rise] How much lower than usual it lies, in art pixels: so it can come up from below. As much as the
+ *   screen is high, and nothing of it is to be seen.
+ * @param {(ctx: CanvasRenderingContext2D) => void} [wagon] Draws the hay wagon while it isn't parked here yet, wherever
+ *   it is on the screen: it doesn't come up together with the land.
  */
-export function drawLand(ctx, v, now, rise = 0) {
+export function drawLand(ctx, v, now, rise = 0, wagon = null) {
   const { snap, t, cam } = now;
   const { night, season, look, parking } = v;
-  const x = (depth) => snap(cam.x * depth) - v.margin;
-  const y = (depth) => snap(cam.y * depth);
-  const layer = ({ picture, y: top }, depth) => ctx.drawImage(picture, x(depth), y(depth) + top);
-  ctx.save();
-  if (rise) ctx.translate(0, snap(rise));
+  const x = (on) => snap(cam.x * DEPTH[on]) - v.margin;
+  const y = (on) => snap(cam.y * DEPTH[on] + rise * RISE[on]);
+  const layer = (on, picture = v[on].picture) => {
+    const [left, top] = [x(on), y(on) + v[on].y];
+    ctx.drawImage(picture, left, top);
+    if (!rise) return;
+    // What is in front of it still lies lower than usual, and there would be a gap: its last row reaches down to there.
+    const { width: w, height: h } = picture;
+    ctx.drawImage(picture, 0, h - 1, w, 1, left, top + h, w, Math.ceil(rise * (1 - RISE[on])));
+  };
 
-  layer(v.alps, DEPTH.alps);
-  if (v.fog) drawFog(ctx, v, now, "alps");
-  layer(v.back, DEPTH.back);
-  if (v.fog) drawFog(ctx, v, now, "back");
-  const [hx, hy] = [x(DEPTH.hills), y(DEPTH.hills)];
-  drawHills(ctx, v, now, hx, hy);
+  layer("alps");
+  if (v.fog) drawFog(ctx, v, now, "alps", y("alps"));
+  layer("back");
+  if (v.fog) drawFog(ctx, v, now, "back", y("back"));
+  layer("hills", hillsOf(v, now));
+  const [hx, hy] = [x("hills"), y("hills")];
   if (night) flicker(ctx, v.hamletLights, now, hx, hy, 9);
   for (const [sx, sy] of v.hamletSmoke) smoke(ctx, v, now, sx + hx, sy + hy, FAR_SMOKE);
   if (!v.white) glitter(ctx, v.riverGlints, now, hx, hy, look.glint);
   drawMill(ctx, v, now, hx, hy);
-  if (v.fog) drawFog(ctx, v, now, "hills");
+  if (v.fog) drawFog(ctx, v, now, "hills", hy);
 
   const [ox, oy] = nearAt(v, now);
+  const down = snap(rise);
+  ctx.save();
+  ctx.translate(0, down);
   for (const [sx, sy] of v.house.chimneys)
     smoke(ctx, v, now, sx + ox, sy + oy, CHIMNEY[season.key] || { lean: breeze(t) * 1.4, size: 5.5, alpha: 0.72 });
-  layer(v.near, DEPTH.near);
+  ctx.drawImage(v.near.picture, ox, oy + v.near.y);
   now.pasture?.(ctx, ox, oy, v); // <- the residents behind the fence
-  layer(v.rail, DEPTH.near);
+  ctx.drawImage(v.rail.picture, ox, oy + v.rail.y);
   glitter(ctx, v.glints, now, ox, oy, look.glint);
   if (night) {
     flicker(ctx, v.house.windows, now, ox, oy, 1);
@@ -463,11 +474,15 @@ export function drawLand(ctx, v, now, rise = 0) {
   drawTufts(ctx, v, now, ox, oy);
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
-  if (v.fog) drawFog(ctx, v, now, "near");
+  if (v.fog) drawFog(ctx, v, now, "near", oy);
   if (night) drawHalos(ctx, v, now, ox, oy);
-  if (v.parked) {
+  if (wagon || v.parked) {
     now.yard?.(ctx, ox, oy, v, -Infinity, parking.y); // <- the residents behind the wagon, …
-    now.wagon(ctx, v, now);
+    if (wagon) {
+      ctx.translate(0, -down);
+      wagon(ctx);
+      ctx.translate(0, down);
+    } else now.wagon(ctx, v, now);
     now.yard?.(ctx, ox, oy, v, parking.y, Infinity); // <- … and those in front of it
   } else now.yard?.(ctx, ox, oy, v, -Infinity, Infinity); // <- the residents in the yard and on the path
   drawFront(ctx, v, now, ox, oy);
@@ -476,12 +491,12 @@ export function drawLand(ctx, v, now, rise = 0) {
   ctx.restore();
 }
 
-/** The banks of mist that drift along in front of a layer. */
-function drawFog(ctx, v, { t, snap, cam }, on) {
+/** The banks of mist that drift along in front of a layer. `oy` = how far down that is. */
+function drawFog(ctx, v, { t, snap, cam }, on, oy) {
   for (const b of v.fog) {
     if (b.on !== on) continue;
     const x = wrap(b.x + t * b.speed + cam.x * DEPTH[on], b.picture.width);
-    const y = snap(b.y + cam.y * DEPTH[on]);
+    const y = snap(b.y) + oy;
     ctx.globalAlpha = b.alpha;
     ctx.drawImage(b.picture, snap(x), y);
     ctx.drawImage(b.picture, snap(x) - b.picture.width, y);
