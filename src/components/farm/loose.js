@@ -63,6 +63,13 @@ export const heavy = (picture, x, y, vx, vy, more) => ({
   ...more,
 });
 
+/** A crumb of soil, as the `look` of a spark (scene/fxStage.js): the usual ones glint, and soil doesn't. */
+export function crumb(ctx, { x, y, color, age, life }) {
+  const size = age > life * 0.7 ? 1 : 2;
+  ctx.fillStyle = color;
+  ctx.fillRect(half(x), half(y), size, size);
+}
+
 /** @returns {boolean} whether it still flies */
 function fly(o, dt, H, wind) {
   o.age += dt;

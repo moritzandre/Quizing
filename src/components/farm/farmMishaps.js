@@ -11,7 +11,7 @@
 import { TAU, between, box, clamp, oneOf, smooth, withOutline } from "../scene/pixelTools.js";
 import { animal } from "./animals.js";
 import { sides } from "./flyArt.js";
-import { carry, heavy, light } from "./loose.js";
+import { carry, crumb, heavy, light } from "./loose.js";
 import { SOIL, WATER } from "./palette.js";
 import { LOOT_NAMES, cloud, loot } from "./skyArt.js";
 import { remember } from "./stencil.js";
@@ -21,6 +21,12 @@ const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 const half = (v) => Math.round(v * 2) / 2;
 /** Shoots over a little at the end, 0 … 1. */
 const spring = (f) => 1 + 2.2 * (clamp(f, 0, 1) - 1) ** 3 + 1.2 * (clamp(f, 0, 1) - 1) ** 2;
+
+/** Where the sky begins: on a phone below the card with the player's own name and score, which has to stay readable. */
+function skyline(fx) {
+  const own = fx.W < 240 && fx.find("[data-entity]");
+  return own ? own.y + own.h / 2 + 15 : 0;
+}
 
 /** A picture with its feet at x/y; `left` = it looks to the other side. */
 function stand(ctx, picture, x, y, left = false) {
@@ -57,14 +63,15 @@ function losing(fx, pace) {
   const side = oneOf([-1, 1]);
   const rim = W / 2 + side * (W / 2 + 16);
   const there = W / 2 + side * W * (W < 240 ? 0.31 : 0.4);
-  const [high, low] = [H * 0.1, H * 0.27];
+  const top = skyline(fx);
+  const [high, low] = [top + (H - top) * 0.1, top + (H - top) * 0.27];
   const treasure = loot(oneOf(LOOT_NAMES));
   const things = [];
   let t = 0;
   let has = true;
   const dust = (o, hard) => {
     for (let i = 0; i < hard / 32; i++)
-      fx.spark(o.x + between(-5, 5), H - 5, -Math.PI * between(0.04, 0.96), between(0.12, 0.42) * hard, SOIL.slice(0, 3), { star: false, g: 260, life: between(0.3, 0.65) }); // prettier-ignore
+      fx.spark(o.x + between(-5, 5), H - 5, -Math.PI * between(0.04, 0.96), between(0.12, 0.42) * hard, SOIL.slice(0, 3), { look: crumb, g: 260, life: between(0.3, 0.65) }); // prettier-ignore
   };
   fx.add((ctx, dt) => {
     dt *= pace();
@@ -94,7 +101,7 @@ function crying(fx, pace) {
   const { W, H } = fx;
   const side = oneOf([-1, 1]);
   const x0 = W / 2 + side * W * (W < 240 ? 0.24 : 0.385);
-  const y0 = Math.max(36, H * 0.2);
+  const y0 = Math.max(skyline(fx) + 38, H * 0.2);
   const drops = [];
   let t = 0;
   let due = 0;

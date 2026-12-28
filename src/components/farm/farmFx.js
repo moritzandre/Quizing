@@ -23,7 +23,7 @@ import { animal } from "./animals.js";
 import { fruit } from "./crops.js";
 import { mishap, robbery } from "./farmMishaps.js";
 import { FALLEN, inTheAir, sides } from "./flyArt.js";
-import { carry, heavy, light, toss } from "./loose.js";
+import { carry, crumb, heavy, light, toss } from "./loose.js";
 import { WET_SOIL } from "./palette.js";
 import { balloon, cloud, pennant, swallow } from "./skyArt.js";
 import { strawman } from "./strawman.js";
@@ -358,15 +358,21 @@ function crumbs(fx, late, n) {
     const at = fx.find(".qn-plant");
     if (!at) return;
     for (let i = 0; i < n; i++)
-      fx.spark(at.x + between(-0.05, 0.05) * at.w, at.y + at.h * 0.3, -Math.PI * between(0.12, 0.88), between(60, 150), WET_SOIL, { star: false, g: 330, drag: 0.5, life: between(0.5, 0.9) }); // prettier-ignore
+      fx.spark(at.x + between(-0.05, 0.05) * at.w, at.y + at.h * 0.3, -Math.PI * between(0.12, 0.88), between(60, 150), WET_SOIL, { look: crumb, g: 330, drag: 0.5, life: between(0.5, 0.9) }); // prettier-ignore
   });
 }
 
-/** The bud pops: petals, popcorn and pollen fly far beyond the plant, and then the wind of the new season takes them. */
-function pop(fx) {
+/** Where the bud is when it pops. */
+function budOf(fx) {
   const at = fx.find(".qn-plant");
-  if (!at) return;
-  const [x, y] = [at.x, at.y - at.h * 0.04];
+  return at && { x: at.x, y: at.y - at.h * 0.04 };
+}
+
+/** The bud pops: petals and pollen fly far beyond the plant, and then the wind of the new season takes them. */
+function pop(fx) {
+  const bud = budOf(fx);
+  if (!bud) return;
+  const { x, y } = bud;
   const { petals, leaves } = inTheAir();
   const reach = fx.H * 0.9;
   const throws = (names, n, speed, more) =>
@@ -377,11 +383,6 @@ function pop(fx) {
       ...throws(petals, 30, [0.5, 2.3]),
       ...throws(leaves, 8, [0.4, 1.5]),
       ...throws(["blossom"], 7, [0.5, 1.6], { fall: 44, beat: 3 }),
-      ...many(
-        16,
-        (i) =>
-        heavy(oneOf(sides("popcorn")), x, y, (i % 2 ? 1 : -1) * between(20, 170), -between(110, 260), { age: -i * 0.03, spin: between(-9, 9) }), // prettier-ignore
-      ),
     ],
     (age) => fx.W * 0.42 * smooth(0.25, 0.5, age) * (1 - smooth(0.8, 1.6, age)),
   );
@@ -392,6 +393,16 @@ function pop(fx) {
       drag: 2.6,
     });
   for (const dir of [-1, 1]) flutter(fx, x, y, dir, 0.12);
+}
+
+/** It pops like corn in a pan, and that is what jumps out with it. */
+function popcorn(fx) {
+  const bud = budOf(fx);
+  if (!bud) return;
+  toss(
+    fx,
+    many(16, (i) => heavy(oneOf(sides("popcorn")), bud.x, bud.y, (i % 2 ? 1 : -1) * between(20, 170), -between(110, 260), { age: -i * 0.03, spin: between(-9, 9) })), // prettier-ignore
+  );
 }
 
 /* ---- the big moments ---- */
@@ -477,18 +488,32 @@ function parade(fx) {
   });
 }
 
+const PLACES = ".qn-climb-row"; // everybody without a step on the podium stands in a list (PodiumClimb.jsx)
+
 /** A balloon rises beside the podium, with somebody in the basket. */
 function rise(fx, i, late) {
   const { W, H } = fx;
   const side = i % 2 ? 1 : -1;
   const x = W / 2 + side * (W / 2 - 29); // close to the edge, or it would hide the podium
   let t = -late;
+  let places = null;
   fx.add((ctx, dt) => {
     t += dt;
     if (t < 0) return true;
     const picture = balloon(i);
     const y = H + 4 - 42 * t - 4 * t * t;
+    places ??= [...document.querySelectorAll(PLACES)].map((row) => PLACES + scoreOf(row.dataset.entity));
+    ctx.save();
+    // it passes behind the list, so that every score can be read
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    for (const place of places) {
+      const at = fx.find(place);
+      if (at) ctx.rect(half(at.x - at.w / 2), half(at.y - at.h / 2), half(at.w), half(at.h));
+    }
+    ctx.clip("evenodd");
     ctx.drawImage(picture, half(x - picture.width / 2 + Math.sin(t * 0.9 + i) * 5), half(y));
+    ctx.restore();
     return y > -picture.height;
   });
 }
@@ -599,8 +624,14 @@ export function startFarmFx(canvas) {
       fx.later(60, () => whirl(fx, ".qn-first")); // host and TV have no buzzer: there a name comes up
     },
     first: (_, fx) => fx.later(90, () => whirl(fx, ".qn-rosette")),
-    sow: (_, fx) => [250, 950].forEach((late, i) => crumbs(fx, late, 8 + i * 8)),
-    bloom: (_, fx) => pop(fx),
+    sow(_, fx) {
+      crumbs(fx, 0, 8); // the seed has landed …
+      crumbs(fx, 700, 16); // … and here comes the plant
+    },
+    bloom(_, fx) {
+      pop(fx);
+      popcorn(fx);
+    },
     advance: (_, fx) => breeze(fx),
     fanfare: (_, fx) => swoop(fx),
     win: (_, fx) => festival(fx),
