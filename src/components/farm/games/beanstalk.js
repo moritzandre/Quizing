@@ -12,7 +12,7 @@
 
 import { shatter } from "../../recap/arcade/machine.js";
 import { glyphsForDelta } from "../../recap/recapShared.js";
-import { dice } from "../../scene/journey.js";
+import { dice, lazily } from "../../scene/journey.js";
 import { between, clamp, oneOf, smooth, withOutline } from "../../scene/pixelTools.js";
 import { ALAS, sprite } from "./art.js";
 import { moodOf } from "./days.js";
@@ -22,12 +22,15 @@ import {
   BLOSSOM,
   BUD,
   CLAY,
+  CURL,
+  LEAN,
   PERIOD,
   POD,
   POT,
   REACH,
   SPREAD,
   STRIP,
+  curlOf,
   leafOf,
   prepare,
   shootOf,
@@ -94,7 +97,7 @@ export const beanstalk = {
         pot: withOutline(a.paint(POT, CLAY), "#2b180e"),
       });
     }
-    prepare(cast.map((a) => a.tone));
+    const leaves = lazily(Object.fromEntries(cast.map(({ tone }) => [tone, () => prepare(tone)])));
     const alas = withOutline(cast[0].paint(ALAS, { R: "#e8482f" }), "#fff8ea");
 
     let look = null;
@@ -105,6 +108,7 @@ export const beanstalk = {
 
     let after = 0; // seconds since the end
     let climb = 0; // how high the camera is
+    let chore = 0; // what is to be painted in advance: now a leaf, now the sky
 
     const rowOf = (h) => ground + climb - h;
     /** Where the lowest one sits: above the pot, and later on just above the clouds. */
@@ -185,14 +189,28 @@ export const beanstalk = {
     /** Those parts of a stalk that are `near`, or those that are behind the others. */
     const stalk = (ctx, a, t, near) => {
       const { sky } = look;
-      const from = Math.floor(Math.max(climb - (H - ground) - 4, 9) / STRIP) * STRIP;
-      for (let h = from; h < a.top; h += STRIP) {
-        if (isNear(a, h) !== near) continue;
+      const lowestRow = Math.min(H, sky.covered(climb)) + 4;
+      const from = Math.floor(Math.max(ground + climb - lowestRow, 9) / STRIP) * STRIP;
+      let foot = null; // where a piece begins; strips that lie straight above each other are one piece
+      let vine = null;
+      let x = 0;
+      for (let h = from; ; h += STRIP) {
         const d = a.top - h;
-        const vine = vineOf(a.tone, Math.min(a.thick, d < 16 ? 0 : d < 40 ? 1 : d < 80 ? 2 : 3));
-        const w = vine.width;
-        const row = (((-h - STRIP) % PERIOD) + PERIOD) % PERIOD;
-        ctx.drawImage(vine, 0, row, w, STRIP, path(a, h, t) - (w >> 1), snap(rowOf(h + STRIP)), w, STRIP);
+        let next = null;
+        let nx = 0;
+        if (d > 0 && isNear(a, h) === near) {
+          next = vineOf(a.tone, Math.min(a.thick, d < 16 ? 0 : d < 40 ? 1 : d < 80 ? 2 : 3));
+          nx = path(a, h, t) - (next.width >> 1);
+        }
+        if (foot != null && (next !== vine || nx !== x || h % PERIOD === 0)) {
+          const row = (PERIOD - (h % PERIOD)) % PERIOD;
+          ctx.drawImage(vine, 0, row, vine.width, h - foot, x, snap(rowOf(h)), vine.width, h - foot);
+          foot = null;
+        }
+        if (d <= 0) break;
+        if (next) foot ??= h;
+        vine = next;
+        x = nx;
       }
       // leaves to both sides, the younger the higher they are
       for (let j = Math.floor((from - 12) / GAP); j * GAP < a.top; j++) {
@@ -231,26 +249,6 @@ export const beanstalk = {
       }
     };
 
-    /** What they hold on to: the end of the shoot, which is still curled up. */
-    const curl = (ctx, a, x, y, t) => {
-      const tones = shootOf(a.tone);
-      const lean = Math.sin(t * 1.3 + a.i) * 1.2;
-      for (const edge of [1, 0]) {
-        ctx.fillStyle = tones[edge ? 4 : 1];
-        for (let s = 0; s <= 1; s += 0.035) {
-          let px = x + 7 + Math.sin(s * 3) * 2 + lean * s;
-          let py = y - s * 34;
-          if (s > 0.5) {
-            const turn = (s - 0.5) * 10.4;
-            const r = 3.4 * (1.65 - s * 1.3);
-            px = x + 12.4 + lean * 0.6 - Math.cos(turn) * r;
-            py = y - 17 - Math.sin(turn) * r;
-          }
-          ctx.fillRect(Math.round(px) - edge, Math.round(py) - edge, 2 + edge * 2, 2 + edge * 2);
-        }
-      }
-    };
-
     /** A goat has climbed up after somebody, from leaf to leaf, and helps itself. */
     const goat = (ctx, a, t) => {
       const side = a.x < 28 ? 1 : -1; // of the stalk: there has to be room for it
@@ -284,7 +282,8 @@ export const beanstalk = {
         const picture = leafOf(a.tone, 3, open, side);
         ctx.drawImage(picture, x + side - (picture.width >> 1), leaf + 1 - (picture.height >> 1));
       }
-      curl(ctx, a, x, leaf, t);
+      const lean = Math.round((Math.sin(t * 1.3 + a.i) * 0.5 + 0.5) * LEAN);
+      ctx.drawImage(curlOf(a.tone, lean), x + CURL.x, leaf + CURL.y);
       const up = Math.min(1, Math.max(a.joy, cheering ? 0.8 : 0, a.leap > 1 ? 1 : 0));
       for (const side of [0, 1]) {
         const s = Math.sin(t * (1.6 + (a.i % 3) * 0.3) + side * 2.4 + a.i * 1.7);
@@ -350,6 +349,8 @@ export const beanstalk = {
         climb = rise * ride(clamp((p - 0.03) / 0.89, 0, 1));
         for (const a of cast) grow(a, t, dt);
         const { sky } = look;
+        // before the blind goes up there is time to paint what they will only get to later on
+        if (!climb) (chore++ % 2 ? sky : leaves).work();
         const since = Math.max(...cast.map((a) => a.rung));
         const at = { t, dt, p, climb, after, since };
         sky.back(ctx, at);

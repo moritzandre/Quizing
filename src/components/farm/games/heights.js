@@ -8,6 +8,7 @@
    farther away moves more slowly. Lengths are art pixels, times are seconds.
    ==================================================================== */
 
+import { lazily } from "../../scene/journey.js";
 import {
   between,
   box,
@@ -260,21 +261,17 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
     y: Math.round(H * 0.36),
     r: Math.round(u * (night ? 0.19 : 0.2)),
   };
-  const far = rise ? paintHighSky(W, H, disc, mood) : null;
-  const orb = makeCanvas(disc.r * 2 + 3, disc.r * 2 + 3);
-  paintDisc(orb.getContext("2d"), { x: disc.r + 1, y: disc.r + 1, r: disc.r }, mood);
+  // between two of them, and in a high picture above their heads: he has to see who is there
+  const castleX = Math.round((Math.max(1, Math.round(n * 0.72)) / n) * W - 6);
+  const castleY = Math.round(Math.min(H * 0.66, 88));
+  const pass = rise * 0.34; // how high the bank of clouds lies
   const loop = W + 24;
-  const haze = fluff.map((hex) => mix(hex, night ? mood.sky[2] : mood.sky[3], 0.42));
-  const seas = rise
-    ? [
-        { picture: cloudSea(loop, Math.round(H * 0.4), u * 0.055, haze, rnd), y: 0, v: 1.1 },
-        { picture: cloudSea(loop, Math.round(H * 0.4), u * 0.1, fluff, rnd), y: u * 0.055, v: 2.4 },
-      ]
-    : [];
-  const shallows = rise ? cloudSea(loop, 34, u * 0.12, fluff, rnd) : null;
-  if (rise) {
+
+  /** The clouds between them and us, and in which row they begin, column by column. */
+  const paintShallows = () => {
+    const picture = cloudSea(loop, 34, u * 0.12, fluff, seeded(43));
     // (nothing may be seen below them)
-    const sc = shallows.getContext("2d");
+    const sc = picture.getContext("2d");
     sc.globalCompositeOperation = "destination-over";
     for (let x = 0; x < loop; x++) {
       const swell = Math.abs(Math.sin((x / loop) * 29)) * 3 + Math.abs(Math.sin((x / loop) * 47)) * 1.5;
@@ -282,39 +279,56 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
       box(sc, x, top, 1, 1, fluff[0]);
       box(sc, x, top + 1, 1, 30, mix(fluff[1], fluff[2], 0.3));
     }
-  }
-  const crest = rise ? crestOf(shallows) : null;
-  const castle = rise ? createCastle(mood, snap, fluff, (luck * 3) % 1) : null;
-  // between two of them, and in a high picture above their heads: he has to see who is there
-  const castleX = Math.round((Math.max(1, Math.round(n * 0.72)) / n) * W - 6);
-  const castleY = Math.round(Math.min(H * 0.66, 88));
-  const bank = rise ? cloudBank({ W, H: Math.max(8, (H * 0.86 - u * 0.6) / 1.45), u }, fluff) : null;
-  // single clouds that go by in front of everybody
-  const passing = rise
-    ? Array.from({ length: 9 }, (_, i) => ({
-        x: ((i * 0.37 + rnd() * 0.14) % 1) * W,
+    return { picture, crest: crestOf(picture) };
+  };
+
+  // Nobody gets up here before the show has begun. Until then all of it is painted, one after the other;
+  // painted at once it would hold up everything else on the screen.
+  const later = lazily({
+    bank: () => cloudBank({ W, H: Math.max(8, (H * 0.86 - u * 0.6) / 1.45), u }, fluff),
+    sky: () => paintHighSky(W, H, disc, mood),
+    orb() {
+      const canvas = makeCanvas(disc.r * 2 + 3, disc.r * 2 + 3);
+      paintDisc(canvas.getContext("2d"), { x: disc.r + 1, y: disc.r + 1, r: disc.r }, mood);
+      return canvas;
+    },
+    seas() {
+      const haze = fluff.map((hex) => mix(hex, night ? mood.sky[2] : mood.sky[3], 0.42));
+      return [
+        { picture: cloudSea(loop, Math.round(H * 0.4), u * 0.055, haze, seeded(41)), y: 0, v: 1.1 },
+        { picture: cloudSea(loop, Math.round(H * 0.4), u * 0.1, fluff, seeded(42)), y: u * 0.055, v: 2.4 },
+      ];
+    },
+    castle: () => createCastle(mood, snap, fluff, (luck * 3) % 1),
+    shallows: paintShallows,
+    /** Single clouds that go by in front of everybody. */
+    passing() {
+      const chance = seeded(44);
+      return Array.from({ length: 9 }, (_, i) => ({
+        x: ((i * 0.37 + chance() * 0.14) % 1) * W,
         at: (i - 4) * H * 0.11, // how much later than the bank
         v: 1.5 + (i % 3) * 0.35,
-        picture: oneCloud(Math.round(clamp(u * (0.5 + rnd() * 0.42), 44, 96)), fluff, rnd, true),
-      }))
-    : [];
-  const pass = rise * 0.34; // how high the bank of clouds lies
+        picture: oneCloud(Math.round(clamp(u * (0.5 + chance() * 0.42), 44, 96)), fluff, chance, true),
+      }));
+    },
+  });
 
   const above = (ctx, t, climb, since, p, after) => {
     const rest = rise - climb;
-    ctx.drawImage(far.canvas, 0, 0);
-    drawStars(ctx, far.stars, t);
+    const high = later.get("sky");
+    ctx.drawImage(high.canvas, 0, 0);
+    drawStars(ctx, high.stars, t);
     if (night) drawMeteor(ctx, t, W, H);
     const dy = -rest * 0.05;
-    ctx.drawImage(orb, disc.x - disc.r - 1, snap(disc.y - disc.r - 1 + dy));
+    ctx.drawImage(later.get("orb"), disc.x - disc.r - 1, snap(disc.y - disc.r - 1 + dy));
     stunt(ctx, t, p, after, dy);
     const surface = H * 0.8 * (1 - Math.exp(-middle(climb) / (H * 0.5)));
-    seas.forEach(({ picture, y, v }, i) => {
+    later.get("seas").forEach(({ picture, y, v }, i) => {
       const x = -((t * v) % loop);
       const row = snap(surface + y);
       ctx.drawImage(picture, snap(x), row);
       ctx.drawImage(picture, snap(x) + loop, row);
-      if (!i && castle) castle.draw(ctx, castleX, castleY - rest * 0.5, t, since);
+      if (!i) later.get("castle").draw(ctx, castleX, castleY - rest * 0.5, t, since);
     });
     garland(ctx, t, -rest * 0.8);
   };
@@ -379,6 +393,10 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
   const shower = rise ? null : oneCloud(46, night ? fluff : ["#f4f6fa", "#d3dae6", "#a4afc2", "#76839b"], rnd);
 
   return {
+    /** Paint some more of what is up there. */
+    work() {
+      if (rise) later.work();
+    },
     /** Everything behind the players. `since` = seconds since the bell has rung (less than 0: it hasn't). */
     back(ctx, { t, p, climb, after, since }) {
       const line = snap(middle(climb));
@@ -398,21 +416,27 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
         above(ctx, t, climb, since, p, after);
         ctx.restore();
       }
-      if (bank && line > -bank.height && line < H + bank.height) ctx.drawImage(bank, -4, snap(line - bank.height / 2));
+      if (!rise || line < -H || line > H * 2) return;
+      const bank = later.get("bank");
+      ctx.drawImage(bank, -4, snap(line - bank.height / 2));
     },
     /** In which row those clouds begin at x that will be in front of everything. */
     shoreline(x, t, climb) {
-      if (!rise) return Infinity;
+      const row = tide(climb);
+      if (row > H + 9) return Infinity; // (they are far below the picture)
       const at = Math.floor(x + t * DRIFT) % loop;
-      return tide(climb) + crest[at < 0 ? at + loop : at];
+      return row + later.get("shallows").crest[at < 0 ? at + loop : at];
     },
+    /** From which row on there is nothing to be seen but those clouds. */
+    covered: (climb) => tide(climb) + u * 0.08 + 3,
     /** The clouds between them and us. */
     front(ctx, { t, dt, p, climb, after }) {
       if (rise) {
+        if (!climb) return;
         const y = tide(climb);
         const x = -((t * DRIFT) % loop);
-        if (y < H) for (const at of [x, x + loop]) ctx.drawImage(shallows, snap(at), y);
-        for (const c of passing) {
+        if (y < H) for (const at of [x, x + loop]) ctx.drawImage(later.get("shallows").picture, snap(at), y);
+        for (const c of later.get("passing")) {
           const at = (climb - pass - c.at) * c.v + H * 0.5 * (1 - c.v) - c.picture.height / 2;
           if (at > -c.picture.height && at < H)
             ctx.drawImage(c.picture, snap(c.x - c.picture.width / 2 + Math.sin(t * 0.7 + c.at) * 2), snap(at));

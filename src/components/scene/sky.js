@@ -91,8 +91,13 @@ export function oneCloud(w, tones, rnd, loose = false) {
     const r = h * (0.12 + 0.24 * swell) * (0.8 + rnd() * 0.4);
     puffs.push([w * (0.14 + f * 0.72), h * (0.88 - 0.2 * swell * rnd()) - r * 0.6, r]);
   }
-  // (what hangs down from it needs a little more room)
-  if (loose) return paintPuffs(w, Math.round(h * 1.2), fluffy(puffs, rnd, true), tones, { deep: 0.62 });
+  if (loose) {
+    // (what towers above it and what hangs down from it needs a little more room)
+    const all = fluffy(puffs, rnd, true);
+    const above = Math.max(0, Math.ceil(-Math.min(...all.map(([, y, r]) => y - r))));
+    const lowered = all.map(([x, y, r]) => [x, y + above, r]);
+    return paintPuffs(w, Math.round(h * 1.2) + above, lowered, tones, { deep: 0.62 });
+  }
   return paintPuffs(w, h, fluffy(puffs, rnd), tones, { deep: 0.62, foot: Math.round(h * 0.86) });
 }
 

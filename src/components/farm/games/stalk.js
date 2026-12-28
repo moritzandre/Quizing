@@ -29,35 +29,37 @@ const GIRTH = [
   [2.9, 2.2],
 ];
 
-const cache = {};
-const once = (key, paint) => (cache[key] ??= paint());
+// Everything there is, painted when it is first needed. (By numbers: they are looked up hundreds of times a frame.)
+const vines = [];
+const leaves = [];
+const tendrils = [];
+const curls = [];
+
+function paintVine([r, swing], tones) {
+  const w = Math.ceil((r + swing) * 2) + 2;
+  const canvas = makeCanvas(w, PERIOD * 3);
+  const ctx = canvas.getContext("2d");
+  for (let y = 0; y < PERIOD * 3; y++) {
+    const a = (y / PERIOD) * TAU;
+    const near = Math.cos(a) > 0 ? 1 : -1;
+    const back = w / 2 - Math.sin(a) * swing * near;
+    const front = w / 2 + Math.sin(a) * swing * near;
+    for (let x = Math.round(back - r); x < Math.round(back + r); x++)
+      box(ctx, x, y, 1, 1, Math.abs(x + 0.5 - front) < r + 1 ? tones[LINE] : tones[x + 0.5 < back ? 2 : 3]);
+    for (let x = Math.round(front - r); x < Math.round(front + r); x++) {
+      const f = (x + 0.5 - front) / r;
+      const glint = (y * near + 64) % 8 < 3 ? 0 : 1; // the light catches it here and there
+      box(ctx, x, y, 1, 1, tones[f < -0.3 ? glint : f < 0.35 ? 1 : f < 0.7 ? 2 : 3]);
+    }
+  }
+  const lined = withOutline(canvas, tones[LINE]);
+  const tile = makeCanvas(lined.width, PERIOD + STRIP);
+  tile.getContext("2d").drawImage(lined, 0, -PERIOD - 1);
+  return tile;
+}
 
 /** One turn of the two shoots; its rows go on for ever. */
-export const vineOf = (tone, girth) =>
-  once(`vine${tone}${girth}`, () => {
-    const tones = GREENS[tone];
-    const [r, swing] = GIRTH[girth];
-    const w = Math.ceil((r + swing) * 2) + 2;
-    const canvas = makeCanvas(w, PERIOD * 3);
-    const ctx = canvas.getContext("2d");
-    for (let y = 0; y < PERIOD * 3; y++) {
-      const a = (y / PERIOD) * TAU;
-      const near = Math.cos(a) > 0 ? 1 : -1;
-      const back = w / 2 - Math.sin(a) * swing * near;
-      const front = w / 2 + Math.sin(a) * swing * near;
-      for (let x = Math.round(back - r); x < Math.round(back + r); x++)
-        box(ctx, x, y, 1, 1, Math.abs(x + 0.5 - front) < r + 1 ? tones[LINE] : tones[x + 0.5 < back ? 2 : 3]);
-      for (let x = Math.round(front - r); x < Math.round(front + r); x++) {
-        const f = (x + 0.5 - front) / r;
-        const glint = (y * near + 64) % 8 < 3 ? 0 : 1; // the light catches it here and there
-        box(ctx, x, y, 1, 1, tones[f < -0.3 ? glint : f < 0.35 ? 1 : f < 0.7 ? 2 : 3]);
-      }
-    }
-    const lined = withOutline(canvas, tones[LINE]);
-    const tile = makeCanvas(lined.width, PERIOD + STRIP);
-    tile.getContext("2d").drawImage(lined, 0, -PERIOD - 1);
-    return tile;
-  });
+export const vineOf = (tone, girth) => (vines[tone * 4 + girth] ??= paintVine(GIRTH[girth], GREENS[tone]));
 
 /** Leaves unfold from pointing up (the first) to hanging down a little (the last). */
 const POSES = [-1.4, -1.12, -0.84, -0.58, -0.34, -0.12, 0.1, 0.32];
@@ -110,9 +112,8 @@ const mirrored = (picture) => {
  * @param {number} side −1 = to the left, 1 = to the right.
  */
 export const leafOf = (tone, size, pose, side) =>
-  once(`leaf${tone}${size}${pose}${side}`, () =>
-    side < 0 ? mirrored(leafOf(tone, size, pose, 1)) : paintLeaf(LENGTHS[size], POSES[pose], GREENS[tone]),
-  );
+  (leaves[((tone * 4 + size) * 8 + pose) * 2 + (side < 0 ? 1 : 0)] ??=
+    side < 0 ? mirrored(leafOf(tone, size, pose, 1)) : paintLeaf(LENGTHS[size], POSES[pose], GREENS[tone]));
 
 /** From rolled up (0) to stretched out: how far a tendril reaches. */
 export const REACH = 5;
@@ -138,20 +139,49 @@ function paintTendril(pose, tones) {
 
 /** A tendril, which looks for something to hold on to. It grows out of the middle of the picture, like the leaves. */
 export const tendrilOf = (tone, pose, side) =>
-  once(`tendril${tone}${pose}${side}`, () =>
-    side < 0 ? mirrored(tendrilOf(tone, pose, 1)) : paintTendril(pose, GREENS[tone]),
-  );
+  (tendrils[(tone * 8 + pose) * 2 + (side < 0 ? 1 : 0)] ??=
+    side < 0 ? mirrored(tendrilOf(tone, pose, 1)) : paintTendril(pose, GREENS[tone]));
 
-/** Paint all of it beforehand, so that nothing has to be painted while they grow. */
-export function prepare(tones) {
-  for (const tone of new Set(tones)) {
-    for (let girth = 0; girth < GIRTH.length; girth++) vineOf(tone, girth);
-    for (const side of [1, -1]) {
-      for (let pose = 0; pose <= REACH; pose++) tendrilOf(tone, pose, side);
-      for (let size = 0; size < LENGTHS.length; size++)
-        for (let pose = 0; pose <= SPREAD; pose++) leafOf(tone, size, pose, side);
+/** The end of a shoot leans to the left (0) … to the right. */
+export const LEAN = 4;
+/** Where its picture goes, seen from the leaf it grows beside. */
+export const CURL = { x: 5, y: -22 };
+
+function paintCurl(lean, tones) {
+  const canvas = makeCanvas(17, 25);
+  const ctx = canvas.getContext("2d");
+  for (const edge of [1, 0])
+    for (let s = 0; s <= 1; s += 0.035) {
+      let x = 7 + Math.sin(s * 3) * 2 + lean * s;
+      let y = -s * 34;
+      if (s > 0.5) {
+        const turn = (s - 0.5) * 10.4;
+        const r = 3.4 * (1.65 - s * 1.3);
+        x = 12.4 + lean * 0.6 - Math.cos(turn) * r;
+        y = -17 - Math.sin(turn) * r;
+      }
+      const size = 2 + edge * 2;
+      box(ctx, Math.round(x) - CURL.x - edge, Math.round(y) - CURL.y - edge, size, size, tones[edge ? LINE : 1]);
     }
+  return canvas;
+}
+
+/** What they hold on to: the end of the shoot, which is still curled up. */
+export const curlOf = (tone, lean) => (curls[tone * 8 + lean] ??= paintCurl((lean / LEAN) * 2.4 - 1.2, GREENS[tone]));
+
+/**
+ * Paint everything there is in one green beforehand, so that nothing has to be painted while they grow.
+ * @returns {boolean} true: that's all.
+ */
+export function prepare(tone) {
+  for (let girth = 0; girth < GIRTH.length; girth++) vineOf(tone, girth);
+  for (let lean = 0; lean <= LEAN; lean++) curlOf(tone, lean);
+  for (const side of [1, -1]) {
+    for (let pose = 0; pose <= REACH; pose++) tendrilOf(tone, pose, side);
+    for (let size = 0; size < LENGTHS.length; size++)
+      for (let pose = 0; pose <= SPREAD; pose++) leafOf(tone, size, pose, side);
   }
+  return true;
 }
 
 /** The colour a stalk is drawn with where it is only a line. */
