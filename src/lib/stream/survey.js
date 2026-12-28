@@ -105,11 +105,13 @@ function bestOf(forms) {
 
 /* ---- what is probably the same ---- */
 
-/** What a plural adds: Olive-n, Pilz-e, Uhr-en, Ei-er, Auto-s, tomato-es. */
-const PLURAL = new Set(["e", "n", "en", "er", "s", "es"]);
-/** … or puts in the place of something else: cherry, cherries; Pizza, Pizzen; Album, Alben. */
+/** What a plural adds: Pilz-e, Uhr-en, Ei-er, Auto-s, tomato-es (and Olive-n). */
+const PLURAL = new Set(["e", "en", "er", "s", "es"]);
+/** … or puts in the place of something else: cherry, cherries; knife, knives; Pizza, Pizzen; Album, Alben. */
 const ENDINGS = [
   ["y", "ies"],
+  ["f", "ves"],
+  ["fe", "ves"],
   ["a", "en"],
   ["um", "en"],
 ];
@@ -118,6 +120,7 @@ function isPlural(a, b) {
   if (!many.startsWith(one))
     return ENDINGS.some(([end, ending]) => one.endsWith(end) && many === one.slice(0, -end.length) + ending);
   const added = many.slice(one.length);
+  if (added === "n") return /[elr]$/.test(one); // (Muschel-n, Bauer-n, but Julian isn't many Julias)
   return PLURAL.has(added) && one.length > (added === "s" ? 2 : 1); // (ein Ei ist kein Eis)
 }
 
@@ -165,6 +168,19 @@ const isAlike = (a, b) =>
   isPlural(a.letters, b.letters) ||
   isSlip(a.letters, b.letters) ||
   isLonger(a.words, b.words);
+
+/** A slip is something that few make, beside those who write it properly: this many of them, or a single one. */
+const FEW = 0.2;
+const undoubled = (letters) => letters.replace(/(.)\1+/gu, "$1");
+/**
+ * Of two that are alike: can it be done without looking twice? "Oliven" and "Olive", "Pepperoni" and "Peperoni", "Handy
+ * checken" and "Handy" are the same. But if half as many say "donkey" as say "monkey", that is no slip, and whoever says
+ * "Mario" doesn't have to mean "Mario Kart".
+ */
+const isSure = (from, into, areFew) =>
+  isPlural(from.letters, into.letters) ||
+  undoubled(from.letters) === undoubled(into.letters) ||
+  (isSlip(from.letters, into.letters) ? areFew : from.words.length > into.words.length);
 
 /** Only the biggest answers get onto a board, so only what might belong to one of these is worth a look … */
 const BIG = 40;
@@ -373,22 +389,24 @@ export function openSurvey({
     groups: () => look().groups,
 
     /**
-     * What is probably the same: singular and plural, a slip of the finger, one word more. The biggest first.
+     * What is probably the same: singular and plural, a slip of the finger, one word more.
      * @param {number} [most]
-     * @returns {Array<{from: object, into: object}>} two groups each; the smaller one would go into the bigger one
+     * @returns {Array<{from: object, into: object, sure: boolean}>} two groups each, of which the smaller one would go
+     *   into the bigger one; first those that nobody has to look at twice, and of these the biggest first
      */
     suggestions(most = 8) {
       const { groups, isApart } = look();
       const open = groups.filter((g) => !g.hidden && g.people > CRUMB * groups[0].people).slice(0, LOOKED_AT);
       const forms = open.map((g) => [g.said, ...g.spellings.slice(0, 4)].map(readForm));
-      const found = [];
-      for (let i = 1; i < open.length && found.length < most; i++) {
-        const same = (into, j) =>
-          forms[j].some((a) => forms[i].some((b) => isAlike(a, b))) && !isApart(into.key, open[i].key);
-        const into = open.slice(0, Math.min(i, BIG)).find(same);
-        if (into) found.push({ from: open[i], into });
-      }
-      return found;
+      const pairs = open.flatMap((from, i) => {
+        const near = open.slice(0, Math.min(i, BIG)).flatMap((into, j) => {
+          const areFew = from.people <= Math.max(1, FEW * into.people);
+          const alike = forms[i].flatMap((a) => forms[j].filter((b) => isAlike(a, b)).map((b) => isSure(a, b, areFew)));
+          return alike.length && !isApart(from.key, into.key) ? { from, into, sure: alike.includes(true) } : [];
+        });
+        return near.find((pair) => pair.sure) ?? near[0] ?? [];
+      });
+      return pairs.sort((a, b) => b.sure - a.sure).slice(0, most);
     },
 
     /**

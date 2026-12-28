@@ -145,6 +145,7 @@ describe("what is probably the same", () => {
       ["Pilz", "Pilze"],
       ["Ei", "Eier"],
       ["Cherry", "Cherries"],
+      ["Knife", "Knives"],
       ["Pizza", "Pizzen"],
       ["Peperoni", "Pepperoni"],
       ["Champingons", "Champignons"],
@@ -175,6 +176,31 @@ describe("what is probably the same", () => {
       "Butter",
     ];
     expect(pairs(asked(different.map((text, i) => `p${i}: ${text}`)))).toEqual([]);
+  });
+
+  it("says when somebody has to look at it: that many slips are none", () => {
+    const survey = asked([
+      ...crowd(20, "Monkey"),
+      ...crowd(7, "Donkey"),
+      ...crowd(3, "Monkye"),
+      ...crowd(9, "Mario Kart"),
+      ...crowd(6, "Mario"),
+      ...crowd(5, "Mario Kart 8"),
+      ...crowd(5, "Pepperoni"),
+      ...crowd(4, "Peperoni"),
+      ...crowd(3, "Julia"),
+      ...crowd(2, "Julian"),
+    ]);
+    expect(survey.suggestions().map(({ from, into, sure }) => `${from.said} ${sure ? "=" : "?"} ${into.said}`)).toEqual(
+      [
+        "Mario Kart 8 = Mario Kart",
+        "Peperoni = Pepperoni",
+        "Monkye = Monkey",
+        "Donkey ? Monkey",
+        "Mario ? Mario Kart",
+        "Julian ? Julia",
+      ],
+    );
   });
 
   it("comes with what makes the most difference first, and without crumbs", () => {
