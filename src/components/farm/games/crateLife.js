@@ -361,8 +361,9 @@ const PLUMAGE = {
  * @param {boolean} night
  * @param {() => number} clock How far the game is, 0…1.
  * @param {boolean} won Somebody has scored in this round: something to crow about.
+ * @param {number} head How far up he may come.
  */
-export function roosterOf(night, clock, won) {
+export function roosterOf(night, clock, won, head) {
   const W = 34;
   const H = 34;
   const colors = night
@@ -392,7 +393,7 @@ export function roosterOf(night, clock, won) {
       const party = won && over > 0.05;
       // he has a look, ducks, and has another look
       const brave = [9, 9, 4, 11, 9, 0, 8, 10][Math.floor(t * 0.9) % 8];
-      const goal = party ? 24 + Math.abs(Math.sin(over * 9)) * 3 : t < 0.5 ? 0 : brave;
+      const goal = Math.min(head, party ? 24 + Math.abs(Math.sin(over * 9)) * 3 : t < 0.5 ? 0 : brave);
       v += ((goal - up) * (party ? 260 : 120) - v * (party ? 17 : 15)) * dt;
       up += v * dt;
       if (up < 1) return;

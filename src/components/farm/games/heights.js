@@ -90,6 +90,23 @@ function paintHighSky(W, H, disc, mood) {
   return { canvas, stars };
 }
 
+/** In which row a picture that goes on for ever begins, column by column; smoothed, because it moves. */
+function crestOf(picture) {
+  const { width, height } = picture;
+  const { data } = picture.getContext("2d").getImageData(0, 0, width, height);
+  const first = Array.from({ length: width }, (_, x) => {
+    let y = 0;
+    while (y < height && !data[(y * width + x) * 4 + 3]) y++;
+    return y;
+  });
+  const REACH = 5;
+  return first.map((_, x) => {
+    let sum = 0;
+    for (let d = -REACH; d <= REACH; d++) sum += first[(x + d + width) % width];
+    return sum / (REACH * 2 + 1);
+  });
+}
+
 const RIM = 53; // of the balloon's basket
 
 /** A hot-air balloon in patchwork. There is somebody in its basket, but they are drawn later. */
@@ -257,6 +274,7 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
       box(sc, x, top + 1, 1, 30, mix(fluff[1], fluff[2], 0.3));
     }
   }
+  const crest = rise ? crestOf(shallows) : null;
   const castle = rise ? createCastle(mood, snap, fluff, (luck * 3) % 1) : null;
   const castleX = Math.round((Math.max(1, Math.round(n * 0.72)) / n) * W - 6);
   const bank = rise ? cloudBank({ W, H: Math.max(8, (H * 0.86 - u * 0.6) / 1.45), u }, fluff) : null;
@@ -356,6 +374,9 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
 
   /** The middle of the bank of clouds: above it there is the sky, below it the farm. */
   const middle = (climb) => (rise ? (climb - pass) * 1.3 : -H);
+  /** The clouds in front of everybody rise into the picture as soon as the bank has gone by. */
+  const tide = (climb) => snap(H + 16 - (18 + u * 0.12) * smooth(H * 0.7, H * 1.3, middle(climb)));
+  const DRIFT = 4;
 
   /** Somebody up there has forgotten to water: it rains on everybody, and nothing happens. */
   const shower = rise ? null : oneCloud(46, night ? fluff : ["#f4f6fa", "#d3dae6", "#a4afc2", "#76839b"], rnd);
@@ -382,12 +403,17 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
       }
       if (bank && line > -bank.height && line < H + bank.height) ctx.drawImage(bank, -4, snap(line - bank.height / 2));
     },
+    /** In which row those clouds begin at x that will be in front of everything. */
+    shoreline(x, t, climb) {
+      if (!rise) return Infinity;
+      const at = Math.floor(x + t * DRIFT) % loop;
+      return tide(climb) + crest[at < 0 ? at + loop : at];
+    },
     /** The clouds between them and us. */
     front(ctx, { t, dt, p, climb, after }) {
-      const line = middle(climb);
       if (rise) {
-        const y = snap(H + 16 - (18 + u * 0.12) * smooth(H * 0.7, H * 1.3, line));
-        const x = -((t * 4) % loop);
+        const y = tide(climb);
+        const x = -((t * DRIFT) % loop);
         if (y < H) for (const at of [x, x + loop]) ctx.drawImage(shallows, snap(at), y);
         for (const c of passing) {
           const at = (climb - pass - c.at) * c.v + H * 0.5 * (1 - c.v) - c.picture.height / 2;

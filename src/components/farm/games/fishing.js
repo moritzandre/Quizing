@@ -94,8 +94,12 @@ export const fishing = {
       const reach = Math.round(12 + loose * 7 + clamp((col - 52) / 16, 0, 1) * 5);
       const post = Math.round(13 + loose * 5); // the gauge is on their left, the rod on their right: together in the middle
       // (on two jetties, whoever sits in the back looks over the shoulders of those in front)
-      const middle = rows === 1 ? (a.i + 0.5) * col : ((a.i >> 1) + 0.5) * (W / Math.ceil(n / 2)) + (row ? 4 : -3);
-      const x = Math.round(clamp(middle + (post - reach) / 2 + 2, post + 7, W - reach - 3));
+      const seats = Math.ceil(n / rows);
+      const middle = (k) => ((k + 0.5) * W) / seats + (post - reach) / 2 + 2 + (rows === 1 ? 0 : row ? 4 : -3);
+      // the first gauge and the last float have to be in the picture; if that is tight, all of them move closer
+      const from = Math.max(middle(0), post + 7);
+      const to = Math.min(middle(seats - 1), W - reach - 7);
+      const x = Math.round(from + ((to - from) * Math.floor(a.i / rows)) / Math.max(1, seats - 1));
       const fill = gain ? Math.max(1, Math.round((6 * Math.abs(gain)) / top)) : 0;
       Object.assign(dress(a), {
         row,
@@ -106,7 +110,7 @@ export const fishing = {
         reach,
         post: x - post,
         creel: x - Math.round(7 + loose * 3),
-        fx: Math.min(x + reach + 1, W - 3),
+        fx: x + reach + 1,
         fy: Math.min(water + 7 + ((a.i * 5) % 4) * 2, H - 7),
         star: a === star,
         haul: gain > 0 ? haulOf(a, round, clamp(gain / a.steps / 6, 0.2, 1), a === pinched) : [],
@@ -128,7 +132,9 @@ export const fishing = {
       const legs = Math.max(3, Math.round(W / 42));
       const piles = Array.from({ length: legs }, (_, i) => ((i + 0.5) * W) / legs);
       const high = Math.round(H * 0.3);
-      // the gauge: white and red like the ones along a river, up to the frog in the player's colour
+      // the gauge: white and red like the ones along a river (old and pale, so that nobody looks at what is still
+      // missing), up to the frog in the player's colour
+      const pale = ["#d9573c", "#a83c2a", "#fff8ea", "#d9cbb0"].map((hex) => mix(tint(hex), mood.sky[2], 0.36));
       const post = makeCanvas(7, climb + 9);
       const pc = post.getContext("2d");
       box(pc, 0, 0, 7, climb + 9, LINE);
@@ -136,7 +142,7 @@ export const fishing = {
         for (let x = 1; x < 6; x++) {
           const mark = Math.floor((climb + 7 - y) / 4) % 2;
           const red = mark ? x > 2 : x < 3 && (climb + 7 - y) % 4 > 1;
-          box(pc, x, y, 1, 1, tint(red ? (x === 5 ? "#a83c2a" : "#d9573c") : x === 5 ? "#d9cbb0" : "#fff8ea"));
+          box(pc, x, y, 1, 1, pale[(red ? 0 : 2) + (x === 5 ? 1 : 0)]);
         }
       for (const a of cast) {
         a.gauge = makeCanvas(5, climb + 7);

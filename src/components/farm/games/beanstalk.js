@@ -39,7 +39,7 @@ import {
 const SHOOTS = 5; // nobody grows in more fits than that, however many points it were
 
 const GAP = 11; // from one leaf to the next
-const HOP = 26; // how far a goat jumps
+const HOP = 26; // about as far does a goat jump
 const TALL = 24; // somebody who sits, from the leaf up to the top of the hat
 const TOP = 47; // the row in which whoever leads sits in the end: above them there has to be room for the bell
 
@@ -64,6 +64,7 @@ export const beanstalk = {
     const best = Math.max(1, ...cast.map((a) => a.to));
     const low = Math.max(0, Math.min(...cast.map((a) => Math.min(a.from, a.to))) * 0.72);
     const levelOf = (score) => clamp((score - low) / Math.max(1, best - low), 0, 1);
+    const hop = rise / Math.max(1, Math.round(rise / HOP)); // the last leaf a goat gets to is one that can be seen
     const total = cast.reduce((sum, a) => sum + a.to, 0);
     const luck = dice(total, round + 0.3); // this evening's
 
@@ -172,16 +173,19 @@ export const beanstalk = {
     /** In which column a stalk is at a height. */
     const path = (a, h, t) => {
       const d = a.top - h; // that far below its end
+      const turn = Math.sin(turnOf(a, h));
       const wide = a.wide * Math.min(1, d / 34) + a.far * smooth(18, 70, d);
+      const room = turn < 0 ? a.x - 5 : W - 5 - a.x; // (it stays in the picture)
       const sway =
         (a.sx - a.x) * Math.max(0, 1 - d / 40) + Math.sin(t * 0.9 + a.i * 1.7 - d * 0.035) * 0.9 * Math.min(1, d / 30);
-      return a.x + Math.round(Math.sin(turnOf(a, h)) * wide * Math.min(1, h / 60)) + snap(sway);
+      return a.x + Math.round(turn * Math.min(wide, room) * Math.min(1, h / 60)) + snap(sway);
     };
     /** Where two of them meet, now the one is in front, now the other. */
     const isNear = (a, h) => ((Math.floor(turnOf(a, h) / Math.PI) >> 1) + a.i) % 2 === 1;
 
     /** Those parts of a stalk that are `near`, or those that are behind the others. */
     const stalk = (ctx, a, t, near) => {
+      const { sky } = look;
       const from = Math.floor(Math.max(climb - (H - ground) - 4, 9) / STRIP) * STRIP;
       for (let h = from; h < a.top; h += STRIP) {
         if (isNear(a, h) !== near) continue;
@@ -199,6 +203,9 @@ export const beanstalk = {
         const side = (j + a.i) % 2 ? 1 : -1;
         const x = path(a, h, t);
         const y = snap(rowOf(h));
+        // where the stalk disappears in the clouds, its leaves do, too: nothing green lies about on them
+        const above = sky.shoreline(x, t, climb) - y;
+        if (above < 2) continue;
         const kind = (j * 3 + a.i * 2) % 7;
         if (d > 14 && (kind === 2 || kind === 5)) {
           // a tendril unrolls and feels its way
@@ -207,7 +214,8 @@ export const beanstalk = {
           ctx.drawImage(tendril, x - (tendril.width >> 1), y - (tendril.height >> 1));
         }
         const open = (d - 5) / 15;
-        const size = open < 0.3 ? 0 : open < 0.65 || (j * 5 + a.i) % 4 === 0 ? 1 : 2;
+        const grown = open < 0.3 ? 0 : open < 0.65 || (j * 5 + a.i) % 4 === 0 ? 1 : 2;
+        const size = Math.min(grown, above < 5 ? 0 : above < 9 ? 1 : 2);
         const still = 4 + ((j * 3 + a.i) % 2);
         const pose =
           open < 1
@@ -247,16 +255,17 @@ export const beanstalk = {
     /** A goat has climbed up after somebody, from leaf to leaf, and helps itself. */
     const goat = (ctx, a, t) => {
       const side = a.x < 28 ? 1 : -1; // of the stalk: there has to be room for it
-      const at = Math.floor(climb / HOP);
-      const jump = smooth(0.62, 1, climb / HOP - at);
-      const shelf = (k) => (k ? k * HOP + H - ground + 3 : 1);
+      const at = Math.floor(climb / hop);
+      const jump = smooth(0.62, 1, climb / hop - at);
+      const shelf = (k) => (k ? k * hop + H - ground + 3 : 1);
       const h = shelf(at) + (shelf(at + 1) - shelf(at)) * jump;
       for (const k of [at, at + 1]) {
         // the leaves it stands on
+        if (!k || shelf(k) > a.top - 6) continue;
         const leaf = leafOf(a.tone, 3, SPREAD - 2, side);
         const x = path(a, shelf(k), t) - (leaf.width >> 1);
         const y = snap(rowOf(shelf(k))) - (leaf.height >> 1);
-        if (k) for (const dx of [2, 9]) ctx.drawImage(leaf, x + side * dx, y);
+        for (const dx of [2, 9]) ctx.drawImage(leaf, x + side * dx, y);
       }
       const picture = sprite("goat", a.busy && !jump && Math.sin(t * 21) > 0 ? 1 : 0);
       ctx.save();

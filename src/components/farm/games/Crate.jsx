@@ -52,7 +52,9 @@ function planOf(crate, sign, hole, list) {
     [beside ? -17 : 5, y],
     [beside ? W + 17 : W - 5, y],
   ];
-  return { q, W, H, room, beside, lamps, sign: rect(sign), hole: rect(hole), list: rect(list) };
+  // on a narrow screen the headline is above the rooster, 24 px away from the crate's place
+  const head = w < 560 ? Math.floor((crate.offsetTop + 24) / q) - 2 : 99;
+  return { q, W, H, room, beside, lamps, head, sign: rect(sign), hole: rect(hole), list: rect(list) };
 }
 
 /** Something that moves, with its upper left corner at x/y. */
@@ -85,10 +87,10 @@ function Still({ paint, q, className, ...rest }) {
 
 /** What moves around the crate. */
 function Life({ plan, night, clock, won }) {
-  const { q, W, H, room, beside, lamps } = plan;
+  const { q, W, H, room, beside, lamps, head } = plan;
   const lanterns = useMemo(() => [-1, 1].map((dir) => lanternOf(night, beside ? dir : 0, room)), [night, beside, room]);
   const wheel = useMemo(() => beside && treadmillOf(night, clock, room), [night, clock, beside, room]);
-  const rooster = useMemo(() => roosterOf(night, clock, won), [night, clock, won]);
+  const rooster = useMemo(() => roosterOf(night, clock, won, head), [night, clock, won, head]);
   const perch = Math.min(Math.round(W * 0.84), W + room - rooster.W);
   return (
     <>
