@@ -10,6 +10,8 @@
 import { useEffect, useRef, useState } from "react";
 import { memory } from "../lib/memory.js";
 import { loadJSON, saveJSON } from "../lib/storage.js";
+import { isFresh } from "../lib/stream/leftover.js";
+import { ticking } from "../lib/ticker.js";
 
 /** Who takes part and what they have won so far: only for this tab, and gone with it. */
 const viewers = memory("sessionStorage", "quiznight.viewers");
@@ -17,12 +19,22 @@ const viewers = memory("sessionStorage", "quiznight.viewers");
 /**
  * @param {boolean} needed
  * @param {(press: object) => boolean} onBuzz a chat has the answer: `buzzFor` of the host's room
+ * @param {{signs: any[], onAbandoned: () => void}} host `signs` = whenever one of them is another one, the host is
+ *   still at it. If nothing has happened for half a day, `onAbandoned` is called: a page that was left open doesn't
+ *   read chats for ever, and nobody who was in the show is remembered for longer than they would be otherwise.
  * @returns {?ReturnType<import("../lib/stream/chats.js").createConductor>} null until it is there
  */
-export function useShow(needed, onBuzz) {
+export function useShow(needed, onBuzz, { signs, onAbandoned }) {
   const [show, setShow] = useState(null);
   const buzz = useRef(onBuzz);
   buzz.current = onBuzz;
+  const abandoned = useRef(onAbandoned);
+  abandoned.current = onAbandoned;
+  const lastSign = useRef(0);
+  useEffect(() => void (lastSign.current = Date.now()), [show, ...signs]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (show) return ticking(60_000, () => isFresh(lastSign.current) || abandoned.current());
+  }, [show]);
 
   useEffect(() => {
     if (!needed) return;
@@ -63,7 +75,9 @@ export function useShow(needed, onBuzz) {
     let was = show.get().settings;
     return show.subscribe(() => {
       const { settings } = show.get();
-      if (settings !== was) saveJSON("studio", (was = settings));
+      if (settings === was) return;
+      saveJSON("studio", (was = settings));
+      lastSign.current = Date.now();
     });
   }, [show]);
 

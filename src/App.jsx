@@ -12,6 +12,7 @@
 import { useCallback, useState, useEffect, useRef, lazy, Suspense } from "react";
 import { airPage, GUESTS, guestPage, hashFor, parseHash } from "./lib/address.js";
 import { loadJSON, saveJSON, removeKey, loadWithLegacy } from "./lib/storage.js";
+import { clearLeftovers } from "./lib/stream/leftover.js";
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
 import { DEPARTURE } from "./lib/launch.js";
@@ -94,7 +95,11 @@ function App() {
 
   // The chats of a show: from the studio until it is ended, also while another page is up.
   const onShow = view.name === "studio" || (view.name === "play" && !!game?.show);
-  const show = useShow(loaded && mayHost && (onShow || room.sealed), room.buzzFor);
+  const endShowRef = useRef(null);
+  const show = useShow(loaded && mayHost && (onShow || room.sealed), room.buzzFor, {
+    signs: [game, view],
+    onAbandoned: () => endShowRef.current(),
+  });
   // (it lives next to the pages, and these change more often than it has to know)
   const persistRef = useRef(null);
   const changeGame = useCallback((update) => persistRef.current(update), []);
@@ -109,8 +114,10 @@ function App() {
     (async () => {
       const qs = await loadWithLegacy("quizzes", "quiznight-quizzes", []);
       setQuizzes((Array.isArray(qs) ? qs : []).map(normalizeQuiz).filter(Boolean));
-      const g = await loadJSON("game", null);
-      setGame(normalizeGame(g));
+      const g = normalizeGame(await loadJSON("game", null));
+      const tooOld = clearLeftovers() && !!g?.show;
+      if (tooOld) removeKey("game");
+      setGame(tooOld ? null : g);
       const p = await loadWithLegacy("players", "quiznight-players", ["", ""]);
       if (Array.isArray(p) && p.length) setLastPlayers(p.map((x) => str(x)));
       const lb = await loadJSON("leaderboard", []);
@@ -297,6 +304,7 @@ function App() {
     if (game?.show) persistGame(null);
     go({ name: "home" });
   };
+  endShowRef.current = endShow;
 
   const editQuiz = (quiz) => {
     if (quiz.sample) {

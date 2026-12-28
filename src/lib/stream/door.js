@@ -13,8 +13,8 @@
 import { toBytes, toText } from "../bytes.js";
 import { numOrNull, str } from "../model.js";
 import { SCREEN_LIFE } from "../screens.js";
+import { isFresh } from "./leftover.js";
 import { cleanName } from "./names.js";
-import { KEPT } from "./viewers.js";
 
 /** More people than this don't wait at a door: somebody is playing tricks. */
 const MOST_WAITING = 30;
@@ -22,6 +22,8 @@ const MOST_WAITING = 30;
 const MOST_BY_THEMSELVES = 20;
 /** So long (ms) somebody who was turned away needn't knock again. */
 const TURNED_AWAY = 60_000;
+/** So often (ms) the browser is told that the room is still open. */
+const STILL_OPEN = 60_000;
 
 /** How long it takes somebody to be heard, as exactly (ms) as anybody needs it. (It is never the same twice.) */
 const roughly = (ms) => (ms === null ? null : Math.round(ms / 50) * 50);
@@ -50,7 +52,7 @@ function recall(raw, { now, random }) {
   const seed = like(raw?.seed, /^[A-Za-z0-9_-]{43}$/);
   if (raw?.v !== 1 || !seed)
     return { seed: toText(random(32)), counts: { picture: 0, guest: 0, helper: 0 }, seats: [] };
-  const recent = now() >= raw.at && now() - raw.at < KEPT;
+  const recent = isFresh(raw.at, now());
   return {
     seed,
     counts: Object.fromEntries(KINDS.map((kind) => [kind, Math.max(0, Math.floor(+raw.counts?.[kind]) || 0)])),
@@ -108,10 +110,11 @@ export function createDoor(
   });
   let snapshot = look();
   const changed = () => onChange((snapshot = look()));
+  let written = 0; // when that was
   const remember = () =>
     memory.write({
       v: 1,
-      at: now(),
+      at: (written = now()),
       seed: kept.seed,
       counts: kept.counts,
       seats: [...people.values()]
@@ -251,6 +254,7 @@ export function createDoor(
       }
       for (const [id, { at }] of pictures) if (at < late) news = pictures.delete(id);
       if (news) changed();
+      if (now() - written >= STILL_OPEN) remember();
     },
 
     /** The show is over: nobody has a place any more. The links stay the same, for the next time. */

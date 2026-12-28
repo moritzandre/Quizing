@@ -230,10 +230,15 @@ describe("going", () => {
     expect(written).toMatchObject({ seed, counts: { guest: 1 }, seats: [] });
   });
 
-  it("forgets a show that nobody has ended after half a day", () => {
+  it("forgets a show that nobody has ended after half a day, but none that is still going on", () => {
     const door = open();
     door.hear(knock("Mia"), guest("a"));
     door.admit("a");
+    for (let hour = 0; hour < 20; hour++) {
+      clock += HOUR;
+      door.tick();
+    }
+    expect(standing(open())).toEqual({ Mia: "away" });
     clock += 13 * HOUR;
     expect(open().get().guests).toEqual([]);
   });
