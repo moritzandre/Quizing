@@ -469,14 +469,20 @@ describe.each([
       expect(since(before)).toEqual(h.ways.map(() => [0, 0, 6]));
     });
 
-    it.skipIf(closed)("has a heartbeat of the usual length, however many taps there are to confirm", async () => {
+    it.skipIf(closed)("counts every tap once and keeps its heartbeat short, however many there are", async () => {
       const h = await host();
-      const phone = await guest();
-      for (let i = 0; i < 3000; i++) phone.ways[0].publish(topics.up, `{"type":"buzz","_id":"somebody.${i}"}`);
+      const { ways } = await guest();
+      const tap = (id) => ways[0].publish(topics.up, JSON.stringify({ type: "buzz", _id: id }));
+      const beats = () => h.ways[0].said.flatMap(([channel, text]) => (channel === "beat" ? [text] : []));
+      for (let i = 0; i < 3000; i++) tap(`somebody.${i}`);
       await settle(3000);
+      tap("somebody.0"); // (somebody hasn't heard that it has arrived)
+      await settle(300);
       expect(h.got).toHaveLength(3000);
-      const beats = h.ways[0].said.filter(([channel]) => channel === "beat");
-      expect(Math.max(...beats.map(([, text]) => text.length))).toBeLessThan(5000);
+      expect(JSON.parse(beats().at(-1)).got).toContain("somebody.0");
+      for (let i = 0; i < 1000; i++) tap(`${i}`.padEnd(39, "\n")); // (this is no number, so it isn't confirmed)
+      await settle(3000);
+      expect(Math.max(...beats().map(({ length }) => length))).toBeLessThan(1500);
     });
   });
 

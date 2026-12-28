@@ -43,8 +43,8 @@ const HEAVY_AGAIN = [0.1, 3];
 const NAP = 5000;
 /** So many ids are remembered: more than anybody can send while others may still repeat theirs. */
 const MOST_IDS = 50_000;
-/** So many of them are confirmed at once. */
-const MOST_CONFIRMED = 200;
+/** The heartbeat confirms so many of them, the latest ones. (Everybody hears it, whoever has tapped.) */
+const MOST_CONFIRMED = 50;
 
 /** What older versions of the app say when they enter a room: they want to hear everything. */
 export const HELLO = '{"type":"hello"}';
@@ -59,8 +59,10 @@ export function parseMessage(text) {
   }
 }
 
-/** Whether this can be somebody's name or number: anything else would only take up room. */
-const isShort = (raw, most) => typeof raw === "string" && raw.length > 0 && raw.length <= most;
+/** Whether this can be the id of a tap (see roomGuest.js): anything else would only make the heartbeat longer. */
+const isTap = (raw) => typeof raw === "string" && /^[\w.-]{1,39}$/.test(raw);
+/** … or that of a device. */
+const isDevice = (raw) => typeof raw === "string" && raw.length > 0 && raw.length <= 64;
 
 /**
  * @param {object} room
@@ -162,9 +164,9 @@ export function hostSide({ topics, links, lock, onMessage }) {
       if (lock && !from) return; // (they haven't said who they are)
 
       const { _id: id, ...message } = msg;
-      const isNumbered = isShort(id, 39);
+      const isNumbered = isTap(id);
       if (lock && !(isNumbered && id.startsWith(`${from.id}-`))) return;
-      if ("deviceId" in message && !isShort(message.deviceId, 64)) return;
+      if ("deviceId" in message && !isDevice(message.deviceId)) return;
       if (isNumbered) {
         const now = Date.now();
         if (now - (arrived.get(id) ?? 0) < 1000) return; // the same one, over another way
