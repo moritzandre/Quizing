@@ -231,6 +231,7 @@ describe("the tiles", () => {
     const votes = (moment, more) => tilesOf(roomAt(moment, { leaky: true, ...more })).map((one) => one.votes);
     expect(votes("revealed:choice")[0]).toMatchObject({ value: "B", share: 0.6, right: true });
     expect(votes("revealed:number", { said: [{ value: 4000 }] })[0].value).toBe(4000);
+    for (const moment of ["standings", "recap"]) expect(votes(moment)).toEqual([null]); // (it has had its time)
     for (const type of ROUND_TYPES)
       for (const what of ["ask", "closing", "wrong", "review"])
         for (const way of Object.keys(WAYS))

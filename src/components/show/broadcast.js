@@ -173,6 +173,7 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
  * @returns {Array<{id: string, channel: ?string, person: ?object, chat: ?object, votes: ?object}>} `person` and `chat`
  *   are entries of `show.cast`, with `score` (null = doesn't score), `leads`, and as long as a question is open
  *   `answered`, `buzzes`, `waits` (was wrong, or sits out); `votes` = what their chat has said, once the answer is out
+ *   and until something else comes
  */
 export function tilesOf(room) {
   const { live, show, buzzer, out } = room;
@@ -184,6 +185,7 @@ export function tilesOf(room) {
   const now = nowOf(room);
   const chats = now?.show?.chats ?? [];
   const { phase, signs } = now?.show?.ask ?? {};
+  const told = now?.revealed && !now.showStandings && !now.showRecap;
   const news = (one) =>
     one && {
       ...one,
@@ -194,7 +196,7 @@ export function tilesOf(room) {
       waits: asking && (out.includes(one.id) || chats.some((chat) => chat.id === one.id && chat.sits)),
     };
   const votesOf = (channel) => {
-    const votes = now?.revealed && chats.find((chat) => chat.login === channel);
+    const votes = told && chats.find((chat) => chat.login === channel);
     if (!votes) return null;
     return phase === "choice" ? { ...votes, value: signs?.[votes.value] ?? null } : votes; // (B, not the second one)
   };
