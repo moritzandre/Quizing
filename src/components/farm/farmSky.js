@@ -95,13 +95,15 @@ function* paintGlow({ halo, reach, power }, u) {
 /**
  * Sun or moon with the light around it, wherever they are wanted.
  * @param {CanvasRenderingContext2D} ctx
- * @param {{picture: HTMLCanvasElement, glow: HTMLCanvasElement}} disc From paintSky.
- * @param {number} x Its middle. @param {number} y
- * @param {number} [size] How many times as big as usual.
+ * @param {{picture: HTMLCanvasElement, glow: HTMLCanvasElement, r: number}} disc From paintSky.
+ * @param {{x: number, y: number, r?: number}} at The middle of it, and how big it is.
+ * @param {(n: number) => number} [snap] Rounds to what the canvas can show.
  */
-export function drawDisc(ctx, { picture, glow }, x, y, size = 1) {
-  for (const c of [glow, picture])
-    ctx.drawImage(c, x - (c.width * size) / 2, y - (c.height * size) / 2, c.width * size, c.height * size);
+export function drawDisc(ctx, disc, { x, y, r = disc.r }, snap = Math.round) {
+  for (const c of [disc.glow, disc.picture]) {
+    const [w, h] = [(c.width * r) / disc.r, (c.height * r) / disc.r];
+    ctx.drawImage(c, snap(x - w / 2), snap(y - h / 2), w, h);
+  }
 }
 
 /* ---- the sky ---- */
@@ -126,7 +128,7 @@ export function* paintSky(scene, seen) {
   const sky = makeCanvas(w, seen);
   const ctx = sky.getContext("2d");
   ctx.drawImage(bare, 0, 0);
-  drawDisc(ctx, disc, margin + x, y);
+  drawDisc(ctx, disc, { x: margin + x, y });
   return { sky, bare, disc };
 }
 
