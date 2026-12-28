@@ -21,8 +21,10 @@ const number = (most) => when((raw) => typeof raw === "number" && Math.abs(raw) 
 const like = (pattern) => when((raw) => typeof raw === "string" && pattern.test(raw));
 const text = (most) => (raw) => (typeof raw === "string" ? raw.slice(0, most) : undefined);
 
-/** Which question somebody means. */
+/** Which question somebody means … */
 const qKey = like(/^[\w./:-]{1,60}$/);
+/** … and how long (ms) something took, or takes. */
+const ms = number(600_000);
 /** Which option, how much (even if it is the number of atoms), or what they have typed. */
 const value = (raw) => number(1e100)(raw) ?? text(200)(raw);
 /** What goes with a command: a few numbers and words. */
@@ -68,10 +70,10 @@ const OUTSIDE = {
 const INSIDE = {
   guest: {
     join: message({}),
-    buzz: message({ qKey }, "qKey"),
+    buzz: message({ qKey, opened: text(20), step: number(1000), ms }, "qKey"),
     pin: message({ qKey, lat: number(90), lng: number(540) }, "qKey", "lat", "lng"),
     answer: message({ qKey, value }, "qKey", "value"),
-    seat: message({ sound: yesNo, ready: yesNo, lag: number(600_000), gone: yesNo }),
+    seat: message({ sound: yesNo, ready: text(80), lag: ms, gone: yesNo }),
     stage: message({ key: like(/^[\w-]{22}$/) }, "key"),
     leave: message({}),
   },

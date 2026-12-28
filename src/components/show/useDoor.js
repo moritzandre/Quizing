@@ -39,16 +39,20 @@ const whoIsHere = (guests) =>
 /**
  * @param {object} room what useHostRoom does for us: `begin(name, {lock, sift})` opens a room, `leave()` closes it,
  *   `farewell(words, ms)` as well, but says something on some channels first, `command` hands an action to the game,
- *   `setParticipants` says who is there, `tellShow` and `tellRemotes` add something to the channels `state` and `host`
+ *   `setParticipants` says who is there, `tellShow` and `tellRemotes` add something to the channels `state` and `host`,
+ *   `callReferee(createBuzzer, guests)` sees to it that people at home have a fair chance, and `lookAround()` that
+ *   something about them is new
  * @returns {{sealed: boolean, show: {state: string, links: ?object}, openShow: Function, closeShow: Function, endShow:
  *   Function, guests: object[], admit: Function, dismiss: Function, refuseAll: Function, renew: Function,
  *   letEverybodyIn: Function, picture: object, cover: ?object, setCover: Function, pushShow: Function, hostShow:
  *   ?object, pushHostShow: Function, panel: Function, onPanel: Function}}
  *   `sealed` = this is the room of a show; `show.state` = "closed", "opening", "open", "elsewhere" (another tab of this
  *   browser has it) or "failed"; `closeShow` = leave it, but everybody keeps their place, `endShow` = nobody does, only
- *   the links stay the same; `guests` and `picture` as in `host.show` (lib/stream/payload.js)
+ *   the links stay the same; `guests` and `picture` as in `host.show` (lib/stream/payload.js), but a guest's `ready` is a
+ *   text: which question they have (`readyFor` in lib/stream/buzzer.js), and before the game that their buzzer works
  */
-export function useDoor({ begin, leave, farewell, command, setParticipants, tellShow, tellRemotes }) {
+export function useDoor(room) {
+  const { begin, leave, farewell, command, setParticipants, tellShow, tellRemotes, callReferee, lookAround } = room;
   const doorRef = useRef(null);
   const wanted = useRef(null); // the attempt to open it that is under way, or has succeeded
   const parting = useRef(null); // a room that is still saying goodbye
@@ -100,6 +104,24 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
     [command],
   );
 
+  /* ---- a fair chance for people at home ---- */
+  const referee = useRef(null); // it is on its way, or there. (Without anybody at home, nobody loads it.)
+  const watch = useCallback(
+    (door) => {
+      lookAround();
+      const isIn = ({ role, standing, left }) => role === "guest" && standing !== "waiting" && !left;
+      if (referee.current || !door.get().guests.some(isIn)) return;
+      referee.current = import("../../lib/stream/buzzer.js").then(
+        ({ createBuzzer }) => doorRef.current === door && callReferee(createBuzzer, () => door.get().guests),
+        (problem) => {
+          console.error(problem);
+          referee.current = null; // (the next news from the door tries it again)
+        },
+      );
+    },
+    [callReferee, lookAround],
+  );
+
   /* ---- opening and closing it ---- */
   const openShow = useCallback(async () => {
     if (wanted.current) return;
@@ -120,6 +142,7 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
             if (doorRef.current !== door) return; // (while a room says goodbye, it is somebody else's turn)
             setNow(next);
             setParticipants(whoIsHere(next.guests));
+            watch(door);
           },
         },
         { createHostLock, mayPass },
@@ -151,13 +174,14 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
       setNow(door.get());
       setState("open");
       keptHere.write(true);
+      watch(door); // (somebody may still have a place from before this page was loaded)
     } catch (problem) {
       console.error(problem);
       if (wanted.current !== mine) return;
       wanted.current = null;
       setState("failed");
     }
-  }, [begin, leave, setParticipants]);
+  }, [begin, leave, setParticipants, watch]);
 
   /* The pictures in OBS keep what they show when we are cut off. So the last thing they hear is that there is nothing to
      be shown any more. */
@@ -174,7 +198,7 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
       };
       tellShow({ ...frame.current, cover: card && { card, until: null } });
       parting.current = farewell(words, FAREWELL);
-      doorRef.current = frame.current = null;
+      doorRef.current = frame.current = referee.current = null;
       setNow(NOBODY);
       setHostShow(null);
     },

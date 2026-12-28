@@ -98,7 +98,7 @@ export function createDoor(
     counts: kept.counts,
     seats: kept.seats.filter((seat) => !seat.left),
   });
-  const gone = { sound: false, ready: false, lag: null, at: -Infinity };
+  const gone = { sound: false, ready: "", lag: null, at: -Infinity };
   const people = new Map(kept.seats.map((seat) => [seat.id, { ...seat, ...gone, standing: "away" }]));
   const turnedAway = new Map(kept.refused.map((id) => [id, now()])); // id -> when
   const pictures = new Map(); // the pages with the picture: id -> { inside, onAir, at }, `inside` = in OBS
@@ -251,7 +251,7 @@ export function createDoor(
       }
       const standing = msg.gone ? "away" : "in";
       if (msg.type === "seat" && standing === "in")
-        update(one, { standing, sound: !!msg.sound, ready: !!msg.ready, lag: roughly(numOrNull(msg.lag)) });
+        update(one, { standing, sound: !!msg.sound, ready: str(msg.ready), lag: roughly(numOrNull(msg.lag)) });
       else update(one, { standing });
       if (msg.type === "stage" && one.stage !== msg.key) {
         one.stage = msg.key;

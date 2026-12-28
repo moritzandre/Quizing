@@ -124,8 +124,9 @@ describe("coming in", () => {
     const again = open();
     expect(again.lock.seats.map(({ id, key }) => [id, key])).toEqual([["a", "key of a"]]);
     expect(standing(again)).toEqual({ Mia: "away" });
-    again.hear({ type: "seat", sound: true, ready: true, lag: 300 }, guest("a"));
-    expect(again.get().guests[0]).toMatchObject({ standing: "in", sound: true, ready: true, lag: 300 });
+    expect(again.get().guests[0].ready).toBe("");
+    again.hear({ type: "seat", sound: true, ready: "0-0|k3x9a", lag: 300 }, guest("a"));
+    expect(again.get().guests[0]).toMatchObject({ standing: "in", sound: true, ready: "0-0|k3x9a", lag: 300 });
   });
 
   it("gives somebody their place back who comes with another device", () => {
@@ -239,14 +240,14 @@ describe("coming in", () => {
     door.hear(knock("Mia"), guest("a"));
     door.admit("a");
     const lags = [141, 152, 160, 139, 149];
-    door.hear({ type: "seat", sound: true, ready: false, lag: 150 }, guest("a"));
+    door.hear({ type: "seat", sound: true, ready: "", lag: 150 }, guest("a"));
     const before = told.length;
-    for (const lag of lags) door.hear({ type: "seat", sound: true, ready: false, lag }, guest("a"));
+    for (const lag of lags) door.hear({ type: "seat", sound: true, ready: "", lag }, guest("a"));
     expect(told.length).toBe(before);
     expect(door.get().guests[0].lag).toBe(150);
-    door.hear({ type: "seat", sound: true, ready: false, lag: 460 }, guest("a"));
+    door.hear({ type: "seat", sound: true, ready: "", lag: 460 }, guest("a"));
     expect(door.get().guests[0].lag).toBe(450);
-    door.hear({ type: "seat", sound: true, ready: false, lag: null }, guest("a"));
+    door.hear({ type: "seat", sound: true, ready: "", lag: null }, guest("a"));
     expect(door.get().guests[0].lag).toBe(null);
   });
 });
@@ -297,7 +298,7 @@ describe("going", () => {
     clock += SCREEN_LIFE + 1;
     door.tick();
     expect(standing(door)).toEqual({ Mia: "away" });
-    door.hear({ type: "seat", sound: false, ready: false, lag: null }, guest("a"));
+    door.hear({ type: "seat", sound: false, ready: "", lag: null }, guest("a"));
     expect(standing(door)).toEqual({ Mia: "in" });
     door.hear({ type: "seat", gone: true }, guest("a"));
     expect(standing(door)).toEqual({ Mia: "away" });

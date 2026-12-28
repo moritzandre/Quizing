@@ -24,7 +24,10 @@ const EVERYTHING = {
   lat: -33.9,
   lng: 151.2,
   value: 3,
-  ready: true,
+  opened: "m0oxism",
+  step: 2,
+  ms: 540,
+  ready: "k3x9a/2-0|m0oxism",
   lag: 40,
   key: "abcdefghijklmnopqrst-_",
   action: "adjust",
@@ -51,7 +54,7 @@ describe("who may say what", () => {
       guest,
       {
         join: "",
-        buzz: "qKey",
+        buzz: "qKey opened step ms",
         pin: "qKey lat lng",
         answer: "qKey value",
         seat: "sound ready lag gone",
@@ -78,6 +81,10 @@ describe("what is left of a message", () => {
     const answers = [0, -4.5, 1e80, "", "Ouagadougou"];
     expect(become(guest, "answer", "value", answers)).toEqual(answers);
     expect(become(guest, "buzz", "qKey", ["0-0", "2-0-4", "k3x9a/2-0-4"])).toEqual(["0-0", "2-0-4", "k3x9a/2-0-4"]);
+    const press = { type: "buzz", qKey: "0-0", opened: "m0oxism", step: 0, ms: 540.5 };
+    expect(mayPass(guest, press)).toEqual(press);
+    const seat = { type: "seat", sound: true, ready: "0-0|m0oxism", lag: 300 };
+    expect(mayPass(guest, seat)).toEqual(seat);
     const args = { on: false, id: null, value: 0.4, name: "Mario & Luigi" };
     expect(become(helper, "ctrl", "args", [args])).toEqual([args]);
   });
@@ -107,6 +114,10 @@ describe("what is left of a message", () => {
     expect(mayPass({ kind: "guest", known: null }, knock)).toEqual({ type: "knock", name: long.slice(0, 100) });
     expect(become(guest, "answer", "value", [long])[0]).toHaveLength(200);
     expect(become(guest, "seat", "lag", [1e9, "40", NaN])).toEqual([undefined, undefined, undefined]);
+    expect(become(guest, "seat", "ready", [true, long])).toEqual([undefined, long.slice(0, 80)]);
+    // (a press counts as well without a word about how it came to be)
+    const boast = { type: "buzz", qKey: "0-0", opened: 7, step: "0", ms: Infinity };
+    expect(mayPass(guest, boast)).toEqual({ type: "buzz", qKey: "0-0" });
 
     const args = { name: long, nested: { deep: [1] }, list: [1, 2], "not a name": 1 };
     expect(mayPass(helper, { type: "ctrl", action: "hint", args, seen: long })).toEqual({

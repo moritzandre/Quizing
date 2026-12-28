@@ -132,6 +132,8 @@ export function useHostRoom() {
   const showRef = useRef(null); // what a show adds to `state` (lib/stream/payload.js), null in a living room
   const [told, setTold] = useState(null); // what `state` said last, for a host who plays along like everybody else
   const auxRef = useRef({}); // what is for the host's remotes only: { game, show }
+  const refereeRef = useRef(null); // sees to a fair chance for people at home (lib/stream/buzzer.js); null while there are none
+  const [moment, setMoment] = useState(null); // … and how it stands with the question that is on
   const participantsRef = useRef({});
   participantsRef.current = participants;
 
@@ -144,6 +146,7 @@ export function useHostRoom() {
       ...(missesRef.current ? { misses: missesRef.current } : {}),
       ...(editionRef.current ? { edition: editionRef.current } : {}),
       round: roundRef.current,
+      ...refereeRef.current?.told,
       ...(launchRef.current ? { launch: true } : {}),
       ...(Object.keys(screensRef.current).length
         ? { screens: Object.entries(screensRef.current).map(([id, about]) => ({ id, ...about })) }
@@ -282,13 +285,22 @@ export function useHostRoom() {
     );
   }, []);
 
-  /* The buzzer is open again, to all but those in `ids`. */
-  const openBuzzer = useCallback((ids = []) => {
-    lockedRef.current = null;
-    setBuzz(null);
-    outRef.current = ids;
-    setOut(ids);
+  /* The question is there, or (`again`) still there. With people at home that takes a moment. */
+  const open = useCallback((again) => {
+    const { phase, qKey } = phaseRef.current;
+    refereeRef.current?.open(qKey, { race: phase === "buzz", again });
   }, []);
+  /* The buzzer is open again, to all but those in `ids`. */
+  const openBuzzer = useCallback(
+    (ids = [], again = false) => {
+      lockedRef.current = null;
+      setBuzz(null);
+      outRef.current = ids;
+      setOut(ids);
+      open(again);
+    },
+    [open],
+  );
 
   // Stream the clean TV mirror: present = heavy/per-question, live = light/frequent.
   const pushPresent = useCallback((payload) => connRef.current?.say("present", payload), []);
@@ -303,15 +315,22 @@ export function useHostRoom() {
   const pushHost = useCallback((payload) => tellRemotes({ game: payload }), [tellRemotes]);
 
   /* ---- what the guests say ---- */
-  /* Somebody presses the buzzer. The host is the single arbiter: the first message wins, no clock sync. */
-  const press = useCallback((who) => {
-    const free = phaseRef.current.phase === "buzz" && !lockedRef.current && !showRef.current?.cover;
-    if (!free || outRef.current.includes(who.deviceId)) return false;
+  const giveTo = useCallback((who) => {
     lockedRef.current = who.deviceId;
     setBuzz(who);
     pushStateRef.current();
     return true;
   }, []);
+  /* Somebody presses the buzzer. The host is the single arbiter: the first message wins, no clock sync. (With people at
+     home it isn't that easy. Then there is a referee, who wants to know what they `saw`.) */
+  const press = useCallback(
+    (who, saw = null) => {
+      const free = phaseRef.current.phase === "buzz" && !lockedRef.current && !showRef.current?.cover;
+      if (!free || outRef.current.includes(who.deviceId)) return false;
+      return refereeRef.current ? refereeRef.current.press(who, saw) : giveTo(who);
+    },
+    [giveTo],
+  );
   // A host-remote phone is driving the game; APPEND to a FIFO (bumped id so
   // repeated identical actions still re-fire). A queue — not a single slot —
   // so two commands delivered in the same tick (e.g. coalesced WS frames)
@@ -346,6 +365,7 @@ export function useHostRoom() {
       // that lands after the host moved on, must not count for the next one.
       const { phase, qKey } = phaseRef.current;
       const isCurrent = msg.qKey == null || str(msg.qKey) === qKey;
+      const isOpen = refereeRef.current?.isOpen() ?? true;
       if (msg.type === "join") {
         // Passphrase check: a wrong passphrase is rejected — drop from admitted
         // AND from the roster, so a device that lost access (e.g. the host
@@ -388,8 +408,8 @@ export function useHostRoom() {
           forget([deviceId]);
         }, 3000);
       } else if (msg.type === "buzz") {
-        if (isCurrent) press({ deviceId, name: participantsRef.current[deviceId]?.name || safeName(msg.name) });
-      } else if (msg.type === "pin" && phase === "map" && isCurrent) {
+        if (isCurrent) press({ deviceId, name: participantsRef.current[deviceId]?.name || safeName(msg.name) }, msg);
+      } else if (msg.type === "pin" && phase === "map" && isCurrent && isOpen) {
         const place = placeOf(msg);
         if (!place) return;
         // Re-insert at the end so a team's LAST-to-act pin wins (mapByEntity keeps the
@@ -401,7 +421,7 @@ export function useHostRoom() {
           n[deviceId] = place;
           return n;
         });
-      } else if (msg.type === "answer" && ANSWER_PHASES.includes(phase) && isCurrent) {
+      } else if (msg.type === "answer" && ANSWER_PHASES.includes(phase) && isCurrent && isOpen) {
         const value = answerTo(phaseRef.current, msg.value);
         if (value == null) return;
         // Re-insert at the end so a team's LAST-to-act answer wins (see the pin note).
@@ -535,6 +555,9 @@ export function useHostRoom() {
     knownDevicesRef.current = null;
     showRef.current = null;
     setTold(null);
+    refereeRef.current?.close();
+    refereeRef.current = null;
+    setMoment(null);
     auxRef.current = {};
     Object.values(leaveTimersRef.current).forEach(clearTimeout);
     leaveTimersRef.current = {};
@@ -564,18 +587,20 @@ export function useHostRoom() {
       Object.values(leaveTimersRef.current).forEach(clearTimeout);
       connRef.current?.close();
       letGoRef.current?.();
+      refereeRef.current?.close();
     },
     [],
   );
 
-  // `retry`: there are hints to come, after which everybody may try again (the phones say so).
+  // `retry`: there are hints to come, after which everybody may try again (the phones say so). `again`, here and for
+  // the other questions: it was on already before this page was loaded.
   const arm = useCallback(
-    (qKey, { retry = false } = {}) => {
+    (qKey, { retry = false, again = false } = {}) => {
       // Carry the team list forward (like idle) so a phone joining mid-game in a teams
       // game still gets the picker and joined phones keep their team identity/avatar.
       phaseRef.current = { phase: "buzz", qKey, asked: uid(), retry, teams: phaseRef.current.teams || null };
       missesRef.current = 0;
-      openBuzzer();
+      openBuzzer([], again);
       pushState();
     },
     [pushState, openBuzzer],
@@ -619,9 +644,10 @@ export function useHostRoom() {
         teams: phaseRef.current.teams || null,
       };
       setPins({});
+      open(opts.again);
       pushState();
     },
-    [pushState],
+    [pushState, open],
   );
   const clearPins = useCallback(() => setPins({}), []);
   // Collect typed phone answers (choice index / number); `opts` may carry the
@@ -639,9 +665,10 @@ export function useHostRoom() {
         teams: phaseRef.current.teams || null,
       };
       setAnswers({});
+      open(opts.again);
       pushState();
     },
-    [pushState],
+    [pushState, open],
   );
   // Publish the lobby (optionally with a team list phones can pick from).
   const lobby = useCallback(
@@ -686,13 +713,20 @@ export function useHostRoom() {
   // stop gating (back in the lobby / no game).
   const setKnownDevices = useCallback((ids) => {
     knownDevicesRef.current = Array.isArray(ids) ? new Set(ids.filter(Boolean)) : null;
+    if (ids) refereeRef.current?.look();
   }, []);
 
   /* ---- the closed room of a show ---- */
-  const tellShow = useCallback((show) => {
-    showRef.current = show;
-    pushStateRef.current();
-  }, []);
+  const tellShow = useCallback(
+    (show) => {
+      const goesOn = !!showRef.current?.cover && !show.cover;
+      showRef.current = show;
+      // (After a break the nearer ones see the question again a bit earlier. So the buzzer opens once more, for all.)
+      if (goesOn && phaseRef.current.phase === "buzz" && !lockedRef.current) open();
+      pushStateRef.current();
+    },
+    [open],
+  );
   const pushNames = useCallback((names) => connRef.current?.say("names", names), []);
   /* Say some last words, and leave as soon as they are out (`ms`). */
   const farewell = useCallback(
@@ -712,11 +746,49 @@ export function useHostRoom() {
     },
     [leave],
   );
-  const door = useDoor({ begin, leave, farewell, command, setParticipants, tellShow, tellRemotes });
+  /* Somebody plays from home: from now on there is a referee. `createBuzzer` makes it (nobody else has to load that),
+     `guests` are those of the show, as they are by now. */
+  const callReferee = useCallback(
+    (createBuzzer, guests) => {
+      const isKnown = (id) => knownDevicesRef.current?.has(id) ?? true;
+      const those = (standing) =>
+        guests().filter((one) => one.role === "guest" && one.standing === standing && !one.left && isKnown(one.id));
+      const seats = () => {
+        const all = those("in").map(({ id, ready, lag }) => ({ id, ready, trip: lag }));
+        if (all.length && isKnown(HOST_DEVICE)) all.push({ id: HOST_DEVICE, ready: true, trip: 0 });
+        return all.map((one) => ({ ...one, out: outRef.current.includes(one.id) }));
+      };
+      const onChange = () => {
+        const { covered, racing, seen } = refereeRef.current;
+        setMoment({ covered, racing, seen });
+        pushStateRef.current();
+      };
+      refereeRef.current?.close();
+      refereeRef.current = createBuzzer({ seats, away: () => those("away"), onFirst: giveTo, onChange });
+      open(true); // (whatever is on has been seen already)
+    },
+    [giveTo, open],
+  );
+  const lookAround = useCallback(() => refereeRef.current?.look(), []);
+  const news = useCallback((step, ms) => refereeRef.current?.news(step, ms), []);
+  const door = useDoor({
+    ...{ begin, leave, farewell, command, setParticipants, tellShow, tellRemotes },
+    ...{ callReferee, lookAround },
+  });
 
   return {
     ...door,
     misses: missesRef.current, // (it never changes without `out`)
+    // With people at home (`fair`) a question is `covered` until it opens for everybody at the same moment, or its buzzer
+    // is, which opens once more; `seen` = the question that everybody has had before their eyes, `racing` = somebody has
+    // pressed, and it isn't known yet who was first; `has` = the ids of the guests who have the question. `news(step, ms)`
+    // says that there is something new to go by, see lib/stream/buzzer.js.
+    fair: !!moment,
+    covered: !!moment?.covered,
+    racing: !!moment?.racing,
+    seen: moment?.seen ?? null,
+    has: door.guests.filter(({ ready }) => ready.split("|")[0] === phaseRef.current.qKey).map(({ id }) => id),
+    news,
     pushNames,
     told,
     act,
@@ -922,6 +994,9 @@ export function usePresenterRoom(code, opts = {}) {
     buzzer,
     out,
     misses: state?.misses ?? 0,
+    qKey: state?.qKey ?? null,
+    opened: state?.opened ?? "",
+    opens: state?.opens ?? null,
     screens: aboutScreens(state?.screens ?? []),
     tvWish: state?.tvWish ?? null,
     tvTest: state?.tvTest ?? "",
@@ -989,8 +1064,9 @@ export function useTvFull({ tvWish, tellHost }) {
  * a stale redelivery or a late tap that lands after the question already moved on.
  * @param {(message: object, opts: object) => void} send
  * @param {?object} state the host's
- * @returns {{buzz: (name?: string) => void, sendPin: Function, sendAnswer: Function, late: boolean}} An answer or a pin
- *   is there in no time. `late` = it isn't (and the page goes on trying)
+ * @returns {{buzz: (name?: string, saw?: object) => void, sendPin: Function, sendAnswer: Function, late: boolean}} `saw` =
+ *   what somebody at home had to go by, see lib/stream/buzzer.js. An answer or a pin is there in no time. `late` = it
+ *   isn't (and the page goes on trying)
  */
 export function useReplies(send, state) {
   const qKey = useRef(null);
@@ -1011,7 +1087,7 @@ export function useReplies(send, state) {
     [reply],
   );
   useEffect(() => () => clearTimeout(lateTimer.current), []);
-  const buzz = useCallback((name) => reply({ type: "buzz", name }, { life: TAP_LIFE }), [reply]);
+  const buzz = useCallback((name, saw) => reply({ type: "buzz", name, ...saw }, { life: TAP_LIFE }), [reply]);
   const sendPin = useCallback((lat, lng) => submit({ type: "pin", lat, lng }), [submit]);
   const sendAnswer = useCallback((value) => submit({ type: "answer", value }), [submit]);
   return { buzz, sendPin, sendAnswer, late };

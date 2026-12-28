@@ -18,10 +18,12 @@ const CHANNELS = ["state", "present", "live"];
 
 /**
  * @param {?string} code the key out of the link
- * @returns what `usePresenterRoom` gives a TV (`present`, `live`, `buzzer`, …) and `usePlayerRoom` a phone (`state`,
- *   `buzz`, `sendPin`, `sendAnswer`, `late`), and besides: `me`, `knock`, `leave` (see useKnock.js), `show` and `signs`
- *   (lib/stream/payload.js), `tell({sound, ready})` = how this page is doing, `hostNow()` = what the host's clock says,
- *   and `pictureLink()` = the address of a picture for the guest's own stream
+ * @returns what `usePresenterRoom` gives a TV (`present`, `live`, `buzzer`, `opens`, …) and `usePlayerRoom` a phone
+ *   (`state`, `sendPin`, `sendAnswer`, `late`), and besides: `me`, `knock`, `leave` (see useKnock.js), `show` and `signs`
+ *   (lib/stream/payload.js), `tell({sound, ready})` = how this page is doing (`ready` is a text: any will do before the
+ *   game, and then it says which question we have), `buzz({opened, step, ms})` = we were quick, `hostNow()` = what the
+ *   host's clock says, and `pictureLink()` = the address of a picture for the guest's own stream. What to say in the game,
+ *   and when: useOpening.js knows
  */
 export function useSeat(code) {
   const way = useWay(code, "seat");
@@ -34,11 +36,12 @@ export function useSeat(code) {
   const { buzzer, out } = atBuzzer(state);
   const { me, knock, leave } = useKnock({ connRef, lock, door });
   const say = useCallback((message, opts) => connRef.current?.say(message, { key: message.type, ...opts }), [connRef]);
-  const { buzz, sendPin, sendAnswer, late } = useReplies(say, state);
+  const { buzz: press, sendPin, sendAnswer, late } = useReplies(say, state);
+  const buzz = useCallback(({ opened, step, ms } = {}) => press(undefined, { opened, step, ms }), [press]);
 
   // How we are doing, said after every change and every few seconds. How long a message there and back takes is part of
   // it. (At first we say it a few times in a row: that is how we find out, and what time it is over there.)
-  const about = useRef({ sound: false, ready: false });
+  const about = useRef({ sound: false, ready: "" });
   const inside = me.standing === "in";
   const reported = useRef(-Infinity); // when we did so last
   const report = useRef(() => {});
@@ -88,6 +91,9 @@ export function useSeat(code) {
     out,
     lockedBy: state?.lockedBy ?? null,
     misses: state?.misses ?? 0,
+    qKey: state?.qKey ?? null,
+    opened: state?.opened ?? "",
+    opens: state?.opens ?? null,
     scores: state?.scores ?? [],
     deviceId: me.id,
     hostNow,

@@ -9,7 +9,7 @@
 
 import { EDITIONS } from "./edition.js";
 import { DEPARTURE } from "./launch.js";
-import { isReserved, normalizePhoneScores, num, str, strings } from "./model.js";
+import { isReserved, normalizePhoneScores, num, numOrNull, str, strings } from "./model.js";
 import { normalizeScreens } from "./screens.js";
 
 /** Phases in which a phone hands in an `answer` … */
@@ -32,7 +32,9 @@ const teamsOf = (raw) =>
  * An (untrusted) state message.
  * @param {?object} raw
  * @returns {?object} null = there is nothing, or the host has left. `edition` is null when it says nothing valid,
- *   `here` when the host doesn't list whom it knows, `screens` = the TVs and remotes, `known` = their ids.
+ *   `here` when the host doesn't list whom it knows, `screens` = the TVs and remotes, `known` = their ids. When people
+ *   play from home, the question is to stay covered until `opens` (by the host's clock; null = not yet known), and `opened`
+ *   is another one every time it is put or its buzzer opens again (lib/stream/buzzer.js).
  */
 export function normalizeState(raw) {
   if (!raw) return null;
@@ -44,6 +46,8 @@ export function normalizeState(raw) {
     launch: !!raw.launch,
     qKey: str(raw.qKey) || null,
     asked: str(raw.asked),
+    opened: str(raw.opened),
+    opens: numOrNull(raw.opens),
     quick: !!raw.quick,
     lockedBy: str(raw.lockedBy) || null,
     out: strings(raw.out),
