@@ -118,7 +118,11 @@ describe("the desk", () => {
 
   it("finds out by itself what happens in the game that it is handed", async () => {
     open(["start", "round", "result", "end"]);
-    const hand = (more) => desk.watch(game(more), { behind: 4 });
+    let leave;
+    const hand = (more) => {
+      leave?.(); // (React does that, every time)
+      leave = desk.watch(game(more), { behind: 4 });
+    };
     emitCue("fanfare"); // (nobody plays)
     hand({ stage: "start" });
     await pass(20);
@@ -141,6 +145,23 @@ describe("the desk", () => {
       [76, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"],
       [107, expect.stringContaining("First place: Anna with 40 points")],
     ]);
+  });
+
+  it("minds its own business while the host plays something else, and goes on when they are back", async () => {
+    open(["result", "ads"]);
+    const leave = desk.watch(game({ stage: "question" }), { behind: 0 });
+    await pass(1);
+    expect(desk.get().ad).not.toBe(null);
+    leave();
+    emitCue("fanfare"); // (a round is over in the living room)
+    await pass(200);
+    expect(asked.map(({ to }) => to)).toEqual(["GET /channels/ads"]);
+    expect(desk.get().ad).toBe(null);
+    desk.watch(game({ stage: "question" }), { behind: 0 });
+    leave(); // (that was another time)
+    emitCue("fanfare");
+    await pass(15);
+    expect(asked.slice(1).map(({ to }) => to)).toEqual(["GET /channels/ads", "POST /chat/messages"]);
   });
 
   it("speaks to a chat as to one that plays, alone or not, and asks nobody for answers who doesn't", async () => {

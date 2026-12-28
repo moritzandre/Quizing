@@ -189,9 +189,11 @@ export function openDesk(account, { every = ticking } = {}) {
     if (herald.busy()) wind();
   }
 
-  let lookout = null; // the clock that asks about ads, as long as a show is being played
+  let playing = null; // {game, how}: the show's game, as it was handed over last. `left` = nobody looks at it any more
+  let lookout = null; // the clock that asks about ads, as long as somebody does
   let looked = 0; // when it has done so last
   async function askAboutAds() {
+    if (playing?.left) return mindAds(false);
     const { ad } = get();
     const now = Date.now();
     if (!can("ads")) return void (ad && change({ ad: null }));
@@ -210,23 +212,28 @@ export function openDesk(account, { every = ticking } = {}) {
     else if (get().ad) change({ ad: null });
   }
 
-  let playing = null; // {game, how}: the show's game, as it was handed over last
   /**
    * The show's game as it is right now: to be handed over whenever something about it has changed, and as often as anybody
    * likes. What that means for the chat is found out here.
    * @param {?object} game null = there is none (any more)
    * @param {Parameters<typeof tell>[2]} [how]
+   * @returns {() => void} to be called when nobody looks at this game any more, although it isn't over: the host may be
+   *   playing another one, that is none of the chat's business. (For React, that is how the effect ends.)
    */
   function watch(game, how) {
     const before = playing;
-    playing = game && { game, how };
+    const now = game && { game, how };
+    playing = now;
     mindAds(!!game && !how?.rehearsal);
     if (before && before.game.id !== game?.id) tell("stop", before.game, before.how);
     const moment = BEGINS[game?.stage];
     if (moment) tell(moment, game, how);
+    return () => {
+      if (now) now.left = true;
+    };
   }
   // The recap between two rounds is no stage of the game, but the host's page greets it with a fanfare.
-  onCue((kind) => kind === "fanfare" && playing && tell("result", playing.game, playing.how));
+  onCue((kind) => kind === "fanfare" && playing && !playing.left && tell("result", playing.game, playing.how));
 
   /**
    * Keeps the last 45 seconds as a clip. The finale has to be in it, so right after the end this waits for a moment first.

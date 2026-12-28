@@ -7,8 +7,9 @@
    game.
 
    Whoever holds the show together hands the game over as well, every time
-   it has changed: `watch(game, { behind, rehearsal })` in an effect. The
-   messages, the prediction and the notice about ads go by that.
+   it has changed: `useEffect(() => watch(game, { behind, rehearsal }), …)`.
+   The messages, the prediction and the notice about ads go by that, and
+   where the effect ends, they do.
    ==================================================================== */
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
