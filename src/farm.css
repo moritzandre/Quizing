@@ -64,3 +64,21 @@
   color: #ffd36b;
   text-shadow: 0 0 22px rgb(255 190 80 / 0.4);
 }
+
+/* ---- the label on the giant radish (RadishBuzzer.jsx) ----
+   It beckons like the others, but by changing its colour: it can be read at every moment. */
+.qn-beckon {
+  color: #fffdf6;
+  animation: qn-beckon 1.1s steps(1) infinite;
+}
+@keyframes qn-beckon {
+  60%,
+  100% {
+    color: #ffe07a;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qn-beckon {
+    animation: none;
+  }
+}
