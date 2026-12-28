@@ -17,10 +17,13 @@ const BEST = 10;
  * @param {?{quiz: {title: string}, players: {name: string, score: number}[]}} game the show's last one, or none
  * @param {{name: string, points: number, place: number, hidden: boolean}[]} viewers the best first; [] = nobody asked
  * @param {{best: string}} words what stands above the viewers
- * @returns {string} "" = there is nothing to tell
+ * @returns {string} "" = there is nothing to tell: nobody has got a point yet
  */
 export function resultText(game, viewers, { best }) {
-  const table = rankStandings(game?.players).map(({ place, name, score }) => `${place + 1}. ${name}: ${score}`);
+  const standings = rankStandings(game?.players);
+  const table = standings.some(({ score }) => score)
+    ? standings.map(({ place, name, score }) => `${place + 1}. ${name}: ${score}`)
+    : [];
   const top = viewers
     .filter(({ hidden, points }) => !hidden && points > 0)
     .slice(0, BEST)

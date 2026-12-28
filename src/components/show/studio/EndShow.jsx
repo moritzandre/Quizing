@@ -28,8 +28,9 @@ export default function EndShow({ studio, last, onClose, onEnd }) {
   const [renew, setRenew] = useState(false);
   const viewers = snapshot.names.mine;
   const words = { best: t("show.studio.over.bestTitle") };
-  const result = resultText(last, best ? viewers : [], words);
+  const table = resultText(last, [], words) !== "";
   const someone = resultText(null, viewers, words) !== "";
+  const result = resultText(last, best ? viewers : [], words);
 
   return (
     <Modal
@@ -57,7 +58,7 @@ export default function EndShow({ studio, last, onClose, onEnd }) {
     >
       <div className="flex flex-col gap-4">
         <p className="text-sm leading-snug">{t("show.studio.over.how")}</p>
-        {(last || someone) && (
+        {(table || someone) && (
           <div className="flex flex-col gap-3 rounded-xl bg-stone-100/80 p-3.5 dark:bg-stone-800/60">
             <p className="text-sm font-semibold">{t("show.studio.over.result")}</p>
             {result && (
@@ -67,7 +68,7 @@ export default function EndShow({ studio, last, onClose, onEnd }) {
             )}
             {someone && (
               <Switch
-                title={t(last ? "show.studio.over.best" : "show.studio.over.bestTitle")}
+                title={t(table ? "show.studio.over.best" : "show.studio.over.bestTitle")}
                 how={t("show.studio.over.best.how")}
                 on={best}
                 onChange={setBest}

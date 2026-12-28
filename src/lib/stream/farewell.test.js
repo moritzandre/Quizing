@@ -27,6 +27,14 @@ describe("the end of a show", () => {
     expect(resultText(null, viewers, { best: "Best" })).toBe("Best\n1. owl_77: 120\n3. zugvogel: 90");
     expect(resultText(null, [], { best: "Best" })).toBe("");
   });
+
+  it("has no result as long as nobody has a point", () => {
+    const begun = { ...game, players: game.players.map((one) => ({ ...one, score: 0 })) };
+    expect(resultText(begun, [], { best: "Best" })).toBe("");
+    // (points can be lost, too)
+    const lost = { ...begun, players: [...begun.players, { name: "Kim", score: -20 }] };
+    expect(resultText(lost, [], { best: "Best" })).toMatch(/\n1\. Mara: 0\n.*\n.*\n4\. Kim: -20$/);
+  });
 });
 
 describe("the picture in OBS", () => {
