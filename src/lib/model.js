@@ -144,6 +144,17 @@ export function matchTyped(guess, answer, accept = []) {
   return [answer, ...(Array.isArray(accept) ? accept : [])].some((a) => spellings(a).includes(g));
 }
 
+/**
+ * How else an entry of a list may be called, for whoever judges what the players say. Only what
+ * its name doesn't say anyway: "Mahomes" goes without saying for Patrick Mahomes.
+ * @param {{name?: string, aliases?: string[]}} entry
+ * @returns {string[]}
+ */
+export function otherNames(entry) {
+  const name = foldTyped(entry?.name);
+  return (entry?.aliases || []).filter((other) => foldTyped(other) && !name.includes(foldTyped(other)));
+}
+
 /* ---- word puzzles ----
    A question to type an answer to may come as letter tiles (`letters`): the answer in
    another order, or something funny made of the same letters. */

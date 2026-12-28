@@ -68,6 +68,7 @@ import {
   roundsFromImport,
   questionsFromImport,
   normText,
+  otherNames,
   makeAnyChar,
   normalizeAnyChar,
   matchAnyEntity,
@@ -1190,6 +1191,19 @@ describe("crowdWinners (Crowd Says)", () => {
   });
   it("coerces junk counts to 0", () => {
     expect(crowdWinners([null, "2", undefined], "majority")).toEqual([1]);
+  });
+});
+
+describe("otherNames (what else counts, for whoever judges)", () => {
+  it("leaves out what the name says anyway", () => {
+    expect(otherNames({ name: "Patrick Mahomes", aliases: ["Mahomes", "P. Mahomes II", ""] })).toEqual([
+      "P. Mahomes II",
+    ]);
+    expect(otherNames({ name: "Salami", aliases: ["Slami", "SALAMI"] })).toEqual(["Slami"]);
+  });
+  it("copes with entries that have none", () => {
+    expect(otherNames({ name: "Salami" })).toEqual([]);
+    expect(otherNames(null)).toEqual([]);
   });
 });
 

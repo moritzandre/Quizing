@@ -41,7 +41,7 @@ export function cleanName(raw, max = MAX_NAME) {
 /** Letters that look like Latin ones, each before the one it looks like: Cyrillic, Greek, small capitals, odd ones. */
 const LOOKALIKES = new Map(
   [
-    "аaеeоoрpсcхxуyіiјjѕsкkмmтtвbнhгrєe",
+    "аaеeоoрpсcхxуyіiјjѕsкkмmтtвbнhгrєeһhԁdԛqԝw",
     "αaβbγyεeηnιiκkνvοoρpςcτtυuχxωwϝfϲc",
     "ᴀaʙbᴄcᴅdᴇeꜰfɢgʜhɪiᴊjᴋkʟlᴍmɴnᴏoᴘpʀrꜱsᴛtᴜuᴠvᴡwʏyᴢz",
     "ɑaıiłløođdƒfʄfɡg",

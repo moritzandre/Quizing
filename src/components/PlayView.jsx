@@ -90,6 +90,7 @@ import {
   anyCellValue,
   matchAnyEntity,
   normText,
+  otherNames,
   isAnyTarget,
   makeAnyChar,
   ANY_QUOTE_AFTER,
@@ -3162,6 +3163,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
               const isFound = foundBy.has(i);
               const finder = isFound ? game.players.find((p) => p.id === foundBy.get(i)) : null;
               const missed = game.revealed && !isFound;
+              const more = [e.value, otherNames(e).join(", ")].filter(Boolean).join(" · ");
               return (
                 <button
                   key={i}
@@ -3186,7 +3188,11 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{e.name || "—"}</span>
-                    {e.value && <span className="block truncate text-xs text-stone-400">{e.value}</span>}
+                    {more && (
+                      <span title={more} className="block truncate text-xs text-stone-500 dark:text-stone-400">
+                        {more}
+                      </span>
+                    )}
                   </span>
                   {finder && <Avatar color={finder.color} emoji={finder.emoji} name={finder.name} size={22} />}
                 </button>

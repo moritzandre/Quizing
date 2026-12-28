@@ -71,6 +71,7 @@ describe("makeNameFilter", () => {
       "Zwiiiebel",
       "zwiebel1999",
       "Zwіеbеl", // Cyrillic letters in between
+      "Zԝiebel", // (a rare one)
       "Zwïébel",
       "Oberzwiebelchen",
       "Kuh",
