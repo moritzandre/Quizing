@@ -54,7 +54,7 @@ const shapeOf = (part, name) => {
 /** The code itself and its data, without these texts and without the tests. */
 const SOURCES = Object.entries(
   import.meta.glob(
-    ["../../**/*.{js,jsx,css,json}", "../../../index.html", "!./**", "!../showTexts.js", "!**/*.test.js"],
+    ["../../**/*.{js,jsx,css,json}", "../../../index.html", "!./**", "!../showTexts.js", "!**/*.test.{js,jsx}"],
     { query: "?raw", import: "default", eager: true },
   ),
 );

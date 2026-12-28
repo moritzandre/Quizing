@@ -1927,8 +1927,14 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           <h2 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl">
             <Words text={round.title || t(`round.${round.type}.label`)} />
           </h2>
-          <p className={`mt-3 max-w-lg text-balance ${ON_SCENE}`}>{t(`round.${round.type}.desc`)}</p>
-          <RoundRules rules={roundRules(round)} />
+          {parts ? (
+            <parts.HowTo round={round} players={game.players} />
+          ) : (
+            <>
+              <p className={`mt-3 max-w-lg text-balance ${ON_SCENE}`}>{t(`round.${round.type}.desc`)}</p>
+              <RoundRules rules={roundRules(round)} />
+            </>
+          )}
         </div>
         <Button className="mt-6 px-6 py-3.5 text-base short:mt-4" onClick={beginRound}>
           {t("play.startRound")} <ArrowRight size={18} />
