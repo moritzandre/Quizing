@@ -208,6 +208,15 @@
     0 0.055em #c98f50,
     0 0.1em #53301a;
 }
+/* 3, 2, 1 (Countdown.jsx) stand in front of clouds and sun as well: an edge all around. */
+.farm .qn-count {
+  text-shadow:
+    -0.022em -0.022em var(--qn-count-edge),
+    0.022em -0.022em var(--qn-count-edge),
+    -0.022em 0.08em var(--qn-count-edge),
+    0.022em 0.08em var(--qn-count-edge),
+    0 0.03em 0.09em rgb(36 23 12 / 0.45);
+}
 
 /* ---- a card: parchment (at night walnut) in a wooden frame ----
    The frame lies on the border and a little outside of it, so it takes no room. As a border image
