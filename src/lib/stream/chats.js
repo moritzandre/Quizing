@@ -20,7 +20,8 @@
    of those who have points or have asked to be named.
 
    Which chats are read, and how far they are behind: channels.js. Who
-   watches, and what they are asked: audience.js. Framework-free.
+   watches, and what they are asked: audience.js. What the snapshot looks
+   like: snapshot.js. Framework-free.
    ==================================================================== */
 
 import { chatDevice, str } from "../model.js";
@@ -30,6 +31,7 @@ import { openChannels } from "./channels.js";
 import { MAX_NAME, cleanName, loadNameFilter, makeNameFilter, plain } from "./names.js";
 import { toBePut } from "./question.js";
 import { knowledgeOf } from "./rehearsal.js";
+import { lookAt, renew } from "./snapshot.js";
 import { normalizeStudio } from "./studio.js";
 import { KEPT } from "./viewers.js";
 
@@ -41,8 +43,6 @@ const COUNT = 5000;
 const WRITE = 2000;
 /** What is written down looks different now? Then this goes up, and nobody reads the old one. */
 const VERSION = 1;
-/** How a chat looks that isn't asked anything. */
-const IDLE = { voters: 0, sits: false, left: 0, top: [] };
 
 const LOGIN = /^[a-z0-9_]{1,25}$/;
 /** The chats that play, the way we need to know them. ("The chat of" somebody is longer than a name.) */
@@ -61,11 +61,6 @@ const letIn = (list) => (one) => {
   list.add(one);
   return () => void list.delete(one);
 };
-
-/** Without any news it stays the old one, so that nobody draws or sends the same thing again. */
-const keep = (was, is) => (was === is || JSON.stringify(was) === JSON.stringify(is) ? was : is);
-const keepEach = (was, is) =>
-  keep(was, Object.fromEntries(Object.entries(is).map(([name, one]) => [name, keep(was[name], one)])));
 
 /**
  * @param {object} show
@@ -90,8 +85,9 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   let rehearsal = false;
 
   const listeners = new Set();
-  const others = { listen: new Set(), removed: new Set() }; // who has nothing to do with the game, see `listen`
-  let snapshot = { channels: {}, ready: {}, names: {} };
+  const ears = new Set(); // somebody beside the game who wants to hear what is written, see `listen` …
+  const erasers = new Set(); // … and what is to be forgotten of it
+  let snapshot = {};
   let news = null; // "some" = a new snapshot within a second, "big" = with the next beat
   let unwritten = false;
   let closed = false;
@@ -112,7 +108,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   const channels = openChannels({ message: hear, removed: takeOut, change: changeAtOnce }, parts);
   const delayOf = (login) => settings.delays[login] ?? channels.behind(login).delay;
   const logins = () => playing.map(({ login }) => login);
-  const listen = () => channels.read(logins(), rehearsal ? { delayOf, langOf: () => lang } : null);
+  const tuneIn = () => channels.read(logins(), rehearsal ? { delayOf, langOf: () => lang } : null);
 
   function isUnwanted(name) {
     if (!looked.has(name)) looked.set(name, isRude(name) || isUnwelcome(name));
@@ -124,7 +120,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
 
   function hear(message, login) {
     const what = audience.hear(message, login, settings);
-    if (what === "vote" || what === "talk") others.listen.forEach((take) => take(message));
+    if (what === "vote" || what === "talk") ears.forEach((take) => take(message));
     switch (what) {
       case "out":
         return takeOut({ user: message.user });
@@ -142,7 +138,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   /** Somebody, one message, or all that a chat has written is gone, everywhere and at once. */
   function takeOut(what) {
     audience.remove(what);
-    others.removed.forEach((forget) => forget(what));
+    erasers.forEach((forget) => forget(what));
     if (what.user) channels.forget(what.user);
     looked.clear(); // (also here nobody is to be found any more)
     changeAtOnce();
@@ -170,58 +166,12 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
 
   /* ---- telling the others ---- */
 
-  function look() {
-    const one = audience.front;
-    const chats = playing.map((chat) => ({
-      chat,
-      lamp: {
-        ...channels.lampOf(chat.login),
-        here: audience.here(chat.login),
-        delay: delayOf(chat.login),
-        measured: channels.behind(chat.login).many,
-      },
-      ...(one?.look(chat.login) ?? IDLE),
-    }));
-    const live = one && {
-      ask: one.ask,
-      clock: one.clock,
-      chats: chats.map(({ chat, voters, sits, value, share, counts, right }) => ({
-        ...chat,
-        ...{ voters, sits, value, share, counts, right },
-      })),
-      voters: chats.reduce((sum, { voters }) => sum + voters, 0),
-      late: one.late,
-      moment: null, // (that is for the game to say, see moments.js)
-    };
-    const { link } = channels;
-    return {
-      ...{ settings, link, rehearsal },
-      key: one?.key ?? null,
-      channels: Object.fromEntries(chats.map(({ chat, lamp }) => [chat.login, lamp])),
-      ready: audience.ready,
-      live: chats.length ? live : null,
-      aux: {
-        ...{ link, rehearsal },
-        chats: chats.map(({ chat, lamp, voters, sits, left, top }) => ({ ...chat, ...lamp, voters, sits, left, top })),
-      },
-      names: audience.names(settings),
-    };
-  }
-
   function tell() {
     news = null;
     unwritten = true;
     toldAt = now();
-    const is = look();
-    const next = {
-      ...is,
-      channels: keepEach(snapshot.channels, is.channels),
-      ready: keepEach(snapshot.ready, is.ready),
-      live: keep(snapshot.live, is.live),
-      aux: keep(snapshot.aux, is.aux),
-      names: keepEach(snapshot.names, is.names),
-    };
-    if (Object.keys(next).every((part) => next[part] === snapshot[part])) return;
+    const next = renew(snapshot, lookAt({ settings, rehearsal, playing, delayOf, channels, audience }));
+    if (next === snapshot) return;
     snapshot = next;
     listeners.forEach((hasChanged) => hasChanged());
   }
@@ -282,7 +232,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
     looked.clear();
     changeAtOnce();
   });
-  listen();
+  tuneIn();
   // (whoever looks has to find what was ready before the page was loaded again, or it would be news, and paid once more)
   audience.each((one) => one.settle());
   tell();
@@ -303,9 +253,9 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
      * be part of the show isn't in it.
      * @type {(take: (message: object) => void) => () => void} see `chatMessage`
      */
-    listen: letIn(others.listen),
+    listen: letIn(ears),
     /** … and what is to be forgotten of it, see `openChat`. @type {(forget: (what: object) => void) => () => void} */
-    removed: letIn(others.removed),
+    removed: letIn(erasers),
     /** What the viewers of a rehearsal are asked there: somebody has to tell them, see `ask` in rehearsal.js. */
     explain: channels.show,
     /** Some of the settings have changed. */
@@ -329,7 +279,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
     cast(chats) {
       if (closed) return;
       playing = chatsFrom(chats);
-      listen();
+      tuneIn();
       audience.each((one) => playing.forEach(({ login }) => one.join({ login, delay: delayOf(login) })));
       tell();
     },
@@ -409,7 +359,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
       rehearsal = !!yes;
       channels.close();
       audience = rehearsal ? gather() : real;
-      listen();
+      tuneIn();
       const { key, what, buzzer } = table ?? {};
       if (key) show.ask(key, what);
       if (buzzer) show.buzzer(key, buzzer);
