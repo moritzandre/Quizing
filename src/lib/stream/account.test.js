@@ -301,8 +301,10 @@ describe("somebody who is logged in", () => {
   it("is asked for more in addition to what is allowed already", async () => {
     const names = new Set();
     account.subscribe(({ who }) => names.add(who.name));
+    account.memory.write({ said: ["hello"] });
     expect(await logIn({ scopes: ["clips:edit"] })).toEqual({ ok: true });
     expect([...names]).toEqual(["Nova_Plays"]); // never in small letters in between
+    expect(account.memory.read()).toEqual({ said: ["hello"] }); // (a show may be going on)
     const asked = new URL(windows[1].location.href).searchParams;
     expect(asked.get("scope")).toBe("user:read:chat clips:edit");
     expect(asked.has("force_verify")).toBe(false);
@@ -319,9 +321,11 @@ describe("somebody who is logged in", () => {
   });
 
   it("can hand over to somebody else, who isn't mixed up with them", async () => {
+    account.memory.write({ said: ["hello"] });
     await logIn({ other: true }, { user_id: "2", login: "somebody" });
     expect(new URL(windows[1].location.href).searchParams.get("force_verify")).toBe("true");
     expect(account.get().who).toEqual({ id: "2", login: "somebody", name: "Somebody" });
+    expect(account.memory.read()).toBe(null);
     expect([...twitch.live.values()].map((one) => one.user_id)).toEqual(["2"]); // the first one is logged out
   });
 
@@ -422,10 +426,12 @@ describe("somebody who is logged in", () => {
   });
 
   it("is forgotten at the log-out, whether Twitch hears it or not", async () => {
+    account.memory.write({ said: ["hello"] });
     await account.logOut();
     expect(twitch.asked).toEqual(["POST /revoke"]);
     expect(twitch.live.size).toBe(0);
     expect(account.get()).toEqual({ who: null, scopes: [], asking: false, trouble: null });
+    expect(account.memory.read()).toBe(null);
     account.subscribe(() => {});
     page.dispatchEvent(new Event("pagehide"));
     expect(store.size).toBe(0);

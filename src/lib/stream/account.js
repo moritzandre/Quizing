@@ -359,10 +359,11 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
         const { id, login } = found;
         const same = state.who?.id === id;
         const before = same ? null : tokens;
+        if (before) luggage = null; // the other account is logged out with that
         adopt(fresh, { id, login, name: same ? state.who.name : login }, found.scopes);
         end();
         askName(state.who);
-        if (before) revoke(before); // the other account has been logged out with that
+        if (before) revoke(before);
       };
 
       challengeOf(verifier, page.crypto).then((challenge) => {
@@ -396,6 +397,7 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     const used = tokens;
     cancel();
     forget();
+    luggage = null;
     if (used) await revoke(used);
   }
 
