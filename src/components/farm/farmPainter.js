@@ -85,8 +85,8 @@ function plan(W, H, season, night) {
     weather,
     white: weather.snow || weather.frost, // the ground
     look,
-    // Sun or moon, on the screen. On a phone they stand between the player's score and the headline.
-    discAt: [W * look.disc.x, H * (wide ? look.disc.y : 0.262)],
+    // Sun or moon, on the screen. On a phone they peep out below the player's score, so far left that no headline is on them.
+    discAt: wide ? [W * look.disc.x, H * look.disc.y] : [W * 0.045 + look.disc.r * u, H * 0.25],
     noise,
     part,
     edge,

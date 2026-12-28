@@ -267,7 +267,7 @@ export function createFlight(fx, wagon) {
      * Once per frame, for as long as the ride is what there is to be seen.
      * @param {object} scenery See `prepare`.
      * @param {number} dt Seconds.
-     * @param {typeof import("./farmScene.js").farm} farm Where the ride ends.
+     * @param {object} farm Where the ride ends: the valley of the first round, see `farm` in farmScene.js.
      */
     step(scenery, dt, farm) {
       const own = tripFor(scenery);

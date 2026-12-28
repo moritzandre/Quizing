@@ -65,6 +65,36 @@
   text-shadow: 0 0 22px rgb(255 190 80 / 0.4);
 }
 
+/* ---- headlines on the scenery ----
+   They have no plate, and there is a lot to be seen in the valley: blossoms, a roof, the moon, faces on a hay wagon. So
+   they bring some haze along, which on a clear sky is hardly to be noticed. On phones it is thicker, because there the
+   letters are small, and some of them lie right on the wagon. */
+.farm {
+  --qn-haze: rgb(255 250 240 / 0.7);
+}
+.farm.dark {
+  --qn-haze: rgb(11 26 36 / 0.8);
+}
+.farm .qn-panel {
+  --qn-haze: transparent;
+}
+.farm h1,
+.farm h2 {
+  text-shadow:
+    0 0 0.12em var(--qn-haze),
+    0 0 0.35em var(--qn-haze);
+}
+@media (max-width: 30rem) {
+  .farm h1,
+  .farm h2 {
+    text-shadow:
+      0 0 0.12em var(--qn-haze),
+      0 0 0.3em var(--qn-haze),
+      0 0 0.4em var(--qn-haze),
+      0 0 0.6em var(--qn-haze);
+  }
+}
+
 /* ---- the label on the giant radish (RadishBuzzer.jsx) ----
    It beckons like the others, but by changing its colour: it can be read at every moment. */
 .qn-beckon {
