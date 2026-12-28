@@ -13,6 +13,7 @@
 
 import { bayer } from "../pixelArt.js";
 import { TAU, box, clamp, fractal, makeCanvas, pack, pick, ramp, rgb, seeded, smooth, stamp, valueNoise } from "../scene/pixelTools.js"; // prettier-ignore
+import { dist } from "./bandPuppet.js";
 import { BARN, LEAF, SOIL, STONE, STRAW, TIN, TRIM, WOOD } from "./palette.js";
 
 export const H = 192;
@@ -144,7 +145,7 @@ function icicle(ctx, x, y, long) {
 function shadow(ctx, x, y, rx, ry) {
   const dark = pack(52, 26, 14, 128);
   area(ctx, x - rx, y - ry, rx * 2 + 1, ry * 2 + 1, (i, j) => {
-    const near = 1 - Math.hypot(i / rx - 1, j / ry - 1);
+    const near = 1 - dist(i / rx - 1, j / ry - 1);
     return near * 1.7 > bayer(i, j) ? dark : 0;
   });
 }
@@ -153,12 +154,18 @@ function shadow(ctx, x, y, rx, ry) {
 const STEPS = 7;
 /**
  * Light a picture that was painted in daylight anew.
+ * @param {[number, number, number, number]} part Where there is something to be lit: left, top, right and bottom.
  * @param {(x: number, y: number) => number} at How much of the bright light arrives there, 0 … 1.
  * @param {{mul: number[], add: number[]}} dark What the picture looks like without it …
  * @param {{mul: number[], add: number[]}} bright … and with all of it.
  */
-function relight(ctx, w, h, at, dark, bright) {
-  const img = ctx.getImageData(0, 0, w, h);
+function relight(ctx, part, at, dark, bright) {
+  // (multiples of four, so the grain goes on as it would in the whole picture)
+  const left = Math.max(0, part[0]) & ~3;
+  const top = part[1] & ~3;
+  const w = Math.min(ctx.canvas.width, Math.ceil(part[2])) - left;
+  const h = Math.min(H, part[3]) - top;
+  const img = ctx.getImageData(left, top, w, h);
   const px = new Uint32Array(img.data.buffer);
   // what becomes of red, green and blue at every step
   const tables = Array.from({ length: STEPS + 1 }, (_, n) =>
@@ -171,17 +178,18 @@ function relight(ctx, w, h, at, dark, bright) {
   // light changes slowly: it's enough to ask once for four pixels
   for (let y = 0; y < h; y += 2)
     for (let x = 0; x < w; x += 2) {
-      const light = at(x + 1, y + 1) * STEPS;
+      let light = -1;
       for (let j = y; j < Math.min(h, y + 2); j++)
         for (let i = x; i < Math.min(w, x + 2); i++) {
           const c = px[j * w + i];
           if (!(c >>> 24)) continue;
+          if (light < 0) light = Math.max(0, at(left + x + 1, top + y + 1) * STEPS);
           const t = tables[clamp(Math.floor(light + bayer(i, j)), 0, STEPS)];
           px[j * w + i] =
             (c & 0xff000000) | (t[2][(c >> 16) & 255] << 16) | (t[1][(c >> 8) & 255] << 8) | t[0][c & 255];
         }
     }
-  ctx.putImageData(img, 0, 0);
+  ctx.putImageData(img, left, top);
 }
 const MOON = { mul: [0.4, 0.45, 0.52], add: [6, 17, 30] };
 const LANTERN = { mul: [1.06, 0.92, 0.7], add: [14, 6, 0] };
@@ -371,14 +379,15 @@ function paintInside(l, time, season) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 
   const lamps = l.lamps;
+  const part = [mid - side - 1, AT.beam - 2, mid + side + 1, AT.floor + 1];
   if (time === "night")
-    relight(ctx, W, H, (x, y) => {
+    relight(ctx, part, (x, y) => {
       let light = 0.12;
-      for (const [lx, ly] of lamps) light = Math.max(light, 1.15 - Math.hypot((x - mid - lx) * 0.8, y - ly) / 92);
+      for (const [lx, ly] of lamps) light = Math.max(light, 1.15 - dist((x - mid - lx) * 0.8, y - ly) / 92);
       return light - 0.3 * smooth(0.86, 1, Math.abs(x - mid) / half);
     }, { mul: [0.44, 0.38, 0.42], add: [4, 4, 16] }, LANTERN); // prettier-ignore
   else
-    relight(ctx, W, H, (x, y) => {
+    relight(ctx, part, (x, y) => {
       // daylight comes in through the front, and the back door throws a patch of it on the floor
       const patch = y >= AT.back ? smooth(1.15, 0.85, Math.abs(x - mid - door.x - (y - AT.back) * 0.8) / (door.half + (y - AT.back) * 0.5)) : 0; // prettier-ignore
       return Math.max(0.5 + 0.42 * smooth(AT.beam, AT.back, y) - 0.35 * smooth(0.8, 1, Math.abs(x - mid) / half), patch);
@@ -559,17 +568,17 @@ function paintOutside(l, time, season) {
   box(ctx, 11, 22, 1, 13, CREAM[2]);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (time === "night")
-    relight(ctx, W, H, (x, y) => {
+    relight(ctx, [mid - half - l.door - 10, 0, mid + half + l.door + 10, AT.ground + 1], (x, y) => {
       // light spills out of the barn
       const dx = Math.max(0, Math.abs(x - mid) - open / 2);
       const dy = Math.max(0, AT.beam - y);
-      let light = 0.62 - Math.hypot(dx, dy * 1.5) / 60;
-      for (const [lx, ly] of l.lamps) light = Math.max(light, 0.95 - Math.hypot(x - mid - lx, (y - ly) * 1.2) / 44);
-      return Math.max(light, 0.9 - Math.hypot(x - mid, y - 29) / 26);
+      let light = 0.62 - dist(dx, dy * 1.5) / 60;
+      for (const [lx, ly] of l.lamps) light = Math.max(light, 0.95 - dist(x - mid - lx, (y - ly) * 1.2) / 44);
+      return Math.max(light, 0.9 - dist(x - mid, y - 29) / 26);
     }, MOON, LANTERN); // prettier-ignore
   // whoever lives in the loft has a light on at night
   area(ctx, mid - 10, 24, 20, 11, (i, j) => {
-    const near = 1 - Math.hypot((i - 9.5) / 13, (j - 7) / 9);
+    const near = 1 - dist((i - 9.5) / 13, (j - 7) / 9);
     return pick(LOFT[time], clamp(1 - near, 0, 1), i, j);
   });
   return canvas;
@@ -585,7 +594,7 @@ function paintWheel(ctx, cx, cy, r) {
   area(ctx, cx - r - 1, cy - r - 1, r * 2 + 2, r * 2 + 2, (i, j) => {
     const x = i - r - 0.5;
     const y = j - r - 0.5;
-    const d = Math.hypot(x, y);
+    const d = dist(x, y);
     const light = clamp(0.5 + (x * 0.44 + y * 0.9) / (r * 2.2), 0, 1);
     if (d > r) return 0;
     if (d > r - 1) return line;
@@ -612,7 +621,7 @@ function paintUnderneath(ctx, l, meadow) {
     const x = i - side;
     if (j > high - 7 && (j - high + 7) / 8 > bayer(i, j)) return 0; // the sun reaches the grass again
     for (const wheel of l.wheels) {
-      const d = Math.hypot(x - wheel + Math.sign(wheel) * 15, j - 3);
+      const d = dist(x - wheel + Math.sign(wheel) * 15, j - 3);
       if (d < 14 && d > 11) return wood[d > 12.6 ? 0 : 1];
       if (d < 11 && (Math.abs(x - wheel + Math.sign(wheel) * 15) < 1 || Math.abs(j - 3) < 1)) return wood[1];
     }
@@ -729,9 +738,9 @@ function paintFront(l, time, season) {
     for (let x = -side; x < side - 2; x += 3 + rnd() * 12) icicle(ctx, x, AT.board, 2 + rnd() * 4);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (time === "night")
-    relight(ctx, W, H, (x, y) => {
+    relight(ctx, [mid - half - 2, AT.floor - 2, mid + half + 2, H], (x, y) => {
       let light = 0.5 - Math.max(0, Math.abs(x - mid) - side + 26) / 60 - Math.max(0, y - AT.ground) / 26;
-      for (const [lx] of l.lamps) light = Math.max(light, 0.86 - Math.hypot((x - mid - lx) * 0.9, (y - AT.floor) * 1.5) / 70);
+      for (const [lx] of l.lamps) light = Math.max(light, 0.86 - dist((x - mid - lx) * 0.9, (y - AT.floor) * 1.5) / 70);
       return light;
     }, MOON, LANTERN); // prettier-ignore
   return canvas;
@@ -740,14 +749,18 @@ function paintFront(l, time, season) {
 /* ---- */
 
 const painted = new Map();
+/** Is there a barn of any size already? */
+export const hasBarn = () => [...painted.values()].some((set) => !set.todo.length);
 /**
- * The barn for a stage: `back` and `front` are canvases as large as the stage.
+ * The barn for a stage: `back` and `front` are canvases as large as the stage. Painting it takes longer than a frame
+ * may, so every call does a part of the work and returns null, until there is nothing left to do; or it's done `atOnce`.
  * @param {object} l What `layoutFor` returned, and who stands where (`places`, `donkey`, `bales`, `lamps`, `wheels`;
  *   bandEngine.js).
  * @param {"day"|"night"} time
  * @param {string} season As in <html data-season>.
+ * @param {boolean} [atOnce]
  */
-export function bandWagon(l, time, season) {
+export function bandWagon(l, time, season, atOnce) {
   const key = `${l.W}-${time}-${season}`;
   let set = painted.get(key);
   if (!set) {
@@ -755,10 +768,16 @@ export function bandWagon(l, time, season) {
     if (painted.size > 5) painted.delete(painted.keys().next().value);
     const [back, b] = sheet(l.W, H, false);
     const [front, f] = sheet(l.W, H, false);
-    b.drawImage(paintInside(l, time, season), 0, 0);
-    b.drawImage(paintOutside(l, time, season), 0, 0);
-    f.drawImage(paintFront(l, time, season), 0, 0);
-    painted.set(key, (set = { back, front }));
+    const todo = [
+      () => b.drawImage(paintInside(l, time, season), 0, 0),
+      () => b.drawImage(paintOutside(l, time, season), 0, 0),
+      () => f.drawImage(paintFront(l, time, season), 0, 0),
+    ];
+    painted.set(key, (set = { back, front, todo }));
   }
-  return set;
+  const { todo } = set;
+  if (atOnce) while (todo.length) todo.shift()();
+  if (!todo.length) return set;
+  todo.shift()();
+  return null;
 }

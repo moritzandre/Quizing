@@ -224,7 +224,7 @@ const upsideDown = (cut) => ({ ...cut, x: cut.w - 1 - cut.x, y: cut.h - 2, ink: 
 
 const ANGLES = 40;
 let things = null;
-/** @returns All of it: cutouts, and those that can be turned as lists of them. */
+/** @returns All of it: cutouts, and what `turned` makes of those that can be turned. */
 export function bandThings() {
   if (things) return things;
   const bass = paintBass();

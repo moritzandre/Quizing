@@ -29,6 +29,8 @@ const SOFT = 0.34; // how far two tones run into each other
 const SUN = [-0.44, -0.9]; // from the upper left
 /** The pattern in which they do it, 4 × 4. */
 const DOTS = Float32Array.from({ length: 16 }, (_, i) => (bayer(i & 3, i >> 2) - 0.5) * SOFT);
+/** How far that is. Math.hypot says the same, but takes its time over it. */
+export const dist = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
 /** So many tones brighter that there is no shade left: for whatever has only one colour, like the inside of a mouth. */
 export const FLAT = -9;
 
@@ -103,10 +105,10 @@ export function createPuppet(w, h, ox, oy) {
   const found = new Uint32Array(w * h);
   const deep = new Float32Array(w * h);
   let n = 0;
-  // the corners of what the part that is being painted covers
-  let left = w;
+  // the rows that the part which is being painted covers, and from where to where it goes in each of them
+  const from = new Int16Array(h).fill(w);
+  const to = new Int16Array(h).fill(-1);
   let top = h;
-  let right = -1;
   let bottom = -1;
   let up = 0; // how high the figure has jumped
   // the frame: where its middle is, and its angle
@@ -118,23 +120,26 @@ export function createPuppet(w, h, ox, oy) {
   const X = (u, v) => fx + u * c - v * s;
   const Y = (u, v) => fy + u * s + v * c;
 
-  /** From here to there something of this part has been painted. */
-  const grow = (x0, y0, x1, y1) => {
-    if (x0 < left) left = x0;
-    if (x1 > right) right = x1;
-    if (y0 < top) top = y0;
-    if (y1 > bottom) bottom = y1;
+  /** Something of this part has been painted in row `y`, from a to b. */
+  const grow = (y, a, b) => {
+    if (y < top) top = y;
+    if (y > bottom) bottom = y;
+    if (a < from[y]) from[y] = a;
+    if (b > to[y]) to[y] = b;
   };
   const begin = () => {
-    left = w;
+    for (let y = top; y <= bottom; y++) {
+      from[y] = w;
+      to[y] = -1;
+    }
     top = h;
-    right = bottom = -1;
+    bottom = -1;
   };
   const put = (x, y, v) => {
     const i = y * w + x;
     ink[i] = v;
     part[i] = now;
-    grow(x, y, x, y);
+    grow(y, x, x);
   };
 
   /** Find the pixels of a flattened ball. `solid` = they are going to be part of what is being painted. */
@@ -143,8 +148,8 @@ export function createPuppet(w, h, ox, oy) {
     const cy = Y(cu, cv);
     const co = Math.cos(turn + fa);
     const si = Math.sin(turn + fa);
-    const wide = Math.hypot(rx * co, ry * si);
-    const high = Math.hypot(rx * si, ry * co);
+    const wide = dist(rx * co, ry * si);
+    const high = dist(rx * si, ry * co);
     const x0 = Math.max(0, Math.floor(cx - wide));
     const x1 = Math.min(w - 1, Math.ceil(cx + wide));
     const y0 = Math.max(0, Math.floor(cy - high));
@@ -156,6 +161,7 @@ export function createPuppet(w, h, ox, oy) {
     for (let y = y0; y <= y1; y++) {
       const py = y + 0.5 - cy;
       const row = ((y - gy) & 3) * 4;
+      const first = n;
       for (let x = x0; x <= x1; x++) {
         const px = x + 0.5 - cx;
         const u = (px * co + py * si) / rx;
@@ -165,8 +171,8 @@ export function createPuppet(w, h, ox, oy) {
         found[n] = y * w + x;
         deep[n++] = (0.5 - light * 0.5) * TONES + DOTS[row + ((x - gx) & 3)];
       }
+      if (solid && n > first) grow(y, found[first] - y * w, found[n - 1] - y * w);
     }
-    if (solid) grow(x0, y0, x1, y1);
   };
 
   /** The same for a sausage from one point to another, `ar` and `br` thick. */
@@ -189,7 +195,12 @@ export function createPuppet(w, h, ox, oy) {
     for (let y = y0; y <= y1; y++) {
       const py = y + 0.5 - ay;
       const row = ((y - gy) & 3) * 4;
-      for (let x = x0; x <= x1; x++) {
+      const first = n;
+      // most limbs lie across their box: in a row only what is close to this stretch of them can belong to them
+      const f0 = dy ? clamp((py - reach) / dy, 0, 1) : 0;
+      const f1 = dy ? clamp((py + reach) / dy, 0, 1) : 1;
+      const end = Math.min(x1, Math.ceil(ax + Math.max(f0 * dx, f1 * dx) + reach));
+      for (let x = Math.max(x0, Math.floor(ax + Math.min(f0 * dx, f1 * dx) - reach)); x <= end; x++) {
         const px = x + 0.5 - ax;
         let f = (px * dx + py * dy) / long;
         f = f < 0 ? 0 : f > 1 ? 1 : f;
@@ -201,8 +212,8 @@ export function createPuppet(w, h, ox, oy) {
         found[n] = y * w + x;
         deep[n++] = (0.5 - light * 0.5) * TONES + DOTS[row + ((x - gx) & 3)];
       }
+      if (solid && n > first) grow(y, found[first] - y * w, found[n - 1] - y * w);
     }
-    if (solid) grow(x0, y0, x1, y1);
   };
 
   /** What has been found is made of this, `more` tones darker than usual. */
@@ -222,11 +233,21 @@ export function createPuppet(w, h, ox, oy) {
     for (let j = 0; j < cut.h; j++) {
       const y = gy + j;
       if (y < 0 || y >= h) continue;
-      const from = gx + Math.round((lean * (cut.y - j)) / cut.h);
-      for (let i = 0; i < cut.w; i++) {
-        const v = cut.ink[j * cut.w + i];
-        if (v && from + i >= 0 && from + i < w) put(from + i, y, v);
+      const at = gx + Math.round((lean * (cut.y - j)) / cut.h);
+      const here = y * w + at;
+      const there = j * cut.w;
+      const end = Math.min(cut.w, w - at);
+      let a = -1;
+      let b = -1;
+      for (let i = Math.max(0, -at); i < end; i++) {
+        const v = cut.ink[there + i];
+        if (!v) continue;
+        ink[here + i] = v;
+        part[here + i] = now;
+        if (a < 0) a = i;
+        b = i;
       }
+      if (b >= 0) grow(y, at + a, at + b);
     }
   };
 
@@ -330,13 +351,16 @@ export function createPuppet(w, h, ox, oy) {
     },
     /** One that can be turned (`turned`), at an angle of its own on top of the frame's. */
     place(cuts, u, v, a = 0) {
-      const cut = cuts[Math.round(((a + fa) / TAU) * cuts.length + cuts.length * 8) % cuts.length];
+      const cut = cuts.at(Math.round(((a + fa) / TAU) * cuts.length + cuts.length * 8) % cuts.length);
       paste(cut, Math.round(X(u, v)) - cut.x, Math.round(Y(u, v)) - cut.y, 0);
     },
     /** This part is finished: a line around it, and the next one lies in front. */
     line() {
-      for (let y = Math.max(0, top - 1); y <= Math.min(h - 1, bottom + 1); y++)
-        for (let x = Math.max(0, left - 1); x <= Math.min(w - 1, right + 1); x++) {
+      for (let y = Math.max(0, top - 1); y <= Math.min(h - 1, bottom + 1); y++) {
+        // left and right of the part, or above and below it
+        const a = Math.min(from[y] - 1, y ? from[y - 1] : w, y < h - 1 ? from[y + 1] : w);
+        const b = Math.max(to[y] + 1, y ? to[y - 1] : -1, y < h - 1 ? to[y + 1] : -1);
+        for (let x = Math.max(0, a); x <= Math.min(w - 1, b); x++) {
           const i = y * w + x;
           if (part[i] === now) continue;
           let next = -1;
@@ -348,6 +372,7 @@ export function createPuppet(w, h, ox, oy) {
           ink[i] = ink[next] - (ink[next] % STEP) + LINE;
           part[i] = 0;
         }
+      }
       now += 1;
       begin();
     },
@@ -358,7 +383,7 @@ export function createPuppet(w, h, ox, oy) {
     },
     /** What has been painted so far. @returns {Cutout} */
     cut: () => ({ w, h, x: ox, y: oy, ink: ink.slice() }),
-    /** Put the figure into a picture, standing at x/y. `colors` = what `tints` returned. */
+    /** Put the figure into a picture, standing at x/y. `colors` = what `tints` returned; without: as it was last time. */
     show(target, x, y, colors) {
       if (!canvas) {
         canvas = makeCanvas(w, h);
@@ -366,27 +391,27 @@ export function createPuppet(w, h, ox, oy) {
         img = ctx.createImageData(w, h);
         out = new Uint32Array(img.data.buffer);
       }
-      for (let i = 0; i < ink.length; i++) out[i] = colors[ink[i]];
-      ctx.putImageData(img, 0, 0);
+      if (colors) {
+        for (let i = 0; i < ink.length; i++) out[i] = colors[ink[i]];
+        ctx.putImageData(img, 0, 0);
+      }
       target.drawImage(canvas, x - ox, y - oy);
     },
   };
 }
 
-/** A cutout at `n` angles, once around, so that it can be turned in whole pixels. @returns {Cutout[]} */
-export function turned(cut, n) {
-  const reach = Math.ceil(
-    Math.max(
-      Math.hypot(cut.x, cut.y),
-      Math.hypot(cut.w - cut.x, cut.y),
-      Math.hypot(cut.x, cut.h - cut.y),
-      Math.hypot(cut.w - cut.x, cut.h - cut.y),
-    ),
-  );
+/**
+ * A cutout at `length` angles, once around, so that it can be turned in whole pixels. An angle is worked out when it is
+ * needed for the first time: most of them only come up when a hat flies through the air.
+ * @returns {{length: number, at: (k: number) => Cutout}}
+ */
+export function turned(cut, length) {
+  const reach = Math.ceil(dist(Math.max(cut.x, cut.w - cut.x), Math.max(cut.y, cut.h - cut.y)));
   const size = reach * 2 + 1;
-  return Array.from({ length: n }, (_, k) => {
-    const co = Math.cos((k / n) * TAU);
-    const si = Math.sin((k / n) * TAU);
+  const made = [];
+  const turn = (a) => {
+    const co = Math.cos(a);
+    const si = Math.sin(a);
     const ink = new Uint16Array(size * size);
     for (let j = 0; j < size; j++)
       for (let i = 0; i < size; i++) {
@@ -395,7 +420,8 @@ export function turned(cut, n) {
         if (x >= 0 && x < cut.w && y >= 0 && y < cut.h) ink[j * size + i] = cut.ink[y * cut.w + x];
       }
     return { w: size, h: size, x: reach, y: reach, ink };
-  });
+  };
+  return { length, at: (k) => (made[k] ??= turn((k / length) * TAU)) };
 }
 
 /** A cutout as a picture of its own. */

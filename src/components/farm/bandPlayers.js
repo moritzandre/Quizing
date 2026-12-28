@@ -12,7 +12,7 @@
    ==================================================================== */
 
 import { clamp, smooth } from "../scene/pixelTools.js";
-import { FLAT, LINE, material } from "./bandPuppet.js";
+import { FLAT, LINE, dist, material } from "./bandPuppet.js";
 import { EBONY, PALE, PLANK, RED, TINWARE, bandThings, chewDaisy } from "./bandThings.js";
 
 const COW = material(["#fffdf5", "#f3e7d3", "#d5c0a4", "#a78c70", "#86694f"], "#5c4030");
@@ -55,7 +55,7 @@ const bend = { x: 0, y: 0 };
 function elbow(ax, ay, bx, by, long, side) {
   const dx = bx - ax;
   const dy = by - ay;
-  const d = Math.hypot(dx, dy) || 0.01;
+  const d = dist(dx, dy) || 0.01;
   const out = (Math.sqrt(Math.max(0, long * long - d * d)) / 2) * side;
   bend.x = (ax + bx) / 2 - (dy / d) * out;
   bend.y = (ay + by) / 2 + (dx / d) * out;

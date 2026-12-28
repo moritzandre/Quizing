@@ -24,7 +24,7 @@ import { createBand, pull, spring } from "./bandMoves.js";
 import { IN_THE_AIR, PLAYERS } from "./bandPlayers.js";
 import { createPuppet, tints } from "./bandPuppet.js";
 import { bandThings } from "./bandThings.js";
-import { AT, H, MIN, bandWagon, layoutFor, seasonOf, shaftAt, surfaceAt } from "./bandWagon.js";
+import { AT, H, MIN, bandWagon, hasBarn, layoutFor, seasonOf, shaftAt, surfaceAt } from "./bandWagon.js";
 
 /** Room above the barn, for the weathercock and whatever is thrown into the air. */
 const AIR = 8;
@@ -34,6 +34,8 @@ const HATS = { cow: "wreath", pig: "strawHat", donkey: "topHat", mouse: "acorn",
 const PETALS = ["#ff8a7a", "#ffffff", "#f9a8c4", "#ffd94a", "#8fcf4d"];
 /** What a sunflower shakes off in winter. */
 const SNOW = ["#ffffff", "#d6e6f5"];
+/** Where it takes longer than this (ms) to paint all of them, only some get a new picture in every frame, in turns. */
+const TOO_LONG = 2.5;
 /** So fast asleep that there is a bubble at the nose (`sleep` of the pose). */
 const DEEP = 0.93;
 /** On which side of the mouth that is, how far from it, and how far above it. */
@@ -122,6 +124,8 @@ export const BARN_BAND = {
     let season = "";
     let shed = 0; // how much straw has fallen out of the banner
     let owlUp = 0;
+    let effort = 0; // how long it takes to paint one musician (ms, on average)
+    let turn = 0;
 
     /* ---- what flies ---- */
 
@@ -254,10 +258,17 @@ export const BARN_BAND = {
       const left = mid - BANNER.w / 2;
       const stir = 0.6 + b.go * 0.7;
       // it hangs between three nails
-      for (let x = 0; x < BANNER.w; x += 4) {
+      const hang = (x) => {
         const sag = 2.6 * Math.sin((((x + 2) % 74) / 74) * Math.PI);
-        const y = 37 + sag + Math.sin(t * 2 - x * 0.07) * 0.5 * stir;
-        ctx.drawImage(picture, x, 0, 4, BANNER.h, left + x, Math.round(y * 2) / 2, 4, high);
+        return Math.round((37 + sag + Math.sin(t * 2 - x * 0.07) * 0.5 * stir) * 2) / 2;
+      };
+      let x = 0;
+      while (x < BANNER.w) {
+        const y = hang(x);
+        let wide = 4;
+        while (x + wide < BANNER.w && hang(x + wide) === y) wide += 4;
+        ctx.drawImage(picture, x, 0, wide, BANNER.h, left + x, y, wide, high);
+        x += wide;
       }
       if (b.cheer < 0.2 || b.cheer > 1.8) return;
       for (shed += dt * 120; shed > 1; shed -= 1) shedOne(left, art, between(2.2, 3.6));
@@ -339,11 +350,16 @@ export const BARN_BAND = {
       ctx.globalAlpha = 1;
     };
 
-    const drawPlayer = (ctx, p, b, colors) => {
+    /** `anew` = in the pose of now, or else the picture of last time will do. */
+    const drawPlayer = (ctx, p, b, colors, anew) => {
       const { s, sheet } = p;
-      sheet.wipe();
-      p.paint(sheet, s);
-      sheet.show(ctx, p.x, p.y, colors);
+      if (anew) {
+        const t0 = performance.now();
+        sheet.wipe();
+        p.paint(sheet, s);
+        sheet.show(ctx, p.x, p.y, colors);
+        effort += (performance.now() - t0 - effort) * 0.02;
+      } else sheet.show(ctx, p.x, p.y);
       // where the hat was when it was thrown
       if (s.hat !== IN_THE_AIR || b.still) {
         p.from.x = p.x + s.at.hatX;
@@ -421,26 +437,23 @@ export const BARN_BAND = {
         const { stalk, heads } = art.plants[f.far];
         // the stalk follows in slices, the lower the less
         const height = Math.round(tall);
-        for (let v = 0; v < height; v += 4) {
-          const up = (v + 2) / tall;
-          const h = Math.min(4, height - v);
-          ctx.drawImage(
-            stalk,
-            0,
-            height - v - h + (i % 3) * 3,
-            27,
-            h,
-            f.x + Math.round(lean * up * up) - 13,
-            f.y - v - h,
-            27,
-            h,
-          );
+        const bent = (v) => Math.round(lean * ((v + 2) / tall) ** 2);
+        let v = 0;
+        while (v < height) {
+          const off = bent(v);
+          let h = 4;
+          while (v + h < height && bent(v + h) === off) h += 4;
+          h = Math.min(h, height - v);
+          ctx.drawImage(stalk, 0, height - v - h + (i % 3) * 3, 27, h, f.x + off - 13, f.y - v - h, 27, h);
+          v += h;
         }
-        const { open, shut } = heads[size + (level > 0.72 ? 1 : 0)];
+        const head = heads[size + (level > 0.72 ? 1 : 0)];
         const x = f.x + lean;
         const y = f.y - tall;
-        if (f.nod > 0.2) ctx.drawImage(shut[f.side < 0 ? 0 : 1][Math.min(2, Math.floor(f.nod * 2.9))], x - 16, y - 14);
-        else ctx.drawImage(open[((Math.round(lean * 0.7) % 4) + 4) % 4], x - 14, y - 14);
+        if (f.nod > 0.2) {
+          const deep = Math.min(2, Math.floor(f.nod * 2.9));
+          ctx.drawImage(head.shut[f.side < 0 ? 0 : 1][deep], x - 16, y - 14);
+        } else ctx.drawImage(head.open[((Math.round(lean * 0.7) % 4) + 4) % 4], x - 14, y - 14);
         if (season === "winter") ctx.drawImage(art.snowcap, x - 6, y - (f.nod > 0.2 ? 7 : 11 + size));
       });
     };
@@ -449,10 +462,15 @@ export const BARN_BAND = {
       const root = document.documentElement;
       const now = root.classList.contains("dark") ? "night" : "day";
       const then = seasonOf(root.dataset.season);
-      if (!set || now !== time || then !== season) {
-        time = now;
-        season = then;
-        set = bandWagon(l, time, season);
+      if (now !== time || then !== season) {
+        // The very first barn takes a few frames, and so does one in another light, while the old one is still there. But
+        // when only the size is new, nobody should see an empty place; and a still picture has just this one frame.
+        const next = bandWagon(l, now, then, (!dt && t > 0) || (!set && hasBarn()));
+        if (next) {
+          set = next;
+          time = now;
+          season = then;
+        } else if (!set) return;
       }
       const art = bandBits(time);
       const colors = tints(time);
@@ -487,7 +505,9 @@ export const BARN_BAND = {
       drawLamps(ctx, t, dt, b, art);
       drawMotes(ctx, t, dt, b, art);
       notes.draw(ctx, (v) => v);
-      for (const p of players) drawPlayer(ctx, p, b, colors);
+      const rest = clamp(Math.ceil((effort * players.length) / TOO_LONG), 1, 3);
+      turn += 1;
+      players.forEach((p, i) => drawPlayer(ctx, p, b, colors, b.still || (turn + i) % rest === 0));
       for (const p of players) drawSnore(ctx, t, dt, p, art);
       ctx.drawImage(set.front, 0, 0);
       drawChicks(ctx, t, dt, b, art);

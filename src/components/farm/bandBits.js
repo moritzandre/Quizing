@@ -11,7 +11,7 @@
 import { bayer } from "../pixelArt.js";
 import { TAU, clamp, makeCanvas, pack, paintPixels, rasterise, rgb, stamp, withOutline } from "../scene/pixelTools.js"; // prettier-ignore
 import { LAMP, LEAF, PARCHMENT, STRAW } from "./palette.js";
-import { FLAT, LINE, createPuppet, material, picture, tints } from "./bandPuppet.js";
+import { FLAT, LINE, createPuppet, dist, material, picture, tints } from "./bandPuppet.js";
 import { PALE, PLANK, RED, STRAWY, TINWARE } from "./bandThings.js";
 
 const PETALS = material(["#fff2a6", "#ffd94a", "#f7b52c", "#d98a1e", "#a86413"], "#7a4510");
@@ -232,7 +232,7 @@ function paintGlow() {
   const glow = makeCanvas(GLOW * 2, GLOW * 2);
   const c = rgb(LAMP[2]);
   paintPixels(glow.getContext("2d"), GLOW * 2, GLOW * 2, (x, y) => {
-    const near = 1 - Math.hypot(x + 0.5 - GLOW, y + 0.5 - GLOW) / GLOW;
+    const near = 1 - dist(x + 0.5 - GLOW, y + 0.5 - GLOW) / GLOW;
     const step = Math.floor(clamp(near, 0, 1) ** 1.6 * 7 + bayer(x, y) * 0.95);
     return step < 1 ? 0 : pack(...c, step * 23);
   });
@@ -405,12 +405,11 @@ function bubble(r) {
   const c = makeCanvas(r * 2 + 5, r * 2 + 5);
   const mid = r + 2;
   paintPixels(c.getContext("2d"), c.width, c.height, (x, y) => {
-    const d = Math.hypot(x - mid, y - mid);
+    const d = dist(x - mid, y - mid);
     if (d > r + 1.4) return 0;
     if (d > r + 0.4) return pack(44, 78, 110, 190);
     if (d > r - 0.6) return pack(232, 249, 255, 255);
-    if (r > 2 && Math.hypot(x - mid + r * 0.4, y - mid + r * 0.4) < Math.max(0.9, r * 0.28))
-      return pack(255, 255, 255, 255);
+    if (r > 2 && dist(x - mid + r * 0.4, y - mid + r * 0.4) < Math.max(0.9, r * 0.28)) return pack(255, 255, 255, 255);
     return x - mid + y - mid > r * 0.5 ? pack(214, 240, 255, 170) : pack(142, 198, 234, 128);
   });
   return c;
@@ -436,54 +435,71 @@ const feather = (side) =>
 
 /* ---- */
 
+/**
+ * An album: every picture in it is painted when somebody looks at it for the first time. Nobody is asleep when a song
+ * begins, and it isn't winter all year.
+ * @param {Record<string, () => any>} painters
+ */
+function album(painters) {
+  const pictures = {};
+  for (const [name, paint] of Object.entries(painters)) {
+    let done;
+    Object.defineProperty(pictures, name, { get: () => (done ??= paint()) });
+  }
+  return pictures;
+}
+
 let grown = null;
 /** All sunflowers there are; the smallest ones are for narrow stages. */
 const plants = () =>
   (grown ??= {
     stalk: stalk(),
-    heads: [7.4, 9, 10.4].map((r) => ({
-      open: [0, 1, 2, 3].map((k) => bloom(r, (k / 4) * (TAU / 11))),
-      shut: [-1, 1].map((side) => [0, 0.5, 1].map((deep) => nodding(r, deep, side))),
-    })),
+    heads: [7.4, 9, 10.4].map((r) =>
+      album({
+        open: () => [0, 1, 2, 3].map((k) => bloom(r, (k / 4) * (TAU / 11))),
+        shut: () => [-1, 1].map((side) => [0, 0.5, 1].map((deep) => nodding(r, deep, side))),
+      }),
+    ),
   });
 
-const done = {};
 /** All of it, as canvases. */
-export function bandBits(time) {
-  if (done[time]) return done[time];
+function paintBits(time) {
   const night = time === "night";
   const show = (cut, light = time) => picture(cut, tints(light));
   // the lanterns hang behind what is in front of the stage, and farther out only the moon shines
-  const lights = night ? ["dusk", "moon"] : [time, time];
-  const chicks = [-1, 1].map((side) => [0, 1, 2, 3, 4].map((pose) => chick(pose, side)));
-  return (done[time] = {
-    // near the lanterns, and far from them
-    plants: lights.map((light) => ({
-      stalk: show(plants().stalk, light),
-      heads: plants().heads.map(({ open, shut }) => ({
-        open: open.map((cut) => show(cut, light)),
-        shut: shut.map((side) => side.map((cut) => show(cut, light))),
+  const front = night ? "dusk" : time;
+  const outside = night ? "moon" : time;
+  const nearAndFar = (paint, near = front) => (night ? [paint(near), paint(outside)] : Array(2).fill(paint(time)));
+  return album({
+    plants: () =>
+      nearAndFar((light) => ({
+        stalk: show(plants().stalk, light),
+        heads: plants().heads.map((head) =>
+          album({
+            open: () => head.open.map((cut) => show(cut, light)),
+            shut: () => head.shut.map((side) => side.map((cut) => show(cut, light))),
+          }),
+        ),
       })),
-    })),
-    chicks: [time, lights[1]].map((light) => chicks.map((side) => side.map((cut) => show(cut, light)))),
-    owl: [-1, 0, 1, 2, 3].map((look) => show(owl(look))),
-    cock: show(weathercock(), lights[1]),
-    slimCock: show(slimCock(), lights[1]),
-    lantern: [0, 1, 2].map((flame) => (night ? shining(flame) : show(lantern(flame)))),
-    glow: night ? paintGlow() : null,
-    banner: [false, true].map((solved) => show(banner(solved), lights[0])),
-    notes: [0, 1, 2].map((kind) => show(strawNote(kind))),
-    butterflies: FLUTTER.map((tones) => WINGS.map((rows) => butterfly(tones, rows))),
-    tits: [-1, 1].map(tit),
-    snowcap: rasterise(SNOWCAP, night ? { w: "#a9bfd6", b: "#7690b2" } : { w: "#ffffff", b: "#cfe0f2" }),
-    bubbles: [2, 3, 4, 5, 6, 7].map(bubble),
-    feathers: [-1, 0, 1].map((side) => show(feather(side))),
-    fluff: rasterise(FLUFF, {
-      w: "rgb(255 255 255 / 0.6)",
-      W: "#ffffff",
-      s: night ? "#d9b98a" : "#f3e3c4",
-      k: "#5a3a20",
-    }),
-    straw: STRAW.slice(0, 4),
+    chicks: () => {
+      const cuts = [-1, 1].map((side) => [0, 1, 2, 3, 4].map((pose) => chick(pose, side)));
+      return nearAndFar((light) => cuts.map((side) => side.map((cut) => show(cut, light))), time);
+    },
+    owl: () => [-1, 0, 1, 2, 3].map((look) => show(owl(look))),
+    cock: () => show(weathercock(), outside),
+    slimCock: () => show(slimCock(), outside),
+    lantern: () => [0, 1, 2].map((flame) => (night ? shining(flame) : show(lantern(flame)))),
+    glow: () => (night ? paintGlow() : null),
+    banner: () => [false, true].map((solved) => show(banner(solved), front)),
+    notes: () => [0, 1, 2].map((kind) => show(strawNote(kind))),
+    butterflies: () => FLUTTER.map((tones) => WINGS.map((rows) => butterfly(tones, rows))),
+    tits: () => [-1, 1].map(tit),
+    snowcap: () => rasterise(SNOWCAP, night ? { w: "#a9bfd6", b: "#7690b2" } : { w: "#ffffff", b: "#cfe0f2" }),
+    bubbles: () => [2, 3, 4, 5, 6, 7].map(bubble),
+    feathers: () => [-1, 0, 1].map((side) => show(feather(side))),
+    fluff: () => rasterise(FLUFF, { w: "rgb(255 255 255 / 0.6)", W: "#ffffff", s: night ? "#d9b98a" : "#f3e3c4", k: "#5a3a20" }), // prettier-ignore
+    straw: () => STRAW.slice(0, 4),
   });
 }
+const albums = {};
+export const bandBits = (time) => (albums[time] ??= paintBits(time));
