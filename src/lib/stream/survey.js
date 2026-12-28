@@ -21,7 +21,7 @@
 
 import { foldTyped, makeRound } from "../model.js";
 import { cleanName, plain } from "./names.js";
-import { answerKey, readVote } from "./votes.js";
+import { answerKey, EMOTES, readVote } from "./votes.js";
 
 /** So many different answers count per person. */
 const TRIES = 3;
@@ -42,15 +42,26 @@ const NO_ANSWER = /[<>{}[\]\\]|(?:\d\D*){7}/;
 /** (with what joins and colours them) */
 const EMOJI = /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200D|\uFE0F|\u20E3/gu;
 /** What people hang onto an answer: "salami lol", "ham KEKW", "olives :D". (Twitch's own emotes are gone already.) */
-const TINSEL =
-  /^(?:[^\p{L}\p{N}]+|[:;=]-?[dpo3]+|<3|l+o+l+|l+u+l+w?|lmf?ao+|rofl|x+d+|(?:ha|he|hi|ah|ja){2,}h?|kekw\w*|omegalul\w*|pog(?:g\w*|champ\w*|u)?|monka\w*|pepe(?!ron)\w*|sadge|copium)$/iu;
+const TINSEL = new RegExp(
+  `^(?:${EMOTES.source}|${/[^\p{L}\p{N}]+|[:;=]-?[dpo3]+|<3|l+o+l+|l+u+l+w?|lmf?ao+|rofl|x+d+|(?:ha|he|hi|ah|ja){2,}h?/u.source})$`,
+  "iu",
+);
 
 function withoutTinsel(said) {
   const words = said.split(/\s+/).filter(Boolean);
   while (words.length && TINSEL.test(words.at(-1))) words.pop();
   while (words.length && TINSEL.test(words[0])) words.shift();
-  return words.join(" ").replace(/^["„“”»«]+|["“”»«!?.:…~*^]+$/g, "");
+  return words
+    .join(" ")
+    .replace(/^["„“”»«]+|["“”»«!?.:…~*^]+$/g, "")
+    .replace(/^(.+?)(?: \1){2,}$/iu, "$1"); // (PIZZA PIZZA PIZZA)
 }
+
+/** (In a quiz a chat votes with single figures. Here one may be all there is to say: how many cats do you have?) */
+const readOne = (said) => {
+  if (NO_ANSWER.test(said)) return null;
+  return /^\d$/.test(said) ? said : readVote({ text: said }, { phase: "text" });
+};
 
 /** What somebody means as answers, one after the other. (`cleanName`: no towers of accents, nothing invisible.) */
 const answersIn = ({ text, words = text }) =>
@@ -58,8 +69,7 @@ const answersIn = ({ text, words = text }) =>
     ? []
     : cleanName(words.replace(EMOJI, " "), TOO_LONG)
         .split(APART)
-        .map((part, i) => withoutTinsel(i ? part.replace(AND, "") : part))
-        .map((said) => (NO_ANSWER.test(said) ? null : readVote({ text: said }, { phase: "text" })))
+        .map((part, i) => readOne(withoutTinsel(i ? part.replace(AND, "") : part)))
         .filter(Boolean);
 
 /** Answers with the same key are the same, "KÄÄÄSE" and "käse" as well. */

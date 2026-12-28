@@ -183,7 +183,9 @@ describe("words", () => {
 
   it("are no emotes only because they begin like one", () => {
     all(paris, ["KEKWait", "omegalulu", "poggers", "PogU", "PogChamp", "pepeLaugh", "Pepega", "monkaS"], null);
-    for (const text of ["Peperoni", "Keks", "Kekse", "Pogba", "Omega"]) expect(vote(paris, text)).toBe(text);
+    all(paris, ["catJAM", "peepoHappy", "widepeepoSad", "FeelsGoodMan", "Madge", "ICANT", "NODDERS", "5Head"], null);
+    for (const text of ["Peperoni", "Pepero", "Pepe", "Keks", "Kekse", "Pogba", "Omega", "Catan", "Badge", "Clueless"])
+      expect(vote(paris, text)).toBe(text);
   });
 
   it("are no links, whatever they end with, but may have a full stop in them", () => {

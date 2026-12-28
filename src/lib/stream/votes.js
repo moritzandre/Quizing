@@ -168,11 +168,22 @@ const MOST_WORDS = 8;
 const LINK =
   /:\/\/|www\.|\w\.\w{2,}\/|\w(?:\.| \. ?)(?:com|net|org|info|biz|tv|gg|de|ly|io|ru|xyz|me|app|link|live|site|online|shop|store|top|club|cc|co|eu)\b/;
 /**
- * What a chat says all the time, and what nobody means as an answer (unless it is the answer), "WWWWW" and "AAAAAH"
- * included. The emotes among it are the ones Twitch doesn't mark. Peperoni, Kekse, Pogba and Omega are none.
+ * What the emotes are called that Twitch doesn't mark, because they come from elsewhere: the families that every chat
+ * knows. Only names that are no words. Peperoni, Kekse, Pogba and Omega are answers, and so is "Clueless", a film.
  */
-const NOISE =
-  /^(?:l+o+l+|l+u+l+[wz]?|lma+o+|lmfao|rofl|kek(?:w\w*)?|x+d+|omegalul\w*|pog(?:g\w*|champ\w*|u)?|monka\w*|pepe(?!ron)\w*|sadge|copium|clap|based|cringe|gg+|ggwp|wp|ez|nt|nice|wow|omg|wtf|wth|bruh|true|same|yes|no|yep|nope|ja|nein|doch|ok|okay|idk|kp|ka|keine ahnung|no idea|no clue|weiß nicht|was|what|wie|hä+|huh|hm+|a+h+|o+h+|ach so|achso|first|last|skip|next|easy|leicht|schwer|hard|[fwl]+|(\p{L})(?: ?\1){2,}|a*(?:h+[aei]+|ja+){2,}h*|\d|[^\p{L}\p{N}]+)$/u;
+export const EMOTES =
+  /kek(?:[wl]\w*)?|omegalul\w*|pog(?:g\w*|champ\w*|slide|u)?|monka\w*|pepe(?!ro)\w+|pepo[gt]\w*|(?:wide)?peepo\w*|widehard\w*|feels\w+man|(?:sad|mad|bed|glad|sus|okay|dead|woke|pray|shru|smo|gay|weird)ge|(?:cat|rat|dog)(?:jam|kiss)|ayaya\w*|\dhead|[ch]opium|gigachad|hyper(?:s|clap)|modcheck|nodders|nopers|icant|yep|ez(?:clap)?|lethimcook|waytoodank|pagman|pausechamp|gachi(?:bass|hyper)/;
+/**
+ * What a chat says all the time, and what nobody means as an answer (unless it is the answer), "WWWWW" and "AAAAAH"
+ * included.
+ */
+const NOISE = new RegExp(
+  `^(?:${EMOTES.source}|${
+    /l+o+l+|l+u+l+[wz]?|lma+o+|lmfao|rofl|x+d+|clap|based|cringe|gg+|ggwp|wp|nt|nice|wow|omg|wtf|wth|bruh|true|same|yes|no|nope|ja|nein|doch|ok|okay|idk|kp|ka|keine ahnung|no idea|no clue|weiß nicht|was|what|wie|hä+|huh|hm+|a+h+|o+h+|ach so|achso|first|last|skip|next|easy|leicht|schwer|hard|[fwl]+|(\p{L})(?: ?\1){2,}|a*(?:h+[aei]+|ja+){2,}h*|\d|[^\p{L}\p{N}]+/u
+      .source
+  })$`,
+  "u",
+);
 const OPENING =
   /^(?:(?:ich (?:glaube?|denke?|sage?|tippe(?: auf)?|würde sagen)|i(?:'d| would)? (?:think|guess|say)|(?:das|es|dat) (?:ist|sind|war|is)|(?:ist|is|war) (?:es|das|it|that)|it'?s|that'?s|vielleicht|maybe|probably|bestimmt|sicher|definitely|safe|antwort|answer)\b[:,]? )+/;
 

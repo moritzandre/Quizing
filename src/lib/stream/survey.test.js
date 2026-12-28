@@ -59,6 +59,8 @@ describe("the answers of a chat", () => {
       "ham 🍕🍕",
       "KEKW ham xD",
       "ham Pog",
+      "ham catJAM YEP",
+      "ham ham HAM",
       "ham :D",
       '"ham"!',
       "maybe ham",
@@ -79,6 +81,10 @@ describe("the answers of a chat", () => {
       "Und täglich grüßt das Murmeltier",
     ])
       expect(board(asked([`a: ${text}`]))).toEqual([`${text} 1`]);
+  });
+
+  it("may be nothing but a figure: how many cats do you have?", () => {
+    expect(board(asked(["a: 3", "b: 3!", "c: three", "d: i guess 3", "e: 3️⃣", "f: 12"]))).toEqual(["3 5", "12 1"]);
   });
 
   it("are no commands, links, sermons, code, telephone numbers, and nothing that a bot says", () => {
