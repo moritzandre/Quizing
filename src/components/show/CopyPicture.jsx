@@ -24,6 +24,7 @@ export default function CopyPicture({ link }) {
       icon={MonitorPlay}
       title={t(`show.seat.picture${says}`)}
       why={t(copied ? "show.seat.pictureHow" : "show.seat.pictureWhy")}
+      long={!!copied}
     >
       <Button variant="outline" className="px-3 py-2 text-sm" onClick={async () => setCopied(await copyUnseen(link()))}>
         {copied ? <Check size={16} /> : <Copy size={16} />}

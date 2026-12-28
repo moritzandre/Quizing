@@ -233,6 +233,24 @@ describe("a guest's page", () => {
     expect(says("offline:choice")).toContain("Yourconnectionisgone");
   });
 
+  it("knows that we have answered, even if it was loaded again since", () => {
+    const after = (type, answered, live) => {
+      const room = roomAt(`ask:${type}`);
+      return letters(draw({ ...room, live: { ...room.live, answered, ...live } }));
+    };
+    for (const hide of [true, false]) {
+      remembers({ ...checked(), hide });
+      for (const type of ["choice", "number", "typeit", "spectrum", "map"]) {
+        const ours = after(type, ["mira"]);
+        expect(ours, type).toContain("Youranswerisin");
+        // (what is written goes into a field: an empty one would look as if nothing had been said)
+        expect(ours.includes("Changeit"), type).toBe(["number", "typeit", "spectrum"].includes(type));
+        expect(after(type, ["ole"]), type).not.toContain("Youranswerisin");
+        expect(after(type, ["mira"], { qKey: "the last one" }), type).not.toContain("Youranswerisin");
+      }
+    }
+  });
+
   it("begins with a check of buzzer and sound, once in an evening", () => {
     remembers();
     expect(letters(draw(roomAt("lobby")))).toContain("Pressspaceonce");

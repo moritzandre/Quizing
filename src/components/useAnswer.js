@@ -18,13 +18,15 @@ import { playSound } from "../lib/sound.js";
  * @param {{buzz: Function, sendPin: Function, sendAnswer: Function}} props.on
  * @returns `turn` = who has the buzzer: "free", "mine", "theirs", or "out" if we were wrong and the others may try
  *   first; `faster` = whoever has it, if it isn't us, and `ours` = that is our own team, or our own chat; `edit` =
- *   another answer that hasn't been sent yet, `pick` = one that is sent right away
+ *   another answer that hasn't been sent yet, `pick` = one that is sent right away; `begun` = one of the two has
+ *   happened at this question
  */
 export function useAnswer({ state, deviceId, me, on }) {
   const [myPin, setMyPin] = useState(null);
   const [pinSent, setPinSent] = useState(false);
   const [answer, setAnswer] = useState(null);
   const [answerSent, setAnswerSent] = useState(false);
+  const [begun, setBegun] = useState(false);
 
   const phase = state?.phase || "idle";
   const qKey = state?.qKey;
@@ -49,6 +51,7 @@ export function useAnswer({ state, deviceId, me, on }) {
     setPinSent(false);
     setAnswer(null);
     setAnswerSent(false);
+    setBegun(false);
   }, [qKey, asked, needsPass, admitted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mine = !!lockedBy && lockedBy === deviceId;
@@ -81,19 +84,23 @@ export function useAnswer({ state, deviceId, me, on }) {
     pinSent,
     answer,
     answerSent,
+    begun,
     edit(value) {
       setAnswer(value);
       setAnswerSent(false);
+      setBegun(true);
     },
     placePin(lat, lng) {
       setMyPin({ lat, lng });
       setPinSent(true);
+      setBegun(true);
       on.sendPin(lat, lng);
       playSound("select");
     },
     pick(value) {
       setAnswer(value);
       setAnswerSent(true);
+      setBegun(true);
       on.sendAnswer(value);
       playSound("select");
     },

@@ -67,6 +67,8 @@ function Peek({ look, label }) {
  * @param {{id?: string, name: string, color?: string, emoji?: string}} props.me
  * @param {{buzz: Function, sendPin: Function, sendAnswer: Function}} props.on
  * @param {boolean} [props.late] What was said last is still on its way to the host.
+ * @param {boolean} [props.known] The host has an answer of ours. (This page may have been loaded again since then, and
+ *   doesn't know any more what it was.)
  * @param {?string[]} [props.signs] What stands in front of the options everywhere; null = letters.
  * @param {boolean} [props.keys] It listens to the keyboard. What it takes, nobody else on the page hears about.
  * @param {boolean} [props.hideMine] What was picked is only shown while the eye is held down.
@@ -81,7 +83,8 @@ function Peek({ look, label }) {
  */
 export default function ShowPad(props) {
   const { state, deviceId, me, on, late = false, signs, keys = false, hideMine = false } = props;
-  const { open = true, still = false, trial = false, id = "idle", idle = null, className = "", children } = props;
+  const { known = false, open = true, still = false, trial = false } = props;
+  const { id = "idle", idle = null, className = "", children } = props;
   const { t, lang } = useI18n();
   const front = useFront();
   const desk = useDesk();
@@ -100,8 +103,9 @@ export default function ShowPad(props) {
 
   const ask = open && phase !== "idle" ? `${phase}-${qKey}-${asked}` : null;
   const buzzing = phase === "buzz";
-  const sent = phase === "map" ? mine.pinSent : answerSent;
-  const hidden = hideMine && sent && !peek;
+  const forgotten = known && !mine.begun; // what we have answered
+  const sent = forgotten || (phase === "map" ? mine.pinSent : answerSent);
+  const hidden = forgotten || (hideMine && sent && !peek);
   const value = phase === "text" ? String(answer ?? "").trim() || null : phase === "slider" ? (answer ?? 50) : answer;
 
   /* ---- what can be done ---- */
@@ -117,7 +121,9 @@ export default function ShowPad(props) {
   useEffect(() => setPressed(false), [turn, ask]);
 
   const send = () => {
-    if (value != null && !answerSent) pick(value);
+    if (value == null || sent) return;
+    pick(value);
+    field.current?.blur(); // (the next space is no part of it any more, and a phone puts its keyboard away)
   };
   const choose = (at) => {
     pick(at);
@@ -128,10 +134,9 @@ export default function ShowPad(props) {
   };
   /** Into the field; what has been sent already is opened once more. */
   const goType = () => {
-    const again = answerSent;
-    if (again && hideMine) flushSync(() => edit(answer));
+    if (hidden) flushSync(() => edit(answer));
     field.current?.focus();
-    if (again) field.current?.select?.();
+    if (sent) field.current?.select?.();
   };
 
   /* ---- the keys ---- */
@@ -142,7 +147,7 @@ export default function ShowPad(props) {
     keydown(e) {
       if (!ask || still || document.querySelector('[aria-modal="true"]')) return;
       const focus = focusOf(document.activeElement);
-      const now = { phase, turn, count: options.length, signs, sent: answerSent, focus };
+      const now = { phase, turn, count: options.length, signs, sent, focus };
       const { act, at, tap } = keyAct(e, now) ?? {};
       if (!act) return;
       e.stopPropagation(); // (the host's page has keys of its own)
@@ -180,10 +185,11 @@ export default function ShowPad(props) {
   }, [keys]);
 
   // At a computer, whoever is asked to type can type right away. (On a phone, the keyboard would cover everything.)
+  // Not before the last answer has been put away: until then, there may be no field.
   const typing = ["number", "text", "slider"].includes(phase);
   useEffect(() => {
-    if (ask && typing && hand && !still) field.current?.focus({ preventScroll: true });
-  }, [ask, typing, hand, still]);
+    if (ask && typing && hand && !still && !sent) field.current?.focus({ preventScroll: true });
+  }, [ask, typing, hand, still, sent]);
 
   /* ---- how things stand, in one line ---- */
   const list = signs || LETTERS;
@@ -271,10 +277,11 @@ export default function ShowPad(props) {
       )}
     </form>
   );
+  /** `reads` = how the page understands it, in a line below; null = the field has such a line of its own. */
   const written = (input, reads = "") =>
     card(
       <>
-        <div className="relative">
+        <div className={`relative [&_input]:h-14 ${veil && !hidden ? "[&_p]:invisible" : ""}`}>
           {hidden ? covered : input}
           {hideMine && !sent && (
             <button
@@ -290,9 +297,11 @@ export default function ShowPad(props) {
             </button>
           )}
         </div>
-        <p className="mt-1.5 h-6 text-center font-semibold tabular-nums text-stone-600 dark:text-stone-300">
-          {!hidden && !veil && reads}
-        </p>
+        {(hidden || reads != null) && (
+          <p className="mt-1.5 h-6 text-center font-semibold tabular-nums text-stone-600 dark:text-stone-300">
+            {!hidden && !veil && reads}
+          </p>
+        )}
       </>,
     );
   const writing = {
@@ -385,8 +394,9 @@ export default function ShowPad(props) {
     ),
     number: () =>
       written(
-        <NumberField value={answer} onChange={edit} placeholder="0" {...writing} />,
-        answer != null && `= ${writeNumber(answer, lang)}`,
+        // (without a keyboard, it needs the key for the minus that some phones lack)
+        <NumberField value={answer} onChange={edit} phone={!hand} placeholder="0" {...writing} />,
+        hand ? answer != null && `= ${writeNumber(answer, lang)}` : null,
       ),
     text: () =>
       written(
@@ -453,7 +463,7 @@ export default function ShowPad(props) {
         onShaken={() => setNo(false)}
         onClick={away ? () => typing && field.current?.focus() : undefined}
       >
-        {shown && hideMine && sent && !buzzing && <Peek look={setPeek} label={t("show.seat.hold")} />}
+        {shown && !buzzing && hideMine && sent && !forgotten && <Peek look={setPeek} label={t("show.seat.hold")} />}
       </StatusLine>
       <Swap
         id={shown ? `${ask}-${turn}` : id}

@@ -10,9 +10,10 @@ import { Check } from "lucide-react";
  * @param {React.ElementType} props.icon Until then.
  * @param {string} props.title
  * @param {string} [props.why] A second, smaller line.
+ * @param {boolean} [props.long] It is more than one line, and gets the room before `children` do.
  * @param {import("react").ReactNode} [props.children] Something to press: at its end, or below if the text needs the room.
  */
-export default function Lamp({ on, icon: Icon, title, why, children }) {
+export default function Lamp({ on, icon: Icon, title, why, long = false, children }) {
   const Sign = on ? Check : Icon;
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
@@ -24,7 +25,7 @@ export default function Lamp({ on, icon: Icon, title, why, children }) {
       >
         <Sign size={20} strokeWidth={2.75} />
       </span>
-      <span className="min-w-44 flex-1">
+      <span className={`flex-1 ${long ? "min-w-60" : "min-w-44"}`}>
         <span className="block text-pretty font-semibold leading-snug">{title}</span>
         {why && (
           <span className="block text-pretty text-sm leading-snug text-stone-600 dark:text-stone-300">{why}</span>

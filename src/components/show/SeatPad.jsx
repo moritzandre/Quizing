@@ -196,7 +196,7 @@ export default function SeatPad(props) {
   const { room, scene, mine, earned, offline, look, check, hideMine, onUse, still = false, blank = false } = props;
   const { t } = useI18n();
   const desk = useDesk();
-  const { state, present, alive, deviceId, late, signs } = room;
+  const { state, present, live, alive, deviceId, late, signs } = room;
   const ready = alive && !offline;
   const me = { id: mine?.id, ...look };
 
@@ -220,8 +220,8 @@ export default function SeatPad(props) {
     return {
       id: "toy",
       idle: line("good", Check, "show.seat.set"),
-      // (in space, everybody climbs into a rocket that stands right here)
-      content: <Toy look={look} says className="space:landscape:hidden" />,
+      // (in space, everybody climbs into a rocket that stands right here; and on a phone, who jumps needs room above them)
+      content: <Toy look={look} says className="max-sm:pt-7 space:landscape:hidden" />,
     };
   };
   const during = () => {
@@ -252,6 +252,7 @@ export default function SeatPad(props) {
           : { buzz: used(room.buzz), sendPin: used(room.sendPin), sendAnswer: used(room.sendAnswer) }
       }
       late={late}
+      known={!!mine && live?.qKey === state?.qKey && !!live?.answered.includes(mine.id)}
       signs={signs}
       keys={desk}
       hideMine={hideMine}
