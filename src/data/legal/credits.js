@@ -117,8 +117,8 @@ export const CONTENTS = [
     name: "[Esri](https://www.esri.com)",
     use: { en: "the pictures of maps and satellites", de: "die Karten- und Satellitenbilder" },
     by: {
-      en: "Maps: © Esri, HERE, Garmin, OpenStreetMap contributors. Satellite: © Esri, Maxar, Earthstar Geographics",
-      de: "Karten: © Esri, HERE, Garmin, OpenStreetMap-Mitwirkende. Satellit: © Esri, Maxar, Earthstar Geographics",
+      en: "Maps: Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community. Satellite: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
+      de: "Karten: Esri, HERE, Garmin, © OpenStreetMap-Mitwirkende und die GIS User Community. Satellit: Esri, Vantor, Earthstar Geographics und die GIS User Community",
     },
   },
   {
@@ -141,14 +141,14 @@ export const CONTENTS = [
     name: "[List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)",
     use: { en: "keeps ugly names out of shows", de: "hält hässliche Namen aus Shows heraus" },
     by: {
-      en: `${licence("CC BY 4.0")}, © Shutterstock, Inc. Changed: joined with the next list and written without accents`,
-      de: `${licence("CC BY 4.0")}, © Shutterstock, Inc. Verändert: mit der nächsten Liste vereint und ohne Akzente geschrieben`,
+      en: `${licence("CC BY 4.0")}, © 2012–2020 Shutterstock, Inc. Changed: joined with the next list and written without accents`,
+      de: `${licence("CC BY 4.0")}, © 2012–2020 Shutterstock, Inc. Verändert: mit der nächsten Liste vereint und ohne Akzente geschrieben`,
     },
   },
   {
     name: "[@2toad/profanity](https://github.com/2Toad/Profanity)",
     use: { en: "keeps them out as well", de: "hält sie ebenfalls heraus" },
-    by: { en: `${licence("MIT")}, © 2Toad`, de: `${licence("MIT")}, © 2Toad` },
+    by: `${licence("MIT")}, © 2019 2Toad`,
   },
   {
     name: "[Flagpedia](https://flagpedia.net)",
@@ -164,7 +164,7 @@ export const CONTENTS = [
     by: { en: "allowed for free fan projects, see below", de: "für kostenlose Fanprojekte erlaubt, siehe unten" },
   },
   {
-    name: "[ESPN](https://www.espn.com/nfl/)",
+    name: "[ESPN](https://www.espn.com/nfl/), [NFL](https://www.nfl.com)",
     use: { en: "portraits of NFL players", de: "Porträts von NFL-Spielern" },
     by: {
       en: "only linked, all rights remain with their owners",

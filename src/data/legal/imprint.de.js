@@ -17,9 +17,10 @@ const creditsTable = (list) => ({
 /**
  * @param {object} site
  * @param {{email: string, missing: string[]}} site.operator see data/operator.js
+ * @param {boolean} site.database Is there a player database?
  * @param {?string} [site.licences] where the full texts of all licences are, if they are there
  */
-export function imprint({ operator, licences }) {
+export function imprint({ operator, database, licences }) {
   const me = operator.email ? `an [${operator.email}](mailto:${operator.email})` : "an die Adresse oben";
   return [
     {
@@ -45,7 +46,11 @@ export function imprint({ operator, licences }) {
       title: "Stimmt etwas nicht, oder gehört etwas dir?",
       body: [
         `Schreib ${me}. Ist in einem mitgelieferten Quiz etwas falsch, oder gehört dir etwas darin, ändere ich es oder nehme es heraus.`,
-        "Quizze, die andere gebaut haben, stehen nicht auf dieser Seite, sondern auf deren Geräten. Wende dich dafür an die, die sie gemacht haben.",
+        `Quizze, die andere gebaut haben, stehen nicht auf dieser Seite, sondern auf deren Geräten. Wende dich dafür an die, die sie gemacht haben.${
+          database
+            ? " Von den Quizzen angemeldeter Hosts gibt es außerdem eine [Sicherung](#/privacy/database), die nur ich sehen kann."
+            : ""
+        }`,
       ],
     },
     {

@@ -7,13 +7,18 @@ import tailwindcss from "@tailwindcss/vite";
 /** The full texts of all licences: the end of the imprint links to them. */
 const LICENCES = "licenses.txt";
 
-/** Vite collects the licences of everything that comes as JavaScript. This adds those that come as styles and fonts. */
-const licencesOfStyles = {
-  name: "licences-of-styles",
+/** Vite collects the licences of what comes as JavaScript. This adds those of the fonts, the styles and a word list. */
+const otherLicences = {
+  name: "other-licences",
   apply: "build",
   writeBundle({ dir }) {
-    for (const name of ["@fontsource-variable/baloo-2", "@fontsource/press-start-2p", "tailwindcss"]) {
-      const text = readFileSync(new URL(`node_modules/${name}/LICENSE`, import.meta.url), "utf8");
+    const packages = ["@fontsource-variable/baloo-2", "@fontsource/press-start-2p", "tailwindcss"];
+    const files = [
+      ...packages.map((name) => [name, `node_modules/${name}/LICENSE`]),
+      ["@2toad/profanity", "src/data/unwantedWords.license.txt"],
+    ];
+    for (const [name, file] of files) {
+      const text = readFileSync(new URL(file, import.meta.url), "utf8");
       appendFileSync(join(dir, LICENCES), `\n## ${name}\n\n${text.trim()}\n`);
     }
   },
@@ -29,5 +34,5 @@ export default defineConfig({
   server: { host: true },
   preview: { host: true },
   build: { license: { fileName: LICENCES } },
-  plugins: [react(), tailwindcss(), licencesOfStyles],
+  plugins: [react(), tailwindcss(), otherLicences],
 });
