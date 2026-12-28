@@ -32,12 +32,12 @@ export const STAGE = {
     "show.stage.chat.choice": "The chat types what stands in front of the answer.",
     "show.stage.chat.number": "The chat types its guesses, and the middle one counts.",
     "show.stage.chat.slider": "The chat types numbers from 0 to 100, and the middle one counts.",
-    "show.stage.chat.map": "The chat names a field of the map, like K5.",
+    "show.stage.chat.map": "The chat names a field, like K5.",
     "show.stage.chat.text": "The chat just types it as well.",
     "show.stage.chat.buzz": "The chat just types the answer.",
     "show.stage.chat.crowd": "The chat is the crowd.",
     // (a chat gets nothing for being quick: it sees everything a few seconds later)
-    "show.stage.quick": "Quick players get up to {n}% extra",
+    "show.stage.quick": "Quick players: up to {n}% extra",
 
     // the table is done, the chats have some seconds left: what viewers read, and what guests read
     "show.stage.counting": "Votes are in. We're counting",
@@ -79,11 +79,11 @@ export const STAGE = {
     "show.stage.chat.choice": "Der Chat schreibt, was vor der Antwort steht.",
     "show.stage.chat.number": "Der Chat schreibt seine Tipps, und der mittlere zählt.",
     "show.stage.chat.slider": "Der Chat schreibt Zahlen von 0 bis 100, und die mittlere zählt.",
-    "show.stage.chat.map": "Der Chat nennt ein Feld der Karte, zum Beispiel K5.",
+    "show.stage.chat.map": "Der Chat nennt ein Kartenfeld, etwa K5.",
     "show.stage.chat.text": "Der Chat schreibt sie einfach hin.",
     "show.stage.chat.buzz": "Der Chat schreibt die Antwort einfach hin.",
     "show.stage.chat.crowd": "Der Chat ist die Menge.",
-    "show.stage.quick": "Schnelle Spieler bekommen bis zu {n} % extra",
+    "show.stage.quick": "Schnelle Spieler: bis zu {n} % extra",
 
     "show.stage.counting": "Stimmen sind drin. Wir zählen",
     "show.stage.chatVotes": "Der Chat stimmt noch ab",

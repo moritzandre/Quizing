@@ -34,9 +34,16 @@
 .qn-double .qn-spare {
   display: block;
 }
-/* A long word is only broken when even the smallest size is too large for it. */
-.qn-double [data-lines] {
+/* A long word is only broken when even the smallest size is too large for it, or when a size says so. */
+.qn-double:not([data-broken]) [data-lines] {
   overflow-wrap: normal !important;
+}
+/* A category has a hyphen then (syllables.js). Names don't: it would look like a part of them. */
+.qn-board [data-lines] {
+  hyphens: none;
+}
+[data-broken] .qn-board [data-lines] {
+  hyphens: manual;
 }
 /* Where there isn't room for all of them: the newest ones, or the best. */
 [data-keep="8"] .qn-newest > :nth-last-child(n + 9),
@@ -164,6 +171,33 @@
 .qn-media.qn-under .qn-read {
   opacity: 0;
 }
+
+/* ---- between the questions ---- */
+/* a round's rules (RoundRules.jsx) */
+.qn-rules > .qn-read {
+  margin-top: 0;
+  gap: 0.75rem;
+  font-size: 2.5rem;
+}
+/* how far the quiz is: made for a page that is twice as high */
+.qn-trail {
+  zoom: 1.5;
+}
+.qn-trail:empty {
+  display: none;
+}
+/* the winner's name stands on their step, not on the trophy (Podium.jsx) */
+.qn-prize button .font-bold {
+  display: none;
+}
+/* the board's tiles (Board.jsx): the points are as large as there is room for them, in whole pixels of the font
+   (`text-xl` is the plain tile of kit.jsx) */
+.qn-board .font-pixel,
+.qn-board .text-xl {
+  font-size: round(down, min(52cqh, 74cqw / var(--digits)), 0.5rem) !important;
+  line-height: 1;
+}
+
 /* ---- one scene goes, the next one comes: the same way as everywhere (motion.css), only not as far ---- */
 .qn-picture .qn-swap-in {
   animation-name: qn-big-in;

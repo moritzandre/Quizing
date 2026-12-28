@@ -8,7 +8,6 @@
 import { clipLadderActive, onlyHeard, openCards } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { TYPES } from "../../ui.jsx";
-import { useWindowSize } from "../../useWindowSize.js";
 import { chatsPlay, contentOf, nowOf, voicesOf } from "../onStage.js";
 import Auction from "./Auction.jsx";
 import Choice from "./Choice.jsx";
@@ -55,9 +54,6 @@ const MELTS = {
   clip: (q, loud) => clipLadderActive(q) && (!q.values || (loud && !onlyHeard(q))),
 };
 
-/** The stage is about twice as wide as it is high: two things fit side by side. */
-const WIDE = 1.85;
-
 /**
  * @typedef {object} Body What every scene is given.
  * @property {string} type the round's
@@ -80,10 +76,11 @@ const WIDE = 1.85;
  * @param {object} props.room
  * @param {boolean} props.loud
  * @param {string} [props.category] of the tile that was chosen
+ * @param {number} props.shape see Body
+ * @param {boolean} props.wide
  */
-export default function BigQuestion({ room, loud, category = "" }) {
+export default function BigQuestion({ room, loud, category = "", shape, wide }) {
   const { t } = useI18n();
-  const { w, h } = useWindowSize();
   const { present } = room;
   const { roundType: type, roundTitle, qKey, q = {} } = present;
   const now = nowOf(room);
@@ -116,8 +113,6 @@ export default function BigQuestion({ room, loud, category = "" }) {
         worth && { id: "worth", text: t("show.stage.worth", { n: now.value }), look: "gold", beats: true },
         type === "jeopardy" && q.points > 0 && { id: "points", text: String(q.points), look: "gold" },
       ].filter(Boolean);
-  const shape = w / h;
-  const wide = shape >= WIDE;
   return (
     <Scene
       type={type}

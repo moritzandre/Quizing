@@ -27,10 +27,11 @@ const lengths = ({ ask, say, cols = 1, rows = 1, tile = 112, pic = 200, share = 
   "--least": rem(field),
   "--names": names,
 });
-const marks = ({ ask, say, cols = 1, side = false, keep, names, bare = false, plain = false }) => ({
+const marks = ({ ask, say, cols = 1, side = false, keep, names, bare = false, plain = false, broken = false }) => ({
   "data-side": side ? "" : undefined,
   "data-bare": bare ? "" : undefined,
   "data-plain": plain ? "" : undefined,
+  "data-broken": broken ? "" : undefined,
   "data-cols": cols,
   "data-keep": keep,
   "data-names": names,
@@ -43,6 +44,7 @@ const marks = ({ ask, say, cols = 1, side = false, keep, names, bare = false, pl
     names != null && `names ${names}`,
     bare && "bare",
     plain && "plain",
+    broken && "broken",
   ]
     .filter(Boolean)
     .join(" "),

@@ -21,6 +21,7 @@
  * @property {number} [names] so many rows of who said what (2 unless it says something else)
  * @property {boolean} [bare] without what isn't really needed
  * @property {boolean} [plain] the question without anything on its edge
+ * @property {boolean} [broken] a word may be broken where there is no room for all of it
  * @property {number} [field] a field of the map is at least so wide
  * @property {number} [tile] a digit or letter of a puzzle
  * @property {number} [pic] how high a picture among hints is
@@ -49,8 +50,68 @@ export const SPOKEN = [
   ...LAST,
 ];
 
+const bare = { bare: true };
+const broken = { broken: true };
+
+/** What a round is called, how it is played, and what a chat does in it. Below it there are its rules and the way the quiz
+    takes, if there is room for both, or only the rules (`keep`), or nothing. Beside the gate … */
+const BESIDE_THE_GATE = [
+  ...each(size(104, 48, 1, 1), {}, { keep: 1 }),
+  ...each(size(96, 48, 1, 1), {}, { keep: 1 }),
+  ...each(size(88, 44, 1, 2), {}, { keep: 1 }),
+  ...each(size(80, 44, 2, 2), {}, { keep: 1 }),
+  ...each(size(72, 44, 2, 2), {}, { keep: 1 }, bare),
+  ...each(size(64, 44, 2, 2), { keep: 1 }, bare),
+  ...each(size(64, 40, 3, 3), { keep: 1 }, bare),
+  size(56, 40, 3, 3, bare),
+  ...LAST.map((last) => ({ ...last, ...bare })),
+];
+/** … or below it (`pic` = so much of the height belongs to the gate, at least). */
+const BELOW_THE_GATE = [
+  size(88, 48, 1, 1, { pic: 272 }),
+  size(80, 44, 2, 1, { pic: 240 }),
+  size(80, 44, 2, 2, { pic: 208 }),
+  ...each(size(72, 44, 2, 2, { pic: 176 }), {}, bare),
+  ...each(size(64, 40, 2, 2, { pic: 144 }), {}, bare),
+  size(64, 40, 3, 3, { pic: 112, ...bare }),
+  ...LAST.map((last) => ({ ...last, pic: 96, ...bare })),
+];
+export const introSizes = (wide) => (wide ? BESIDE_THE_GATE : BELOW_THE_GATE);
+
+/** The names of the categories, above the tiles of a jeopardy board. */
+export const CATEGORIES = [
+  [48, 1],
+  [44, 1],
+  [44, 2],
+  [40, 2],
+  [36, 2],
+  [32, 2],
+  [32, 3],
+  [28, 3],
+  [32, 3, broken],
+  [28, 3, broken],
+  [24, 4, broken],
+  [20, undefined, broken],
+].map(([say, lines, more]) => size(say, say, undefined, lines, more));
+
 const memo = new Map();
 const once = (key, make) => memo.get(key) ?? memo.set(key, make()).get(key);
+
+/** A name or a sentence that has room for one line, or for two small ones. @param {number} most the largest type */
+export const lineSizes = (most) =>
+  once(`line ${most}`, () => {
+    const smaller = (list) => list.filter((say) => say < most);
+    return [
+      ...[most, ...smaller([48, 44, 40, 36, 32])].map((say) => [say, 1]),
+      ...smaller([32, 30, 28, 26]).flatMap((say) => [
+        [say, 2],
+        [say - 2, 1],
+      ]),
+      // (names of channels are often one long word)
+      ...smaller([28, 24, 20]).map((say) => [say, 2, broken]),
+      [16, undefined, broken],
+    ].map(([say, lines, more]) => size(say, say, undefined, lines, more));
+  });
 
 const BESIDE = { cols: 1, side: true };
 
@@ -320,7 +381,6 @@ export const listSizes = (n, shape) => {
     const ways = [best, best > 1 ? best - 1 : 2].map((cols) => ({ cols, rows: Math.ceil(n / cols) }));
     const all = (ask, say, askLines, sayLines, more) =>
       each(size(ask, say, askLines, sayLines, more), ...(ask < 64 ? ways : [ways[0]]));
-    const bare = { bare: true };
     const plain = { bare: true, plain: true };
     return [
       ...all(80, 52, 1, 1),

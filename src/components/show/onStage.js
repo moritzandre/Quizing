@@ -8,7 +8,7 @@
    Pure. Texts come out as the names they have in i18n/show/stage.js.
    ==================================================================== */
 
-import { BATCH_NATIVE_INPUT } from "../../lib/model.js";
+import { BATCH_NATIVE_INPUT, chatDevice } from "../../lib/model.js";
 import { chatPart } from "../../lib/stream/chatRound.js";
 
 /** What `live` says about the question that is on. (It can be a moment behind `present`, or ahead of it.) */
@@ -34,6 +34,15 @@ export const chatsPlay = ({ show, live }) => !!live?.show?.chats.length || !!sho
 
 /** Is there anybody who answers by themselves, and not only a chat? */
 export const peoplePlay = ({ show }) => !!show?.cast.some((one) => !one.chat && !one.asks);
+
+/**
+ * Whose chat this is, if its name says so: "Mara" for "Mara's chat", and null for "The chat" (or for somebody who isn't one).
+ * @param {{id: string, name: string}} chat one of `live.standings`
+ * @returns {?string}
+ */
+export const streamerOf = ({ show }, chat) =>
+  show?.cast.find((one) => !one.chat && one.name && chatDevice(one.channel) === chat.id && chat.name.includes(one.name))
+    ?.name ?? null;
 
 const CHAT_DOES = { number: "number", spectrum: "slider", map: "map", typeit: "text", crowdsays: "crowd" };
 
