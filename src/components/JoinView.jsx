@@ -9,33 +9,13 @@
    ==================================================================== */
 
 import { useEffect, useRef, useState } from "react";
-import {
-  Radio,
-  Wifi,
-  WifiOff,
-  Check,
-  MapPin,
-  ListChecks,
-  Hash,
-  Keyboard,
-  SlidersHorizontal,
-  Loader2,
-  Trophy,
-  LogOut,
-  Lock,
-  Plus,
-  BarChart3,
-  ChevronLeft,
-  Zap,
-  X,
-} from "lucide-react";
+import { Radio, Wifi, WifiOff, Check, Loader2, Trophy, LogOut, Lock, Plus, BarChart3, ChevronLeft } from "lucide-react";
 import { usePlayerRoom } from "./useRoom.js";
 import { usePlayerbase } from "./usePlayerbase.js";
 import {
   FOCUS,
   BAR,
   ON_SCENE,
-  PLATE,
   SCENE_PLATE,
   POINTS_FLIGHT,
   inputCls,
@@ -56,13 +36,11 @@ import { emitCue } from "../lib/cues.js";
 import { DEPARTURE, crewOf } from "../lib/launch.js";
 import Countdown from "./Countdown.jsx";
 import Glide from "./Glide.jsx";
-import Swap from "./Swap.jsx";
-import LeafletMap from "./LeafletMap.jsx";
+import Pad from "./Pad.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition, useFollowEdition } from "./EditionProvider.jsx";
 import { useAwake } from "./useAwake.js";
-import { AvatarGlobe, Backdrop, BigBuzzer, Confetti, FirstBadge } from "./kit.jsx";
-import NumberField from "./NumberField.jsx";
+import { AvatarGlobe, Backdrop, Confetti } from "./kit.jsx";
 
 /** Stable small hash → spread default avatars so unconfigured phones still differ. */
 const hashIdx = (s, n) => {
@@ -89,10 +67,6 @@ export default function JoinView({ code }) {
   const [pickedColor, setPickedColor] = useState(() => PLAYER_COLORS[hashIdx(room.deviceId, PLAYER_COLORS.length)]);
   const [joined, setJoined] = useState(false);
   const [lastJoin, setLastJoin] = useState(null); // cached join for reconnect-on-reload
-  const [myPin, setMyPin] = useState(null);
-  const [pinSent, setPinSent] = useState(false);
-  const [answer, setAnswer] = useState(null);
-  const [answerSent, setAnswerSent] = useState(false);
   const [passInput, setPassInput] = useState(""); // room join passphrase the player types
   // playerbase pre-join flow
   const [reselect, setReselect] = useState(false); // show the picker even if a player is chosen
@@ -108,14 +82,8 @@ export default function JoinView({ code }) {
   const [pinError, setPinError] = useState(false);
   const [savedStats, setSavedStats] = useState(false);
 
-  const phase = room.state?.phase || "idle";
-  const qKey = room.state?.qKey;
-  const asked = room.state?.asked; // a new one whenever a question is put, even the same one again
-  const mapTile = room.state?.mapTile === "satellite" ? "satellite" : "map";
-  const lockedBy = room.state?.lockedBy || null;
   const teams = room.state?.teams || null; // (a list of them = this is a team game)
   const team = teams?.find((tm) => tm.id === teamId)?.id || null; // the one we have picked, if it still is there
-  const options = room.state?.options || [];
   // Optional no-login join gate: the host set a passphrase; we must enter it.
   const needsPass = !!room.state?.needsPass;
   const admitted = (room.state?.admitted || []).includes(room.deviceId);
@@ -128,24 +96,6 @@ export default function JoinView({ code }) {
   const myEntity = ranked.find((e) => (e.deviceIds || []).includes(room.deviceId)) || null;
   const myScore = myEntity ? myEntity.score : null;
   const myRank = myEntity ? myEntity.place + 1 : null;
-
-  // A new question: our last pin and answer are history. When it is the same one again, the host's
-  // page has been loaded anew and doesn't know them any more, so we tell it once more.
-  const askedOf = useRef(null);
-  useEffect(() => {
-    if (!room.state || (needsPass && !admitted)) return; // the host is away for a moment, or has to let us in first
-    const again = qKey != null && askedOf.current === qKey;
-    askedOf.current = qKey;
-    if (again) {
-      if (pinSent) room.sendPin(myPin.lat, myPin.lng);
-      if (answerSent) room.sendAnswer(answer);
-      return;
-    }
-    setMyPin(null);
-    setPinSent(false);
-    setAnswer(null);
-    setAnswerSent(false);
-  }, [qKey, asked, needsPass, admitted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Celebrate a points gain: stars fly up to our score, and when they land it counts up
   // to a coin's sound (or a climb, if our rank improved). Tracks the previous score/rank
@@ -250,16 +200,6 @@ export default function JoinView({ code }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joined, pb.configured, pb.currentId, room.state, room.deviceId, code]);
 
-  const iLocked = lockedBy && lockedBy === room.deviceId;
-  // We (or our team) were wrong: the others may try first.
-  const sitOut = !lockedBy && !!room.state?.out.includes(room.deviceId);
-  const misses = room.state?.misses || 0;
-  const hadIt = useRef(false);
-  useEffect(() => {
-    if (iLocked) playSound("first");
-    else if (hadIt.current && misses) playSound("wrong");
-    hadIt.current = !!iLocked;
-  }, [iLocked]); // eslint-disable-line react-hooks/exhaustive-deps
   const online = room.status === "connected";
   const needsTeam = !!teams;
   // In a team game without one of its teams: we were here before it became one, or ours is gone.
@@ -276,27 +216,6 @@ export default function JoinView({ code }) {
   const ready = (!needsTeam || !!team) && (!needsPass || !!pass); // we have what it takes to get in
   const canJoin = !!draftName.trim() && ready;
 
-  /** Another answer, which hasn't been sent yet. */
-  const edit = (value) => {
-    setAnswer(value);
-    setAnswerSent(false);
-  };
-  const placePin = (lat, lng) => {
-    setMyPin({ lat, lng });
-    setPinSent(true);
-    room.sendPin(lat, lng);
-    playSound("select");
-  };
-  const pick = (value) => {
-    setAnswer(value);
-    setAnswerSent(true);
-    room.sendAnswer(value);
-    playSound("select");
-  };
-  const buzz = () => {
-    room.buzz();
-    playSound("buzz");
-  };
   // Leave the room + forget the cached join. Configured ⇒ back to the picker.
   const switchPlayer = () => {
     removeKey("lastJoin");
@@ -448,52 +367,14 @@ export default function JoinView({ code }) {
       id: pb.configured ? pb.currentId : null,
     });
 
-  const letters = ["A", "B", "C", "D", "E", "F"];
   /** A form that does this when it is sent, be it with the button or the keyboard. */
   const submit = (fn) => (e) => {
     e.preventDefault();
     fn();
   };
 
-  // Who was faster than us. In team mode that can be our own team.
-  const faster = (lockedBy && !iLocked && ranked.find((e) => (e.deviceIds || []).includes(lockedBy))) || null;
-  const ours = !!faster && faster.id === myId;
-
   // ---- shared fragments ----
   const field = "mb-1 text-sm font-medium text-stone-600 dark:text-stone-300";
-  /** What to do here, on a plate over the scenery, and whether it pays to be quick. */
-  const task = (Icon, text) => (
-    <div className="mb-3 flex shrink-0 flex-wrap items-center gap-1.5">
-      <p className={`flex items-center gap-2 text-sm font-medium ${PLATE}`}>
-        <Icon size={16} className="shrink-0" /> {text}
-      </p>
-      {room.state?.quick && !answerSent && (
-        <p className={`qn-pop flex items-center gap-1 text-sm font-semibold ${PLATE}`}>
-          <Zap size={15} className="shrink-0 fill-amber-400 text-amber-500" /> {t("join.quick")}
-        </p>
-      )}
-    </div>
-  );
-  /** Our answer hasn't got through to the host yet. */
-  const underWay = (
-    <>
-      <Loader2 size={15} className="mr-1.5 inline animate-spin" />
-      {t("join.underWay")}
-    </>
-  );
-  /** Whether our answer has been sent. */
-  const sentNote = (sent, yes, no) => (
-    <p
-      key={`${sent}-${room.late}`}
-      className={`mt-3 shrink-0 text-center text-sm ${
-        !sent
-          ? "text-stone-600 dark:text-stone-200"
-          : `qn-pop font-semibold ${room.late ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`
-      } ${SCENE_PLATE}`}
-    >
-      {!sent ? no : room.late ? underWay : yes}
-    </p>
-  );
   const roomLine = (
     <div className="mb-1 flex shrink-0 items-center gap-2 text-stone-500 dark:text-stone-400">
       <Radio size={18} />
@@ -849,189 +730,6 @@ export default function JoinView({ code }) {
       </>,
     );
 
-  // ---- playing: what the host's question asks of us ----
-  const submitButton = (disabled, onClick) =>
-    answerSent ? (
-      <p
-        key={room.late}
-        className={`qn-pop mt-4 rounded-lg px-4 py-3.5 text-center text-base font-semibold ${
-          room.late
-            ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-        }`}
-      >
-        {room.late ? underWay : t("join.submitted")}
-      </p>
-    ) : (
-      <Button
-        type={onClick ? "button" : "submit"}
-        variant="accent"
-        className="mt-4 w-full px-6 py-3.5 text-base"
-        disabled={disabled}
-        onClick={onClick}
-      >
-        {t("join.submit")}
-      </Button>
-    );
-  /** Something to type; `value` is what would be sent (null = nothing to send yet). */
-  const typed = (Icon, text, value, input) => (
-    <div className="my-auto py-2">
-      {task(Icon, text)}
-      <form className={`${cardCls} p-4`} onSubmit={submit(() => value != null && pick(value))}>
-        {input}
-        {submitButton(value == null)}
-      </form>
-    </div>
-  );
-  const asks = {
-    buzz: () =>
-      iLocked ? (
-        <div className="m-auto py-2 text-center">
-          <FirstBadge />
-          <h2 className="text-3xl font-bold">
-            <Words text={t("join.youreInFirst")} />
-          </h2>
-          <p className={`mt-2 ${ON_SCENE}`}>{t("join.answerOutLoud")}</p>
-        </div>
-      ) : lockedBy ? (
-        <div className="m-auto py-2 text-center">
-          {faster && (
-            <div className="qn-float mb-4">
-              <Avatar color={faster.color} emoji={faster.emoji} name={faster.name} size={104} className="qn-hop" />
-            </div>
-          )}
-          <h2 className="text-2xl font-bold">
-            <Words
-              text={
-                ours
-                  ? t("join.teamFirst")
-                  : faster
-                    ? t("join.fasterName", { name: faster.name })
-                    : t("join.someoneBuzzed")
-              }
-            />
-          </h2>
-          <p className={`mt-2 text-sm ${ON_SCENE}`}>{t(ours ? "join.answerOutLoud" : "join.waitNext")}</p>
-        </div>
-      ) : sitOut ? (
-        <div className="m-auto py-2 text-center">
-          <div className="qn-shake relative mx-auto mb-4 w-fit">
-            <Avatar {...look} name={room.name} size={104} className="opacity-60 grayscale" />
-            <span className="absolute -bottom-2 -right-3 rounded-full border-4 border-white bg-red-600 p-1.5 text-white dark:border-stone-900">
-              <X size={26} strokeWidth={4} />
-            </span>
-          </div>
-          <h2 className="text-2xl font-bold">
-            <Words text={t("join.wasWrong")} />
-          </h2>
-          <p className={`mt-2 text-sm ${ON_SCENE}`}>
-            {t("join.othersTry")}
-            {room.state.retry && ` ${t("join.backSoon")}`}
-          </p>
-        </div>
-      ) : (
-        <div className="m-auto py-2">
-          <BigBuzzer color={look.color} label={t("join.buzz")} onClick={buzz} />
-        </div>
-      ),
-    map: () => (
-      <>
-        {task(MapPin, t("join.tapMap"))}
-        <div className="min-h-0 flex-1">
-          <LeafletMap
-            key={`${qKey}-${asked}`}
-            answer={myPin ? { lat: myPin.lat, lng: myPin.lng, label: room.name } : undefined}
-            onPick={placePin}
-            tileLayer={mapTile}
-            className="h-full w-full"
-          />
-        </div>
-        {sentNote(pinSent, t("join.pinSent"), t("join.noPin"))}
-      </>
-    ),
-    choice: () => (
-      <div className="my-auto py-2">
-        {task(ListChecks, t("join.tapAnswer"))}
-        <div className="qn-stagger grid gap-2.5" style={{ "--after": "0.15s" }}>
-          {options.map((opt, oi) => {
-            const selected = answer === oi;
-            return (
-              <button
-                key={oi}
-                onClick={() => pick(oi)}
-                className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-4 text-left text-lg font-medium transition duration-300 ease-spring active:scale-95 ${FOCUS} ${
-                  selected
-                    ? "scale-[1.03] border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-500/10 dark:text-indigo-100"
-                    : "border-stone-200 bg-white text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
-                }`}
-              >
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-pixel text-xs transition-colors ${
-                    selected
-                      ? "bg-indigo-600 text-white"
-                      : "bg-stone-100 text-stone-500 dark:bg-stone-700 dark:text-stone-200"
-                  }`}
-                >
-                  {letters[oi]}
-                </span>
-                <span className="min-w-0 flex-1">{opt}</span>
-                {selected && <Check size={20} className="qn-pop shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
-        {sentNote(answerSent, t("join.submitted"), t("join.tapAnswer"))}
-      </div>
-    ),
-    number: () =>
-      typed(
-        Hash,
-        t("join.enterNumber"),
-        answer,
-        <NumberField phone value={answer} onChange={edit} placeholder="0" aria-label={t("join.enterNumber")} />,
-      ),
-    text: () =>
-      typed(
-        Keyboard,
-        t("join.typeAnswer"),
-        String(answer ?? "").trim() || null,
-        <input
-          type="text"
-          autoComplete="off"
-          autoCapitalize="none"
-          placeholder="…"
-          aria-label={t("join.typeAnswer")}
-          className={`${inputCls} text-center text-2xl font-bold`}
-          value={answer ?? ""}
-          onChange={(e) => edit(e.target.value)}
-        />,
-      ),
-    slider: () => (
-      <div className="my-auto py-2">
-        {task(SlidersHorizontal, t("join.slideGuess"))}
-        <div className={`${cardCls} p-4`}>
-          <div className="mb-2 flex items-center justify-between gap-3 text-sm font-semibold text-stone-600 dark:text-stone-300">
-            <span className="min-w-0 flex-1 truncate text-left">◂ {options[0] || ""}</span>
-            <span className="min-w-0 flex-1 truncate text-right">{options[1] || ""} ▸</span>
-          </div>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            className="w-full accent-violet-500"
-            value={answer ?? 50}
-            onChange={(e) => edit(+e.target.value)}
-          />
-          <p className="mt-2 text-center text-3xl font-bold tabular-nums text-violet-600 dark:text-violet-400">
-            {answer ?? 50}
-          </p>
-          {submitButton(false, () => pick(answer ?? 50))}
-        </div>
-      </div>
-    ),
-  };
-
   // ---- between the questions: the standings, or a toy until the quiz starts ----
   const leaderboard = () => (
     <>
@@ -1107,7 +805,7 @@ export default function JoinView({ code }) {
     </div>
   );
 
-  // What is on the screen, and its name for Swap: a new name flies in.
+  // What is on the screen while nothing is asked (see Pad), and its name for Swap: a new name flies in.
   const locked = needsPass && !admitted;
   const playing = joined && !locked && !stray;
   const [id, content] = !joined
@@ -1116,13 +814,11 @@ export default function JoinView({ code }) {
       ? locked
         ? ["pass", passGate]
         : ["team", teamGate]
-      : asks[phase]
-        ? [`${phase}-${qKey}-${asked}-${iLocked ? "first" : lockedBy ? "late" : sitOut ? "out" : ""}`, asks[phase]]
-        : launching
-          ? ["launch", () => <Countdown />]
-          : ranked.length && !waiting
-            ? [ended ? "end" : "board", leaderboard]
-            : [soon ? "soon" : "lobby", lobby];
+      : launching
+        ? ["launch", () => <Countdown />]
+        : ranked.length && !waiting
+          ? [ended ? "end" : "board", leaderboard]
+          : [soon ? "soon" : "lobby", lobby];
 
   const headIcon = `rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-100 hover:text-stone-700 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100 ${FOCUS}`;
   return (
@@ -1200,12 +896,18 @@ export default function JoinView({ code }) {
         )}
       </div>
 
-      <Swap
+      <Pad
+        state={room.state}
+        deviceId={room.deviceId}
+        me={{ id: myId, name: room.name, ...look }}
+        on={room}
+        late={room.late}
+        open={playing}
         id={id}
         className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-5 pt-1"
       >
         {content()}
-      </Swap>
+      </Pad>
     </div>
   );
 }
