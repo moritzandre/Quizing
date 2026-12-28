@@ -44,7 +44,7 @@ export const OPERATOR = readOperator({
 });
 
 /**
- * May anybody open a show on this site? As long as it is false, the studio lies behind the same sign-in as all hosting.
- * (Guests, helpers and the picture for OBS never need one.)
+ * May anybody host on this site, shows included? As long as it is false, the studio lies behind the same sign-in as all
+ * hosting. (Players, guests, helpers and the picture for OBS never need one, and without a player database there is none.)
  */
 export const OPEN_STUDIO = false;

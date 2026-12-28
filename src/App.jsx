@@ -21,6 +21,7 @@ import { uid, deepClone, str, normalizeQuiz, normalizeGame, nextNonEmpty, summar
 import { SAMPLE } from "./data/sampleQuiz.js";
 import { NERD_QUIZ } from "./data/nerdQuiz.js";
 import { NFL_QUIZ } from "./data/nflQuiz.js";
+import { OPEN_STUDIO } from "./data/operator.js";
 import { XMAS_QUIZZES } from "./data/xmasQuiz.js";
 import { ON_SCENE, colorAt, emojiAt } from "./components/ui.jsx";
 import { Backdrop, Fx } from "./components/kit.jsx";
@@ -94,13 +95,15 @@ function App() {
 
   const room = useHostRoom();
   const admin = useAdmin();
-  // Host surfaces (build / start / host a room) are gated behind admin sign-in
-  // ONLY when Supabase is configured. Unconfigured (offline/LAN) stays fully
-  // open, exactly as before — the SDK is tree-shaken out and admin is dormant.
+  // Host surfaces (build / start / host a room, and the studio) are gated behind admin sign-in
+  // ONLY when Supabase is configured, and not if whoever runs this site has opened it to everybody
+  // (data/operator.js). Unconfigured (offline/LAN) stays fully open, exactly as before — the SDK is
+  // tree-shaken out and admin is dormant.
   // The remembered "host without it" choice only counts while the backend is
   // unreachable: once it answers again, the sign-in gate is back in force.
   const backendDown = isSupabaseConfigured && !admin.reachable;
-  const mayHost = !isSupabaseConfigured || (admin.ready && (admin.isAdmin || (backendDown && offlineHost)));
+  const mayHost =
+    !isSupabaseConfigured || OPEN_STUDIO || (admin.ready && (admin.isAdmin || (backendDown && offlineHost)));
 
   // The chats of a show: from the studio until it is ended, also while another page is up.
   const onShow = view.name === "studio" || (view.name === "play" && !!game?.show);
