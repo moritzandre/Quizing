@@ -101,7 +101,8 @@ function answerOf(asked, truth, knows, random, troll) {
       return cellAt((truth.lat ?? 0) + bell(random) * near * 25, (truth.lng ?? 0) + bell(random) * near * 40);
     case "text":
     case "buzz": {
-      if (!knows && random() < 0.6) return null; // (whoever has no idea what to type mostly keeps quiet)
+      // (whoever has no idea what to type mostly keeps quiet; but where nothing is wrong, everybody has an opinion)
+      if (!knows && truth.wrong && random() < 0.6) return null;
       const word =
         knows || !truth.wrong?.length
           ? pick(truth.answers?.length ? truth.answers : ["?"], random)

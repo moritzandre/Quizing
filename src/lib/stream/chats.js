@@ -56,6 +56,12 @@ const chatsFrom = (list) =>
       color: color || null,
     }));
 
+/** Whoever wants to be told something is told it until they have enough. */
+const letIn = (list) => (one) => {
+  list.add(one);
+  return () => void list.delete(one);
+};
+
 /** Without any news it stays the old one, so that nobody draws or sends the same thing again. */
 const keep = (was, is) => (was === is || JSON.stringify(was) === JSON.stringify(is) ? was : is);
 const keepEach = (was, is) =>
@@ -84,6 +90,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   let rehearsal = false;
 
   const listeners = new Set();
+  const others = { listen: new Set(), removed: new Set() }; // who has nothing to do with the game, see `listen`
   let snapshot = { channels: {}, ready: {}, names: {} };
   let news = null; // "some" = a new snapshot within a second, "big" = with the next beat
   let unwritten = false;
@@ -116,7 +123,9 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   let audience = real; // (in a rehearsal it is a made-up one)
 
   function hear(message, login) {
-    switch (audience.hear(message, login, settings)) {
+    const what = audience.hear(message, login, settings);
+    if (what === "vote" || what === "talk") others.listen.forEach((take) => take(message));
+    switch (what) {
       case "out":
         return takeOut({ user: message.user });
       case "in":
@@ -133,6 +142,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   /** Somebody, one message, or all that a chat has written is gone, everywhere and at once. */
   function takeOut(what) {
     audience.remove(what);
+    others.removed.forEach((forget) => forget(what));
     if (what.user) channels.forget(what.user);
     looked.clear(); // (also here nobody is to be found any more)
     changeAtOnce();
@@ -286,11 +296,18 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   const show = {
     /** How things stand: the same object until something has changed. */
     get: () => snapshot,
-    /** @param {() => void} hasChanged @returns {() => void} no more, thanks */
-    subscribe(hasChanged) {
-      listeners.add(hasChanged);
-      return () => void listeners.delete(hasChanged);
-    },
+    /** @type {(hasChanged: () => void) => () => void} what comes back says: no more, thanks */
+    subscribe: letIn(listeners),
+    /**
+     * Everything that is written from now on, for something beside the game: a survey (survey.js). Whoever doesn't want to
+     * be part of the show isn't in it.
+     * @type {(take: (message: object) => void) => () => void} see `chatMessage`
+     */
+    listen: letIn(others.listen),
+    /** … and what is to be forgotten of it, see `openChat`. @type {(forget: (what: object) => void) => () => void} */
+    removed: letIn(others.removed),
+    /** What the viewers of a rehearsal are asked there: somebody has to tell them, see `ask` in rehearsal.js. */
+    explain: channels.show,
     /** Some of the settings have changed. */
     set(patch) {
       const next = normalizeStudio({ ...settings, ...patch });

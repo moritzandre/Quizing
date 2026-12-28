@@ -543,6 +543,33 @@ describe("what else a chat says", () => {
   });
 });
 
+describe("somebody who asks a chat something beside the game", () => {
+  it("hears everybody, but nobody who doesn't want to be part of the show", async () => {
+    const { show, pass, say, news } = await open();
+    const heard = [];
+    const gone = [];
+    const listen = () => show.listen(({ user, text }) => heard.push(`${user}: ${text}`));
+    const enough = listen();
+    show.removed((what) => gone.push(what));
+    say("anna:Salami ben:pineapple!!");
+    say("bot:Salami", "mia", { bot: true });
+    say("anna:!out");
+    say("anna:Ham");
+    news("removed", { user: "ben" });
+    expect(heard).toEqual(["anna: Salami", "ben: pineapple!!"]);
+    expect(gone).toEqual([{ user: "anna" }, { user: "ben" }]);
+    enough();
+    say("cleo:Olives");
+    expect(heard).toHaveLength(2);
+    // (made-up viewers have to be told what they are asked)
+    listen();
+    show.rehearse(true);
+    show.explain({ phase: "text" }, { answers: ["Salami", "Ham"] });
+    pass(20);
+    expect(heard.filter((one) => /: (?:salami|ham)\b/i.test(one)).length).toBeGreaterThan(9);
+  });
+});
+
 describe("a reload of the page", () => {
   it("costs nobody anything", async () => {
     const before = await open({ chats: ["mia", "tom"] });
