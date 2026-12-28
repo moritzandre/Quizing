@@ -8,8 +8,8 @@
     <meta name="theme-color" content="#0c0a09" media="(prefers-color-scheme: dark)" />
     <title>Quiz Night</title>
     <script>
-      // Apply the saved (or OS-preferred) theme and the chosen edition before paint, to
-      // avoid a flash.
+      // Apply the saved (or OS-preferred) theme, the chosen edition and the wish for less motion
+      // (see src/lib/still.js) before paint, to avoid a flash.
       (function () {
         try {
           var root = document.documentElement.classList;
@@ -19,6 +19,7 @@
           }
           var e = localStorage.getItem("quiznight.edition");
           root.add(e === "xmas" || e === "farm" ? e : "space");
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) root.add("still");
         } catch (e) {}
       })();
     </script>

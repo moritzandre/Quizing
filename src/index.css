@@ -22,6 +22,11 @@
    (Of two plain utilities for one property the later in the style sheet wins, not the later class.) */
 @custom-variant soft (:where(&));
 
+/* Less motion: <html> wears `still` when the system asks for it, except where the picture is made for
+   others (lib/still.js). So Tailwind's own two variants ask for the class as well, not for the system. */
+@custom-variant motion-reduce (&:where(.still, .still *));
+@custom-variant motion-safe (&:where(html:not(.still), html:not(.still) *));
+
 /* A low window (a small laptop, the browser's bars taken off): decorations give way to what has to be tapped. */
 @custom-variant short (@media (max-height: 740px));
 
@@ -211,10 +216,8 @@ h2 {
 .qn-cell-in {
   animation: qn-cell-in 0.24s ease both;
 }
-@media (prefers-reduced-motion: reduce) {
-  .qn-cell-in {
-    animation: none;
-  }
+.still .qn-cell-in {
+  animation: none;
 }
 
 /* Bouncy hop — an avatar that just gained points on the live podium. */
@@ -320,22 +323,23 @@ h2 {
   pointer-events: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .qn-pop,
-  .qn-confetti-piece,
-  .qn-eq-bar,
-  .qn-hop,
-  .qn-score-pop,
-  .qn-float-up,
-  .qn-blink,
-  .qn-shake,
-  .qn-bob,
-  .qn-pulse {
-    animation: none;
-  }
-  .qn-climb-row {
-    transition: none;
-  }
+.still
+  :is(
+    .qn-pop,
+    .qn-confetti-piece,
+    .qn-eq-bar,
+    .qn-hop,
+    .qn-score-pop,
+    .qn-float-up,
+    .qn-blink,
+    .qn-shake,
+    .qn-bob,
+    .qn-pulse
+  ) {
+  animation: none;
+}
+.still .qn-climb-row {
+  transition: none;
 }
 
 /* Leaflet marker name labels — style the third-party tooltip DOM (can't reach

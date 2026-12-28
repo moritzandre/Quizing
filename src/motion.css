@@ -410,34 +410,31 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .qn-arrive,
-  .qn-stagger > *,
-  .qn-word,
-  .qn-drop,
-  .qn-walk,
-  .qn-widen,
-  .qn-rise,
-  .qn-swap-in,
-  .qn-swap-out,
-  .qn-leave,
-  .qn-veil,
-  .qn-sheet,
-  .qn-close,
-  .qn-win,
-  .qn-win::after,
-  .qn-float,
-  .qn-jumble,
-  .qn-settle,
-  .qn-thud,
-  .qn-chase,
-  .qn-beat,
-  .qn-count,
-  .qn-eyes {
-    animation: none !important;
-  }
-  .qn-seek,
-  .qn-win::after {
-    display: none;
-  }
+.still .qn-arrive,
+.still .qn-stagger > *,
+.still .qn-word,
+.still .qn-drop,
+.still .qn-walk,
+.still .qn-widen,
+.still .qn-rise,
+.still .qn-swap-in,
+.still .qn-swap-out,
+.still .qn-leave,
+.still .qn-veil,
+.still .qn-sheet,
+.still .qn-close,
+.still .qn-win,
+.still .qn-float,
+.still .qn-jumble,
+.still .qn-settle,
+.still .qn-thud,
+.still .qn-chase,
+.still .qn-beat,
+.still .qn-count,
+.still .qn-eyes {
+  animation: none !important;
+}
+.still .qn-seek,
+.still .qn-win::after {
+  display: none;
 }

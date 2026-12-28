@@ -270,30 +270,24 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .space .qn-panel::after,
-  .space .qn-key::after {
-    display: none !important;
-  }
-  .qn-orbit,
-  .qn-gate,
-  .qn-gate-badge,
-  .qn-runner,
-  .qn-flow,
-  .qn-ping,
-  .qn-bubble,
-  .qn-scan {
-    animation: none;
-  }
-  .qn-runner,
-  .qn-bubble,
-  .qn-scan,
-  .qn-holo-left,
-  .qn-holo-right {
-    display: none;
-  }
-  /* the gate stands open: the number has gone through already */
-  .qn-gate-number {
-    display: none;
-  }
+/* ---- less motion ---- */
+.space.still .qn-panel::after,
+.space.still .qn-key::after {
+  display: none !important;
+}
+.still .qn-orbit,
+.still .qn-gate,
+.still .qn-gate-badge,
+.still .qn-flow,
+.still .qn-ping {
+  animation: none;
+}
+/* (the gate stands open: its number has gone through already) */
+.still .qn-runner,
+.still .qn-bubble,
+.still .qn-scan,
+.still .qn-holo-left,
+.still .qn-holo-right,
+.still .qn-gate-number {
+  display: none;
 }

@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { isMuted, setMuted, playSound } from "../lib/sound.js";
+import { isStill } from "../lib/still.js";
 
 /**
  * Round-type metadata: icon + accent dot. Keys must match ROUND_TYPES in
@@ -300,9 +301,8 @@ export function Avatar({ color, emoji, name, size = 28, className = "" }) {
   );
 }
 
-/** True when the user asked for reduced motion (so animations can no-op). */
-export const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+/** True when nothing may move here (so animations can no-op). */
+export const prefersReducedMotion = isStill;
 
 /** How long the stars take that carry points to a score (ms): it starts counting when they land. */
 export const POINTS_FLIGHT = 650;

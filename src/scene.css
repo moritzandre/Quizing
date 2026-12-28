@@ -255,15 +255,13 @@
     transform: rotate(360deg);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .qn-after-gate,
-  .qn-bulb > .qn-lamp,
-  .qn-sway,
-  .qn-ring,
-  .qn-flame,
-  .qn-smoke,
-  .qn-shiver,
-  .qn-spin {
-    animation: none !important;
-  }
+.still .qn-after-gate,
+.still .qn-bulb > .qn-lamp,
+.still .qn-sway,
+.still .qn-ring,
+.still .qn-flame,
+.still .qn-smoke,
+.still .qn-shiver,
+.still .qn-spin {
+  animation: none !important;
 }

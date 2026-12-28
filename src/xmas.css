@@ -154,15 +154,14 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .xmas :is(.qn-panel, .qn-key, .qn-step)::before,
-  .xmas .qn-bulb,
-  .qn-eager {
-    animation: none !important;
-  }
-  /* the door is simply open already */
-  .qn-door-leaf {
-    animation: none;
-    transform: rotateY(-122deg);
-  }
+/* ---- less motion ---- */
+.xmas.still :is(.qn-panel, .qn-key, .qn-step)::before,
+.xmas.still .qn-bulb,
+.still .qn-eager {
+  animation: none !important;
+}
+/* the door is simply open already */
+.still .qn-door-leaf {
+  animation: none;
+  transform: rotateY(-122deg);
 }

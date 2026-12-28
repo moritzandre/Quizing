@@ -15,6 +15,7 @@
    ==================================================================== */
 
 import { onCue } from "../../lib/cues.js";
+import { isStill } from "../../lib/still.js";
 import { clamp, makeCanvas } from "./pixelTools.js";
 
 /** Screens faster than ~110 Hz are drawn on every second frame (ms). */
@@ -24,7 +25,7 @@ const TOO_SLOW = 25;
 const SAMPLE = 80; // frames
 
 const isNight = () => document.documentElement.classList.contains("dark");
-export const wantsStill = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+export const wantsStill = isStill;
 
 /** How many screen pixels an art pixel covers on a box of this size. */
 export const artPixel = (w, h) => clamp(Math.round(Math.min(w, h) / 270), 2, 5);
@@ -156,11 +157,14 @@ export function createStage(show) {
     undo?.();
   };
 
+  /** Something about the page is new: its size, the theme, or whether things may move. */
   const repaint = () => {
     const layer = top();
     if (!layer) return;
-    if (wantsStill()) drawStill();
-    else fit(layer);
+    cancelAnimationFrame(raf);
+    if (wantsStill()) return drawStill();
+    fit(layer);
+    raf = requestAnimationFrame(tick);
   };
 
   const start = () => {
@@ -189,8 +193,6 @@ export function createStage(show) {
     resize.observe(canvas.parentElement);
     repaint();
     if (scenery && !wantsStill()) draw(layer); // no empty first frame under an overlay
-    cancelAnimationFrame(raf);
-    if (!wantsStill()) raf = requestAnimationFrame(tick);
     if (!shown) canvas.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-out" });
     shown = true;
     return () => {
