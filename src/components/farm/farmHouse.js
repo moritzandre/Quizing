@@ -124,8 +124,8 @@ export function* farmhouse({ k, night, season, white }) {
   const time = season.time;
   const places = { windows: [], lanterns: [], chimneys: [] };
 
-  /* the chimney stands behind the ridge */
-  const [cx, cw] = [77, 13];
+  /* the chimney stands behind the ridge, beside the gable: its smoke has to stay away from the middle of the screen */
+  const [cx, cw] = [44, 13];
   rect(s, X(cx), Y(90), z(cw), z(34), (x, y) => {
     const row = Math.floor((y - Y(90)) / 3);
     const joint = (y - Y(90)) % 3 === 2 || (x - X(cx) + (row % 2) * 3) % 6 === 5;

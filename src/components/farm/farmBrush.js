@@ -279,9 +279,10 @@ export function put(s, piece, x, y, flip = false) {
 /* ---- what happens to a finished piece ---- */
 
 /**
- * The line around everything on a sheet, in the dark tone of what it runs along.
+ * The line around everything on a sheet, in the dark tone of what it runs along; on the side that the light comes from
+ * it is a softer one.
  * @param {Sheet} s Needs one free pixel all around (two for a heavy line).
- * @param {boolean} [heavy] Twice as wide on the side that lies in the shade.
+ * @param {boolean} [heavy] For something big: twice as wide in the shade, and as good as gone in the light.
  */
 export function outline(s, heavy = false) {
   const { w, h, px } = s;
@@ -289,18 +290,20 @@ export function outline(s, heavy = false) {
   const look = (list) => {
     for (const [i, c] of list) px[i] = c;
   };
+  const inLight = heavy ? 2 : 1; // so many tones lighter
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       if (px[i]) continue;
-      const next =
-        (y + 1 < h && px[i + w]) || (x + 1 < w && px[i + 1]) || (x > 0 && px[i - 1]) || (y > 0 && px[i - w]) || 0;
-      if (next) found.push([i, lineOf(next)]);
+      const lit = (y + 1 < h && px[i + w]) || (x + 1 < w && px[i + 1]) || 0;
+      const shaded = (x > 0 && px[i - 1]) || (y > 0 && px[i - w]) || 0;
+      if (lit || shaded) found.push([i, shaded ? lineOf(lit || shaded) : lineOf(lit) - inLight]);
     }
   look(found);
   if (!heavy) return s;
   const more = [];
   for (const [i, c] of found) {
+    if (c !== lineOf(c)) continue;
     const x = i % w;
     // (only where the piece is to the left of it, or above)
     if (x + 1 < w && !px[i + 1] && x > 0 && px[i - 1] && (px[i - 1] - 1) % TONES !== LINE) more.push([i + 1, c]);
@@ -442,6 +445,8 @@ const lies = (px, w, h, x, y) => {
 
 const FOG = 14; // how many steps there are from clear to gone …
 const LIT = 7; // … and from dark to right beside the lamp
+/** Which of these steps a pixel gets, dithered where one goes over into the next. */
+const lampStep = (glow, x, y) => Math.min(LIT, Math.floor(glow * LIT + bayer(x, y) * 0.98));
 const MOONLIT = [0.2, 0.1, 0.03, 0, 0, 0]; // how much of the moon lies on each tone
 const toward = (a, b, f) => a + (b - a) * f;
 const mixed = (a, b, f) => [toward(a[0], b[0], f), toward(a[1], b[1], f), toward(a[2], b[2], f)];
@@ -454,7 +459,9 @@ const WHITE = [255, 255, 255];
  * The colours of a day (or night) of the year.
  * @param {object} look From farmLooks.js.
  * @param {boolean} night
- * @returns {{day: number[][], own: number[][], look: object, night: boolean}}
+ * @returns {{day: number[][], own: number[][], inThisLight: Function, look: object, night: boolean}} `own` = every
+ *   palette number as it looks now, `day` = by day; `inThisLight(c, i, warm)` = the same for any other colour that is
+ *   the i-th tone of something (0 = light … LINE), `warm` = wood, straw, tomatoes: they keep some of their warmth at night
  */
 export function mixColours(look, night) {
   const tint = rgb(look.light?.tint || "#ffffff");
@@ -462,43 +469,38 @@ export function mixColours(look, night) {
   const [bright, dim] = [look.light?.bright ?? 0, look.light?.dim ?? 0];
   const dark = night ? rgb(look.dark.tint) : null;
   const moon = night ? rgb(look.dark.moon || "#a9d2ff") : null;
-  const day = [[0, 0, 0]];
-  const own = [[0, 0, 0]];
   const least = DEEPEST[night ? 1 : 0];
   const lifted = (c) => mixed(c, WHITE, Math.max(0, least - lightOf(c)) / 255);
+  const inThisLight = (c, i, warm) => {
+    if (night) {
+      // moonlight is cool, and what doesn't get any sinks into the blue
+      const { dim: much = 0.72, blue = 0.42 } = look.dark;
+      const lit = much * (1.16 - i * 0.07);
+      const [r, g, b] = warm ? [1.02, 0.88, 1.02] : [0.86, 0.97, 1.12];
+      const cool = mixed([c[0] * lit * r, c[1] * lit * g, c[2] * lit * b], dark, blue * (0.72 + i * 0.12));
+      return lifted(mixed(cool, moon, MOONLIT[i]));
+    }
+    // the light of the season: lit tones take on its colour, dark ones that of the shade
+    const tinted = mixed(c, [(c[0] * tint[0]) / 255, (c[1] * tint[1]) / 255, (c[2] * tint[2]) / 255], bright);
+    return lifted(mixed(tinted, deep, dim * (1 - lightOf(c) / 255) * (i === LINE ? 0.4 : 1)));
+  };
+  const day = [[0, 0, 0]];
+  const own = [[0, 0, 0]];
   for (const name of NAMES) {
-    const tones = look.paint?.[name] || MATERIALS[name];
     const given = night && look.paintNight?.[name];
-    tones.forEach((hex, i) => {
-      let c = rgb(hex);
-      if (SHINES.has(name)) {
-        day.push(c);
-        own.push(c);
-        return;
-      }
-      if (!night) {
-        // the light of the season: lit tones take on its colour, dark ones that of the shade
-        const l = lightOf(c) / 255;
-        c = mixed(c, [(c[0] * tint[0]) / 255, (c[1] * tint[1]) / 255, (c[2] * tint[2]) / 255], bright);
-        c = lifted(mixed(c, deep, dim * (1 - l) * (i === LINE ? 0.4 : 1)));
-        day.push(c);
-        own.push(c);
-        return;
-      }
-      day.push(c);
-      if (given) own.push(rgb(given[i]));
-      else {
-        // moonlight is cool, and what doesn't get any sinks into the blue
-        const { dim: much = 0.72, blue = 0.42 } = look.dark;
-        const lit = much * (1.16 - i * 0.07);
-        const [r, g, b] = WARM.has(name) ? [1.02, 0.88, 1.02] : [0.86, 0.97, 1.12];
-        c = mixed([c[0] * lit * r, c[1] * lit * g, c[2] * lit * b], dark, blue * (0.72 + i * 0.12));
-        own.push(lifted(mixed(c, moon, MOONLIT[i])));
-      }
+    (look.paint?.[name] || MATERIALS[name]).forEach((hex, i) => {
+      const c = rgb(hex);
+      const now = SHINES.has(name) ? c : given ? rgb(given[i]) : inThisLight(c, i, WARM.has(name));
+      day.push(night ? c : now);
+      own.push(now);
     });
   }
-  return { day, own, look, night };
+  return { day, own, inThisLight, look, night };
 }
+
+/** What lamplight makes of a colour: `now` = how it looks without, `day` = by day, `l` = how much of it there is. */
+const lamplit = (now, day, l) =>
+  mixed(now, [Math.min(255, day[0] * 1.12 + 12), Math.min(255, day[1] * 0.84 + 6), day[2] * 0.52], l * 0.92);
 
 /**
  * Turn a sheet into a picture, a few rows at a time.
@@ -516,18 +518,12 @@ export function* develop(s, { day, own, look }, { far = 0, mist, glow, rows } = 
   const { w, px } = s;
   const [from, to] = [Math.max(0, rows?.[0] ?? 0), Math.min(s.h, rows?.[1] ?? s.h)];
   const haze = rgb(look.haze);
-  const [lr, lg, lb] = [1.12, 0.84, 0.52]; // what lamplight does to a colour
   const tables = [];
   const table = (fog, lit) => {
     const f = fog / FOG;
-    const l = lit / LIT;
     const list = new Uint32Array(COUNT);
     for (let i = 1; i < COUNT; i++) {
-      let c = own[i];
-      if (l) {
-        const d = day[i];
-        c = mixed(c, [Math.min(255, d[0] * lr + 12), Math.min(255, d[1] * lg + 6), d[2] * lb], l * 0.92);
-      }
+      let c = lit ? lamplit(own[i], day[i], lit / LIT) : own[i];
       const shines = SHINES.has(NAMES[Math.floor((i - 1) / TONES)]);
       c = mixed(c, haze, clamp(shines ? f * 0.45 : f, 0, 1));
       list[i] = pack(Math.round(c[0]), Math.round(c[1]), Math.round(c[2]));
@@ -546,7 +542,7 @@ export function* develop(s, { day, own, look }, { far = 0, mist, glow, rows } = 
       if (!c) continue;
       const d = bayer(x, y);
       const fog = mist ? Math.min(FOG, base + Math.floor(mist(x, y) * FOG + d)) : base;
-      const lit = glow ? Math.min(LIT, Math.floor(glow[i] * LIT + d * 0.98)) : 0;
+      const lit = glow ? lampStep(glow[i], x, y) : 0;
       const n = fog * (LIT + 1) + lit;
       buf[out] = (tables[n] ??= table(fog, lit))[c];
     }
@@ -580,13 +576,52 @@ export function lampLight(w, h, lamps) {
   return glow;
 }
 
-/** A sheet that needs neither mist nor lamps, all at once. */
+/** A small sheet, all at once. */
 export function print2canvas(s, colours, air) {
   const job = develop(s, colours, air);
   for (;;) {
     const { done, value } = job.next();
     if (done) return value;
   }
+}
+
+/** Snow and hoarfrost on the pictures of the library (stencil.js), and which of our tones they are. */
+const CAPS = { "#ffffff": M.snow, "#e6f0fb": M.snow + 1, "#d9ecfb": M.snow + 1, "#bdd2ea": M.snow + 3 };
+
+/**
+ * A picture of the edition's library (crops.js, things.js) in the light of this valley, as if it had been painted here.
+ * @param {import("./stencil.js").Picture} picture As it looks by day.
+ * @param {object} colours From mixColours.
+ * @param {number | Float32Array} [glow] Lamplight on all of it, or for every pixel (0 … 1), see `lampLight`.
+ * @param {string[]} [flames] What shines by itself: the colour of these pixels, "" for all others.
+ * @returns {HTMLCanvasElement}
+ */
+export function inLight({ w, h, px }, { day, own, inThisLight }, glow = 0, flames) {
+  const known = new Map();
+  const toneOf = (hex) => {
+    if (CAPS[hex]) return [own[CAPS[hex]], day[CAPS[hex]]];
+    const c = rgb(hex);
+    const i = clamp(Math.round((1 - lightOf(c) / 255) * 6.2 - 0.6), 0, LINE);
+    return [inThisLight(c, i, c[0] > c[2] * 1.25 && c[0] >= c[1] * 0.98), c];
+  };
+  const canvas = makeCanvas(w, h);
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  const buf = new Uint32Array(img.data.buffer);
+  px.forEach((hex, i) => {
+    if (!hex) return;
+    const flame = flames?.[i];
+    const everywhere = typeof glow === "number";
+    const level = flame ? 0 : everywhere ? Math.round(glow * LIT) : lampStep(glow[i], i % w, Math.floor(i / w));
+    const key = flame || hex + level;
+    if (!known.has(key)) {
+      const [now, light] = flame ? [rgb(flame)] : toneOf(hex);
+      known.set(key, pack(...(level ? lamplit(now, light, level / LIT) : now).map(Math.round)));
+    }
+    buf[i] = known.get(key);
+  });
+  ctx.putImageData(img, 0, 0);
+  return canvas;
 }
 
 /** Where the points of a circle are, for petals and spokes: [[x, y], …] */

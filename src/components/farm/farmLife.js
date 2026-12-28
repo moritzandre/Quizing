@@ -359,9 +359,9 @@ function drawHalos(ctx, v, now, ox, oy) {
 
 /** Smoke from the chimneys: straight up on a windless winter's day, else it leans with the wind. */
 const CHIMNEY = {
-  snow: { n: 17, every: 0.72, rise: 7.5, lean: 0.1, size: 7 },
-  frost: { n: 17, every: 0.72, rise: 7.5, lean: 0.4, size: 7 },
-  mist: { n: 13, rise: 6, lean: 0.5, size: 6 },
+  snow: { n: 11, every: 0.95, rise: 7, lean: 0.1, size: 4.6, alpha: 0.7 },
+  frost: { n: 11, every: 0.95, rise: 7, lean: 0.4, size: 4.6, alpha: 0.7 },
+  mist: { n: 11, every: 0.8, rise: 6, lean: 0.5, size: 5, alpha: 0.7 },
 };
 const FAR_SMOKE = { n: 9, every: 1.1, rise: 2.6, lean: 0.4, size: 2.2, alpha: 0.55 };
 const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
