@@ -14,6 +14,11 @@
     "xmas:assets": "node scripts/xmas-assets.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/baloo-2": "^6.0.1",
+    "@fontsource/press-start-2p": "^6.0.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^2.5.1",
     "@supabase/supabase-js": "^2.108.2",
     "cropperjs": "^1.6.2",
     "leaflet": "^1.9.4",

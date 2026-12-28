@@ -1,5 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap");
+/* Both fonts come from our own server: nobody who opens the app is announced to a third party for it. */
+@import "@fontsource-variable/baloo-2/wght.css";
+@import "@fontsource/press-start-2p/400.css";
 @import "tailwindcss";
 @import "./motion.css";
 @import "./scene.css";
@@ -72,7 +73,7 @@
    touching every component (falls back to the system stack if it can't load). */
 h1,
 h2 {
-  font-family: "Baloo 2", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  font-family: "Baloo 2 Variable", ui-rounded, "Segoe UI", system-ui, sans-serif;
   letter-spacing: -0.01em;
 }
 
