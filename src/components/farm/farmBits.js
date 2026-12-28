@@ -1,0 +1,283 @@
+/* ====================================================================
+   FARM BITS — small pictures for whatever moves in the valley
+   --------------------------------------------------------------------
+   Framework-free. Smoke, petals and leaves, tufts of grass, the washing, the
+   swing, banks of mist and the glow around a lantern: painted once together
+   with the valley (farmPainter.js), moved by farmLife.js.
+   ==================================================================== */
+
+import { bayer } from "../pixelArt.js";
+import { clamp, fractal, makeCanvas, pack, rgb, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
+import { M, dot, limb, line, outline, oval, print, print2canvas, rect, sheet } from "./farmBrush.js";
+
+/** Paint a canvas pixel by pixel, some rows at a time: `colorAt(x, y)` = [r, g, b, a] or null. */
+function* pixelRows(w, h, colorAt) {
+  const canvas = makeCanvas(w, h);
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  const buf = new Uint32Array(img.data.buffer);
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i++) {
+      const c = colorAt(x, y);
+      if (c) buf[i] = pack(c[0], c[1], c[2], c[3]);
+    }
+    if (y % 12 === 11) yield;
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** The same for small pictures: all of it at once. */
+function pixels(w, h, colorAt) {
+  const job = pixelRows(w, h, colorAt);
+  let step;
+  do step = job.next();
+  while (!step.done);
+  return step.value;
+}
+
+/** Puffs of smoke, one for every radius: lit from the upper left. */
+export function smokePuffs({ look, night }, biggest) {
+  const tones = (look.smoke || (night ? ["#b9c9d8", "#7f94a8", "#566b82"] : ["#ffffff", "#eceff1", "#c6ced6"])).map(
+    rgb,
+  );
+  return Array.from({ length: biggest + 1 }, (_, r) => {
+    const size = r * 2 + 1;
+    return pixels(size, size, (x, y) => {
+      const [dx, dy] = [(x - r) / (r + 0.4), (y - r) / (r + 0.4)];
+      if (dx * dx + dy * dy > 1) return null;
+      return [...tones[clamp(Math.floor((0.42 + dx * 0.4 + dy * 0.5) * 3 + (bayer(x, y) - 0.5) * 0.8), 0, 2)], 255];
+    });
+  });
+}
+
+const PETALS = [["ab"], ["a", "b"], ["a ", "ab"], ["b"]];
+const LEAVES = [
+  [" ab", "abb", "bb "],
+  ["abb", " b "],
+  ["ab ", "abb", " bb"],
+  [" a", "ab", "b "],
+];
+/** What comes down from the tree: sets of pictures, each a turn of the same leaf. */
+export function flakes({ season, colours }) {
+  const petals = season.air === "petals";
+  const from = petals ? [M.leaf, M.leaf + 1, M.leaf + 2] : [M.leaf + 1, M.leaf + 2, M.leaf, M.red + 1, M.leaf + 3];
+  return from.map((m) =>
+    (petals ? PETALS : LEAVES).map((rows) => {
+      const s = sheet(rows[0].length, rows.length);
+      print(s, rows, 0, 0, { a: m, b: m + 1 });
+      return print2canvas(s, colours);
+    }),
+  );
+}
+
+/** A hot-air balloon, as big as it looks from a few miles away. */
+export function hotAirBalloon({ colours, k, look }) {
+  const s = sheet(Math.round(19 * k) + 2, Math.round(27 * k) + 2);
+  const [cx, r] = [Math.round(9 * k), 8.6 * k];
+  oval(s, cx, r, r, r, (x, y, a, b) => {
+    const gore = Math.floor(((a / Math.max(0.25, Math.sqrt(1.02 - b * b))) * 0.5 + 0.5) * 6);
+    return (gore % 2 ? M.cloth : gore % 4 ? M.yellow + 1 : M.red + 1) + clamp(Math.round(a + b * 0.8), 0, 2);
+  });
+  for (let j = 0; j < 5 * k; j++)
+    rect(s, cx - r * 0.62 + j * 0.9, r * 1.7 + j, r * 1.24 - j * 1.8, 1, (x) => (x < cx ? M.red + 1 : M.red + 2));
+  for (const dx of [-2, 2]) line(s, cx + dx * k, r * 2.1, cx + dx * 0.8 * k, r * 2.6, M.wood + 3);
+  rect(s, cx - 2 * k, r * 2.55, 4 * k, 3 * k, (x) => M.wood + (x < cx ? 2 : 3));
+  return print2canvas(s, colours, { far: (look.air.hills || 0) + 0.12 });
+}
+
+/** The glow around a lantern: `r` pixels far, in three rings that dissolve into each other. */
+export function halo(r, color = "#ffb14e") {
+  const c = rgb(color);
+  return pixels(r * 2 + 1, r * 2 + 1, (x, y) => {
+    const d = Math.hypot(x - r, y - r) / r;
+    if (d >= 1) return null;
+    const level = Math.floor((1 - d) ** 1.7 * 4 + bayer(x, y) * 0.9);
+    return level > 0 ? [...c, Math.min(200, level * 34)] : null;
+  });
+}
+
+/** Banks of mist, painted so that their ends fit together. */
+export function* fogBanks({ W, H, look, u, night }) {
+  // the moon shines into it
+  const color = rgb(look.haze).map((v, i) =>
+    night ? Math.round(v + ([196, 222, 212][i] - v) * 0.3) : Math.min(255, Math.round(v * 1.06)),
+  );
+  const cell = Math.ceil((W * 1.15) / 16);
+  const banks = [];
+  for (const [i, { y, h, alpha, speed, near }] of [
+    { y: 0.6, h: 0.2, alpha: 0.85, speed: 2.1, near: 0 },
+    { y: 0.7, h: 0.17, alpha: 0.72, speed: -1.5, near: 0 },
+    { y: 0.8, h: 0.15, alpha: 0.5, speed: 2.7, near: 1 },
+  ].entries()) {
+    const noise = valueNoise(seeded(110 + i), 16);
+    const high = Math.round(h * H);
+    banks.push({
+      picture: yield* pixelRows(cell * 16, high, (x, yy) => {
+        const v = yy / high;
+        const n = fractal(noise, x / cell, yy / (u * 0.045) + i * 9, 3);
+        const a = smooth(0.4, 0.78, n * (0.55 + 0.75 * Math.sin(clamp(v * 1.1, 0, 1) * Math.PI) ** 0.7));
+        const level = Math.floor(a * 5 + bayer(x, yy) * 0.9);
+        return level > 0 ? [...color, Math.min(235, level * 48)] : null;
+      }),
+      x: i * 190,
+      y: Math.round(y * H),
+      alpha,
+      speed,
+      near,
+    });
+    yield;
+  }
+  return banks;
+}
+
+/**
+ * The shadows that the clouds throw on the hills. `tile` wanders along, `canvas` is the hills with the shadows on them,
+ * see drawHills() in farmLife.js.
+ */
+export function* cloudShadows({ hills, look, u }) {
+  const { width: w, height: h } = hills.picture;
+  const noise = valueNoise(seeded(130), 16);
+  const color = rgb(look.light.shade);
+  const tile = yield* pixelRows(w, h, (x, y) => {
+    const n = fractal(noise, (x / w) * 16, y / (u * 0.05) + 3, 3);
+    const level = Math.floor(smooth(0.5, 0.62, n) * 2 + bayer(x, y) * 0.9);
+    return level > 0 ? [...color, level * 30] : null;
+  });
+  const canvas = makeCanvas(w, h);
+  return { tile, canvas, ctx: canvas.getContext("2d"), at: null };
+}
+
+/** The pictures of something that bends in the wind; `foot` = it stands on its foot, else it hangs from its top. */
+export function bends(picture, amounts, foot = true) {
+  const { width: w, height: h } = picture;
+  const room = Math.ceil(Math.max(...amounts.map(Math.abs)));
+  return amounts.map((by) => {
+    const c = makeCanvas(w + room * 2, h);
+    const ctx = c.getContext("2d");
+    const at = (y) => Math.round(by * (foot ? 1 - y / h : y / h) ** 1.3);
+    for (let y = 0; y < h; ) {
+      let rows = 1;
+      while (y + rows < h && at(y + rows) === at(y)) rows++;
+      ctx.drawImage(picture, 0, y, w, rows, room + at(y), y, w, rows);
+      y += rows;
+    }
+    return c;
+  });
+}
+
+/** Tufts of long grass, a few kinds of them, each with its pictures in the wind. */
+export function grassTufts({ colours, white, season, k }) {
+  const rnd = seeded(120);
+  const m = white ? M.straw : M.grass;
+  return Array.from({ length: 5 }, (_, kind) => {
+    const s = sheet(11, Math.round(11 * k) + 1);
+    for (let i = 0; i < 6; i++) {
+      const x = 2.5 + i * 1.1;
+      const high = (4 + rnd() * 5) * k;
+      line(
+        s,
+        x,
+        s.h - 1,
+        x + (i - 2.5) * 0.8 + (rnd() - 0.5) * 2,
+        s.h - 1 - high,
+        m + (white ? 1 : 0) + (i < 3 ? (rnd() < 0.5 ? 0 : 1) : 2 + (rnd() < 0.4 ? 1 : 0)),
+      );
+    }
+    if (kind === 1 && !white && season.time !== "autumn")
+      print(s, ["y"], 5, s.h - Math.round(9 * k), { y: M.yellow + 1 });
+    return bends(print2canvas(s, colours), [-1.4, -0.6, 0, 0.7, 1.5]);
+  });
+}
+
+const CLOTHES = {
+  shirt: ["bb   bb", "bccbccb", "Bbbbbb ", " bccccB", " bbbbbB", " bccccB", " BBBBBB"],
+  trousers: ["ddddddd", "ddddddD", "ddd ddD", "ddD ddD", "ddD ddD", "ddD ddD", "dDD dDD"],
+  sheet: [
+    "ccccccccccc",
+    "cccccccccCC",
+    "ccrccrccrCC",
+    "cccccccccCC",
+    "crccrccrcCC",
+    "cccccccccCC",
+    "ccccccccCCC",
+    "CCCCCCCCCCC",
+  ],
+  sock: ["rr ", "rR ", "rR ", "rrR", " RR"],
+  dress: [" p p ", " ppP ", " ppP ", "ppPPP", "pcpcP", "ppPPP", "ppPPPP"],
+  johns: ["rr   rr", "rrrrrrR", " rryrR ", " rrrrR ", " rryrR ", " rr rR ", " rR rR ", " rR rR "],
+};
+const DYES = {
+  b: M.blue + 1,
+  B: M.blue + 2,
+  c: M.cloth,
+  C: M.cloth + 2,
+  d: M.blue + 3,
+  D: M.blue + 4,
+  r: M.red + 1,
+  R: M.red + 2,
+  y: M.yellow + 1,
+  p: M.yellow,
+  P: M.yellow + 2,
+};
+
+/** The washing between two poles: `from`, `to` = where the line is tied. */
+export function washingLine({ colours, white }, from, to, names) {
+  const stiff = white;
+  const clothes = names.map((name, i) => {
+    const rows = CLOTHES[name];
+    const s = sheet(rows[0].length + 2, rows.length + (stiff ? 5 : 3));
+    print(s, rows, 1, 1, DYES);
+    outline(s);
+    if (stiff)
+      for (let x = 2; x < s.w - 2; x += 3) if (x % 2 === 0) rect(s, x, rows.length + 1, 1, 2 + (x % 3), M.water);
+    for (const x of [1, s.w - 3]) dot(s, x, 0, M.wood);
+    return { f: (i + 0.35) / names.length, sway: bends(print2canvas(s, colours), [-0.7, 0, 1.3, 2.4], false) };
+  });
+  return { from, to, sag: 3, clothes, stiff, color: white ? "#8a93ad" : "#e9e2cf" };
+}
+
+/** What hangs from the big branch: a swing, a tyre, a lantern, or a table for the birds. */
+export function swingFor({ season, colours, k, white, night }, hang) {
+  const { key } = season;
+  const z = (n) => Math.round(n * k);
+  const base = {
+    x: hang[0],
+    y: hang[1],
+    ropes: [0],
+    long: z(38),
+    mid: 0,
+    grip: 1,
+    color: night ? "#6d6a72" : "#8a6a44",
+  };
+  if (key === "snow") return { ...base, long: z(13), grip: 2, bird: true };
+  if (key === "mist") {
+    const s = sheet(11, 14);
+    limb(
+      s,
+      [
+        [5, 0, 0.5],
+        [5, 2, 0.5],
+      ],
+      () => M.coal + 2,
+    );
+    print(s, ["  kkk  ", " kkkkk ", " kgggk ", "kggggGk", "kggggGk", " kgGGk ", " kkkkk ", "  kkk  "], 2, 3, {
+      k: M.coal + 2,
+      g: night ? M.lamp + 1 : M.yellow + 1,
+      G: night ? M.lamp + 3 : M.yellow + 2,
+    });
+    return { ...base, long: z(19), picture: print2canvas(outline(s), colours), lamp: true };
+  }
+  if (key === "wheat") {
+    const s = sheet(16, 18);
+    oval(s, 7, 9, 6.4, 7.2, (x, y, a, b) => {
+      const d = Math.hypot(a, b);
+      return d < 0.52 ? 0 : M.coal + (a + b < -0.4 ? 1 : a + b < 0.5 ? 2 : 3) - (d > 0.7 && d < 0.8 ? 1 : 0);
+    });
+    return { ...base, long: z(27), grip: 3, picture: print2canvas(outline(s), colours) };
+  }
+  const s = sheet(14, 5);
+  rect(s, 1, 1, 12, 2, (x, y) => M.wood + (y === 1 ? 0 : 2) + (x > 9 ? 1 : 0));
+  if (white) rect(s, 1, 0, 12, 1, M.snow);
+  return { ...base, ropes: [-5, 4], picture: print2canvas(outline(s), colours) };
+}
