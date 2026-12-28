@@ -54,6 +54,28 @@ export function ticking(ms, act) {
 }
 
 /**
+ * Call `act` once in `ms` milliseconds: to the millisecond while the page is in front, and hardly later when it isn't.
+ * @param {number} ms
+ * @param {() => void} act
+ * @returns {() => void} Calls it off.
+ */
+export function after(ms, act) {
+  const due = performance.now() + ms;
+  let stop = null;
+  const calledOff = () => {
+    clearTimeout(timer);
+    stop?.();
+  };
+  const now = () => {
+    calledOff();
+    act();
+  };
+  const timer = setTimeout(now, ms);
+  stop = ticking(20, () => performance.now() >= due && now());
+  return calledOff;
+}
+
+/**
  * Call `act` every second, with the number of seconds that are over: one, or more if it is late.
  * @param {(secs: number) => void} act
  * @returns {() => void} Stops it.

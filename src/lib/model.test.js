@@ -2070,6 +2070,9 @@ describe("presenter payloads", () => {
     expect(buildLive(game()).volume).toBe(100); // full by default
     const t = buildLive(game(), { transport: { n: 3, action: "play", at: 2 }, soundOnTv: true, volume: 40 });
     expect(t.transport).toEqual({ n: 3, action: "play", at: 2 }); // for the third hint
+    expect(Object.keys(t.transport)).toEqual(["n", "action", "at"]); // (a living room knows no common start)
+    const shared = { n: 4, action: "play", at: null, pos: 1.25, t: 1_798_000_000_600 };
+    expect(normalizeLive(buildLive(game(), { transport: shared })).transport).toEqual(shared);
     expect(t.soundOnTv).toBe(true);
     expect(t.volume).toBe(40);
   });
@@ -2146,6 +2149,9 @@ describe("presenter payloads", () => {
       soundOnTv: true,
       volume: 25,
     });
+    const lost = { n: 2, action: "play", at: null };
+    expect(normalizeLive({ transport: { ...lost, pos: -3, t: 5 } }).transport).toEqual({ ...lost, pos: 0, t: 5 });
+    expect(normalizeLive({ transport: { ...lost, pos: 3, t: "now" } }).transport).toEqual(lost);
     const hacked = normalizeLive({ transport: { n: 2, action: "hack", at: {} } }).transport;
     expect(hacked).toEqual({ n: 2, action: "idle", at: null }); // bad action dropped
     expect(normalizeLive({ transport: { n: 2, action: "pause", at: 1 } }).transport.at).toBe(1);

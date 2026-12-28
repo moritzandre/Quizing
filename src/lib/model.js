@@ -2580,13 +2580,18 @@ function liveClock(raw) {
 
 /**
  * What the host's clip buttons did last (host <-> TV): the `n`th press, and which of the open hints or
- * clues it was for (`at`; null = whatever is playing).
+ * clues it was for (`at`; null = whatever is playing). Only while somebody plays from home it says besides how
+ * much of the clip is over (`pos`, seconds), and when that is (`t`, by the host's clock): see lib/clipTime.js.
  */
-const liveTransport = (raw) => ({
-  n: num(raw?.n, 0),
-  action: ["play", "pause", "restart"].includes(raw?.action) ? raw.action : "idle",
-  at: numOrNull(raw?.at),
-});
+const liveTransport = (raw) => {
+  const t = numOrNull(raw?.t);
+  return {
+    n: num(raw?.n, 0),
+    action: ["play", "pause", "restart"].includes(raw?.action) ? raw.action : "idle",
+    at: numOrNull(raw?.at),
+    ...(t == null ? {} : { pos: Math.max(0, num(raw.pos, 0)), t }),
+  };
+};
 
 /**
  * Build the light, frequently-changing presenter payload (topic: live).
