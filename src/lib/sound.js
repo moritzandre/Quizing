@@ -11,7 +11,7 @@
 
 import { emitCue } from "./cues.js";
 import { carolNotes, noteHz } from "../data/carols.js";
-import { FARM_SEQUENCES } from "./farmSounds.js";
+import { FARM_SEQUENCES, RINGS } from "./farmSounds.js";
 
 const MUTE_KEY = "quiznight.muted";
 
@@ -58,63 +58,230 @@ function audioCtx() {
   return ctx;
 }
 
-/** How loud, and when: up within `swell` seconds, like that for `hold`, and gone after `dur`. */
-function loudness(ac, t0, { gain, dur, swell, hold }) {
+/** Lead a parameter from point to point, evenly spread over `dur`. A single value simply stays. */
+function lead(param, points, { at, dur }) {
+  const [first, ...rest] = [].concat(points);
+  param.setValueAtTime(first, at);
+  rest.forEach((v, i) => param.exponentialRampToValueAtTime(v, at + (dur * (i + 1)) / rest.length));
+}
+
+/**
+ * How loud, and when: up within `swell` seconds, like that for `hold`, and gone after `dur`. With a `shape`, it goes
+ * up and down instead, from one share of `gain` to the next, evenly spread over the time that is left.
+ */
+function loudness(ac, { at, gain, dur, swell, hold = 0, shape }) {
   const g = ac.createGain();
+  const levels = (shape || [1]).map((share) => share * gain);
   g.gain.value = 0; // (a source can be one sample ahead of the next line, and noise is loud from the first one on)
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + swell);
-  g.gain.setValueAtTime(gain, t0 + swell + hold);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(levels[0], at + swell);
+  lead(g.gain, [...levels, 0.0001], { at: at + swell + hold, dur: dur - swell - hold });
   return g;
 }
 
 /** Schedule one tone; it can glide from `freq` to `to`. */
-function tone(ac, out, { freq, to, start = 0, dur = 0.18, type = "sine", gain = 0.16, swell = 0.015, hold = 0 }) {
-  const t0 = ac.currentTime + start;
+function tone(ac, out, { freq, to, at, dur = 0.18, type = "sine", gain = 0.16, swell = 0.015, hold, shape }) {
   const osc = ac.createOscillator();
   osc.type = type;
-  osc.frequency.setValueAtTime(freq, t0);
-  if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
-  osc.connect(loudness(ac, t0, { gain, dur, swell, hold })).connect(out);
-  osc.start(t0);
-  osc.stop(t0 + dur + 0.02);
+  lead(osc.frequency, to ? [freq, to] : freq, { at, dur });
+  osc.connect(loudness(ac, { at, gain, dur, swell, hold, shape })).connect(out);
+  osc.start(at);
+  osc.stop(at + dur + 0.02);
+  return osc;
 }
 
 /** A struck bell: the note plus two inharmonic partials that die away faster. */
-function bell(ac, out, { freq, start = 0, dur = 0.5, gain = 0.12 }) {
-  tone(ac, out, { freq, start, dur, gain });
-  tone(ac, out, { freq: freq * 2.76, start, dur: dur * 0.4, gain: gain * 0.35 });
-  tone(ac, out, { freq: freq * 5.4, start, dur: dur * 0.18, gain: gain * 0.18 });
+function bell(ac, out, { freq, at, dur = 0.5, gain = 0.12 }) {
+  tone(ac, out, { freq, at, dur, gain });
+  tone(ac, out, { freq: freq * 2.76, at, dur: dur * 0.4, gain: gain * 0.35 });
+  tone(ac, out, { freq: freq * 5.4, at, dur: dur * 0.18, gain: gain * 0.18 });
 }
 
 let noiseBuffer = null;
-/** Filtered noise, a short burst of it or a long roar; the filter can sweep from `freq` to `to`. */
-function noise(ac, out, step) {
-  const { start = 0, dur = 0.09, gain = 0.05, filter = "highpass", freq = 6500, to, swell = 0.008, hold = 0 } = step;
+/** Two seconds of noise that go on forever. */
+function hiss(ac, { at, dur }) {
   if (!noiseBuffer || noiseBuffer.sampleRate !== ac.sampleRate) {
     noiseBuffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noiseBuffer.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  const t0 = ac.currentTime + start;
   const src = ac.createBufferSource();
-  const f = ac.createBiquadFilter();
   src.buffer = noiseBuffer;
   src.loop = true;
+  src.start(at);
+  src.stop(at + dur + 0.02);
+  return src;
+}
+
+/** Filtered noise, a short burst of it or a long roar; the filter can sweep from `freq` to `to`, or along a list. */
+function noise(ac, out, step) {
+  const { at, dur = 0.09, gain = 0.05, filter = "highpass", freq = 6500, to, q, swell = 0.008, hold, shape } = step;
+  const f = ac.createBiquadFilter();
   f.type = filter;
-  f.frequency.setValueAtTime(freq, t0);
-  if (to) f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
-  src
-    .connect(f)
-    .connect(loudness(ac, t0, { gain, dur, swell, hold }))
-    .connect(out);
-  src.start(t0);
-  src.stop(t0 + dur + 0.02);
+  if (q) f.Q.value = q;
+  lead(f.frequency, to ? [freq, to] : freq, { at, dur });
+  hiss(ac, { at, dur }).connect(f).connect(loudness(ac, { at, gain, dur, swell, hold, shape })).connect(out);
+}
+
+const ringing = {}; // what a thing sounds like, as soon as it has been heard once
+/**
+ * The sound of something that has been struck or plucked: the knock itself, all its partials (RINGS in
+ * farmSounds.js) at once, and then one after the other falls silent. This is worked out once; a smaller thing is the
+ * same, played faster.
+ */
+function ringOf(ac, thing) {
+  const rate = ac.sampleRate;
+  if (ringing[thing]?.sampleRate === rate) return ringing[thing];
+  const { hz, partials, knock } = RINGS[thing];
+  const GONE = 7; // times as long as it takes to fall to a third: 60 dB
+  const longest = Math.max(...partials.map(([, , ring]) => ring));
+  const buffer = ac.createBuffer(1, Math.ceil(longest * GONE * rate), rate);
+  const d = buffer.getChannelData(0);
+  for (const [ratio, loud, ring] of partials) {
+    // a sine that dies away: every sample follows from the two before it
+    const turn = (2 * Math.PI * hz * ratio) / rate;
+    const fade = Math.exp(-1 / (ring * rate));
+    const a = 2 * fade * Math.cos(turn);
+    const b = fade * fade;
+    const end = Math.min(d.length, Math.ceil(ring * GONE * rate));
+    let before = 0;
+    let now = loud * fade * Math.sin(turn);
+    for (let i = 1; i < end; i++) {
+      d[i] += now;
+      const next = a * now - b * before;
+      before = now;
+      now = next;
+    }
+  }
+  let peak = 0;
+  for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+  for (let i = 0; i < d.length; i++) d[i] /= peak;
+  if (knock) {
+    const [loud, ring, top] = knock;
+    const share = 1 - Math.exp((-2 * Math.PI * top) / rate);
+    const level = loud / Math.sqrt(share / (2 - share)); // (what is filtered out doesn't make it any softer)
+    const end = Math.min(d.length, Math.ceil(ring * GONE * rate));
+    for (let i = 0, v = 0; i < end; i++) {
+      v += share * (Math.random() * 2 - 1 - v);
+      d[i] += v * level * Math.exp(-i / (ring * rate));
+    }
+  }
+  return (ringing[thing] = buffer);
+}
+
+/** Something is struck or plucked (`of` what: see RINGS) and damped after `dur`. A string can be bent `to` a note. */
+function struck(ac, out, { of: thing, freq, to, at, dur = 0.4, gain = 0.12 }) {
+  const { hz } = RINGS[thing];
+  const src = ac.createBufferSource();
+  src.buffer = ringOf(ac, thing);
+  src.playbackRate.value = freq / hz;
+  if (to) lead(src.playbackRate, [freq / hz, to / hz], { at, dur });
+  src.connect(loudness(ac, { at, gain, dur, swell: 0.001, hold: dur * 0.6 })).connect(out);
+  src.start(at);
+  src.stop(at + dur + 0.02);
+}
+
+/** Let the pitch of a source tremble, `hz` times a second and by so many cents. */
+function tremble(ac, osc, { hz, cents, at, dur }) {
+  const shake = ac.createOscillator();
+  const depth = ac.createGain();
+  depth.gain.value = 0;
+  depth.gain.setValueAtTime(cents, at);
+  shake.frequency.setValueAtTime(hz, at);
+  shake.connect(depth).connect(osc.detune);
+  shake.start(at);
+  shake.stop(at + dur + 0.02);
+}
+
+/** A wooden flute: every note begins with a breath, and a long one trembles once it is there. */
+function flute(ac, out, { freq, to, at, dur = 0.3, gain = 0.1 }) {
+  const osc = tone(ac, out, { freq, to, at, dur, type: "triangle", gain, swell: 0.03, hold: Math.max(0, dur - 0.1) });
+  if (dur > 0.35) tremble(ac, osc, { hz: 5.2, cents: 14, at: at + 0.18, dur: dur - 0.18 });
+  noise(ac, out, { at, dur: 0.08, gain: gain * 0.4, filter: "bandpass", freq: freq * 2, q: 2 });
+}
+
+/** Brass: two players who are never quite together, and the notes open up like a door. */
+function horn(ac, out, { freq, at, dur = 0.3, gain = 0.06, bright = 5 }) {
+  const f = ac.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.setValueAtTime(freq * 1.2, at);
+  f.frequency.exponentialRampToValueAtTime(freq * bright, at + 0.06);
+  f.frequency.exponentialRampToValueAtTime(freq * bright * 0.6, at + dur);
+  f.connect(loudness(ac, { at, gain, dur, swell: 0.035, hold: Math.max(0, dur - 0.11) })).connect(out);
+  for (const cents of [-3, 4]) {
+    const osc = ac.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, at);
+    osc.detune.setValueAtTime(cents, at);
+    osc.connect(f);
+    osc.start(at);
+    osc.stop(at + dur + 0.02);
+  }
+}
+
+/**
+ * An animal's voice. Its cords buzz along the points of `pitch`, some of them hoarsely, some of them trembling
+ * (`shake`: how many times a second, by how many cents). The mouth in front of them opens and shuts: its `formants`
+ * ([hz, how much louder in dB, how narrow], hz can be points as well) make a moo or a cluck of it, and what lies
+ * outside of its `band` stays inside. An old engine sounds the same way, only that its cords are very slow.
+ */
+function throat(ac, out, step) {
+  const { at, dur, pitch, formants = [], band, hoarse, shake, gain = 0.1, swell = 0.02, hold, shape } = step;
+  const osc = ac.createOscillator();
+  osc.type = "sawtooth";
+  lead(osc.frequency, pitch, { at, dur });
+  if (shake) tremble(ac, osc, { hz: shake[0], cents: shake[1], at, dur });
+  if (hoarse) {
+    const f = ac.createBiquadFilter();
+    const depth = ac.createGain();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(260, at);
+    depth.gain.value = 0;
+    depth.gain.setValueAtTime(hoarse, at);
+    hiss(ac, { at, dur }).connect(f).connect(depth).connect(osc.detune);
+  }
+  const shapes = [...formants.map((f) => ["peaking", ...f]), ["highpass", band[0]], ["lowpass", band[1]]];
+  const mouth = shapes.reduce((source, [type, hz, db = 0, q = 0.7]) => {
+    const f = ac.createBiquadFilter();
+    f.type = type;
+    lead(f.frequency, hz, { at, dur });
+    f.Q.value = q;
+    f.gain.value = db;
+    return source.connect(f);
+  }, osc);
+  mouth.connect(loudness(ac, { at, gain, dur, swell, hold, shape })).connect(out);
+  osc.start(at);
+  osc.stop(at + dur + 0.02);
 }
 
 /** How a step sounds; plain `tone` when a step names no voice. */
-const VOICES = { tone, bell, noise };
+const VOICES = { tone, bell, noise, struck, flute, horn, throat };
+
+/** Where it comes from: -1 is on the left, 1 on the right, and [-1, 1] passes by. */
+function placed(ac, out, { pan, at, dur = 0.2 }) {
+  if (pan == null) return out;
+  const [from, to = from] = [].concat(pan);
+  const side = ac.createStereoPanner();
+  side.pan.setValueAtTime(from, at);
+  side.pan.linearRampToValueAtTime(to, at + dur);
+  side.connect(out);
+  return side;
+}
+
+/** The other side of the valley: high tones get lost on the way here, and a moment later the hills answer. */
+function valley(ac, out, at) {
+  const haze = ac.createBiquadFilter();
+  haze.type = "lowpass";
+  haze.frequency.setValueAtTime(2400, at);
+  const way = ac.createDelay();
+  way.delayTime.setValueAtTime(0.19, at);
+  const hills = ac.createGain();
+  hills.gain.value = 0;
+  hills.gain.setValueAtTime(0.28, at);
+  haze.connect(out);
+  haze.connect(way).connect(hills).connect(out);
+  return haze;
+}
 
 const SEQUENCES = {
   reveal: [
@@ -337,6 +504,15 @@ export function setSoundEdition(edition) {
   set = SETS[edition] || SEQUENCES;
 }
 
+const turns = {};
+/** The steps of a sound. Some have several versions, which take turns: a crow doesn't always say the same. */
+function stepsOf(kind) {
+  const found = set[kind] || SEQUENCES[kind];
+  if (!Array.isArray(found?.[0])) return found;
+  turns[kind] = ((turns[kind] ?? -1) + 1) % found.length;
+  return found[turns[kind]];
+}
+
 let flight = null; // the sound of the last launch goes through here
 
 /** Break off the flight to the first round, or let it end (it is the only sound that goes on for longer). */
@@ -376,7 +552,7 @@ export function onAudible(act) {
 export function playSound(kind, detail) {
   emitCue(kind, detail);
   if (muted) return;
-  const seq = set[kind] || SEQUENCES[kind];
+  const seq = stepsOf(kind);
   if (!seq) return;
   try {
     const ac = audioCtx();
@@ -387,7 +563,14 @@ export function playSound(kind, detail) {
       out = flight = ac.createGain();
       flight.connect(ac.destination);
     }
-    seq.forEach((s) => VOICES[s.voice || "tone"](ac, out, s));
+    // (this clock goes on while we are still writing things down, and an ensemble has to start together)
+    const now = ac.currentTime;
+    let faraway = null;
+    for (const s of seq) {
+      const step = { ...s, at: now + (s.start || 0) };
+      const there = s.far ? (faraway ??= valley(ac, out, now)) : out;
+      VOICES[s.voice || "tone"](ac, placed(ac, there, step), step);
+    }
   } catch {
     /* audio unavailable */
   }

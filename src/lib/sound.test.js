@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { noteHz, parseBars } from "../data/carols.js";
 import { EDITIONS } from "./edition.js";
+import { DANCE, FARM_SEQUENCES, RIDE } from "./farmSounds.js";
 import { LAUNCH } from "./launch.js";
 
 const KINDS =
@@ -8,23 +10,31 @@ const KINDS =
   );
 /** What is only to be heard in one edition. */
 const OWN = { xmas: ["rattle", "unwrap", "jingle"], farm: ["sow", "bloom"] };
+/** So often a sound has to be played until all its versions have had their turn. */
+const versions = (kind) => (Array.isArray(FARM_SEQUENCES[kind]?.[0]) ? FARM_SEQUENCES[kind].length : 1);
 
 /** Web Audio, as far as lib/sound.js needs it. It writes down what is done to it, and what a browser would refuse. */
 const made = { gains: [], sources: [], wrong: [] };
-const fine = (n, what) => (Number.isFinite(n) && n >= 0) || made.wrong.push(`${what}: ${n}`);
+const fine = (n, what, least = 0) => (Number.isFinite(n) && n >= least) || made.wrong.push(`${what}: ${n}`);
+const clock = { now: 0, step: 0 }; // it can go on whenever somebody looks at it
 
 class Param {
-  constructor(value) {
+  constructor(value, least = 0) {
     this.value = value;
+    this.least = least;
     this.steps = [];
   }
   setValueAtTime(v, at) {
-    fine(v, "value");
+    fine(v, "value", this.least);
     fine(at, "time");
     this.steps.push([v, at]);
   }
   exponentialRampToValueAtTime(v, at) {
     if (!(v > 0)) made.wrong.push(`a ramp to ${v}`);
+    this.linearRampToValueAtTime(v, at);
+  }
+  linearRampToValueAtTime(v, at) {
+    fine(v, "value", this.least);
     if (!(at > (this.steps.at(-1)?.[1] ?? 0))) made.wrong.push(`a ramp that ends before it starts: ${at}`);
     this.steps.push([v, at]);
   }
@@ -39,6 +49,8 @@ class Node {
 
 class Source extends Node {
   frequency = new Param(440);
+  detune = new Param(0, -Infinity);
+  playbackRate = new Param(1);
   start(at) {
     fine(at, "start");
     this.from = at;
@@ -50,7 +62,9 @@ class Source extends Node {
 }
 
 class FakeAudio {
-  currentTime = 0;
+  get currentTime() {
+    return (clock.now += clock.step);
+  }
   sampleRate = 44100;
   state = "running";
   destination = new Node();
@@ -61,7 +75,10 @@ class FakeAudio {
   }
   createOscillator = this.source;
   createBufferSource = this.source;
-  createBiquadFilter = () => Object.assign(new Node(), { frequency: new Param(350) });
+  createBiquadFilter = () =>
+    Object.assign(new Node(), { frequency: new Param(350), Q: new Param(1), gain: new Param(0, -Infinity) });
+  createStereoPanner = () => Object.assign(new Node(), { pan: new Param(0, -1) });
+  createDelay = () => Object.assign(new Node(), { delayTime: new Param(0) });
   createBuffer = (_, length) => ({ sampleRate: 44100, getChannelData: () => new Float32Array(Math.min(length, 8)) });
   createGain() {
     const node = Object.assign(new Node(), { gain: new Param(1) });
@@ -97,16 +114,50 @@ describe("sounds", () => {
     }
   });
 
+  it("of the farm are complete: every step can be heard, in every version", () => {
+    sound.setSoundEdition("farm");
+    for (const [kind, steps] of Object.entries(FARM_SEQUENCES)) {
+      made.sources = [];
+      for (let i = 0; i < versions(kind); i++) sound.playSound(kind);
+      expect(made.wrong, kind).toEqual([]);
+      // (a step that goes wrong is skipped in silence, together with all that come after it)
+      expect(made.sources.length, kind).toBeGreaterThanOrEqual(steps.flat().length);
+    }
+  });
+
+  it("take turns if there are several versions", () => {
+    sound.setSoundEdition("farm");
+    const heard = Array.from({ length: versions("wrong") * 2 }, () => {
+      made.sources = [];
+      sound.playSound("wrong");
+      return JSON.stringify(made.sources.map((s) => [s.from, s.frequency.steps]));
+    });
+    const [once, again] = [heard.slice(0, versions("wrong")), heard.slice(versions("wrong"))];
+    expect(new Set(once).size).toBe(versions("wrong"));
+    expect(again).toEqual(once);
+  });
+
+  it("start together, however long it takes to write them down", () => {
+    sound.setSoundEdition("farm");
+    clock.step = 0.01;
+    sound.playSound("fanfare");
+    clock.step = 0;
+    const first = Math.min(...made.sources.map((s) => s.from));
+    expect(made.sources.filter((s) => s.from === first).length).toBeGreaterThan(2); // strings, bass and brass
+  });
+
   it("start in silence: whatever begins a moment too early would be heard as a click", () => {
     for (const edition of EDITIONS) {
       sound.setSoundEdition(edition);
-      for (const kind of KINDS.filter((k) => k !== "launch")) sound.playSound(kind);
+      for (const kind of KINDS.filter((k) => k !== "launch"))
+        for (let i = 0; i < versions(kind); i++) sound.playSound(kind);
     }
     expect(made.gains.length).toBeGreaterThan(100);
     for (const gain of made.gains) expect(gain.value).toBe(0);
   });
 
   it("of the flight to the first round are over when it is", () => {
+    clock.now = 0;
     for (const edition of EDITIONS) {
       made.sources = [];
       sound.setSoundEdition(edition);
@@ -115,6 +166,23 @@ describe("sounds", () => {
       expect(ends).toBeGreaterThan(LAUNCH - 1);
       expect(ends).toBeLessThan(LAUNCH + 0.5);
     }
+  });
+
+  it("of the ride to the farm go by its timetable", () => {
+    const { brake, end, ...moments } = RIDE;
+    const heard = FARM_SEQUENCES.launch.map((step) => step.start);
+    for (const at of [brake[0], ...Object.values(moments).flat()])
+      expect(Math.min(...heard.map((start) => Math.abs(start - at))), `at ${at} s`).toBeLessThan(0.01);
+    expect(Math.max(...heard)).toBeLessThan(end);
+  });
+
+  it("play a dance on the farm that comes out even: four beats in a bar, and a chord for every half of it", () => {
+    const bars = parseBars(DANCE.tune);
+    for (const bar of bars) {
+      expect(bar.reduce((sum, n) => sum + n.beats, 0)).toBe(4);
+      for (const { note } of bar) expect(noteHz(note), note).toBeGreaterThan(0);
+    }
+    expect(DANCE.chords.split(" ")).toHaveLength(bars.length * 2);
   });
 
   it("stay away while they are off", () => {
