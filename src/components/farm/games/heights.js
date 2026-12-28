@@ -8,12 +8,10 @@
    farther away moves more slowly. Lengths are art pixels, times are seconds.
    ==================================================================== */
 
-import { dice } from "../../scene/journey.js";
 import {
   between,
   box,
   clamp,
-  fractal,
   makeCanvas,
   oneOf,
   paintPixels,
@@ -27,7 +25,18 @@ import { cloudBank, cloudSea, drawStars, oneCloud } from "../../scene/sky.js";
 import { BARN, LAMP, STRAW, WOOD } from "../palette.js";
 import { sprite } from "./art.js";
 import { createCastle } from "./castle.js";
-import { createSwallows, mix, moonlit, paintCloud, paintDisc, paintSky, turnSails } from "./country.js";
+import {
+  createSwallows,
+  drawMeteor,
+  drawStorm,
+  milkAt,
+  paintCloud,
+  paintDisc,
+  paintSky,
+  turnSails,
+} from "./country.js";
+import { mix, moonlit } from "./days.js";
+import { createAir, createMist } from "./weather.js";
 import { paintAppleTree, paintBarn, paintGround, paintValley, weathercock } from "./yard.js";
 
 /** What clouds are made of up there, from the lit crown to the foot. */
@@ -64,13 +73,7 @@ function paintHighSky(W, H, disc, mood) {
   paintPixels(ctx, W, H, (x, y) => {
     const far = Math.hypot(x - disc.x, y - disc.y) / (disc.r * 3.4);
     const halo = Math.max(0, 1 - far) ** 1.7 * (night ? 0.3 : 0.34);
-    // the Milky Way, across the whole sky
-    const across = (x / W) * 0.62 + (y / H) * 0.9 - 0.62;
-    const milk = night
-      ? Math.max(0, 1 - Math.abs(across + (fractal(noise, x / 26, y / 26, 3) - 0.5) * 0.5) * 3.6) *
-        fractal(noise, x / 9 + 30, y / 9, 3) *
-        0.44
-      : 0;
+    const milk = night ? milkAt(noise, W, H, x, y) : 0;
     return pick(tones, clamp((y / H) ** 1.25 * 0.95 + halo + milk, 0, 1), x, y);
   });
   const stars = [];
@@ -162,7 +165,7 @@ const PENNANTS = ["#d3553a", "#fff3dc", "#8fcf4d", "#f7cb55", "#7fd3e0"];
  * @param {number} size.rise How far the camera climbs; 0 = it stays in the yard.
  * @param {number} size.n How many players there are.
  * @param {number} size.luck 0…1: what is different every time.
- * @param {object} mood See moodOf (country.js).
+ * @param {object} mood See moodOf (days.js).
  */
 export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
   const u = Math.min(W, H);
@@ -175,8 +178,8 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
   const spare = Math.round(H * 0.3); // of the sky, for when we look up
   const low = {
     x: Math.round(W * 0.24),
-    y: spare + Math.round(horizon * (night ? 0.4 : 0.56)),
-    r: Math.round(u * 0.09),
+    y: spare + Math.round(horizon * (night ? mood.at : mood.at - 0.06)),
+    r: Math.round(u * 0.09 * mood.size),
   };
   const sky = paintSky(W, horizon + spare + 2, low, mood);
   const valley = paintValley(W, H + 4, horizon, mood);
@@ -186,9 +189,11 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
   const tree = paintAppleTree(64, 72, mood);
   const yard = paintGround(W, H - ground + 3, mood);
   const swallows = createSwallows(mood);
+  const mist = createMist(mood, W, u, snap);
+  const air = createAir(mood, { W, H, from: horizon, to: ground, wet: [ground - 2, H - 1] });
   const drifting = [
-    [0.55, 0.16, 0.24, 0.8, 0.3],
-    [0.12, -0.1, 0.3, 0.6, 0.36],
+    [mood.towers || mood.comet ? -0.07 : 0.55, 0.16, 0.24, 0.8, 0.3], // (out of the way of what is special)
+    [0.12, -0.18, 0.3, 0.6, 0.36],
     [0.78, -0.34, 0.26, 1, 0.42],
     [0.34, -0.6, 0.34, 0.7, 0.5],
     [0.88, -0.86, 0.3, 0.9, 0.55],
@@ -209,6 +214,7 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
     ctx.fillRect(0, snap(climb * 0.12 - spare) + sky.canvas.height - 1, W, H);
     ctx.save();
     ctx.translate(0, snap(climb * 0.12 - spare));
+    if (sky.storm) drawStorm(ctx, sky.storm, t);
     drawStars(ctx, sky.stars, t);
     ctx.restore();
     for (const { picture, x, y, v, slow } of drifting) {
@@ -225,6 +231,8 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
       ctx.translate(0, land);
       turnSails(ctx, valley.hub, t, mood);
       ctx.restore();
+      mist?.(ctx, t, land + horizon - u * 0.2, 0);
+      mist?.(ctx, t, land + horizon + u * 0.02, 1);
     }
     // the balloon waits for them up there
     const by = (climb - H * 0.3) * 0.62 - 46;
@@ -243,6 +251,7 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
     ctx.drawImage(cock[turn], barnX + 18, back - barn.height - 14);
     ctx.drawImage(tree, -17, back - tree.height + 2);
     ctx.drawImage(yard.canvas, 0, snap(ground + climb) - yard.rail);
+    air(ctx, t, climb);
   };
 
   /* ---- up there ---- */
@@ -295,7 +304,7 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
     const rest = rise - climb;
     ctx.drawImage(far.canvas, 0, 0);
     drawStars(ctx, far.stars, t);
-    if (night) meteor(ctx, t);
+    if (night) drawMeteor(ctx, t, W, H);
     const dy = -rest * 0.05;
     ctx.drawImage(orb, disc.x - disc.r - 1, snap(disc.y - disc.r - 1 + dy));
     stunt(ctx, t, p, after, dy);
@@ -308,20 +317,6 @@ export function createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) {
       if (!i && castle) castle.draw(ctx, castleX, castleY - rest * 0.5, t, since);
     });
     garland(ctx, t, -rest * 0.8);
-  };
-
-  /** A falling star, now and then. */
-  const meteor = (ctx, t) => {
-    const f = (t % 3.7) / 0.7;
-    if (f > 1) return;
-    const k = Math.floor(t / 3.7);
-    const [x, y] = [W * (0.4 + dice(k, 2) * 0.6) - f * 50, H * dice(k, 5) * 0.3 + f * 20];
-    ctx.fillStyle = "#ffffff";
-    for (let i = 0; i < 12; i++) {
-      ctx.globalAlpha = (1 - i / 12) * Math.sin(f * Math.PI);
-      ctx.fillRect(Math.round(x + i * 1.5), Math.round(y - i * 0.6), 1, 1);
-    }
-    ctx.globalAlpha = 1;
   };
 
   /** Who comes past up here is different every time. */

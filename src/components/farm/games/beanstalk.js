@@ -14,9 +14,8 @@ import { shatter } from "../../recap/arcade/machine.js";
 import { glyphsForDelta } from "../../recap/recapShared.js";
 import { dice } from "../../scene/journey.js";
 import { between, clamp, oneOf, smooth, withOutline } from "../../scene/pixelTools.js";
-import { seasonAt } from "../seasons.js";
 import { ALAS, sprite } from "./art.js";
-import { moodOf } from "./country.js";
+import { moodOf } from "./days.js";
 import { createHeights } from "./heights.js";
 import { dress, sleeve } from "./people.js";
 import {
@@ -100,7 +99,7 @@ export const beanstalk = {
 
     let look = null;
     const paintAll = (night) => {
-      const mood = moodOf(seasonAt(Math.max(0, round - 1)).time, night);
+      const mood = moodOf(round, night);
       look = { night, mood, sky: createHeights({ W, H, ground, rise, snap, fx, n, luck }, mood) };
     };
 

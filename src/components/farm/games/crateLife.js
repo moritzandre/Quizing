@@ -22,7 +22,7 @@ import {
   withOutline,
 } from "../../scene/pixelTools.js";
 import { INK, LAMP, WOOD } from "../palette.js";
-import { mix, moonlit } from "./country.js";
+import { mix, moonlit } from "./days.js";
 
 const LINE = INK.day;
 const IRON = ["#8b9aa2", "#5a6a74", "#3a4851", "#222c33"];

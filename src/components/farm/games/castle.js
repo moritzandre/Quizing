@@ -11,7 +11,7 @@
 import { oneCloud } from "../../scene/sky.js";
 import { ball, box, clamp, makeCanvas, pick, seeded, smooth, withOutline } from "../../scene/pixelTools.js";
 import { LAMP } from "../palette.js";
-import { mix, moonlit } from "./country.js";
+import { mix, moonlit } from "./days.js";
 
 const WIDE = 100; // the castle
 const WALL = 21; // how high its wall is
@@ -263,7 +263,7 @@ function paintHand(kind, tint, line) {
 const LETTER_Z = ["ZZZZ", "  Z ", " Z  ", "ZZZZ"];
 
 /**
- * @param {object} mood See moodOf (country.js).
+ * @param {object} mood See moodOf (days.js).
  * @param {(v: number) => number} snap
  * @param {string[]} clouds What clouds are made of up here, light → dark.
  * @param {number} luck 0…1: what he does when he wakes up.

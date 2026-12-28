@@ -25,7 +25,7 @@ import {
   valueNoise,
 } from "../../scene/pixelTools.js";
 import { BARN, INK, LEAF, PARCHMENT, STRAW, TIN, TRIM, WOOD } from "../palette.js";
-import { mix } from "./country.js";
+import { mix } from "./days.js";
 
 /** How far the crate reaches beyond its place in the page. */
 export const OUT = 5;

@@ -21,7 +21,8 @@ import {
 } from "../../scene/pixelTools.js";
 import { dice } from "../../scene/journey.js";
 import { BARN, LAMP, STRAW, WOOD } from "../palette.js";
-import { mix, moonlit, paintHills, paintWood } from "./country.js";
+import { paintHills, paintSheaves, paintWood } from "./country.js";
+import { mix, moonlit } from "./days.js";
 
 /**
  * Hills, a wood, and in front of them the fields, which run towards us.
@@ -78,6 +79,10 @@ export function paintValley(W, H, horizon, mood) {
       -1,
     );
   }
+  if (mood.air === "chaff") {
+    paintSheaves(ctx, W * 0.32, W * 0.62, horizon + deep * 0.17, mood, true);
+    paintSheaves(ctx, W * 0.3, W * 0.66, horizon + deep * 0.5, mood);
+  }
   const wool = night ? moonlit("#fffaf0", 0.7) : "#fffaf0";
   for (let i = 0; i < 7; i++) {
     const x = Math.round(W * (0.36 + rnd() * 0.3));
@@ -100,13 +105,17 @@ const FRONT = 24; // half the width of the front, below the roof
  * @param {number} foot How high it is.
  */
 export function paintBarn(w, foot, mood) {
-  const { night, time } = mood;
+  const { night } = mood;
   const canvas = makeCanvas(w, foot);
   const ctx = canvas.getContext("2d");
   const tint = (hex) => (night ? moonlit(hex, 0.72) : mix(hex, mood.sky[4], 0.08));
   const red = BARN.map(tint);
   const white = ["#fff3dc", "#dcc6a4"].map(tint);
-  const roof = (time === "winter" ? ["#ffffff", "#dbe8f2", "#b4cbde"] : ["#a98566", "#85644a", "#614633"]).map(tint);
+  const roof = [
+    ["#a98566", "#85644a", "#614633"],
+    ["#f6eef6", "#cdc2da", "#a294b4"],
+    ["#ffffff", "#dbe8f2", "#b4cbde"],
+  ][mood.snow].map(tint);
   const mid = FRONT + 3;
   /** Half the width of the front in a row. */
   const half = (y) =>
@@ -281,11 +290,11 @@ export function paintAppleTree(w, h, mood) {
   const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext("2d");
   const rnd = seeded(17);
-  const { night, time } = mood;
+  const { night } = mood;
   const tint = (hex) => (night ? moonlit(hex) : hex);
   const bark = ["#b98f62", "#8f6843", "#63452d", "#40291b"].map(tint);
   const mid = Math.round(w * 0.4);
-  const bare = time === "winter";
+  const bare = mood.snow > 0;
   /** A branch that goes on in thinner ones. */
   const branch = (x, y, angle, len, r) => {
     for (let i = 0; i < len; i++) {
@@ -295,7 +304,8 @@ export function paintAppleTree(w, h, mood) {
       const half = r * (1 - (i / len) * 0.4);
       for (let dx = -Math.round(half); dx <= Math.round(half); dx++)
         box(ctx, x + dx, y, 1, 1, bark[clamp(Math.round(1.2 + (dx / Math.max(1, half)) * 1.4), 0, 3)]);
-      if (bare && Math.abs(Math.cos(angle)) > 0.25) box(ctx, x, y - Math.round(half) - 1, 1, 1, tint("#ffffff"));
+      if (bare && Math.abs(Math.cos(angle)) > (mood.snow > 1 ? 0.25 : 0))
+        box(ctx, x, y - Math.round(half) - 1, 1, 1, tint("#ffffff"));
     }
     if (r < 0.7) return;
     for (const turn of [-0.62, 0.5]) branch(x, y, angle + turn + (rnd() - 0.5) * 0.3, len * 0.72, r * 0.58);
@@ -330,10 +340,13 @@ export function paintAppleTree(w, h, mood) {
     [0.7, 0.22, 0.15],
     [0.46, 0.13, 0.13],
   ];
-  const leaves = time === "spring" ? mood.wood.slice(0, 3) : mood.trees;
-  const dark = mood.trees[3];
-  for (const [x, y, r] of crown) {
-    const [cx, cy, cr] = [Math.round(x * w), Math.round(y * h), Math.round(r * h)];
+  const blooms = mood.crown === "blossom";
+  const thin = mood.crown === "thin"; // most of its leaves have fallen already
+  const leaves = blooms ? mood.wood.slice(0, 3) : thin ? mood.wood : mood.trees;
+  const dark = blooms ? mood.trees[3] : leaves[3];
+  for (const [i, [x, y, r]] of crown.entries()) {
+    if (thin && i % 3 === 0) continue;
+    const [cx, cy, cr] = [Math.round(x * w), Math.round(y * h), Math.round(r * h * (thin ? 0.7 : 1))];
     ball(ctx, cx + 1, cy + 1, cr, [dark, dark], -1);
     ball(ctx, cx, cy, cr, leaves, -1);
     // single leaves, so that it isn't a ball
@@ -344,17 +357,24 @@ export function paintAppleTree(w, h, mood) {
       box(ctx, px, py, rnd() < 0.5 ? 2 : 1, 1, py < cy ? leaves[0] : leaves[2]);
     }
   }
-  if (time !== "spring")
+  if (mood.crown[0] === "#")
     for (let i = 0; i < 11; i++) {
       const [x, y, r] = crown[i % crown.length];
       const px = Math.round((x + (rnd() - 0.5) * r * 1.2) * w);
       const py = Math.round((y + (rnd() - 0.2) * r) * h);
-      box(ctx, px, py, 3, 3, tint("#8f3022"));
-      box(ctx, px, py, 2, 2, tint(time === "summer" ? "#e8733f" : "#e8482f"));
-      box(ctx, px, py, 1, 1, tint("#ffd0a0"));
+      box(ctx, px, py, 3, 3, tint(mix(mood.crown, "#5a1c14", 0.6)));
+      box(ctx, px, py, 2, 2, tint(mood.crown));
+      box(ctx, px, py, 1, 1, tint(mix(mood.crown, "#fff3dc", 0.65)));
     }
-  return withOutline(canvas, mix(time === "spring" ? "#7c4a58" : mood.trees[3], mood.ink, 0.45));
+  return withOutline(canvas, mix(blooms ? "#7c4a58" : dark, mood.ink, 0.45));
 }
+
+/** What grows in the grass, `[dx, dy, w, h, tone]` from its foot; tone 0 is its own colour, 1 its green, 2 the light. */
+const PLANTS = {
+  flower: [[0, -2, 1, 4, 1], [-1, -3, 3, 1, 0], [0, -4, 1, 3, 0], [0, -3, 1, 1, 2]],
+  tulip: [[0, -3, 1, 5, 1], [-1, -2, 1, 2, 1], [-1, -6, 3, 2, 0], [-1, -7, 1, 1, 0], [1, -7, 1, 1, 0], [-1, -6, 1, 1, 2]],
+  shroom: [[0, -1, 1, 3, 2], [-2, -2, 5, 1, 0], [-1, -3, 3, 1, 0], [0, -3, 1, 1, 2]],
+}; // prettier-ignore
 
 /** The ground of the yard with the fence behind it. Its row `rail` is where everybody stands. */
 export function paintGround(W, h, mood) {
@@ -364,7 +384,7 @@ export function paintGround(W, h, mood) {
   const rnd = seeded(5);
   const tint = (hex) => (mood.night ? moonlit(hex, 0.85) : mix(hex, mood.sky[4], 0.12));
   const wood = WOOD.map(tint);
-  const snow = mood.time === "winter" ? (mood.night ? moonlit("#ffffff", 0.5) : "#ffffff") : null;
+  const snow = mood.snow ? (mood.night ? moonlit("#ffffff", 0.5) : "#ffffff") : null;
   for (const y of [4, 9]) {
     box(ctx, 0, y, W, 3, wood[2]);
     box(ctx, 0, y, W, 1, wood[0]);
@@ -376,12 +396,8 @@ export function paintGround(W, h, mood) {
     box(ctx, x + 1, 0, 2, 1, wood[0]);
     if (snow) box(ctx, x, -1, 4, 3, snow);
   }
-  const bloom = {
-    spring: ["#fffaf0", "#ffd34a", "#ff9fc0"],
-    summer: ["#e8482f", "#fffaf0", "#7f8df0"],
-    autumn: ["#f7a63c", "#c9563a"],
-    winter: [],
-  }[mood.time].map(tint);
+  const [kind, ...colors] = mood.bloom || [];
+  const bloom = colors.map(tint);
   for (let x = 0; x < W; x++) {
     const tuft = 1 + rnd() * 2 + (Math.sin(x * 0.7) + Math.sin(x * 0.29 + 1) > 1 ? 2 : 0);
     for (let y = 0; y < h + tuft; y++) {
@@ -397,12 +413,10 @@ export function paintGround(W, h, mood) {
           : pick([mood.bank[1], mood.bank[2], mix(mood.bank[2], mood.ink, 0.4)], clamp(f, 0, 1), x, y),
       );
     }
-    if (bloom.length && rnd() < 0.07) {
-      const y = rail - 3 - rnd() * 3;
-      box(ctx, x, y + 1, 1, 5, mood.bank[2]);
-      box(ctx, x - 1, y, 3, 1, bloom[x % bloom.length]);
-      box(ctx, x, y - 1, 1, 3, bloom[x % bloom.length]);
-      box(ctx, x, y, 1, 1, tint("#ffe9a3"));
+    if (kind && rnd() < 0.07) {
+      const y = rail - rnd() * 3;
+      const tones = [bloom[x % bloom.length], mood.bank[2], tint("#ffe9a3")];
+      for (const [dx, dy, w, high, tone] of PLANTS[kind]) box(ctx, x + dx, y + dy, w, high, tones[tone]);
     }
   }
   return { canvas, rail };

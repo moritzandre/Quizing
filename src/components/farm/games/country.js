@@ -2,17 +2,20 @@
    THE COUNTRY AROUND — sky, mountains and fields behind the minigames
    --------------------------------------------------------------------
    Framework-free. What the pond (pond.js) and the way up (heights.js) have
-   in common: the colours of an evening in every season, by day (the sun is
-   about to set) and at night (the moon is up), and what is far away.
-   Everything is painted once and then only moved. Light comes from the left.
-   Lengths are art pixels, times are seconds.
+   in common: the sky of a day (days.js) with everything that stands in it,
+   and what is far away. Nearly all of it is painted once and then only
+   moved. Light comes from the left. Lengths are art pixels, times are
+   seconds.
    ==================================================================== */
 
+import { bayer } from "../../pixelArt.js";
+import { dice } from "../../scene/journey.js";
 import {
   TAU,
   ball,
   box,
   clamp,
+  fractal,
   makeCanvas,
   paintPixels,
   pick,
@@ -20,168 +23,22 @@ import {
   rasterise,
   rgb,
   seeded,
+  stamp,
+  valueNoise,
 } from "../../scene/pixelTools.js";
-import { INK, LAMP } from "../palette.js";
+import { oneCloud } from "../../scene/sky.js";
+import { LAMP } from "../palette.js";
+import { mix, moonlit, over } from "./days.js";
 
-const hexOf = (v) =>
-  `#${v
-    .map((c) =>
-      Math.round(clamp(c, 0, 255))
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
+/* ---- the sky ---- */
 
-/** One colour, pulled towards another. */
-export const mix = (a, b, f) => {
-  const other = rgb(b);
-  return hexOf(rgb(a).map((v, i) => v + (other[i] - v) * f));
-};
-
-/** A colour in moonlight: darker and bluer, but still itself. */
-export const moonlit = (hex, f = 1) =>
-  hexOf(rgb(hex).map((v, i) => v * (1 - f * [0.5, 0.4, 0.2][i]) + f * [4, 10, 20][i]));
-
-/** What the hour and the season make of the sky: from the top down to the horizon, clouds, deep water. */
-const HOURS = {
-  day: {
-    spring: {
-      sky: ["#4aa3d2", "#84cbdc", "#d3e8d6", "#ffe0bd", "#ffc09c"],
-      cloud: ["#fff6ee", "#ffcdbe", "#c3b6cf"],
-      deep: "#1d5f7e",
-    },
-    summer: {
-      sky: ["#2f8fc6", "#5fbfd6", "#bfe3c6", "#ffe3a0", "#ffb25e"],
-      cloud: ["#fff6d8", "#ffc98c", "#b7b3c4"],
-      deep: "#17607e",
-    },
-    autumn: {
-      sky: ["#5580b8", "#8f9dc4", "#dfb2a8", "#ffbb74", "#ff8b47"],
-      cloud: ["#ffe6b8", "#ff9f6e", "#a98bb0"],
-      deep: "#24506f",
-    },
-    winter: {
-      sky: ["#6ca9da", "#a2cdea", "#dbe6ee", "#ffe4d6", "#ffbcae"],
-      cloud: ["#ffffff", "#ffd3cb", "#b9c3dc"],
-      deep: "#2c6788",
-    },
-  },
-  night: {
-    spring: {
-      sky: ["#07152c", "#0d2747", "#1a4567", "#3f6b88", "#9d9aa4"],
-      cloud: ["#6e8fae", "#3f6386", "#23456a"],
-      deep: "#061527",
-    },
-    summer: {
-      sky: ["#090f2b", "#161f50", "#31337a", "#6b4a86", "#d67b7c"],
-      cloud: ["#a07aa8", "#5f4a88", "#362f6c"],
-      deep: "#080f2a",
-    },
-    autumn: {
-      sky: ["#110c2a", "#271945", "#512b56", "#9c4851", "#f08c4c"],
-      cloud: ["#c06a62", "#7d3f5c", "#472750"],
-      deep: "#0f0c28",
-    },
-    winter: {
-      sky: ["#06122d", "#0f2a5a", "#265484", "#5a8db2", "#c2d4e2"],
-      cloud: ["#a5c4de", "#5f8bb2", "#325f8e"],
-      deep: "#071631",
-    },
-  },
-};
-
-/** The land, by season: hills from far to near, fields, woods, a willow, reeds, grass. Light → dark. */
-const LAND = {
-  spring: {
-    hills: ["#9fcfd0", "#a8d27a", "#7fb84f"],
-    fields: ["#f2e06a", "#c9e38a", "#8cc45a", "#b98a5a"],
-    wood: ["#ffe3ec", "#f5b3c8", "#8fc85c", "#4c8f45"],
-    trees: ["#d3ee90", "#9ccf60", "#5fa348", "#3a7a3c"],
-    willow: ["#e4f59a", "#b7de63", "#7fb845", "#4a8436"],
-    reed: ["#cfe978", "#7fb84a", "#477a34"],
-    bank: ["#b6e070", "#7cba45", "#4f8a34"],
-  },
-  summer: {
-    hills: ["#86bfc9", "#8cc265", "#5f9f42"],
-    fields: ["#f0cf5a", "#a5cf62", "#6cab48", "#c9a7e0"],
-    wood: ["#cfe978", "#8cc44c", "#559a3a", "#2f6d35"],
-    trees: ["#a9d65a", "#6bad45", "#428337", "#2a5f33"],
-    willow: ["#cdea7c", "#8cc44c", "#4f9438", "#2d6630"],
-    reed: ["#b9d95c", "#5f9f3c", "#356b2f"],
-    bank: ["#a8d85c", "#67a83c", "#3f7a30"],
-  },
-  autumn: {
-    hills: ["#a9a4c4", "#d9a85c", "#b9803f"],
-    fields: ["#e8b84c", "#c98f50", "#a87245", "#d9c06a"],
-    wood: ["#ffd873", "#f7a63c", "#d9702c", "#94402a"],
-    trees: ["#f79a4c", "#d9602f", "#a83c2a", "#6e2a28"],
-    willow: ["#ffe98a", "#f3c040", "#cf8a2a", "#8f5722"],
-    reed: ["#f0cf76", "#c08a3c", "#7f5428"],
-    bank: ["#d9c45a", "#a8944a", "#6f6a38"],
-  },
-  winter: {
-    hills: ["#b3cbe4", "#e8f0f6", "#cfe0ee"],
-    fields: ["#ffffff", "#e3edf5", "#cbdcea", "#d8c9c0"],
-    wood: ["#ffffff", "#e0ebf4", "#a9bccb", "#72838f"],
-    trees: ["#ffffff", "#c3d6d8", "#5f8a7c", "#2f5f5c"],
-    willow: ["#ffffff", "#d2c3b0", "#a58b74", "#75604f"],
-    reed: ["#ffffff", "#cba66a", "#8a6a40"],
-    bank: ["#ffffff", "#e2edf6", "#b4cbde"],
-  },
-};
-
-const ICE = {
-  day: ["#fbf6f4", "#e2edf5", "#c3dbeb", "#a6c9e0", "#8ab4d2"],
-  night: ["#9dbbd8", "#7398c0", "#5079a8", "#375f90", "#274b7a"],
-};
-
-/**
- * What it looks like out there.
- * @param {"spring"|"summer"|"autumn"|"winter"} time
- * @param {boolean} night
- */
-export function moodOf(time, night) {
-  const hour = night ? "night" : "day";
-  const { sky, cloud, deep } = HOURS[hour][time];
-  const land = LAND[time];
-  const glow = sky[4];
-  // by day everything swims in the light of the horizon, the more the farther away it is; at night it sinks into the blue
-  const haze = mix(glow, sky[1], 0.5);
-  const tone = (far) => (hex) =>
-    night ? mix(moonlit(hex), sky[2], 0.04 + far * 0.5) : mix(mix(hex, glow, 0.1), haze, far * 0.44);
-  return {
-    time,
-    night,
-    sky,
-    cloud,
-    hills: land.hills.map((hex, i) => tone([1, 0.6, 0.3][i])(hex)),
-    fields: land.fields.map(tone(0.55)),
-    wood: land.wood.map(tone(0.22)),
-    trees: land.trees.map(tone(0.22)),
-    bank: land.bank.map(tone(0.08)),
-    willow: land.willow.map(tone(0)),
-    reed: land.reed.map((hex) => (night ? moonlit(hex) : hex)),
-    // water mirrors the sky, and lets you look into it the nearer it is to you
-    water: [
-      mix(glow, deep, 0.2),
-      mix(sky[3], deep, 0.36),
-      mix(sky[2], deep, 0.52),
-      mix(sky[1], deep, 0.62),
-      mix(sky[1], deep, 0.86),
-    ],
-    ice: time === "winter" && ICE[hour],
-    deep,
-    light: night ? "#f2f6ff" : "#fff6d2",
-    lit: night ? mix("#cfe0f4", sky[2], 0.3) : mix("#fffaf0", glow, 0.22),
-    disc: night ? ["#fffdf0", "#f6efd6", "#dcd4b8", "#b8b19c"] : ["#fffde8", "#fff0ae", "#ffd873", "#ffb450"],
-    ink: night ? INK.night : INK.day,
-  };
-}
-
-/** The sun, or the moon with its craters. */
-export function paintDisc(ctx, { x, y, r }, mood) {
-  ball(ctx, x, y, r, mood.disc, -1);
-  if (!mood.night) return;
+/** The sun, or the moon with its craters, of which there isn't always everything to be seen. */
+export function paintDisc(ctx, { x, y, r }, { disc, night, phase }) {
+  if (!night) return ball(ctx, x, y, r, disc, -1);
+  const picture = makeCanvas(r * 2 + 3, r * 2 + 3);
+  const g = picture.getContext("2d");
+  const mid = r + 1;
+  ball(g, mid, mid, r, disc, -1);
   for (const [dx, dy, size] of [
     [-0.3, -0.25, 0.24],
     [0.32, 0.2, 0.3],
@@ -189,36 +46,97 @@ export function paintDisc(ctx, { x, y, r }, mood) {
     [0.3, -0.42, 0.14],
   ])
     ball(
-      ctx,
-      Math.round(x + dx * r),
-      Math.round(y + dy * r),
+      g,
+      Math.round(mid + dx * r),
+      Math.round(mid + dy * r),
       Math.max(1, Math.round(r * size)),
-      ["#d3cbae", "#e2dabf"],
+      [disc[2], mix(disc[1], disc[2], 0.6)],
       1,
     );
+  // the sun has set on the left: from there it is still lit
+  for (let dy = -mid; dy <= mid; dy++) {
+    const edge = Math.round(phase * Math.sqrt(Math.max(0, r * r + r * 0.7 - dy * dy)));
+    g.clearRect(mid + edge + 1, mid + dy, r * 2, 1);
+  }
+  ctx.drawImage(picture, x - mid, y - mid);
+}
+
+/** The Milky Way across a sky, W × H: how bright it is at a place. */
+export function milkAt(noise, W, H, x, y) {
+  const across = (x / W) * 0.62 + (y / H) * 0.9 - 0.62 + (fractal(noise, x / 26, y / 26, 3) - 0.5) * 0.5;
+  return Math.max(0, 1 - Math.abs(across) * 3.6) * fractal(noise, x / 9 + 30, y / 9, 3) * 0.44;
+}
+
+const BOW = ["#f4796a", "#f9ad5c", "#ffe37a", "#93d06c", "#6dbbe6", "#9a8fd8"].map(rgb);
+/** A rainbow in a sky, W × h, down to the horizon: the colour it has at a place, if it has any there. */
+export function rainbowIn(W, h) {
+  const r = Math.max(W * 0.36, h * 0.9);
+  const middle = Math.max(h * 1.04, h * 0.1 + r);
+  const band = Math.max(1, r / 46);
+  return (x, y) => BOW[Math.floor((r - Math.hypot(x - W * 0.56, y - middle)) / band)];
+}
+
+/** A comet with its tail, which points away from the sun. */
+function paintComet(ctx, x, y, len) {
+  for (let i = len; i >= 0; i -= 0.5) {
+    const f = i / len;
+    const wide = 0.5 + f * 2.5;
+    for (let j = -wide; j <= wide; j++) {
+      const [px, py] = [Math.round(x + i * 0.86), Math.round(y - i * 0.5 + j)];
+      const core = Math.abs(j) < 1 && f < 0.6;
+      if (bayer(px, py) > f * 0.9 - (core ? 0.4 : 0)) box(ctx, px, py, 1, 1, f < 0.25 ? "#ffffff" : "#bcd0fb");
+    }
+  }
+  box(ctx, x - 2, y, 5, 1, "#ffffff");
+  box(ctx, x, y - 2, 1, 5, "#ffffff");
+  box(ctx, x - 1, y - 1, 3, 3, "#ffffff");
+}
+
+/** A cloud as high as a mountain, which stands on the horizon; `tones` as the others have them. */
+function paintTower(w, [lit, body, shade], seed) {
+  const tones = [lit, mix(lit, body, 0.5), body, mix(body, shade, 0.5), shade];
+  const rnd = seeded(seed);
+  const canvas = makeCanvas(w, w * 0.58);
+  const ctx = canvas.getContext("2d");
+  // one on top of the other, from the highest to the one that stands on the ground
+  for (const [size, x, y] of [
+    [0.45, 0.2, 0],
+    [0.72, 0.18, 0.03],
+    [1, 0, 0.11],
+  ])
+    ctx.drawImage(oneCloud(Math.round(w * size), tones, rnd), Math.round(w * x), Math.round(w * y));
+  return canvas;
 }
 
 /**
- * A sky down to the horizon in row `h`, brighter around the sun or the moon in it, and stars for drawStars (sky.js).
+ * A sky down to the horizon in row `h`, brighter around the sun or the moon in it.
  * @param {number} W
  * @param {number} h
  * @param {{x: number, y: number, r: number}} sun
- * @param {object} mood See moodOf.
+ * @param {object} mood See moodOf (days.js).
+ * @returns {{canvas: HTMLCanvasElement, stars: object[], storm: ?object}} With stars for drawStars (sky.js), and a
+ *   storm for drawStorm.
  */
 export function paintSky(W, h, sun, mood) {
   const { night } = mood;
   const rnd = seeded(12);
+  const noise = valueNoise(seeded(4), 64);
   const canvas = makeCanvas(W, h);
   const ctx = canvas.getContext("2d");
   const tones = ramp(mood.sky, 17);
+  const bow = mood.bow && rainbowIn(W, h);
   paintPixels(ctx, W, h, (x, y) => {
     const far = Math.hypot((x - sun.x) / 1.7, y - sun.y) / (sun.r * 5);
     const halo = Math.max(0, 1 - far) ** 1.6 * (night ? 0.2 : 0.3);
-    return pick(tones, clamp((y / h) ** 1.2 * 0.96 + halo, 0, 1), x, y);
+    const thin = Math.max(0, fractal(noise, x / 58 + y / 26, y / 6, 3) - 0.47) * mood.veil * (night ? 0.7 : 1);
+    const milk = mood.milky ? milkAt(noise, W, h, x, y) : 0;
+    const tone = pick(tones, clamp((y / h) ** 1.2 * 0.96 + halo + thin + milk, 0, 1), x, y);
+    const color = bow?.(x, y);
+    return color ? over(tone, color, 0.46) : tone;
   });
   const stars = [];
   if (night)
-    for (let i = 0; i < (W * h) / 170; i++) {
+    for (let i = 0; i < ((W * h) / 170) * mood.stars; i++) {
       const y = Math.floor(rnd() ** 1.4 * h * 0.72);
       const x = Math.floor(rnd() * W);
       if (Math.hypot(x - sun.x, y - sun.y) < sun.r + 4) continue;
@@ -226,8 +144,94 @@ export function paintSky(W, h, sun, mood) {
       stars.push({ x, y, phase: rnd() * 6, speed: 0.5 + rnd() * 1.4, color, big: rnd() < 0.08 });
     }
   paintDisc(ctx, sun, mood);
-  return { canvas, stars };
+  if (mood.comet) paintComet(ctx, Math.round(W * 0.55), sun.y, clamp(W * 0.15, 20, 44));
+
+  let storm = null;
+  for (const [i, [at, wide]] of (mood.towers || []).entries()) {
+    const w = Math.round(clamp(wide * W, 30, h * 1.5));
+    const far = mood.cloud.map((hex) => mix(hex, mood.sky[3], 0.22));
+    const picture = paintTower(w, far, 31 + i * 5);
+    const [x, y] = [Math.round(at * W - w / 2), Math.round(h * 0.97 - picture.height)];
+    ctx.drawImage(picture, x, y);
+    if (mood.storm) storm = { x, y, picture: paintTower(w, ["#fffaf4", "#ffdfe0", "#c99acb"], 31 + i * 5) };
+  }
+  return { canvas, stars, storm };
 }
+
+const LULL = 3.4; // seconds from one lightning to the next
+/** Lightning, too far away to be heard: the cloud lights up from inside, two or three times in a row. */
+export function drawStorm(ctx, { picture, x, y }, t) {
+  const k = Math.floor(t / LULL);
+  const f = t - k * LULL - dice(k, 3) * 1.6;
+  const flash = f < 0 ? 0 : f < 0.09 ? 0.8 : f < 0.16 ? 0.15 : f < 0.24 ? 0.55 : f < 0.4 ? 0.1 : 1 - (f - 0.4) / 0.34;
+  if (flash <= 0) return;
+  ctx.globalAlpha = Math.min(1, flash);
+  ctx.drawImage(picture, x, y);
+  ctx.globalAlpha = 1;
+}
+
+const WISH = 3.7; // seconds from one falling star to the next
+/** A falling star, now and then, in the upper part of a picture. */
+export function drawMeteor(ctx, t, W, H) {
+  const f = (t % WISH) / 0.7;
+  if (f > 1) return;
+  const k = Math.floor(t / WISH);
+  const [x, y] = [W * (0.4 + dice(k, 2) * 0.6) - f * 50, H * dice(k, 5) * 0.3 + f * 20];
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < 12; i++) {
+    ctx.globalAlpha = (1 - i / 12) * Math.sin(f * Math.PI);
+    ctx.fillRect(Math.round(x + i * 1.5), Math.round(y - i * 0.6), 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** A long flat cloud, the way they lie in the sky of an evening: the sun reaches it from below. */
+export function paintCloud(w, [lit, body, shade], rnd) {
+  const h = Math.max(5, Math.round(w * 0.2));
+  const layers = Array.from({ length: 7 }, (_, i) => {
+    const f = (i + rnd() * 0.7) / 7;
+    const swell = Math.sin(f * Math.PI);
+    return {
+      x: w * (0.12 + f * 0.76),
+      y: h * (0.78 - swell * 0.4 * rnd()),
+      rx: w * (0.1 + swell * 0.12),
+      ry: h * (0.16 + swell * 0.2),
+    };
+  });
+  const canvas = makeCanvas(w, h);
+  const ctx = canvas.getContext("2d");
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const inside = layers.some((l) => ((x + 0.5 - l.x) / l.rx) ** 2 + ((y + 0.5 - l.y) / l.ry) ** 2 < 1);
+      if (inside) box(ctx, x, y, 1, 1, pick([shade, body, lit], clamp((y / h) * 1.25 - (x / w) * 0.24, 0, 1), x, y));
+    }
+  return canvas;
+}
+
+// prettier-ignore
+const SWALLOW = [
+  ["K   K", " KKK ", "  K  "],
+  ["     ", "KKKKK", "  K  "],
+];
+
+/** Swallows, each on a loop of its own. In winter they are away, and at night they sleep. */
+export function createSwallows(mood) {
+  const pictures = SWALLOW.map((rows) => rasterise(rows, { K: mix(mood.ink, mood.sky[1], 0.25) }));
+  return {
+    /** Between the rows 0 and h, moved by dy. */
+    draw(ctx, t, W, h, dy, snap) {
+      if (mood.night || mood.snow) return;
+      for (let i = 0; i < 4; i++) {
+        const a = t * (0.5 + i * 0.07) + i * 2.4;
+        const x = W * (0.5 + 0.42 * Math.sin(a) * Math.cos(a * 0.31 + i));
+        const y = h * (0.34 + 0.2 * Math.sin(a * 1.7 + i) + i * 0.05) + dy;
+        ctx.drawImage(pictures[Math.sin(t * 9 + i * 2) > 0.2 ? 0 : 1], snap(x), snap(y));
+      }
+    },
+  };
+}
+
+/* ---- the land ---- */
 
 /** A line of hills: waves `[height, how many, where they begin]` on top of each other. */
 const skyline = (W, base, waves) =>
@@ -264,7 +268,7 @@ function mill(ctx, x, y, mood) {
  * @param {number} W
  * @param {number} base The row they stand on.
  * @param {number} u How big everything is.
- * @param {object} mood See moodOf.
+ * @param {object} mood See moodOf (days.js).
  * @returns {{x: number, y: number}} Where the sails of the windmill belong (turnSails).
  */
 export function paintHills(ctx, W, base, u, mood) {
@@ -330,48 +334,32 @@ export function paintWood(ctx, W, base, u, mood, rnd) {
   }
 }
 
-/** A long flat cloud, the way they lie in the sky of an evening: the sun reaches it from below. */
-export function paintCloud(w, [lit, body, shade], rnd) {
-  const h = Math.max(5, Math.round(w * 0.2));
-  const layers = Array.from({ length: 7 }, (_, i) => {
-    const f = (i + rnd() * 0.7) / 7;
-    const swell = Math.sin(f * Math.PI);
-    return {
-      x: w * (0.12 + f * 0.76),
-      y: h * (0.78 - swell * 0.4 * rnd()),
-      rx: w * (0.1 + swell * 0.12),
-      ry: h * (0.16 + swell * 0.2),
-    };
-  });
-  const canvas = makeCanvas(w, h);
-  const ctx = canvas.getContext("2d");
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const inside = layers.some((l) => ((x + 0.5 - l.x) / l.rx) ** 2 + ((y + 0.5 - l.y) / l.ry) ** 2 < 1);
-      if (inside) box(ctx, x, y, 1, 1, pick([shade, body, lit], clamp((y / h) * 1.25 - (x / w) * 0.24, 0, 1), x, y));
-    }
-  return canvas;
-}
-
 // prettier-ignore
-const SWALLOW = [
-  ["K   K", " KKK ", "  K  "],
-  ["     ", "KKKKK", "  K  "],
+const SHEAVES = [
+  // near and far away
+  [
+    " Y Y Y ",
+    "YLYLYLY",
+    " YLYYY ",
+    "  LYy  ",
+    "  OOo  ",
+    " YLYyY ",
+    " YLYyy ",
+    "YLYYyyy",
+  ],
+  [
+    "YLY",
+    " O ",
+    "LYy",
+    "LYy",
+  ],
 ];
 
-/** Swallows, each on a loop of its own. In winter they are away, and at night they sleep. */
-export function createSwallows(mood) {
-  const pictures = SWALLOW.map((rows) => rasterise(rows, { K: mix(mood.ink, mood.sky[1], 0.25) }));
-  return {
-    /** Between the rows 0 and h, moved by dy. */
-    draw(ctx, t, W, h, dy, snap) {
-      if (mood.night || mood.time === "winter") return;
-      for (let i = 0; i < 4; i++) {
-        const a = t * (0.5 + i * 0.07) + i * 2.4;
-        const x = W * (0.5 + 0.42 * Math.sin(a) * Math.cos(a * 0.31 + i));
-        const y = h * (0.34 + 0.2 * Math.sin(a * 1.7 + i) + i * 0.05) + dy;
-        ctx.drawImage(pictures[Math.sin(t * 9 + i * 2) > 0.2 ? 0 : 1], snap(x), snap(y));
-      }
-    },
-  };
+/** When the wheat has been cut, there are sheaves of it in a row from x0 to x1, standing on row `base`. */
+export function paintSheaves(ctx, x0, x1, base, mood, far = false) {
+  const rows = SHEAVES[far ? 1 : 0];
+  const tint = (hex) => (mood.night ? moonlit(hex, 0.8) : mix(hex, mood.sky[4], 0.12));
+  const tones = { L: tint("#ffeaa0"), Y: tint("#f0bd4a"), y: tint("#bf7f2c"), O: tint("#a8622a"), o: tint("#7a441f") };
+  for (let x = x0, k = 0; x < x1; x += rows[0].length * 1.7, k++)
+    stamp(ctx, rows, Math.round(x), Math.round(base - rows.length + (k % 2)), tones);
 }

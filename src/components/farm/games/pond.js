@@ -5,8 +5,8 @@
    (country.js), and the water with everything standing on its head in it. In
    winter the pond is frozen, and everybody has a hole in the ice. What moves
    is drawn on top of it: the water row by row, so that it ripples, glints on
-   it, clouds, the willow. Light comes from the left. Lengths are art pixels,
-   times are seconds.
+   it, clouds, mist, the willow. Light comes from the left. Lengths are art
+   pixels, times are seconds.
    ==================================================================== */
 
 import { bayer } from "../../pixelArt.js";
@@ -27,14 +27,27 @@ import {
 } from "../../scene/pixelTools.js";
 import { drawStars } from "../../scene/sky.js";
 import { LAMP, WOOD } from "../palette.js";
-import { createSwallows, mix, moonlit, paintCloud, paintHills, paintSky, paintWood, turnSails } from "./country.js";
+import {
+  createSwallows,
+  drawMeteor,
+  drawStorm,
+  paintCloud,
+  paintHills,
+  paintSheaves,
+  paintSky,
+  paintWood,
+  rainbowIn,
+  turnSails,
+} from "./country.js";
+import { mix, moonlit, over } from "./days.js";
+import { createMist } from "./weather.js";
 
 /** The boathouse on the far bank, with a lamp in its window. Its base line is at y. */
 function boathouse(ctx, x, y, mood, lights) {
   const { night } = mood;
   const w = (hex) => (night ? moonlit(hex, 0.8) : mix(hex, mood.sky[4], 0.12));
   const [wall, seam, dark] = ["#c9573a", "#a84530", "#7c2f24"].map(w);
-  const roof = mood.time === "winter" ? ["#ffffff", "#c9dbea"].map(w) : ["#a67a52", "#6a4a34"].map(w);
+  const roof = [["#a67a52", "#6a4a34"], ["#f6eef6", "#bdb0cc"], ["#ffffff", "#c9dbea"]][mood.snow].map(w); // prettier-ignore
   const white = w("#fff3dc");
   for (let i = 0; i < 18; i++) box(ctx, x + i, y - 8, 1, 8, i > 13 ? dark : i % 3 === 2 ? seam : wall);
   for (let i = 0; i < 7; i++) {
@@ -59,7 +72,7 @@ function paintWillow(w, h, mood) {
   const ctx = canvas.getContext("2d");
   const rnd = seeded(23);
   const bark = ["#b98f62", "#8a6340", "#5f432c", "#412c1e"].map((hex) => (mood.night ? moonlit(hex) : hex));
-  const bare = mood.time === "winter";
+  const bare = mood.snow > 0;
   const mid = Math.round(w * 0.56);
   const crown = h * 0.34;
   for (let y = Math.round(crown * 0.6); y < h; y++) {
@@ -69,7 +82,7 @@ function paintWillow(w, h, mood) {
     for (let dx = -Math.round(half); dx <= Math.round(half); dx++)
       box(ctx, mid + lean + dx, y, 1, 1, pick(bark, clamp(0.36 + (dx / half) * 0.42, 0, 1), dx + 5, y));
   }
-  const strands = Math.round(w * 1.15);
+  const strands = Math.round(w * (mood.crown === "thin" ? 0.8 : 1.15)); // (late in autumn many leaves have gone)
   const strand = (x, y0, len, shade) => {
     let at = x;
     for (let j = 0; j < len; j++) {
@@ -133,7 +146,7 @@ export function paintReeds(w, h, mood, side, seed) {
       box(ctx, x, y - 2, 1, 6, cob[1]);
       box(ctx, x + 1, y - 1, 1, 4, cob[2]);
       box(ctx, x, y - 4, 1, 2, tone);
-      if (mood.time === "winter") box(ctx, x - 1, y - 3, 3, 1, mood.reed[0]);
+      if (mood.snow) box(ctx, x - 1, y - 3, 3, 1, mood.reed[0]);
     }
   }
   return canvas;
@@ -203,6 +216,8 @@ export function paintJetty(W, drop, piles, mood) {
     const tone = rnd() < 0.3 ? 2 : 1;
     for (let y = 0; y < PLANKS; y++) box(ctx, x, y, w, 1, wood[y ? tone : 0]);
     if (rnd() < 0.7) box(ctx, x + 1 + rnd() * (w - 3), 1 + rnd() * 3, 1 + rnd() * 2, 1, wood[tone + 1]); // grain
+    // after a shower the sky is mirrored on some of them
+    if (mood.air === "rain" && x % 3) box(ctx, x + 1, 1 + (x % 2), w - 2, 1, mix(wood[tone], mood.sky[3], 0.55));
     box(ctx, x, 0, 1, PLANKS, wood[3]);
     box(ctx, x + w - 2, PLANKS - 1, 1, 1, wood[4]); // a nail
     x += w;
@@ -210,10 +225,10 @@ export function paintJetty(W, drop, piles, mood) {
   box(ctx, 0, PLANKS, W, 1, wood[0]);
   box(ctx, 0, PLANKS + 1, W, 1, wood[2]);
   box(ctx, 0, PLANKS + 2, W, 1, wood[4]);
-  if (mood.time === "winter") {
+  if (mood.snow) {
     const snow = ["#ffffff", "#dbe8f2"].map((hex) => (mood.night ? moonlit(hex, 0.55) : hex));
     for (let x = 0; x < W; x++) {
-      const deep = 2 + Math.sin(x * 0.31) + Math.sin(x * 0.13 + 2);
+      const deep = (mood.snow > 1 ? 2 : 0.1) + Math.sin(x * 0.31) + Math.sin(x * 0.13 + 2);
       for (let y = 0; y < PLANKS; y++) if (y < 1 + deep) box(ctx, x, y, 1, 1, snow[y > deep - 0.4 ? 1 : 0]);
       if (Math.sin(x * 0.7) + Math.sin(x * 0.23 + 1) > 0.9) box(ctx, x, PLANKS, 1, 1, snow[1]);
     }
@@ -230,6 +245,7 @@ function paintWater(land, W, depth, pad, mood, noise) {
   const shore = land.height - 1;
   const mirror = land.getContext("2d").getImageData(0, 0, W, shore + 1).data;
   const shades = ramp(mood.water, 21);
+  const bow = mood.bow && rainbowIn(W, shore + 2);
   paintPixels(canvas.getContext("2d"), W + pad * 2, depth, (px, d) => {
     const x = clamp(px - pad, 0, W - 1);
     const f = d / depth;
@@ -242,8 +258,9 @@ function paintWater(land, W, depth, pad, mood, noise) {
     const i = (row * W + clamp(x + Math.round(patch * (2 + d * 0.4)), 0, W - 1)) * 4;
     const holds = 1.16 - d / (shore * 0.66) + ((d * 5) % 4) * 0.09 - patch * 0.8;
     const k = (0.74 - (d / shore) * 0.5) * (Math.floor(clamp(holds, 0, 1) * 6 + bayer(px, d)) / 6);
-    if (mirror[i + 3] < 200 || k <= 0) return tone;
-    return pack(...[0, 8, 16].map((bits, n) => Math.round(((tone >>> bits) & 255) * (1 - k) + mirror[i + n] * k)));
+    if (mirror[i + 3] > 200 && k > 0) return over(tone, mirror.subarray(i, i + 3), k);
+    const color = bow?.(x, row);
+    return color ? over(tone, color, 0.34 * (1 - d / shore)) : tone;
   });
   return canvas;
 }
@@ -267,7 +284,7 @@ function freeze(canvas, mood, noise, rnd) {
     const k = 0.42 * Math.max(0, 1 - y / (depth * 0.5));
     if (!k) return tone;
     const i = (Math.floor(y / 3) * 3 * W + x) * 4; // (blurred: whole patches instead of a mirror)
-    return pack(...[0, 8, 16].map((bits, n) => Math.round(((tone >>> bits) & 255) * (1 - k) + under[i + n] * k)));
+    return over(tone, under.subarray(i, i + 3), k);
   });
   // cracks run far to the side and only a little towards us
   const dark = mix(mood.ice[4], mood.deep, 0.35);
@@ -292,7 +309,7 @@ function freeze(canvas, mood, noise, rnd) {
  * @param {number} size.H
  * @param {number} size.shore The row in which the water begins.
  * @param {(v: number) => number} size.snap
- * @param {object} mood See moodOf (country.js).
+ * @param {object} mood See moodOf (days.js).
  */
 export function createPond({ W, H, shore, snap }, mood) {
   const PAD = 4;
@@ -303,26 +320,24 @@ export function createPond({ W, H, shore, snap }, mood) {
   const { night, ice } = mood;
   const lights = [];
 
-  const sun = night
-    ? { x: Math.round(W * 0.2), y: Math.round(shore * 0.4), r: Math.round(clamp(u * 0.07, 7, 14)) }
-    : {
-        x: Math.round(W * 0.2),
-        y: Math.round(shore * 0.62 - clamp(60 - shore, 0, 9)),
-        r: Math.round(clamp(u * 0.085, 9, 18)),
-      };
-  const { canvas: sky, stars } = paintSky(W, shore + 2, sun, mood);
+  const r = Math.round((night ? clamp(u * 0.07, 7, 14) : clamp(u * 0.085, 9, 18)) * mood.size);
+  const high = shore * mood.at - (night ? 0 : clamp(60 - shore, 0, 9));
+  const sun = { x: Math.round(W * 0.2), y: Math.round(Math.max(high, r + 2)), r };
+  const { canvas: sky, stars, storm } = paintSky(W, shore + 2, sun, mood);
   const clouds = [
     [0.5, 0.18, 0.26, 0.5],
     [0.82, 0.42, 0.2, 0.8],
     [0.3, 0.36, 0.16, 0.65],
     [0.05, 0.1, 0.22, 0.4],
     [0.62, 0.56, 0.15, 1],
-  ].map(([x, y, w, v]) => ({
-    x: x * W,
-    y: Math.round(y * shore),
-    v,
-    picture: paintCloud(Math.round(clamp(w * W, 22, 84)), mood.cloud, rnd),
-  }));
+  ]
+    .filter(([x]) => x < 0.4 || !(mood.towers || mood.comet)) // (nothing hides what is special about a sky)
+    .map(([x, y, w, v]) => ({
+      x: x * W,
+      y: Math.round(y * shore),
+      v,
+      picture: paintCloud(Math.round(clamp(w * W, 22, 84)), mood.cloud, rnd),
+    }));
 
   // the land is a picture of its own, because it stands on its head in the water
   const land = makeCanvas(W, shore + 1);
@@ -330,11 +345,14 @@ export function createPond({ W, H, shore, snap }, mood) {
   const hub = paintHills(lc, W, shore, u, mood);
   paintWood(lc, W, shore - 1, u, mood, rnd);
   boathouse(lc, Math.round(W * 0.6), shore, mood, lights);
+  if (mood.air === "chaff") paintSheaves(lc, W * 0.24, W * 0.57, shore, mood);
+  const flowers = (mood.bloom || []).slice(1).map((hex) => (night ? moonlit(hex, 0.8) : mix(hex, mood.sky[4], 0.16)));
   for (let x = 0; x < W; x++) {
     const h = 1.6 + Math.sin(x * 0.21) * 0.7 + Math.sin(x * 0.057 + 1) * 0.9;
     for (let j = 0; j < h; j++) box(lc, x, shore - j, 1, 1, mood.bank[j < 1 ? 2 : j < h - 1 ? 1 : 0]);
     if (rnd() < 0.3 && Math.sin(x * 0.09 + 2) > -0.2)
       box(lc, x, shore - 2 - rnd() * 3, 1, 4, mood.reed[rnd() < 0.5 ? 1 : 2]);
+    if (flowers.length && rnd() < 0.09) box(lc, x, shore - 2 - rnd() * 2, 1 + (x % 2), 1, flowers[x % flowers.length]);
   }
   const water = paintWater(land, W, depth, PAD, mood, noise);
   if (ice) freeze(water, mood, noise, rnd);
@@ -362,6 +380,7 @@ export function createPond({ W, H, shore, snap }, mood) {
     y: Math.round(shore + u * 0.04 - tall),
   };
   const swallows = createSwallows(mood);
+  const mist = createMist(mood, W, u, snap);
 
   /** Light on the water, from y0 to y1 below whatever shines at x: short stripes that never lie quite still. */
   const path = (ctx, x, y0, y1, half, color, t, alpha) => {
@@ -387,7 +406,9 @@ export function createPond({ W, H, shore, snap }, mood) {
     /** Sky, land and water, and everything that moves there. */
     draw(ctx, t) {
       ctx.drawImage(sky, 0, 0);
+      if (storm) drawStorm(ctx, storm, t);
       drawStars(ctx, stars, t);
+      if (mood.comet) drawMeteor(ctx, t, W, shore * 1.4);
       for (const { picture, x, y, v } of clouds) {
         const span = W + picture.width * 2;
         ctx.drawImage(picture, snap(((x + picture.width + t * v) % span) - picture.width), y);
@@ -395,6 +416,7 @@ export function createPond({ W, H, shore, snap }, mood) {
       swallows.draw(ctx, t, W, shore, 0, snap);
       ctx.drawImage(land, 0, 0);
       turnSails(ctx, hub, t, mood);
+      mist?.(ctx, t, shore - u * 0.2, 0);
       if (ice) ctx.drawImage(water, -PAD, shore);
       else
         for (let d = 0; d < depth; d++) {
@@ -415,6 +437,7 @@ export function createPond({ W, H, shore, snap }, mood) {
       path(ctx, sun.x, shore + 1, H, sun.r * 0.62, mood.light, still, night ? 0.75 : 0.85);
       for (const l of lights)
         path(ctx, l.x + 0.5, shore * 2 - l.y, shore * 2 - l.y + u * 0.12, l.w * 0.6, LAMP[1], still, 0.8);
+      mist?.(ctx, t, shore - u * 0.08, 1);
     },
     /** The willow, in the wind. */
     tree(ctx, t) {

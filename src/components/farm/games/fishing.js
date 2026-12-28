@@ -15,12 +15,12 @@ import { glyphsForDelta } from "../../recap/recapShared.js";
 import { dice, settleDown } from "../../scene/journey.js";
 import { TAU, between, box, clamp, makeCanvas, oneOf, rasterise, smooth, withOutline } from "../../scene/pixelTools.js";
 import { INK, LAMP } from "../palette.js";
-import { seasonAt } from "../seasons.js";
 import { ALAS, BOW, sprite } from "./art.js";
 import { JUNK, LARGE, SMALL, catchOf, lootOf } from "./catch.js";
-import { mix, moodOf, moonlit } from "./country.js";
+import { mix, moodOf, moonlit } from "./days.js";
 import { dress, sleeve, strand } from "./people.js";
 import { BEAM, PLANKS, createPond, paintJetty, paintReeds, ringOf } from "./pond.js";
+import { createAir, hop } from "./weather.js";
 
 const DROP = 11; // from the edge of the planks down to the water
 const BITES = 5; // nobody gets more than that on the hook, however many points it were
@@ -31,6 +31,16 @@ const STRIKE = 0.5; // it goes under
 const OUT = 0.64; // whatever it was leaves the water
 
 const LINE = INK.day;
+
+// how fish are piled up in a basket, seen from the middle of its rim
+const HEAP = [
+  [-3, 0],
+  [3, 0],
+  [0, -2],
+  [-4, -4],
+  [4, -4],
+  [0, -7],
+];
 
 const PRIZES = ["chest", "tub", "sub", "diver"];
 const GAGS = ["ducks", "bather", "heron", "mole"];
@@ -54,6 +64,15 @@ function haulOf(a, round, worth, withCrab) {
     }
     const list = luck < 0.3 + worth * 0.62 ? LARGE : SMALL;
     return list[Math.floor(dice(luck * 9, k + a.i) * list.length)];
+  });
+}
+
+/** Pictures of what lies in a basket, from the bottom up: what they catch, or what they had before they were robbed. */
+function creelOf({ gain, steps, haul }, fill) {
+  return Array.from({ length: fill }, (_, k) => {
+    if (gain < 0) return lootOf(k % 4 === 3 ? "perch" : SMALL[k % 4]);
+    const name = haul[Math.floor((k * steps) / fill)];
+    return lootOf(name === "crab" ? "roach" : name);
   });
 }
 
@@ -114,7 +133,6 @@ export const fishing = {
         fy: Math.min(water + 7 + ((a.i * 5) % 4) * 2, H - 7),
         star: a === star,
         haul: gain > 0 ? haulOf(a, round, clamp(gain / a.steps / 6, 0.2, 1), a === pinched) : [],
-        fill: gain < 0 ? Math.max(a.steps + 1, fill) : fill,
         level: null, // where their frog is …
         hop: 0, // … and how much of a hop is left of it
         jolt: 0,
@@ -122,12 +140,22 @@ export const fishing = {
         bow: withOutline(a.paint(BOW), LINE),
         gauge: null,
       });
+      a.loot = creelOf(a, gain < 0 ? Math.max(a.steps + 1, fill) : fill);
     }
+
+    /** A drop of rain makes a ring on the water, but not on the planks. */
+    const lands = (ctx, x, y, f) => {
+      if (decks.some((deck) => y > deck - 2 && y < deck + PLANKS + BEAM + 1)) return hop(ctx, x, y, f);
+      const picture = ringOf(1 + f * 5);
+      ctx.globalAlpha = 0.6 * (1 - f);
+      ctx.drawImage(picture, Math.round(x - picture.width / 2), Math.round(y - picture.height / 2));
+      ctx.globalAlpha = 1;
+    };
 
     /* ---- what the hour and the season make of it ---- */
     let look = null;
     const paintAll = (night) => {
-      const mood = moodOf(seasonAt(Math.max(0, round - 1)).time, night);
+      const mood = moodOf(round, night);
       const tint = (hex) => (night ? moonlit(hex, 0.4) : hex);
       const legs = Math.max(3, Math.round(W / 42));
       const piles = Array.from({ length: legs }, (_, i) => ((i + 0.5) * W) / legs);
@@ -176,6 +204,7 @@ export const fishing = {
         night,
         mood,
         pond: createPond({ W, H, shore, snap }, mood),
+        air: createAir(mood, { W, H, from: shore + 3, to: H - 3, lands }),
         jetty: paintJetty(W, DROP, piles, mood),
         reeds: [paintReeds(24, high, mood, -1, 3), paintReeds(22, Math.round(high * 0.8), mood, 1, 8)],
         post,
@@ -318,27 +347,14 @@ export const fishing = {
       const squash = Math.round(Math.sin(a.jolt * Math.PI) * 2);
       const kept =
         a.gain < 0
-          ? a.fill - a.done - (a.robbed && f > 0.46 ? 1 : 0)
-          : Math.round((a.fill * a.done) / Math.max(1, a.steps));
+          ? a.loot.length - a.done - (a.robbed && f > 0.46 ? 1 : 0)
+          : Math.round((a.loot.length * a.done) / Math.max(1, a.steps));
       const rim = deck - 5 + squash;
       if (a.robbed && !seaRobber(a, round)) cat(g, a, f, t);
       g.drawImage(sprite("creel", 0), a.creel - 7, rim - 3);
       for (let k = kept - 1; k >= 0; k--) {
-        const loot = lootOf(
-          a.gain < 0
-            ? [...SMALL, "perch"][k % 4]
-            : a.haul[Math.floor((k * a.steps) / a.fill)] === "crab"
-              ? "roach"
-              : a.haul[Math.floor((k * a.steps) / a.fill)],
-        );
-        const [dx, dy] = [
-          [-3, 0],
-          [3, 0],
-          [0, -2],
-          [-4, -4],
-          [4, -4],
-          [0, -7],
-        ][k % 6];
+        const loot = a.loot[k];
+        const [dx, dy] = HEAP[k % HEAP.length];
         g.drawImage(loot, a.creel + dx - Math.round(loot.width / 2), rim - 6 + dy - Math.round(a.jolt * 2));
       }
       g.drawImage(sprite("creel", 1), a.creel - 7, rim - 1);
@@ -461,8 +477,8 @@ export const fishing = {
       a.seen = now;
       const passes = (mark) => before >= 0 && before < k + mark && now >= k + mark && now - before < 0.5;
       if (a.fights) return hooked(ctx, a, f, t, dt, passes);
-      if (a.finished && a.star && a.gain > 0) return show(ctx, a, t, dt);
-      if (a.finished && a.gain > 0) {
+      if (a.gain > 0 && k === a.steps) {
+        if (a.star) return show(ctx, a, t, dt);
         // done for today: the float dangles from the rod
         const x = a.tx + Math.sin(t * 2.3 + a.i) * 1.5;
         cord(ctx, a, x, a.ty + 10, 0);
@@ -736,7 +752,7 @@ export const fishing = {
     };
 
     /** Nobody has scored: somebody comes up to see what is wrong. */
-    const wonder = (ctx, t, p) => {
+    const wonder = (ctx, t, dt, p) => {
       const up = smooth(0.2, 0.9, p) * (1 - smooth(1.5, 1.9, after + 1));
       const picture = sprite("carper");
       if (look.pond.holes)
@@ -750,7 +766,7 @@ export const fishing = {
       const y = front + PLANKS + DROP + 17;
       if (!h) return;
       ctx.drawImage(picture, 0, 0, picture.width, h, x, y - h + Math.round(Math.sin(t * 2.6)), picture.width, h);
-      if (after > 0.25 && after < 0.9 && Math.random() < 0.6)
+      if (after > 0.25 && after < 0.9 && Math.random() < dt * 36)
         fx.add({
           x: x + 7,
           y: y - h + 7,
@@ -761,42 +777,6 @@ export const fishing = {
           size: oneOf([1, 2]),
           color: "#d9f4f4",
         });
-    };
-
-    /* ---- in the air: what the season lets go of ---- */
-    const air = Array.from({ length: 12 }, (_, i) => ({
-      x: dice(i, 1) * W,
-      y: dice(i, 2) * H,
-      v: 0.6 + dice(i, 3),
-      phase: dice(i, 4) * TAU,
-    }));
-    const adrift = (ctx, t) => {
-      const { time, night } = look.mood;
-      const flying = {
-        spring: ["#ffd6e2", "#ffb3c9"],
-        summer: night ? LAMP : ["#fffbe6", "#fff3c0"],
-        autumn: ["#f7a63c", "#d9602f"],
-        winter: ["#ffffff", "#dfeaf6"],
-      }[time];
-      for (const [i, s] of air.entries()) {
-        if (time === "summer" && night) {
-          // glow-worms
-          const glow = Math.sin(t * 1.4 * s.v + s.phase);
-          if (glow < 0) continue;
-          ctx.globalAlpha = glow;
-          const x = s.x + Math.sin(t * 0.5 * s.v + s.phase) * 14;
-          const y = shore * 0.7 + (s.y / H) * (H - shore) * 0.7 + Math.cos(t * 0.7 + s.phase) * 6;
-          box(ctx, x - 1, y, 3, 1, "rgb(255 207 107 / 0.4)");
-          box(ctx, x, y - 1, 1, 3, "rgb(255 207 107 / 0.4)");
-          box(ctx, x, y, 1, 1, "#fff3c4");
-          ctx.globalAlpha = 1;
-          continue;
-        }
-        const x = (s.x + t * 7 * s.v + Math.sin(t * 1.3 + s.phase) * 5) % (W + 6);
-        const y = (s.y + t * (time === "summer" ? 2 : 6) * s.v) % (H + 6);
-        const turned = Math.sin(t * 3 * s.v + s.phase) > 0; // it tumbles
-        box(ctx, x - 3, y - 3, turned ? 2 : 1, time === "winter" ? 1 : turned ? 1 : 2, flying[i % flying.length]);
-      }
     };
 
     paintAll(document.documentElement.classList.contains("dark"));
@@ -826,7 +806,7 @@ export const fishing = {
           read(a, t);
           a.scare = shade == null ? 0 : Math.max(0, 1 - Math.abs(shade - a.x) / 26);
           a.crab = a.haul.indexOf("crab") >= 0 && a.haul.indexOf("crab") < a.done;
-          a.broken = a.star && (a.finished || (a.fights && a.next > 0.66));
+          a.broken = a.star && (a.done === a.steps || (a.fights && a.next > 0.66));
         }
         for (let row = rows - 1; row >= 0; row--) {
           const deck = decks[row];
@@ -894,12 +874,12 @@ export const fishing = {
           for (const a of cast) if (a.row === row) line(ctx, a, t, dt);
           for (const a of cast) if (a.row === row && a.robbed && seaRobber(a, round)) pelican(ctx, a, a.next, t);
         }
-        if (flat) wonder(ctx, t, p);
+        if (flat) wonder(ctx, t, dt, p);
         const sway = Math.round(Math.sin(t * 0.8) * 1.2);
         const [left, right] = look.reeds;
         ctx.drawImage(left, sway - 5, H - left.height + 1);
         ctx.drawImage(right, W - 13 + sway, H - right.height + 1);
-        adrift(ctx, t);
+        look.air(ctx, t);
       },
     };
   },

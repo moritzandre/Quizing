@@ -9,7 +9,7 @@
 import { wearsHat } from "../../pixelSprites.js";
 import { withOutline } from "../../scene/pixelTools.js";
 import { INK } from "../palette.js";
-import { mix } from "./country.js";
+import { mix } from "./days.js";
 
 const LINE = INK.day; // (at night as well: they sit in the light of a lantern)
 const BOOTS = ["#d3553a", "#f2b53f", "#5f9f3c", "#3f8fb4", "#b06ab0"];
