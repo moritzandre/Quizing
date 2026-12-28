@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { openChannel } from "./ownChannel.js";
+import { adNews, openChannel } from "./ownChannel.js";
 
 /* What Twitch answers, one answer per question; everything it was asked is kept, with the second it came in. */
 let asked, answers, who, channel, begin;
@@ -132,19 +132,22 @@ describe("a clip", () => {
 describe("the next ad break", () => {
   it.each([
     [
-      { next_ad_at: 1_800_000_000, duration: 90 },
-      { at: 1_800_000_000_000, seconds: 90 },
+      { next_ad_at: 1_800_000_000, last_ad_at: 1_799_996_400, duration: 90 },
+      { at: 1_800_000_000_000, last: 1_799_996_400_000, seconds: 90 },
     ],
     [
-      { next_ad_at: "2027-01-15T08:00:00Z", duration: "60" },
-      { at: 1_800_000_000_000, seconds: 60 },
+      { next_ad_at: "2027-01-15T08:00:00Z", last_ad_at: "2027-01-15T07:00:00Z", duration: "60" },
+      { at: 1_800_000_000_000, last: 1_799_996_400_000, seconds: 60 },
     ],
     [
-      { next_ad_at: 0, duration: 0 },
-      { at: null, seconds: 0 },
+      { next_ad_at: 0, last_ad_at: 0, duration: 0 },
+      { at: null, last: null, seconds: 0 },
     ],
-    [{ next_ad_at: "" }, { at: null, seconds: 0 }],
-    [undefined, { at: null, seconds: 0 }],
+    [
+      { next_ad_at: "", last_ad_at: "" },
+      { at: null, last: null, seconds: 0 },
+    ],
+    [undefined, { at: null, last: null, seconds: 0 }],
   ])("is read out of %j", async (data, expected) => {
     answers = [fine(...(data ? [data] : []))];
     expect(await channel.nextAd()).toEqual({ ok: true, ...expected });
@@ -154,11 +157,25 @@ describe("the next ad break", () => {
     answers = [no(400), no(403)];
     for (let i = 0; i < 2; i++) expect(await channel.nextAd()).toEqual({ ok: false, reason: "unavailable" });
   });
+
+  const MIN = 60_000;
+  it.each([
+    ["none are planned", { at: null, last: null, seconds: 0 }, "none", 0],
+    ["the last ones are over", { at: null, last: 98 * MIN, seconds: 90 }, "none", 0],
+    ["they come much later", { at: 130 * MIN, last: 70 * MIN, seconds: 90 }, "later", 30],
+    ["they come so soon that nothing long should begin", { at: 104.4 * MIN, last: null, seconds: 90 }, "soon", 4],
+    ["they are about to begin", { at: 100 * MIN + 1, last: null, seconds: 90 }, "soon", 1],
+    ["they should have begun, and nobody has asked since", { at: 99 * MIN, last: null, seconds: 90 }, "now", 0],
+    ["they run", { at: 160 * MIN, last: 99 * MIN, seconds: 90 }, "now", 0],
+    ["they should be over, and nobody has asked since", { at: 98 * MIN, last: null, seconds: 90 }, "none", 0],
+  ])("can be put into words when %s", (_, ad, is, minutes) => {
+    expect(adNews(ad, 100 * MIN)).toEqual({ is, minutes });
+  });
 });
 
 describe("shout-outs", () => {
   const steps = [];
-  const onStep = ({ id, ok, reason, left }) => steps.push([id, ok ? "done" : reason, left]);
+  const onStep = ({ id, ok, reason, left }) => steps.push([id, ok ? "done" : reason, left.join()]);
   beforeEach(() => (steps.length = 0));
 
   it("come one after the other, more than two minutes apart, and nobody gets two within the hour", async () => {
@@ -168,9 +185,9 @@ describe("shout-outs", () => {
     expect(await Promise.all([all, again])).toEqual([{ ok: true }, { ok: true }]);
     expect(asked[0].query).toEqual({ from_broadcaster_id: "1", to_broadcaster_id: "2", moderator_id: "1" });
     expect(steps).toEqual([
-      ["2", "done", 2],
-      ["3", "done", 1],
-      ["4", "done", 0],
+      ["2", "done", "3,4"],
+      ["3", "done", "4"],
+      ["4", "done", ""],
     ]);
     asked.slice(1).forEach(({ at }, i) => expect(at - asked[i].at).toBeGreaterThanOrEqual(121));
     await vi.advanceTimersByTimeAsync(60 * 60_000);
@@ -181,7 +198,7 @@ describe("shout-outs", () => {
   it("stop when the channel isn't live, and can start at once when it is", async () => {
     answers = [no(400)];
     expect(await channel.shoutOut(["2", "3"], { onStep })).toEqual({ ok: false, reason: "notLive" });
-    expect(steps).toEqual([["2", "notLive", 1]]);
+    expect(steps).toEqual([["2", "notLive", "3"]]);
     expect(await channel.shoutOut(["2"], { onStep })).toEqual({ ok: true });
   });
 
@@ -191,7 +208,7 @@ describe("shout-outs", () => {
     };
     await expect(channel.shoutOut(["2"], { onStep: stumble })).rejects.toThrow("too fast");
     expect(await inTime(channel.shoutOut(["3"], { onStep }), 130_000)).toEqual({ ok: true });
-    expect(steps).toEqual([["3", "done", 0]]);
+    expect(steps).toEqual([["3", "done", ""]]);
   });
 
   it("try once more if the host has done one by hand", async () => {
@@ -199,10 +216,32 @@ describe("shout-outs", () => {
     const all = channel.shoutOut(["2", "3", "4"], { onStep });
     expect(await inTime(all, 15 * 60_000)).toEqual({ ok: false, reason: "limit" });
     expect(steps).toEqual([
-      ["2", "done", 2],
-      ["3", "limit", 1],
-      ["4", "done", 0],
+      ["2", "done", "3,4"],
+      ["3", "limit", "4"],
+      ["4", "done", ""],
     ]);
+  });
+
+  it("can be stopped halfway, and go on later without anybody waiting for longer than Twitch wants", async () => {
+    const stop = new AbortController();
+    const all = channel.shoutOut(["2", "3", "4"], { onStep, signal: stop.signal });
+    await vi.advanceTimersByTimeAsync(60_000);
+    stop.abort();
+    const later = channel.shoutOut(["2", "3"], { onStep });
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(await Promise.all([all, later])).toEqual([{ ok: true }, { ok: true }]);
+    expect(asked.map(({ query, at }) => [query.to_broadcaster_id, at])).toEqual([
+      ["2", 0],
+      ["3", 125],
+    ]);
+  });
+
+  it("don't go on under somebody else's name", async () => {
+    const all = channel.shoutOut(["2", "3"], { onStep });
+    await vi.advanceTimersByTimeAsync(60_000);
+    who = { id: "7" };
+    expect(await inTime(all, 70_000)).toEqual({ ok: false, reason: "gone" });
+    expect(asked).toHaveLength(1);
   });
 });
 

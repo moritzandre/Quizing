@@ -8,7 +8,7 @@
 
    Whoever holds the show together hands the game over as well, every time
    it has changed: `watch(game, { behind, rehearsal })` in an effect. The
-   messages and the prediction go by that.
+   messages, the prediction and the notice about ads go by that.
    ==================================================================== */
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";

@@ -223,6 +223,11 @@ describe("the desk", () => {
     desk.tell("start", game());
     await pass(5);
     expect(posted()).toHaveLength(1); // now it counts
+    // It is switched off while the final scores are still up: nobody in the chat has seen that game.
+    desk.watch(game({ id: "g2", stage: "end" }), { rehearsal: true });
+    desk.watch(game({ id: "g2", stage: "end" }), { rehearsal: false });
+    await pass(60);
+    expect(posted()).toHaveLength(1);
   });
 
   it("still says who has won, and settles the bets, when the show is closed right after the end", async () => {
@@ -286,28 +291,118 @@ describe("the desk", () => {
     }
     const made = asked.filter(({ to }) => to === "POST /clips");
     expect(made.map(({ query }) => query.title)).toEqual(["Friday Night live", undefined]);
-    answer = () => no(404, "failed");
-    expect(await desk.clip(game())).toEqual({ ok: false, reason: "notLive" });
-    expect(desk.get().notes).toEqual({ clip: "notLive" });
   });
 
-  it("shouts out the guests by the names of their channels, in the order it is given", async () => {
-    open(["shout"]);
-    const numbers = { cara_live: "8", ben_live: "9" };
-    answer = (to) =>
-      fine(...(to === "GET /users" ? Object.entries(numbers).map(([login, id]) => ({ login, id })) : []));
-    const steps = [];
-    const all = desk.shoutOut(["ben_live", "nobody", "cara_live"], { onStep: (step) => steps.push(step) });
-    await pass(130);
-    expect(await all).toEqual({ ok: true });
-    expect(steps).toEqual([
-      { login: "ben_live", ok: true, left: 1 },
-      { login: "cara_live", ok: true, left: 0 },
+  it("has the winner in the clip, however soon it is asked for, and tells how far it is", async () => {
+    answer = (to) => fine(to === "GET /clips" ? { url: "https://clips.twitch.tv/x" } : { id: "x" });
+    open(["clip"]);
+    desk.watch(game({ stage: "end" }));
+    await pass(2);
+    desk.clip(game());
+    desk.watch(null); // (the host has left the page)
+    await pass(9);
+    expect(asked).toEqual([]);
+    expect(desk.get().jobs.clip).toEqual({ of: "g1", busy: true });
+    await pass(8);
+    expect(asked.map(({ to, at }) => [to, at])).toEqual([
+      ["POST /clips", 12],
+      ["GET /clips", 17],
     ]);
-    expect(asked.map(({ to }) => to)).toEqual(["GET /users", "POST /chat/shoutouts", "POST /chat/shoutouts"]);
+    expect(desk.get().jobs.clip).toEqual({ of: "g1", busy: false, url: "https://clips.twitch.tv/x", edit: "" });
+    answer = () => no(404, "failed");
+    expect(await desk.clip(game())).toEqual({ ok: false, reason: "notLive" });
+    expect(desk.get()).toMatchObject({ jobs: { clip: null }, notes: { clip: "notLive" } });
+    desk.clip(game()); // once more: what was wrong before doesn't count any longer
+    expect([desk.get().jobs.clip.busy, desk.get().notes]).toEqual([true, {}]);
+  });
+
+  describe("shouts out the guests by the names of their channels", () => {
+    const left = () => desk.get().jobs.shout?.left;
+    const shouted = () =>
+      asked.filter(({ to }) => to.endsWith("shoutouts")).map(({ query }) => query.to_broadcaster_id);
+    beforeEach(() => {
+      open(["shout"]);
+      const numbers = { cara_live: "8", dora_live: "7", ben_live: "9" };
+      const users = Object.entries(numbers).map(([login, id]) => ({ login, id }));
+      answer = (to) => fine(...(to === "GET /users" ? users : []));
+      desk.watch(game({ stage: "end" }));
+    });
+
+    it("in the order it is given, and everybody can see who is still to come", async () => {
+      const seen = [];
+      desk.subscribe(() => seen.push(left()?.join()));
+      desk.clip(game());
+      const all = desk.shoutOut(["ben_live", "nova_plays", "nobody", "cara_live"]);
+      expect(desk.get().jobs.clip).toEqual({ of: "g1", busy: true }); // (one doesn't get in the way of the other)
+      await pass(1);
+      expect(left()).toEqual(["cara_live"]);
+      await pass(130);
+      expect(await all).toEqual({ ok: true });
+      expect(shouted()).toEqual(["9", "8"]);
+      expect(desk.get().jobs.shout).toEqual({ of: "g1", busy: false });
+      expect([...new Set(seen)]).toEqual([undefined, "ben_live,nobody,cara_live", "cara_live"]);
+    });
+
+    it("until it is told to stop, and once more from there", async () => {
+      desk.shoutOut(["ben_live", "cara_live", "dora_live"]);
+      await pass(30);
+      desk.stopShouts();
+      expect(desk.get().jobs.shout).toBe(null);
+      await pass(130);
+      expect([shouted(), desk.get().jobs.shout]).toEqual([["9"], null]);
+      desk.shoutOut(["ben_live", "cara_live"]);
+      await pass(1);
+      expect(shouted()).toEqual(["9", "8"]); // (ben_live has had one)
+      expect(desk.get().jobs.shout).toEqual({ of: "g1", busy: false });
+    });
+
+    it("in one line, also if somebody starts them twice", async () => {
+      desk.shoutOut(["ben_live", "cara_live"]);
+      await pass(1);
+      desk.shoutOut(["ben_live", "cara_live", "dora_live"]);
+      await pass(130);
+      expect([shouted(), left()]).toEqual([["9", "8"], ["dora_live"]]);
+    });
+
+    it("and says so if none of them can be found, or if Twitch doesn't answer", async () => {
+      expect(await desk.shoutOut(["nobody"])).toEqual({ ok: false, reason: "failed" });
+      expect(desk.get()).toMatchObject({ jobs: { shout: null }, notes: { shout: "failed" } });
+      answer = () => no(0, "offline");
+      expect(await desk.shoutOut(["ben_live"])).toEqual({ ok: false, reason: "offline" });
+      expect(desk.get().notes).toEqual({ shout: "offline" });
+    });
+  });
+
+  it("knows when ads come, as long as a show is being played and the host wants to know", async () => {
+    open();
+    const at = Math.ceil(begin / 1000) + 90;
+    answer = () => fine({ next_ad_at: at, duration: 60 });
+    desk.watch(game({ stage: "start" }));
+    await pass(10);
+    expect(asked).toEqual([]);
+    choose("ads");
+    await pass(5);
+    expect(desk.get().ad).toEqual({ at: at * 1000, last: null, seconds: 60 });
+    await pass(140);
+    // once a minute, and as soon as the ads should have begun
+    expect(asked.map(({ to, at }) => [to, at])).toEqual([15, 75, 100].map((at) => ["GET /channels/ads", at]));
     answer = () => no(0, "offline");
-    expect(await desk.shoutOut(["dora"])).toEqual({ ok: false, reason: "offline" });
-    expect(desk.get().notes).toEqual({ shout: "offline" });
+    await pass(5);
+    expect(desk.get()).toMatchObject({ ad: { seconds: 60 }, notes: { ads: "offline" } }); // (what is known still counts)
+    choose();
+    await pass(5);
+    expect(desk.get().ad).toBe(null);
+    choose("ads");
+    desk.watch(game({ stage: "question" }), { rehearsal: true });
+    await pass(120);
+    expect(asked).toHaveLength(4);
+    answer = () => fine({ next_ad_at: at + 3600, duration: 60 });
+    desk.watch(game({ stage: "question" }));
+    await pass(1);
+    expect(desk.get().ad).toMatchObject({ at: (at + 3600) * 1000 });
+    desk.watch(null);
+    expect(desk.get().ad).toBe(null);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -339,10 +434,11 @@ describe("what a page gets to see", () => {
     desk.tell("round", game({ ri: 1 }), { behind: 0 });
     await pass(30);
     expect(desk.get().notes).toEqual({ predict: "unavailable" });
+    desk.shoutOut(["ben_live"]);
     account.become({ who: { ...NOVA, name: "Nova" } });
-    expect(desk.get().notes).toEqual({ predict: "unavailable" });
+    expect(desk.get()).toMatchObject({ notes: { predict: "unavailable" }, jobs: { shout: { busy: true } } });
     account.become({ who: { id: "2", login: "somebody", name: "Somebody" } });
-    expect(desk.get().notes).toEqual({});
+    expect(desk.get()).toMatchObject({ notes: {}, jobs: { shout: null } });
   });
 
   it("knows what this channel hasn't got", async () => {

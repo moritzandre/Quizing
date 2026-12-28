@@ -13,6 +13,8 @@
 
    Nobody has pressed a button for most of this, so nobody would notice if it
    didn't work: what went wrong stays in `notes` until it has worked again.
+   What does have a button (the clip, the shout-outs) takes Twitch minutes:
+   how far it is can be seen in `jobs`, whichever page the host goes to.
    Framework-free.
    ==================================================================== */
 
@@ -42,14 +44,31 @@ const BEGINS = { start: "start", intro: "round", end: "end" };
  * a minigame, and the winner is the last one to stand on the podium.
  */
 const UNFOLDS = { round: 2, result: 10, end: 3 };
+/** So many seconds of the podium belong into a clip: it ends with what is on air when it is asked for. */
+const PODIUM = 12;
+/** So often (ms) Twitch is asked when ads come, and so long after some should have begun, whether they have. */
+const ASK = 60_000;
+const BEGUN = 5000;
 
 /**
+ * @typedef {object} Job Something that takes Twitch a while.
+ * @property {?string} of the game it belongs to
+ * @property {boolean} busy false = it is done
+ * @property {string} [url] of a clip: where it can be watched …
+ * @property {string} [edit] … and where the host can cut it, for a day
+ * @property {string[]} [left] of shout-outs: the channels that are still to come
+ *
  * @typedef {import("./account.js").AccountState & {
  *   extras: {on: string[], texts: Record<string, string>},
  *   notes: Record<string, string>,
+ *   jobs: {clip: ?Job, shout: ?Job},
+ *   ad: ?{at: ?number, last: ?number, seconds: number},
  * }} DeskState `extras` = what is switched on, see normalizeExtras; `notes` = what went wrong last with an extra, one of
- *   the TROUBLES in account.js
+ *   the TROUBLES in account.js; `jobs` = what was asked for and hasn't gone wrong; `ad` = when ads come, for `adNews` in
+ *   ownChannel.js, as long as a show is being played
  */
+/** What only concerns the one who is logged in. */
+const NOTHING = { notes: {}, jobs: { clip: null, shout: null }, ad: null };
 
 /**
  * @param {ReturnType<typeof openAccount>} account
@@ -63,18 +82,18 @@ export function openDesk(account, { every = ticking } = {}) {
   const herald = createHerald({ memory: account.memory });
   const plans = []; // what happens later: {at, act}
   let clock = null;
-  let finished = null; // the show that has been played to the end
+  let over = null; // {id, at}: the show that has been played to the end, and when that was
 
   let known = account.get();
   /** @type {DeskState} */
-  let state = { ...known, extras: normalizeExtras(), notes: {} };
+  let state = { ...known, extras: normalizeExtras(), ...NOTHING };
   /** Everything there is to know right now, and the same object until something has changed. */
   function get() {
     const now = account.get();
     if (now !== known) {
       const same = now.who?.id === known.who?.id;
       known = now;
-      state = { ...state, ...now, notes: same ? state.notes : {} };
+      state = { ...state, ...now, ...(!same && NOTHING) };
     }
     return state;
   }
@@ -82,13 +101,17 @@ export function openDesk(account, { every = ticking } = {}) {
     state = { ...get(), ...news };
     [...listeners].forEach((listener) => listener());
   }
-  /** `trouble` = what went wrong with an extra, null = nothing. */
-  function note(key, trouble) {
+  /** `trouble` = what went wrong with an extra, null = nothing. `more` = what else is new. */
+  function note(key, trouble, more) {
     const notes = { ...get().notes };
     if (trouble) notes[key] = trouble;
     else delete notes[key];
-    change({ notes });
+    change({ notes, ...more });
   }
+  const job = (key, news) => ({ jobs: { ...get().jobs, [key]: news } });
+  const begin = (key, what) => note(key, null, job(key, { ...what, busy: true }));
+  const finish = (key, { ok, reason }, what) =>
+    note(key, ok ? null : reason, job(key, ok ? { ...what, busy: false } : null));
 
   const may = (key) => account.may(EXTRAS[key].needs);
   const can = (key) => isOn(state.extras, key) && may(key);
@@ -133,6 +156,10 @@ export function openDesk(account, { every = ticking } = {}) {
       clock = null;
     });
   }
+  function later(at, act) {
+    plans.push({ at, act });
+    wind();
+  }
 
   /**
    * Something happens in the show. Whatever is switched on for this moment gets done now, or as soon as the viewers have
@@ -145,21 +172,42 @@ export function openDesk(account, { every = ticking } = {}) {
    * @param {boolean} [how.rehearsal] the chats are made up. The host's isn't, so nothing happens there
    */
   function tell(moment, game, { behind: measured, rehearsal = false } = {}) {
+    // (once it is over, closing it doesn't change anything: what there is to say about the end is still said)
+    if ((moment === "end" || moment === "stop") && over?.id === game.id) return;
+    if (moment === "end") over = { id: game.id, at: Date.now() };
     if (rehearsal) return;
     if (moment === "start" && !herald.begins(game.id)) return;
-    // (once it is over, closing it doesn't change anything: what there is to say about the end is still said)
-    if ((moment === "end" || moment === "stop") && finished === game.id) return;
-    if (moment === "end") finished = game.id;
     const behind = (Number.isFinite(measured) ? measured : BEHIND) + (UNFOLDS[moment] ?? 0);
     // (nobody is asked to type answers into a chat that doesn't play)
     const fits = moment !== "start" || playsAlong(game.players, get().who?.login);
     if (can(moment) && fits) herald.tell(moment, textOf(moment, game), factsIn(game), { lang, behind });
     if (moment === "stop") herald.hush();
     if (can("predict")) {
-      if (moment === "end") plans.push({ at: Date.now() + behind * 1000, act: () => bet(moment, game) });
+      if (moment === "end") later(Date.now() + behind * 1000, () => bet(moment, game));
       else if (moment === "start" || moment === "stop") bet(moment, game);
     }
-    if (plans.length || herald.busy()) wind();
+    if (herald.busy()) wind();
+  }
+
+  let lookout = null; // the clock that asks about ads, as long as a show is being played
+  let looked = 0; // when it has done so last
+  async function askAboutAds() {
+    const { ad } = get();
+    const now = Date.now();
+    if (!can("ads")) return void (ad && change({ ad: null }));
+    const begun = (ad?.at ?? Infinity) + BEGUN; // (by then Twitch knows whether the next ones have)
+    if (now - looked < ASK && !(looked < begun && begun <= now)) return;
+    looked = now;
+    const { ok, reason, ...next } = await channel.nextAd();
+    if (lookout && can("ads")) note("ads", ok ? null : reason, ok && { ad: next });
+  }
+  function mindAds(yes) {
+    if (yes === !!lookout) return;
+    lookout?.();
+    lookout = yes ? every(BEGUN, askAboutAds) : null;
+    looked = 0;
+    if (yes) askAboutAds();
+    else if (get().ad) change({ ad: null });
   }
 
   let playing = null; // {game, how}: the show's game, as it was handed over last
@@ -172,12 +220,50 @@ export function openDesk(account, { every = ticking } = {}) {
   function watch(game, how) {
     const before = playing;
     playing = game && { game, how };
+    mindAds(!!game && !how?.rehearsal);
     if (before && before.game.id !== game?.id) tell("stop", before.game, before.how);
     const moment = BEGINS[game?.stage];
     if (moment) tell(moment, game, how);
   }
   // The recap between two rounds is no stage of the game, but the host's page greets it with a fanfare.
   onCue((kind) => kind === "fanfare" && playing && tell("result", playing.game, playing.how));
+
+  /**
+   * Keeps the last 45 seconds as a clip. The finale has to be in it, so right after the end this waits for a moment first.
+   * @param {object} game
+   * @returns {ReturnType<typeof channel.makeClip>}
+   */
+  async function clip(game) {
+    const { id: of } = game;
+    begin("clip", { of });
+    const seen = (over?.at ?? 0) + PODIUM * 1000;
+    if (seen > Date.now()) await new Promise((act) => later(seen, act));
+    const made = await channel.makeClip(titleOf("clip", game) ?? "");
+    finish("clip", made, { of, url: made.url, edit: made.edit });
+    return made;
+  }
+
+  let shouting = null; // stops the shout-outs that are on their way
+  /**
+   * Shows the viewers where to follow the guests, one after the other, two minutes apart. See channel.shoutOut.
+   * @param {string[]} logins the guests' channels; one that doesn't exist is left out
+   * @returns {ReturnType<typeof channel.shoutOut>}
+   */
+  async function shoutOut(logins) {
+    shouting?.abort();
+    const { signal } = (shouting = new AbortController());
+    const of = playing?.game.id ?? null;
+    const line = logins.filter((login) => login !== get().who?.login);
+    begin("shout", { of, left: line });
+    const { ok, reason = "failed", ids = new Map() } = await idsOf(account, line);
+    const guests = new Map(line.filter((login) => ids.has(login)).map((login) => [ids.get(login), login]));
+    const onStep = ({ left }) =>
+      left.length && !signal.aborted && begin("shout", { of, left: left.map((id) => guests.get(id)) });
+    const done =
+      ok && guests.size ? await channel.shoutOut([...guests.keys()], { signal, onStep }) : { ok: false, reason };
+    if (!signal.aborted) finish("shout", done, { of });
+    return done;
+  }
 
   return {
     /** Has this site an application at Twitch? If not, nothing of all this should be offered. */
@@ -242,32 +328,12 @@ export function openDesk(account, { every = ticking } = {}) {
     watch,
     /** For whoever knows better than `watch` what is going on. */
     tell,
-    /**
-     * Keeps the last 45 seconds as a clip.
-     * @param {object} game
-     * @returns {ReturnType<typeof channel.makeClip>}
-     */
-    async clip(game) {
-      const made = await channel.makeClip(titleOf("clip", game) ?? "");
-      note("clip", made.ok ? null : made.reason);
-      return made;
-    },
-    /**
-     * Shows the viewers where to follow the guests, one after the other, two minutes apart. See channel.shoutOut.
-     * @param {string[]} logins the guests' channels; one that doesn't exist is left out
-     * @param {{onStep?: (step: {login: string, ok: boolean, reason?: string, left: number}) => void}} [how]
-     * @returns {ReturnType<typeof channel.shoutOut>}
-     */
-    async shoutOut(logins, { onStep } = {}) {
-      const { ok, reason, ids = new Map() } = await idsOf(account, logins);
-      const guests = new Map(logins.filter((login) => ids.has(login)).map((login) => [ids.get(login), login]));
-      const done = ok
-        ? await channel.shoutOut([...guests.keys()], {
-            onStep: ({ id, ...step }) => onStep?.({ login: guests.get(id), ...step }),
-          })
-        : { ok, reason };
-      note("shout", done.ok ? null : done.reason);
-      return done;
+    clip,
+    shoutOut,
+    /** Whoever is still to come won't. */
+    stopShouts() {
+      shouting?.abort();
+      note("shout", null, job("shout", null));
     },
   };
 }

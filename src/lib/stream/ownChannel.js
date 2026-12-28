@@ -24,6 +24,8 @@ const PAUSES = { say: 1500, announce: 2500, shout: 125_000 };
 const PATIENCE = 10_000;
 /** The same guest can be shouted out once an hour. */
 const HOUR = 60 * 60_000;
+/** So long (ms) before an ad break nothing long should begin any more. */
+const SOON = 5 * 60_000;
 
 /** So many seconds make a clip. Twitch needs a while for it: we look twelve times, every five seconds. */
 const CLIP = 45;
@@ -45,6 +47,20 @@ const page = (url) => (/^https:\/\/([\w-]+\.)*twitch\.tv\//.test(url) ? url : ""
 function moment(raw) {
   const at = Number.isNaN(Number(raw)) ? Date.parse(raw) : Number(raw) * 1000;
   return at > 0 ? at : null;
+}
+
+/**
+ * What a host needs to know about ads right now.
+ * @param {{at: ?number, last: ?number, seconds: number}} ad as `nextAd` tells it
+ * @param {number} now as in Date.now()
+ * @returns {{is: "now" | "soon" | "later" | "none", minutes: number}} `minutes` = until they begin
+ */
+export function adNews({ at, last, seconds }, now) {
+  // (whether the next ones have really begun, Twitch only says when it is asked again)
+  const running = [last, at].some((begun) => begun && begun <= now && now < begun + seconds * 1000);
+  if (running) return { is: "now", minutes: 0 };
+  if (!at || at <= now) return { is: "none", minutes: 0 };
+  return { is: at - now <= SOON ? "soon" : "later", minutes: Math.max(1, Math.round((at - now) / 60_000)) };
 }
 
 /** One after the other: a second press waits for what the first one has begun. */
@@ -170,14 +186,14 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
 
   /**
    * When does the next ad break come? (Once a minute is often enough to ask.)
-   * @returns {Promise<{ok: true, at: ?number, seconds: number} | {ok: false, reason: string}>} `at` as in Date.now(),
-   *   null = none is planned; `seconds` = how long it takes
+   * @returns {Promise<{ok: true, at: ?number, last: ?number, seconds: number} | {ok: false, reason: string}>} `at` as in
+   *   Date.now(), null = none is planned; `last` = when the one before has begun; `seconds` = how long they take
    */
   async function nextAd() {
     const res = await helix("GET", "/channels/ads", { broadcaster_id: me() });
     if (!res.ok) return no(res.status === 400 ? "unavailable" : res.reason);
-    const { next_ad_at: at = 0, duration } = res.data[0] ?? {};
-    return { ok: true, at: moment(at), seconds: Number(duration) || 0 };
+    const { next_ad_at: at = 0, last_ad_at: last = 0, duration } = res.data[0] ?? {};
+    return { ok: true, at: moment(at), last: moment(last), seconds: Number(duration) || 0 };
   }
 
   const shouted = new Map(); // guest → when
@@ -186,17 +202,25 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
    * Shows the viewers where to follow the guests, one after the other: Twitch takes two minutes between them. Left out are
    * the host, and whoever has had one within the hour.
    * @param {string[]} guests their numbers at Twitch (`id` of a channel, as both readers tell it)
-   * @param {{onStep?: (step: {id: string, ok: boolean, reason?: string, left: number}) => void}} [how] `left` = so many
-   *   are still to come
+   * @param {object} [how]
+   * @param {(step: {id: string, ok: boolean, reason?: string, left: string[]}) => void} [how.onStep] `left` = who is still
+   *   to come
+   * @param {AbortSignal} [how.signal] to stop it halfway
    * @returns {Promise<{ok: true} | {ok: false, reason: string}>} when it is over
    */
-  const shoutOut = (guests, { onStep } = {}) =>
+  const shoutOut = (guests, { onStep, signal } = {}) =>
     inLine(async () => {
-      const due = [...new Set(guests)].filter((id) => id !== me() && !(Date.now() - shouted.get(id) < HOUR));
+      const host = me();
+      const due = [...new Set(guests)].filter((id) => id !== host && !(Date.now() - shouted.get(id) < HOUR));
       const early = new Set();
       let result = { ok: true };
       while (due.length) {
         await turn("shout", Infinity);
+        const other = me() !== host; // (nobody shouts out somebody else's guests)
+        if (other || signal?.aborted) {
+          next.shout = 0; // (this turn is free again)
+          return other ? no("gone") : result;
+        }
         const [id] = due;
         const res = await helix("POST", "/chat/shoutouts", {
           from_broadcaster_id: me(),
@@ -212,7 +236,7 @@ export function openChannel(account, { every = ticking, unnamed = String } = {})
         if (reason === "notLive") next.shout = 0; // (that one didn't count)
         if (res.ok) shouted.set(id, Date.now());
         else result = no(reason);
-        onStep?.({ id, ok: res.ok, ...(!res.ok && { reason }), left: due.length });
+        onStep?.({ id, ok: res.ok, ...(!res.ok && { reason }), left: [...due] });
         if (["notLive", "gone", "scope", "unavailable"].includes(reason)) break; // the others wouldn't fare any better
       }
       return result;

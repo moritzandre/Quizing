@@ -1,11 +1,12 @@
 /* ====================================================================
    TEXTS: THE HOST'S TWITCH ACCOUNT
    --------------------------------------------------------------------
-   The card in the studio (components/show/TwitchAccount.jsx), what can go
-   wrong with the account, and the words that the app posts in the host's
-   chat (`account.text.…`, see lib/stream/herald.js for the {words} in them;
-   `….alone` = the chat is the only player). A quiz stands in quotation marks:
-   its title may well end with a question mark. Loaded together with the card.
+   The card in the studio (components/show/TwitchAccount.jsx), what stands
+   beside the game (TwitchNow.jsx), what can go wrong with the account, and
+   the words that the app posts in the host's chat (`account.text.…`, see
+   lib/stream/herald.js for the {words} in them; `….alone` = the chat is the
+   only player). A quiz stands in quotation marks: its title may well end
+   with a question mark. Loaded together with the components.
    ==================================================================== */
 
 import { addStrings } from "../strings.js";
@@ -64,6 +65,24 @@ const en = {
   "account.predict": "Prediction: who wins?",
   "account.predict.how":
     "At the start your viewers have two minutes to bet channel points on the players, and at the end the quiz settles it. The players' names are public in it.",
+
+  "account.now": "Your Twitch channel",
+  "account.now.rehearsal": "In a rehearsal, nothing happens there.",
+  "account.ads.now": "Ads are running. Some of your viewers can't see the quiz at the moment.",
+  "account.ads.soon": "Ads in about {time}, for {length}. Better not start anything long now.",
+  "account.ads.later": "The next ads come in about {time}.",
+  "account.ads.none": "No ads are planned at the moment.",
+  "account.clip.make": "Make a clip of the finale",
+  "account.clip.busy": "Twitch is making the clip. That can take a minute.",
+  "account.clip.done": "The clip of the finale is ready.",
+  "account.clip.watch": "Watch it",
+  "account.clip.trim": "Trim it",
+  "account.shout.go": "Start the shout-outs",
+  "account.shout.for": "For {list}",
+  "account.shout.nobody": "Shout-outs: no guest with a channel of their own is here today.",
+  "account.shout.busy": "Shout-outs still to come: {list}. Twitch allows one every two minutes.",
+  "account.shout.done": "All the shout-outs are out.",
+  "account.shout.stop": "Stop",
 
   "account.titled": "Title",
   "account.edit": "Change the text",
@@ -188,6 +207,24 @@ const de = {
   "account.predict": "Vorhersage: Wer gewinnt?",
   "account.predict.how":
     "Zu Beginn können deine Zuschauer zwei Minuten lang Kanalpunkte auf die Spieler setzen, und am Ende löst das Quiz auf. Die Namen der Spieler sind darin öffentlich.",
+
+  "account.now": "Dein Twitch-Kanal",
+  "account.now.rehearsal": "In der Probe passiert dort nichts.",
+  "account.ads.now": "Gerade läuft Werbung. Ein Teil deiner Zuschauer sieht das Quiz im Moment nicht.",
+  "account.ads.soon": "Werbung in etwa {time}, {length} lang. Fang jetzt besser nichts Langes mehr an.",
+  "account.ads.later": "Die nächste Werbung kommt in etwa {time}.",
+  "account.ads.none": "Im Moment ist keine Werbung geplant.",
+  "account.clip.make": "Clip vom Finale machen",
+  "account.clip.busy": "Twitch macht den Clip. Das kann eine Minute dauern.",
+  "account.clip.done": "Der Clip vom Finale ist fertig.",
+  "account.clip.watch": "Ansehen",
+  "account.clip.trim": "Zuschneiden",
+  "account.shout.go": "Shoutouts starten",
+  "account.shout.for": "Für {list}",
+  "account.shout.nobody": "Shoutouts: Heute ist kein Gast mit eigenem Kanal dabei.",
+  "account.shout.busy": "Diese Shoutouts kommen noch: {list}. Twitch erlaubt alle zwei Minuten einen.",
+  "account.shout.done": "Alle Shoutouts sind raus.",
+  "account.shout.stop": "Aufhören",
 
   "account.titled": "Titel",
   "account.edit": "Text ändern",

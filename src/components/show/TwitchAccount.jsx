@@ -40,6 +40,8 @@ import {
 import { Lamp } from "../Devices.jsx";
 import Glide from "../Glide.jsx";
 import { Button, FOCUS, IconButton, cardCls, inputCls } from "../ui.jsx";
+import OutLink from "./OutLink.jsx";
+import TwitchJob from "./TwitchJob.jsx";
 
 /** Where Twitch keeps what somebody has allowed, and the only place where it can be taken back. */
 const CONNECTIONS = "twitch.tv/settings/connections";
@@ -52,26 +54,15 @@ const LINE = "border-t border-stone-200 pt-4 dark:border-stone-700";
 /** Whatever comes waits a moment: something has to leave first, or to make room. */
 const COMES = "qn-arrive [--after:0.18s]";
 
-const Link = ({ href, children }) => (
-  <a
-    href={href}
-    target="_blank"
-    rel="noreferrer"
-    className={`rounded-sm font-medium text-indigo-700 underline decoration-dotted underline-offset-2 hover:decoration-solid dark:text-indigo-300 ${FOCUS}`}
-  >
-    {children}
-  </a>
-);
-
 /** The permission outlives the log-in, and that has to be said. */
 function Permission() {
   const { t } = useI18n();
   return (
     <p className={SMALL}>
       {t("account.permission")}{" "}
-      <Link href={`https://www.${CONNECTIONS}`}>
+      <OutLink href={`https://www.${CONNECTIONS}`}>
         {CONNECTIONS} <ExternalLink size={11} className="inline align-baseline" />
-      </Link>
+      </OutLink>
     </p>
   );
 }
@@ -256,7 +247,7 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [], ch
   const [left, setLeft] = useState(false); // the host has just disconnected
   if (!twitch.ready) return null;
 
-  const { who, extras, trouble, notes } = twitch;
+  const { who, extras, trouble, notes, jobs } = twitch;
   const waiting = twitch.asking && !trouble; // (nobody has to wait for a window that looks closed)
   const talks = MESSAGES.some((key) => isOn(extras, key));
   // One question at a time: about what has just been pressed, or about something that is on without being allowed.
@@ -362,6 +353,11 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [], ch
           <p role="status" className={`mt-2 px-3 py-2 ${NOTICE} ${COMES}`}>
             {wrong}
           </p>
+        )}
+        {jobs[key] && (
+          <div className="mt-2">
+            <TwitchJob twitch={twitch} name={key} />
+          </div>
         )}
         {key === "start" && on && !asked && extraOf("pin")}
       </div>
@@ -481,7 +477,7 @@ export default function TwitchAccount({ twitch, onExtras, quiz, players = [], ch
         </div>
         {who ? after() : before()}
         <p key="small" className="text-[11px] leading-snug text-stone-500 dark:text-stone-400">
-          {t("account.small")} <Link href="#/privacy/twitch">{t("account.privacy")}</Link>
+          {t("account.small")} <OutLink href="#/privacy/twitch">{t("account.privacy")}</OutLink>
         </p>
       </Glide>
     </section>
