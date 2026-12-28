@@ -199,12 +199,22 @@ export function createBed({ plan, current, night, season }) {
   const who = WALKERS[current % WALKERS.length];
   const road = here.bed.y + here.bed.h + build.road;
   const goal = here.x - Math.max(10, Math.round(here.width * 0.42));
-  // the first plot of a row is reached from the edge of the turf
-  const start = here.left === here.bed.x + EDGE.side ? here.bed.x - ends + 6 : places[current - 1].x - 10;
+  // nobody is to be cut off at the edge of the picture: where there is no room beside the first plot of a row, everything
+  // happens on the other side of the plant
+  const edge = who.child ? 16 : 12;
+  const mirrored = goal - 3 < edge;
+  // otherwise that plot is reached from the edge of the turf
+  const first = here.left === here.bed.x + EDGE.side;
+  const start = mirrored ? here.x - 36 : first ? here.bed.x - ends + 6 : places[current - 1].x - 10;
   const legs = (goal - start) / who.speed;
 
   /** Where they are and what they do: {x, up, dir, pose, i, moving}. */
   function doing(t) {
+    const now = beside(t);
+    return mirrored ? { ...now, x: 2 * here.x - now.x, dir: -now.dir } : now;
+  }
+  /** The same as if there was always room on the left. */
+  function beside(t) {
     const s = t - LEAVE;
     const idle = (pose, x = goal, since = 0) => ({
       x,
@@ -232,7 +242,9 @@ export function createBed({ plan, current, night, season }) {
     if (t < SETTLED) return idle("look", goal - 3);
     const beat = Math.floor((t - SETTLED) / BEAT);
     const at = (t - SETTLED) % BEAT;
-    const [from, to] = [beat ? STROLL[beat % 8] : -3, STROLL[(beat + 1) % 8]].map((off) => goal + off);
+    const [from, to] = [beat ? STROLL[beat % 8] : -3, STROLL[(beat + 1) % 8]].map((off) =>
+      mirrored ? goal + off : Math.max(edge, goal + off),
+    );
     const needs = Math.abs(to - from) / who.speed;
     if (at < needs) return walk(from, Math.sign(to - from), at);
     const pose = who.acts[(beat * 7 + current) % who.acts.length];
@@ -260,7 +272,8 @@ export function createBed({ plan, current, night, season }) {
     const { x, up, dir, moving } = doing(t - 0.45);
     const calm = Math.floor(t * 1.4) % 3 ? "stand" : "peck";
     const hop = moving || up > 0;
-    drawSomebody(ctx, who.child, { x: x - 10, up, dir, pose: hop ? "hop" : calm, i: hop ? t * 9 : 0 }, t);
+    const behind = mirrored ? x + 10 : x - 10;
+    drawSomebody(ctx, who.child, { x: behind, up, dir, pose: hop ? "hop" : calm, i: hop ? t * 9 : 0 }, t);
   }
 
   /* ---- somebody who has no business here ---- */
