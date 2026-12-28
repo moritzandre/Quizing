@@ -14,7 +14,7 @@
 
 import { between, oneOf } from "../scene/pixelTools.js";
 import { be, cast, createBody, flight, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
-import { asleep, chance } from "./residentHabits.js";
+import { asleep, chance, slipping } from "./residentHabits.js";
 
 /** Wait until that is the case, but no longer than so many seconds. */
 const until = (done, secs) => ({ done, secs });
@@ -264,20 +264,33 @@ const STORIES = {
     },
   },
 
-  /** In single file to the puddle and back. */
+  /** In single file out of the water, and back. */
   outing: {
     often: 2,
-    can: (w) => !w.night && !w.v.white && w.ducks.length > 0 && w.ducks.every(isFree),
+    can: (w) => !w.night && w.ducks.length > 0 && w.ducks.every((duck) => duck.wet && isFree(duck)),
     *tell(w) {
-      const { pond } = w.v;
       const [walker] = w.ducks;
-      const bank = w.bank(Math.round(pond.x - pond.rx * between(0.1, 0.5)));
+      const bank = w.bank(-between(0.1, 0.5));
       if (!bank) return;
       const [x, y] = bank.shore;
       const goal = w.around(walker, x + oneOf([-1, 1]) * 34, y + 8, 24, 8);
       if (!goal || !w.way({ ...walker, x, y }, ...goal)) return;
       for (const [i, duck] of w.ducks.entries()) cast(duck, wadingOut(duck, w, i, bank, goal));
       yield until(() => !w.ducks.some((duck) => duck.story), 60);
+    },
+  },
+
+  /** Whoever is ashore anyway may as well look around a little. */
+  parade: {
+    often: 2.4,
+    can: (w) => !w.night && w.ducks.length > 0 && w.ducks.every((duck) => duck.turf && isFree(duck)),
+    *tell(w) {
+      const { shore } = w;
+      const [first] = w.ducks;
+      const goal = w.around(first, shore.x + oneOf([-1, 1]) * 54, shore.y, 14, 6);
+      if (!goal || !w.way(first, ...goal)) return;
+      for (const [i, duck] of w.ducks.entries()) cast(duck, parading(duck, w, i, goal));
+      yield until(() => !w.ducks.some((duck) => duck.story), 45);
     },
   },
 
@@ -402,10 +415,9 @@ const STORIES = {
   /** Somebody has a good voice, and knows it. */
   frog: {
     often: 1.8,
-    can: (w) => !w.v.white && ["blossom", "sunflower", "rain"].includes(w.season.key),
+    can: (w) => !!w.pool && ["blossom", "sunflower", "rain"].includes(w.season.key),
     *tell(w) {
-      const { pond } = w.v;
-      const bank = w.bank(Math.round(pond.x + between(-0.5, 0.6) * pond.rx));
+      const bank = w.bank(between(-0.5, 0.6));
       if (!bank) return;
       const [x, y] = bank.wade;
       const frog = join(w, "frog", { x, y, dir: oneOf([1, -1]), layer: "air" });
@@ -507,6 +519,22 @@ function* wadingOut(duck, w, i, { wade, shore }, goal) {
   duck.wet = true;
   w.splash(duck.x, duck.y, 5);
   yield go([[x, y]], "swim", 1.6);
+}
+
+/** Over to a place on the meadow, one behind the other, and home again. In the winter it is not as easy as it looks. */
+function* parading(duck, w, i, goal) {
+  const { x, y } = duck;
+  const side = w.toward(duck, goal[0]);
+  yield be("stand", 0.3 + i * 1.5);
+  const spot = w.ashore(goal[0] - side * i * 15, goal[1] + i, 4);
+  const there = spot && w.way(duck, ...spot);
+  if (there) yield go(there, "waddle", 1.7);
+  if (w.v.white && !i) yield* slipping(duck, w);
+  else yield be("stand", between(1.2, 2.2), 0, { dir: side });
+  yield be("flap", 0.7, 10);
+  yield be("stand", between(0.6, 1.6));
+  const back = w.way(duck, x, y);
+  if (back) yield go(back, "waddle", 1.5);
 }
 
 /** Things one can disappear behind, on the ground of the yard. */

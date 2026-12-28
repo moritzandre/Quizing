@@ -126,14 +126,16 @@ function prepare(n) {
 /** What grows from now on. As long as everybody is still on the road, nothing does. */
 const gardenFor = (how) => newGarden(how, place === "road" ? Infinity : now.t);
 
-/** This is the valley now, and what grows there. */
-function settle(v, garden) {
-  const isNew = v !== valley;
+/**
+ * This is the valley now, and what grows there.
+ * @param {boolean} [goesOn] Everybody sees how it comes: with a gust, or because the wagon has just arrived.
+ */
+function settle(v, garden, goesOn) {
   valley = v;
   valley.parked = place === "quiz";
   valley.feast = null;
   sow(valley, garden, now);
-  if (isNew) residents.settle(v);
+  residents.settle(v, goesOn);
 }
 
 /** The wind brings a valley, and the first leaves come out of the ground behind it. */
@@ -144,6 +146,7 @@ function blow(from, to) {
   settle(
     to,
     newGarden("sown", t, (x) => own.arrival(x) + 0.3),
+    true,
   );
 }
 
@@ -266,7 +269,7 @@ function arrive() {
   const v = farm.valley;
   place = "quiz";
   ride.wait();
-  settle(v, gardenFor("bare"));
+  settle(v, gardenFor("bare"), true);
   wear();
 }
 

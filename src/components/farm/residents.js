@@ -24,7 +24,7 @@
 import { DEPTH } from "./farmLife.js";
 import { bit, mud } from "./residentArt.js";
 import { drawBody, stepBody } from "./residentBody.js";
-import { arrange, gather, welcome } from "./residentCast.js";
+import { arrange, gather, makeWay, welcome } from "./residentCast.js";
 import { SHOWER, createCues } from "./residentCues.js";
 import { firstVisit } from "./residentGuests.js";
 import { createTeller } from "./residentStories.js";
@@ -34,10 +34,13 @@ import { thing } from "./things.js";
 /** The colours of the shade on the ground, as the painter has them. */
 const SHADES = { white: "rgba(70,100,160,.35)", night: "rgba(8,20,34,.4)", day: "rgba(24,52,28,.36)" };
 const shadeOf = ({ white, night }) => (white ? SHADES.white : night ? SHADES.night : SHADES.day);
-/** So long the wind of a new season blows; before that nobody new comes out. */
-const GUST = 1.6;
+/** It has to blow that hard to tumble a hen, compared with a breeze (farmWind.js), and that happens once per gust. */
+const STRONG = 1.2;
+const ONCE_IN = 4;
+/** So long it takes until the gust has gone through the valley (farmGust.js); before that nobody new comes out. */
+const GUST = 2.3;
 /** So long those from the season before are still there. */
-const STAY = 4;
+const STAY = 3.5;
 
 /** Which row somebody stands on, as far as it is about who hides whom. */
 const rowOf = (me) => me.depth ?? me.y;
@@ -83,8 +86,20 @@ export function createResidents() {
   const shift = (v, { snap, cam }, depth = DEPTH.near) => [snap(cam.x * depth) - v.margin, snap(cam.y * depth)];
   const of = (v) => (past && past.w.v === v ? past : now);
 
+  /** Whoever the gust gets to right now. */
+  const feel = ({ w, cues }, blows) => {
+    for (const me of w.everybody) {
+      if (me.away || me.alpha < 1 || w.t < me.blown + ONCE_IN || me.x < w.left || me.x > w.right) continue;
+      if (blows(me.x - w.v.margin) < STRONG) continue;
+      me.blown = w.t;
+      cues.blow(me);
+    }
+  };
   /** Everybody goes on with what they are doing. */
-  const live = (w, dt) => {
+  const live = (life, dt, at) => {
+    const { w, cues } = life;
+    if (at?.gust) feel(life, at.gust);
+    cues.step(dt);
     w.t += dt;
     w.stepLater();
     w.count();
@@ -105,13 +120,20 @@ export function createResidents() {
 
   return {
     /**
-     * There is another valley: another season, another time of the day, another size.
-     * @param {object} valley From startValley() in farmPainter.js, finished.
+     * This is the valley now: another season, another time of the day, another size, or the hay wagon has come or gone.
+     * @param {object} valley From startValley() in farmPainter.js, finished and sown; `parked`: the wagon is in the yard.
+     * @param {boolean} [goesOn] One sees how it happens: a gust brings the valley (they are blown about by `gust`, see
+     *   step), or the wagon has just stopped. Otherwise everybody is simply where they belong.
      */
-    settle(valley) {
-      const { v } = now?.w || {};
-      const goesOn = v && v !== valley && v.W === valley.W && v.H === valley.H && v.night === valley.night;
-      past = goesOn ? now : null;
+    settle(valley, goesOn = false) {
+      const { v, parked } = now?.w || {};
+      if (v === valley && parked === !!valley.parked) return;
+      if (v === valley && goesOn) {
+        makeWay(now.w);
+        now.cues.meet();
+        return;
+      }
+      past = goesOn && now ? now : null;
       const w = createWorld(valley);
       gather(w, visit);
       if (past) welcome(w, past.w, GUST);
@@ -119,17 +141,17 @@ export function createResidents() {
       now = { w, teller, cues: createCues(w, teller) };
     },
 
-    /** A moment later. @param {number} dt Seconds. */
-    step(dt) {
+    /**
+     * A moment later.
+     * @param {number} dt Seconds.
+     * @param {{gust: ?(x: number) => number}} [at] How hard it blows at a place on the screen, see Now in farmLife.js.
+     */
+    step(dt, at) {
       if (!now) return;
-      const { w, teller, cues } = now;
-      live(w, dt);
-      teller.step(dt);
-      cues.step(dt);
-      if (!past) return;
-      live(past.w, dt);
-      past.cues.step(dt);
-      if (w.t > STAY) past = null;
+      live(now, dt, at);
+      now.teller.step(dt);
+      if (past) live(past, dt, at);
+      if (now.w.t > STAY) past = null;
     },
 
     /** How much more wind there is because of them, on top of whatever else blows. */
@@ -146,7 +168,7 @@ export function createResidents() {
       const { w } = of(v);
       const { snap } = at;
       const [ox, oy] = shift(w.v, at);
-      const { x0, x1 } = w.places.pasture;
+      const [x0, x1] = w.places.pasture.open;
       w.herds.draw(ctx, (depth) => shift(w.v, at, depth));
       w.saucer.drawLight(ctx, ox, oy, snap);
       lineUp(w, "back");

@@ -222,6 +222,19 @@ const COW = {
   ],
 };
 
+/** In the winter one of them looks out of the barn all day. */
+const COW_INSIDE = {
+  chew: [6, COW.chew[1]],
+  look: [3, COW.look[1]],
+  blink: [
+    2,
+    function* () {
+      yield* idle(a(4), "stand", "blink", 0.4);
+    },
+  ],
+  moo: COW.moo,
+};
+
 const SHEEP = {
   graze: [
     6,
@@ -332,10 +345,20 @@ const DUCK = {
       yield be("swim", between(0.8, 2), 2);
     },
   ],
+  // they are the only ones who have been waiting for this weather
+  shower: [3, (me, w) => showering(me, w, "swim"), (me, w) => w.season.air === "rain"],
 };
+/** Water from above and from below: what more could one want? */
+function* showering(me, w, pose) {
+  for (let n = oneOf([1, 2, 3]); n > 0; n--) {
+    yield be("flap", 0.6, 9, { hop: 36, dir: oneOf([1, -1]) });
+    w.splash(me.x, me.y, 5);
+  }
+  yield be(pose, between(0.6, 1.4));
+}
 
-/** On the ice everything is a little more difficult. */
-const DUCK_ON_ICE = {
+/** Ashore, or on the ice, where everything is a little more difficult. */
+const DUCK_ON_FOOT = {
   stand: [
     5,
     function* () {
@@ -352,13 +375,14 @@ const DUCK_ON_ICE = {
   waddle: [
     4,
     function* (me, w) {
-      const way = w.paddle(me);
+      const way = me.turf ? w.stroll(me, 10, 30) : w.paddle(me);
       if (!way) return;
       yield go(way, "waddle");
-      if (chance(0.45)) yield* slipping(me, w);
+      if (w.v.white && chance(0.45)) yield* slipping(me, w);
     },
     (me, w) => w.mayGo(me),
   ],
+  shower: [4, (me, w) => showering(me, w, "stand"), (me, w) => w.season.air === "rain"],
   sleep: [
     1,
     function* () {
@@ -373,7 +397,7 @@ export function* slipping(me, w) {
     v *= Math.exp(-1.9 * dt);
     const x = me.x + me.dir * v * dt;
     // (behind the greenhouse nobody would see how it gets up again)
-    if (w.places.swims(x, me.y, 7) && w.places.hidden(x, me.y, me.half, me.high) < 0.4) me.x = x;
+    if (w.places.holds(me, x, me.y, 6) && w.places.hidden(x, me.y, me.half, me.high) < 0.4) me.x = x;
     else v = 0;
   };
   yield be("slide", between(1.2, 1.7), 0, { each: glide });
@@ -505,19 +529,23 @@ const REPERTOIRE = {
   rooster: ROOSTER,
   cow: COW,
   cowAfar: COW,
+  cowInside: COW_INSIDE,
   sheep: SHEEP,
   sheepAfar: SHEEP,
+  sheepInFleece: SHEEP,
   sheepInWool: SHEEP,
   pig: PIG,
   duck: DUCK,
-  duckOnIce: DUCK_ON_ICE,
+  duckOnFoot: DUCK_ON_FOOT,
   dog: DOG,
   dogAtNight: DOG_AT_NIGHT,
   cat: CAT,
   owl: OWL,
 };
 /** The pose somebody goes back to between two things. */
-const AT_EASE = { duck: "swim", duckOnIce: "stand", owl: "sit", cat: "sit", dog: "lie", dogAtNight: "lie", pig: "sit" };
+const AT_EASE = { duck: "swim", owl: "sit", cat: "sit", dog: "lie", dogAtNight: "lie", pig: "sit" };
+/** When it is cold, one can see these breathe. */
+const WARM_BLOOD = ["cow", "sheepInFleece", "dog"];
 
 /** Whoever has a place of their own, and how they get there. */
 const HOMING = { pig: ["walk", 1.8], dog: ["walk"], dogAtNight: ["walk"], henInRain: ["run"] };
@@ -557,7 +585,9 @@ export const habitOf = (name, w) =>
       yield* homing(me, w, name);
       me.what = choose(me, w, list);
       yield* list[me.what][1](me, w);
-      if (name === "hen" || chance(0.6)) yield be(ease, clamp(a(0.8), 0.3, 2.4), ease === "swim" ? 1.3 : 0);
+      if (name !== "hen" && chance(0.4)) continue;
+      if (w.v.white && WARM_BLOOD.includes(me.kind)) w.breathe(me);
+      yield be(ease, clamp(a(0.8), 0.3, 2.4), ease === "swim" ? 1.3 : 0);
     }
   };
 

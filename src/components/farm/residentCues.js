@@ -13,15 +13,14 @@
 
 import { between, clamp, oneOf } from "../scene/pixelTools.js";
 import { be, cast, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
-import { startle } from "./residentFliers.js";
+import { comingBack, startle } from "./residentFliers.js";
 import { cawing, hideMole, mock, moleParty, peek } from "./residentGuests.js";
 import { chance } from "./residentHabits.js";
+import { panic } from "./residentStories.js";
 import { seasonAt } from "./seasons.js";
 
-/** So long a gust takes from one end of the valley to the other. */
-const SWEEP = 1.4;
-/** When the hay wagon is back after the start: a little before it touches down (lib/launch.js, wagonRide.js). */
-const BACK = 10.4;
+/** When the hay wagon comes into sight, in seconds since the start of the countdown (lib/launch.js, wagonRide.js). */
+const IN_SIGHT = 9.7;
 /** So long it rains on the scarecrow. */
 export const SHOWER = 3.6;
 
@@ -107,9 +106,8 @@ function dance(me, w, secs) {
 /** Pushed along the ground, as far as there is ground, and as far as one can see it. */
 const push = (speed, roll) => (me, t, dt) => {
   const x = me.x + speed * Math.max(0, 1 - t) * dt;
-  const { swims, fits, hidden } = me.places;
-  const isFree = me.kind === "duck" ? swims(x + 5, me.y, 5) : fits(x + 3, me.y, 3);
-  if (isFree && hidden(x, me.y, me.half, me.high) < 0.5) me.x = x;
+  const { holds, hidden } = me.places;
+  if (holds(me, x + 4, me.y, 4) && hidden(x, me.y, me.half, me.high) < 0.5) me.x = x;
   if (roll) me.spin = t < 0.85 ? Math.floor(t * 9) % 4 : 0;
 };
 /** What the wind does to them. It comes from the left. */
@@ -140,11 +138,15 @@ function* blownAway(me, w) {
   w.leave(me);
   const how = { rate: 14, flutter: 3 };
   yield fly(w.right + between(20, 40), me.y - between(10, 50), clamp((w.right - me.x) / 190, 0.7, 2.2), 8, how);
-  yield be("fly", between(2, 6), 0, { each: () => (me.alpha = 0) });
+  const secs = between(2, 6);
+  if (me.kind === "sparrow") yield* comingBack(me, w, secs);
+  else yield be("fly", secs, 0, { each: () => (me.alpha = 0) });
   me.alpha = 1;
 }
 /** Can the wind carry them away? */
-const isLight = (me) => ["butterfly", "bee", "bat", "sparrow"].includes(me.kind);
+const isLight = (me) => ["butterfly", "bee", "bat", "sparrow", "crow"].includes(me.kind);
+/** How somebody comes when they are called: gait, how fast, and how fast they go home again. */
+const COMING = { hen: ["run", 1], dog: ["run", 1, 1], pig: ["walk", 3, 1.8], duck: ["waddle", 2.6, 1.3] };
 
 /**
  * @param {object} w The world they live in.
@@ -157,7 +159,6 @@ export function createCues(w, teller) {
   let cloud = null; // {t, x, y}, the one over the scarecrow
   let pressed = -9;
   let crew = 0;
-  let awaited = 0; // when the wagon will be here with everybody on it; 0 = it isn't on its way
   let mocked = chance(0.5); // was it the crow last time when an answer was wrong?
 
   /** Everybody who can be seen, but not the small fry. */
@@ -213,8 +214,8 @@ export function createCues(w, teller) {
       return;
     }
     const duck = w.ducks.find(isFree);
-    const row = duck && w.paddle(duck);
-    if (row) cast(duck, [go(row, w.v.white ? "waddle" : "swim", 2)].values());
+    const row = duck && (duck.turf ? w.stroll(duck, 18, 40) : w.paddle(duck));
+    if (row) cast(duck, [go(row, duck.wet ? "swim" : "waddle", 2)].values());
   };
 
   /** They all come running, as far as they can: the tall ones at the back, and nobody on anybody's feet. */
@@ -223,7 +224,7 @@ export function createCues(w, teller) {
     const [x, y] = w.ashore(w.mid, w.v.yard + 20 * k, 6) || [w.mid, w.v.yard + 20 * k];
     const coming = [];
     all((me) => {
-      if (!me.perch && ["hen", "dog", "pig"].includes(me.kind)) coming.push(me);
+      if (COMING[me.kind] && !me.perch && !me.wet) coming.push(me);
       else interrupt(me, between(0.2, 0.7), alert(me, 1.4, w.toward(me, x)), joy(me, 1.5), alert(me, 1));
     });
     const spots = [];
@@ -237,19 +238,54 @@ export function createCues(w, teller) {
       const way = spot && w.way(me, ...spot);
       if (!way) continue;
       spots.push(spot);
-      const isSlow = me.kind === "pig";
+      const [gait, pace, back] = COMING[me.kind];
       cast(
         me,
         (function* () {
-          yield be("look", between(0.1, 0.4));
-          yield go(way, isSlow ? "walk" : "run", isSlow ? 3 : 1);
-          yield be("look", between(0.3, 0.7), 0, { dir: w.toward(me, x) });
+          yield alert(me, between(0.1, 0.4));
+          yield go(way, gait, pace);
+          yield alert(me, between(0.3, 0.7), w.toward(me, x));
           yield joy(me, between(1.2, 1.7));
-          yield be("look", between(0.6, 1.4));
-          if (me.kind !== "hen") yield* w.goHome(me, "walk", isSlow ? 1.8 : 1);
+          yield alert(me, between(0.6, 1.4));
+          if (back) yield* w.goHome(me, gait === "run" ? "walk" : gait, back);
         })(),
       );
     }
+  };
+
+  /** There they are! Heads up, for joy; the hens weren't ready yet, and every dog runs to meet a wagon. */
+  const meet = () => {
+    quiet(6);
+    const { dog, v, k } = w;
+    const { x, y } = v.parking;
+    const start = w.t;
+    all((me) => {
+      if (me === dog) return;
+      const isLate = me.kind === "hen" && !me.perch && Math.hypot(me.x - w.haunt.x, me.y - w.haunt.y) > 40 * k;
+      if (isLate)
+        cast(
+          me,
+          panic(me, w, () => w.t > start + 1.2),
+        );
+      else interrupt(me, between(0, 0.4), alert(me, 0.5, w.toward(me, x)), joy(me, between(1.2, 1.9)));
+    });
+    for (const me of w.sparrows) startle(me, w, between(0, 0.2));
+    crow(1);
+    const side = dog.x < x ? -1 : 1;
+    const spot = isFree(dog) && w.around(dog, x + side * 40 * k, y + 8, 30 * k, 8);
+    const way = spot && w.way(dog, ...spot);
+    if (!way) return;
+    cast(
+      dog,
+      (function* () {
+        yield be("look", 0.3, 0, { dir: -side });
+        yield go(way, "run");
+        yield be("bark", 0.38, 6, { dir: -side });
+        yield be("wag", 2.2, 10, { hop: 36 });
+        yield be("sit", between(2, 4));
+        yield* w.goHome(dog);
+      })(),
+    );
   };
 
   const MOMENTS = {
@@ -322,7 +358,6 @@ export function createCues(w, teller) {
         });
     },
     warp(detail) {
-      if (awaited) meet();
       // the first round begins where the quiz has been all the time
       if (seasonAt(Math.max(0, detail?.n ?? 0)).key === w.season.key) {
         breeze = 0.4;
@@ -332,25 +367,18 @@ export function createCues(w, teller) {
       quiet(7);
       hideMole(w);
       w.saucer.caught();
-      // from left to right, as the wind goes
-      const when = (me) => 0.05 + clamp((me.x - w.left) / w.v.W, 0, 1) * SWEEP;
-      all((me) => interrupt(me, when(me), ...blown(me)));
-      for (const me of w.everybody) if (!me.away && isLight(me)) cast(me, blownAway(me, w));
-    },
-    here(detail) {
-      if (awaited && detail?.n >= 0) meet();
+      // something is coming, from over there
+      all((me) => chance(0.7) && interrupt(me, between(0, 0.3), alert(me, between(0.8, 1.4), -1)));
     },
     launch() {
       teller.stop();
-      quiet(14);
-      const hop = () => all((me) => !isLying(me) && interrupt(me, between(0, 0.15), joy(me, 0.42)));
-      for (const i of [0, 1, 2]) w.later(i, hop);
-      // goodbye!
-      w.later(3.1, () => {
-        crow(0);
-        all((me) => me !== w.rooster && interrupt(me, between(0, 0.5), joy(me, 1.6), alert(me, 1.2)));
-      });
-      awaited = w.t + BACK;
+      quiet(16);
+      hideMole(w);
+      w.saucer.caught();
+      // for a while they are out of sight, and then they hear it before they see it
+      w.later(IN_SIGHT, () =>
+        all((me) => interrupt(me, between(0, 0.4), alert(me, 0.4, -1), joy(me, between(0.8, 1.2)))),
+      );
     },
     crew(list) {
       const n = list?.length || 0;
@@ -359,38 +387,19 @@ export function createCues(w, teller) {
     },
   };
 
-  /** There they are! Heads up, for joy, and every dog runs to meet a wagon. */
-  function meet() {
-    awaited = 0;
-    quiet(5);
-    const { dog, v, mid } = w;
-    all((me) => me !== dog && interrupt(me, between(0, 0.4), alert(me, 0.5, w.toward(me, mid)), joy(me, between(1.2, 1.9)))); // prettier-ignore
-    crow(1);
-    const [x, y] = v.parking ? [v.parking.x, v.parking.y + 8] : [mid, v.yard + 20 * w.k];
-    const side = dog.x < x ? -1 : 1;
-    const spot = isFree(dog) && w.around(dog, x + side * 40 * w.k, y, 30 * w.k, 8);
-    const way = spot && w.way(dog, ...spot);
-    if (!way) return;
-    cast(
-      dog,
-      (function* () {
-        yield be("look", 0.4, 0, { dir: -side });
-        yield go(way, "run");
-        yield be("bark", 0.38, 6, { dir: -side });
-        yield be("wag", 2.2, 10, { hop: 36 });
-        yield be("sit", between(2, 4));
-        yield* w.goHome(dog);
-      })(),
-    );
-  }
-
   return {
     /** @param {string} kind See lib/cues.js. @param {any} [detail] */
     react(kind, detail) {
       MOMENTS[kind]?.(detail);
     },
+    /** The hay wagon has stopped in the yard. */
+    meet,
+    /** The gust has got to somebody. */
+    blow(me) {
+      if (isLight(me)) cast(me, blownAway(me, w));
+      else if (!me.guest) interrupt(me, 0, ...blown(me));
+    },
     step(dt) {
-      if (awaited && w.t >= awaited) meet();
       breeze = breeze > 0.01 ? breeze * Math.exp(-1.1 * dt) : 0;
       rung += dt;
       ring = ring > 0.05 ? ring * Math.exp(-0.75 * dt) : 0;

@@ -100,8 +100,9 @@ function measureGround(v) {
       taken.fill(1, (row - y0) * w + l, (row - y0) * w + r);
   };
   for (const t of things) if (!t.spot && !t.front) take(t.x, t.y, t.wide);
-  // (also before it is there: nobody wants to be in its way)
-  if (v.parking) take(v.parking.x, v.parking.y, v.parking.w);
+  // the hay wagon and the crates of the harvest, also as long as they aren't there: nobody wants to be in their way
+  take(v.parking.x, v.parking.y, v.parking.w);
+  for (const { x, y, picture } of v.crates) take(x, y, picture.width);
   for (let y = y0; y < H; y++) {
     const at = (y - y0) * w;
     const free = (x) => y >= since[x] && y <= until[x] && !taken[at + x];
@@ -199,16 +200,18 @@ function pathfinder({ y0, rows, room }, w) {
 
 /* ---- who is behind what ---- */
 
+/** So long is the hay wagon with its tractor and a crew of the usual size. (`parking` has room for a dozen of them.) */
+const WAGON = 184;
+/** What the hay wagon hides from us, or will hide when it is there: `{y, left, top, wide, high}`. */
+const wagonOf = ({ parking: { x, y, high } }) => ({ y, left: x - WAGON / 2, top: y - high, wide: WAGON, high });
+
 /**
  * Everything somebody can walk behind, from back to front: `{y, left, top, wide, high, picture}`. The hay wagon has no
- * picture here: it is drawn by somebody else, whenever it is there.
+ * picture here: it is drawn by somebody else.
  */
 function screensOf(v) {
   const list = v.things.filter((t) => !t.spot && !t.front);
-  if (v.parked) {
-    const { x, y, w: wide, high } = v.parking;
-    list.push({ y, left: Math.round(x - wide / 2), top: y - high, wide, high, picture: null });
-  }
+  if (v.parked) list.push(wagonOf(v));
   return list.sort((a, b) => a.y - b.y);
 }
 
@@ -226,7 +229,7 @@ function hedgeOf({ w, H, front }) {
 /* ---- places above the ground ---- */
 
 /** What one can lie on, of all the things that stand around: how much of its width is flat. */
-const TOPS = { bale: 0.8, roundbale: 0.3, bench: 0.9, well: 0.4, cartHay: 0.4, deckchair: 0.3, glasshouse: 0.3 };
+const TOPS = { bale: 0.8, bench: 0.9, well: 0.4, deckchair: 0.3, glasshouse: 0.5 };
 
 /**
  * Edges somebody can sit on or walk along.
@@ -292,18 +295,27 @@ function perchesOf(v) {
   return list;
 }
 
-/** Between which columns one sees the pasture, i.e. what the buildings leave open. */
-function openPasture(v) {
+/**
+ * The meadow for whoever grazes. On a phone it is a part of the yard, everywhere else it lies behind the fence, and
+ * most of the time the hay wagon stands in front of it.
+ */
+function pastureOf(v) {
   const { floor, w, pasture, k, wide, margin } = v;
-  if (!wide) return [pasture.x, pasture.x + pasture.w];
-  const from = Math.round(pasture.y - 17 * k);
+  const { y, deep } = pasture;
+  const whole = [pasture.x, pasture.x + pasture.w];
+  if (!wide) return { x0: whole[0], x1: whole[1], y0: y - deep, y1: y, open: whole, free: [whole] };
+  // what the buildings leave open
   const shut = [];
   for (let x = 0; x < w; x++) {
     let built = 0; // a pebble is not a wall yet
-    for (let y = from; y < pasture.y + 2; y++) if (!isThin(floor.px[y * w + x])) built++;
+    for (let row = Math.round(y - 17 * k); row < y + 2; row++) if (!isThin(floor.px[row * w + x])) built++;
     if (built > 4) shut.push([x, x + 1]);
   }
-  return openStretches(margin, w - margin, shut, 20 * k)[0] || [pasture.x, pasture.x + pasture.w];
+  const [open = whole] = openStretches(margin, w - margin, shut, 20 * k);
+  const { left, wide: long } = wagonOf(v);
+  const free = openStretches(...open, v.parked ? [[left, left + long]] : [], 4);
+  const [[x0, x1] = [open[1], open[1]]] = free;
+  return { x0, x1, y0: y - Math.round(deep * 1.2), y1: y, open, free };
 }
 
 /**
@@ -342,10 +354,9 @@ function surveyor({ y0, rows, room }, w, hidden) {
  * @param {object} v A finished valley, see startValley() in farmPainter.js.
  */
 export function createPlaces(v) {
-  const { w, k, wide } = v;
+  const { w } = v;
   const ground = measureGround(v);
   const { y0, rows, room, pond } = ground;
-  const screens = screensOf(v);
   const hedge = hedgeOf(v);
   const look = (map, x, y) => {
     const [i, j] = [Math.round(x), Math.round(y) - y0];
@@ -356,29 +367,26 @@ export function createPlaces(v) {
     for (let i = -half; i <= half; i++) {
       const col = clamp(Math.round(x + i), 0, w - 1);
       let top = hedge[col];
-      for (const s of screens)
+      for (const s of places.screens)
         if (s.y > y && col >= s.left + 1 && col < s.left + s.wide - 1) top = Math.min(top, s.top + 1);
       sum += clamp((y - top) / high, 0, 1);
     }
     return sum / (half * 2 + 1);
   };
-  const [x0, x1] = openPasture(v);
-  const [near, far] = wide
-    ? [v.pasture.y, v.pasture.y - Math.round(v.pasture.deep * 1.2)]
-    : [v.pasture.y, v.pasture.y - v.pasture.deep];
+  const fits = (x, y, half) => look(room, x, y) >= half;
+  const swims = (x, y, half) => look(pond, x, y) >= half;
+  const wagon = wagonOf(v);
 
-  return {
+  const places = {
     /** The first row of the meadow. */
     y0,
-    /** What somebody can be behind, from back to front. */
-    screens,
     perches: perchesOf(v),
-    /** Behind the fence: y0 is further away, `free` = its open stretches. On a phone it is a part of the yard. */
-    pasture: { x0, x1, y0: far, y1: near, free: wide ? openStretches(x0, x1, [], 16 * k) : [[x0, x1]] },
     /** Is there ground under somebody's feet, `half` pixels to both sides? */
-    fits: (x, y, half) => look(room, x, y) >= half,
+    fits,
     /** Is there water (or ice)? */
-    swims: (x, y, half) => look(pond, x, y) >= half,
+    swims,
+    /** Is there whatever somebody needs under their feet? Ducks belong onto the pond, but for those who live ashore. */
+    holds: (me, x, y, half) => (me.kind === "duck" && !me.turf ? swims : fits)(x, y, half),
     way: pathfinder(ground, w),
     /** The free stretches of a row, for somebody who needs `least` pixels. */
     lane: (y, least) => {
@@ -388,6 +396,17 @@ export function createPlaces(v) {
     },
     /** How much of somebody can't be seen there, 0 … 1: because of the beds, or what stands around. */
     hidden,
+    /** Is it behind the hay wagon, whether that is there or not? `row` is where whatever it belongs to stands. */
+    isBehindWagon: (x, y, row = y) => row < wagon.y && y > wagon.top && x > wagon.left && x < wagon.left + wagon.wide,
     roomFor: surveyor(ground, w, hidden),
+    /** The hay wagon has come or gone, and one sees more or less of what is behind it. */
+    lookAgain() {
+      /** What somebody can be behind, from back to front. */
+      places.screens = screensOf(v);
+      /** Where the herd is: from x0 to x1, y0 is further away. `open`: with what is behind the wagon, `free`: without. */
+      places.pasture = pastureOf(v);
+    },
   };
+  places.lookAgain();
+  return places;
 }

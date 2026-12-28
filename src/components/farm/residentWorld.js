@@ -16,7 +16,9 @@ import { createPlaces } from "./residentPlaces.js";
 /** This many can be on their way at the same time without anybody losing their line. */
 const AT_ONCE = 2;
 /** Where a small bird sits down. */
-const EDGES = ["fence", "pickets", "roof", "barn", "tree", "sill", "bench", "well"];
+const EDGES = ["fence", "pickets", "roof", "barn", "tree", "sill", "bench", "well", "glasshouse"];
+/** Where a butterfly sits down as long as nothing is in bloom. */
+const WARM = ["pickets", "sill", "bench", "bale", "deckchair"];
 
 /** How much lamplight there is at a place, 0 … 1. */
 const lampAt = (lamps, x, y) => {
@@ -32,7 +34,7 @@ const lampAt = (lamps, x, y) => {
  * @param {object} v A finished valley.
  */
 export function createWorld(v) {
-  const { W, H, k, margin, night, season, wide } = v;
+  const { W, H, k, margin, night, season, wide, parking } = v;
   const places = createPlaces(v);
   const mid = margin + W / 2;
   const [left, right] = [margin, margin + W]; // what of the near layer is on the screen
@@ -40,20 +42,70 @@ export function createWorld(v) {
 
   /* ---- homes ---- */
 
+  const isNear = (p, x, y, far) => !!p && Math.abs(p.x - x) < far * k && Math.abs(p.y - y) < 26 * k;
+  /** How much closer it is to a place than so many pixels. */
+  const tooNear = (p, x, y, far) => (p ? Math.max(0, far * k - Math.hypot(x - p.x, y - p.y)) : 0);
+  /** Room for somebody on this side of the hay wagon, as near to a place as possible. */
+  const inFront = (wide, high, x0, y0) =>
+    places.roomFor(wide, 4, high, (x, y) => (y < parking.y + 3 ? Infinity : Math.abs(x - x0) + Math.abs(y - y0) * 1.2));
+  // While the hay wagon hides pasture and pond, one of the herd grazes in front of the tractor, and the ducks are ashore.
+  // (On a phone the pasture is in front of it anyway.)
+  const { x0, x1, y1 } = places.pasture;
+  const lawn = wide
+    ? inFront(26, 20, Math.max(left + W * 0.68, parking.x + 98), v.yard + 24 * k)
+    : inFront(18, 13, (x0 + x1) / 2, y1);
+  const shore = wide ? inFront(32, 13, left + W * 0.52, v.yard + 28 * k) : null;
+  /** Whoever lies in front of the pond hides the ducks. */
+  const isWet = (x, y) => Math.abs(x - v.pond.x) < v.pond.rx + 10 && y > v.pond.y && y < v.pond.y + v.pond.ry + 14;
+
   const { steps, door } = v.house;
-  const doorstep = { x: Math.round(steps.x + steps.w * 0.62), y: Math.max(steps.y, door.y) + 1 };
-  // the flock has a few places it likes, spread over the yard, but none right under the nose of the dog
-  const haunts = [];
-  const isNear = (h, x, y, far) => Math.abs(h.x - x) < far * k && Math.abs(h.y - y) < 26 * k;
-  for (const f of wide ? [0.4, 0.88, 0.24, 0.62] : [0.7, 0.3]) {
-    const x0 = left + W * f;
-    const spot = places.roomFor(Math.round(38 * Math.max(0.8, k)), 7, 13, (x, y) =>
-      isNear(doorstep, x, y, 46) || haunts.some((h) => isNear(h, x, y, 44))
-        ? Infinity
-        : Math.abs(x - x0) + Math.abs(y - v.yard - 14 * k) * 0.7,
-    );
-    if (spot && Math.abs(spot.x - x0) < W * 0.2) haunts.push(spot);
-  }
+  const threshold = { x: Math.round(steps.x + steps.w * 0.62), y: Math.max(steps.y, door.y) + 1 };
+  // the mud of the pig: not in front of the door, and nowhere where the wagon hides it one day
+  const size = Math.round(34 * clamp(k, 0.85, 1.2));
+  const mire = places.roomFor(size, 6, 15, (x, y) => {
+    if (x - size / 2 < left + 2 || x + size / 2 > right - 2 || places.isBehindWagon(x, y)) return Infinity;
+    // (on a phone there isn't always room for a pig)
+    if (!wide && (isWet(x, y) || tooNear(lawn, x, y, 40))) return Infinity;
+    const others = tooNear(threshold, x, y, 36) * 3 + tooNear(lawn, x, y, 48) * 2 + tooNear(shore, x, y, 48) * 2;
+    const middle = Math.max(0, W * 0.24 - Math.abs(x - mid));
+    return others + middle + Math.abs(y - v.yard - 14 * k) + (isWet(x, y) ? 60 : 0);
+  });
+
+  /** Where everybody is at home. The hay wagon changes a few things about that. */
+  const homes = () => {
+    const parked = !!v.parked;
+    const atDoor = places.hidden(threshold.x, threshold.y, 8, 14) < 0.5;
+    const outside = () =>
+      places.roomFor(20, 4, 14, (x, y) => {
+        if (y < parking.y + 3 || isWet(x, y)) return Infinity;
+        const others = tooNear(lawn, x, y, 40) + tooNear(mire, x, y, 48);
+        return Math.abs(x - threshold.x) + Math.abs(y - parking.y - 8) * 1.2 + others;
+      });
+    const doorstep = (!atDoor && outside()) || threshold;
+    // the flock has a few places it likes, spread over the yard, but none right under the nose of the dog
+    const haunts = [];
+    for (const f of !wide ? [0.7, 0.3] : parked ? [0.9, 0.42, 0.24, 0.6] : [0.4, 0.88, 0.24, 0.62]) {
+      const x0 = left + W * f;
+      const spot = places.roomFor(Math.round(38 * Math.max(0.8, k)), 7, 13, (x, y) =>
+        isNear(doorstep, x, y, wide ? 46 : 30) ||
+        haunts.some((h) => isNear(h, x, y, 44)) ||
+        (parked && wide && (isNear(lawn, x, y, 38) || isNear(shore, x, y, 38)))
+          ? Infinity
+          : Math.abs(x - x0) + Math.abs(y - v.yard - 14 * k) * 0.7 + tooNear(mire, x, y, 48) * 2,
+      );
+      if (spot && Math.abs(spot.x - x0) < W * 0.2) haunts.push(spot);
+    }
+    return {
+      parked,
+      doorstep,
+      haunts,
+      haunt: haunts[0] || { x: mid, y: H - 8 },
+      lawn: parked || !wide ? lawn : null,
+      shore: parked ? shore : null,
+      // what there is to swim on: in the rain a puddle will do
+      pool: parked && wide ? v.puddles[0] || null : v.pond,
+    };
+  };
   const [hive] = v.things.filter((t) => t.name === "hive").sort((a, b) => b.x - a.x); // the other one is at the edge
   const w = {
     v,
@@ -66,9 +118,8 @@ export function createWorld(v) {
     right,
     thing,
     t: 0,
-    haunts,
-    haunt: haunts[0] || { x: mid, y: H - 8 },
-    doorstep,
+    ...homes(),
+    mire: mire && { x: mire.x, y: mire.y - 2, wide: size },
     hive: hive ? [hive.x, hive.y - 5] : null, // the way in
     everybody: [],
     hens: [],
@@ -79,6 +130,11 @@ export function createWorld(v) {
     stir: 0, // how many are on their way
     hush: 0, // until then nobody sets out
     telling: null, // the story that is being told
+  };
+  /** The hay wagon has arrived: from now on some things can't be seen any more, and others are somewhere else. */
+  w.park = () => {
+    places.lookAgain();
+    Object.assign(w, homes());
   };
 
   /* ---- who else is there ---- */
@@ -140,7 +196,10 @@ export function createWorld(v) {
     places.hidden(x, y, me.half, me.high) < 0.35 &&
     !taken(me, x, y);
   w.isGood = isGood;
-  w.crowded = (me, x, y) => taken(me, x, y, 1.6);
+  /** In the pasture there is only room side by side, or it would be a cow with eight legs. */
+  w.crowded = (me, x, y) => taken(me, x, y, 1.6, 14);
+  /** Is there more to be seen of somebody than a back? Without feet it would look as if they stood on the greenhouse. */
+  w.isWhole = (me, x, y) => places.hidden(x, y, me.half, me.high) < 0.4 && places.hidden(x, y, me.half, 4) < 0.4;
   /** A good place somewhere around another one, or null. `ok(x, y)`: what else it has to be like. */
   w.around = (me, x, y, wide, deep, ok) => {
     for (let tries = 0; tries < 24; tries++) {
@@ -158,13 +217,13 @@ export function createWorld(v) {
         const { x0, x1, y0, y1 } = places.pasture;
         const x = Math.round(me.x + far);
         const y = Math.round(clamp(me.y + between(-3, 3), y0, y1));
-        if (x < x0 + me.half + 2 || x > x1 - me.half - 2 || taken(me, x, y, 1.9)) continue;
+        if (x < x0 + me.half + 2 || x > x1 - me.half - 2 || taken(me, x, y, 1.9) || !w.isWhole(me, x, y)) continue;
         return [[x, y]];
       }
-      // hens stay where the flock is
-      const flock = me.kind === "hen" ? w.haunt : null;
-      const x = Math.round(flock ? flock.x + between(-26, 26) * k : me.x + far);
-      const y = Math.round(flock ? flock.y + between(-9, 4) * k : me.y + between(-6, 6));
+      // hens stay where the flock is, and whoever has a patch of their own stays there
+      const patch = me.kind === "hen" ? w.haunt : me.turf;
+      const x = Math.round(patch ? patch.x + between(-26, 26) * k : me.x + far);
+      const y = Math.round(patch ? patch.y + between(-9, 4) * k : me.y + between(-6, 6));
       if (Math.abs(x - me.x) < 5 || !isGood(me, x, y)) continue;
       const way = w.way(me, x, y);
       if (way && way.length < 4) return way;
@@ -184,7 +243,7 @@ export function createWorld(v) {
   };
   /** On the water, or on the ice. */
   w.paddle = (me) => {
-    const { x, y, rx, ry } = v.pond;
+    const { x, y, rx, ry } = w.pool;
     for (let tries = 0; tries < 12; tries++) {
       const goal = [Math.round(x + between(-0.9, 0.9) * rx), Math.round(y + between(-0.3, 0.95) * ry)];
       if (Math.abs(goal[0] - me.x) < 8 || taken(me, ...goal, 2.2, 20)) continue;
@@ -196,27 +255,34 @@ export function createWorld(v) {
     }
     return null;
   };
-  /** Where one gets out of the pond next to column x: the last bit of water, and the first bit of meadow. */
-  w.bank = (x) => {
-    const { pond } = v;
-    let y = Math.round(pond.y + pond.ry + 6);
-    while (y > pond.y && !places.swims(x, y, 4)) y--;
-    if (y <= pond.y) return null;
+  /** Where one gets out of the pond, `f` of the way from its middle to its end: the last bit of water, the first of meadow. */
+  w.bank = (f) => {
+    if (!w.pool) return null;
+    const { pool } = w;
+    const x = Math.round(pool.x + f * pool.rx);
+    let y = Math.round(pool.y + pool.ry + 6);
+    while (y > pool.y && !places.swims(x, y, 4)) y--;
+    if (y <= pool.y) return null;
     const shore = w.ashore(x, y + 3, 4);
     const isSeen = shore && Math.abs(shore[0] - x) < 18 && places.hidden(...shore, 5, 10) < 0.4;
     return isSeen ? { wade: [x, y], shore } : null;
   };
   /** Things worth having a look at (or a sniff), and where to stand for that: `[{x, y, dir}]`. */
-  w.sights = (me) =>
-    v.things
+  w.sights = (me) => {
+    const beside = (x, y, wide) =>
+      [1, -1].map((dir) => ({ x: Math.round(x - dir * (wide * 0.5 + me.half + 2)), y, dir }));
+    const list = v.things
       .filter((t) => !t.spot && !t.front && t.y > v.yard)
-      .flatMap((t) =>
-        [1, -1].map((dir) => ({ x: Math.round(t.x - dir * (t.wide * 0.5 + me.half + 2)), y: t.y + 1, dir })),
-      )
-      .filter(({ x, y }) => isGood(me, x, y));
+      .flatMap((t) => beside(t.x, t.y + 1, t.wide));
+    // (there is nothing as interesting as a wheel)
+    if (w.parked) list.push(...beside(parking.x - 6, parking.y + 3, 4));
+    return list.filter(({ x, y }) => isGood(me, x, y));
+  };
 
   /* ---- up on something ---- */
 
+  /** Can one see somebody up there, also when the hay wagon is in the yard? */
+  w.isShown = (perch, x) => !places.isBehindWagon(x, perch.at(x), perch.under?.y);
   /** Sit down on an edge. @returns {object} whoever does so */
   w.mount = (me, perch) => {
     me.perch = perch;
@@ -238,6 +304,7 @@ export function createWorld(v) {
       if (p === me.perch || !EDGES.includes(p.on)) continue;
       const x = Math.round(between(p.x, p.to));
       if (x < left + 5 || x > right - 5 || (wide && isMiddle(x) && Math.random() < 0.7)) continue;
+      if (!w.isShown(p, x)) continue;
       if (!w.everybody.some((o) => o !== me && o.perch === p && Math.abs(o.x - x) < 14)) return [p, x];
     }
     return null;
@@ -252,7 +319,13 @@ export function createWorld(v) {
     w.trail.push([hen.x, hen.y]);
     if (w.trail.length > 60) w.trail.shift();
   };
-  w.behind = (hen, n) => w.trail[Math.max(0, w.trail.length - 9 - n * 7)] || [hen.x - (9 + n * 6) * hen.dir, hen.y];
+  /** The place of the n-th chick. */
+  w.behind = (hen, n) => {
+    if (w.trail.length) return w.trail[Math.max(0, w.trail.length - 9 - n * 7)];
+    // she hasn't gone anywhere yet (and if she stands under the hay wagon, they do so as well)
+    const at = [Math.round(hen.x - (9 + n * 6) * hen.dir), hen.y];
+    return (places.fits(hen.x, hen.y, 1) && w.ashore(...at, 1)) || at;
+  };
   /** Where one sheep goes, the others want to be as well. */
   w.follow = (first) => {
     for (const me of w.neighbours(first).slice(0, 2)) {
@@ -260,7 +333,7 @@ export function createWorld(v) {
       const side = Math.sign(me.x - first.x) || 1;
       const x = Math.round(first.x + side * between(18, 26));
       const { x0, x1 } = places.pasture;
-      if (x < x0 + 8 || x > x1 - 8 || taken(me, x, me.y)) continue;
+      if (x < x0 + 8 || x > x1 - 8 || taken(me, x, me.y) || !w.isWhole(me, x, me.y)) continue;
       cast(
         me,
         (function* () {
@@ -274,12 +347,25 @@ export function createWorld(v) {
 
   /* ---- flowers ---- */
 
-  // what stands in the beds, on both sides of the picture: nobody flutters around in front of the question
+  // nobody flutters around in front of the question, and everybody stays on their side of the picture
   const isAside = (x) => x > left + 4 && x < right - 4 && Math.abs(x - mid) > W * (wide ? 0.16 : 0.1);
-  const flowers = v.front.filter((p) => p.sway && isAside(p.x)).map((p) => [p.x, p.top + 3]);
-  /** A flower on the side of the picture where somebody is, or null. */
+  const isOver = (me, { x, y }) => isAside(x) && x < mid === me.x < mid && Math.abs(x - me.x) + Math.abs(y - me.y) > 14;
+  /** A plant that is big enough to sit on: `stands()` until it grows, or is picked. */
+  const bloom = (p) => {
+    const { stage } = p;
+    return { x: p.x, y: p.y - p.stages[stage][0].height + 3, stands: () => p.stage === stage };
+  };
+  /** What is in bloom on the side where somebody is: `{x, y, stands()}`, or null. */
   w.flower = (me) => {
-    const mine = flowers.filter(([x, y]) => x < mid === me.x < mid && Math.abs(x - me.x) + Math.abs(y - me.y) > 14);
+    const open = (v.feast || v).front.filter((p) => p.crop && p.stage > 1).map(bloom);
+    const mine = open.filter((p) => isOver(me, p));
+    return mine.length ? oneOf(mine) : null;
+  };
+  /** Somewhere in the sun, if nothing is in bloom yet. */
+  w.sunny = (me) => {
+    const list = places.perches.filter((p) => WARM.includes(p.on));
+    const spots = list.map((p) => [p, Math.round(between(p.x, p.to))]).filter(([p, x]) => w.isShown(p, x));
+    const mine = spots.map(([p, x]) => ({ x, y: p.at(x), stands: () => true })).filter((p) => isOver(me, p));
     return mine.length ? oneOf(mine) : null;
   };
 
@@ -378,6 +464,14 @@ export function createWorld(v) {
         delay: i * 0.6,
       });
   };
+  /** In the cold one can see that they breathe. */
+  w.breathe = (me) =>
+    w.mark("breath", me.x + me.dir * (me.half + 5), me.y - me.high * 0.55, {
+      grow: 2,
+      vx: me.dir * 5,
+      vy: -4,
+      life: 1.1,
+    });
   w.puff = (x, y, n = 2) => {
     for (let i = 0; i < n; i++)
       w.mark("puff", x + between(-5, 5), y + 1, { grow: 2, vx: between(-9, 9), vy: -5, life: between(0.35, 0.6) });

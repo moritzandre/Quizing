@@ -11,25 +11,26 @@ import { between, oneOf } from "../scene/pixelTools.js";
 import { be, cast, flight, fly } from "./residentBody.js";
 import { a, chance } from "./residentHabits.js";
 
-/** From flower to flower, and never straight ahead. */
+/** From flower to flower, and never straight ahead. As long as there are none, any place in the sun will do. */
 export const butterflyHabit = (w) =>
   function* (me) {
     const wings = { even: true, rate: 10, flutter: 2.5 };
     for (;;) {
-      const goal = w.flower(me);
-      if (goal) {
-        const [x, y] = goal;
-        const secs = flight(me, x, y, 34, 0.9, 2.6);
-        yield fly((me.x + x) / 2 + between(-12, 12), Math.min(me.y, y) - between(8, 24), secs, 0, wings);
-        yield fly(x, y, secs, 3, wings);
-      }
-      yield be("sit", a(4));
-      if (chance(0.6)) {
-        yield be("fly", between(0.3, 0.8), 4);
-        yield be("sit", a(3));
-      }
+      const goal = w.flower(me) || w.sunny(me) || beyond(me, w);
+      const { x, y } = goal;
+      const secs = flight(me, x, y, 34, 0.9, 2.6);
+      yield fly((me.x + x) / 2 + between(-12, 12), Math.min(me.y, y) - between(8, 24), secs, 0, wings);
+      yield fly(x, y, secs, 3, wings);
+      // (until somebody picks the flower)
+      const until = () => !goal.stands();
+      yield be("sit", a(4), 0, { until });
+      if (chance(0.4)) continue;
+      yield be("fly", between(0.3, 0.8), 4, { until });
+      yield be("sit", a(3), 0, { until });
     }
   };
+/** Out of the picture, on the side where somebody is. */
+const beyond = (me, w) => ({ x: me.x < w.mid ? w.left - 9 : w.right + 9, y: me.y - 10, stands: () => true });
 
 /** Out to the flowers, from one to the next, and home again. */
 export const beeHabit = (w) =>
@@ -42,8 +43,8 @@ export const beeHabit = (w) =>
       for (let n = oneOf([1, 2, 2, 3]); n > 0; n--) {
         const goal = w.flower(me);
         if (!goal) break;
-        const secs = flight(me, ...goal, 26, 0.8, 3.4);
-        yield { ...fly(goal[0], goal[1] - 1, secs, 7, { rate: 16, flutter: 2 }), each: () => (me.alpha = 1) };
+        const secs = flight(me, goal.x, goal.y, 26, 0.8, 3.4);
+        yield { ...fly(goal.x, goal.y - 1, secs, 7, { rate: 16, flutter: 2 }), each: () => (me.alpha = 1) };
         yield be("fly", between(0.9, 2.2), 14);
       }
       yield fly(x, y, flight(me, x, y, 26, 0.8, 3.4), 6, { rate: 16, flutter: 2 });

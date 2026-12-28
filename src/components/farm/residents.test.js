@@ -45,60 +45,67 @@ const TELEVISION = {
   pond: { x: 283, y: 226, rx: 43, ry: 9 },
   pickets: [[150, 241], [161, 241], [205, 241]], // prettier-ignore
   scarecrow: { x: 99, y: 263, high: 44, perches: [[88, 235], [110, 235], [99, 222]] }, // prettier-ignore
+  parking: { x: 256, y: 246, w: 208, high: 74 },
+  puddles: [{ x: 226, y: 258, rx: 18, ry: 3.6 }, { x: 370, y: 248, rx: 9, ry: 1.8 }], // prettier-ignore
   path: [[250, 280], [241, 250], [236, 230], [223, 208]], // prettier-ignore
-  beds: [[10, 254, 68], [98, 254, 44], [346, 254, 158], [8, 267, 80], [110, 267, 80], [304, 267, 110], [426, 267, 78]], // prettier-ignore
+  beds: [[10, 254, 68], [98, 254, 44], [402, 254, 102], [8, 267, 80], [110, 267, 82], [304, 267, 110], [426, 267, 78]], // prettier-ignore
   things: [
-    thing("well", 341, 233, 29, 38),
+    thing("well", 338, 233, 28, 33),
     thing("bench", 157, 234, 22, 7),
     thing("rainbarrel", 197, 234, 14, 17),
-    thing("bale", 412, 235, 22, 14),
-    thing("hives", 26, 239, 30, 20),
+    thing("bale", 412, 235, 25, 18),
+    thing("hive", 20, 238, 19, 18),
+    thing("hive", 36, 240, 19, 18),
     thing("pie", 95, 220, 12, 8, { spot: "sill" }),
     thing("watercan", 212, 264, 17, 10, { front: true }),
   ],
 };
 
 const PHONE = {
-  ...{ W: 195, H: 422, k: 0.72, wide: false, yard: 359, top: 320 },
+  ...{ W: 195, H: 422, k: 0.72, wide: false, yard: 369, top: 330 },
   walls: [
-    [30, 308, 76, 51],
-    [126, 300, 84, 60],
+    [30, 318, 76, 51],
+    [126, 310, 84, 60],
   ],
   house: {
-    steps: { x: 68, y: 360, w: 19 },
-    door: { x: 72, y: 359, w: 10, h: 20 },
-    ...{ roof: [[51, 309], [66, 310], [80, 310], [97, 308]], chimneys: [[90, 285]] }, // prettier-ignore
-    sill: { x: 43, y: 352, w: 14 },
-    sill2: { x: 88, y: 349, w: 11 },
+    steps: { x: 68, y: 370, w: 19 },
+    door: { x: 72, y: 369, w: 10, h: 20 },
+    ...{ roof: [[51, 319], [66, 320], [80, 320], [97, 318]], chimneys: [[66, 296]] }, // prettier-ignore
+    sill: { x: 43, y: 362, w: 14 },
+    sill2: { x: 88, y: 359, w: 11 },
   },
   barn: {
-    door: { x: 157, y: 360, w: 23, h: 23 },
-    ...{ perches: [[171, 298], [140, 310], [130, 316], [204, 287]], nests: [[169, 349], [175, 354], [163, 360]] }, // prettier-ignore
-    ...{ hoist: [171, 317], bell: [186, 323] },
+    door: { x: 157, y: 370, w: 23, h: 23 },
+    ...{ perches: [[171, 308], [140, 320], [130, 326], [204, 297]], nests: [[169, 359], [175, 364], [163, 370]] }, // prettier-ignore
+    ...{ hoist: [171, 327], bell: [186, 333] },
   },
-  tree: { crown: { x: 20, y: 297, rx: 39, ry: 32 }, perches: [[48, 319], [49, 304]] }, // prettier-ignore
-  pasture: { x: 129, y: 386, w: 79, deep: 7 },
-  pond: { x: 67, y: 380, rx: 24, ry: 5 },
-  path: [[109, 438], [100, 374], [90, 325]], // prettier-ignore
+  tree: { crown: { x: 7, y: 307, rx: 39, ry: 32 }, perches: [[35, 329], [36, 314]] }, // prettier-ignore
+  pasture: { x: 129, y: 394, w: 79, deep: 7 },
+  pond: { x: 67, y: 393, rx: 24, ry: 5 },
+  parking: { x: 114, y: 384, w: 208, high: 74 },
+  puddles: [{ x: 106, y: 403, rx: 13, ry: 2.6 }],
+  path: [[109, 438], [103, 391], [100, 374], [90, 325]], // prettier-ignore
   beds: [[163, 401, 54], [12, 410, 62], [150, 410, 67], [12, 420, 70], [145, 420, 72]], // prettier-ignore
-  things: [thing("bale", 150, 367, 22, 14), thing("churn", 200, 369, 10, 13)],
+  things: [thing("bale", 150, 367, 25, 18), thing("churn", 200, 369, 15, 18), thing("barrow", 129, 380, 30, 16)],
 };
 
 /** What else stands in the yard. */
 const EXTRAS = {
-  rain: [thing("umbrella", 178, 240, 27, 24)],
-  snow: [thing("glasshouse", 312, 250, 52, 34), thing("sledge", 178, 240, 23, 11)],
-  frost: [thing("glasshouse", 312, 250, 52, 34)],
+  rain: [thing("umbrella", 382, 243, 27, 18)],
+  snow: [thing("glasshouse", 375, 240, 52, 34), thing("sledge", 386, 246, 23, 11)],
+  frost: [thing("glasshouse", 375, 240, 52, 34)],
 };
 
-function cardboard(plan, season, night = false) {
-  const { W, H, walls, top, yard, pond, fence, beds, ...places } = plan;
+/** @param {boolean} [parked] Is the hay wagon in the yard, as it is during a quiz? */
+function cardboard(plan, season, night = false, parked = true) {
+  const { W, H, walls, top, yard, pond, fence, beds, puddles, pickets, ...places } = plan;
   const w = W + MARGIN * 2;
   const white = season.time === "winter";
+  const wet = season.air === "rain" ? puddles : [];
   const [floor, railing, hillside, farside] = Array.from({ length: 4 }, () => sheet(w, H + 6));
   rect(floor, 0, top, w, H + 6 - top, (white ? M.snow : M.grass) + 1);
   rect(floor, W / 2, yard, 14, H, M.path + 1);
-  oval(floor, pond.x, pond.y, pond.rx, pond.ry, M.water + 1);
+  for (const { x, y, rx, ry } of [pond, ...wet]) oval(floor, x, y, rx, ry, M.water + 1);
   for (const wall of walls) rect(floor, ...wall, M.plank + 1);
   for (const [x, y, wide] of beds) rect(floor, x, y - 5, wide, 9, M.soil + 1);
   if (fence) rect(railing, fence.x, fence.y - fence.high + 1, fence.w, 2, M.plank);
@@ -108,10 +115,17 @@ function cardboard(plan, season, night = false) {
   }
   const things = [...plan.things, ...((plan.wide && EXTRAS[season.key]) || [])];
   const leaf = { width: 13, height: 19 };
+  const stages = [3, 7, 11, 15, 19].map((height) => [{ height }]);
+  const slats = pickets && { width: pickets.at(-1)[0] - pickets[0][0] + 8, height: 12 };
   return {
     ...places,
-    ...{ W, H, w, yard, pond, fence, night, season, white, floor, railing, hillside, farside, things },
+    ...{ W, H, w, yard, pond, fence, night, season, white, floor, railing, hillside, farside, things, pickets, parked },
     margin: MARGIN,
+    puddles: wet,
+    crates: [0, 1].map((i) => {
+      const [x, y] = plan.wide ? [253 + i * 28, 264 - i * 2] : [111 + i * 21, 413 - i * 4];
+      return { x, y, picture: { width: 17, height: 11 } };
+    }),
     fog: season.key === "mist",
     meadowTop: Array(w).fill(top),
     slopes: [Array(w).fill(top - 40), Array(w).fill(top - 40)],
@@ -119,10 +133,12 @@ function cardboard(plan, season, night = false) {
     front: [
       ...beds.flatMap(([x, y, wide]) =>
         Array.from({ length: Math.floor(wide / 11) }, (_, i) => {
-          return { x: x + 6 + i * 11, y, left: x + i * 11, top: y - leaf.height + 1, sway: [leaf, leaf, leaf] };
+          const place = { x: x + 6 + i * 11, y, left: x + i * 11, top: y - leaf.height + 1 };
+          return { ...place, crop: "leek", stages, stage: 2 + (i % 3), sway: [leaf, leaf, leaf] };
         }),
       ),
       ...things.filter((t) => t.front).map(({ x, y, high, picture }) => ({ x, y, top: y - high, picture })),
+      ...(slats ? [{ x: (pickets[0][0] + pickets.at(-1)[0]) / 2, y: 253, top: 241, picture: slats }] : []),
     ],
     lamps: night
       ? [
@@ -137,6 +153,11 @@ const nameOf = (plan, season, night) => `${plan === PHONE ? "phone" : "tv"}, ${s
 const VALLEYS = [TELEVISION, PHONE].flatMap((plan) =>
   SEASONS.flatMap((season) => [false, true].map((night) => [nameOf(plan, season, night), plan, season, night])),
 );
+/** A gust that has been under way for so many seconds: how hard it blows at a place on the screen. */
+const gustAfter = (t) => (x) => {
+  const since = t - x / 340;
+  return since < 0 ? 1.5 * Math.exp(2.6 * since) : 1.5 * Math.exp(-2.3 * since) * Math.cos(5.6 * since);
+};
 const [blossom, sunflower, , snow] = SEASONS;
 
 /* ---- somebody watches them, and writes down whatever can't be right ---- */
@@ -145,14 +166,14 @@ const DT = 1 / 30;
 /** These can stay in one place in the air. */
 const HOVERING = ["bee", "butterfly", "bat", "mole", "frog"];
 
-function observe(plan, season, night) {
+function observe(plan, season, night, parked) {
   const residents = createResidents();
-  residents.settle(cardboard(plan, season, night));
+  residents.settle(cardboard(plan, season, night, parked));
   const seen = new Map();
   const wrong = new Map(); // what, and where it was noticed first
   let [steps, moving] = [0, 0];
 
-  const look = (me, { places, v, night: isNight }) => {
+  const look = (me, { places, v, mother, night: isNight }) => {
     const note = (what) => {
       const key = `${me.kind} ${what}`;
       if (!wrong.has(key)) wrong.set(key, `${key} at ${Math.round(me.x)}:${Math.round(me.y)}`);
@@ -164,11 +185,16 @@ function observe(plan, season, night) {
     if (isSeen && was.isSeen && Math.hypot(me.x - was.x, y - was.y) > 12) note("jumps");
 
     const inside = me.x > MARGIN && me.x < MARGIN + v.W && me.y < v.H - 1; // (they come in from below as well)
-    const isHome = me.home && Math.abs(me.x - me.home[0]) + Math.abs(me.y - me.home[1]) < 14;
+    // (a doorstep or the ground under the hay wagon will do for whoever lives there, and for her chicks)
+    const [hx, hy] = (me.kind === "chick" ? mother : me).home || [0, 0];
+    const isHome = Math.abs(me.x - hx) + Math.abs(me.y - hy) < (me.kind === "chick" ? 28 : 14);
     const walks = isSeen && me.alpha === 1 && me.layer === "yard" && !me.perch && !me.wet && !me.act?.to;
     const isWading = me.kind === "duck" && (v.white || me.story);
     const lost = walks && inside && !isHome && !isWading && !["mole", "mouse"].includes(me.kind);
-    const off = lost && !places.fits(me.x, me.y, 1) ? was.off + DT : 0;
+    // (whoever runs after somebody else cuts the corners)
+    const near = me.kind === "chick" ? [[0, 0], [-6, 0], [6, 0], [0, -3], [0, 3]] : [[0, 0]]; // prettier-ignore
+    const isGround = near.some(([dx, dy]) => places.fits(me.x + dx, me.y + dy, 1));
+    const off = lost && !isGround ? was.off + DT : 0;
     if (off > 0.4) note("stands where there is no ground");
 
     const hangs = isSeen && me.layer === "air" && !me.perch && !me.act?.to && !HOVERING.includes(me.kind);
@@ -184,10 +210,10 @@ function observe(plan, season, night) {
 
   return {
     residents,
-    /** So many seconds go by. */
-    live(secs) {
+    /** So many seconds go by, with a gust from their beginning on if there is one. */
+    live(secs, isGusty) {
       for (let t = 0; t < secs; t += DT) {
-        residents.step(DT);
+        residents.step(DT, { gust: isGusty && t < 3 ? gustAfter(t) : null });
         const w = residents.world();
         for (const me of w.everybody) look(me, w);
         steps++;
@@ -222,10 +248,10 @@ describe("free stretches", () => {
 });
 
 describe("the places of a valley", () => {
-  const places = createPlaces(cardboard(TELEVISION, blossom));
+  const places = createPlaces(cardboard(TELEVISION, blossom, false, false));
 
   it("have ground on the meadow, but not in a wall, in a thing, behind the fence or in a bed", () => {
-    expect(places.fits(255, 245, 8)).toBe(true);
+    expect(places.fits(255, 252, 8)).toBe(true);
     expect(places.fits(150, 225, 1)).toBe(false);
     expect(places.fits(412, 234, 1)).toBe(false);
     expect(places.fits(215, 214, 1)).toBe(false);
@@ -233,16 +259,26 @@ describe("the places of a valley", () => {
     expect(places.swims(283, 226, 8)).toBe(true);
   });
 
+  it("keep free of feet where the hay wagon will stop, and know what it hides", () => {
+    expect(places.fits(255, 245, 1)).toBe(false);
+    expect(places.hidden(283, 226, 5, 13)).toBe(0);
+    expect(places.pasture.x1 - places.pasture.x0).toBeGreaterThan(100);
+    const parked = createPlaces(cardboard(TELEVISION, blossom));
+    expect(parked.hidden(283, 226, 5, 13)).toBe(1);
+    expect(parked.pasture.x1 - parked.pasture.x0).toBeLessThan(40);
+    expect(parked.pasture.open).toEqual(places.pasture.open);
+  });
+
   it("know a way around whatever is between here and there", () => {
-    const way = places.way(300, 243, 470, 240, 6);
-    let [x, y] = [300, 243];
+    const way = places.way(300, 252, 470, 240, 6);
+    let [x, y] = [300, 252];
     for (const [toX, toY] of way) {
       for (let f = 0; f <= 1; f += 0.01)
         expect(places.fits(x + (toX - x) * f, y + (toY - y) * f, 4), `${x}:${y} to ${toX}:${toY}`).toBe(true);
       [x, y] = [toX, toY];
     }
     expect([x, y]).toEqual([470, 240]);
-    expect(places.way(255, 245, 150, 225, 6)).toBe(null);
+    expect(places.way(255, 252, 150, 225, 6)).toBe(null);
   });
 
   it("have an edge for whoever can get up there", () => {
@@ -314,11 +350,13 @@ describe("somebody", () => {
 
 describe("life in the valley", () => {
   it.each(VALLEYS)("goes on for a minute and a half without anybody getting lost: %s", (_, plan, season, night) => {
-    const { live, wrong, moving } = observe(plan, season, night);
-    live(90);
-    expect(wrong()).toEqual([]);
-    // people are reading in front of this
-    expect(moving()).toBeLessThan(night ? 0.6 : 1.8);
+    for (const parked of [true, false]) {
+      const { live, wrong, moving } = observe(plan, season, night, parked);
+      live(parked ? 90 : 45);
+      expect(wrong()).toEqual([]);
+      // people are reading in front of this
+      expect(moving()).toBeLessThan(night ? 0.6 : 1.8);
+    }
   });
 
   it("has a dog, a cat, hens by day, and at night an owl", () => {
@@ -332,12 +370,39 @@ describe("life in the valley", () => {
     expect(observe(TELEVISION, blossom).live(1).cat).toBeTruthy();
   });
 
+  it("is to be seen on this side of the hay wagon as well", () => {
+    for (const season of SEASONS) {
+      const { everybody, places, ducks, pool, night } = observe(TELEVISION, season).live(0);
+      const seen = everybody.filter((me) => me.layer === "yard" && !me.perch && !me.guest);
+      const kinds = new Set(
+        seen.filter((me) => places.hidden(me.x, me.y, me.half, me.high) < 0.4).map((me) => me.kind),
+      );
+      expect(night).toBe(false);
+      expect(kinds, season.key).toContain("duck");
+      expect(
+        ["cow", "sheep", "sheepInFleece"].filter((kind) => kinds.has(kind)),
+        season.key,
+      ).toHaveLength(1);
+      // in the rain a puddle will do
+      expect(!!pool).toBe(season.air === "rain");
+      expect(ducks.some((duck) => duck.wet)).toBe(season.air === "rain");
+    }
+    const { lawn, ducks } = observe(TELEVISION, blossom, false, false).live(0);
+    expect(lawn).toBe(null);
+    expect(ducks.every((duck) => duck.wet)).toBe(true);
+  });
+
   it("is full of stories, and every one of them comes to an end", () => {
     const told = new Set();
     let names = [];
-    for (const [, plan, season, night] of VALLEYS) {
-      if (plan === PHONE || (names.length && told.size === names.length)) break;
-      const { live, residents, wrong } = observe(plan, season, night);
+    // (while the hay wagon hides the pond, nobody comes out of it)
+    for (const [season, night, parked] of [
+      [blossom, false, false],
+      [blossom, true, true],
+      [sunflower, false, true],
+      [snow, false, true],
+    ]) {
+      const { live, residents, wrong } = observe(TELEVISION, season, night, parked);
       const w = live(night ? 21 : 72); // the dog leaves the hens alone for a while, and the owl sits still at first
       ({ names } = residents.teller());
       for (const name of names) {
@@ -405,12 +470,12 @@ describe("what happens in the game", () => {
     expect(wrong()).toEqual([]);
   });
 
-  it("lets those who were there stay where they are when another season comes", () => {
+  it("lets those who were there stay where they are when a gust brings another season", () => {
     const { live, residents, wrong } = observe(TELEVISION, blossom);
     const before = live(8);
     residents.react("warp", { n: 3 });
     const dog = { ...before.dog };
-    residents.settle(cardboard(TELEVISION, snow));
+    residents.settle(cardboard(TELEVISION, snow), true);
     const w = live(DT / 2);
     expect(w).not.toBe(before);
     expect(Math.hypot(w.dog.x - dog.x, w.dog.y - dog.y)).toBeLessThan(5);
@@ -418,6 +483,40 @@ describe("what happens in the game", () => {
     live(15);
     expect(w.everybody.filter((me) => me.away && !me.guest)).toEqual([]);
     expect(wrong()).toEqual([]);
+  });
+
+  it("lets the gust get to one after the other, and carries away whatever is light", () => {
+    const { live, residents, wrong } = observe(TELEVISION, blossom);
+    const w = live(6);
+    const sparrows = w.sparrows.filter((me) => me.x > w.left && me.x < w.right);
+    live(2.2, true);
+    const blown = w.everybody.filter((me) => !me.guest && me.blown > 0).sort((a, b) => a.blown - b.blown);
+    expect(blown.length).toBeGreaterThan(6);
+    expect(blown[0].x).toBeLessThan(blown.at(-1).x - 200);
+    expect(sparrows.every((me) => me.layer === "air")).toBe(true);
+    live(20);
+    expect(wrong()).toEqual([]);
+    expect(residents.world().everybody.filter((me) => me.aside)).toEqual([]);
+  });
+
+  it("brings a part of the herd round to this side when the hay wagon arrives", () => {
+    const { live, residents, wrong } = observe(TELEVISION, blossom, false, false);
+    const w = live(5);
+    expect(w.ducks.every((duck) => duck.wet)).toBe(true);
+    const { v, dog } = w;
+    v.parked = true;
+    residents.settle(v, true);
+    expect(residents.world()).toBe(w);
+    const [running] = posesOf(live, 2, dog);
+    expect(running).toContain("run");
+    live(12);
+    expect(w.ducks.length > 0 && w.ducks.every((duck) => duck.turf && !duck.away)).toBe(true);
+    expect(w.everybody.some((me) => me.kind === "cow" && me.turf && me.alpha === 1)).toBe(true);
+    expect(w.everybody.filter((me) => me.away && !me.guest)).toEqual([]);
+    expect(wrong()).toEqual([]);
+    // and if the same is said again, nothing happens
+    residents.settle(v, true);
+    expect(dog.aside || dog.soon).toBe(null);
   });
 
   it("can come as quickly and as mixed up as it likes", () => {
@@ -447,13 +546,16 @@ describe("what happens in the game", () => {
         else {
           const n = Math.floor(Math.random() * SEASONS.length);
           residents.react("warp", { n });
-          if (SEASONS[n] !== residents.world().season) residents.settle(cardboard(plan, SEASONS[n], night));
-          residents.react("here", { n });
+          if (SEASONS[n] !== residents.world().season) residents.settle(cardboard(plan, SEASONS[n], night), true);
+          live(pick([0.4, 2]), true);
         }
       }
+      // whatever is still going on has only just begun, and won't last
       const { everybody } = live(20);
+      const asides = everybody.map((me) => me.aside);
+      live(5);
+      expect(everybody.filter((me, i) => me.aside && me.aside === asides[i]).map((me) => me.kind)).toEqual([]);
       expect(wrong()).toEqual([]);
-      expect(everybody.filter((me) => me.aside).map((me) => me.kind)).toEqual([]);
       expect(residents.wind()).toBe(0);
     }
   }, 20000);
@@ -462,7 +564,7 @@ describe("what happens in the game", () => {
 describe("somebody from very far away", () => {
   it("comes late, takes a cow a little way up, and puts it back when somebody buzzes", () => {
     expect(firstVisit().due).toBeGreaterThanOrEqual(300);
-    const { live, residents, wrong } = observe(TELEVISION, blossom, true);
+    const { live, residents, wrong } = observe(TELEVISION, blossom, true, false);
     const w = live(4);
     const feet = new Map(w.everybody.map((me) => [me, me.x]));
     w.saucer.call();

@@ -190,6 +190,16 @@ const ART = {
       ["a   b", "     ", " b  a"],
     ],
   },
+  // somebody breathes on a cold day
+  breath: {
+    ink: inks("ab", pens(["#ffffff", "#e3eef8"])),
+    plain: true,
+    art: [
+      ["ab", " a"],
+      [" aa ", "aaab", " b  "],
+      [" a a ", "a   b", "  a  "],
+    ],
+  },
   down: {
     ink: inks("ab", pens(["#ffffff", "#d9cbb4"])),
     plain: true,

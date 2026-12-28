@@ -30,6 +30,7 @@ export const SIZE = {
   pig: [8, 15],
   cow: [12, 20],
   sheep: [9, 16],
+  sheepInFleece: [9, 16],
   cowAfar: [8, 14],
   sheepAfar: [6, 13],
   sheepInWool: [6, 13],
@@ -55,6 +56,7 @@ export const SPEED = {
   pig: { walk: 9 },
   cow: { walk: 8 },
   sheep: { walk: 9 },
+  sheepInFleece: { walk: 8 },
   cowAfar: { walk: 6 },
   sheepAfar: { walk: 7 },
   sheepInWool: { walk: 6 },
@@ -116,6 +118,8 @@ export const flight = (me, x, y, speed, least = 0.6, most = 5) =>
  * @param {number} [who.depth] Who is drawn first, if that isn't up to y.
  * @param {object} [who.perch] What they sit on, one of the perches in residentPlaces.js.
  * @param {object} [who.places] Where they may be, see createPlaces() there.
+ * @param {{x: number, y: number}} [who.turf] The patch of meadow they stay on.
+ * @param {number[]} [who.frame] One can only see what is in there: [x, y, width, height], for somebody in a doorway.
  */
 export function createBody(kind, { x, y, dir = 1, coat = 0, night = false, habit = null, depth = null, ...more }) {
   const [half, high] = SIZE[kind];
@@ -149,6 +153,7 @@ export function createBody(kind, { x, y, dir = 1, coat = 0, night = false, habit
     aside: null,
     soon: null, // the next aside, until its time has come
     held: false, // somebody has got hold of them: nothing can come in between
+    blown: -9, // when a gust has got to them the last time
     ...more,
   };
 }
@@ -332,6 +337,13 @@ export function drawBody(ctx, me, ox, oy, snap, shade) {
   const picture = animal(me.kind, me.pose, me.i, me.looks);
   const { width: w, height: h } = picture;
   const [x, y] = [snap(me.x) + ox, snap(me.y - me.lift) + oy + 1];
+  if (me.frame) {
+    const [l, t, wide, high] = me.frame;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(l + ox, t + oy, wide, high);
+    ctx.clip();
+  }
   ctx.globalAlpha = me.alpha;
   if (shade) {
     ctx.fillStyle = shade;
@@ -357,5 +369,6 @@ export function drawBody(ctx, me, ox, oy, snap, shade) {
     ctx.drawImage(thing, left + w / 2 + dx - Math.floor(thing.width / 2), top + h + dy - thing.height);
   }
   if (turned) ctx.restore();
+  if (me.frame) ctx.restore();
   ctx.globalAlpha = 1;
 }
