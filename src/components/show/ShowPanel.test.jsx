@@ -1,0 +1,229 @@
+/* The panel, drawn in all three places and at every moment there is. There is no browser here, so nothing moves and nobody
+   can press anything. It is about what stands there, and even more about what doesn't. */
+
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "../../i18n/I18nProvider.jsx";
+import { LANGS } from "../../i18n/strings.js";
+import { showHost } from "../../lib/stream/payload.js";
+import ShowPanel from "./ShowPanel.jsx";
+
+vi.mock("../pixelAvatar.jsx", () => ({ PixelSprite: () => null, Hat: () => null })); // (hundreds of little squares)
+vi.setConfig({ testTimeout: 60_000 }); // (often there are other tests at the same time)
+
+const PLACES = ["host", "helper", "dock"];
+
+/** The same evening twice, once with this answer and once with that one. The chats are right in one of them. */
+const TRUTHS = [
+  { answer: "Zitronenfalter", also: "Kohlweissling", first: true },
+  { answer: "Quittengelee", also: "Pflaumenmus", first: false },
+];
+
+const chatOf = (login, { answer, also, first }) => ({
+  ...{ id: `chat:${login}`, login, name: `${login}'s chat`, color: "#0ea5e9", state: "on", delay: 8, measured: 12 },
+  ...{ here: 40, voters: 31, left: 9000 },
+  top: first
+    ? [
+        { said: answer, votes: 20, right: true },
+        { said: also, votes: 11 },
+      ]
+    : [{ said: also, votes: 26, struck: true }],
+});
+const person = (id, name, standing, more) => ({
+  ...{ id, row: id, name, standing, role: "guest", channel: null, color: "#a855f7", emoji: "robot", word: "KIWI 42" },
+  ...{ sound: true, ready: true, lag: 80, invited: true, seated: true },
+  ...more,
+});
+const CROWD = [
+  person("a", "Mira", "in", { channel: "mira_live" }),
+  person("b", "Ole", "away"),
+  person("c", "Tilda", "in", { sound: false, ready: false, lag: null }),
+  person("d", "mira", "waiting"),
+  person("e", "Kasimir", "waiting", { channel: "kasimir" }),
+  person("f", "Ludo", "waiting"),
+];
+const HELPERS = [person("g", "Nora", "in", { role: "helper" }), person("h", "Paul", "waiting", { role: "helper" })];
+
+/** What the host's page says to its panel and to all others, checked like everything that travels. */
+const evening = (truth = TRUTHS[0], more = {}) =>
+  showHost({
+    ...{ answer: truth.answer, link: "on", guests: CROWD, picture: { there: true, onAir: true, seen: 1 } },
+    chats: [chatOf("mara", truth), chatOf("mira_live", truth)],
+    ...more,
+  });
+const badChats = ["joining", "missing", "suspended", "off", "on"].map((state, i) => ({
+  ...{ ...chatOf(`chat${i}`, TRUTHS[0]), state, sits: i === 4 },
+  ...{ emotesOnly: true, subsOnly: true, followers: 1440, slow: 60, unique: true },
+}));
+const until = (secs) => Date.now() + secs * 1000;
+const EVENINGS = {
+  good: evening(),
+  bad: evening(TRUTHS[0], { chats: badChats, picture: { there: false, onAir: false, seen: 1 } }),
+  lost: evening(TRUTHS[0], { link: "lost", picture: { there: false, onAir: false, seen: null } }),
+  refused: evening(TRUTHS[0], { link: "refused" }),
+  break: evening(TRUTHS[0], { cover: { card: "break", until: until(90) } }),
+  ads: evening(TRUTHS[0], { cover: { card: "ads", until: until(-5) } }),
+  soon: evening(TRUTHS[0], { cover: { card: "soon", until: null } }),
+  thanks: evening(TRUTHS[0], { cover: { card: "thanks", until: null } }),
+  rehearsal: evening(TRUTHS[0], { rehearsal: true, link: "off" }),
+  plays: evening(TRUTHS[0], { plays: true }),
+  helped: evening(TRUTHS[0], { guests: HELPERS }),
+  quiet: evening(TRUTHS[0], { answer: "", chats: [], guests: [], link: "off" }),
+  opening: null,
+};
+
+const PHASES = ["choice", "number", "slider", "text", "map", "buzz", null];
+/** What is said about the question. (Shares and counts only travel once the answer is out. It has to be safe anyway.) */
+const question = (phase, revealed = false, { first } = TRUTHS[0]) => ({
+  ...{ stage: "question", revealed, qKey: "0-0" },
+  show: phase && {
+    ...{ ask: { phase, type: "choice", signs: ["A", "B"], unit: "" }, clock: { secs: 20, left: 9, run: true } },
+    ...{ voters: 62, late: 0, moment: null },
+    chats: ["mara", "mira_live"].map((login) => ({
+      ...{ id: `chat:${login}`, login, voters: 31, sits: false, value: first ? 0 : 1, share: first ? 0.9 : 0.2 },
+      ...{ counts: first ? [28, 3] : [6, 25], right: first },
+    })),
+  },
+});
+const at = (stage) => ({ stage, revealed: false, show: null });
+const MOMENTS = [
+  null,
+  ...["lobby", "start", "flight", "intro", "board", "end"].map(at),
+  ...PHASES.flatMap((phase) => [question(phase), question(phase, true)]),
+  { ...question("buzz"), taken: true },
+];
+
+const NAMES = {
+  mine: [
+    { user: "u1", name: "Wackelpudding", chat: "chat:mara", points: 40, place: 1, hidden: false },
+    { user: "u2", name: "Donnerkuchen", chat: "chat:mira_live", points: 30, place: 2, hidden: true },
+  ],
+  first: [{ user: "u1", name: "Wackelpudding", chat: "chat:mara" }],
+  picture: null,
+  talk: [{ id: "m1", user: "u3", name: "Schneckenpost", chat: "chat:mara", text: "Hallihallo", at: 5 }],
+};
+
+const draw = (where, data, live, { lang = "en", ...more } = {}) =>
+  renderToStaticMarkup(
+    <I18nProvider lang={lang}>
+      <ShowPanel {...{ data, where, live, names: NAMES, act() {}, ...more }} />
+    </I18nProvider>,
+  );
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+/** What nobody should ever read: a text that isn't there, or one that has got no name to put in. */
+const NONSENSE = /\b(?:show|play|round|host)\.[a-z]\w*|\{\w+\}|undefined|\bNaN\b|\[object/;
+/** Buttons that somebody who can't see them knows nothing about. */
+const mute = (html) =>
+  [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/gs)]
+    .filter(([, about, inside]) => !/aria-label="[^"]/.test(about) && !words(inside).trim())
+    .map(([button]) => button);
+/** Where two pages differ, with a little of what is around it; null = they don't. */
+function differ(one, another) {
+  if (one === another) return null;
+  const from = [...one].findIndex((letter, i) => letter !== another[i]);
+  return [one, another].map((html) => html.slice(Math.max(0, from - 60), from + 60));
+}
+
+describe("the panel of a show", () => {
+  const isFine = (where, data, live, lang) => {
+    const html = draw(where, data, live, { lang });
+    const about = `${where}, ${lang}, ${JSON.stringify(live)}`;
+    expect(words(html), about).not.toMatch(NONSENSE);
+    expect(mute(html), about).toEqual([]);
+  };
+
+  it("can be drawn in all three places at every moment", () => {
+    for (const where of PLACES) for (const live of MOMENTS) isFine(where, EVENINGS.good, live, "en");
+  });
+
+  it("can be drawn whatever goes wrong, before the game and in the middle of it, in both languages", () => {
+    for (const lang of LANGS)
+      for (const where of PLACES)
+        for (const data of Object.values(EVENINGS))
+          for (const live of [at("start"), question("text")]) isFine(where, data, live, lang);
+  });
+
+  it("says that it is still being connected, whoever looks at it", () => {
+    for (const where of PLACES) expect(words(draw(where, null, null))).toContain("connecting…");
+  });
+
+  it("has a place for what else is on a page, also while there are no chats", () => {
+    const slots = {
+      question: <i key="q">QUESTION</i>,
+      controls: <i key="c">BUTTONS</i>,
+      points: <i key="p">SCORES</i>,
+    };
+    const read = (data) => words(draw("helper", data, null, slots));
+    expect(read(EVENINGS.quiet)).toMatch(/QUESTION.*BUTTONS.*SCORES/);
+    expect(read(EVENINGS.good)).toMatch(/QUESTION.*Answer.*BUTTONS.*Chats.*SCORES.*Guests/);
+  });
+});
+
+describe("a host who plays along", () => {
+  /** The same moment, once with this answer and once with that one. */
+  const both = (where, phase, plays, revealed = false) =>
+    TRUTHS.map((truth) => draw(where, evening(truth, { plays }), question(phase, revealed, truth)));
+
+  it("finds the same panel whatever is right and whatever the chats say, until the answer is out", () => {
+    for (const phase of PHASES)
+      for (const where of ["host", "dock"]) {
+        const [one, another] = both(where, phase, true);
+        expect(differ(one, another), `${where}, ${phase}`).toBe(null);
+        for (const { answer, also } of TRUTHS)
+          expect([one.includes(answer), one.includes(also)], phase).toEqual([false, false]);
+      }
+  });
+
+  it("doesn't find it either when their page hasn't been told where the quiz is", () => {
+    for (const where of ["host", "dock"]) {
+      const [one, another] = TRUTHS.map((truth) => draw(where, evening(truth, { plays: true }), null));
+      expect(differ(one, another), where).toBe(null);
+    }
+  });
+
+  it("sees what the chats have typed as soon as the answer is out", () => {
+    const [one] = both("host", "text", true, true);
+    expect(words(one)).toContain(TRUTHS[0].also);
+  });
+
+  it("still has helpers who see all of it", () => {
+    for (const phase of ["choice", "text", "buzz"]) {
+      const [one, another] = both("helper", phase, true);
+      expect(words(one), phase).toContain(TRUTHS[0].answer);
+      expect(differ(one, another), phase).not.toBe(null);
+    }
+  });
+
+  it("isn't mixed up with one who only asks", () => {
+    for (const phase of ["text", "buzz"]) {
+      const [one, another] = both("host", phase, false);
+      expect(words(one), phase).toContain(TRUTHS[0].also);
+      expect(differ(one, another), phase).not.toBe(null);
+    }
+  });
+});
+
+describe("what a helper doesn't get to see", () => {
+  const evenings = [EVENINGS.good, EVENINGS.helped, EVENINGS.rehearsal];
+  const moments = [null, at("start"), question("text"), question("text", true)];
+  /** All that somebody reads in the course of a show. */
+  const [atHost, atHelper, inDock] = PLACES.map((where) =>
+    evenings.flatMap((data) => moments.map((live) => words(draw(where, data, live)))).join("\n"),
+  );
+  const seen = (text) => [atHost, atHelper, inDock].map((all) => all.includes(text));
+
+  it("is the names of viewers, and what they have written", () => {
+    for (const text of ["Wackelpudding", "Donnerkuchen", "Schneckenpost", "Hallihallo", "Top viewers"])
+      expect(seen(text), text).toEqual([true, false, false]);
+  });
+
+  it("is who else helps, or would like to", () => {
+    for (const text of ["Nora", "Paul wants to help"]) expect(seen(text), text).toEqual([true, false, false]);
+  });
+
+  it("is what only the host can do", () => {
+    for (const text of ["Rehearse with a made-up chat", "End the rehearsal"])
+      expect(seen(text), text).toEqual([true, false, false]);
+    expect(seen("Rehearsal: this chat is made up.")).toEqual([true, true, true]);
+  });
+});
