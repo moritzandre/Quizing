@@ -59,10 +59,23 @@ export function guestPage(win = window) {
     if (arg) win.history.replaceState(null, "", `#/${seg}`);
     return { name, code: isKey(code) ? code : null };
   }
+  const air = airPage(win);
+  if (air === "stage") return { name: air };
+  // (its link was cut off when it was copied: the host's front door has no business in a stream)
+  if (air === "live") return { name: air, code: null };
   if (["join", "present", "host"].includes(seg) && arg) return { name: seg, code: arg };
-  // the TV's page without a room of its own, as a part of another page
-  if (seg === "stage" && win.parent !== win) return { name: "stage" };
   return seg === "me" ? { name: "me" } : null;
+}
+
+/**
+ * Is this page a part of somebody's picture? Only looks at the address, and leaves everything as it is.
+ * @param {Window} [win]
+ * @returns {?("live"|"stage")} "live" = the one that OBS shows; "stage" = the TV's page without a room of its own, in the
+ *   frame that another page has for it
+ */
+export function airPage(win = window) {
+  const { seg } = parseHash(win.location.hash);
+  return seg === "live" || (seg === "stage" && win.parent !== win) ? seg : null;
 }
 
 /** The whole address that leads to a page of this app. */

@@ -10,7 +10,7 @@
    ==================================================================== */
 
 import { useCallback, useState, useEffect, useRef, lazy, Suspense } from "react";
-import { GUESTS, guestPage, hashFor, parseHash } from "./lib/address.js";
+import { airPage, GUESTS, guestPage, hashFor, parseHash } from "./lib/address.js";
 import { loadJSON, saveJSON, removeKey, loadWithLegacy } from "./lib/storage.js";
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
@@ -490,12 +490,23 @@ function App() {
   );
 }
 
+/** What is left of a page in a stream when it breaks: nothing anybody could see. It tries again, since OBS never does. */
+function LoadAgain() {
+  useEffect(() => {
+    const id = setTimeout(() => window.location.reload(), 10_000);
+    return () => clearTimeout(id);
+  }, []);
+  return null;
+}
+
 /** App entry: the shell wrapped in the error boundary, plus the edition's effects on top. */
 export default function Root() {
+  const [air] = useState(() => airPage());
   return (
-    <ErrorBoundary>
+    <ErrorBoundary instead={air ? () => <LoadAgain /> : undefined}>
       <App />
-      <Fx />
+      {/* (the page around the stage's frame has them, for both) */}
+      {air !== "stage" && <Fx />}
     </ErrorBoundary>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guestPage, hashFor, isKey, linkTo, parseHash } from "./address.js";
+import { airPage, guestPage, hashFor, isKey, linkTo, parseHash } from "./address.js";
 
 const KEY = "aB3_-".repeat(12) + "wxyz";
 
@@ -63,5 +63,19 @@ describe("addresses", () => {
 
   it("know a part of a page from a page", () => {
     expect(guestPage(tab("#/stage", { framed: true }))).toEqual({ name: "stage" });
+  });
+
+  it("never bring the host's front door into a stream", () => {
+    const cutOff = tab(`#/live/${KEY.slice(0, 40)}`, { memory: { "quiznight.link.live": KEY } });
+    expect(guestPage(cutOff)).toEqual({ name: "live", code: null }); // (and not the show of another evening)
+  });
+
+  it("say whether a page is in a stream, without touching anything", () => {
+    const win = tab(`#/live/${KEY}`);
+    expect(airPage(win)).toBe("live");
+    expect(win.location.hash).toBe(`#/live/${KEY}`);
+    expect(airPage(tab("#/stage", { framed: true }))).toBe("stage");
+    for (const hash of ["", "#/", "#/play", "#/stage", `#/join/${KEY}`, "#/present/ABC123"])
+      expect(airPage(tab(hash))).toBeNull();
   });
 });
