@@ -53,6 +53,7 @@ function plan(W, H, season, night) {
   const part = (x) => (x - MARGIN) / W;
   const edge = H * 0.757;
   const weather = { snow: season.key === "snow", frost: season.key === "frost" };
+  const look = lookOf(season.key, night);
   return {
     W,
     H,
@@ -66,7 +67,9 @@ function plan(W, H, season, night) {
     season,
     weather,
     white: weather.snow || weather.frost, // the ground
-    look: lookOf(season.key, night),
+    look,
+    // Sun or moon, on the screen. On a phone the player's score lies over the top, so they stand below it.
+    disc: [W * look.disc.x, wide ? H * look.disc.y : Math.min(130, H * 0.4) + u * (look.disc.y - 0.2)],
     noise,
     part,
     edge,

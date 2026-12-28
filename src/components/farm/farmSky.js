@@ -31,17 +31,18 @@ const SPOTS = [
 ];
 
 /**
- * @param {object} scene `{W, H, u, w, h, margin, night, look}`; the picture is w × h, the screen W × H.
+ * @param {object} scene `{W, H, u, w, h, margin, night, look, disc}`; the picture is w × h, the screen W × H, and
+ *   `disc` = where sun or moon stand on it.
  * @returns {Generator<void, HTMLCanvasElement>}
  */
-export function* paintSky({ W, H, u, w, h, margin, night, look }) {
+export function* paintSky({ W, H, u, w, h, margin, night, look, disc: [sunX, sunY] }) {
   const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext("2d");
   const img = ctx.createImageData(w, h);
   const buf = new Uint32Array(img.data.buffer);
   const stops = look.sky.map(rgb);
   const { disc, milky } = look;
-  const [dx0, dy0, dr] = [margin + disc.x * W, disc.y * H, Math.round(disc.r * u)];
+  const [dx0, dy0, dr] = [margin + sunX, sunY, Math.round(disc.r * u)];
   const tones = disc.tones.map(rgb);
   const halo = rgb(disc.halo);
   const reach = disc.reach * u;
@@ -160,9 +161,8 @@ function paintComet(ctx, cx, cy, u) {
 }
 
 /** Where the stars are that twinkle: `density` = 1 on an ordinary night. */
-export function scatterStars({ W, H, u, look }, density) {
+export function scatterStars({ W, H, u, look, disc }, density) {
   const rnd = seeded(24);
-  const { disc } = look;
   const n = Math.round(((W * H) / 900) * density);
   return Array.from({ length: n }, (_, i) => ({
     x: Math.floor(rnd() * W),
@@ -171,7 +171,7 @@ export function scatterStars({ W, H, u, look }, density) {
     speed: 0.3 + rnd() * 1.2,
     big: i % 17 === 0,
     color: ["#ffffff", "#d3e2ff", "#ffeec8", "#ffffff"][Math.floor(rnd() * 4)],
-  })).filter((s) => Math.hypot(s.x - disc.x * W, s.y - disc.y * H) > disc.r * u * 1.35);
+  })).filter((s) => Math.hypot(s.x - disc[0], s.y - disc[1]) > look.disc.r * u * 1.35);
 }
 
 /**

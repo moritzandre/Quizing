@@ -11,7 +11,7 @@
 /**
  * @typedef {object} Look
  * @property {string[]} sky From the zenith down to the horizon.
- * @property {object} disc Sun or moon: where (parts of the screen), its radius (parts of the shorter side),
+ * @property {object} disc Sun or moon: where (parts of a wide screen), its radius (parts of the shorter side),
  *   `tones` from its bright to its darker side, `halo` around it.
  * @property {object[]} [veils] High, thin clouds: colour, how much of it, how long and how flat, from where to where.
  * @property {object} [clouds] Those that drift: tones from the lit side to the foot, shapes [width, height] in art
