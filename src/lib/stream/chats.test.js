@@ -573,7 +573,7 @@ describe("the names of viewers", () => {
   });
 
   it("are only shown if the host wants to, and never with words the host doesn't like", async () => {
-    const at = await winners(["anna", "xxblumenkohlxx", "ben"], { words: "Blumenkohl, spam" });
+    const at = await winners(["anna", "xxblumenkohlxx", "ben"], { words: "Blumen Kohl, spam" });
     at.pass(6);
     expect(seen(at)).toEqual(["ANNA", "BEN"]);
     // … unless the host has nothing against this one

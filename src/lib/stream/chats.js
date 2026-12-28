@@ -28,7 +28,7 @@ import { chatDevice, str } from "../model.js";
 import { ticking } from "../ticker.js";
 import { createAudience } from "./audience.js";
 import { openChannels } from "./channels.js";
-import { MAX_NAME, cleanName, loadNameFilter, makeNameFilter, plain } from "./names.js";
+import { MAX_NAME, cleanName, loadNameFilter, ownWords } from "./names.js";
 import { toBePut } from "./question.js";
 import { knowledgeOf } from "./rehearsal.js";
 import { lookAt, renew } from "./snapshot.js";
@@ -214,7 +214,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   }
 
   function readWords() {
-    isUnwelcome = makeNameFilter(plain(settings.words).split(/[\s,;]+/));
+    isUnwelcome = ownWords(settings.words);
     looked.clear();
   }
 
