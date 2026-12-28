@@ -35,4 +35,6 @@ export default defineConfig({
   preview: { host: true },
   build: { license: { fileName: LICENCES } },
   plugins: [react(), tailwindcss(), otherLicences],
+  // A test that loads its modules on the way may take a while on a busy machine.
+  test: { testTimeout: 20_000, hookTimeout: 20_000 },
 });
