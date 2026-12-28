@@ -13,8 +13,9 @@
    Pure and framework-free.
    ==================================================================== */
 
-import { cellAt } from "./mapGrid.js";
 import { ticking } from "../ticker.js";
+import { chatTruth, rightAnswers } from "./chatRound.js";
+import { cellAt } from "./mapGrid.js";
 
 const FIRST =
   "pixel turbo kaffee nacht lama keks super mega flausch retro neon brezel captain lazy tiny disco cosmic salty happy sleepy".split(
@@ -51,6 +52,21 @@ const bell = (random) => (random() + random() + random() + random() - 2) * 1.7;
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
 /**
+ * What a made-up viewer may know or believe about a question. (The answers to the other ones of its round sound right,
+ * too.)
+ */
+export function knowledgeOf(round, q) {
+  const all = round.questions ?? round.categories?.flatMap((category) => category.questions) ?? [];
+  const others = all.filter((other) => other !== q).map((other) => rightAnswers(round.type, other)[0]);
+  return {
+    ...chatTruth(round, q),
+    correct: q.correct,
+    answers: rightAnswers(round.type, q),
+    wrong: others.filter(Boolean),
+  };
+}
+
+/**
  * What one viewer types as an answer.
  * @param {object} asked as for `readVote`
  * @param {object} truth `correct`, `answer`, `answers`, `lat`/`lng`: what is right; `wrong`: other words to say
@@ -85,6 +101,7 @@ function answerOf(asked, truth, knows, random, troll) {
       return cellAt((truth.lat ?? 0) + bell(random) * near * 25, (truth.lng ?? 0) + bell(random) * near * 40);
     case "text":
     case "buzz": {
+      if (!knows && random() < 0.6) return null; // (whoever has no idea what to type mostly keeps quiet)
       const word =
         knows || !truth.wrong?.length
           ? pick(truth.answers?.length ? truth.answers : ["?"], random)
@@ -116,13 +133,14 @@ function nonsense(asked, truth, random, together) {
 /**
  * @param {string[]} channels
  * @param {object} on as for `openChat`
- * @param {{viewers?: number, lang?: string, delay?: number, every?: typeof ticking, random?: () => number}} [how]
- *   `viewers` = how many write something, per channel; `delay` = how far the stream is behind, in seconds
+ * @param {{viewers?: number, langOf?: () => string, delayOf?: (login: string) => number, every?: typeof ticking,
+ *   random?: () => number}} [how] `viewers` = how many write something, per channel; `langOf` = what they speak at the
+ *   moment; `delayOf` = how far the stream of a channel is behind, in seconds
  */
 export function openRehearsal(
   channels,
   on,
-  { viewers = 30, lang = "en", delay = 6, every = ticking, random = Math.random } = {},
+  { viewers = 30, langOf = () => "en", delayOf = () => 6, every = ticking, random = Math.random } = {},
 ) {
   let now = 0;
   let said = 0;
@@ -152,10 +170,8 @@ export function openRehearsal(
     const people = Array.from({ length: viewers }, (_, i) => ({
       id: `${login}-${i}`,
       name: `${pick(FIRST, random)}_${pick(LAST, random)}${random() < 0.6 ? Math.floor(random() * 99) : ""}`,
-      // most are close together, some are ahead of them, and a few far behind (on a phone, or on the TV)
-      behind:
-        1000 *
-        pick([delay * 0.5, ...Array(6).fill(delay + bell(random) * delay * 0.12), delay * (1.5 + random())], random),
+      // most are as far behind as their channel, some are ahead of the others, and a few far behind (on a TV, say)
+      behind: pick([0.5, ...Array(6).fill(1 + bell(random) * 0.12), 1.5 + random()], random),
       clever: random(), // how often they know it
       eager: 0.35 + 0.6 * random(), // how often they write at all
       troll: random() > TROLLS ? null : random() < GANG ? "gang" : "loner",
@@ -182,14 +198,16 @@ export function openRehearsal(
     due.forEach((e) => e.act());
     // somebody always says something
     for (const [login, people] of chats)
-      if (random() < (passed / 1000) * 0.15) say(login, pick(people, random), pick(TALK[lang] ?? TALK.en, random));
+      if (random() < (passed / 1000) * 0.15) say(login, pick(people, random), pick(TALK[langOf()] ?? TALK.en, random));
   });
 
+  /** In how many ms somebody has on their screen what is happening now. */
+  const seenBy = (login, who) => Math.max(300, who.behind * delayOf(login) * 1000);
   /** Everybody at once. */
   const shout = (login, people) => {
     const word = pick(WAVES, random);
     for (const who of people)
-      if (random() < 0.4) later(who.behind + 2500 * random(), () => chats.has(login) && say(login, who, word));
+      if (random() < 0.4) later(seenBy(login, who) + 2500 * random(), () => chats.has(login) && say(login, who, word));
   };
 
   on.link?.("connecting");
@@ -216,7 +234,7 @@ export function openRehearsal(
             const text = chats.has(login) && question - mine < 2 ? answer() : null;
             if (text != null) say(login, who, text);
           };
-          const at = Math.max(300, who.behind) + think;
+          const at = seenBy(login, who) + think;
           later(at, send);
           if (random() < 0.12) later(at + 1500 + 3000 * random(), send); // on second thoughts
         }

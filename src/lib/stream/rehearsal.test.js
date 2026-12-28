@@ -2,32 +2,23 @@ import { describe, it, expect } from "vitest";
 import { openRehearsal } from "./rehearsal.js";
 import { readVote } from "./votes.js";
 import { cellMiddle } from "./mapGrid.js";
+import { clockAt, dice } from "./paperClock.js";
 import { haversineKm } from "../model.js";
 
-/** Always the same chance. */
-const dice = (seed) => () => {
-  seed = (seed * 16807) % 2147483647;
-  return (seed - 1) / 2147483646;
-};
-/** A clock that is turned by hand. */
 function rehearse(viewers = 60) {
-  let tick;
-  let running = true;
+  const clock = clockAt(0);
   const messages = [];
   const channels = [];
   const chat = openRehearsal(
     ["anna", "ben"],
     { message: (m) => messages.push(m), channel: (login, c) => channels.push([login, c.state]) },
-    { viewers, random: dice(7), every: (ms, act) => ((tick = () => act(ms)), () => (running = false)) },
+    { viewers, random: dice(7), every: clock.every },
   );
-  const pass = (secs) => {
-    for (let i = 0; i < secs * 4 && running; i++) tick();
-  };
   return {
     chat,
     messages,
     channels,
-    pass,
+    pass: clock.pass,
     votes: (asked) => messages.map((m) => readVote(m, asked)).filter((v) => v != null),
   };
 }
