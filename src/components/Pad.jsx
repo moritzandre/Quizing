@@ -3,15 +3,13 @@
    --------------------------------------------------------------------
    Whatever the host's question asks for: the buzzer, options, a number, a
    text, a place on the map, a point on a scale. It says who was faster and
-   who has to sit out, it keeps what has been answered, and tells the host
-   once more when the same question is put again. While nothing is asked,
-   there is something else in its place (`children`).
+   who has to sit out. While nothing is asked, there is something else in
+   its place (`children`). What has been answered is kept in useAnswer.js.
    ==================================================================== */
 
-import { useEffect, useRef, useState } from "react";
 import { Check, Hash, Keyboard, ListChecks, Loader2, MapPin, SlidersHorizontal, X, Zap } from "lucide-react";
 import { FOCUS, ON_SCENE, PLATE, SCENE_PLATE, inputCls, cardCls, Button, Avatar, Words } from "./ui.jsx";
-import { playSound } from "../lib/sound.js";
+import { useAnswer } from "./useAnswer.js";
 import Swap from "./Swap.jsx";
 import LeafletMap from "./LeafletMap.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -33,77 +31,9 @@ import NumberField from "./NumberField.jsx";
  */
 export default function Pad({ state, deviceId, me, on, late = false, open = true, id, className, children }) {
   const { t } = useI18n();
-  const [myPin, setMyPin] = useState(null);
-  const [pinSent, setPinSent] = useState(false);
-  const [answer, setAnswer] = useState(null);
-  const [answerSent, setAnswerSent] = useState(false);
-
-  const phase = state?.phase || "idle";
-  const qKey = state?.qKey;
-  const asked = state?.asked; // a new one whenever a question is put, even the same one again
-  const mapTile = state?.mapTile === "satellite" ? "satellite" : "map";
-  const lockedBy = state?.lockedBy || null;
-  const options = state?.options || [];
-  const needsPass = !!state?.needsPass;
-  const admitted = (state?.admitted || []).includes(deviceId);
-
-  // A new question: our last pin and answer are history. When it is the same one again, the host's
-  // page has been loaded anew and doesn't know them any more, so we tell it once more.
-  const askedOf = useRef(null);
-  useEffect(() => {
-    if (!state || (needsPass && !admitted)) return; // the host is away for a moment, or has to let us in first
-    const again = qKey != null && askedOf.current === qKey;
-    askedOf.current = qKey;
-    if (again) {
-      if (pinSent) on.sendPin(myPin.lat, myPin.lng);
-      if (answerSent) on.sendAnswer(answer);
-      return;
-    }
-    setMyPin(null);
-    setPinSent(false);
-    setAnswer(null);
-    setAnswerSent(false);
-  }, [qKey, asked, needsPass, admitted]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const iLocked = lockedBy && lockedBy === deviceId;
-  // We (or our team) were wrong: the others may try first.
-  const sitOut = !lockedBy && !!state?.out.includes(deviceId);
-  const misses = state?.misses || 0;
-  const hadIt = useRef(false);
-  useEffect(() => {
-    if (iLocked) playSound("first");
-    else if (hadIt.current && misses) playSound("wrong");
-    hadIt.current = !!iLocked;
-  }, [iLocked]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /** Another answer, which hasn't been sent yet. */
-  const edit = (value) => {
-    setAnswer(value);
-    setAnswerSent(false);
-  };
-  const placePin = (lat, lng) => {
-    setMyPin({ lat, lng });
-    setPinSent(true);
-    on.sendPin(lat, lng);
-    playSound("select");
-  };
-  const pick = (value) => {
-    setAnswer(value);
-    setAnswerSent(true);
-    on.sendAnswer(value);
-    playSound("select");
-  };
-  const buzz = () => {
-    on.buzz();
-    playSound("buzz");
-  };
-
+  const mine = useAnswer({ state, deviceId, me, on });
+  const { phase, qKey, asked, options, turn, faster, ours, myPin, pinSent, answer, answerSent, edit, pick } = mine;
   const letters = ["A", "B", "C", "D", "E", "F"];
-
-  // Who was faster than us. In team mode that can be our own team.
-  const faster =
-    (lockedBy && !iLocked && (state?.scores || []).find((e) => (e.deviceIds || []).includes(lockedBy))) || null;
-  const ours = !!faster && faster.id === me.id;
 
   // ---- shared fragments ----
   /** What to do here, on a plate over the scenery, and whether it pays to be quick. */
@@ -112,7 +42,7 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
       <p className={`flex items-center gap-2 text-sm font-medium ${PLATE}`}>
         <Icon size={16} className="shrink-0" /> {text}
       </p>
-      {state?.quick && !answerSent && (
+      {mine.quick && !answerSent && (
         <p className={`qn-pop flex items-center gap-1 text-sm font-semibold ${PLATE}`}>
           <Zap size={15} className="shrink-0 fill-amber-400 text-amber-500" /> {t("join.quick")}
         </p>
@@ -182,7 +112,7 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
   // ---- what the host's question asks of us ----
   const asks = {
     buzz: () =>
-      iLocked ? (
+      turn === "mine" ? (
         <div className="m-auto py-2 text-center">
           <FirstBadge />
           <h2 className="text-3xl font-bold">
@@ -190,7 +120,7 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
           </h2>
           <p className={`mt-2 ${ON_SCENE}`}>{t("join.answerOutLoud")}</p>
         </div>
-      ) : lockedBy ? (
+      ) : turn === "theirs" ? (
         <div className="m-auto py-2 text-center">
           {faster && (
             <div className="qn-float mb-4">
@@ -210,7 +140,7 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
           </h2>
           <p className={`mt-2 text-sm ${ON_SCENE}`}>{t(ours ? "join.answerOutLoud" : "join.waitNext")}</p>
         </div>
-      ) : sitOut ? (
+      ) : turn === "out" ? (
         <div className="m-auto py-2 text-center">
           <div className="qn-shake relative mx-auto mb-4 w-fit">
             <Avatar color={me.color} emoji={me.emoji} name={me.name} size={104} className="opacity-60 grayscale" />
@@ -223,12 +153,12 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
           </h2>
           <p className={`mt-2 text-sm ${ON_SCENE}`}>
             {t("join.othersTry")}
-            {state.retry && ` ${t("join.backSoon")}`}
+            {mine.retry && ` ${t("join.backSoon")}`}
           </p>
         </div>
       ) : (
         <div className="m-auto py-2">
-          <BigBuzzer color={me.color} label={t("join.buzz")} onClick={buzz} />
+          <BigBuzzer color={me.color} label={t("join.buzz")} onClick={mine.buzz} />
         </div>
       ),
     map: () => (
@@ -238,8 +168,8 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
           <LeafletMap
             key={`${qKey}-${asked}`}
             answer={myPin ? { lat: myPin.lat, lng: myPin.lng, label: me.name } : undefined}
-            onPick={placePin}
-            tileLayer={mapTile}
+            onPick={mine.placePin}
+            tileLayer={mine.mapTile}
             className="h-full w-full"
           />
         </div>
@@ -330,7 +260,6 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
   };
 
   const ask = open && asks[phase];
-  const turn = iLocked ? "first" : lockedBy ? "late" : sitOut ? "out" : "";
   return (
     <Swap id={ask ? `${phase}-${qKey}-${asked}-${turn}` : id} className={className}>
       {ask ? ask() : children}
