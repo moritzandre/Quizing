@@ -51,6 +51,7 @@ export function startFx(canvas, { sources, react, tap }) {
   const ctx = canvas.getContext("2d");
   const timers = new Set();
   let px = 3; // screen pixels per art pixel
+  let sub = 1; // canvas pixels per art pixel
   let raf = 0;
   let last = 0;
   let sparks = [];
@@ -59,7 +60,7 @@ export function startFx(canvas, { sources, react, tap }) {
   const wake = () => {
     if (raf) return;
     px = artPixel(window.innerWidth, window.innerHeight);
-    const sub = px >= 4 ? 2 : 1; // half pixels on big screens, so things glide
+    sub = px >= 4 ? 2 : 1; // half pixels on big screens, so things glide
     fx.W = Math.ceil(window.innerWidth / px);
     fx.H = Math.ceil(window.innerHeight / px);
     canvas.width = fx.W * sub;
@@ -67,10 +68,25 @@ export function startFx(canvas, { sources, react, tap }) {
     canvas.style.width = `${fx.W * px}px`;
     canvas.style.height = `${fx.H * px}px`;
     canvas.style.display = "block";
-    ctx.setTransform(sub, 0, 0, sub, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    cleanBrush();
     last = performance.now();
     raf = requestAnimationFrame(tick);
+  };
+  const cleanBrush = () => {
+    ctx.setTransform(sub, 0, 0, sub, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.imageSmoothingEnabled = false;
+  };
+  /** One frame of something. If it fails, it is gone, and nothing else: the last picture would stay up for good. */
+  const attempt = (frame) => {
+    try {
+      return frame();
+    } catch (problem) {
+      console.error(problem);
+      cleanBrush();
+      return false;
+    }
   };
 
   const fx = {
@@ -179,7 +195,7 @@ export function startFx(canvas, { sources, react, tap }) {
     const going = actors;
     actors = []; // an actor may bring in another one (a snowball its splat): that one's turn comes with the next picture
     const staying = going.filter((actor) => {
-      const goesOn = actor(ctx, dt);
+      const goesOn = attempt(() => actor(ctx, dt));
       ctx.globalAlpha = 1;
       return goesOn;
     });
@@ -189,8 +205,8 @@ export function startFx(canvas, { sources, react, tap }) {
       if (s.age < 0) return true;
       if (s.age > s.life) return false;
       move(s, dt);
-      if (s.look) s.look(ctx, s);
-      else drawSpark(s);
+      if (s.look) return attempt(() => (s.look(ctx, s), true));
+      drawSpark(s);
       return true;
     });
     if (sparks.length || actors.length) raf = requestAnimationFrame(tick);
