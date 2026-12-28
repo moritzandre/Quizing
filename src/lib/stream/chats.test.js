@@ -80,7 +80,8 @@ describe("the chats of a show", () => {
     expect([...read]).toEqual(["tom"]);
     expect(show.get()).toMatchObject({ link: "lost", channels: { tom: { slow: 30 } } });
     expect(show.get().channels.mia).toBeUndefined();
-    cast();
+    ask(show, "g/0-0", choice);
+    cast(); // (nobody plays any more, not even in the middle of a question)
     expect([...read]).toEqual([]);
     expect(show.get()).toMatchObject({ link: "off", live: null });
   });
@@ -93,16 +94,40 @@ describe("the chats of a show", () => {
     say("nightbot:A", "mia", { bot: true });
     say("kim:A", "mia", { home: "room-somebody_else" });
     say("anna:C");
-    say("anna:C", "tom"); // (nobody plays for two chats)
+    say("anna:A", "tom"); // (nobody plays for two chats)
     pass(5);
     expect(show.get().aux.chats.map((chat) => [chat.voters, chat.here])).toEqual([
       [1, 0],
       [0, 1], // (that is where she has written last)
     ]);
+    show.over("g/0-0", { counts: true });
+    expect(show.get().live.chats[0].counts).toEqual([0, 0, 1]);
+  });
+
+  it("can be asked to leave the game to those who were there before the start", async () => {
+    const { show, pass, say } = await open({ settings: { regulars: true } });
+    say("anna:hi");
+    show.rehearse(true); // (trying it out is no start)
+    show.begin();
+    ask(show, "trial/0-0", choice);
+    show.drop("trial/0-0");
+    show.rehearse(false);
+    pass(5);
+    say("ben:good_evening");
+    pass(5);
+    show.begin();
+    pass(1);
+    say("cleo:hi"); // (that is too late)
+    ask(show, "g/0-0", choice);
+    pass(6);
+    say("anna:C ben:C cleo:C");
+    say("dora:C", "mia", { known: true }); // (a subscriber has been there for long)
+    pass(1);
+    expect(show.get().live.voters).toBe(3);
   });
 
   it("measure themselves how far they are behind, before the start", async () => {
-    const { show, clock, pass, say } = await open({ settings: { names: "asked" } });
+    const { show, clock, pass, say, cast } = await open({ settings: { names: "asked" } });
     const seen = (behind) => String(numberAt(clock.now() - 2400 - behind * 1000));
     say(`x:${seen(9)} y:${seen(9)} z:${seen(9)}`); // (there is no number in the picture yet)
     show.cover("soon");
@@ -116,9 +141,11 @@ describe("the chats of a show", () => {
     expect(show.get()).toMatchObject({ settings: { delays: {} }, channels: { mia: { delay } } });
     // when one of them wants to be forgotten, what they have found out stays, but nobody knows any more who it was
     say("ben:!out");
+    pass(1);
     expect(show.get().channels.mia).toMatchObject({ delay, measured: 3 });
     say(`emil:${seen(9)} fred:${seen(9)} gina:${seen(9)}`);
-    pass(1);
+    cast();
+    cast("mia"); // (they were away for a moment)
     expect(Math.floor(show.get().channels.mia.delay)).toBe(9);
     // whoever has typed it may be named from now on
     show.cover(null);
@@ -184,7 +211,6 @@ describe("a question in front of an audience", () => {
     expect(told).toBeGreaterThan(7);
     pass(6);
     const now = show.get();
-    stop();
     told = 0;
     // whatever is said twice, or changes nothing, isn't news
     pass(3);
@@ -193,6 +219,9 @@ describe("a question in front of an audience", () => {
     show.worth("g/0-0", 10);
     pass(3);
     expect(show.get()).toBe(now);
+    stop(); // (that was enough)
+    show.drop("g/0-0");
+    expect(show.get().live).toBeNull();
     expect(told).toBe(0);
   });
 
@@ -253,14 +282,31 @@ describe("a question in front of an audience", () => {
       pass(21);
     }
     askAnew();
+    pass(2);
+    ask(show, "g/0-0", choice); // (said twice)
+    expect(show.get().live.clock.left).toBe(10);
     // another game may come in the same show
     show.begin();
-    expect(show.get()).toMatchObject({
-      key: null,
-      live: null,
-      ready: {},
-      names: { mine: [{ points: 15 }], first: [] },
-    });
+    expect(show.get()).toMatchObject({ key: null, live: null, names: { mine: [{ points: 15 }], first: [] } });
+    expect(show.get().ready).toEqual({});
+    pass(6);
+    expect(show.get().names.picture).toMatchObject({ qKey: "", first: [], many: 0 });
+    show.rehearse(true);
+    expect(show.get().live).toBeNull();
+  });
+
+  it("is forgotten if the game goes on without its answer", async () => {
+    const { show, pass, say } = await open();
+    ask(show, "g/0-0", song); // (at the buzzer nothing ends by itself)
+    pass(6);
+    ask(show, "g/0-1", typed);
+    pass(6);
+    say("anna:Rome ben:Paris");
+    pass(18);
+    expect(show.get().ready["g/0-1"].voters).toEqual({ "chat:mia": 2 });
+    ask(show, "another/0-0", choice); // … and nobody has said that this is another game
+    pass(21);
+    expect(Object.keys(show.get().ready)).toEqual(["another/0-0"]);
   });
 
   it("is over when the computer wakes up again", async () => {
@@ -269,6 +315,7 @@ describe("a question in front of an audience", () => {
     pass(6);
     say("anna:C");
     clock.skip(3600);
+    expect([show.left("g/0-0") > 0, show.get().ready]).toEqual([true, {}]); // (nobody has counted the votes yet)
     pass(0.25);
     expect(show.get().ready["g/0-0"].answers).toEqual({ "chat:mia": 2 });
     ask(show, "g/0-1", choice, 1);
@@ -283,6 +330,21 @@ describe("a question in front of an audience", () => {
     expect(show.get().live.voters).toBe(1);
   });
 
+  it("doesn't wait for chats that nobody can read", async () => {
+    const { show, pass, news } = await open({ chats: ["mia", "tom"] });
+    ask(show, "g/0-0", choice);
+    news("channel", "mia", { state: "suspended" });
+    news("channel", "tom", { state: "missing" });
+    pass(0.25);
+    expect(show.left("g/0-0")).toBe(0);
+    news("channel", "tom", { state: "on" });
+    ask(show, "g/0-1", choice, 1);
+    expect(show.left("g/0-1")).toBeGreaterThan(0);
+    news("link", "refused");
+    pass(0.25);
+    expect(show.left("g/0-1")).toBe(0);
+  });
+
   it("waits neither for a chat that has been cut off nor for one that has only just come", async () => {
     const { show, pass, say, news, cast } = await open({ chats: ["mia", "tom"] });
     ask(show, "g/0-0", choice);
@@ -294,20 +356,26 @@ describe("a question in front of an audience", () => {
     news("link", "lost");
     pass(3);
     news("link", "on"); // (nobody has noticed)
+    expect(show.get().ready).toEqual({});
     pass(3);
     expect(show.left("g/0-0")).toBeGreaterThan(0);
     cast("mia", "kim"); // Tom's chat sits out from now on
     pass(9);
     expect(show.get().ready["g/0-0"].answers).toEqual({ "chat:mia": 2 });
     ask(show, "g/0-1", choice, 1);
-    pass(6);
+    pass(1);
+    cast("mia", "kim", "leo"); // (his viewers haven't missed anything)
+    pass(5);
     say("kai:2", "kim");
+    say("lea:1", "leo");
     news("link", "lost");
-    pass(5.5);
+    pass(3);
+    news("link", "lost"); // (once more in vain)
+    pass(2.5);
     expect(show.get().ready["g/0-1"].answers).toEqual({}); // (and that isn't the same as being wrong)
     news("link", "on");
     pass(9);
-    expect(show.get().ready["g/0-1"].answers).toEqual({ "chat:kim": 1 });
+    expect(show.get().ready["g/0-1"].answers).toEqual({ "chat:kim": 1, "chat:leo": 0 });
   });
 
   it("can turn out to have more than one right answer, or none", async () => {
@@ -371,13 +439,30 @@ describe("a chat at the buzzer", () => {
   });
 
   it("goes by how many usually answer", async () => {
-    const { show, pass, say, table } = await open();
+    const before = await open();
     const all = Array.from({ length: 40 }, (_, i) => `v${i}`);
-    ask(show, "g/0-0", typed);
-    pass(6);
-    say(all.map((user) => `${user}:Rome`).join(" "));
-    pass(30);
-    show.over("g/0-0", { counts: true });
+    // before anybody has answered anything: a part of those who are there
+    before.say(all.join(":hi ") + ":hi");
+    before.pass(5);
+    ask(before.show, "g/0-0", song);
+    before.show.buzzer("g/0-0", free());
+    before.pass(6);
+    before.say("v1:queen");
+    before.pass(1);
+    expect(before.table.buzzes).toEqual([]);
+    // (a question that hardly anybody has something to say to doesn't make it a small chat)
+    for (const [key, many] of [
+      ["g/0-1", 40],
+      ["g/0-2", 2],
+    ]) {
+      ask(before.show, key, typed);
+      before.pass(6);
+      before.say(all.slice(0, many).join(":Rome ") + ":Rome");
+      before.pass(30);
+      before.show.over(key, { counts: true });
+    }
+    before.show.close(); // (which is still known when the page has been loaded again)
+    const { show, pass, say, table } = await open({ ...before, chats: [] });
     ask(show, "g/1-0", song);
     show.buzzer("g/1-0", free());
     pass(5);
@@ -390,19 +475,21 @@ describe("a chat at the buzzer", () => {
     expect(table.buzzes).toHaveLength(1);
   });
 
-  it("goes to the chat that had the answer first, if several had to wait", async () => {
-    const { show, pass, say, table } = await open({ chats: ["mia", "tom"] });
+  it("goes to the chat that had the answer first on its own screens, if several had to wait", async () => {
+    const { show, pass, say, table } = await open({ chats: ["mia", "tom"], settings: { delays: { mia: 2, tom: 8 } } });
     say("anna:hi");
     say("tim:hi", "tom");
     pass(1);
     ask(show, "g/0-0", song);
-    show.buzzer("g/0-0", { by: "guest", out: [], fresh: 1 });
-    pass(6);
-    say("tim:Queen", "tom");
-    pass(1);
+    show.buzzer("g/0-0", free());
+    table.free = false;
+    pass(8);
     say("anna:Queen");
-    show.buzzer("g/0-0", free(["guest"]));
-    pass(5);
+    pass(0.5);
+    say("tim:Queen", "tom"); // (half a second later, but Tom's viewers see everything six seconds after the others)
+    pass(2);
+    table.free = true;
+    pass(1);
     expect(table.buzzes.map(({ login }) => login)).toEqual(["tom"]);
   });
 });
@@ -452,6 +539,7 @@ describe("the names of viewers", () => {
     at.say("anna:2 ben:2 cleo:2 dora:2 emil:2");
     at.say("anna:!raus");
     at.news("removed", { user: "ben" });
+    at.show.hide("cleo", true);
     at.show.forget("cleo");
     at.pass(0.5);
     expect(seen(at)).toEqual(["DORA"]);
@@ -459,9 +547,12 @@ describe("the names of viewers", () => {
     expect(at.show.find("an")).toEqual([]);
     expect(at.show.find("DOR")).toMatchObject([{ user: "dora", chat: "chat:mia", points: 15 }]);
     at.news("removed", { channel: "mia" });
-    at.pass(0.5);
+    at.pass(6);
     expect(at.show.get().aux.chats[0].voters).toBe(0);
-    expect(at.show.get().names.mine.map(({ name }) => name)).toEqual(["DORA"]); // (she has won that before)
+    expect(at.show.get().names).toMatchObject({ mine: [{ name: "DORA" }], picture: { many: 1 } }); // (that was before)
+    // whoever comes back is somebody nobody has ever heard of
+    at.say("cleo:!in");
+    expect(at.show.find("cleo")).toMatchObject([{ points: 0, hidden: false }]);
   });
 
   it("don't come back when the host lets something else count", async () => {
@@ -473,6 +564,7 @@ describe("the names of viewers", () => {
     say("anna:!out");
     news("removed", { user: "ben" });
     show.forget("emil");
+    news("removed", { channel: "mia" }); // (a moderator tidies up, but what the others have answered stands)
     show.accept("g/0-0", "Lutetia");
     pass(6);
     const { mine, picture } = show.get().names;
@@ -488,6 +580,8 @@ describe("the names of viewers", () => {
     expect(at.show.get().names.mine).toMatchObject([{}, { user: "xxblumenkohlxx", hidden: true }, {}]);
     at.show.hide("xxblumenkohlxx", false);
     expect(seen(at)).toHaveLength(3);
+    at.show.set({ words: "anna" });
+    expect(seen(at)).toEqual(["XXBLUMENKOHLXX", "BEN"]);
     at.show.set({ words: "", names: "asked" });
     expect(seen(at)).toEqual([]);
     at.say("ben:!in");
@@ -502,7 +596,7 @@ describe("what else a chat says", () => {
   const texts = (show) => show.get().names.talk.map(({ text }) => text);
 
   it("is there for the host to read, and nowhere else", async () => {
-    const { show, pass, say, news, tab } = await open();
+    const { show, clock, pass, say, news, tab } = await open();
     say("anna:hello_from_Vienna ben:!song cleo:nice_stream dora:what_a_hat");
     pass(1);
     const [first, second] = show.get().names.talk;
@@ -520,6 +614,13 @@ describe("what else a chat says", () => {
     pass(1);
     expect(texts(show)).toHaveLength(40);
     expect(texts(show).at(-1)).toBe("hello number 49");
+    clock.skip(-3600); // (somebody puts the computer's clock right)
+    say("emil:good_evening");
+    pass(1);
+    expect(texts(show).at(-1)).toBe("good evening");
+    news("removed", { channel: "mia" });
+    pass(0.25);
+    expect(texts(show)).toEqual([]);
   });
 
   it("isn't shown to a host who plays along before the answer is out", async () => {
@@ -553,6 +654,7 @@ describe("somebody who asks a chat something beside the game", () => {
     show.removed((what) => gone.push(what));
     say("anna:Salami ben:pineapple!!");
     say("bot:Salami", "mia", { bot: true });
+    say("kim:Salami", "mia", { home: "room-somebody_else" });
     say("anna:!out");
     say("anna:Ham");
     news("removed", { user: "ben" });
@@ -599,6 +701,8 @@ describe("a reload of the page", () => {
     expect(show.get().ready["g/0-1"].voters).toEqual({ "chat:mia": 3, "chat:tom": 1 });
     show.over("g/0-0", { counts: true }); // (the game says so again, and nobody gets anything twice)
     expect(show.get().names.mine).toMatchObject([{ name: "ANNA", points: 15 }]);
+    show.over("g/0-1", { counts: true });
+    expect(show.get().names.mine).toMatchObject([{ name: "ANNA", points: 30 }]);
   });
 
   it("changes nothing about a question that is over", async () => {
@@ -619,9 +723,13 @@ describe("a reload of the page", () => {
     // a question that doesn't count stays one
     after.show.over("g/0-0", { counts: false });
     after.show.close();
-    const { show } = await open({ ...after, chats: [] });
+    const { show, pass } = await open({ ...after, chats: [] });
     show.over("g/0-0", { counts: true });
-    expect(show.get().names.mine).toEqual([]);
+    pass(6);
+    expect(show.get()).toMatchObject({
+      names: { mine: [], picture: { many: 0 } },
+      ready: { "g/0-0": { right: { "chat:mia": 1 } } }, // (that was accepted all the same)
+    });
   });
 
   it("isn't told of another evening, or of anything that makes no sense", async () => {
@@ -638,6 +746,13 @@ describe("a reload of the page", () => {
       const { show, pass } = await open({ tab: { kept: rubbish } });
       expect(show.get()).toMatchObject({ key: null, link: "on", names: { mine: [] } });
       pass(3);
+    }
+    for (const [told, delay] of [
+      [4.2, 4.2],
+      [600, 6], // (that isn't live)
+    ]) {
+      const other = JSON.stringify({ ...JSON.parse(kept), behind: [["mia", { delay: told, many: 5 }]] });
+      expect((await open({ tab: { kept: other } })).show.get().channels.mia).toMatchObject({ delay });
     }
     first.show.end();
     expect(first.tab.kept).toBeNull();
@@ -665,6 +780,7 @@ describe("a rehearsal", () => {
     show.over("g/0-0", { counts: true });
     expect(show.get().names.mine).toMatchObject([{ name: "ANNA" }]);
     show.rehearse(true);
+    expect(show.get().live).toBeNull(); // (that question is over)
     ask(show, "g/0-1", choice, 1);
     pass(25);
     show.over("g/0-1", { counts: true });
@@ -672,6 +788,41 @@ describe("a rehearsal", () => {
     show.rehearse(false);
     expect(show.get().names.mine).toMatchObject([{ name: "ANNA" }]);
     expect(show.get().live.chats[0].voters).toBe(2); // the last thing that was really asked
+  });
+
+  it("finds the table as it is, and so do the real chats afterwards", async () => {
+    const { show, pass, say, table } = await open();
+    say("anna:hi");
+    ask(show, "g/0-0", choice);
+    show.rehearse(true);
+    show.cover("break");
+    show.rehearse(false);
+    expect(show.get().live.clock).toEqual({ secs: 12, left: 12, run: false });
+    show.cover(null);
+    show.rehearse(true);
+    ask(show, "g/0-1", song);
+    show.worth("g/0-1", 5);
+    show.buzzer("g/0-1", { by: null, out: ["chat:mia"], fresh: 1 });
+    show.rehearse(false);
+    expect(show.get().live.chats[0].sits).toBe(true);
+    show.buzzer("g/0-1", { by: null, out: [], fresh: 1 });
+    pass(6);
+    say("anna:Queen");
+    pass(0.5);
+    expect(table.buzzes).toMatchObject([{ worth: 5 }]);
+  });
+
+  it("is told when there is something new to go by", async () => {
+    const { show, pass } = await open();
+    let many = 0;
+    show.listen(({ text }) => (many += /queen/i.test(text)));
+    show.rehearse(true);
+    ask(show, "g/0-0", song);
+    for (const fresh of [1, 2]) {
+      show.buzzer("g/0-0", { by: null, out: [], fresh });
+      pass(15);
+      expect(many).toBe(30 * fresh); // (everybody says it once more)
+    }
   });
 
   it("goes on after a reload, with the same question", async () => {

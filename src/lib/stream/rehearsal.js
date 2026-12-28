@@ -6,9 +6,11 @@
    people do. Some are quick, some change their minds, most only watch,
    somebody always writes "lol". One in ten is no help at all: those vote
    for nonsense, and some of them have agreed on which. Every now and then
-   the whole chat shouts the same thing. It says the same things in the same
-   way as `openChat`, so the game can't tell the difference; only here
-   somebody has to tell the viewers what is on their screens (`ask`).
+   the whole chat shouts the same thing. And as in any other chat, most of
+   them say hello when they come: whoever hasn't written anything yet can't
+   help at the buzzer (viewers.js). It says the same things in the same way
+   as `openChat`, so the game can't tell the difference; only here somebody
+   has to tell the viewers what is on their screens (`ask`).
 
    Pure and framework-free.
    ==================================================================== */
@@ -25,6 +27,7 @@ const LAST =
   "fuchs panda toast ente wolke ritter kiwi otter robo gnom muffin falke potato wizard noodle badger pickle raccoon waffle ghost".split(
     " ",
   );
+const HELLO = { de: ["hallo", "hi", "moin", "servus"], en: ["hi", "hello", "hey"] };
 const TALK = {
   de: [
     "lol",
@@ -190,6 +193,8 @@ export function openRehearsal(
         unique: false,
       });
     });
+    const greet = (who) => chats.has(login) && say(login, who, pick(HELLO[langOf()] ?? HELLO.en, random));
+    for (const who of people) if (random() < 0.7) later(500 + 20_000 * random(), () => greet(who));
   }
 
   const stop = every(250, (passed) => {

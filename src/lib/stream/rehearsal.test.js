@@ -1,18 +1,18 @@
 import { describe, it, expect } from "vitest";
-import { openRehearsal } from "./rehearsal.js";
+import { knowledgeOf, openRehearsal } from "./rehearsal.js";
 import { readVote } from "./votes.js";
 import { cellMiddle } from "./mapGrid.js";
 import { clockAt, dice } from "./paperClock.js";
 import { haversineKm } from "../model.js";
 
-function rehearse(viewers = 60) {
+function rehearse(viewers = 60, more = {}) {
   const clock = clockAt(0);
   const messages = [];
   const channels = [];
   const chat = openRehearsal(
     ["anna", "ben"],
     { message: (m) => messages.push(m), channel: (login, c) => channels.push([login, c.state]) },
-    { viewers, random: dice(7), every: clock.every },
+    { viewers, random: dice(7), every: clock.every, ...more },
   );
   return {
     chat,
@@ -24,7 +24,7 @@ function rehearse(viewers = 60) {
 }
 
 describe("a chat that doesn't exist", () => {
-  it("is there after a moment, and chats", () => {
+  it("is there after a moment, says hello, and chats", () => {
     const { channels, messages, pass } = rehearse();
     pass(1);
     expect(channels).toEqual([
@@ -32,7 +32,7 @@ describe("a chat that doesn't exist", () => {
       ["ben", "on"],
     ]);
     pass(60);
-    expect(messages.length).toBeGreaterThan(5);
+    expect(new Set(messages.map((m) => m.user)).size).toBeGreaterThan(60);
     expect(new Set(messages.map((m) => m.key)).size).toBe(messages.length);
   });
 
@@ -48,6 +48,34 @@ describe("a chat that doesn't exist", () => {
     const right = all.filter((v) => v === 2).length / all.length;
     expect(right).toBeGreaterThan(0.45);
     expect(right).toBeLessThan(0.95);
+  });
+
+  it("is as far behind as its channel", () => {
+    const { chat, messages, pass } = rehearse(60, { delayOf: (login) => (login === "ben" ? 30 : 2) });
+    const asked = { phase: "slider" };
+    chat.ask(asked, { answer: 50 });
+    pass(14);
+    const from = (login) => messages.filter((m) => m.home === `room-${login}` && readVote(m, asked) != null).length;
+    expect(from("anna")).toBeGreaterThan(25);
+    expect(from("ben")).toBe(0);
+  });
+
+  it("takes the other answers of a round for right, if it doesn't know better", () => {
+    const category = (...answers) => ({ questions: answers.map((answer) => ({ answer })) });
+    const round = { type: "jeopardy", categories: [category("Au", "Fe"), category("Mars")] };
+    const [gold] = round.categories[0].questions;
+    expect(knowledgeOf(round, gold)).toMatchObject({ answers: ["Au"], wrong: ["Fe", "Mars"] });
+  });
+
+  it("keeps quiet rather than be wrong, but everybody has an opinion", () => {
+    const answers = ["Salami", "Ham"];
+    const many = (truth) => {
+      const { chat, messages, pass } = rehearse(200);
+      chat.ask({ phase: "text" }, truth);
+      pass(25);
+      return messages.filter(({ text }) => /salami|ham|olives/i.test(text)).length;
+    };
+    expect(many({ answers })).toBeGreaterThan(1.2 * many({ answers, wrong: ["Olives"] }));
   });
 
   it("guesses numbers, places and words so that they can be read", () => {

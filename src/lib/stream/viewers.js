@@ -208,8 +208,10 @@ export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
     /** What has to survive a reload: names only of those who have points, or have asked for something. */
     dump() {
       const kept = [...people].filter(([, who]) => who.points > 0 || who.wants);
-      const regulars = [...wrote.keys()].filter(wasThereBefore);
-      return { at: now(), begun, people: kept, out: [...out], decided: [...decided], regulars };
+      const all = [...wrote.keys()];
+      const regulars = all.filter(wasThereBefore);
+      const others = all.filter((user) => !wasThereBefore(user)); // (at the next question they aren't new any more, either)
+      return { at: now(), begun, people: kept, out: [...out], decided: [...decided], regulars, others };
     },
     /** Take up what `dump` has written, if it is from this very evening. Anything else is left alone. */
     restore(raw) {
@@ -229,8 +231,10 @@ export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
         });
       ids(raw.out).forEach((user) => out.add(user));
       pairs(raw.decided).forEach(([user, yes]) => decided.set(user, !!yes));
-      for (const user of ids(raw.regulars)) wrote.set(user, { chat: null, first: 0, last: 0 });
       begun = Number.isFinite(raw.begun) ? raw.begun : null;
+      const met = (first) => (user) => wrote.set(user, { chat: null, first, last: 0 });
+      ids(raw.regulars).forEach(met(0));
+      ids(raw.others).forEach(met(begun + 1));
       return true;
     },
     /** The show is over: everybody is forgotten, also that they didn't want to be counted. */

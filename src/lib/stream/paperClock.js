@@ -28,8 +28,11 @@ export function clockAt(now) {
           }
       }
     },
-    /** The computer was asleep, or somebody has set its clock. */
-    skip: (secs) => (now += secs * 1000),
+    /** The computer was asleep, or somebody has set its clock. (The timers don't notice: they go on where they were.) */
+    skip(secs) {
+      now += secs * 1000;
+      for (const timer of timers) timer.next += secs * 1000;
+    },
   };
 }
 

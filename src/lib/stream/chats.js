@@ -283,9 +283,9 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
       audience.each((one) => playing.forEach(({ login }) => one.join({ login, delay: delayOf(login) })));
       tell();
     },
-    /** The game starts: whoever writes for the first time from now on is new. */
+    /** The game starts: whoever writes for the first time from now on is new. (In a rehearsal it hasn't really started.) */
     begin() {
-      for (const one of new Set([real, audience])) one.begin();
+      audience.begin();
       clear(table?.key);
       tell();
     },
@@ -300,7 +300,6 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
       if (closed) return;
       lang = what.lang ?? lang;
       if (table?.key !== key) table = { key, what, buzzer: null };
-      for (const one of [real, audience]) one.viewers.begin(); // (if nobody has said that the game has started, it has now)
       if (!audience.isAsking(key)) put(key, what);
       audience.show(key);
       tell();
@@ -323,7 +322,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
     left: (key) => audience.question(key)?.left ?? 0,
     /** This is right as well: everybody is counted, and paid, once more. */
     accept(key, said) {
-      if (str(said).trim()) audience.accept(key, said.trim());
+      if (str(said).trim()) audience.accept(key, said);
       tell();
     },
     /** The answer is out. `counts` = false: this question doesn't count, and that stays so. */

@@ -56,14 +56,18 @@ describe("the viewers of a show", () => {
   });
 
   it("can be asked to be known already", () => {
-    const viewers = createViewers();
+    let clock = 0;
+    const viewers = createViewers({ now: () => (clock += 1000) });
     viewers.hear(says("old", "good evening"), "c");
     viewers.begin();
     const only = { regulars: true };
     expect(viewers.mayVote(says("old"), "c", only)).toBe(true);
     expect(viewers.mayVote(says("sub", "B", { known: true }), "c", only)).toBe(true);
+    viewers.hear(says("new"), "c");
     expect(viewers.mayVote(says("new"), "c", only)).toBe(false);
     expect(viewers.mayVote(says("new"), "c")).toBe(true);
+    viewers.begin(); // (the second game of the evening)
+    expect(viewers.mayVote(says("new"), "c", only)).toBe(false);
   });
 
   it("are new if they have turned up only after a question was put", () => {
@@ -156,6 +160,7 @@ describe("the viewers of a show", () => {
     for (const user of ["a", "b", "gone"]) viewers.mayVote(says(user), "c");
     viewers.credit([{ user: "a", points: 10, right: true }]);
     clock = 3000;
+    viewers.hear(says("late", "hi"), "c");
     viewers.hear(says("gone", "!out"), "c");
     viewers.hide("a");
     const written = JSON.parse(JSON.stringify(viewers.dump()));
@@ -167,8 +172,12 @@ describe("the viewers of a show", () => {
     expect(next.top(5)).toMatchObject([{ name: "A", chat: "c", points: 10, hidden: true }]);
     expect(next.mayVote(says("gone"), "c")).toBe(false);
     expect(next.mayVote(says("a"), "other")).toBe(false);
-    // somebody who was there before the show still is a regular, and may earn something with a vote from before
-    expect(["b", "new"].map((user) => next.mayVote(says(user), "c", { regulars: true }))).toEqual([true, false]);
+    // somebody who was there before the show still is a regular, and nobody is new who has only been there since the start
+    const all = ["b", "late", "new"];
+    for (const user of all) next.hear(says(user), "c");
+    expect(all.map((user) => next.isNew(user, clock - 1000))).toEqual([false, false, true]);
+    expect(all.map((user) => next.mayVote(says(user), "c", { regulars: true }))).toEqual([true, false, false]);
+    // … and a vote from before may earn somebody their first points
     next.credit([{ user: "x", chat: "c", points: 20, right: true }]);
     next.hear(says("x", "hey"), "c");
     next.mayVote(says("x"), "c");

@@ -103,6 +103,7 @@ async function play(delays) {
       show.worth(one.key, one.points - i);
     }
     one.press = press;
+    one.said = show.get().aux.chats.map(({ top }) => top);
     if (press) tell({ by: press.id, said: press.said });
   };
   /** Everybody answers, and the game waits until all chats are done. */
@@ -218,7 +219,8 @@ describe.each([
         const { id, said, voters, share, most, middle } = chat;
         expect(ready.voters[id]).toBe(voters);
         if (["number", "spectrum"].includes(round.type)) expect(said).toBe(middle);
-        else if (round.type !== "map") expect(chat.isRight ? share === most : share <= 0.5).toBe(true);
+        else if (round.type === "map") expect(said).toBeUndefined();
+        else expect(chat.isRight ? share === most : share <= 0.5).toBe(true);
         expect(paid[id] ?? 0).toBe(due(one, chats, chat));
       }
     }
@@ -233,7 +235,12 @@ describe.each([
   });
 
   it("gives the buzzer to a chat that has the answer, for what it was worth on its viewers' screens", () => {
-    for (const { press, freeAt, prices, round, q } of all("buzzer")) {
+    const [clear, unclear] = [true, false].map((yes) => all("buzzer").filter(({ press }) => !!press === yes));
+    expect(clear.length).toBeGreaterThan(8 * unclear.length);
+    // (in a chat that doesn't get it, there are too many who say something else)
+    const isQuarrel = ([first, second]) => first.votes < 2 * (second?.votes ?? 0) || !first.right;
+    expect(unclear.every(({ said }) => said.every(isQuarrel))).toBe(true);
+    for (const { press, freeAt, prices, round, q } of clear) {
       expect(rightAnswers(round.type, q)).toContain(press.said);
       expect(press.at - freeAt).toBeGreaterThanOrEqual(seenAfter(delays[press.login]));
       const typedAt = press.at - delays[press.login] * 1000;
