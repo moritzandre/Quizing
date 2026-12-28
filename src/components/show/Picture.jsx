@@ -46,8 +46,9 @@ import "./picture/picture.css";
 /** Cameras: everybody comes in (ms), the scenery opens behind the closed shutters, and then those open. */
 const OPENING = [1000, 60];
 const CLOSING = [280, 0];
-/** How long somebody takes who leaves the show (ms, see `qn-air-tile`). */
+/** How long somebody takes who leaves the show (ms, see `qn-air-tile`), and everybody with everything when a card comes. */
 const GOING = 420;
+const ALL_GOING = 800;
 
 /** What a big moment sounds like, if the picture makes the sounds. */
 const SOUNDS = { buzzer: "sparkle", overtakes: "zap", lead: "levelup", allWrong: "shatter", wins: "sparkle" };
@@ -80,13 +81,15 @@ function RehearsalSign({ right }) {
 export default function Picture({ room, lost = false }) {
   const { w, h } = useWindowSize();
   const { inside, hidden } = useObs();
-  const { present, show, names } = room;
   const scene = sceneOf(room, lost);
   const playing = scene === "game";
   const upright = isUpright(w, h);
+  // While a card comes, whatever has to go for it stays as it was: the room may be about something else already.
+  const [game = { room }] = useLeaving(playing ? [{ key: "game", room }] : [], ALL_GOING);
+  const { present, show, names } = game.room;
 
   /* ---- where everything lies ---- */
-  const wanted = whereAll(room, upright);
+  const wanted = whereAll(game.room, upright);
   const seen = wanted.layout.people.flatMap(({ cam }, i) => (cam ? [wanted.tiles[i].id, cam] : []));
   const cameras = useSteps(playing ? JSON.stringify(seen) : null, OPENING, CLOSING);
   // As long as a camera can be seen, nothing moves away from under it. (Also without one it takes that moment until a
@@ -142,7 +145,7 @@ export default function Picture({ room, lost = false }) {
   const credits = useLeaving(rolling ? [{ key: "credits" }] : [], 280);
 
   /* ---- the cards ---- */
-  const covered = show && !playing && scene !== "launch" ? scene : null;
+  const covered = room.show && !playing && scene !== "launch" ? scene : null;
   const cards = useLeaving(covered && !cameras.done ? [{ key: covered, room }] : [], 260);
   // (one after the other: the game comes back when the card has gone)
   const hold = playing && cards.length ? "0.2s" : "0s";
@@ -188,7 +191,7 @@ export default function Picture({ room, lost = false }) {
               <Extra key={key} {...one} viewers={viewers} out={out || leaving} />
             ))}
             <Crowns at={heads} out={out} />
-            <ChatLine room={room} box={layout.line} out={out || moments.some((one) => !one.leaving)} />
+            <ChatLine room={game.room} box={layout.line} out={out || moments.some((one) => !one.leaving)} />
             {moments.map(({ key, moment, leaving }) => (
               <Moment
                 key={key}
