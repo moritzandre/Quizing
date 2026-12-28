@@ -105,10 +105,10 @@ export function layStation({ W, H }, road) {
   };
 
   const lamps = [
-    { x: house.x + 19, y: foot - 20, r: 38, hangs: true },
-    { x: house.x + 91, y: foot - 20, r: 38, hangs: true },
-    { x: stop.x + 1, y: stop.foot - 48, r: 50 },
-    ...posts.map((x) => ({ x: x + 1, y: base - 14 - 34, r: 46 })),
+    { x: house.x + 19, y: foot - 20, r: 50, hangs: true },
+    { x: house.x + 91, y: foot - 20, r: 50, hangs: true },
+    { x: stop.x + 1, y: stop.foot - 48, r: 62 },
+    ...posts.map((x) => ({ x: x + 1, y: base - 14 - 34, r: 62 })),
   ];
   const deck = (platform.x1 - platform.x0) * 0.6;
   return {
@@ -133,9 +133,9 @@ export function layStation({ W, H }, road) {
      */
     light: [
       ...lamps,
-      ...[stop.x, ...posts].map((x) => ({ x: x + 1, y: base - 8, r: 58, flat: 0.42, power: 0.95 })),
-      ...[14, 52, 93].map((dx) => ({ x: house.x + dx, y: foot - 2, r: 36, flat: 0.8, power: 0.85 })),
-      { x: platform.x0 + deck * 0.8, y: platform.front - 2, r: deck, flat: 22 / deck, power: 0.72 },
+      ...[stop.x, ...posts].map((x) => ({ x: x + 1, y: base - 8, r: 74, flat: 0.42, power: 0.95 })),
+      ...[14, 52, 93].map((dx) => ({ x: house.x + dx, y: foot - 2, r: 44, flat: 0.8, power: 0.9 })),
+      { x: platform.x0 + deck * 0.8, y: platform.front - 2, r: deck * 1.1, flat: 24 / deck, power: 0.85 },
     ],
     /** Where the smoke comes out. */
     chimney: { x: house.x + 15, y: foot - 76 },
@@ -175,7 +175,7 @@ const tiled = (tones, left, top, wide) => (x, y) => {
   return tone(tones, clamp(f, 0, 0.99), x, y, 0.3);
 };
 
-function paintHouse(s, { x: hx, foot }, night) {
+function* paintHouse(s, { x: hx, foot }, night) {
   const o = createSheet(146, 118, hx - 18, foot - 104);
   // x to the right, y upwards from the platform
   const box = (x, y, w, h, c) => bar(o, hx + x, foot - y - h, w, h, c);
@@ -238,6 +238,8 @@ function paintHouse(s, { x: hx, foot }, night) {
     if (peek(o, mx, my)) bar(o, mx, my, 2, 1, ink(i % 3 ? "#8aa35a" : "#b7c86f"));
   }
 
+  yield;
+
   // a little tower with a bell in it, for the vane
   box(86, 58, 13, 4, (px) => TIMBER[px - hx < 90 ? 1 : 2]);
   box(87, 62, 2, 7, TIMBER[1]);
@@ -285,6 +287,8 @@ function paintHouse(s, { x: hx, foot }, night) {
   }
   box(51, 74, 3, 3, TIMBER[1]);
   box(52, 77, 1, 4, TIMBER[2]);
+
+  yield;
 
   // the clock; its hands move, so they are drawn in every frame (drawHands)
   const [cx, cy] = [hx + 52, foot - 52];
@@ -354,6 +358,8 @@ function paintHouse(s, { x: hx, foot }, night) {
     box(x, 9, 1, 11, TIMBER[1]);
     box(x + 9, 9, 1, 11, TIMBER[3]);
   }
+
+  yield;
 
   // the board over the door: what leaves from here
   box(38, 29, 29, 10, (px, py) =>
@@ -794,18 +800,22 @@ export function* paintStation(s, station, road, night) {
 
   // birches behind the house and by the tower
   const first = () => DRESS.first;
-  if (upright) {
-    birch(s, house.x + 128, back - 12, { tall: 92, seed: 4, lean: 5, wear: first });
-    birch(s, house.x - 6, back - 12, { tall: 84, seed: 3, lean: -4, wear: first });
-  } else {
-    birch(s, house.x + 118, back - 2, { tall: 92, seed: 4, lean: 5, wear: first });
-    birch(s, house.x - 9, back - 2, { tall: 98, seed: 3, lean: 3, wear: first });
-    birch(s, tower.x - 38, back - 1, { tall: 74, seed: 6, lean: -4, wear: first });
-    birch(s, tower.x - 47, back, { tall: 88, seed: 5, lean: 3, wear: first });
+  for (const [x, foot, tall, seed, lean] of upright
+    ? [
+        [house.x + 128, back - 12, 92, 4, 5],
+        [house.x - 6, back - 12, 84, 3, -4],
+      ]
+    : [
+        [house.x + 118, back - 2, 92, 4, 5],
+        [house.x - 9, back - 2, 98, 3, 3],
+        [tower.x - 38, back - 1, 74, 6, -4],
+        [tower.x - 47, back, 88, 5, 3],
+      ]) {
+    birch(s, x, foot, { tall, seed, lean, wear: first });
+    yield;
   }
-  yield;
   if (!upright) shade(s, house.x + 60, house.foot + 1, 70, 4, (c) => blend(c, ink("#3a4a2c"), 0.4));
-  paintHouse(s, house, night);
+  yield* paintHouse(s, house, night);
   yield;
   for (const lamp of lamps) if (lamp.hangs) paintHangingLamp(s, lamp.x, lamp.y, night);
   bush(s, house.x - 14, house.foot + 1, 9, 9, first, 5);
@@ -822,7 +832,9 @@ export function* paintStation(s, station, road, night) {
   if (!upright) {
     shade(s, tower.x + 5, tower.foot + 1, 34, 3.4, (c) => blend(c, ink("#33452c"), 0.36));
     paintTower(s, tower.x, tower.foot);
+    yield;
     paintMilk(s, milk.x, milk.foot);
+    yield;
     for (const x of [tower.x - 13, tower.x + 2, tower.x + 52])
       tuft(s, x, tower.foot + 2, 7, ["#d6ee7c", "#a3c260", "#6d9a48", "#4a7340"].map(ink), x);
   } else {
@@ -848,12 +860,14 @@ export function* paintStation(s, station, road, night) {
         12 - i * 4,
         (x, y) => DECK[y === platform.front - 9 + i * 5 ? 0 : x === platform.x1 + i * 4 + 3 ? 4 : 2],
       );
+    yield;
     paintBench(s, house.x + 2, platform.back + 3);
     suitcase(s, house.x + 33, platform.back + 3, 14, 9, CASES[0], ["ry", "yr"]);
     suitcase(s, house.x + 35, platform.back - 7, 11, 7, CASES[1], ["ww", "wr"]);
     suitcase(s, house.x + 22, platform.back - 3, 9, 6, CASES[2]);
     put(s, prop("churn"), house.x + 71, platform.back + 3);
     put(s, prop("churn"), house.x + 83, platform.back + 4);
+    yield;
     paintStop(s, stop.x, stop.foot, night);
     paintTub(s, stop.x - 1, platform.front - 1, [TULIPS[0], CROCUS[0], TULIPS[1], CROCUS[1]]);
     paintTub(s, house.x + 60, platform.back + 3, [CROCUS[2], TULIPS[2], CROCUS[0]]);
@@ -897,10 +911,10 @@ const [GO, STOP] = glowing(["#7dffb0", "#ff5a4a"]);
 /** The signal's arm, from "stop" (the first one) to "go" (the last one). */
 export const paintArm = (dark) =>
   Array.from({ length: 9 }, (_, n) => {
-    const a = (-n / 8) * 0.88;
+    const a = (n / 8) * 0.88;
     const o = createSheet(53, 53, -26, -26);
     each(o, -26, -26, 53, 53, (x, y) => {
-      // the arm points to the left; behind the point it turns around are its two glasses
+      // the arm points to the left, and rises; behind the point it turns around is its coloured glass
       const u = -(x * Math.cos(a) + y * Math.sin(a));
       const v = -x * Math.sin(a) + y * Math.cos(a);
       if (u > -9 && u < -2.4 && Math.abs(v) < 3.2) {

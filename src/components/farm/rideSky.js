@@ -50,7 +50,7 @@ function* heap(s, puffs, shade) {
   let painted = 0;
   for (const [cx, cy, r] of [...puffs].sort((a, b) => a[1] + a[2] * 0.55 - b[1] - b[2] * 0.55)) {
     painted += r * r;
-    if (painted > 4500) {
+    if (painted > 3000) {
       yield;
       painted = r * r;
     }
@@ -170,8 +170,14 @@ function wisps(season, W) {
   return { noise, at: (x, y) => smooth(from, to, fractal(noise, x / long + 5, y / high + (x / W) * 1.3, 4)) * power };
 }
 
-/** Where on the screen the sun or the moon stands all year. */
-export const discPlace = ({ W, H }) => ({ x: Math.round(W * DISC.x), y: Math.round(H * DISC.y * (W < H ? 0.72 : 1)) });
+/**
+ * Where on the screen the sun or the moon stands all year. On a phone, the player's score lies over the top of the
+ * screen, so there it stands further down.
+ */
+export function discPlace({ W, H }) {
+  const wide = W > Math.min(W, H) * 1.25;
+  return { x: Math.round(W * DISC.x), y: Math.round(H * (wide ? DISC.y : 0.262)) };
+}
 
 /**
  * The sky of a season without its sun, a few rows at a time. The glow around the sun is part of it, except in winter:
@@ -187,7 +193,7 @@ export function* paintSky({ W, H, u, night }, season, { w, horizon }) {
   const s = createSheet(w, horizon);
   const stops = look.sky.map(rgb);
   const last = stops.length - 1;
-  const { power } = look.disc;
+  const { power, reach = 0.42 } = look.disc;
   const disc = { ...discPlace({ W, H }), r: Math.round(u * look.disc.r) };
   const glow = rgb(look.disc.glow);
   const winter = season === "winter";
@@ -222,7 +228,7 @@ export function* paintSky({ W, H, u, night }, season, { w, horizon }) {
           if (chance(x, y, 5) < band * 0.06) over(c, [255, 255, 255], 0.3 + chance(x, y, 6) * 0.55);
         }
       }
-      const wide = 0.5 * Math.exp(-((Math.max(0, d - disc.r) / (u * 0.42)) ** 2));
+      const wide = 0.5 * Math.exp(-((Math.max(0, d - disc.r) / (u * reach)) ** 2));
       over(c, glow, power * (winter ? wide * 0.4 : wide + nearDisc(d - disc.r, u)));
       const v = wisp(x, y);
       if (v > 0) {
@@ -337,10 +343,10 @@ export function paintFace({ W, H, u, night }, n) {
       const near = glowing * to.disc.power * nearDisc(d - r, u) * smooth(reach, r, d);
       return d > r && near > 0.02 ? pack(...glow, (Math.floor(near * 24 + bayer(x, y)) / 24) * 255) : 0;
     }
-    let dark = 0.28 + (dy * 0.55 + dx * 0.4) / (r * 1.9);
+    let dark = 0.1 + (dy * 0.5 + dx * 0.44) / (r * 2) + (d / r) ** 2 * 0.36;
     if (night && Math.abs(shadow) > 1)
       for (const [sx, sy, sr] of SEAS)
-        if (Math.hypot(dx / r - sx, dy / r - sy) < sr + (noise(x / 3, y / 3) - 0.5) * 0.1) dark += 0.3;
+        if (Math.hypot(dx / r - sx, dy / r - sy) < sr + (noise(x / 3, y / 3) - 0.5) * 0.1) dark += 0.48;
     const toneOf = (tones) =>
       tones[Math.min(tones.length - 1, Math.floor(clamp(dark, 0, 0.999) * (tones.length - 1) + bayer(x, y)))];
     const c = [...toneOf(faceA)];
@@ -376,23 +382,25 @@ export function twinkles({ W, H, u, night }, season) {
 export function* paintClouds({ W, H, u, night }) {
   const tones = inks(BACKDROPS.spring[night ? "night" : "day"].clouds);
   const k = u / 270;
+  const disc = discPlace({ W, H });
   const list = [];
   for (const [x, y, wide, seed] of W < H
     ? [
-        [0.62, 0.13, 84, 31],
-        [0.08, 0.27, 62, 34],
-        [0.4, 0.4, 70, 37],
-        [0.86, 0.52, 58, 41],
+        // on a narrow screen they go by above the sun or below it, or it would hardly ever be free
+        [0.62, disc.y - u * 0.45, 84, 31],
+        [0.08, disc.y - u * 0.24, 62, 34],
+        [0.4, disc.y + u * 0.14, 70, 37],
+        [0.86, disc.y + u * 0.42, 58, 41],
       ]
     : [
-        [0.36, 0.13, 74, 31],
-        [0.83, 0.15, 104, 34],
-        [0.6, 0.32, 60, 37],
-        [0.02, 0.4, 80, 41],
-        [0.94, 0.45, 54, 43],
+        [0.36, H * 0.13, 74, 31],
+        [0.83, H * 0.15, 104, 34],
+        [0.6, H * 0.32, 60, 37],
+        [0.02, H * 0.4, 80, 41],
+        [0.94, H * 0.45, 54, 43],
       ]) {
     const cloud = yield* fairCloud(Math.round(wide * k), tones, seed);
-    list.push({ canvas: canvasOf(cloud), x, y: Math.round(H * y), speed: (0.8 + ((seed * 7) % 10) / 12) * k });
+    list.push({ canvas: canvasOf(cloud), x, y: Math.round(y), speed: (0.8 + ((seed * 7) % 10) / 12) * k });
     yield;
   }
   return { list };
@@ -499,6 +507,8 @@ const CORONA = 1.42;
 
 const SUN = inks(["#fffde2", "#fff5b8", "#ffe788", "#ffd15c", "#ffb443", "#fa9336"]);
 const MOON = inks(["#fffdf2", "#f6f1e0", "#e2e2db", "#c6ced5", "#a7b6c8", "#889cb9", "#6b82a7"]);
+/** In how many steps the giant sun (or moon) shrinks to the size of the one over the farm. */
+const SHRINKS = 9;
 
 /** Craters: [x, y, r], all over the moon. The first one is young: bright streaks run away from it. */
 const CRATERS = [
@@ -566,54 +576,70 @@ function sunTone(noise, nx, ny, d, fine) {
  * The giant sun (or moon) as a picture of its own, its middle in the middle.
  * @param {boolean} night
  * @param {number} r How big: half its width without the corona.
- * @param {number} [k] How much detail it has room for (1 = all of it, for the big one).
+ * @param {number} k What it looks like: 1 = the giant one with everything there is on it … 0 = the one over the farm,
+ *   whose glow is a part of the sky there.
  */
-export function* paintSun(night, r, k = 1) {
+function* paintSun(night, r, k) {
   const half = Math.round(r * CORONA);
   const s = createSheet(half * 2 + 1, half * 2 + 1, -half, -half);
   const noise = valueNoise(seeded(12), 64);
   // lighter than the sky around it, or it would be a ring
   const corona = inks(night ? ["#bcd6ee", "#8fb4d8", "#6a94c0"] : ["#fffbdc", "#fff3b4", "#ffe58e"]);
   const [thick, thin] = night ? [0.46, 1.9] : [0.8, 1.25];
-  const faces = night ? MOON : SUN;
+  const small = inks(DISC[night ? "night" : "day"].tones);
+  const faces = (night ? MOON : SUN).map((c, i, { length }) =>
+    blend(c, small[Math.min(small.length - 1, Math.floor((i / length) * small.length * 1.2))], 1 - k),
+  );
   const face = night ? moonTone : sunTone;
+  const edge = 1 + 0.3 / r; // or a single pixel would stick out on each of its four sides
   for (let y = -half; y <= half; y++) {
     if ((y + half) % 2 === 1) yield;
     for (let x = -half; x <= half; x++) {
       const d = Math.hypot(x, y) / r;
       const i = (y + half) * s.w + x + half;
-      if (d <= 1) {
+      if (d <= edge) {
         s.px[i] = tone(faces, clamp(face(noise, x / r, y / r, d, k > 0.3), 0, 0.999), x + 200, y + 200, 0.95);
         continue;
       }
-      if (d > CORONA) continue;
+      if (d > CORONA || !k) continue;
       // the corona frays out in soft tongues, dot by dot
       const [ax, ay] = [x / d / r, y / d / r];
       const tongue = fractal(noise, ax * 7 + 30, ay * 7 + 30, 3);
       const f = (d - 1) / ((CORONA - 1) * (0.56 + smooth(0.2, 0.8, tongue) * 0.44));
-      if (f < 1 && bayer(x + 200, y + 200) < thick * (1 - f) ** thin) s.px[i] = corona[f < 0.24 ? 0 : f < 0.55 ? 1 : 2];
+      if (f < 1 && bayer(x + 200, y + 200) < thick * Math.sqrt(k) * (1 - f) ** thin)
+        s.px[i] = corona[f < 0.24 ? 0 : f < 0.55 ? 1 : 2];
     }
   }
-  // a few bands of cloud lie across it
+  // a few bands of cloud lie across it; when it shrinks, they go one after the other
   const clouds = inks(BACKDROPS.jump[night ? "night" : "day"].clouds).slice(1, 5);
-  if (k > 0.5)
-    for (const [y, long, high, shift, seed] of [
-      [0.36, 1.5, 0.1, -0.28, 3],
-      [0.56, 1.9, 0.13, 0.3, 7],
-      [0.05, 0.9, 0.06, 0.62, 5],
-      [0.78, 1.5, 0.12, -0.2, 9],
-    ]) {
-      const band = streak(Math.round(long * r), Math.round(high * r) + 3, clouds, seed, 0.8);
-      lay(s, band, Math.round((shift - long / 2) * r), Math.round((y - high / 2) * r));
-      yield;
-    }
+  for (const [y, long, high, shift, seed, from] of [
+    [0.36, 1.5, 0.1, -0.28, 3, 0.85],
+    [0.56, 1.9, 0.13, 0.3, 7, 0.5],
+    [0.05, 0.9, 0.06, 0.62, 5, 0.75],
+    [0.78, 1.5, 0.12, -0.2, 9, 0.62],
+  ]) {
+    if (k < from) continue;
+    const band = streak(Math.round(long * r), Math.round(high * r) + 3, clouds, seed, 0.8);
+    lay(s, band, Math.round((shift - long / 2) * r), Math.round((y - high / 2) * r));
+    yield;
+  }
   return { canvas: canvasOf(s), r, half };
 }
-/** The sun in smaller and smaller sizes: each one is still made of whole pixels. `list` runs from the biggest down. */
-export function* paintSuns({ u, night }) {
+
+/** How big the sun (or the moon) over the farm is. */
+export const discSize = ({ u, night }) => Math.round(u * DISC[night ? "night" : "day"].r);
+
+/**
+ * The giant sun in smaller and smaller sizes, so that each one is made of whole pixels. `list` runs from the biggest
+ * down to one that can't be told from the one over the farm.
+ */
+export function* paintSuns({ W, H, u, night }) {
+  const [big, small] = [sunPlace({ W, H, u }).r, discSize({ u, night })];
   const list = [];
-  for (let r = Math.round(u * 0.4); r > u * 0.05; r = Math.round(r * 0.8))
-    list.push(yield* paintSun(night, r, (r / (u * 0.4)) ** 0.7));
+  for (let i = 0; i <= SHRINKS; i++) {
+    const f = i / SHRINKS;
+    list.push(yield* paintSun(night, Math.round(big * (small / big) ** f), 1 - f));
+  }
   return { list };
 }
 

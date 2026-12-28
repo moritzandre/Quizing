@@ -660,6 +660,7 @@ export function* paintMiddle(home, road, middle, season, from, to) {
     if (i === 0) {
       village(s, middle.village.x, middle.village.y, 1, how);
       lit(middle.village.x + 6, middle.village.y - 4, 26);
+      yield;
       village(s, middle.chapel.x, middle.chapel.y, 0.8, how);
       lit(middle.chapel.x + 6, middle.chapel.y - 4, 22);
       yield;
@@ -688,7 +689,7 @@ export function* paintMiddle(home, road, middle, season, from, to) {
         if (snowy || kind > 0.86)
           fir(s, x, foot + 2, { tall: tall * 0.95, wide: tall * 0.5, seed: j, snow: () => (snowy ? 0.95 : 0) });
         else
-          broadTree(s, x, foot + 2, {
+          yield* broadTree(s, x, foot + 2, {
             tall,
             wide: tall * (0.8 + kind * 0.2),
             seed: j,
@@ -710,6 +711,7 @@ export function* paintMiddle(home, road, middle, season, from, to) {
     if (i === 1) {
       paintMill(s, middle.mill, night, snowy);
       lit(middle.mill.x, middle.mill.y - 18, 20);
+      yield;
       paintFarm(s, middle.farm, how);
       lit(middle.farm.x + 8, middle.farm.y - 4, 22);
       if (snowy) {
@@ -742,6 +744,7 @@ export function* paintMiddle(home, road, middle, season, from, to) {
     const kind = Math.floor(rnd() * dress.length);
     if (season === "spring" && x < W * 0.98) continue;
     if (Math.abs(x - middle.lake.x) < middle.lake.rx + 6) continue;
+    yield;
     if (snowy) {
       // little firs, half buried
       for (let i = 0; i < 1 + rnd() * 3; i++) {

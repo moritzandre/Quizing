@@ -36,26 +36,33 @@ const BANK = inks(["#7fbb4a", "#4c8a3c", "#8c6a48", "#5f4632"]);
 function* paintSunflowers(s, x0, x1, line, scale) {
   // nobody can look through the leaves
   const noise = valueNoise(seeded(3), 32);
-  each(s, x0, line((x0 + x1) / 2) - 90, x1 - x0, 80, (x, y) => {
-    const high = line(x) - 11 - y;
-    const edge = Math.min(1, (x - x0) / 14, (x1 - x) / 14);
-    if (high < 0 || high > (22 + noise(x / 9, 2) * 17) * scale * edge) return 0;
-    return tone(THICKET, clamp(0.72 - high / 60 + (noise(x / 4, y / 5) - 0.5) * 0.7, 0, 0.99), x, y, 0.3);
-  });
-  yield;
+  const high = Math.ceil(39 * scale);
+  for (let left = x0; left < x1; left += 48) {
+    each(s, left, line((x0 + x1) / 2) - high - 14, Math.min(48, x1 - left), high + 6, (x, y) => {
+      const up = line(x) - 11 - y;
+      const edge = Math.min(1, (x - x0) / 14, (x1 - x) / 14);
+      if (up < 0 || up > (22 + noise(x / 9, 2) * 17) * scale * edge) return 0;
+      return tone(THICKET, clamp(0.72 - up / 60 + (noise(x / 4, y / 5) - 0.5) * 0.7, 0, 0.99), x, y, 0.3);
+    });
+    yield;
+  }
+  const flowers = [];
   for (const [d, gap, low, more] of [
     [-19, 14, 66, 13],
     [-15, 17, 54, 12],
     [-12, 21, 38, 12],
-  ]) {
+  ])
     for (let x = x0 + 8 + (d & 3) * 2, i = 0; x < x1 - 6; x += gap, i++) {
       const px = Math.round(x + (chance(i, d) - 0.5) * 6);
       if (px < s.x0 - 26 || px > s.x0 + s.w + 26) continue;
       const tall = Math.round((low + chance(i, d, 2) * more) * scale);
-      sunflower(s, px, line(px) + d, tall, i * 7 - d);
-      if (i % 2) yield;
+      flowers.push(sunflower(px, line(px) + d, tall, i * 7 - d));
     }
-  }
+  for (const part of ["stalk", "petals", "face"])
+    for (const [i, flower] of flowers.entries()) {
+      flower[part](s);
+      if (i % 3 === 2) yield;
+    }
   for (let x = x0 + 4, i = 0; x < x1; x += 7, i++)
     bigLeaf(s, x, line(x) - 14 - chance(i, 4) * 8, i % 2 ? 1 : -1, 11, 3, i);
 }
@@ -209,9 +216,9 @@ export function laySummer({ u }, { road, line, dressed }) {
       x: place(f),
       half: 44,
       d,
-      paint(s, x, foot) {
+      *paint(s, x, foot) {
         shade(s, x + 7, foot + 1, 25, 3, (c) => blend(c, ink("#1d4a38"), 0.45));
-        broadTree(s, x, foot, {
+        yield* broadTree(s, x, foot, {
           tall: tall * big,
           wide: wide * big,
           seed: Math.round(f * 100) + 3,

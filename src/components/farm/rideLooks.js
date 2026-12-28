@@ -19,7 +19,7 @@ const LOOKS = {
       ["#ffffff", "#ffd34a", 0.8],
       ["#ffe26a", "#e59a2c", 0.6],
     ],
-    night: { moon: ["#071c25", "#1f5a62", "#bfeade"], own: 0.5 },
+    night: { moon: ["#071c25", "#1f5a62", "#bfeade"], own: 0.5, dim: 0.74 },
   },
   spring: {
     meadow: ["#e4f692", "#bae667", "#8acc51", "#5ea846", "#3f8640", "#2c673a"],
@@ -29,7 +29,7 @@ const LOOKS = {
       ["#fff06a", "#f3b52c", 0.9],
       ["#ffc2dc", "#ff8fb8", 0.6],
     ],
-    night: { moon: ["#071e26", "#1f5d61", "#c4efe2"], own: 0.5 },
+    night: { moon: ["#071e26", "#1f5d61", "#c4efe2"], own: 0.5, dim: 0.76 },
   },
   summer: {
     meadow: ["#d6ed72", "#9ed44f", "#6bb640", "#449339", "#2c733a", "#205735"],
@@ -39,7 +39,7 @@ const LOOKS = {
       ["#ffffff", "#ffcf3a", 0.7],
       ["#6f8dff", "#3a4db8", 0.7],
     ],
-    night: { moon: ["#0a1033", "#26427f", "#bccdff"], own: 0.48 },
+    night: { moon: ["#0a1033", "#26427f", "#bccdff"], own: 0.48, dim: 0.8 },
   },
   autumn: {
     meadow: ["#f1df88", "#d7c75c", "#aeab4b", "#848c43", "#626f3d", "#485236"],
@@ -48,13 +48,13 @@ const LOOKS = {
       ["#e79ad0", "#9c4f92", 0.4],
       ["#ffb046", "#d86a2c", 1],
     ],
-    night: { moon: ["#190e1f", "#5b3344", "#ffc586"], own: 0.54 },
+    night: { moon: ["#190e1f", "#5b3344", "#ffc586"], own: 0.54, dim: 0.82 },
   },
   winter: {
     meadow: ["#ffffff", "#f5f9fd", "#e4eef7", "#cbdcec", "#abc3dc", "#89a6c7"],
     road: ["#f6f3f0", "#e3dedb", "#c7c0c2", "#a39da8", "#7f7b8f"],
     flowers: [],
-    night: { moon: ["#071631", "#2a5687", "#dcedff"], own: 0.36 },
+    night: { moon: ["#071631", "#2a5687", "#dcedff"], own: 0.36, dim: 0.82 },
   },
 };
 
@@ -75,11 +75,21 @@ export const PAINTS = Object.fromEntries(
 
 /* ---- everything behind the road ---- */
 
-/** Where the sun or the moon stands all year (shares of the screen): the same place as in the sky over the farm. */
-export const DISC = { x: 0.17, y: 0.2 };
+/**
+ * The sun and the moon as they stand in the sky over the farm (farmLooks.js, `blossom`): where (shares of the screen),
+ * how big (shares of its shorter side), and their tones. Here they stand in the same place all year, and at the end the
+ * giant one of the jump shrinks until it looks like that one.
+ */
+export const DISC = {
+  x: 0.17,
+  y: 0.2,
+  day: { r: 0.058, tones: ["#fffff4", "#fff7cf", "#ffe99a"] },
+  night: { r: 0.058, tones: ["#fdfff2", "#e9f5dc", "#bfd9c0"] },
+};
 
 /**
- * What is far away in every season. `disc` = the sun or the moon, `r` as a share of the screen's shorter side.
+ * What is far away in every season. `disc` = the sun or the moon: `r` as a share of the screen's shorter side, as well
+ * as `reach` = how far the light around it goes, if it doesn't fill half of the sky.
  * `night.far` and `night.middle` = what the night does to the hills and to the middle ground. `jump` is the sky behind
  * the hilltop, with nothing on the ground.
  */
@@ -98,16 +108,17 @@ export const BACKDROPS = {
     fields: ["tulips", "grass", "fresh", "rape", "grass", "plough"],
     day: {
       sky: ["#4cafeb", "#72c3f1", "#9dd8f5", "#c7ebf6", "#e7f7ee", "#fbf8df"],
-      disc: { r: 0.056, tones: ["#fffef8", "#fff8d8", "#ffeeb0"], glow: "#fffce8", power: 0.75 },
+      disc: { ...DISC.day, glow: "#fffae2", power: 0.85, reach: 0.34 },
       clouds: ["#ffffff", "#fdfdfb", "#e8f3f9", "#cbe2f0", "#abcde4"],
     },
     night: {
       sky: ["#03131d", "#072735", "#0e3c49", "#1a565e", "#317477", "#59988d"],
-      disc: { r: 0.062, tones: ["#fffef2", "#f7f1d2", "#ddd1a2"], glow: "#7fd0c4", power: 0.42 },
-      clouds: ["#a4d4cc", "#69a6a5", "#3e7b81", "#245963", "#16404b"],
+      disc: { ...DISC.night, glow: "#a9e6d0", power: 0.68, reach: 0.25 },
+      // no brighter than this: the quiz's title stands before them, in white
+      clouds: ["#5f9691", "#437a7b", "#2f656c", "#215660", "#184a56"],
       stars: 1.1,
-      far: { moon: ["#10303a", "#21555e", "#669f9f"], own: 0.15 },
-      middle: { moon: ["#0a252d", "#1d5a60", "#a4d8ce"], own: 0.38 },
+      far: { moon: ["#10303a", "#21555e", "#669f9f"], own: 0.15, dim: 0.72 },
+      middle: { moon: ["#0a252d", "#1d5a60", "#a4d8ce"], own: 0.38, dim: 0.74 },
     },
   },
   summer: {
@@ -132,8 +143,8 @@ export const BACKDROPS = {
       clouds: ["#8c9edb", "#5f72b9", "#415399", "#2b3d7c", "#1d2c62", "#16224f"],
       stars: 1.9,
       milky: true,
-      far: { moon: ["#141f52", "#2b447f", "#7089cb"], own: 0.13 },
-      middle: { moon: ["#0d173e", "#263f7c", "#98aee8"], own: 0.36 },
+      far: { moon: ["#141f52", "#2b447f", "#7089cb"], own: 0.13, dim: 0.84 },
+      middle: { moon: ["#0d173e", "#263f7c", "#98aee8"], own: 0.36, dim: 0.8 },
     },
   },
   autumn: {
@@ -163,8 +174,8 @@ export const BACKDROPS = {
       },
       clouds: ["#ffb76c", "#cb7c52", "#8d4d4d", "#5c3348", "#39233b", "#2a1a31"],
       stars: 0.7,
-      far: { moon: ["#381c35", "#6f3f4a", "#c98566"], own: 0.17 },
-      middle: { moon: ["#221229", "#5f3445", "#e6a474"], own: 0.42 },
+      far: { moon: ["#381c35", "#6f3f4a", "#c98566"], own: 0.17, dim: 0.84 },
+      middle: { moon: ["#221229", "#5f3445", "#e6a474"], own: 0.42, dim: 0.82 },
     },
   },
   winter: {
@@ -188,8 +199,8 @@ export const BACKDROPS = {
       disc: { r: 0.06, tones: ["#ffffff", "#f0f5f8", "#d0dde6"], glow: "#94c2ea", power: 0.42 },
       clouds: ["#82a8cb", "#547ea8", "#365e89", "#22446d", "#173155"],
       stars: 1.9,
-      far: { moon: ["#102c50", "#2b5a8a", "#8bb4da"], own: 0.16 },
-      middle: { moon: ["#0c2342", "#2a5583", "#b6d2ec"], own: 0.3 },
+      far: { moon: ["#102c50", "#2b5a8a", "#8bb4da"], own: 0.16, dim: 0.86 },
+      middle: { moon: ["#0c2342", "#2a5583", "#b6d2ec"], own: 0.3, dim: 0.82 },
     },
   },
   jump: {

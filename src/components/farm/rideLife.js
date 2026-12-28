@@ -158,7 +158,22 @@ const KITES = [
   { a: "#ff5d4a", b: "#ffd84a", c: "#e2433a", d: "#f2b52e" },
   { a: "#58b8f0", b: "#fff6e2", c: "#3a86cc", d: "#e2d3b4" },
 ];
-const KITE = [".....ab.....", "....aabb....", "...aaabbb...", "..aaaabbbb..", ".aaaaabbbbb.", "aaaaaabbbbbb", ".dddddccccc.", "..ddddcccc..", "...dddccc...", "...dddccc...", "....ddcc....", "....ddcc....", ".....dc.....", ".....dc....."]; // prettier-ignore
+const KITE = [
+  ".....ab.....",
+  "....aabb....",
+  "...aaabbb...",
+  "..aaaabbbb..",
+  ".aaaaabbbbb.",
+  "aaaaaabbbbbb",
+  ".dddddccccc.",
+  "..ddddcccc..",
+  "...dddccc...",
+  "...dddccc...",
+  "....ddcc....",
+  "....ddcc....",
+  ".....dc.....",
+  ".....dc.....",
+];
 
 const FLAME = [
   ["...a...", "..aa...", "..aba..", ".aabaa.", ".abbba.", ".abcba.", ".abcba.", "..bcb..", "..bbb.."],
@@ -321,22 +336,26 @@ export function createLife({ W, H, night }, land, middle) {
   };
 
   const drawAnimals = (ctx, t, clock) => {
+    const beat = Math.floor(clock * 6) % 2;
     for (const [n, { kind, x, y }] of station.animals.entries()) {
-      const slot = Math.floor(clock * 0.8 + n * 0.41);
-      const what = dice(slot, n + 3);
-      const beat = Math.floor(clock * 6) % 2;
+      // what it feels like doing at the moment
+      const mood = dice(Math.floor(clock * 0.8 + n * 0.41), n + 3);
       if (kind === "cat") {
         const awake = t > TIMES.coughs[0] - 0.05 && t < TIMES.go + 3;
-        if (awake) creature(ctx, "cat", "sit", 0, x, y);
-        else if (what < 0.3) creature(ctx, "cat", "wash", Math.floor(clock * 4) % 2, x, y);
-        else creature(ctx, "cat", what < 0.36 ? "blink" : "sit", 0, x, y);
+        const pose = awake ? "sit" : mood < 0.3 ? "wash" : mood < 0.36 ? "blink" : "sit";
+        creature(ctx, "cat", pose, pose === "wash" ? Math.floor(clock * 4) % 2 : 0, x, y);
       } else if (kind === "hen") {
-        // everybody runs when it coughs
+        // it wants to get away from there when the tractor coughs
         const scared = TIMES.coughs.some((c) => t > c && t < c + 0.6) || (t > TIMES.go - 0.1 && t < TIMES.go + 2);
-        creature(ctx, "hen", scared ? "flap" : what < 0.5 ? "peck" : what < 0.7 ? "scratch" : what < 0.76 ? "blink" : "stand", scared || what < 0.7 ? beat : 0, x, y - (scared ? beat * 2 : 0), { flip: true });
-      } else creature(ctx, "chick", what < 0.4 ? "peck" : what < 0.7 ? "hop" : "stand", what >= 0.4 && what < 0.7 ? beat : 0, x, y, { flip: n % 2 === 0 });
+        const pose = scared ? "flap" : mood < 0.5 ? "peck" : mood < 0.7 ? "scratch" : mood < 0.76 ? "blink" : "stand";
+        const moves = scared || mood < 0.7;
+        creature(ctx, "hen", pose, moves ? beat : 0, x, scared ? y - beat * 2 : y, { flip: true });
+      } else {
+        const pose = mood < 0.4 ? "peck" : mood < 0.7 ? "hop" : "stand";
+        creature(ctx, "chick", pose, pose === "hop" ? beat : 0, x, y, { flip: n % 2 === 0 });
+      }
     }
-  }; // prettier-ignore
+  };
 
   /**
    * What moves at the station.
@@ -453,7 +472,8 @@ export function createLife({ W, H, night }, land, middle) {
     if (!night)
       for (let i = 0; i < 5; i++) {
         const x = at.spring + 40 + (at.summer - at.spring + 90) * dice(i, 4) + Math.sin(t * 2.1 + i * 2) * 11;
-        if (seen(camera, x)) creature(ctx, "butterfly", "fly", Math.floor(t * 11 + i) % 3, x, road.base - 24 - dice(i, 6) * 26 + Math.sin(t * 5 + i) * 5, { coat: i % 3, snap });
+        const y = base - 24 - dice(i, 6) * 26 + Math.sin(t * 5 + i) * 5;
+        if (seen(camera, x)) creature(ctx, "butterfly", "fly", Math.floor(t * 11 + i) % 3, x, y, { coat: i % 3, snap });
       }
     // bees around their hives, by night fireflies over the fields
     if (night) {
@@ -471,17 +491,25 @@ export function createLife({ W, H, night }, land, middle) {
         ctx.fillRect(Math.round(x), y, 1, 1);
       }
     } else
-      for (const [n, hive] of summer.hives.entries())
+      for (const [n, hive] of summer.hives.entries()) {
+        if (!seen(camera, hive.x)) continue;
         for (let i = 0; i < 3; i++) {
-          if (!seen(camera, hive.x)) continue;
           const a = t * (2.6 + i * 0.7) + n * 2 + i * 2.1;
-          creature(ctx, "bee", "fly", Math.floor(t * 16 + i) % 2, hive.x + Math.cos(a) * (15 + i * 5), hive.y - 9 - i * 8 + Math.sin(a * 1.6 + i) * 6, { snap, flip: Math.sin(a) < 0 });
+          const x = hive.x + Math.cos(a) * (15 + i * 5);
+          const y = hive.y - 9 - i * 8 + Math.sin(a * 1.6 + i) * 6;
+          creature(ctx, "bee", "fly", Math.floor(t * 16 + i) % 2, x, y, { snap, flip: Math.sin(a) < 0 });
         }
+      }
     for (const { x, y, i, off } of crowsAt) {
       if (!seen(camera, x, 130)) continue;
       const s = t - off;
-      if (s < 0) creature(ctx, "crow", Math.floor(clock * 1.4 + i) % 4 === 0 ? "caw" : "stand", 0, x, y, { flip: i === 1 });
-      else if (s < 2.4) creature(ctx, "crow", "fly", Math.floor(s * 13 + i) % 3, x + s * (96 - i * 26), y - s * 74 - s * s * 16, { snap });
+      if (s < 0) {
+        const pose = Math.floor(clock * 1.4 + i) % 4 === 0 ? "caw" : "stand";
+        creature(ctx, "crow", pose, 0, x, y, { flip: i === 1 });
+      } else if (s < 2.4) {
+        const [fx, fy] = [x + s * (96 - i * 26), y - s * 74 - s * s * 16];
+        creature(ctx, "crow", "fly", Math.floor(s * 13 + i) % 3, fx, fy, { snap });
+      }
     }
     drawKite(ctx, t, camera, snap);
     if (night) {
@@ -492,7 +520,7 @@ export function createLife({ W, H, night }, land, middle) {
         ctx.drawImage(get("flames")[Math.floor(t * 11 + i * 1.7) % FLAME.length], torch.x - 3, torch.y - 5);
       }
     }
-  }; // prettier-ignore
+  };
 
   /** Somebody has gone onto the frozen lake, and slides to and fro now, always turning. */
   const drawCow = (ctx, t, snap) => {
@@ -587,7 +615,6 @@ export function createLife({ W, H, night }, land, middle) {
     drawRoadside,
     drawMiddle,
     drawAir,
-    drawSmoke,
     /** Paint its pictures in advance. */
     work(until = Infinity) {
       for (const name in makers) {

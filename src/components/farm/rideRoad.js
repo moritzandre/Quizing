@@ -41,6 +41,8 @@ export const YEAR = ["spring", "summer", "autumn", "winter"];
 export const VEHICLE = 150;
 /** How much of its nose is over the edge when it jumps: the big wheels are just leaving the snow. */
 const NOSE = 45;
+/** How far its nose stays away from the right edge of the screen, however long it is. */
+const ROOM = 3;
 
 /** How far something gets that sets off at `a` and is at full speed (1 per second) from `b` on. */
 const run = (a, b, t) => {
@@ -75,14 +77,14 @@ const BUMPS = {
 /**
  * The road for a size of the screen.
  * @param {{W: number, H: number}} home The screen, in art pixels.
- * @param {number} [long] How long the vehicle is. It only matters at the start and at the jump; where the seasons
- *   begin is the same for all of them, so a longer wagon doesn't need another landscape.
+ * @param {number} [long] How long the vehicle is. Only `wayAt` cares: the road, the seasons and the camera are the same
+ *   for all of them, so a longer wagon doesn't need another landscape.
  * @returns {{
  *   upright: boolean, base: number, v: number, long: number, end: number, dip: number, hill: number,
  *   at: {station: number, spring: number, summer: number, autumn: number, winter: number, lip: number},
  *   brook: {x: number, half: number},
  *   height: (x: number) => number, slope: (x: number, span?: number) => number,
- *   wayAt: (t: number) => number, cameraAt: (t: number) => {x: number, y: number, dip: number},
+ *   wayAt: (t: number, length?: number) => number, cameraAt: (t: number) => {x: number, y: number, dip: number},
  * }}
  *   `upright` = a phone: the wagon stands at the very left and the crew in front of it; `base` = the row the wheels
  *   stand on; `v` = the speed on the open road, in art pixels per second; `end` = as far as the camera ever sees
@@ -92,7 +94,8 @@ const BUMPS = {
  *   `height(x)` = how far the road is above `base`; `slope(x, span)` = its rise per pixel (positive = uphill), measured
  *   from `span / 2` before x to `span / 2` behind it: with the distance between two axles as the span, a vehicle with
  *   its middle at x is turned by `−Math.atan(slope)`. Behind the lip the ground falls away, nothing drives there.
- *   `wayAt(t)` = where the middle of the vehicle is. `cameraAt(t)` = `x`: the left edge of the screen in the world;
+ *   `wayAt(t, length)` = where the middle of the vehicle is. The wagon gets longer whenever another player joins:
+ *   `length` = how long it is right now. `cameraAt(t)` = `x`: the left edge of the screen in the world;
  *   `y`: how far everything on the road has moved down on the screen (because the camera has gone up). A slower layer
  *   only takes its share of both, except for `dip`: that part of `y` moves all the land up by the same number of
  *   pixels, or the fields would sink behind the road. After the jump the camera leaves the ground below, until nothing
@@ -157,15 +160,23 @@ export function layRoad({ W, H }, long = VEHICLE) {
 
   /* ---- driving along ---- */
 
-  const wayAt = (t) =>
-    middle(t) +
-    ((long - VEHICLE) / 2) * (1 - smooth(TIMES.go + 0.6, TIMES.summer, t)) -
-    ((long - VEHICLE) / 2) * smooth(TIMES.winter - 0.7, TIMES.jump, t);
+  /** Where on the screen the vehicle's middle is on the open road. */
+  const seat = W * (upright ? 0.515 : 0.44);
+  const wayAt = (t, length = long) => {
+    const more = (length - VEHICLE) / 2;
+    /** How far the middle can be to the right of x before the nose is off the screen. */
+    const free = (x) => W - ROOM - length / 2 - x;
+    // Whatever its length: at the station its rear end stays in its place, on the road its middle does, and at the
+    // jump its nose. If it is too long for a phone, nobody misses the end of the wagon, but the tractor has a face.
+    const waiting = Math.min(more, free(rest));
+    const driving = Math.min(0, free(seat));
+    const shift = waiting + (driving - waiting) * smooth(TIMES.go + 0.6, TIMES.summer, t);
+    return middle(t) + shift - (shift + more) * smooth(TIMES.winter - 0.7, TIMES.jump, t);
+  };
 
   /* ---- the camera ---- */
 
-  // Where on the screen the vehicle's middle is. It runs ahead a little when it sets off, then the camera catches up.
-  const seat = W * (upright ? 0.515 : 0.44);
+  // The vehicle runs ahead a little when it sets off, then the camera catches up.
   const ahead = Math.max(3, Math.min(W * 0.1, (W - VEHICLE) / 2 - 15));
   const dip = upright ? Math.round(H * 0.12) : 0;
   const lift = Math.round(hill * 0.62);

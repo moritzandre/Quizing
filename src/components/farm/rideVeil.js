@@ -46,12 +46,27 @@ export function createVeil({ W, H, u }) {
   const zone = Math.round(clamp(W * 0.46, u * 0.55, 330));
   const h = Math.ceil(H);
   const noise = valueNoise(seeded(19), 64);
+  /** How much of the new picture there is at x: none left of the zone, everything right of it, and `steep` in between. */
+  const much = (x, steep) => (x / zone - 0.5) * steep + 0.5;
   const makers = {
-    // streaks of cloud, or patches of land
-    sky: () => paintMask(zone, h, (x, y) => Math.floor(((x / zone - 0.5) * 1.9 + 0.5 + (fractal(noise, x / 46, y / 11, 3) - 0.5) * 0.9) * STEPS + bayer(x, y)) / STEPS),
-    land: () => paintMask(zone, h, (x, y) => ((x / zone - 0.5) * 1.5 + 0.5 + (fractal(noise, x / 24 + 9, y / 9, 3) - 0.5) * 1.5 + (bayer(x, y) - 0.5) * 0.16 > 0.5 ? 1 : 0)),
-  }; // prettier-ignore
-  for (let i = 1; i < LEVELS; i++) makers[i] = () => paintMask(32, 32, (x, y) => (bayer(x, y) * 0.72 + bayer(x >> 2, y >> 2) * 0.28 < i / LEVELS ? 1 : 0)); // prettier-ignore
+    // in streaks of cloud …
+    sky: () =>
+      paintMask(zone, h, (x, y) => {
+        const f = much(x, 1.9) + (fractal(noise, x / 46, y / 11, 3) - 0.5) * 0.9;
+        return Math.floor(f * STEPS + bayer(x, y)) / STEPS;
+      }),
+    // … and in patches of land
+    land: () =>
+      paintMask(zone, h, (x, y) => {
+        const f = much(x, 1.5) + (fractal(noise, x / 24 + 9, y / 9, 3) - 0.5) * 1.5;
+        return f + (bayer(x, y) - 0.5) * 0.16 > 0.5 ? 1 : 0;
+      }),
+  };
+  // and more and more dots, for `fade`
+  for (let i = 1; i < LEVELS; i++) {
+    const dots = (x, y) => (bayer(x, y) * 0.72 + bayer(x >> 2, y >> 2) * 0.28 < i / LEVELS ? 1 : 0);
+    makers[i] = () => paintMask(32, 32, dots);
+  }
   const masks = {};
   const mask = (name) => {
     masks[name] ??= inSteps(makers[name]());

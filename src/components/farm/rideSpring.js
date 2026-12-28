@@ -179,10 +179,18 @@ export function laySpring({ W, u }, { road, line, dressed, bottom }) {
       x: own,
       half: wide / 2 + 8,
       d,
-      paint(s, px, foot) {
+      *paint(s, px, foot) {
         shade(s, px + 7, foot + 1, 24, 3, (c) => blend(c, ink("#2c5a38"), 0.42));
         paintPetals(s, px, foot, wide * 0.55, i + 3);
-        broadTree(s, px, foot, { tall, wide, seed: i + 21, lean: (i % 2 ? -1 : 1) * 3, wear, old: true, stem: 0.33 });
+        yield* broadTree(s, px, foot, {
+          tall,
+          wide,
+          seed: i + 21,
+          lean: (i % 2 ? -1 : 1) * 3,
+          wear,
+          old: true,
+          stem: 0.33,
+        });
       },
     });
   }

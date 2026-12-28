@@ -233,12 +233,13 @@ const EYES = [0.56, 0.64, 0.76];
 /**
  * What the night does to colours: the moon has colours of its own for light and dark, and of a thing's own colour only
  * a part is left.
- * @param {{moon: [string, string, string], own: number}} mood `moon` = what it makes of something black, of something
- *   half as bright as it could be, and of something white. `own` = how much of a thing's own colour is left (0 … 1);
- *   whatever is pink, red or golden keeps more, or blossoms and wheat would look like ashes.
+ * @param {{moon: [string, string, string], own: number, dim: number}} mood `moon` = what it makes of something black,
+ *   of something half as bright as it could be, and of something white. `own` = how much of a thing's own colour is
+ *   left (0 … 1); whatever is pink, red or golden keeps more, or blossoms and wheat would look like ashes. `dim` = how
+ *   much of all this light is left: the darker it is, the warmer the lanterns look.
  * @returns {(c: number, lit?: number) => number} `lit` = 0 … 4: how close a lantern is.
  */
-export function nightOf({ moon, own }) {
+export function nightOf({ moon, own, dim }) {
   const [deep, middle, high] = moon.map(rgb);
   const shelves = Array.from({ length: 5 }, () => new Map());
   return (c, lit = 0) => {
@@ -260,7 +261,7 @@ export function nightOf({ moon, own }) {
             light < 0.5
               ? deep[i] + (middle[i] - deep[i]) * light * 2
               : middle[i] + (high[i] - middle[i]) * (light * 2 - 1);
-          return Math.min(255, pale * (1 - keep) + v * keep);
+          return Math.min(255, (pale * (1 - keep) + v * keep) * dim);
         }),
       );
       shelf.set(c, (to = lit ? blend(dark, byLamp(c), lit * 0.23) : dark));

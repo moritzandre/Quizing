@@ -11,6 +11,8 @@ const SCREENS = {
   smallPhone: { W: 180, H: 320 },
   lyingPhone: { W: 422, H: 195 },
 };
+/** Shorter than usual, as usual, and the real one with up to three, with eight and with twelve players. */
+const LENGTHS = [134, VEHICLE, 162, 182, 207];
 const STEP = 1 / 120;
 const seconds = (from, to) => Array.from({ length: Math.round((to - from) / STEP) + 1 }, (_, i) => from + i * STEP);
 const slipping = (t) => TIMES.slips.some((at) => t > at - STEP && t < at + 0.2 + STEP);
@@ -70,28 +72,52 @@ describe.each(Object.entries(SCREENS))("the road on a %s", (_, home) => {
     for (let x = 0; x < road.at.spring - 10; x++) expect(road.height(x)).toBe(0);
   });
 
-  it("keeps the vehicle on the screen until it jumps", () => {
-    for (const long of [134, VEHICLE, 174]) {
+  it("follows the vehicle with a calm camera", () => {
+    expect(road.cameraAt(0)).toEqual({ x: 0, y: 0, dip: 0 });
+    let last = road.cameraAt(TIMES.go);
+    for (const t of seconds(TIMES.go, TIMES.jump)) {
+      const camera = road.cameraAt(t);
+      expect(Math.abs(camera.x - last.x)).toBeLessThan(road.v * STEP * 1.4 + 1);
+      expect(Math.abs(camera.y - last.y)).toBeLessThan(home.H * STEP * 1.2);
+      last = camera;
+    }
+  });
+
+  it("shows the whole vehicle until it jumps, and at least the tractor of one that is too long", () => {
+    // for a moment, a phone may lose sight of a bit: the nose leaps forward at the start, and slipping, it slides back
+    const [leap, slide] = [10, 18];
+    for (const long of LENGTHS) {
+      const hidden = Math.max(0, long + 4 - home.W);
+      for (const t of seconds(0, TIMES.jump)) {
+        const rear = road.wayAt(t, long) - long / 2 - road.cameraAt(t).x;
+        expect(rear).toBeGreaterThan(-hidden - slide);
+        expect(rear + long).toBeLessThan(home.W + leap);
+      }
+      expect(road.wayAt(0, long) + long / 2).toBeLessThan(home.W);
+    }
+  });
+
+  it("is the same road for a longer vehicle", () => {
+    for (const long of LENGTHS) {
       const own = layRoad(home, long);
       expect(own.at).toEqual(road.at);
-      expect(own.cameraAt(0)).toEqual({ x: 0, y: 0, dip: 0 });
-      let last = own.cameraAt(TIMES.go);
-      for (const t of seconds(TIMES.go, TIMES.jump)) {
-        const camera = own.cameraAt(t);
-        expect(own.wayAt(t) - long / 2 - camera.x).toBeGreaterThan(-8);
-        expect(own.wayAt(t) + long / 2 - camera.x).toBeLessThan(home.W + 8);
-        expect(Math.abs(camera.x - last.x)).toBeLessThan(own.v * STEP * 1.4 + 1);
-        expect(Math.abs(camera.y - last.y)).toBeLessThan(home.H * STEP * 1.2);
-        last = camera;
+      for (const t of seconds(0, TIMES.jump + 1).filter((_, i) => i % 20 === 0)) {
+        expect(own.cameraAt(t)).toEqual(road.cameraAt(t));
+        expect(own.wayAt(t)).toBe(road.wayAt(t, long));
+        expect(own.height(own.wayAt(t))).toBe(road.height(road.wayAt(t, long)));
       }
     }
   });
 
+  it("never goes backwards with a longer vehicle either, except where the wheels slip", () => {
+    for (const long of LENGTHS)
+      for (const t of seconds(TIMES.go, TIMES.jump))
+        if (!slipping(t)) expect(road.wayAt(t, long)).toBeGreaterThanOrEqual(road.wayAt(t - STEP, long) - 1e-6);
+  });
+
   it("is over the edge with the same part of its nose, however long it is", () => {
-    for (const long of [134, 160, 174]) {
-      const own = layRoad(home, long);
-      expect(Math.abs(own.wayAt(TIMES.jump) + long / 2 - own.at.lip - 45)).toBeLessThan(1);
-    }
+    for (const long of LENGTHS)
+      expect(Math.abs(road.wayAt(TIMES.jump, long) + long / 2 - road.at.lip - 45)).toBeLessThan(1);
   });
 
   it("knows how far it can be seen", () => {

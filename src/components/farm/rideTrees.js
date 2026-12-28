@@ -202,14 +202,14 @@ const CROWN = [
 ];
 
 /**
- * A broad tree with a round crown.
+ * A broad tree with a round crown, a few bunches of leaves at a time.
  * @param {object} s
  * @param {number} x Where its trunk stands.
  * @param {number} foot
  * @param {object} how `tall` and `wide` in art pixels, `seed`, `lean` = how far its head is beside its foot,
  *   `wear(x, y)` = the dress of a leaf, `stem` = how much of its height is trunk.
  */
-export function broadTree(s, x, foot, { tall, wide, seed = 1, lean = 0, wear, stem = 0.29, old = false }) {
+export function* broadTree(s, x, foot, { tall, wide, seed = 1, lean = 0, wear, stem = 0.29, old = false }) {
   const bark = old ? OLD_BARK : BARK;
   const rx = wide / 2;
   const ry = (tall * (1 - stem * 0.82)) / 2;
@@ -234,11 +234,13 @@ export function broadTree(s, x, foot, { tall, wide, seed = 1, lean = 0, wear, st
         });
   };
   crown(0);
+  yield;
   trunk(s, x, foot, r, fork, lean * 0.6, bark, seed);
   const [fx, fy] = [x + lean * 0.6, foot - fork];
   for (const [bx, by, , near, i] of bunches)
     if (near !== 1 && i > 0) limb(s, fx, fy + 2, r * 0.6, fx + (bx - fx) * 0.7, fy + (by - fy) * 0.7, 0.7, bark);
   crown(1);
+  yield;
   crown(2);
 }
 
@@ -562,54 +564,67 @@ export function creeper(s, points, wear, seed = 1) {
   }
 }
 
-/** A sunflower, taller than a wagon, its face turned to us. */
-const PETALS = inks(["#fff6a0", "#ffe044", "#f7b92c", "#d68a22"]);
+const PETALS = inks(["#fff17a", "#ffdf40", "#f7b92c", "#d68a22"]);
 const SEEDS = inks(["#a8672f", "#7a4522", "#54301a", "#3a2013"]);
 const STALK = inks(["#b8df62", "#7fbf48", "#4e973d", "#2f7035", "#1f5230"]);
-export function sunflower(s, x, foot, tall, seed = 1, wilted = 0) {
+/**
+ * A sunflower, taller than a wagon, its face turned to us. In a wall of them, the petals of one would cut pieces out of
+ * the next one's face; so its parts are painted one by one.
+ * @returns {{stalk: (s: object) => void, petals: (s: object) => void, face: (s: object) => void}}
+ */
+export function sunflower(x, foot, tall, seed = 1) {
   const lean = (chance(seed, 1) - 0.5) * 6;
-  const bend = tall * 0.16;
   const at = (f) => x + lean * f + Math.sin(f * 2.4 + seed) * 1.2;
-  for (let y = 0; y < tall - 4; y++) {
-    const px = at(y / tall);
-    dot(s, px, foot - y, STALK[wilted > 0.5 ? 2 : 1]);
-    dot(s, px + 1, foot - y, STALK[3]);
-  }
-  for (let i = 0; i < Math.round(tall / 9); i++) {
-    const f = 0.12 + i * (0.72 / Math.round(tall / 9));
-    const side = (i + seed) % 2 ? 1 : -1;
-    const long = tall * (0.21 - f * 0.1) * (0.85 + chance(i, seed, 3) * 0.3);
-    bigLeaf(s, at(f), foot - tall * f, side, long, bend * 0.5, seed + i);
-  }
   const r = clamp(tall * 0.115, 4.5, 8) * (0.92 + chance(seed, 5) * 0.2);
   const cx = at(1);
   const cy = foot - tall + r * 0.5;
-  const n = 13;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU + seed;
-    const long = r * (1.62 + chance(i, seed, 6) * 0.22);
-    for (let d = r * 0.7; d < long; d += 0.5) {
-      const wide = Math.max(0, (1 - (d - r * 0.7) / (long - r * 0.7)) * r * 0.36);
-      for (let q = -wide; q <= wide + 0.01; q += 0.6) {
-        const px = cx + Math.cos(a) * d - Math.sin(a) * q;
-        const py = cy + Math.sin(a) * d * 0.96 + Math.cos(a) * q;
-        const f =
-          0.36 +
-          ((px - cx) / long) * 0.24 +
-          ((py - cy) / long) * 0.34 +
-          (1 - (d - r * 0.6) / long) * 0.22 +
-          (i % 2) * 0.12;
-        dot(s, px, py, PETALS[clamp(Math.floor(f * PETALS.length), 0, PETALS.length - 1)]);
+  return {
+    stalk(s) {
+      for (let y = 0; y < tall - 4; y++) {
+        const px = at(y / tall);
+        dot(s, px, foot - y, STALK[1]);
+        dot(s, px + 1, foot - y, STALK[3]);
       }
-    }
-  }
-  oval(s, cx, cy, r * 0.82, r * 0.8, (px, py, dx, dy) => {
-    const ring = Math.hypot(dx, dy);
-    const grain = ((px + py) & 1) * 0.16;
-    return SEEDS[
-      clamp(Math.floor((0.2 + dx * 0.2 + dy * 0.26 + (ring < 0.45 ? 0.34 : 0.06) + grain) * SEEDS.length), 0, 3)
-    ];
-  });
+      const n = Math.round(tall / 9);
+      for (let i = 0; i < n; i++) {
+        const f = 0.12 + i * (0.72 / n);
+        const long = tall * (0.21 - f * 0.1) * (0.85 + chance(i, seed, 3) * 0.3);
+        bigLeaf(s, at(f), foot - tall * f, (i + seed) % 2 ? 1 : -1, long, tall * 0.08, seed + i);
+      }
+    },
+    petals(s) {
+      const n = 13;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + seed;
+        const long = r * (1.62 + chance(i, seed, 6) * 0.22);
+        for (let d = r * 0.7; d < long; d += 0.5) {
+          const wide = Math.max(0, (1 - (d - r * 0.7) / (long - r * 0.7)) * r * 0.36);
+          for (let q = -wide; q <= wide + 0.01; q += 0.6) {
+            const px = cx + Math.cos(a) * d - Math.sin(a) * q;
+            const py = cy + Math.sin(a) * d * 0.96 + Math.cos(a) * q;
+            const f =
+              0.36 +
+              ((px - cx) / long) * 0.24 +
+              ((py - cy) / long) * 0.34 +
+              (1 - (d - r * 0.6) / long) * 0.22 +
+              (i % 2) * 0.12;
+            dot(s, px, py, PETALS[clamp(Math.floor(f * PETALS.length), 0, PETALS.length - 1)]);
+          }
+        }
+      }
+    },
+    face(s) {
+      // the short petals around it, in the shade of the long ones
+      oval(s, cx, cy, r, r * 0.97, (px, py, dx, dy) => PETALS[dx + dy < -0.2 ? 2 : 3]);
+      oval(s, cx, cy, r * 0.82, r * 0.8, (px, py, dx, dy) => {
+        const ring = Math.hypot(dx, dy);
+        const grain = ((px + py) & 1) * 0.16;
+        return SEEDS[
+          clamp(Math.floor((0.2 + dx * 0.2 + dy * 0.26 + (ring < 0.45 ? 0.34 : 0.06) + grain) * SEEDS.length), 0, 3)
+        ];
+      });
+    },
+  };
 }
 
 /** A broad leaf with a rib, from its stalk to one side. */

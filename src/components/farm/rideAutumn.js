@@ -250,9 +250,9 @@ export function layAutumn({ u, night }, { road, line, dressed }) {
       x: place(0.02),
       half: 44,
       d: -17,
-      paint(s, x, foot) {
+      *paint(s, x, foot) {
         shade(s, x + 7, foot + 1, 24, 3, (c) => blend(c, ink("#4a4028"), 0.42));
-        broadTree(s, x, foot, { tall: 84 * big, wide: 66 * big, seed: 61, lean: -2, wear: wears("turning") });
+        yield* broadTree(s, x, foot, { tall: 84 * big, wide: 66 * big, seed: 61, lean: -2, wear: wears("turning") });
       },
     });
   for (let x = w0 + 6, i = 0; x < w1 - 4; x += 24, i++) {
@@ -284,9 +284,9 @@ export function layAutumn({ u, night }, { road, line, dressed }) {
       x: px,
       half: 52,
       d,
-      paint(s, tx, foot) {
+      *paint(s, tx, foot) {
         shade(s, tx + 6, foot + 1, 26, 3, (c) => blend(c, ink("#4a3428"), 0.45));
-        broadTree(s, tx, foot, {
+        yield* broadTree(s, tx, foot, {
           tall,
           wide: 74 * big,
           seed: i + 41,

@@ -6,17 +6,38 @@
    by in front. The timetable is in rideRoad.js. Whoever writes the
    choreography paints the vehicle in between:
 
-     const country = createCountry(home, { long: 162 });
+     const country = createCountry(home);
      // in every frame, while everybody waits, too:
      country.work();
-     const view = { t, clock, snap };          // t = 0 while everybody waits
+     const view = { t, clock, snap };                    // t = 0 while everybody waits
      country.drawBehind(ctx, view);
-     const camera = country.road.cameraAt(t);
-     const x = country.road.wayAt(t) - camera.x;            // the middle of the vehicle on the screen,
-     const y = country.rowAt(t)(x);                         // the row its wheels stand on there,
-     const tilt = -Math.atan(country.road.slope(x + camera.x, 90)); // and how far it is turned (90 = from axle to axle)
+     const { road } = country;
+     const camera = road.cameraAt(t);
+     const x = road.wayAt(t, length) - camera.x;         // the middle of a vehicle of this length on the screen,
+     const y = country.rowAt(t)(x);                      // the row its wheels stand on there,
+     const tilt = -Math.atan(road.slope(x + camera.x, 90)); // and how far it is turned (90 = from axle to axle)
      …
      country.drawBefore(ctx, view);
+
+   When the wagon lands, the farm comes up from below and takes the place of
+   all this. Meanwhile the giant sun goes home, to where it stands over the
+   farm, and behind it the farm's sky (without its own sun) comes in, dot by
+   dot:
+
+     country.drawBehind(ctx, {
+       ...view,
+       sun: country.sunHome(smooth(10, 10.6, t), { x, y, r }), // where it stands over the farm
+       sky: { f: smooth(10, 10.6, t), draw: (c) => c.drawImage(farmSky, 0, 0) },
+     });
+
+   From the landing on, nothing of this is left but that sun, and the farm's
+   own picture can take over (`veil.fade` lets its stars and clouds come in
+   dot by dot, too).
+
+   It takes most of a second to paint a country (bit by bit, in `work`), so
+   there is one for each size of the screen and each time of the day, not one
+   for every wagon: if another player joins and it gets longer, `wayAt` only
+   has to be told.
 
    How the layers work: the road is painted in pieces that lie side by side.
    Behind it is always the same land, painted once in the dress of every
@@ -37,6 +58,7 @@ import { TIMES, VEHICLE, YEAR, layRoad } from "./rideRoad.js";
 import {
   PHASES,
   discPlace,
+  discSize,
   paintClouds,
   paintFace,
   paintGeese,
@@ -62,7 +84,7 @@ const SUNSET = [8.1, 8.95];
 
 /**
  * @param {{W: number, H: number, u: number, night: boolean}} home What a scene hands to its painters.
- * @param {{long?: number}} [vehicle] How long the vehicle is (rideRoad.js).
+ * @param {{long?: number}} [vehicle] How long the vehicle is if `road.wayAt` isn't told anything else (rideRoad.js).
  */
 export function createCountry(home, { long = VEHICLE } = {}) {
   const { W, H, night } = home;
@@ -235,6 +257,17 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     return { x: giant.x + W * 0.1 * (1 - up), y: giant.y + H * 0.95 * (1 - up), r: giant.r };
   };
 
+  /**
+   * … and on its way home, f = 0 … 1.
+   * @param {number} f
+   * @param {{x: number, y: number, r: number}} [to] Where it stands over the farm, and how big it is there.
+   */
+  const sunHome = (f, to = { ...disc, r: discSize(home) }) => ({
+    x: giant.x + (to.x - giant.x) * f,
+    y: giant.y + (to.y - giant.y) * f,
+    r: giant.r * (to.r / giant.r) ** f,
+  });
+
   /** The sun (or the moon) of the jump at any size; x/y = its middle. */
   const drawSun = (ctx, { x, y, r }, snap = Math.round) => {
     const { list } = art.get("suns");
@@ -247,12 +280,18 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     const f = clamp((t - TIMES.jump) / (TIMES.land - TIMES.jump), 0, 1);
     return 4 * f * (1 - f);
   };
+  /**
+   * When the wagon comes down again, whatever is in the air rushes upwards past it, 0 … 1: it dives through the clouds,
+   * and then there is the farm.
+   */
+  const dive = (t) => (Math.max(0, t - TIMES.jump - 0.6) / (TIMES.land - TIMES.jump - 0.6)) ** 2;
 
   /** Clouds that go by during the jump, in front of the wagon or behind it. */
   const drawPuffs = (ctx, { t, snap }, before) => {
-    if (t < TIMES.jump - 0.2 || t > TIMES.land + 0.6) return;
+    if (t < TIMES.jump - 0.2 || t > TIMES.land) return;
     const { list } = art.get("puffs");
     const s = t - TIMES.jump;
+    const up = H * dive(t);
     for (const [i, x0, y0, pace, near] of [
       [0, 0.96, 0.7, 0.34, false],
       [3, 0.5, 0.78, 0.26, false],
@@ -260,11 +299,12 @@ export function createCountry(home, { long = VEHICLE } = {}) {
       [4, 0.2, 0.68, 0.3, false],
       [2, 1.34, 0.93, 0.95, true],
       [1, 0.86, 1, 1.15, true],
-      [0, 1.95, 0.9, 1.05, true],
+      [0, 1.62, 0.96, 1.05, true],
     ]) {
       if (near !== before) continue;
       const picture = list[i];
-      const y = H * (y0 + (1 - smooth(-0.15, 0.6, s)) * 0.5 * (0.6 + pace)) + H * 0.12 * pace * flight(t);
+      const low = y0 + (1 - smooth(-0.15, 0.6, s)) * 0.5 * (0.6 + pace) + 0.12 * pace * flight(t);
+      const y = H * low - up * (near ? 1.45 * pace : 0.9);
       ctx.drawImage(picture, snap(W * x0 - s * road.v * pace - picture.width / 2), snap(y - picture.height / 2));
     }
   };
@@ -272,14 +312,15 @@ export function createCountry(home, { long = VEHICLE } = {}) {
   /** Wild geese that fly below the wagon for a while, in a wedge. */
   const drawGeese = (ctx, { t, snap }) => {
     const s = t - TIMES.jump;
-    if (s < 0 || s > 1.8) return;
+    if (s < 0 || t > TIMES.land) return;
     const { pictures } = art.get("geese");
     const upright = W < H;
+    const up = H * dive(t) * 1.05;
     for (let i = upright ? 4 : 6; i >= 0; i--) {
       const row = Math.ceil(i / 2);
       const side = i % 2 ? 1 : -1;
       const x = W * (upright ? 0.56 : 0.6) + s * W * 0.15 - row * 24 - (side > 0 ? 5 : 0);
-      const y = H * (upright ? 0.76 : 0.83) + side * row * 9 - s * 7 + H * 0.34 * (1 - smooth(-0.1, 0.5, s));
+      const y = H * (upright ? 0.76 : 0.83) + side * row * 9 - s * 7 + H * 0.34 * (1 - smooth(-0.1, 0.5, s)) - up;
       const beat = Math.floor(((t * 2.3 + row * 0.19 + (side > 0 ? 0.1 : 0)) % 1) * pictures.length);
       ctx.drawImage(pictures[beat], snap(x) - 19, snap(y) - 18);
     }
@@ -299,7 +340,9 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     /** Where the giant sun hangs while the wagon is in the air: {x, y, r}. */
     sun: giant,
     sunAt,
+    sunHome,
     drawSun,
+    /** For the change from one picture to another (rideVeil.js): `sweep` as a front, `fade` dot by dot. */
     veil,
     /** Paint a few milliseconds in advance; call it once in every frame. */
     work: art.work,
@@ -322,12 +365,15 @@ export function createCountry(home, { long = VEHICLE } = {}) {
      * @param {number} [view.signal] The arm of the signal: 0 = stop, 1 = go. It goes up with the horn by itself.
      * @param {{x: number, y: number, r: number}|null} [view.sun] Where the giant sun is and how big, if it isn't to do
      *   what it does by itself (`sunAt`); null = it isn't there.
+     * @param {{f: number, draw: (ctx: CanvasRenderingContext2D) => void}} [view.sky] Another sky that takes the place of
+     *   this one dot by dot, f = 0 … 1. The sun, the birds and the clouds stay in front of it.
      */
     drawBehind(ctx, view) {
       const full = viewOf(view);
       const { t, snap, minutes = minutesAt(t), signal = smooth(TIMES.engine + 0.3, TIMES.go, t) } = full;
       const camera = road.cameraAt(t);
       drawSkies(ctx, full, camera);
+      if (view.sky) veil.fade(ctx, view.sky.f, view.sky.draw);
       if (t > TIMES.slips[0]) {
         const sun = view.sun === undefined ? sunAt(t) : view.sun;
         if (sun) drawSun(ctx, sun, snap);

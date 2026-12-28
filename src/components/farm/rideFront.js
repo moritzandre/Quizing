@@ -117,6 +117,13 @@ const PAPER = [
   "..ccbbbccccddd..",
   "....cccdddd.....",
 ];
+/** The white spots of a toadstool: where they are on its cap (−1 … 1), and how big. */
+const SPOTS = [
+  [-0.5, -0.28, 0.17],
+  [0.08, -0.62, 0.17],
+  [0.46, -0.22, 0.2],
+  [-0.12, -0.1, 0.13],
+];
 /** A blossom, with the middle of its lowest row on x/foot. */
 const blossom = (s, rows, x, foot, tones) =>
   each(s, x - (rows[0].length >> 1), foot - rows.length + 1, rows[0].length, rows.length, (px, py) => {
@@ -198,10 +205,9 @@ const PICTURES = {
     bar(s, x - 4, foot - 14, 9, 15, (px) => STEM[clamp((px - x + 4) >> 1, 0, 3)]);
     oval(s, x, foot - 14, 14, 11, (px, py, ax, ay) => {
       if (ay > 0.18) return ay < 0.34 && Math.abs(ax) < 0.86 ? STEM[2] : 0;
-      const spots = [[-0.5, -0.28, 0.17], [0.08, -0.62, 0.17], [0.46, -0.22, 0.2], [-0.12, -0.1, 0.13]];
-      if (spots.some(([bx, by, r]) => Math.hypot(ax - bx, (ay - by) * 0.8) < r)) return STEM[ax > 0.3 ? 1 : 0];
+      if (SPOTS.some(([bx, by, r]) => Math.hypot(ax - bx, (ay - by) * 0.8) < r)) return STEM[ax > 0.3 ? 1 : 0];
       return tone(CAP, clamp(0.34 + ax * 0.34 + ay * 0.3 + 0.1, 0, 0.99), px, py, 0.4);
-    }); // prettier-ignore
+    });
   },
   post(s, x, foot) {
     bar(
