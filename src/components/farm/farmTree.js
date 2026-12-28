@@ -319,7 +319,7 @@ export function* appleTree({ k, season, night, wide }) {
     ladder: [X(11), Y(-2)],
     perches: [
       [X(40), Y(61)],
-      [X(-44), Y(88)],
+      [X(42), Y(82)],
     ],
     crown: { x: X(MIDDLE[0]), y: Y(MIDDLE[1]), rx: z(54), ry: z(44) },
   };

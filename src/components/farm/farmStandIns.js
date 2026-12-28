@@ -1,11 +1,11 @@
 /* ====================================================================
    FARM STAND-INS — crops and small things, until the library is there
    --------------------------------------------------------------------
-   Framework-free. The valley only knows `crop(key, stage, { night })` and
-   `thing(name, { night })`, which return canvases that stand on their bottom
-   row, just like those of the edition's library (crops.js, things.js). So
-   this file can go as soon as these have everything: change the import in
-   farmPainter.js.
+   Framework-free. The valley only knows `crop(key, stage, when)` and
+   `thing(name, when)`, `when` = {night, snow, frost}, which return canvases
+   that stand on their bottom row, just like those of the edition's library
+   (crops.js, things.js). So this file can go as soon as these have
+   everything: change the import in farmPainter.js.
 
    One option more than the library needs: `colours` (from mixColours in
    farmBrush.js) puts a thing into the light of a season.
@@ -1856,25 +1856,30 @@ function kept(colours, name, make) {
  * A plant of the beds.
  * @param {string} key See `crops` in seasons.js.
  * @param {number} stage 0 (just sprouting) … 4 (ripe).
- * @param {{night?: boolean, colours?: object, cap?: boolean}} [how] `cap` = with a cap of snow.
+ * @param {{night?: boolean, snow?: boolean, frost?: boolean, colours?: object}} [when]
  * @returns {HTMLCanvasElement} the middle of its bottom row is where it leaves the soil
  */
-export function crop(key, stage, { night = false, colours = neutralColours(night), cap = false } = {}) {
-  return kept(colours, `${key}${stage}${cap}`, () => {
+export function crop(key, stage, { night = false, snow = false, frost = false, colours = neutralColours(night) } = {}) {
+  const white = snow || frost;
+  return kept(colours, `${key}${stage}${white}`, () => {
     const s = (stage < 2 ? young(stage) : ripen(key, stage))(night);
-    return print2canvas(cap ? snowOn(s, 2, { lined: true, where: (x, y) => y < s.h - 6 }) : s, colours);
+    return print2canvas(white ? snowOn(s, 2, { lined: true, where: (x, y) => y < s.h - 6 }) : s, colours);
   });
 }
 
 /**
  * A small thing.
  * @param {keyof typeof THINGS} name
- * @param {{night?: boolean, colours?: object, cap?: boolean}} [how]
+ * @param {{night?: boolean, snow?: boolean, frost?: boolean, colours?: object}} [when]
  * @returns {HTMLCanvasElement} standing on its bottom row
  */
-export function thing(name, { night = false, colours = neutralColours(night), cap = false } = {}) {
-  return kept(colours, `${name}${cap}`, () => {
+export function thing(name, { night = false, snow = false, frost = false, colours = neutralColours(night) } = {}) {
+  const white = snow || frost;
+  return kept(colours, `${name}${night}${white}`, () => {
     const s = THINGS[name](night);
-    return print2canvas(cap ? snowOn(s, s.w > 24 ? 3 : 2, { lined: true, where: (x, y) => y < s.h - 3 }) : s, colours);
+    return print2canvas(
+      white ? snowOn(s, s.w > 24 ? 3 : 2, { lined: true, where: (x, y) => y < s.h - 3 }) : s,
+      colours,
+    );
   });
 }

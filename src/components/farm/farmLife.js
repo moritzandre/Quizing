@@ -378,6 +378,7 @@ const MIDDLE = { x: 0, y: 0 };
  *   to be added to places on the near layer.
  * @param {(x: number, y: number) => void} [now.yard] The same for everybody on this side of it: they are in front of
  *   the houses and behind the beds.
+ * @param {(x: number, y: number) => void} [now.front] And for whoever is in front of the beds, or sits on the scarecrow.
  */
 export function drawLand(ctx, v, now) {
   const { snap, t, cam = MIDDLE } = now;
@@ -399,14 +400,16 @@ export function drawLand(ctx, v, now) {
   if (!night) drawBirds(ctx, v, now);
 
   layer(v.alps, DEPTH.alps);
+  if (v.fog) drawFog(ctx, v, now, "alps");
   layer(v.back, DEPTH.back);
+  if (v.fog) drawFog(ctx, v, now, "back");
   const [hx, hy] = [x(DEPTH.hills), y(DEPTH.hills)];
   drawHills(ctx, v, now, hx, hy);
   if (night) flicker(ctx, v.hamletLights, now, hx, hy, 9);
   for (const [sx, sy] of v.hamletSmoke) smoke(ctx, v, now, sx + hx, sy + hy, FAR_SMOKE);
   if (!v.white) glitter(ctx, v.riverGlints, now, hx, hy, look.glint);
   drawMill(ctx, v, now, hx, hy);
-  if (v.fog) drawFog(ctx, v, now, 0);
+  if (v.fog) drawFog(ctx, v, now, "hills");
 
   const [ox, oy] = [x(DEPTH.near), y(DEPTH.near)];
   const wind = windAt(t, now.wind);
@@ -425,22 +428,23 @@ export function drawLand(ctx, v, now) {
   drawTufts(ctx, v.tufts, now, wind, ox, oy);
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
-  if (v.fog) drawFog(ctx, v, now, 1);
+  if (v.fog) drawFog(ctx, v, now, "near");
   if (night) drawHalos(ctx, v, now, ox, oy);
   now.yard?.(ox, oy);
   drawTufts(ctx, v.front, now, wind, ox, oy);
   for (const [sx, sy] of v.stoves) smoke(ctx, v, now, sx + ox, sy + oy, STOVE);
+  now.front?.(ox, oy);
 }
 
-/** Banks of mist that drift through the valley, behind the yard (0) or through it (1). */
-function drawFog(ctx, v, now, near) {
-  const { t, snap } = now;
+/** The banks of mist that drift along in front of a layer. */
+function drawFog(ctx, v, { t, snap, cam = MIDDLE }, on) {
   for (const b of v.fog) {
-    if (b.near !== near) continue;
-    const x = wrap(b.x + t * b.speed, b.picture.width);
+    if (b.on !== on) continue;
+    const x = wrap(b.x + t * b.speed + cam.x * DEPTH[on], b.picture.width);
+    const y = snap(b.y + cam.y * DEPTH[on]);
     ctx.globalAlpha = b.alpha;
-    ctx.drawImage(b.picture, snap(x), b.y);
-    ctx.drawImage(b.picture, snap(x - b.picture.width), b.y);
+    ctx.drawImage(b.picture, snap(x), y);
+    ctx.drawImage(b.picture, snap(x) - b.picture.width, y);
   }
   ctx.globalAlpha = 1;
 }

@@ -173,6 +173,7 @@ const WASHING = {
 /** What else shines at night: how far, how strong, its glow, and where on it the light is: up, and to the right. */
 const SHINING = {
   well: [34, 0.9, 0.6, 20, -11],
+  tractor: [17, 0.6, 0.3, 17, -19],
   icelamp: [26, 0.9, 0.45, 4],
   jack: [34, 0.9, 0.5, 6],
   lantern: [30, 0.9, 0.62, 4],
@@ -182,27 +183,21 @@ const SHINING = {
   glasshouse: [62, 0.9, 0, 12],
   scarecrowMist: [30, 0.9, 0.62, 17, 13],
 };
+/** Does this thing shine by itself at night? */
+export const shines = (name) => name in SHINING;
 
-/** Crops that stand high: how far apart they are, and how far they reach into the picture from the right. */
-const TALL = {
-  sunflower: [20, 72],
-  corn: [20, 44],
-  leek: [20, 50],
-  pea: [21, 52],
-  wheat: [14, 84],
-  grape: [23, 56],
-  sprouts: [21, 52],
-};
+/** Crops that stand high, and how far they reach into the picture from the right. */
+const TALL = { sunflower: 72, corn: 44, leek: 50, pea: 52, wheat: 84, grape: 56, sprouts: 52 };
+/** How far apart the plants of a bed are, measured by their own width: the leaves of some reach into each other. */
 const APART = {
-  radish: 19,
-  strawberry: 19,
-  tomato: 19,
-  pumpkin: 27,
-  cabbage: 22,
-  carrot: 18,
-  melon: 26,
-  mushroom: 21,
-  hellebore: 20,
+  radish: 1,
+  cabbage: 0.88,
+  hellebore: 0.87,
+  sunflower: 0.83,
+  leek: 0.8,
+  carrot: 0.78,
+  corn: 0.74,
+  wheat: 0.58,
 };
 /** How the beds lie: [side, from, to, row], row 0 in front. The high crops get the right end of row 1. */
 const BEDS = [
@@ -234,7 +229,7 @@ export function ruler({ W, H, k, margin }) {
 }
 
 /** @returns {object[]} `{x, y, w, tall, crop, apart}`; the crops come out of the ground at y */
-function layBeds({ season, wide, H, k, ...scene }) {
+function layBeds({ season, wide, H, k, widthOf, ...scene }) {
   const place = ruler({ H, k, ...scene });
   const [a, b] = season.crops;
   const high = TALL[a] ? a : TALL[b] ? b : null;
@@ -242,7 +237,7 @@ function layBeds({ season, wide, H, k, ...scene }) {
   const beds = [];
   const bed = (side, from, to, row, crop) => {
     const [x0, x1] = [Math.round(place[side](from)), Math.round(place[side](to))];
-    const apart = (TALL[crop]?.[0] || APART[crop]) * clamp(k, 0.86, 1.6);
+    const apart = widthOf(crop) * (APART[crop] || 0.915) * clamp(k, 0.86, 1.6);
     if (x1 - x0 > apart * 0.8)
       beds.push({ x: x0, y: Math.round(H - 3 * k - row * 13 * k), w: x1 - x0, tall: crop === high, crop, apart });
   };
@@ -251,7 +246,7 @@ function layBeds({ season, wide, H, k, ...scene }) {
     const plain = high || side === "l" ? low : b; // two low ones: one on each side
     if (side === "l" || row !== back || !high) bed(side, from, to, row, plain);
     else {
-      const start = Math.max(from, 480 - TALL[high][1]);
+      const start = Math.max(from, 480 - TALL[high]);
       bed(side, from, start - 9, row, plain);
       bed(side, start, to, row, high);
     }
@@ -693,11 +688,10 @@ export function lampsOf({ house, barn, yard, k }, things, hang) {
   pool(x + w / 2, y + 8 * k, 62, 0.9);
   for (const [lx, ly] of barn.lanterns) lamp(lx, ly, 14, 0.4, 0.6);
   for (const t of things) {
-    const shines = SHINING[t.name];
-    if (!shines) continue;
-    const [r, power, glow, up, right = 0] = shines;
+    if (!shines(t.name)) continue;
+    const [r, power, glow, up, right = 0] = SHINING[t.name];
     lamp(t.x + right, t.y - up, r, power, glow);
-    if (!t.spot) pool(t.x, t.y, r * 1.3, power * 0.9);
+    if (!t.spot) pool(t.x + right, t.y, r * 1.3, power * 0.9);
   }
   if (hang?.lamp) {
     lamp(hang.x, hang.y + hang.long + 6 * k, 40, 0.9, 0.7);

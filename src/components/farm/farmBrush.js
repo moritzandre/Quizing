@@ -344,6 +344,33 @@ export function shadow(s, cx, cy, rx, ry, by = 1) {
   });
 }
 
+/** How the shade of something lies on the ground: for every pixel it is high, so far to the right, and so far down. */
+export const SHADE = [0.62, 0.24];
+
+/**
+ * The shade that a piece throws onto the ground: its own shape, lying there to the lower right.
+ * @param {Sheet} s The ground, before the piece stands on it.
+ * @param {Sheet} piece
+ * @param {number} left Where its corner will be. @param {number} top
+ * @param {number} foot The row where it stands.
+ * @param {Uint8Array} dark One for every pixel of the ground: no place gets darker twice.
+ * @param {number} by How many tones.
+ */
+export function cast(s, piece, left, top, foot, dark, by) {
+  for (let j = 0; j < piece.h; j++) {
+    const up = foot - top - j;
+    const y = Math.round(foot + up * SHADE[1]);
+    if (up < 0 || y >= s.h) continue;
+    const from = left + Math.round(up * SHADE[0]);
+    for (let i = Math.max(0, -from); i < piece.w && from + i < s.w; i++) {
+      const n = y * s.w + from + i;
+      if (dark[n] || !piece.px[j * piece.w + i]) continue;
+      dark[n] = 1;
+      s.px[n] = darker(s.px[n], by);
+    }
+  }
+}
+
 /**
  * Snow on everything that looks up into the sky, `deep` = how much of it on something wide.
  * @param {object} [how]

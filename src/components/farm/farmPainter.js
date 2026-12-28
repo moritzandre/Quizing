@@ -31,19 +31,16 @@ import {
   swingFor,
   washingLine,
 } from "./farmBits.js";
-import { M, at as toneAt, develop, lampLight, mixColours, put, shadow, sheet } from "./farmBrush.js";
+import { M, SHADE, at as toneAt, cast, develop, lampLight, mixColours, put, shadow, sheet } from "./farmBrush.js";
 import { farmhouse } from "./farmHouse.js";
 import { blades, hamlet, hill, hump, meadow, mountains, river, skyline, wood } from "./farmLand.js";
 import { lookOf } from "./farmLooks.js";
 import { paintCloud, paintSky, scatterStars } from "./farmSky.js";
 import { crop, thing } from "./farmStandIns.js";
 import { appleTree } from "./farmTree.js";
-import { furnish, lampsOf, paintGround, ruler, washingDay, yardFence } from "./farmYard.js";
+import { furnish, lampsOf, paintGround, ruler, shines, washingDay, yardFence } from "./farmYard.js";
 
 const MARGIN = 16;
-
-/** The seasons in which there is snow on the ground. */
-const WHITE = { snow: true, frost: true };
 
 /** Sizes and lines everything else goes by. */
 function plan(W, H, season, night) {
@@ -55,6 +52,7 @@ function plan(W, H, season, night) {
   const noise = valueNoise(seeded(12), 64);
   const part = (x) => (x - MARGIN) / W;
   const edge = H * 0.757;
+  const weather = { snow: season.key === "snow", frost: season.key === "frost" };
   return {
     W,
     H,
@@ -66,7 +64,8 @@ function plan(W, H, season, night) {
     margin: MARGIN,
     night,
     season,
-    white: !!WHITE[season.key],
+    weather,
+    white: weather.snow || weather.frost, // the ground
     look: lookOf(season.key, night),
     noise,
     part,
@@ -147,24 +146,26 @@ function* paintHills(scene) {
   wood(s, { foot: at(right), from: [w * 0.84, w + 6], rows: 3, r: u * 0.022, seed: 33, firs });
   yield;
 
-  // the river comes through the valley between them
-  const course = [
-    [0.53, -0.05, 0.004],
-    [0.5, -0.035, 0.008],
-    [0.54, -0.02, 0.012],
-    [0.49, 0.014, 0.022],
-  ].map(([x, y, r]) => [w * x, edge + u * y, u * r]);
-  river(s, course, seeded(3));
-  scene.riverGlints = [0.1, 0.35, 0.55, 0.8, 0.95].map((f, i) => {
-    const n = Math.min(2, Math.floor(f * 3));
-    const [a, b, g] = [course[n], course[n + 1], f * 3 - n];
-    return [
-      Math.round(a[0] + (b[0] - a[0]) * g + (i % 2 ? 3 : -2) * k),
-      Math.round(a[1] + (b[1] - a[1]) * g),
-      Math.max(1, a[2] * 0.6),
-    ];
-  });
-
+  // the river comes through the valley between them; in the mist season it lies somewhere below the mist
+  scene.riverGlints = [];
+  if (!look.mist) {
+    const course = [
+      [0.53, -0.05, 0.004],
+      [0.5, -0.035, 0.008],
+      [0.54, -0.02, 0.012],
+      [0.49, 0.014, 0.022],
+    ].map(([x, y, r]) => [w * x, edge + u * y, u * r]);
+    river(s, course, seeded(3));
+    for (const [i, f] of [0.1, 0.35, 0.55, 0.8, 0.95].entries()) {
+      const n = Math.min(2, Math.floor(f * 3));
+      const [a, b, g] = [course[n], course[n + 1], f * 3 - n];
+      scene.riverGlints.push([
+        Math.round(a[0] + (b[0] - a[0]) * g + (i % 2 ? 3 : -2) * k),
+        Math.round(a[1] + (b[1] - a[1]) * g),
+        Math.max(1, a[2] * 0.6),
+      ]);
+    }
+  }
   // and the hamlet lies beside it, where one looks between house and barn
   const lamps = [];
   const hx = scene.wide ? ruler(scene).x("l204") : Math.round(w * 0.42);
@@ -255,10 +256,13 @@ const lampAt = (lamps, x, y) =>
     0,
   );
 
-/** A picture of the library as it looks at a place: at night the lamps near it shine on it. */
+/**
+ * A picture of the library as it looks at a place. At night the lamps near it shine on it: then it has the colours of
+ * the day again, only warmer. (Lamps themselves have to go on shining.)
+ */
 function relit(scene, of, name, x, y) {
-  const { night, colours, warm, white, lamps } = scene;
-  const own = of(name, { night, colours, cap: white });
+  const { night, colours, warm, weather, lamps } = scene;
+  const own = of(name, { ...weather, night, colours });
   const level = night ? Math.ceil(Math.min(1, lampAt(lamps, x, y) * 1.15) * 5) / 5 : 0;
   if (level < 0.25) return own;
   const key = `${name} ${level}`;
@@ -268,21 +272,27 @@ function relit(scene, of, name, x, y) {
     const ctx = c.getContext("2d");
     ctx.drawImage(own, 0, 0);
     ctx.globalAlpha = level * 0.85;
-    ctx.drawImage(of(name, { night, colours: warm, cap: white }), 0, 0);
+    ctx.drawImage(of(name, { ...weather, night: shines(name), colours: warm }), 0, 0);
     scene.relit.set(key, c);
   }
   return scene.relit.get(key);
 }
 
-/** A soft shade on the ground, for a thing that is set down there. */
-function shade(ctx, x, y, w) {
-  const half = Math.round(w * 0.5);
-  for (const [j, wide] of [
-    [-1, 0.74],
-    [0, 1],
-    [1, 0.7],
-  ])
-    ctx.fillRect(Math.round(x - half * wide + 2), y + j, Math.round(half * 2 * wide), 1);
+/** The shade of a thing that is set down: right under it, and its own shape lying beside it. */
+function shade(ctx, picture, x, y, color) {
+  const { width: w, height: h } = picture;
+  const c = makeCanvas(w, h);
+  const own = c.getContext("2d");
+  own.fillStyle = color;
+  own.fillRect(0, 0, w, h);
+  own.globalCompositeOperation = "destination-in";
+  own.drawImage(picture, 0, 0);
+  const [long, low] = SHADE;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.transform(1, 0, -long, -low, Math.round(x - w / 2) + h * long, y + h * low);
+  ctx.drawImage(c, 0, 0);
+  ctx.restore();
 }
 
 /** What stands in the beds: every plant with its pictures in the wind. */
@@ -376,6 +386,7 @@ function* paintNear(scene) {
   yield* meadow(s, { top, u, seed: 44, white, drifts: scene.season.key === "snow" });
   blades(s, { top, n: Math.round((w * u) / 90), seed: 45, white });
   yield;
+  scene.widthOf = (key) => crop(key, 4, { ...scene.weather, night, colours }).width;
   yield* paintGround(s, rail, scene);
   yield;
 
@@ -386,20 +397,40 @@ function* paintNear(scene) {
     barn: [to.x("r384"), yard + z(2)],
     tree: [to.x(wide ? "l28" : "l4"), yard + z(6)],
   };
-  shadow(s, spots.house[0] + z(56), spots.house[1] + z(1), z(74), z(7), 1);
-  shadow(s, spots.barn[0] + z(34), spots.barn[1] + z(1), z(74), z(7), 1);
-  scene.house = place(s, yield* farmhouse(scene), ...spots.house);
+  const cottage = yield* farmhouse(scene);
   yield;
-  scene.barn = place(s, yield* barn(scene), ...spots.barn);
+  const shed = yield* barn(scene);
   yield;
-  shadow(s, spots.tree[0] + z(9), spots.tree[1] + z(2), z(36), z(6), 1);
   const oak = yield* appleTree(scene);
+  yield;
+  const fence = wide && yardFence(scene);
+  // first the shade they throw: onto the ground, but not onto each other
+  const dark = new Uint8Array(w * h);
+  const by = white ? 2 : 1;
+  const [ox, oy] = [spots.tree[0] - oak.ox, spots.tree[1] - oak.oy];
+  for (const c of oak.clumps)
+    cast(s, c.front, Math.round(ox + c.x - c.mid), Math.round(oy + c.y - c.mid), spots.tree[1], dark, by);
+  for (const [piece, [x, y]] of [
+    [oak, spots.tree],
+    [cottage, spots.house],
+    [shed, spots.barn],
+  ])
+    cast(s, piece.sheet, x - piece.ox, y - piece.oy, y, dark, by);
+  yield;
+  if (!white) {
+    // and it is darkest right at their feet
+    shadow(s, spots.house[0] + z(56), spots.house[1] + z(1), z(74), z(7), 1);
+    shadow(s, spots.barn[0] + z(34), spots.barn[1] + z(1), z(74), z(7), 1);
+    shadow(s, spots.tree[0] + z(9), spots.tree[1] + z(2), z(36), z(6), 1);
+  }
+  scene.house = place(s, cottage, ...spots.house);
+  scene.barn = place(s, shed, ...spots.barn);
   scene.tree = place(s, oak, ...spots.tree);
   scene.yard = yard;
   yield;
-  if (wide) {
-    const fence = yardFence(scene);
+  if (fence) {
     const [fx, fy] = [to.x("l133") + fence.x, to.v(253) + fence.y];
+    cast(s, fence.sheet, fx, fy, to.v(253), dark, by);
     put(s, fence.sheet, fx, fy);
     scene.pickets = fence.heads.map(([x, y]) => [x + fx, y + fy]);
   }
@@ -423,6 +454,7 @@ function* paintNear(scene) {
     ctx.translate(0, -y);
     return ctx;
   });
+  const shadeColor = white ? "rgba(70,100,160,.35)" : night ? "rgba(8,20,34,.4)" : "rgba(24,52,28,.36)";
   scene.hot = [];
   scene.stoves = [];
   for (const [i, t] of things.entries()) {
@@ -434,14 +466,11 @@ function* paintNear(scene) {
     const [left, head] = [Math.round(t.x - picture.width / 2), t.spot === "hoist" ? t.y : t.y - picture.height + 2];
     if (t.hot) scene.hot.push([t.x - 3, head]);
     if (t.stove) scene.stoves.push([t.x + t.stove[0], t.y - t.stove[1]]);
+    if (!t.spot) shade(ground, picture, t.x, t.y, shadeColor);
     if (t.spot === "crown") scene.stuck = { picture, x: left, y: head };
     else if (t.spot === "swing") hang.picture = picture;
     else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture, turns });
     else {
-      if (!t.spot) {
-        ground.fillStyle = white ? "rgba(70,100,160,.35)" : night ? "rgba(8,20,34,.4)" : "rgba(24,52,28,.36)";
-        shade(ground, t.x, t.y, picture.width);
-      }
       const { fence } = scene;
       const over = fence && !t.spot && head < fence.y && t.x > fence.x && t.x < fence.x + fence.w && t.y > fence.y;
       (over ? standing : ground).drawImage(picture, left, head);
@@ -449,7 +478,21 @@ function* paintNear(scene) {
     if (i % 4 === 3) yield;
   }
   scene.front = front.sort((a, b) => a.y - b.y);
-  scene.scarecrow = things.find((t) => t.scarecrow);
+  const doll = things.find((t) => t.scarecrow);
+  if (doll) {
+    // both arms and the hat: no bird has ever been afraid of it
+    const { x, y, high } = doll;
+    scene.scarecrow = {
+      x,
+      y,
+      high,
+      perches: [
+        [x - 11, y - 28],
+        [x + 11, y - 28],
+        [x, y - 41],
+      ],
+    };
+  }
   scene.glints = openWater(scene.glints, s, things, front);
   yield;
   scene.tufts = plantTufts(scene, s, things);
@@ -461,10 +504,9 @@ function* paintNear(scene) {
   yield;
 
   /* the crown of the tree, clump by clump */
-  const [left, head] = [spots.tree[0] - oak.ox, spots.tree[1] - oak.oy];
   scene.crown = [];
   for (const [i, c] of oak.clumps.entries()) {
-    const [x, y] = [Math.round(left + c.x - c.mid), Math.round(head + c.y - c.mid)];
+    const [x, y] = [Math.round(ox + c.x - c.mid), Math.round(oy + c.y - c.mid)];
     const nearby = scene.lamps.map((l) => ({ ...l, x: l.x - x, y: l.y - y }));
     scene.crown.push({
       x,
@@ -539,7 +581,8 @@ function* paint(scene) {
  * - `pond` {x, y, rx, ry} and `jetty` [x, y]; `path` [[x, y] …] from the lower edge to the gate
  * - `house` {windows, lanterns, chimneys, roof, sill, sill2, door, steps, nest, post}, `barn` {door, windows, lanterns,
  *   hoist, vane, bell, silo, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
- * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high}, `swing`, `washing`, `lamps`
+ * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches} (neither is there on a phone),
+ *   `swing`, `washing`, `lamps`
  * - on the hills: `mill` {hub, long, top, windows}, `hamletLights`
  * @param {number} W
  * @param {number} H

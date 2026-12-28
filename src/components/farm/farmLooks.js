@@ -17,6 +17,7 @@
  * @property {object} [clouds] Those that drift: tones from the lit side to the foot, shapes [width, height] in art
  *   pixels, `at` = [shape, its middle, its foot (parts of the screen), how fast it is compared with the others], `speed`.
  * @property {string} haze What the distance is veiled in.
+ * @property {string[]} [mist] Banks of mist lie in the valley: their tones, from the lit edge down.
  * @property {string} [glint] The light on the water. @property {string} [birds] Birds against the sky.
  * @property {number} [fireflies] How many of them there are at night. @property {string[]} [smoke] Other tones for smoke.
  * @property {{alp: number, back: number, hills: number, floor?: number, near?: number}} air How much of it lies on
@@ -594,8 +595,9 @@ const LOOKS = {
         speed: 0.7,
       },
       haze: "#eadfd0",
+      mist: ["#fffdf6", "#fcf0e4", "#f3dfd7", "#e6cdcc", "#d6bcc3"],
       glint: "#ffffff",
-      air: { alp: 0.72, back: 0.56, hills: 0.3, floor: 0.6, near: 0.07 },
+      air: { alp: 0.62, back: 0.44, hills: 0.22, floor: 0.4, near: 0.05 },
       light: { tint: "#ffeedd", bright: 0.3, shade: "#56505e", dim: 0.2 },
     },
     night: {
@@ -626,6 +628,7 @@ const LOOKS = {
       },
       stars: 0.3,
       haze: "#4c6c6e",
+      mist: ["#a9c4ba", "#82a29e", "#658687", "#4f6f73", "#3f5c62"],
       glint: "#e6f2e2",
       fireflies: 4,
       air: { alp: 0.7, back: 0.55, hills: 0.32, floor: 0.56, near: 0.08 },
@@ -637,7 +640,7 @@ const LOOKS = {
   frost: {
     paint: {
       alp: ["#fff6f4", "#f3e0ea", "#d8cae6", "#bab8de", "#a0a6d2", "#8993c4"],
-      grass: ["#fbfdfb", "#e2efec", "#c2dad9", "#9dbfc8", "#7ca1b4", "#567890"],
+      grass: ["#fbfdfb", "#e6f0ee", "#ccdde4", "#b0c2de", "#92a4d0", "#66779f"],
       snow: ["#ffffff", "#f6f4fd", "#dfe0f5", "#bfc6e8", "#9aa8d6", "#6c7cb2"],
       leaf: ["#ffffff", "#f3f3fc", "#d6daf1", "#b0badf", "#8896c4", "#5b6a9c"],
       path: ["#f3e8e4", "#dccfd0", "#beb1b9", "#9a90a0", "#776f85", "#524c64"],

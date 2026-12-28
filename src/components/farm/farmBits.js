@@ -7,7 +7,7 @@
    ==================================================================== */
 
 import { bayer } from "../pixelArt.js";
-import { clamp, fractal, makeCanvas, pack, rgb, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
+import { TAU, clamp, fractal, makeCanvas, pack, rgb, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
 import { M, dot, limb, line, outline, oval, poly, print, print2canvas, rect, sheet } from "./farmBrush.js";
 
 /** Paint a canvas pixel by pixel, some rows at a time: `colorAt(x, y)` = [r, g, b, a] or null. */
@@ -128,39 +128,73 @@ export function halo(r, color = "#ffb14e") {
   });
 }
 
+/**
+ * Where mist lies: in front of which layer, how high above the edge of the meadow (or above the yard) it begins and how
+ * deep it is (parts of the shorter side), and how it drifts. The first ones are a sea with billows, out of which woods
+ * and roofs rise like islands; the last ones are only wisps.
+ */
+const MIST = [
+  { on: "alps", up: 0.18, deep: 0.18, speed: 0.4, rows: 3 },
+  { on: "back", up: 0.085, deep: 0.13, speed: -0.6, rows: 2 },
+  { on: "hills", up: 0.04, deep: 0.1, speed: 0.9, rows: 2 },
+  { on: "hills", up: 0.19, deep: 0.17, speed: 2.1, alpha: 0.5 },
+  { on: "near", up: 0.05, deep: 0.15, speed: 2.7, alpha: 0.5 },
+];
+
 /** Banks of mist, painted so that their ends fit together. */
-export function* fogBanks({ W, H, look, u, night }) {
-  // the moon shines into it
-  const color = rgb(look.haze).map((v, i) =>
-    night ? Math.round(v + ([196, 222, 212][i] - v) * 0.3) : Math.min(255, Math.round(v * 1.06)),
-  );
+export function* fogBanks({ W, look, u, edge, yard }) {
+  const tones = look.mist.map(rgb);
   const cell = Math.ceil((W * 1.15) / 16);
+  const wide = cell * 16;
   const banks = [];
-  for (const [i, { y, h, alpha, speed, near }] of [
-    { y: 0.6, h: 0.2, alpha: 0.85, speed: 2.1, near: 0 },
-    { y: 0.7, h: 0.17, alpha: 0.72, speed: -1.5, near: 0 },
-    { y: 0.8, h: 0.15, alpha: 0.5, speed: 2.7, near: 1 },
-  ].entries()) {
-    const noise = valueNoise(seeded(110 + i), 16);
-    const high = Math.round(h * H);
-    banks.push({
-      picture: yield* pixelRows(cell * 16, high, (x, yy) => {
-        const v = yy / high;
-        const n = fractal(noise, x / cell, yy / (u * 0.045) + i * 9, 3);
-        const a = smooth(0.4, 0.78, n * (0.55 + 0.75 * Math.sin(clamp(v * 1.1, 0, 1) * Math.PI) ** 0.7));
-        const level = Math.floor(a * 5 + bayer(x, yy) * 0.9);
-        return level > 0 ? [...color, Math.min(235, level * 48)] : null;
-      }),
-      x: i * 190,
-      y: Math.round(y * H),
-      alpha,
-      speed,
-      near,
-    });
+  for (const [i, { on, up, deep, speed, rows, alpha = 1 }] of MIST.entries()) {
+    const noise = valueNoise(seeded(110 + i), rows ? 8 : 16);
+    const high = Math.round(deep * u);
+    const picture = yield* pixelRows(
+      wide,
+      high,
+      rows ? billows(noise, wide, high, rows, tones) : wisps(noise, cell, high, u, tones[1]),
+    );
+    const y = Math.round((on === "near" ? yard : edge) - up * u);
+    banks.push({ on, picture, x: i * 190, y, alpha, speed });
     yield;
   }
   return banks;
 }
+
+/** A sea of mist: rows of long, round backs, one in front of the other, lit from the upper left. */
+function billows(noise, wide, high, rows, tones) {
+  const cell = wide / 8;
+  const back = (x, y) => Math.min(1, Math.abs(noise(x, y) * 2 - 1) * 1.7); // round on top, with a crease on either side
+  const tops = Array.from({ length: rows }, (_, j) =>
+    Float32Array.from({ length: wide }, (_, x) => {
+      const f = x / cell;
+      const n = back(f + j * 3.7, j * 2.3) * 0.62 + back(f * 3 + j * 1.9, j * 2.3 + 3) * 0.38;
+      const swell = Math.sin((x / wide) * TAU * 2 + j * 2.1 + 4) * 0.5 + 0.5;
+      return high * (j * 0.19 + (1 - n) * 0.24 + swell * 0.12);
+    }),
+  );
+  return (x, y) => {
+    let j = rows - 1;
+    while (j >= 0 && y < tops[j][x]) j--;
+    if (j < 0) return null;
+    const down = y - tops[j][x];
+    const falls = tops[j][(x + 3) % wide] - tops[j][(x + wide - 3) % wide]; // > 0: away from the light
+    const f = 0.04 + (down / high) * 1.7 + clamp(falls * 0.05, -0.12, 0.2);
+    return [
+      ...tones[clamp(Math.floor(f * (tones.length - 1) + bayer(x, y) * 0.86), 0, tones.length - 1)],
+      down < 1 ? 150 : 255,
+    ];
+  };
+}
+
+/** Thin mist, which one can see through. */
+const wisps = (noise, cell, high, u, color) => (x, y) => {
+  const n = fractal(noise, x / cell, y / (u * 0.045), 3);
+  const a = smooth(0.4, 0.78, n * (0.55 + 0.75 * Math.sin(clamp((y / high) * 1.1, 0, 1) * Math.PI) ** 0.7));
+  const level = Math.floor(a * 5 + bayer(x, y) * 0.9);
+  return level > 0 ? [...color, Math.min(235, level * 48)] : null;
+};
 
 /**
  * The shadows that the clouds throw on the hills. `tile` wanders along, `canvas` is the hills with the shadows on them,
