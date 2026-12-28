@@ -176,11 +176,14 @@ export function startFx(canvas, { sources, react, tap }) {
     last = now;
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, fx.W, fx.H);
-    actors = actors.filter((actor) => {
+    const going = actors;
+    actors = []; // an actor may bring in another one (a snowball its splat): that one's turn comes with the next picture
+    const staying = going.filter((actor) => {
       const goesOn = actor(ctx, dt);
       ctx.globalAlpha = 1;
       return goesOn;
     });
+    actors = staying.concat(actors);
     sparks = sparks.filter((s) => {
       s.age += dt;
       if (s.age < 0) return true;
