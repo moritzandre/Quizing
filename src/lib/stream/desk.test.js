@@ -295,6 +295,21 @@ describe("the desk", () => {
     }
   });
 
+  it("settles the bets it has taken, even if they are switched off by then", async () => {
+    answer = () => fine(running);
+    for (const [moment, status] of [
+      ["end", "RESOLVED"],
+      ["stop", "CANCELED"],
+    ]) {
+      open(["predict"]);
+      desk.tell("start", game());
+      choose();
+      desk.tell(moment, game());
+      await pass(15);
+      expect(asked.pop()).toMatchObject({ to: "PATCH /predictions", body: { status } });
+    }
+  });
+
   it("reads the chats with the account of whoever is logged in", () => {
     open();
     const official = vi.fn(() => ({ close: () => {} }));

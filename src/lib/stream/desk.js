@@ -83,6 +83,7 @@ export function openDesk(account, { every = ticking } = {}) {
   const plans = []; // what happens later: {at, act}
   let clock = null;
   let over = null; // {id, at}: the show that has been played to the end, and when that was
+  let betting = null; // the show whose viewers have been asked to bet
 
   let known = account.get();
   /** @type {DeskState} */
@@ -182,7 +183,9 @@ export function openDesk(account, { every = ticking } = {}) {
     const fits = moment !== "start" || playsAlong(game.players, get().who?.login);
     if (can(moment) && fits) herald.tell(moment, textOf(moment, game), factsIn(game), { lang, behind });
     if (moment === "stop") herald.hush();
-    if (can("predict")) {
+    // (what has been bet is settled, even if the host has switched this off since)
+    if (can("predict") || (betting === game.id && may("predict"))) {
+      if (moment === "start") betting = game.id;
       if (moment === "end") later(Date.now() + behind * 1000, () => bet(moment, game));
       else if (moment === "start" || moment === "stop") bet(moment, game);
     }
