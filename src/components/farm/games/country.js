@@ -70,7 +70,7 @@ export function milkAt(noise, W, H, x, y) {
 const BOW = ["#f4796a", "#f9ad5c", "#ffe37a", "#93d06c", "#6dbbe6", "#9a8fd8"].map(rgb);
 /** A rainbow in a sky, W × h, down to the horizon: the colour it has at a place, if it has any there. */
 export function rainbowIn(W, h) {
-  const r = Math.max(W * 0.36, h * 0.9);
+  const r = Math.max(W * 0.36, Math.min(W * 0.5, h * 0.9));
   const middle = Math.max(h * 1.04, h * 0.1 + r);
   const band = Math.max(1, r / 46);
   return (x, y) => BOW[Math.floor((r - Math.hypot(x - W * 0.56, y - middle)) / band)];

@@ -51,8 +51,8 @@ const fluffOf = ({ night, cloud, sky }) =>
       ]
     : [
         "#ffffff",
-        mix("#ffffff", cloud[0], 0.6),
-        mix(cloud[0], cloud[1], 0.6),
+        mix(mix("#ffffff", cloud[0], 0.6), cloud[1], 0.24),
+        mix(cloud[0], cloud[1], 0.7),
         mix(cloud[1], cloud[2], 0.6),
         mix(cloud[2], sky[0], 0.28),
       ];
