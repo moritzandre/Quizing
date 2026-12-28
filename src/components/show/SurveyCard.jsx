@@ -13,7 +13,7 @@
    width, and the number a line of its own.
    ==================================================================== */
 
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { MessageCircle, TimerReset } from "lucide-react";
 import { fmtClock } from "../../lib/model.js";
 import { translate } from "../../i18n/strings.js";
@@ -21,14 +21,31 @@ import { useI18n } from "../../i18n/I18nProvider.jsx";
 import "../../i18n/show/survey.js";
 import { useEdition } from "../EditionProvider.jsx";
 import Glide from "../Glide.jsx";
-import Swap from "../Swap.jsx";
 import { TimerGauge } from "../kit.jsx";
-import { AnimatedNumber, Avatar, Words, cardCls, colorAt, spriteAt } from "../ui.jsx";
+import { AnimatedNumber, Avatar, Words, cardCls, colorAt, prefersReducedMotion, spriteAt } from "../ui.jsx";
 
 /** So many heads fit in a row. */
 const CROWD = 10;
 /** So many of them have something to say at once. */
 const TALKING = 3;
+
+/** The question, and later the thanks in the same place. */
+const PAGE = "absolute inset-0 flex flex-col items-center px-[4cqw] py-[2cqh]";
+
+/**
+ * For something that stays until it has made its exit. (Swap and Glide let a copy leave, and place that in the pixels of
+ * the window. But a picture for a stream may be scaled as a whole, and then the copy would be somewhere else.)
+ * @param {boolean} over It is to go.
+ * @returns {{hidden: boolean, onAnimationEnd: (e: object) => void}} for the element, which wears its exit while `over`
+ */
+function useExit(over) {
+  const [gone, setGone] = useState(over);
+  if (gone && !over) setGone(false);
+  return {
+    hidden: over && (gone || prefersReducedMotion()),
+    onAnimationEnd: (e) => over && e.target === e.currentTarget && setGone(true),
+  };
+}
 
 /**
  * The biggest type in which a text fits into its place, for any shape of the box: with every line more the type may be
@@ -46,18 +63,29 @@ function sizeOf(text) {
 }
 
 /**
- * The edition's candle or rocket is made for the host's page and only knows pixels: here it grows with the type. (Where
- * there is none, it takes no room.)
+ * The edition's candle or rocket is made for the host's page and only knows pixels: here it grows with the type. One that
+ * is wider, or reaches below its row, gets the room for it. (Where there is none, it takes no room.)
  */
-const Gauge = (props) => (
-  <svg viewBox="0 0 48 84" aria-hidden className="h-[1.9em] shrink-0 overflow-visible has-[>*>:empty]:hidden">
-    <foreignObject width="48" height="84" className="overflow-visible">
-      <div className="flex h-full items-end justify-center">
-        <TimerGauge {...props} />
-      </div>
-    </foreignObject>
-  </svg>
-);
+function Gauge(props) {
+  const box = useRef(null);
+  const [room, setRoom] = useState("48 84");
+  useEffect(() => {
+    const { current } = box;
+    const measure = () => setRoom(`${Math.max(48, current.offsetWidth)} ${Math.max(84, current.scrollHeight)}`);
+    const seen = new ResizeObserver(measure);
+    seen.observe(current);
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <svg viewBox={`0 0 ${room}`} aria-hidden className="h-[1.9em] shrink-0 overflow-visible has-[>*>:empty]:hidden">
+      <foreignObject width="100%" height="100%" className="overflow-visible">
+        <div ref={box} className="mx-auto flex h-[84px] w-max items-end">
+          <TimerGauge {...props} />
+        </div>
+      </foreignObject>
+    </svg>
+  );
+}
 
 /** One of the crowd. (Made of a hundred little squares and more: too many to go through whenever somebody answers.) */
 const Head = memo(({ i, edition }) => (
@@ -89,7 +117,12 @@ export default function SurveyCard({ question, left, seconds, people, lang }) {
   const { edition } = useEdition();
   const t = lang ? (key, vars) => translate(lang, key, vars) : page.t;
   const over = left <= 0;
-  const late = left <= 10;
+  const asked = useExit(over);
+  const counted = useExit(over);
+  // What leaves stays as it was: a clock that is stopped early doesn't jump to zero.
+  const [clock, setClock] = useState(left);
+  if (!over && clock !== left) setClock(left);
+  const late = clock <= 10;
 
   // Whoever is new says something.
   const [heard, setHeard] = useState({ people, news: 0 });
@@ -108,57 +141,51 @@ export default function SurveyCard({ question, left, seconds, people, lang }) {
   return (
     <div className="relative h-full w-full [container-type:size]">
       <div className="absolute inset-0 flex flex-col p-[3cqmin] text-stone-900 dark:text-stone-100">
-        <div className={`flex min-h-0 flex-1 flex-col text-center shadow-2xl ${cardCls}`}>
-          <Swap
-            id={over ? "thanks" : "question"}
-            className={`flex min-h-0 flex-1 flex-col items-center px-[4cqw] py-[2cqh] ${over ? "justify-center" : "justify-evenly"}`}
-          >
-            {over ? (
-              <>
-                <h2 className="font-bold" style={{ fontSize: "min(24cqh, 15cqw)", lineHeight: 1.1 }}>
-                  <Words text={t("survey.card.thanks")} />
-                </h2>
-                {people > 0 && (
-                  <p
-                    className="qn-arrive flex items-center gap-[0.45em] text-[min(7.4cqh,4.6cqw)] font-bold leading-tight text-stone-600 dark:text-stone-300"
-                    style={{ "--after": "0.4s" }}
-                  >
-                    {count}
-                  </p>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="flex items-center gap-[0.35em] text-[min(7.4cqh,5cqw)]">
-                  <Gauge left={left / seconds} hurry={late} />
-                  <span
-                    key={late ? left : "calm"} // the last seconds are counted out
-                    className={`inline-flex items-center gap-[0.35em] rounded-full px-[0.6em] py-[0.1em] font-bold tabular-nums ${
-                      late
-                        ? "qn-beat bg-red-600 text-white"
-                        : "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-100"
-                    }`}
-                  >
-                    <TimerReset className="size-[0.9em]" />
-                    {fmtClock(left)}
-                  </span>
-                </div>
-                <h2
-                  className="max-w-full text-balance font-bold [overflow-wrap:anywhere]"
-                  style={{ fontSize: sizeOf(question), lineHeight: 1.1 }}
-                >
-                  <Words text={question} />
-                </h2>
+        <div className={`relative min-h-0 flex-1 text-center shadow-2xl ${cardCls}`}>
+          <div {...asked} inert={over} className={`${PAGE} justify-evenly ${over ? "qn-swap-out" : "qn-swap-in"}`}>
+            <div className="flex items-center gap-[0.35em] text-[min(7.4cqh,5cqw)]">
+              <Gauge left={clock / seconds} hurry={late} />
+              <span
+                key={late ? clock : "calm"} // the last seconds are counted out
+                className={`inline-flex items-center gap-[0.35em] rounded-full px-[0.6em] py-[0.1em] font-bold tabular-nums ${
+                  late
+                    ? "qn-beat bg-red-600 text-white"
+                    : "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-100"
+                }`}
+              >
+                <TimerReset className="size-[0.9em]" />
+                {fmtClock(clock)}
+              </span>
+            </div>
+            <h2
+              className="max-w-full text-balance font-bold [overflow-wrap:anywhere]"
+              style={{ fontSize: sizeOf(question), lineHeight: 1.1 }}
+            >
+              <Words text={question} />
+            </h2>
+            <p
+              className="qn-arrive flex items-center gap-[0.45em] whitespace-nowrap rounded-[0.5em] bg-indigo-600 px-[0.7em] py-[0.3em] text-[min(7.4cqh,4.6cqw)] font-bold leading-tight text-white shadow-lg"
+              style={{ "--after": "0.5s" }}
+            >
+              <MessageCircle className="qn-float size-[1.05em] shrink-0" strokeWidth={2.6} />
+              {t("survey.card.write")}
+            </p>
+          </div>
+          {over && (
+            <div className={`${PAGE} qn-swap-in justify-center`}>
+              <h2 className="font-bold" style={{ fontSize: "min(24cqh, 15cqw)", lineHeight: 1.1 }}>
+                <Words text={t("survey.card.thanks")} />
+              </h2>
+              {people > 0 && (
                 <p
-                  className="qn-arrive flex items-center gap-[0.45em] whitespace-nowrap rounded-[0.5em] bg-indigo-600 px-[0.7em] py-[0.3em] text-[min(7.4cqh,4.6cqw)] font-bold leading-tight text-white shadow-lg"
-                  style={{ "--after": "0.5s" }}
+                  className="qn-arrive flex items-center gap-[0.45em] text-[min(7.4cqh,4.6cqw)] font-bold leading-tight text-stone-600 dark:text-stone-300"
+                  style={{ "--after": "0.4s" }}
                 >
-                  <MessageCircle className="qn-float size-[1.05em] shrink-0" strokeWidth={2.6} />
-                  {t("survey.card.write")}
+                  {count}
                 </p>
-              </>
-            )}
-          </Swap>
+              )}
+            </div>
+          )}
         </div>
         {/* (3/2: up to there, a box isn't clearly wider than high) */}
         <Glide className="z-10 -mt-[2cqh] flex h-[18cqh] shrink-0 content-end items-end justify-center gap-[0.4cqw] [--count:min(6.8cqh,3cqw)] [--head:min(10cqh,4.5cqw)] [@container(max-aspect-ratio:3/2)]:h-[21cqh] [@container(max-aspect-ratio:3/2)]:flex-wrap [@container(max-aspect-ratio:3/2)]:[--count:min(4.6cqh,4.8cqw)] [@container(max-aspect-ratio:3/2)]:[--head:min(8cqh,8.4cqw)]">
@@ -175,14 +202,13 @@ export default function SurveyCard({ question, left, seconds, people, lang }) {
             </span>
           ))}
           <span key="new line" className="hidden basis-full [@container(max-aspect-ratio:3/2)]:block" />
-          {!over && (
-            <p
-              key="count"
-              className="mx-[1cqw] mb-[1cqh] flex shrink-0 items-center gap-[0.45em] whitespace-nowrap rounded-[0.6em] bg-white/85 px-[0.7em] py-[0.3em] text-[length:var(--count)] font-bold leading-tight dark:bg-stone-950/75"
-            >
-              {count}
-            </p>
-          )}
+          <p
+            key="count"
+            {...counted}
+            className={`mx-[1cqw] mb-[1cqh] flex shrink-0 items-center gap-[0.45em] whitespace-nowrap rounded-[0.6em] bg-white/85 px-[0.7em] py-[0.3em] text-[length:var(--count)] font-bold leading-tight dark:bg-stone-950/75 ${over ? "qn-leave" : ""}`}
+          >
+            {count}
+          </p>
         </Glide>
       </div>
     </div>
