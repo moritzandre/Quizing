@@ -4,6 +4,8 @@
    Everything here is scoped to <html class="farm"> (EditionProvider). Like
    space.css and xmas.css it re-tints Tailwind's palette variables, so most
    components need no change; what else is here can't be said in utilities.
+   The small pictures come out of scripts/farm-assets.mjs. One pixel of
+   them is two on the screen.
    ==================================================================== */
 
 /* ---- palette ---- */
@@ -15,12 +17,124 @@
   --color-indigo-300: #a9da68;
   --color-indigo-400: #82c13f;
   --color-indigo-500: #62a226;
-  --color-indigo-600: #4a821a;
-  --color-indigo-700: #3a6718;
+  --color-indigo-600: #467d18;
+  --color-indigo-700: #386517;
   --color-indigo-800: #315317;
-  --color-indigo-900: #2a4617;
+  --color-indigo-900: #1f380f;
   --color-indigo-950: #13260a;
+  /* What means something keeps its meaning: clover = right, barn red = wrong. */
+  --color-emerald-50: #e9fae2;
+  --color-emerald-100: #d1f8d1;
+  --color-emerald-300: #8fdba4;
+  --color-emerald-400: #5ec582;
+  --color-emerald-500: #008244;
+  --color-emerald-600: #00713a;
+  --color-emerald-700: #006433;
+  --color-emerald-800: #0c562d;
+  --color-red-50: #fef3eb;
+  --color-red-100: #fee6dd;
+  --color-red-200: #fed1c5;
+  --color-red-300: #ffab9a;
+  --color-red-400: #fb735d;
+  --color-red-500: #d54c38;
+  --color-red-600: #ad2d1c;
+  --color-red-700: #902618;
+  --color-red-800: #782418;
+  --color-red-950: #360d08;
+  /* The others are the colours of the round types, mixed from what grows here: honey, sunflower,
+     pumpkin, gooseberry, sage, pond, enamel, cornflower, aubergine, plum, foxglove, peony,
+     raspberry, and tin. The pale ones are paint on parchment. */
+  --color-amber-50: #fdf0da;
+  --color-amber-100: #fde7c5;
+  --color-amber-200: #fed79d;
+  --color-amber-300: #f7c272;
+  --color-amber-400: #f2b042;
+  --color-amber-500: #e4a127;
+  --color-amber-600: #966500;
+  --color-amber-700: #775000;
+  --color-amber-800: #614000;
+  --color-amber-900: #4d3200;
+  --color-amber-950: #2a1900;
+  --color-yellow-50: #fdf2d6;
+  --color-yellow-100: #fdeec0;
+  --color-yellow-300: #f3d775;
+  --color-yellow-400: #efcb42;
+  --color-yellow-500: #deb91b;
+  --color-yellow-600: #866e00;
+  --color-yellow-700: #685500;
+  --color-yellow-800: #564600;
+  --color-orange-50: #fdf0de;
+  --color-orange-100: #fde7cf;
+  --color-orange-300: #ffb481;
+  --color-orange-500: #e67d29;
+  --color-orange-700: #884300;
+  --color-orange-950: #311400;
+  --color-lime-100: #f2f1c0;
+  --color-lime-300: #d5de7e;
+  --color-lime-500: #a9b322;
+  --color-lime-700: #575d00;
+  --color-teal-100: #dcf1e0;
+  --color-teal-300: #93d7ca;
+  --color-teal-500: #3ca296;
+  --color-teal-700: #0e665d;
+  --color-cyan-100: #daf1eb;
+  --color-cyan-200: #b6e8ef;
+  --color-cyan-300: #8ad5e7;
+  --color-cyan-400: #52bed8;
+  --color-cyan-500: #2aa4be;
+  --color-cyan-700: #006476;
+  --color-sky-100: #e4edec;
+  --color-sky-300: #96cffa;
+  --color-sky-400: #67b4ef;
+  --color-sky-500: #4697d1;
+  --color-sky-700: #1c5e8a;
+  --color-blue-100: #eaebec;
+  --color-blue-200: #d5def4;
+  --color-blue-300: #aec3fb;
+  --color-blue-500: #526dc0;
+  --color-blue-700: #394f8f;
+  --color-violet-50: #faf0e9;
+  --color-violet-100: #f5e6ec;
+  --color-violet-200: #edd3f4;
+  --color-violet-300: #d8b1ef;
+  --color-violet-400: #b686d5;
+  --color-violet-500: #8f5fae;
+  --color-violet-600: #754891;
+  --color-violet-700: #613c79;
+  --color-violet-900: #432d52;
+  --color-purple-100: #fde3e9;
+  --color-purple-300: #ebade0;
+  --color-purple-500: #a4599c;
+  --color-purple-700: #6f366a;
+  --color-fuchsia-100: #fde4e1;
+  --color-fuchsia-300: #ffa9d1;
+  --color-fuchsia-500: #c65b96;
+  --color-fuchsia-700: #853362;
+  --color-pink-50: #fdefe3;
+  --color-pink-100: #fde5dd;
+  --color-pink-200: #fed1d5;
+  --color-pink-300: #ffafc3;
+  --color-pink-400: #f387aa;
+  --color-pink-500: #d86b90;
+  --color-pink-600: #ac496d;
+  --color-pink-700: #8a3856;
+  --color-rose-50: #fef1ea;
+  --color-rose-100: #fee6df;
+  --color-rose-300: #ffadb2;
+  --color-rose-400: #ff7487;
+  --color-rose-500: #db4e65;
+  --color-rose-600: #b6334c;
+  --color-rose-700: #96293e;
+  --color-slate-300: #baccd0;
+  --color-slate-400: #99b1ba;
+  --color-slate-800: #3c4a50;
+  --color-white: #fff8e8; /* cream: paper, and what is written on wood */
   --qn-count-edge: #6d2814; /* below the numbers of the countdown (Countdown.jsx) */
+  /* Boards and paper have hardly any round corners. */
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --radius-2xl: 3px;
 }
 /* Day: neutrals are parchment and wood. */
 .farm:not(.dark) {
@@ -28,7 +142,7 @@
   --color-stone-100: #fbf1dc;
   --color-stone-200: #efdcb6;
   --color-stone-300: #dabf8d;
-  --color-stone-400: #846a48;
+  --color-stone-400: #795f3e;
   --color-stone-500: #6b5236;
   --color-stone-600: #553e27;
   --color-stone-700: #432f1d;
@@ -40,7 +154,7 @@
 .farm.dark {
   --color-stone-300: #e8d5b4;
   --color-stone-400: #c9ab84;
-  --color-stone-500: #a98863;
+  --color-stone-500: #b3926c;
   --color-stone-600: #7a5a3c;
   --color-stone-700: #533a25;
   --color-stone-800: #392717;
@@ -56,11 +170,622 @@
   background: linear-gradient(to bottom, #0b1a24 0%, #123044 40%, #235264 66%, #1f4a3a 74%, #12301f 100%);
 }
 
-/* A revealed answer: terracotta by day, honey by lamplight. */
+/* One pixel of the small pictures, as big as it is on this screen. */
+.farm {
+  --art: 2px;
+}
+@media (min-height: 1000px) {
+  .farm .qn-present {
+    --art: 3px;
+  }
+}
+
+/* ---- a card: parchment (at night walnut) in a wooden frame ----
+   The frame lies on the border and a little outside of it, so it takes no room. As a border image
+   it belongs to the card itself: a card that scrolls doesn't cut it off, and both of its
+   pseudo-elements are still free. A headline on the scenery (`qn-headline`) gets a signboard of
+   the same kind; as it has no box of its own yet, this one does need a little room. */
+.farm :is(.qn-panel, .qn-headline, .qn-map) {
+  border-image: url("./components/farm/ui/frame-day.png") 8 8 9 / calc(var(--art) * 8) calc(var(--art) * 8)
+    calc(var(--art) * 9) / calc(var(--art) * 2) calc(var(--art) * 2) calc(var(--art) * 3) repeat;
+  image-rendering: pixelated;
+}
+.farm.dark :is(.qn-panel, .qn-headline, .qn-map) {
+  border-image-source: url("./components/farm/ui/frame-night.png");
+}
+.farm .qn-headline {
+  background-color: var(--color-white);
+}
+.farm.dark .qn-headline {
+  background-color: var(--color-stone-900);
+}
+@layer components {
+  .farm .qn-headline {
+    position: relative;
+    box-sizing: content-box;
+    width: fit-content;
+    margin: 0 auto calc(var(--art) * 6);
+    padding: 0.24em 0.9em 0.3em;
+  }
+  .farm * + .qn-headline {
+    margin-top: calc(var(--art) * 11);
+  }
+  @media (max-height: 740px) {
+    .farm .qn-headline {
+      margin-bottom: calc(var(--art) * 5);
+      padding-block: 0.08em 0.14em;
+    }
+  }
+  .farm :is(.qn-panel, .qn-headline) {
+    background-image: url("./components/farm/ui/fibres.png");
+    background-size: calc(var(--art) * 96);
+  }
+  .farm.dark :is(.qn-panel, .qn-headline) {
+    background-image: url("./components/farm/ui/walnut.png");
+  }
+  /* (that the frame is made of pixels doesn't concern the photos in the card) */
+  .farm .qn-panel > * {
+    image-rendering: auto;
+  }
+}
+/* On a card there is no need for another sign. */
+.farm .qn-panel .qn-headline {
+  margin-block: 0;
+  padding: 0;
+  background: none;
+  border-image: none;
+}
+
+/* ---- what grows on the upper beam ----
+   Two sprigs, different ones in every season (`data-season` on <html> is set by the scenery;
+   without it, it is summer). Each is a strip of seven pictures, one below the other: five of
+   growing, then leaning to the left and to the right. The seasons take turns with two names for
+   the same animation, so that with a new season it all grows anew. */
+.farm {
+  --qn-sprig-a: url("./components/farm/ui/summer-a.png");
+  --qn-sprig-b: url("./components/farm/ui/summer-b.png");
+  --qn-grow: qn-grow-1;
+}
+.farm[data-season="spring"] {
+  --qn-sprig-a: url("./components/farm/ui/spring-a.png");
+  --qn-sprig-b: url("./components/farm/ui/spring-b.png");
+  --qn-grow: qn-grow-2;
+}
+.farm[data-season="autumn"] {
+  --qn-sprig-a: url("./components/farm/ui/autumn-a.png");
+  --qn-sprig-b: url("./components/farm/ui/autumn-b.png");
+  --qn-grow: qn-grow-2;
+}
+.farm[data-season="winter"] {
+  --qn-sprig-a: url("./components/farm/ui/winter-a.png");
+  --qn-sprig-b: url("./components/farm/ui/winter-b.png");
+}
+.farm :is(.qn-panel, .qn-headline)::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--art) * -9) calc(var(--art) * 4) auto;
+  height: calc(var(--art) * 13);
+  background-image: var(--qn-sprig-a), var(--qn-sprig-b);
+  background-size: calc(var(--art) * 30) calc(var(--art) * 91);
+  background-position-x: calc(var(--art) * 5), calc(100% - var(--art) * 9);
+  background-position-y: calc(var(--art) * -52);
+  background-repeat: no-repeat;
+  animation: var(--qn-grow) 0.8s 0.5s steps(4) backwards;
+  transition: background-position-x 0.6s var(--ease-glide);
+  pointer-events: none;
+}
+.farm .qn-panel .qn-headline::before {
+  content: none;
+}
+/* No two cards of a list look alike. */
+.farm .qn-panel:nth-child(even)::before {
+  background-position-x: calc(100% - var(--art) * 32), 38%;
+}
+.farm .qn-panel:nth-child(3n + 1)::before {
+  background-position-x: 24%, calc(100% - var(--art) * 15);
+}
+.farm.dark :is(.qn-panel, .qn-headline)::before {
+  filter: brightness(0.8) saturate(0.85);
+}
+@keyframes qn-grow-1 {
+  from {
+    background-position-y: 0;
+  }
+}
+@keyframes qn-grow-2 {
+  from {
+    background-position-y: 0;
+  }
+}
+
+/* Under the pointer the flowers nod, and if it stays, somebody looks over the beam. */
+@media (hover: hover) {
+  .farm .qn-panel:hover::before {
+    animation:
+      var(--qn-grow) 0.8s 0.5s steps(4) backwards,
+      qn-nod 1.3s steps(1);
+  }
+  .farm .qn-panel::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--art) * -12.5);
+    right: 30%;
+    width: calc(var(--art) * 14);
+    height: calc(var(--art) * 12);
+    background: url("./components/farm/ui/guest.png") 0 0 / calc(var(--art) * 14) calc(var(--art) * 60) no-repeat;
+    transition: background-position 0.15s steps(3);
+    pointer-events: none;
+  }
+  .farm .qn-panel:hover::after {
+    background-position: 0 calc(var(--art) * -36);
+    transition: background-position 0.3s 1s steps(3);
+    animation: qn-guest 5.5s 2.4s steps(1) infinite;
+  }
+}
+@keyframes qn-nod {
+  0%,
+  60% {
+    background-position-y: calc(var(--art) * -65);
+  }
+  28% {
+    background-position-y: calc(var(--art) * -78);
+  }
+  82% {
+    background-position-y: calc(var(--art) * -52);
+  }
+}
+@keyframes qn-guest {
+  0%,
+  44%,
+  50% {
+    background-position-y: calc(var(--art) * -48);
+  }
+  4%,
+  47%,
+  53% {
+    background-position-y: calc(var(--art) * -36);
+  }
+}
+
+/* ---- everything else that has a border: a board of its own ----
+   A rim of wood lies on its edge (within it, so that a list that scrolls doesn't cut it off), and
+   below it is a little thicker. The rim takes the colour of the border: "right" is still green.
+   All this is in a layer, so that utilities for a focus ring or a pressed button still win. */
+@layer components {
+  .farm {
+    --qn-wood: #b98247;
+    --qn-wood-deep: #7f4d26;
+    --qn-sunk: rgb(83 48 26 / 0.13);
+  }
+  .farm.dark {
+    --qn-wood: #74502f;
+    --qn-wood-deep: #100a06;
+    --qn-sunk: rgb(11 7 5 / 0.4);
+  }
+  .farm button:hover {
+    --qn-wood: #d9a25c;
+  }
+  .farm.dark button:hover {
+    --qn-wood: #a9763f;
+  }
+  .farm :is(.border, .border-2):where(:not(.qn-panel, .qn-headline, .qn-map, .border-dashed, .border-transparent)) {
+    --qn-rim: var(--qn-wood);
+    --qn-lip: var(--qn-wood-deep);
+    outline: var(--art) solid var(--qn-rim);
+    outline-offset: calc(var(--art) * -1);
+    box-shadow: 0 var(--art) 0 var(--qn-lip);
+  }
+  .farm button:is(.border, .border-2) {
+    box-shadow: 0 calc(var(--art) * 1.5) 0 var(--qn-lip);
+  }
+  .farm :is(.border-emerald-300, .border-emerald-400, .border-emerald-500, .border-emerald-600) {
+    --qn-rim: var(--color-emerald-500);
+    --qn-lip: var(--color-emerald-800);
+  }
+  .farm :is(.border-red-200, .border-red-600) {
+    --qn-rim: var(--color-red-500);
+    --qn-lip: var(--color-red-800);
+  }
+  .farm :is(.border-indigo-200, .border-indigo-400, .border-indigo-500, .border-indigo-600) {
+    --qn-rim: var(--color-indigo-500);
+    --qn-lip: var(--color-indigo-800);
+  }
+  .farm :is(.border-amber-300, .border-amber-400, .border-amber-500, .border-yellow-400) {
+    --qn-rim: var(--color-amber-500);
+    --qn-lip: var(--color-amber-800);
+  }
+  .farm .border-orange-300 {
+    --qn-rim: var(--color-orange-500);
+    --qn-lip: var(--color-orange-700);
+  }
+  .farm .border-slate-300 {
+    --qn-rim: var(--color-slate-400);
+    --qn-lip: var(--color-slate-800);
+  }
+  .farm .border-blue-200 {
+    --qn-rim: var(--color-blue-500);
+    --qn-lip: var(--color-blue-700);
+  }
+  .farm .border-violet-400 {
+    --qn-rim: var(--color-violet-500);
+    --qn-lip: var(--color-violet-900);
+  }
+  .farm :is(.border-pink-200, .border-pink-500) {
+    --qn-rim: var(--color-pink-500);
+    --qn-lip: var(--color-pink-700);
+  }
+  .farm .border-rose-400 {
+    --qn-rim: var(--color-rose-500);
+    --qn-lip: var(--color-rose-700);
+  }
+  /* What is written into is a little deeper than the wood around it. */
+  .farm :is(input, textarea, select):is(.border, .border-2) {
+    box-shadow: inset calc(var(--art) * 1.5) calc(var(--art) * 1.5) 0 var(--qn-sunk);
+  }
+}
+.farm :is(input, textarea, select):is(.border, .border-2):focus {
+  outline: 2px solid var(--color-indigo-500);
+}
+
+.farm:not(.dark) ::placeholder {
+  color: var(--color-stone-400);
+}
+.farm.dark ::placeholder {
+  color: var(--color-stone-500);
+}
+
+/* What lets the scenery through elsewhere is solid here: there is too much going on behind it. */
+:where(.farm:not(.dark)) :is([class*=" bg-white/7"], [class*=" bg-white/8"], [class*=" bg-white/9"]) {
+  background-color: var(--color-white);
+}
+:where(.farm:not(.dark)) [class*=" bg-pink-50/"] {
+  background-color: var(--color-pink-50);
+}
+:where(.farm.dark)
+  :is(
+    [class*="dark:bg-stone-900/8"],
+    [class*="dark:bg-stone-900/9"],
+    [class*="dark:bg-stone-950/6"],
+    [class*="dark:bg-stone-950/7"],
+    [class*="dark:bg-stone-950/8"],
+    [class*="dark:bg-stone-950/9"]
+  ):where(:not(button:hover)) {
+  background-color: var(--color-stone-900);
+}
+/* So the options that were wrong don't become see-through either: they turn into plain wood … */
+.farm .opacity-60:is(.border, .border-2) {
+  --qn-rim: #b99a68;
+  --qn-lip: #94723f;
+  opacity: 1;
+  color: #5b4226;
+  background-color: #e0c999;
+}
+.farm.dark .opacity-60:is(.border, .border-2) {
+  --qn-rim: #3a2817;
+  --qn-lip: #0b0705;
+  color: #a98863;
+  background-color: #1c120a;
+}
+/* … and so does a button that can't be pressed. */
+.farm [class*="disabled:opacity-"]:disabled {
+  opacity: 1;
+  color: #8a7350;
+  background-color: #e6d3a9;
+}
+.farm.dark [class*="disabled:opacity-"]:disabled {
+  color: #7d6040;
+  background-color: #1c120a;
+}
+
+/* ---- plates, labels, the shelf ---- */
+@layer components {
+  /* Small print and controls that lie directly on the scenery. */
+  .farm .qn-plate {
+    background-color: var(--color-white);
+    box-shadow: 0 var(--art) 0 rgb(83 48 26 / 0.4);
+  }
+  .farm.dark .qn-plate {
+    background-color: var(--color-stone-900);
+    box-shadow: 0 var(--art) 0 rgb(11 7 5 / 0.6);
+  }
+  /* A whole bar of them is a board. If it is wide enough, there is room for a nail in each corner:
+     on a narrow one (a single button) they are 0 pixels wide. */
+  .farm .qn-plate.border {
+    --nail: url("./components/farm/ui/nail.png");
+    --wide: clamp(0px, (100% - 170px) * 99, var(--art) * 4);
+    background-image: var(--nail), var(--nail), var(--nail), var(--nail), var(--qn-board);
+    background-position:
+      calc(var(--art) * 1.5) calc(var(--art) * 1.5),
+      calc(100% - var(--art) * 1.5) calc(var(--art) * 1.5),
+      calc(var(--art) * 1.5) calc(100% - var(--art) * 1.5),
+      calc(100% - var(--art) * 1.5) calc(100% - var(--art) * 1.5),
+      0 0;
+    background-size:
+      calc(var(--art) * 4), calc(var(--art) * 4), calc(var(--art) * 4), calc(var(--art) * 4), calc(var(--art) * 96);
+    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+    box-shadow: 0 var(--art) 0 var(--qn-wood-deep);
+    image-rendering: pixelated;
+  }
+  /* Labels are cut from wood, with a darker edge below. */
+  .farm :where(.rounded-full:is([class*="px-"], [class*="pr-"])) {
+    box-shadow: inset 0 calc(var(--art) * -1) 0 color-mix(in srgb, currentcolor 24%, transparent);
+  }
+}
+.farm .rounded-full:is([class*="px-"], [class*="pr-"]) {
+  border-radius: calc(var(--art) * 1.5);
+}
+/* Boards of light wood, for a bench or a wall. */
+.farm {
+  --qn-birch: #f8e8c6;
+  --qn-board: url("./components/farm/ui/birch.png");
+  --qn-planks: url("./components/farm/ui/planks-day.png");
+}
+.farm.dark {
+  --qn-birch: #2b1c10;
+  --qn-board: url("./components/farm/ui/walnut.png");
+  --qn-planks: url("./components/farm/ui/planks-night.png");
+}
+.farm :is(.qn-plate.border, .qn-shelf) {
+  background-color: var(--qn-birch);
+}
+/* The scores stand on a bench (ScoreBar.jsx), whose edge runs on beyond both ends of the screen. */
+.farm .qn-shelf {
+  background-image: var(--qn-planks);
+  background-size: calc(var(--art) * 96);
+  border-image: url("./components/farm/ui/frame-day.png") 8 8 0 / calc(var(--art) * 8) calc(var(--art) * 8) 0 /
+    calc(var(--art) * 3) calc(var(--art) * 8) 0 repeat;
+  image-rendering: pixelated;
+}
+.farm.dark .qn-shelf {
+  border-image-source: url("./components/farm/ui/frame-night.png");
+}
+/* Who was quickest, and what the host asks for: painted boards in a heavy rim. */
+.farm .border-4 {
+  border-color: var(--qn-wood);
+  border-radius: calc(var(--art) * 2);
+  box-shadow:
+    0 0 0 var(--art) var(--qn-wood-deep),
+    0 calc(var(--art) * 3) 0 var(--art) var(--qn-wood-deep);
+}
+/* A scale from one end to the other lies in a trough. */
+.farm .qn-trough {
+  border-radius: var(--art);
+  box-shadow:
+    0 0 0 var(--art) var(--qn-wood),
+    0 0 0 calc(var(--art) * 2) var(--qn-wood-deep),
+    0 calc(var(--art) * 1.5) 0 calc(var(--art) * 2) var(--qn-wood-deep);
+}
+
+/* ---- a revealed answer: a note in terracotta ink, at night a slat in honey ---- */
 .farm .qn-answer {
   color: #a3440f;
+  background: none;
+  border-image: url("./components/farm/ui/note-day.png") 5 9 6 fill / calc(var(--art) * 5) calc(var(--art) * 9)
+    calc(var(--art) * 6) / calc(var(--art) * 2) 0 calc(var(--art) * 3) repeat;
+  image-rendering: pixelated;
 }
 .farm.dark .qn-answer {
   color: #ffd36b;
+  border-image-source: url("./components/farm/ui/note-night.png");
   text-shadow: 0 0 22px rgb(255 190 80 / 0.4);
+}
+.farm .qn-answer:empty {
+  border-image: none;
+}
+/* The right one jumps for joy. */
+.farm .qn-win {
+  animation: qn-jump 0.9s;
+}
+@keyframes qn-jump {
+  0% {
+    transform: scale(1.03, 0.9) translateY(4%);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  32% {
+    transform: translateY(-22%) rotate(-1.1deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  58% {
+    transform: scale(1.03, 0.91) translateY(4%);
+    animation-timing-function: ease-out;
+  }
+  76% {
+    transform: translateY(-6%) rotate(0.6deg);
+    animation-timing-function: ease-in;
+  }
+}
+
+/* ---- the big buttons: painted planks with a nail at each end ----
+   So is whatever else says `qn-plank`; its colour is that of its gradient. */
+.farm .qn-key:enabled {
+  text-shadow: 0 1px 0 rgb(43 18 10 / 0.75);
+}
+.farm :is(.qn-key:enabled, .qn-plank) {
+  background-image:
+    linear-gradient(rgb(255 240 205 / 0.42) var(--art), transparent var(--art)), url("./components/farm/ui/nail.png"),
+    url("./components/farm/ui/nail.png"),
+    linear-gradient(
+      90deg,
+      rgb(255 240 205 / 0.2) var(--art),
+      transparent var(--art) calc(100% - var(--art)),
+      rgb(43 18 10 / 0.28) 0
+    ),
+    url("./components/farm/ui/grain.png"), linear-gradient(var(--tw-gradient-stops));
+  background-position:
+    0 0,
+    calc(var(--art) * 2) 50%,
+    calc(100% - var(--art) * 2) 50%,
+    0 0,
+    0 0,
+    0 0;
+  background-size:
+    auto,
+    calc(var(--art) * 4) calc(var(--art) * 4),
+    calc(var(--art) * 4) calc(var(--art) * 4),
+    auto,
+    calc(var(--art) * 72) calc(var(--art) * 32),
+    auto;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+  image-rendering: pixelated;
+}
+/* As long as it can't be pressed, it hasn't been painted yet. */
+.farm .qn-key:disabled {
+  background:
+    linear-gradient(rgb(230 211 169 / 0.72), rgb(230 211 169 / 0.72)),
+    url("./components/farm/ui/grain.png") 0 0 / 144px 64px #e6d3a9;
+  box-shadow:
+    inset 0 0 0 2px var(--qn-wood),
+    0 2px 0 var(--qn-wood-deep);
+}
+.farm.dark .qn-key:disabled {
+  background: var(--color-stone-900);
+}
+
+/* ---- what a browser would draw in its own way ---- */
+.farm {
+  scrollbar-color: var(--qn-wood) transparent;
+}
+.farm .qn-scroll {
+  scrollbar-color: inherit;
+}
+/* A slider: a knob of turned wood in a groove. A finger gets a bigger one. */
+.farm input[type="range"] {
+  --knob: 2px;
+  height: calc(var(--knob) * 10);
+  appearance: none;
+  background:
+    linear-gradient(rgb(43 18 10 / 0.45), rgb(43 18 10 / 0.12)) 50% 50% / 100% 6px no-repeat,
+    linear-gradient(var(--qn-wood), var(--qn-wood)) 50% 50% / 100% 8px no-repeat;
+}
+.farm input[type="range"]::-webkit-slider-thumb {
+  width: calc(var(--knob) * 8);
+  height: calc(var(--knob) * 10);
+  appearance: none;
+  background: url("./components/farm/ui/knob.png") 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+.farm input[type="range"]::-moz-range-thumb {
+  width: calc(var(--knob) * 8);
+  height: calc(var(--knob) * 10);
+  border: none;
+  border-radius: 0;
+  background: url("./components/farm/ui/knob.png") 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+@media (pointer: coarse) {
+  .farm input[type="range"] {
+    --knob: 4px;
+  }
+}
+.farm input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  appearance: none;
+  border-radius: 2px;
+  background-color: var(--color-stone-50);
+  box-shadow:
+    inset 0 0 0 2px var(--qn-wood),
+    inset 4px 4px 0 var(--qn-sunk);
+}
+.farm.dark input[type="checkbox"] {
+  background-color: var(--color-stone-800);
+}
+.farm input[type="checkbox"]:checked {
+  background: url("./components/farm/ui/tick.png") 50% 50% / 16px no-repeat var(--color-indigo-600);
+  box-shadow: inset 0 0 0 2px var(--color-indigo-800);
+  image-rendering: pixelated;
+}
+
+/* ---- the map: an old one, drawn on parchment ---- */
+.farm .qn-map {
+  --qn-pin: #a3440f;
+  padding: calc(var(--art) * 3);
+}
+.farm .qn-map .leaflet-container {
+  background: #b2d2cc;
+}
+.farm.dark .qn-map .leaflet-container {
+  background: #2e2923;
+}
+/* (The tiles are grey. Their water has the faintest tinge of blue, which is enough to tell it from the land.) */
+.farm .qn-map[data-tiles="map"] .leaflet-tile-pane {
+  filter: hue-rotate(-60deg) saturate(26) brightness(0.8) sepia(0.45) brightness(1.13);
+}
+.farm.dark .qn-map[data-tiles="map"] .leaflet-tile-pane {
+  filter: sepia(0.7) hue-rotate(-8deg) saturate(1.2) brightness(1.02);
+}
+.farm .qn-map .leaflet-bar {
+  border: none;
+  box-shadow:
+    0 0 0 2px var(--qn-wood),
+    0 4px 0 var(--qn-wood-deep);
+}
+.farm .qn-map .leaflet-bar a {
+  color: var(--color-stone-700);
+  background-color: var(--color-white);
+  border-color: var(--color-stone-300);
+}
+.farm.dark .qn-map .leaflet-bar a {
+  color: var(--color-stone-300);
+  background-color: var(--color-stone-900);
+  border-color: var(--color-stone-700);
+}
+.farm .qn-map .leaflet-tooltip {
+  color: #24170c;
+  background-color: #fff8e8;
+  border-color: #fff8e8;
+  border-radius: 2px;
+}
+.farm .qn-map .leaflet-tooltip-top::before {
+  border-top-color: #fff8e8;
+}
+
+/* ---- the podium (FinalScores.jsx): bales of straw, on a beam with a row of lanterns ----
+   One pixel of the straw is as big as one of the avatars that stand on it. */
+.farm .qn-step {
+  --art: 0.125em;
+  background: url("./components/farm/ui/bales-gold.png") 0 0 / 10.5em 6em;
+  image-rendering: pixelated;
+}
+.farm .qn-step[data-place="1"] {
+  background-image: url("./components/farm/ui/bales-silver.png");
+}
+.farm .qn-step[data-place="2"] {
+  background-image: url("./components/farm/ui/bales-bronze.png");
+}
+.farm.dark .qn-step {
+  background-color: #a9b7ba;
+  background-blend-mode: multiply;
+}
+/* The number is painted on with a stencil: on straw it needs an edge. */
+.farm .qn-place {
+  --edge: 0.07em;
+  color: #7c261d;
+  text-shadow:
+    var(--edge) 0 #fff3dc,
+    calc(-1 * var(--edge)) 0 #fff3dc,
+    0 var(--edge) #fff3dc,
+    0 calc(-1 * var(--edge)) #fff3dc,
+    var(--edge) var(--edge) #fff3dc,
+    calc(-1 * var(--edge)) var(--edge) #fff3dc,
+    var(--edge) calc(-1 * var(--edge)) #fff3dc,
+    calc(-1 * var(--edge)) calc(-1 * var(--edge)) #fff3dc;
+}
+.farm .qn-chase {
+  background-image:
+    radial-gradient(circle at 0.5em 50%, #fff3c4 0.1em, #ffcf6b 0.12em 0.2em, transparent 0.24em),
+    radial-gradient(circle at 1.5em 50%, #ab6d1e 0.2em, transparent 0.24em),
+    linear-gradient(#e8bd7c 0.12em, #c98f50 0.12em 0.4em, #a9713c 0.4em 0.75em, #7f4d26 0.75em);
+  border-radius: 0;
+  box-shadow: 0 0.25em 0 #53301a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .farm :is(.qn-panel, .qn-headline)::before {
+    animation: none !important;
+  }
+  .farm .qn-panel::after {
+    display: none;
+  }
 }
