@@ -175,6 +175,16 @@ describe("getting in", () => {
     });
   });
 
+  it("reads a chat of which nobody has said how it is set, and asks about that once more", async () => {
+    const answers = [no(0, "offline"), no(503, "offline")];
+    answer = (method, path) => path === "/chat/settings" && answers.shift();
+    open(["anna"]);
+    await pass(600);
+    expect(channels).toEqual([["anna", { state: "on", id: "5" }]]);
+    await pass(20_000);
+    expect(channels.slice(1)).toEqual([["anna", expect.objectContaining({ state: "on", id: "5", followers: 10 })]]);
+  });
+
   it("doesn't rush: at most eighteen chats in ten seconds, even if it has to start all over", async () => {
     answer = (method, path, query) => path === "/users" && fine(...query.login.map((login) => ({ id: login, login })));
     open(Array.from({ length: 45 }, (_, i) => `c${i}x`));

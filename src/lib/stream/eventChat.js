@@ -245,10 +245,8 @@ export function openEventChat(
   async function join(login, chat) {
     const mine = round;
     const wanted = () => mine === round && chats.get(login) === chat;
-    const [res, set] = await Promise.all([
-      subscribe(login, chat, MESSAGE),
-      account.helix("GET", "/chat/settings", { broadcaster_id: chat.id }),
-    ]);
+    const settings = () => account.helix("GET", "/chat/settings", { broadcaster_id: chat.id });
+    const [res, set] = await Promise.all([subscribe(login, chat, MESSAGE), settings()]);
     if (!wanted()) return;
     if (res.status === 403) {
       tell(login, { state: "banned" });
@@ -258,15 +256,22 @@ export function openEventChat(
     // (A greeting proves nothing: Twitch greets everybody, and hangs up after some seconds if nothing comes of it.)
     worked = true;
     failures = chat.tries = 0;
-    tell(login, { state: "on", id: chat.id, ...(set.ok && set.data[0] && modesOf(set.data[0])) });
+    const modes = ({ ok, data }) => ok && data[0] && modesOf(data[0]);
+    tell(login, { state: "on", id: chat.id, ...modes(set) });
 
-    const follow = async (type, n) => {
+    /** What the chat can be read without: it is asked for some more times, but nothing ends because of it. */
+    const follow = async (ask, n = 0) => {
       if (!wanted()) return;
-      const { ok, status } = await subscribe(login, chat, type);
-      // (without these the chat can still be read, so nothing ends because of them)
-      if (!ok && status !== 403 && n < TRIES) later(PAUSE * 2 ** n, () => follow(type, n + 1));
+      const { ok, status } = await ask();
+      if (!ok && status !== 403 && n < TRIES) later(PAUSE * 2 ** n, () => follow(ask, n + 1));
     };
-    OTHERS.forEach((type) => follow(type, 0));
+    for (const type of OTHERS) follow(() => subscribe(login, chat, type));
+    if (!set.ok)
+      follow(async () => {
+        const late = await settings();
+        if (late.ok && wanted()) tell(login, modes(late));
+        return late;
+      });
   }
 
   const loginOf = (id) => [...chats.keys()].find((login) => chats.get(login).id === id);
