@@ -81,7 +81,7 @@ export default function StatusLine({
           <Icon size={24} strokeWidth={2.75} className={moves} />
         </span>
       )}
-      <span id={id} key={text} className="qn-pop min-w-0 flex-1 origin-left">
+      <span id={id} key={text} className="qn-pop min-w-0 flex-1 origin-left wrap-anywhere">
         <span className="block text-pretty text-lg font-bold leading-tight short:text-base short:leading-tight">
           {text}
         </span>

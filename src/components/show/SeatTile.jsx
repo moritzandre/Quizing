@@ -63,7 +63,7 @@ function Sound({ off, asleep, volume, turnOff, turnTo, slider = false }) {
           max="100"
           aria-label={t("show.seat.volume")}
           title={t("show.seat.volume")}
-          className="h-6 w-20 accent-violet-500"
+          className={`h-6 w-20 rounded-full accent-violet-500 ${FOCUS}`}
           value={Math.round(volume * 100)}
           onChange={(e) => turnTo(+e.target.value / 100)}
           onPointerUp={(e) => e.currentTarget.blur()} // (the arrow keys belong to the answers)

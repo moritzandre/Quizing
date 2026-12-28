@@ -368,7 +368,7 @@ export default function ShowPad(props) {
         role="group"
         aria-labelledby={lineId}
         // (as high as they like to be; where there is less room, they move closer together before anybody has to scroll)
-        className={`my-auto grid min-h-0 shrink py-1 ${options.length > 4 ? "auto-rows-[minmax(min-content,3rem)] gap-2" : "auto-rows-[minmax(min-content,4rem)] gap-2.5"} ${options.length > 1 ? "@xl:grid-cols-2" : ""}`}
+        className={`my-auto grid min-h-0 shrink grid-cols-1 py-1 ${options.length > 4 ? "auto-rows-[minmax(min-content,3rem)] gap-2" : "auto-rows-[minmax(min-content,4rem)] gap-2.5"} ${options.length > 1 ? "@xl:grid-cols-2" : ""}`}
       >
         {options.map((option, i) => {
           const picked = !hidden && answer === i;
@@ -421,7 +421,7 @@ export default function ShowPad(props) {
     slider: () =>
       card(
         <>
-          <div className="mb-3 flex items-start justify-between gap-4 text-sm font-semibold leading-snug text-stone-700 dark:text-stone-200">
+          <div className="mb-3 flex items-start justify-between gap-4 text-sm font-semibold leading-snug text-stone-700 wrap-anywhere dark:text-stone-200">
             <span className="min-w-0 flex-1 text-pretty text-left">{options[0] || ""}</span>
             <span className="min-w-0 flex-1 text-pretty text-right">{options[1] || ""}</span>
           </div>
@@ -435,7 +435,7 @@ export default function ShowPad(props) {
                 max="100"
                 step="1"
                 aria-labelledby={lineId}
-                className="block h-6 w-full accent-violet-500"
+                className={`block h-6 w-full rounded-full accent-violet-500 ${FOCUS}`}
                 value={value}
                 onChange={(e) => edit(+e.target.value)}
                 ref={field}

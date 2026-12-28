@@ -74,7 +74,7 @@ export default function SeatLobby({ room, row, check }) {
         {left ? t("show.seat.startsIn", { time: fmtClock(left) }) : t("start.soon")}
       </p>
       {/* (on a phone, all kinds of scenery scroll by behind it) */}
-      <h1 className="mt-2 text-balance text-3xl font-bold leading-tight tracking-tight max-sm:rounded-2xl max-sm:bg-white/80 max-sm:px-3 max-sm:py-1 sm:text-4xl max-sm:dark:bg-stone-950/70">
+      <h1 className="mt-2 text-balance text-3xl font-bold leading-tight tracking-tight wrap-anywhere max-sm:rounded-2xl max-sm:bg-white/80 max-sm:px-3 max-sm:py-1 sm:text-4xl max-sm:dark:bg-stone-950/70">
         <Words text={present?.quizTitle || show?.title || "Quiz Night"} />
       </h1>
       {cast.length > 0 && <Crew cast={cast} row={row} />}
