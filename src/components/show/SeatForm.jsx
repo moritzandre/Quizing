@@ -1,0 +1,167 @@
+/* ====================================================================
+   "WHO ARE YOU?" — before a guest is let in
+   --------------------------------------------------------------------
+   Ten seconds: a name is all it takes, everything else is there already
+   (as it was the last time, or thrown with the dice).
+   ==================================================================== */
+
+import { useEffect, useId, useState } from "react";
+import { Dices, DoorOpen } from "lucide-react";
+import { useI18n } from "../../i18n/I18nProvider.jsx";
+import { channelOf } from "../../lib/stream/irc.js";
+import { MAX_NAME } from "../../lib/stream/names.js";
+import { useEdition } from "../EditionProvider.jsx";
+import { Avatar, FOCUS, IconButton, PLAYER_COLORS, Words, cardCls, inputCls, spritesFor } from "../ui.jsx";
+import KnockButton from "./KnockButton.jsx";
+import { useDesk } from "./useFront.js";
+
+const anyOf = (list, but) => {
+  const others = list.filter((one) => one !== but);
+  return others[Math.floor(Math.random() * others.length)];
+};
+const LABEL = "mb-1 block text-sm font-semibold text-stone-700 dark:text-stone-200";
+const SMALL = "text-xs leading-snug text-stone-600 dark:text-stone-300";
+
+/**
+ * @param {object} props
+ * @param {object} props.kept What this browser remembers (`readSeat` in seatSteps.js).
+ * @param {boolean} props.busy They have just asked to come in.
+ * @param {(look: {color: string, emoji: string}) => void} props.onLook How they would look right now.
+ * @param {(card: {name: string, channel: ?string, color: string, emoji: string}) => void} props.onAsk
+ */
+export default function SeatForm({ kept, busy, onLook, onAsk }) {
+  const { t } = useI18n();
+  const { edition } = useEdition();
+  const desk = useDesk();
+  const sprites = spritesFor(edition);
+  const [name, setName] = useState(kept.name);
+  const [channel, setChannel] = useState(kept.channel);
+  const [look, setLook] = useState(() => ({
+    color: kept.color ?? anyOf(PLAYER_COLORS),
+    emoji: kept.emoji ?? anyOf(sprites),
+  }));
+  const id = useId();
+  const login = channelOf(channel);
+  const noChannel = !!channel.trim() && !login;
+  const ready = !!name.trim() && !noChannel;
+
+  useEffect(() => onLook(look), [look, onLook]);
+  const ask = (e) => {
+    e.preventDefault();
+    if (ready && !busy) onAsk({ name: name.trim(), channel: login || null, ...look });
+  };
+
+  return (
+    <form
+      onSubmit={ask}
+      className={`${cardCls} grid w-full gap-x-7 gap-y-4 p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]`}
+    >
+      <div className="md:col-span-2">
+        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <Words text={t("show.seat.hello")} />
+        </h2>
+        <p className="mt-1 text-pretty text-sm text-stone-600 sm:text-base dark:text-stone-300">
+          {t("show.seat.helloWhy")}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <label className="block">
+          <span className={LABEL}>{t("show.seat.name")}</span>
+          <input
+            type="text"
+            autoFocus={desk} // (on a phone, the keyboard would cover everything else)
+            autoComplete="nickname"
+            maxLength={MAX_NAME}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={`${inputCls} h-12 px-4 text-lg font-semibold`}
+          />
+        </label>
+        <label className="block">
+          <span className={LABEL}>{t("show.seat.channel")}</span>
+          <input
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-describedby={id}
+            aria-invalid={noChannel}
+            maxLength={200}
+            value={channel}
+            onChange={(e) => setChannel(e.target.value)}
+            onBlur={() => login && setChannel(login)}
+            className={`${inputCls} h-12 px-4 text-lg`}
+          />
+          <span
+            id={id}
+            className={`mt-1.5 block text-pretty ${noChannel ? "text-sm font-semibold text-red-700 dark:text-red-300" : SMALL}`}
+          >
+            {t(noChannel ? "show.seat.channelBad" : "show.seat.channelWhy")}
+          </span>
+        </label>
+      </div>
+
+      <fieldset aria-labelledby={`${id}-look`} className="min-w-0 md:row-span-2">
+        <div className="mb-3 flex items-center gap-3">
+          {/* it hops whenever it gets a new look */}
+          <Avatar key={look.emoji + look.color} {...look} name={name} size={60} className="qn-hop shadow-sm" />
+          <span id={`${id}-look`} className="flex-1 text-sm font-semibold text-stone-700 dark:text-stone-200">
+            {t("show.seat.look")}
+          </span>
+          <IconButton
+            type="button"
+            label={t("show.seat.dice")}
+            className="bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-100"
+            onClick={() => setLook({ color: anyOf(PLAYER_COLORS, look.color), emoji: anyOf(sprites, look.emoji) })}
+          >
+            <Dices size={22} />
+          </IconButton>
+        </div>
+        <div className="flex flex-wrap gap-1.5 xmas:gap-y-2.5 farm:gap-y-2.5">
+          {sprites.map((key) => (
+            <button
+              type="button"
+              key={key}
+              onClick={() => setLook({ ...look, emoji: key })}
+              aria-label={key}
+              aria-pressed={look.emoji === key}
+              className={`rounded-xl p-0.5 transition duration-300 ease-spring active:scale-75 ${FOCUS} ${
+                look.emoji === key
+                  ? "scale-110 bg-stone-900 ring-2 ring-stone-900 dark:bg-stone-100 dark:ring-stone-100"
+                  : "bg-stone-100 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700"
+              }`}
+            >
+              <Avatar color={look.color} emoji={key} name="" size={34} />
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {PLAYER_COLORS.map((color, i) => (
+            <button
+              type="button"
+              key={color}
+              onClick={() => setLook({ ...look, color })}
+              aria-label={t("join.colorN", { n: i + 1 })}
+              aria-pressed={look.color === color}
+              style={{ backgroundColor: color }}
+              className={`size-8 rounded-full transition duration-300 ease-spring active:scale-75 ${FOCUS} ${
+                look.color === color
+                  ? "scale-105 ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-stone-100 dark:ring-offset-stone-900"
+                  : ""
+              }`}
+            />
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="self-end">
+        <KnockButton type="submit" busy={busy} disabled={!ready}>
+          <DoorOpen size={20} />
+          {t("show.seat.ask")}
+        </KnockButton>
+        <p className={`mt-3 text-pretty ${SMALL}`}>{t("show.seat.data")}</p>
+      </div>
+    </form>
+  );
+}

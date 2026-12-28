@@ -14,22 +14,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import {
-  Check,
-  Eye,
-  EyeOff,
-  Hash,
-  Hourglass,
-  Keyboard,
-  ListChecks,
-  Loader2,
-  MapPin,
-  Mic,
-  MousePointerClick,
-  SlidersHorizontal,
-  X,
-  Zap,
-} from "lucide-react";
+import { Check, Eye, EyeOff, Hourglass, Loader2, Mic, MousePointerClick, X, Zap } from "lucide-react";
 import "../../i18n/show/seat.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { writeNumber } from "../../lib/guess.js";
@@ -40,13 +25,12 @@ import { BigBuzzer, FirstBadge } from "../kit.jsx";
 import { Avatar, Button, FOCUS, cardCls, inputCls } from "../ui.jsx";
 import { useAnswer } from "../useAnswer.js";
 import StatusLine, { Key } from "./StatusLine.jsx";
+import { HAND_ICONS } from "./handIcons.js";
 import { LETTERS, TAP, focusOf, keyAct } from "./padKeys.js";
 import { useDesk, useFront } from "./useFront.js";
 
 /** So long (ms) a press of the buzzer may be under way; then it is lost, and can be pressed again. */
 const PRESSED = 4000;
-
-const ICONS = { choice: ListChecks, number: Hash, text: Keyboard, slider: SlidersHorizontal, map: MapPin };
 
 /** An eye to hold: `look(true)` while it is pressed, with a finger, the mouse or a key. */
 function Peek({ look, label }) {
@@ -87,6 +71,8 @@ function Peek({ look, label }) {
  * @param {boolean} [props.keys] It listens to the keyboard. What it takes, nobody else on the page hears about.
  * @param {boolean} [props.hideMine] What was picked is only shown while the eye is held down.
  * @param {boolean} [props.open] false = there is nothing to answer here yet, whatever the host asks.
+ * @param {boolean} [props.still] Something else is in front of it for a while: it looks as it did, but doesn't listen.
+ * @param {boolean} [props.trial] The buzzer is only tried out, before the game.
  * @param {string} [props.id] The name of what is there while nothing is asked: a new one flies in.
  * @param {?{mood: string, icon: ?React.ElementType, text: string, more?: string}} [props.idle] What the line on top
  *   says then (see StatusLine.jsx).
@@ -95,7 +81,7 @@ function Peek({ look, label }) {
  */
 export default function ShowPad(props) {
   const { state, deviceId, me, on, late = false, signs, keys = false, hideMine = false } = props;
-  const { open = true, id = "idle", idle = null, className = "", children } = props;
+  const { open = true, still = false, trial = false, id = "idle", idle = null, className = "", children } = props;
   const { t, lang } = useI18n();
   const front = useFront();
   const desk = useDesk();
@@ -154,7 +140,7 @@ export default function ShowPad(props) {
   const listen = useRef(null);
   listen.current = {
     keydown(e) {
-      if (!ask || document.querySelector('[aria-modal="true"]')) return;
+      if (!ask || still || document.querySelector('[aria-modal="true"]')) return;
       const focus = focusOf(document.activeElement);
       const now = { phase, turn, count: options.length, signs, sent: answerSent, focus };
       const { act, at, tap } = keyAct(e, now) ?? {};
@@ -196,8 +182,8 @@ export default function ShowPad(props) {
   // At a computer, whoever is asked to type can type right away. (On a phone, the keyboard would cover everything.)
   const typing = ["number", "text", "slider"].includes(phase);
   useEffect(() => {
-    if (ask && typing && hand) field.current?.focus({ preventScroll: true });
-  }, [ask, typing, hand]);
+    if (ask && typing && hand && !still) field.current?.focus({ preventScroll: true });
+  }, [ask, typing, hand, still]);
 
   /* ---- how things stand, in one line ---- */
   const list = signs || LETTERS;
@@ -236,12 +222,13 @@ export default function ShowPad(props) {
         ...(faster ? { text: t("show.seat.theirs", { name: faster.name }) } : {}),
       };
     if (buzzing && turn === "out") return says("stop", X, "out", mine.retry ? "outAgain" : "outWhy");
+    if (trial) return says("go", Zap, hand ? "pressKey" : "pressTap", "trialWhy");
     if (buzzing && pressed) return says("wait", Loader2, "pressed", "pressedWhy");
     if (buzzing) return says("go", Zap, "free", hand ? "freeKey" : "freeTap");
     if (sent && late) return says("wait", Loader2, "late", "lateWhy");
     if (sent) return says("good", Check, "in", "inWhy");
     return {
-      ...says("go", mine.quick ? Zap : ICONS[phase], phase),
+      ...says("go", mine.quick ? Zap : HAND_ICONS[phase], phase),
       more: [mine.quick && t("show.seat.quick"), how()].filter(Boolean).join(" "),
     };
   };
@@ -345,7 +332,7 @@ export default function ShowPad(props) {
     free: () => (
       <div className={middle}>
         <div
-          className={`flex w-full transition-transform ease-spring ${held ? "scale-90 duration-75" : "duration-300"}`}
+          className={`qn-buzzer flex w-full transition-transform ease-spring ${held ? "scale-90 duration-75" : "duration-300"}`}
         >
           <BigBuzzer color={me.color} label={t("show.seat.buzz")} onClick={buzz} />
         </div>
@@ -364,7 +351,8 @@ export default function ShowPad(props) {
         data-options
         role="group"
         aria-labelledby={lineId}
-        className={`my-auto grid py-1 ${options.length > 4 ? "gap-2" : "gap-2.5"} ${options.length > 1 ? "@xl:grid-cols-2" : ""}`}
+        // (as high as they like to be; where there is less room, they move closer together before anybody has to scroll)
+        className={`my-auto grid min-h-0 shrink py-1 ${options.length > 4 ? "auto-rows-[minmax(min-content,3rem)] gap-2" : "auto-rows-[minmax(min-content,4rem)] gap-2.5"} ${options.length > 1 ? "@xl:grid-cols-2" : ""}`}
       >
         {options.map((option, i) => {
           const picked = !hidden && answer === i;
@@ -378,9 +366,7 @@ export default function ShowPad(props) {
                 if (hand) e.currentTarget.blur(); // (the ring around it would tell as well)
               }}
               className={`flex w-full items-center gap-3 rounded-2xl border-2 text-left font-semibold leading-snug transition duration-300 ease-spring ${FOCUS} ${
-                options.length > 4
-                  ? "min-h-12 px-2.5 py-0.5 text-base"
-                  : "min-h-16 px-3.5 py-2 text-lg short:min-h-14 short:py-1"
+                options.length > 4 ? "px-2.5 py-0.5 text-base" : "px-3.5 py-1 text-lg"
               } ${hideMine ? "" : "active:scale-95"} ${
                 picked
                   ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950 dark:text-indigo-100"

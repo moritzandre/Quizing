@@ -1,0 +1,98 @@
+/* ====================================================================
+   A GUEST'S PAGE: where the stage, their own place and the pad are
+   --------------------------------------------------------------------
+   A streamer has many windows open, so it goes by the shape of this one: the
+   pad stands beside the stage if there is room for it, otherwise below.
+   `.qn-desk` is the whole page (Seat.jsx), `.qn-table` what there is once
+   somebody is in (SeatTable.jsx). Its parts say who they are (`data-part`),
+   and it says what is going on (`data-at`).
+   ==================================================================== */
+
+/* With the whole screen for this page, all of it is larger: there is room, and it is read from further away. In a very low
+   window (a phone that is held sideways) it is a little smaller. */
+@media (width >= 1600px) and (height >= 850px) {
+  html:has(.qn-desk) {
+    font-size: 118.75%;
+  }
+}
+@media (height < 480px) {
+  html:has(.qn-desk) {
+    font-size: 87.5%;
+  }
+}
+
+.qn-table {
+  display: grid;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0.5rem;
+}
+.qn-table > [data-part="stage"] {
+  grid-area: stage;
+}
+.qn-table > [data-part="me"] {
+  grid-area: me;
+}
+.qn-table > [data-part="pad"] {
+  grid-area: pad;
+}
+
+/* a phone: the stage on top, and what a thumb has to reach at the bottom */
+@media (width < 640px) and (max-aspect-ratio: 6/5) {
+  .qn-table {
+    grid-template: "stage" 35dvh "me" auto "pad" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  /* before the game it is something to read, from top to bottom */
+  .qn-table[data-at="lobby"] {
+    height: auto;
+    min-height: 100%;
+    grid-template: "me" auto "pad" auto "stage" 1fr / minmax(0, 1fr);
+    padding-bottom: 24vh;
+  }
+}
+
+/* half a screen, or a tablet: the stage across, below it the own place beside the pad */
+@media (width >= 640px) and (max-aspect-ratio: 6/5) {
+  .qn-table {
+    gap: 0.75rem;
+    padding: 0.75rem;
+    grid-template: "stage stage" minmax(0, 1fr) "me pad" minmax(19rem, 39dvh) / 20rem minmax(0, 1fr);
+  }
+  .qn-table > [data-part="me"] {
+    align-self: start;
+  }
+}
+
+/* a screen of its own, or a phone that is held sideways */
+@media (min-aspect-ratio: 6/5) {
+  .qn-table {
+    gap: 0.625rem 0.75rem;
+    padding: 0.625rem 0.75rem;
+    grid-template: "stage me" auto "stage pad" minmax(0, 1fr) / minmax(0, 1fr) clamp(18.5rem, 27vw, 26rem);
+  }
+}
+
+/* Everything makes way for a flight, or for a break. When it is over, the stage is simply there (the flight ends
+   where that begins), and the rest comes back to its place. */
+.qn-table > * {
+  transition:
+    opacity 0.45s ease-out,
+    translate 0.7s var(--ease-glide);
+}
+.qn-table:is([data-at="flight"], [data-at="pause"], [data-at="thanks"]) > :is([data-part="me"], [data-part="pad"]) {
+  opacity: 0;
+  translate: 0 2rem;
+}
+.qn-table:is([data-at="pause"], [data-at="thanks"]) > [data-part="stage"] {
+  opacity: 0;
+}
+.still .qn-table > * {
+  transition: none;
+}
+
+/* The buzzer has a size of its own. In a very low window it gives way a little. */
+@media (height < 480px) {
+  .qn-table .qn-buzzer {
+    zoom: 0.62;
+  }
+}
