@@ -7,11 +7,12 @@
    that was asleep is right again at once. Only stars, snow, sparks and smoke
    have a life of their own.
 
-   A game is `{ layout, needs(n), start(stage) }`:
+   A game is `{ layout, needs(n, wide), start(stage) }`:
      layout  "lanes" (one row per player) or "columns": where the names go
              (ArcadeRecap.jsx)
-     needs   the art pixels it can't do without for n players; how big a
-             pixel is on the screen follows from that
+     needs   the art pixels it can't do without for n players (on a screen
+             that is so many times as wide as high); how big a pixel is on
+             the screen follows from that
      start   builds everything for a size and returns `{ draw, step }`:
              `draw(ctx, {t, dt, p})` paints a frame, `step(player, k)` is
              told when the k-th of a player's `steps` has happened (an
@@ -125,7 +126,7 @@ export function playGame(canvas, game, players, { cabinet, clock, round, onScore
     const cw = holder.clientWidth;
     const ch = holder.clientHeight;
     if (!cw || !ch) return;
-    const need = game.needs(n);
+    const need = game.needs(n, cw / ch);
     const half = devicePixelRatio >= 2 ? 2 : 1; // a phone shows half pixels just as sharply
     const px = clamp(Math.floor(Math.min(cw / need.w, ch / need.h) * half) / half, 1, 8);
     const sub = px % 1 ? px * 2 : Math.min(px, 4); // the canvas is finer than the art, so that things glide

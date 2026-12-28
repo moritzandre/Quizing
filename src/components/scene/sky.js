@@ -81,8 +81,8 @@ export function cloudSea(w, h, size, tones, rnd) {
   return paintPuffs(w, h, fluffy(puffs, rnd), tones, { loop: true, deep: 0.45 });
 }
 
-/** One cloud, `w` wide. */
-export function oneCloud(w, tones, rnd) {
+/** One cloud, `w` wide; below it is flat, or, if it is a `loose` one, as fluffy as everywhere else. */
+export function oneCloud(w, tones, rnd, loose = false) {
   const h = Math.round(w * 0.46);
   const puffs = [];
   for (let i = 0; i < 7; i++) {
@@ -91,6 +91,7 @@ export function oneCloud(w, tones, rnd) {
     const r = h * (0.12 + 0.24 * swell) * (0.8 + rnd() * 0.4);
     puffs.push([w * (0.14 + f * 0.72), h * (0.88 - 0.2 * swell * rnd()) - r * 0.6, r]);
   }
+  if (loose) return paintPuffs(w, h, fluffy(puffs, rnd, true), tones, { deep: 0.62 });
   return paintPuffs(w, h, fluffy(puffs, rnd), tones, { deep: 0.62, foot: Math.round(h * 0.86) });
 }
 
