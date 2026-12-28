@@ -1,0 +1,298 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { openChannel } from "./channel.js";
+
+/* What Twitch answers, one answer per question; everything it was asked is kept, with the second it came in. */
+let asked, answers, who, channel, begin;
+const fine = (...data) => ({ ok: true, status: 200, data });
+const REASONS = { 400: "failed", 401: "scope", 403: "unavailable", 404: "failed", 429: "limit" };
+const no = (status) => ({ ok: false, status, reason: REASONS[status], message: "" });
+const helix = async (method, path, query, body) => {
+  if (!who) return { ok: false, status: 401, reason: "gone", message: "" };
+  asked.push({ to: `${method} ${path}`, query, body, at: Math.round((Date.now() - begin) / 1000) });
+  return answers.length ? answers.shift() : fine();
+};
+const every = (ms, act) => {
+  const timer = setInterval(() => act(ms), ms);
+  return () => clearInterval(timer);
+};
+/** The answer to something that may take a while. */
+const inTime = async (promise, ms = 1000) => {
+  await vi.advanceTimersByTimeAsync(ms);
+  return Promise.race([promise, Promise.resolve("still waiting")]);
+};
+const sent = { is_sent: true, message_id: "m", drop_reason: null };
+const unnamed = (n) => `Player ${n}`;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  [asked, answers, who, begin] = [[], [], { id: "1" }, Date.now()];
+  channel = openChannel({ get: () => ({ who }), helix }, { every, unnamed });
+});
+afterEach(() => vi.useRealTimers());
+
+describe("a message", () => {
+  it("goes into the host's own chat, and says who writes", async () => {
+    answers = [fine(sent), fine()];
+    expect(await channel.say(" Round 2\nof 6 ")).toEqual({ ok: true });
+    expect(await channel.announce("The end")).toEqual({ ok: true });
+    expect(asked).toEqual([
+      {
+        to: "POST /chat/messages",
+        query: {},
+        body: { broadcaster_id: "1", sender_id: "1", message: "[Quiz-Bot] Round 2 of 6" },
+        at: 0,
+      },
+      {
+        to: "POST /chat/announcements",
+        query: { broadcaster_id: "1", moderator_id: "1" },
+        body: { message: "[Quiz-Bot] The end" },
+        at: 0,
+      },
+    ]);
+  });
+
+  it("isn't sent if Twitch has dropped it, even though it says 200", async () => {
+    answers = [fine({ is_sent: false, drop_reason: { code: "automod_held", message: "…" } })];
+    expect(await channel.say("Hello")).toEqual({ ok: false, reason: "dropped", why: "automod_held" });
+    answers = [fine()];
+    expect(await inTime(channel.say("Hello"), 2000)).toEqual({ ok: false, reason: "dropped", why: "" });
+  });
+
+  it("is worth reading even if it can't be pinned", async () => {
+    answers = [no(400), fine(sent)];
+    expect(await channel.say("Hello", { pin: true })).toEqual({ ok: true });
+    expect(asked.map(({ body }) => body.pin)).toEqual([true, undefined]);
+  });
+
+  it("waits for the one before, but nobody waits for long", async () => {
+    answers = Array(20).fill(fine(sent));
+    const all = Array.from({ length: 10 }, () => channel.say("Hello"));
+    const loud = Promise.all([channel.announce("One"), channel.announce("Two")]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    const results = await Promise.all(all);
+    expect(results.map((r) => r.reason ?? "sent")).toEqual([...Array(7).fill("sent"), ...Array(3).fill("limit")]);
+    const times = asked.filter(({ to }) => to === "POST /chat/messages").map(({ at }) => at);
+    expect(times).toHaveLength(7);
+    times.slice(1).forEach((at, i) => expect(at - times[i]).toBeGreaterThanOrEqual(1));
+    expect(await loud).toEqual([{ ok: true }, { ok: true }]);
+    const [one, two] = asked.filter(({ to }) => to.endsWith("announcements")).map(({ at }) => at);
+    expect(two - one).toBeGreaterThanOrEqual(2);
+  });
+
+  it("isn't sent without words, nor without anybody who is logged in", async () => {
+    expect(await channel.say("  ")).toEqual({ ok: false, reason: "failed" });
+    who = null;
+    expect(await channel.say("Hello")).toEqual({ ok: false, reason: "gone" });
+    expect(await channel.announce("Hello")).toEqual({ ok: false, reason: "gone" });
+    expect(await channel.nextAd()).toEqual({ ok: false, reason: "gone" });
+    expect(asked).toEqual([]);
+  });
+});
+
+describe("a clip", () => {
+  const made = fine({ id: "Slug", edit_url: "https://www.twitch.tv/host/clip/Slug" });
+  const ready = fine({ id: "Slug", url: "https://clips.twitch.tv/Slug" });
+
+  it("is there when Twitch has made it, and pressing twice doesn't make two", async () => {
+    answers = [made, fine(), fine(), ready];
+    const [first, second] = [channel.makeClip("The finale"), channel.makeClip("The finale")];
+    await vi.advanceTimersByTimeAsync(20_000);
+    const clip = { ok: true, url: "https://clips.twitch.tv/Slug", edit: "https://www.twitch.tv/host/clip/Slug" };
+    expect(await Promise.all([first, second])).toEqual([clip, clip]);
+    expect(asked[0].query).toEqual({ broadcaster_id: "1", duration: 45, title: "The finale" });
+    expect(asked.map(({ to, at }) => [to, at])).toEqual([
+      ["POST /clips", 0],
+      ["GET /clips", 5],
+      ["GET /clips", 10],
+      ["GET /clips", 15],
+    ]);
+  });
+
+  it("does without its title if that is the problem", async () => {
+    answers = [no(400), made, ready];
+    expect(await inTime(channel.makeClip("Rude"), 6000)).toMatchObject({ ok: true });
+    expect(asked[1].query).toEqual({ broadcaster_id: "1", duration: 45 });
+  });
+
+  it.each([
+    ["the channel isn't live", [no(404)], "notLive"],
+    ["clips are switched off", [no(403)], "unavailable"],
+    ["nothing has come of it within a minute", [made], "failed"],
+  ])("says so when %s", async (_, given, reason) => {
+    answers = given;
+    expect(await inTime(channel.makeClip(), 65_000)).toEqual({ ok: false, reason });
+  });
+
+  it("leads nowhere but to Twitch", async () => {
+    answers = [fine({ id: "x", edit_url: "javascript:alert(1)" }), fine({ url: "https://twitch.tv.example/x" })];
+    expect(await inTime(channel.makeClip(), 6000)).toEqual({ ok: true, url: "", edit: "" });
+  });
+});
+
+describe("the next ad break", () => {
+  it.each([
+    [
+      { next_ad_at: 1_800_000_000, duration: 90 },
+      { at: 1_800_000_000_000, seconds: 90 },
+    ],
+    [
+      { next_ad_at: "2027-01-15T08:00:00Z", duration: "60" },
+      { at: 1_800_000_000_000, seconds: 60 },
+    ],
+    [
+      { next_ad_at: 0, duration: 0 },
+      { at: null, seconds: 0 },
+    ],
+    [{ next_ad_at: "" }, { at: null, seconds: 0 }],
+    [undefined, { at: null, seconds: 0 }],
+  ])("is read out of %j", async (data, expected) => {
+    answers = [fine(...(data ? [data] : []))];
+    expect(await channel.nextAd()).toEqual({ ok: true, ...expected });
+  });
+
+  it("isn't known everywhere", async () => {
+    answers = [no(400), no(403)];
+    for (let i = 0; i < 2; i++) expect(await channel.nextAd()).toEqual({ ok: false, reason: "unavailable" });
+  });
+});
+
+describe("shout-outs", () => {
+  const steps = [];
+  const onStep = ({ id, ok, reason, left }) => steps.push([id, ok ? "done" : reason, left]);
+  beforeEach(() => (steps.length = 0));
+
+  it("come one after the other, more than two minutes apart, and nobody gets two within the hour", async () => {
+    const all = channel.shoutOut(["2", "3", "1", "2", "4"], { onStep });
+    const again = channel.shoutOut(["3"], { onStep }); // pressed twice
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(await Promise.all([all, again])).toEqual([{ ok: true }, { ok: true }]);
+    expect(asked[0].query).toEqual({ from_broadcaster_id: "1", to_broadcaster_id: "2", moderator_id: "1" });
+    expect(steps).toEqual([
+      ["2", "done", 2],
+      ["3", "done", 1],
+      ["4", "done", 0],
+    ]);
+    asked.slice(1).forEach(({ at }, i) => expect(at - asked[i].at).toBeGreaterThanOrEqual(121));
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(await channel.shoutOut(["3"])).toEqual({ ok: true });
+    expect(asked).toHaveLength(4);
+  });
+
+  it("stop when the channel isn't live, and can start at once when it is", async () => {
+    answers = [no(400)];
+    expect(await channel.shoutOut(["2", "3"], { onStep })).toEqual({ ok: false, reason: "notLive" });
+    expect(steps).toEqual([["2", "notLive", 1]]);
+    expect(await channel.shoutOut(["2"], { onStep })).toEqual({ ok: true });
+  });
+
+  it("don't stop for good because whoever has asked for one has stumbled over it", async () => {
+    const stumble = () => {
+      throw new Error("too fast");
+    };
+    await expect(channel.shoutOut(["2"], { onStep: stumble })).rejects.toThrow("too fast");
+    expect(await inTime(channel.shoutOut(["3"], { onStep }), 130_000)).toEqual({ ok: true });
+    expect(steps).toEqual([["3", "done", 0]]);
+  });
+
+  it("try once more if the host has done one by hand", async () => {
+    answers = [no(429), fine(), no(429), no(429), fine()];
+    const all = channel.shoutOut(["2", "3", "4"], { onStep });
+    expect(await inTime(all, 15 * 60_000)).toEqual({ ok: false, reason: "limit" });
+    expect(steps).toEqual([
+      ["2", "done", 2],
+      ["3", "limit", 1],
+      ["4", "done", 0],
+    ]);
+  });
+});
+
+describe("a prediction", () => {
+  const players = [
+    { id: "a", name: "Anna" },
+    { id: "b", name: "Ben" },
+    { id: "c", name: "Ben" },
+    { id: "d", name: "\u200b" },
+    { id: "e", name: "\u{1F600}".repeat(20) },
+  ];
+  const named = ["Anna", "Ben", "Ben (2)", "Player 4", `${"\u{1F600}".repeat(12)}…`];
+  const running = (titles, more) => ({
+    id: "p1",
+    status: "ACTIVE",
+    outcomes: titles.map((title, i) => ({ id: `o${i + 1}`, title })),
+    ...more,
+  });
+  const open = (more) => channel.prediction.open({ title: "Who wins the quiz?", players, ...more });
+  const resolve = (winner) => channel.prediction.resolve({ players, winner });
+  const settled = () => asked.filter(({ to }) => to === "PATCH /predictions").map(({ body }) => body);
+
+  it("is about the players, and is settled with the one who has won", async () => {
+    answers = [
+      fine({ id: "old", status: "RESOLVED", outcomes: [] }),
+      fine(running(named)),
+      fine(running(named)),
+      fine(),
+    ];
+    expect(await open()).toEqual({ ok: true });
+    expect(asked[1].body).toEqual({
+      broadcaster_id: "1",
+      title: "Who wins the quiz?",
+      outcomes: named.map((title) => ({ title })),
+      prediction_window: 120,
+    });
+    expect(await resolve("c")).toEqual({ ok: true });
+    expect(settled()).toEqual([{ broadcaster_id: "1", id: "p1", status: "RESOLVED", winning_outcome_id: "o3" }]);
+  });
+
+  it("calls the players by number if Twitch doesn't like a name", async () => {
+    answers = [fine(), no(400), fine(running([]))];
+    expect(await open()).toEqual({ ok: true });
+    expect(asked[2].body.outcomes.map(({ title }) => title)).toEqual([1, 2, 3, 4, 5].map(unnamed));
+  });
+
+  it.each([
+    ["nobody has won", null],
+    ["somebody has won who has come later", "f"],
+  ])("gives everybody their points back when %s", async (_, winner) => {
+    answers = [fine(), fine(running(named)), fine(running(named, { status: "LOCKED" })), fine()];
+    await open();
+    expect(await resolve(winner)).toEqual({ ok: true });
+    expect(settled()).toEqual([{ broadcaster_id: "1", id: "p1", status: "CANCELED" }]);
+  });
+
+  it("is found again after the page has been loaded anew, by the names in it", async () => {
+    for (const titles of [named, [1, 2, 3, 4, 5].map(unnamed)]) {
+      answers = [fine(running(titles)), fine(running(titles)), fine()];
+      expect(await open()).toEqual({ ok: true }); // it is open, and stays the only one
+      const later = [...players, { id: "f", name: "Late" }];
+      expect(await channel.prediction.resolve({ players: later, winner: "b" })).toEqual({ ok: true });
+      expect(settled().pop()).toMatchObject({ status: "RESOLVED", winning_outcome_id: "o2" });
+    }
+    expect(asked.some(({ to }) => to === "POST /predictions")).toBe(false);
+  });
+
+  it("isn't mistaken for one that the host has started by hand", async () => {
+    const theirs = running(["Yes", "No"]);
+    answers = [fine(theirs), fine(theirs), fine(theirs), fine({ ...theirs, outcomes: undefined })];
+    expect(await open()).toEqual({ ok: false, reason: "busy" });
+    expect(await resolve("a")).toEqual({ ok: true });
+    for (let i = 0; i < 2; i++) expect(await channel.prediction.cancel({ players })).toEqual({ ok: true });
+    expect(settled()).toEqual([]);
+  });
+
+  it("isn't there for everybody", async () => {
+    answers = [no(400), no(403), fine(), no(400), no(400)];
+    expect(await channel.prediction.look()).toEqual({ ok: false, reason: "unavailable" });
+    expect(await open()).toEqual({ ok: false, reason: "unavailable" });
+    expect(await open()).toEqual({ ok: false, reason: "unavailable" });
+    asked = [];
+    for (const some of [players.slice(0, 1), [...players, ...players, players[0]]])
+      expect(await open({ players: some })).toEqual({ ok: false, reason: "players" });
+    expect(asked).toEqual([]);
+  });
+
+  it("is opened once, however often somebody presses", async () => {
+    answers = [fine(), fine(running(named)), fine(running(named))];
+    expect(await Promise.all([open(), open()])).toEqual([{ ok: true }, { ok: true }]);
+    expect(asked.map(({ to }) => to)).toEqual(["GET /predictions", "POST /predictions", "GET /predictions"]);
+  });
+});

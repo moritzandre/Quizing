@@ -106,8 +106,10 @@ describe("chatMessage", () => {
     expect(said("id=1;emotes=emotesv2_ab12:8-10", "@Anna b LUL")).toMatchObject({ text: "b LUL", words: "b    " });
   });
 
-  it("knows bots that say so, and copes with a message without anything", () => {
+  it("knows bots that say so, what the app has written itself, and copes with a message without anything", () => {
     expect(said("id=1;badges=bot-badge/1", "hello").bot).toBe(true);
+    expect(said("id=1;badges=broadcaster/1", "[Quiz-Bot] Round 2 of 6: Music").bot).toBe(true);
+    expect(said("id=1;badges=broadcaster/1", "Quiz-Bot is typing").bot).toBe(false);
     expect(chatMessage(readLine("PRIVMSG"))).toMatchObject({ id: "", key: "", user: "", name: "", text: "" });
   });
 });

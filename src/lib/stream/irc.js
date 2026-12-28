@@ -54,6 +54,11 @@ function withoutEmotes(text, emotes) {
   for (const [, from, to] of emotes.matchAll(/[:,](\d+)-(\d+)/g)) letters.fill(" ", Number(from), Number(to) + 1);
   return letters.join("");
 }
+/**
+ * Every message that the app itself writes into a chat begins like this (herald.js). It comes back with all the others,
+ * under the host's name, and must never be taken for an answer.
+ */
+export const MARK = "[Quiz-Bot]";
 /** What is written with "/me" comes wrapped up like this. */
 const ME = "\u0001ACTION ";
 /** An answer to somebody begins with their name: "@Anna B". */
@@ -84,7 +89,7 @@ export function chatMessage({ tags, from, params }) {
     home: tags["source-room-id"] || tags["room-id"] || "",
     text: toNobody(line),
     words: toNobody(withoutEmotes(line, tags.emotes)),
-    bot: wears("bot-badge"),
+    bot: wears("bot-badge") || line.startsWith(MARK),
     mod: ["broadcaster", "moderator", "lead_moderator"].some(wears),
     known: ["broadcaster", "moderator", "lead_moderator", "vip", "subscriber", "founder"].some(wears),
   };
