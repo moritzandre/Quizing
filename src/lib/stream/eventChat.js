@@ -27,7 +27,7 @@ import { chatMessage } from "./irc.js";
 
 const SERVER = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
 /** Where Twitch may ask us to move to. */
-const ITS_OWN = /^wss:\/\/([\w-]+\.)*twitch\.tv([:/?]|$)/;
+const ITS_OWN = /^wss:\/\/([\w-]+\.)*twitch\.tv(:\d+)?([/?]|$)/;
 const READ = "user:read:chat";
 /** What we want to hear from every chat. Asking for its messages is what lets us in; the others come after that. */
 const MESSAGE = "channel.chat.message";

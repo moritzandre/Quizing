@@ -423,10 +423,39 @@ describe("staying in", () => {
     expect(sockets).toHaveLength(2);
   });
 
+  it("moves on in the middle of a move, and starts all over when nobody is where it should go", async () => {
+    const move = (from, id) =>
+      from.note("session_reconnect", { session: { reconnect_url: `wss://eventsub.wss.twitch.tv/ws?id=${id}` } });
+    open(["anna"]);
+    await pass(600);
+    asked = [];
+    move(sockets[0], "x");
+    move(sockets[0], "x"); // (Twitch may say everything twice)
+    await pass(100);
+    move(sockets[1], "y");
+    await pass(100);
+    for (const socket of sockets) say(written({ id: "m1" }), socket);
+    await pass(5000);
+    expect(sockets.map((s) => s.readyState)).toEqual([3, 3, 1]);
+    expect(asked).toEqual([]);
+
+    greeted = false;
+    move(sockets[2], "z");
+    await pass(14_000);
+    say(written({ id: "m2" }), sockets[2]); // until somebody greets, the old one goes on
+    await pass(100);
+    greeted = true;
+    await pass(6000);
+    expect(messages.map((m) => m.key)).toEqual(["m1", "m2"]);
+    expect(sockets.map((s) => s.readyState)).toEqual([3, 3, 3, 3, 1]);
+    expect(entries().map((e) => e.body.transport.session_id)).toEqual(["s5"]);
+    expect(links.at(-1)).toBe("on");
+  });
+
   it("goes nowhere else, whoever says so", async () => {
     open(["anna"]);
     await pass(600);
-    for (const reconnect_url of ["wss://evil.example/?twitch.tv/", undefined]) {
+    for (const reconnect_url of ["wss://evil.example/?twitch.tv/", "wss://twitch.tv:443@evil.example/", undefined]) {
       sockets.at(-1).note("session_reconnect", { session: { reconnect_url } });
       await pass(600);
       expect(sockets.at(-1).url).toBe(sockets[0].url);
