@@ -3,7 +3,7 @@
    --------------------------------------------------------------------
    A show works without it. With it, the app reads the chats in the way that
    Twitch documents (eventChat.js) and can do a few things in the host's own
-   channel (channel.js). Only the host logs in, never a guest or a viewer.
+   channel (ownChannel.js). Only the host logs in, never a guest or a viewer.
 
    There is no server behind this page, so there is no secret either: the
    log-in is the kind that Twitch has for such pages (authorization code with
@@ -44,7 +44,7 @@ export const TROUBLES = [
   "scope", // Twitch hasn't allowed this
   "limit", // too much at once
   "unavailable", // not for this channel
-  // the host's own channel (channel.js)
+  // the host's own channel (ownChannel.js)
   "dropped", // Twitch hasn't shown the message
   "notLive", // only while the channel is live
   "busy", // there is a prediction already

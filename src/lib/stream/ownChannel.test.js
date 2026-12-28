@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { openChannel } from "./channel.js";
+import { openChannel } from "./ownChannel.js";
 
 /* What Twitch answers, one answer per question; everything it was asked is kept, with the second it came in. */
 let asked, answers, who, channel, begin;

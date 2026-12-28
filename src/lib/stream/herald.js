@@ -5,7 +5,7 @@
    itself during a show: how to play along, which round begins, who leads,
    who has won. And it can do some other things in the host's own channel.
    Here is what there is, which permission each of them needs, and what is
-   said when; nothing here talks to Twitch (that is channel.js).
+   said when; nothing here talks to Twitch (that is ownChannel.js).
 
    It is the host's name that stands in front of every message. So:
 

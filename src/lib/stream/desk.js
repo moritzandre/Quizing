@@ -1,7 +1,7 @@
 /* ====================================================================
    THE HOST'S DESK ON TWITCH
    --------------------------------------------------------------------
-   Here the account (account.js), the host's channel (channel.js) and the
+   Here the account (account.js), the host's channel (ownChannel.js) and the
    herald (herald.js) sit together, with what the host has switched on. The
    show only says what is happening ("round 3 begins"), and whatever has
    been switched on for that moment gets done.
@@ -18,7 +18,6 @@
 import { leadersOf, rankStandings } from "../model.js";
 import { ticking } from "../ticker.js";
 import { idsOf, openAccount } from "./account.js";
-import { openChannel } from "./channel.js";
 import {
   BEHIND,
   EXTRAS,
@@ -31,6 +30,7 @@ import {
   playsAlong,
   usualText,
 } from "./herald.js";
+import { openChannel } from "./ownChannel.js";
 import { openReader } from "./reader.js";
 
 /**
