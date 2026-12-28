@@ -24,6 +24,7 @@
 import { ticking } from "../ticker.js";
 import { idsOf } from "./account.js";
 import { chatMessage } from "./irc.js";
+import { trim } from "./once.js";
 
 const SERVER = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
 /** Where Twitch may ask us to move to. */
@@ -51,11 +52,6 @@ const OVERLAP = 3000;
 const PAUSE = 5000;
 /** … and after so many times this way doesn't work, unless it has worked before and only the network is gone. */
 const TRIES = 4;
-/** How many messages are remembered, so that none counts twice. */
-const MEMORY = 20_000;
-
-/** A list that forgets its oldest entries. */
-const trim = (list) => list.size > MEMORY && list.delete(list.keys().next().value);
 
 /** How a chat is set, in the words of `chatModes`. (Twitch has two names for two of them: in an answer, and in the news.) */
 const modesOf = (set) => ({

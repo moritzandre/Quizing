@@ -23,8 +23,8 @@ const text = (most) => (raw) => (typeof raw === "string" ? raw.slice(0, most) : 
 
 /** Which question somebody means. */
 const qKey = like(/^[\w./:-]{1,60}$/);
-/** Which option, how much, or what they have typed. */
-const value = (raw) => number(1e15)(raw) ?? text(200)(raw);
+/** Which option, how much (even if it is the number of atoms), or what they have typed. */
+const value = (raw) => number(1e100)(raw) ?? text(200)(raw);
 /** What goes with a command: a few numbers and words. */
 const args = (raw) =>
   raw && typeof raw === "object"

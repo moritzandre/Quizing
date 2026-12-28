@@ -78,12 +78,13 @@ const LETTERS = "ABCDEFGH";
 /**
  * What stands in front of the options: letters at one question, digits at the next. Twitch swallows a message that is
  * the same as the one its author sent less than half a minute ago, so somebody who thinks "B" twice in a row would vote
- * only once. (Both always count, whatever is on the screen.) Options that are digits or letters themselves decide it.
+ * only once. (Both always count, whatever is on the screen.) Options that begin with a digit, or are a letter themselves,
+ * decide it.
  * @param {string[]} options
  * @param {number} qi the how-manieth question of its round it is
  */
 export function optionSigns(options, qi) {
   const looksLike = (sign) => options.some((o) => sign.test(str(o).trim()));
-  const digits = looksLike(/^[a-h]$/i) || (qi % 2 === 1 && !looksLike(/^\d$/));
+  const digits = looksLike(/^[a-h]$/i) || (qi % 2 === 1 && !looksLike(/^\d/));
   return options.map((_, i) => (digits ? String(i + 1) : LETTERS[i]));
 }

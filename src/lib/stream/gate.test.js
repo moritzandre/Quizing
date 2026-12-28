@@ -74,7 +74,8 @@ describe("who may say what", () => {
 
 describe("what is left of a message", () => {
   it("is what was said, if it has the right shape", () => {
-    expect(become(guest, "answer", "value", [0, -4.5, "", "Ouagadougou"])).toEqual([0, -4.5, "", "Ouagadougou"]);
+    const answers = [0, -4.5, 1e80, "", "Ouagadougou"];
+    expect(become(guest, "answer", "value", answers)).toEqual(answers);
     expect(become(guest, "buzz", "qKey", ["0-0", "2-0-4", "k3x9a/2-0-4"])).toEqual(["0-0", "2-0-4", "k3x9a/2-0-4"]);
     const args = { on: false, id: null, value: 0.4, name: "Mario & Luigi" };
     expect(become(helper, "ctrl", "args", [args])).toEqual([args]);

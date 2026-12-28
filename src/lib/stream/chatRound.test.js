@@ -103,6 +103,8 @@ describe("optionSigns", () => {
   it("never puts a digit in front of another digit", () => {
     expect(optionSigns(["2", "3", "4"], 1)).toEqual(["A", "B", "C"]);
     expect(optionSigns(["B", "C"], 0)).toEqual(["1", "2"]);
-    expect(optionSigns(["12", "15"], 1)).toEqual(["1", "2"]);
+    expect(optionSigns(["12", "15"], 1)).toEqual(["A", "B"]); // (is "1" the first one, or the beginning of it?)
+    expect(optionSigns(["Mars", "8 Minuten"], 1)).toEqual(["A", "B"]);
+    expect(optionSigns(["Apollo 11", "Sputnik 1"], 1)).toEqual(["1", "2"]);
   });
 });

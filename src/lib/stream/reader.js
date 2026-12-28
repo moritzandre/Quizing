@@ -21,14 +21,13 @@
 import { ticking } from "../ticker.js";
 import { openChat } from "./chatLink.js";
 import { openEventChat } from "./eventChat.js";
+import { trim } from "./once.js";
 
 const READ = "user:read:chat";
 /** Both read for so long (ms) when the host's account takes over. */
 const OVERLAP = 3000;
 /** After so long (ms) without the account's reader, the other one helps out. */
 const PATIENCE = 8000;
-/** How many messages are remembered, so that none counts twice. */
-const MEMORY = 20_000;
 
 const JOINING = { state: "joining" };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -48,7 +47,7 @@ export function openReader(
   const wanted = new Set(channels);
   const told = new Map(channels.map((login) => [login, JOINING])); // what `on.channel` has heard last
   let said = null; // … and `on.link`
-  const seen = new Set(); // keys of messages
+  const seen = new Set(); // keys of messages: none counts twice
   let plain = null; // the reader without an account, if it is needed: {line, link, chats}
   let signed = null; // the one with the host's
   let leads = false; // it is the one that counts
@@ -60,7 +59,7 @@ export function openReader(
   function message(one) {
     if (seen.has(one.key)) return;
     seen.add(one.key);
-    if (seen.size > MEMORY) seen.delete(seen.keys().next().value);
+    trim(seen);
     on.message?.(one);
   }
 

@@ -79,7 +79,7 @@ export function answerTo({ phase, options }, value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   if (phase === "choice") return Number.isInteger(value) && value >= 0 && value < (options?.length || 8) ? value : null;
   if (phase === "slider") return Math.max(0, Math.min(100, value));
-  return Math.abs(value) < 1e15 ? value : null;
+  return value; // (however large: the number of atoms may be asked for)
 }
 
 /** A place on the map (untrusted), or null. (Whoever has pushed the map all around the world is a lap ahead.) */

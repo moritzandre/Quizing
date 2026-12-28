@@ -10,6 +10,7 @@
    ==================================================================== */
 
 import { readLine, chatMessage, chatModes } from "./irc.js";
+import { trim } from "./once.js";
 import { ticking } from "../ticker.js";
 
 const SERVER = "wss://irc-ws.chat.twitch.tv:443";
@@ -24,11 +25,6 @@ const QUIET = 60_000;
 const PATIENCE = 15_000;
 /** When the server is about to be serviced, the old connection stays for this long beside the new one. */
 const OVERLAP = 3000;
-/** How many messages are remembered, so that none counts twice. */
-const MEMORY = 20_000;
-
-/** A list that forgets its oldest entries. */
-const trim = (list) => list.size > MEMORY && list.delete(list.keys().next().value);
 
 /**
  * @param {string[]} channels logins, as `channelOf` writes them
@@ -43,7 +39,7 @@ const trim = (list) => list.size > MEMORY && list.delete(list.keys().next().valu
  */
 export function openChat(channels, on, { Socket = globalThis.WebSocket, every = ticking, random = Math.random } = {}) {
   const chats = new Map(channels.map((login) => [login, { state: "joining" }]));
-  const seen = new Set(); // keys of messages
+  const seen = new Set(); // keys of messages: none counts twice
   const keys = new Map(); // id of a copy → key: a moderator deletes copies
   const open = new Set(); // all connections that still are
   const nick = `justinfan${10_000 + Math.floor(random() * 89_999)}`;

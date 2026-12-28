@@ -69,7 +69,8 @@ describe("answers", () => {
     for (const no of [3, -1, 1.5, "1", NaN, null, undefined, {}]) expect(answerTo(choice, no)).toBe(null);
     expect(answerTo({ phase: "slider" }, 140)).toBe(100);
     expect(answerTo({ phase: "number" }, -4000.5)).toBe(-4000.5);
-    for (const no of [Infinity, 1e15, "12"]) expect(answerTo({ phase: "number" }, no)).toBe(null);
+    expect(answerTo({ phase: "number" }, 1e80)).toBe(1e80);
+    for (const no of [Infinity, NaN, "12"]) expect(answerTo({ phase: "number" }, no)).toBe(null);
     expect(answerTo({ phase: "text" }, "x".repeat(500))).toHaveLength(200);
     expect(answerTo({ phase: "text" }, 12)).toBe(null);
   });
