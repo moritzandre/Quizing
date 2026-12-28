@@ -14,6 +14,7 @@ export const GAME = {
     "show.game.ready": "Ready when you are",
     "show.game.readyHint": "The countdown runs in the picture and on your guests' pages at the same time.",
     // what the host has to know
+    "show.game.elsewhere": "The show is open in another tab. Close that one, and it goes on here.",
     "show.game.cutOff": "No connection. All clocks stand still until it is back.",
     "show.game.cover.soon": "The viewers see “Starting soon”. All clocks stand still.",
     "show.game.cover.break": "The viewers see the break card. All clocks stand still.",
@@ -41,6 +42,7 @@ export const GAME = {
     "show.game.peek": "Take a peek",
     "show.game.peekHint": "Then you're out of this question",
     "show.game.answerIs": "It is: {answer}",
+    "show.game.letOut": "Show the viewers what {name} has written",
     // keys
     "show.game.keyOn": "Enter goes on",
     "show.game.keyBuzz": "space buzzes",
@@ -56,6 +58,7 @@ export const GAME = {
     "show.game.sideFailed": "Diese Leiste ist gestolpert. Das Spiel läuft weiter.",
     "show.game.ready": "Bereit, wenn du es bist",
     "show.game.readyHint": "Der Countdown läuft gleichzeitig im Bild und auf den Seiten deiner Gäste.",
+    "show.game.elsewhere": "Die Show ist in einem anderen Tab offen. Schließ ihn, dann geht es hier weiter.",
     "show.game.cutOff": "Keine Verbindung. Alle Uhren stehen still, bis sie wieder da ist.",
     "show.game.cover.soon": "Die Zuschauer sehen „Gleich geht's los“. Alle Uhren stehen still.",
     "show.game.cover.break": "Die Zuschauer sehen die Pausentafel. Alle Uhren stehen still.",
@@ -81,6 +84,7 @@ export const GAME = {
     "show.game.peek": "Nachschauen",
     "show.game.peekHint": "Dann bist du bei dieser Frage raus",
     "show.game.answerIs": "Es ist: {answer}",
+    "show.game.letOut": "Den Zuschauern zeigen, was {name} geschrieben hat",
     "show.game.keyOn": "Enter geht weiter",
     "show.game.keyBuzz": "Leertaste buzzert",
     "show.game.keyPick": "1–{n} antwortet",

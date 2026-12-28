@@ -42,6 +42,7 @@ const open = () =>
 const guest = (id) => ({ id, kind: "guest", key: `key of ${id}` });
 const helper = (id) => ({ id, kind: "helper", key: `key of ${id}` });
 const knock = (name, more) => ({ type: "knock", name, ...more });
+const anyName = () => false; // (a filter that refuses none)
 const standing = (door) => Object.fromEntries(door.get().guests.map((one) => [one.name, one.standing]));
 
 beforeEach(() => {
@@ -145,22 +146,75 @@ describe("coming in", () => {
     const door = open();
     door.hear(knock("Mia"), guest("a"));
     door.hear(knock("Mod"), helper("m"));
-    door.letEverybodyIn(true);
+    door.letEverybodyIn(true, anyName);
     door.hear(knock("Tom"), guest("b"));
     expect(standing(door)).toEqual({ Mia: "in", Mod: "waiting", Tom: "in" });
+    // nobody has looked at them, though, until the host says that they are welcome
+    expect(door.get().guests.map((one) => one.invited)).toEqual([false, false, false]);
+    door.admit("a");
+    expect(door.get().guests.find((one) => one.id === "a").invited).toBe(true);
+    expect(
+      open()
+        .get()
+        .guests.map((one) => [one.name, one.invited]),
+    ).toEqual([
+      ["Mia", true],
+      ["Tom", false],
+    ]);
   });
 
-  it("doesn't let a crowd in just because the link has got around", () => {
+  it("asks the host about names that nobody wants on a stream, and about those that are none", () => {
     const door = open();
-    door.letEverybodyIn(true);
-    for (let i = 0; i < 25; i++) door.hear(knock(`Guest ${i}`), guest(`g${i}`));
+    door.hear(knock("Zwiebel"), guest("z"));
+    door.hear(knock("Mia"), guest("a"));
+    door.letEverybodyIn(true); // (the filter isn't there yet)
+    expect(standing(door)).toEqual({ Zwiebel: "waiting", Mia: "waiting" });
+    door.letEverybodyIn(true, (name) => name === "Zwiebel");
+    door.hear(knock("\u3164"), guest("n"));
+    expect(standing(door)).toEqual({ Zwiebel: "waiting", Mia: "in", "?": "waiting" });
+    door.admit("z");
+    expect(standing(door).Zwiebel).toBe("in");
+  });
+
+  it("lets no more in by itself than there are chairs, just because the link has got around", () => {
+    const door = open();
+    door.letEverybodyIn(true, anyName);
+    for (let i = 0; i < 15; i++) door.hear(knock(`Guest ${i}`), guest(`g${i}`));
     const count = (what) => door.get().guests.filter((one) => one.standing === what).length;
-    expect([count("in"), count("waiting")]).toEqual([20, 5]);
+    expect([count("in"), count("waiting")]).toEqual([9, 6]);
     door.dismiss("g0");
-    door.letEverybodyIn(true); // (there is one place again)
-    expect([count("in"), count("waiting")]).toEqual([20, 4]);
-    door.admit("g24"); // (the host may)
-    expect(count("in")).toBe(21);
+    door.letEverybodyIn(true, anyName); // (there is one place again)
+    expect([count("in"), count("waiting")]).toEqual([9, 5]);
+    door.admit("g14"); // (the host may)
+    expect(count("in")).toBe(10);
+  });
+
+  it("doesn't give anybody the place of a helper, or of somebody who has none", () => {
+    const door = open();
+    door.hear(knock("Mod"), helper("m"));
+    door.admit("m");
+    door.hear(knock("Ben"), guest("b"));
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a", "m");
+    door.admit("a", "b");
+    expect(standing(door)).toEqual({ Mod: "in", Ben: "waiting", Mia: "in" });
+    expect(door.get().guests.find((one) => one.id === "a").row).toBe("a");
+    expect(said.filter(([what]) => what === "dismiss")).toEqual([]);
+  });
+
+  it("gives somebody their place back who came in by themselves with another device", () => {
+    const door = open();
+    door.letEverybodyIn(true, anyName);
+    door.hear(knock("Mia"), guest("old"));
+    door.hear({ type: "leave" }, guest("old"));
+    door.hear(knock("Mia"), guest("new"));
+    expect(door.get().guests.map((one) => [one.id, one.row, one.standing])).toEqual([
+      ["old", "old", "away"],
+      ["new", "new", "in"],
+    ]);
+    door.admit("new", "old");
+    expect(door.get().guests.map((one) => [one.id, one.row, one.standing])).toEqual([["new", "old", "in"]]);
+    expect(said.at(-1)).toEqual(["admit", "new", { role: "guest", name: "Mia", row: "old" }]);
   });
 
   it("isn't excited about every millisecond", () => {
@@ -196,6 +250,28 @@ describe("going", () => {
     expect(standing(door)).toEqual({ Mia: "waiting" });
   });
 
+  it("asks the host about somebody who was thrown out, also when everybody is let in, or after a reload", () => {
+    const door = open();
+    door.letEverybodyIn(true, anyName);
+    door.hear(knock("Eve"), guest("e"));
+    door.dismiss("e");
+    door.hear({ type: "leave" }, guest("e")); // (that doesn't make them somebody new)
+    door.hear(knock("Eve"), guest("e"));
+    expect(door.get().guests).toEqual([]);
+    clock += 61_000;
+    door.hear(knock("Eve"), guest("e"));
+    expect(standing(door)).toEqual({ Eve: "waiting" });
+    const again = open();
+    again.letEverybodyIn(true, anyName);
+    clock += 61_000;
+    again.hear(knock("Eve"), guest("e"));
+    expect(standing(again)).toEqual({ Eve: "waiting" });
+    again.admit("e"); // (the host has forgiven them)
+    again.hear({ type: "leave" }, guest("e"));
+    again.hear(knock("Eve"), guest("e"));
+    expect(standing(again)).toEqual({ Eve: "in" });
+  });
+
   it("keeps the place of somebody whose connection breaks, but not that of somebody who only waited", () => {
     const door = open();
     door.hear(knock("Mia"), guest("a"));
@@ -214,10 +290,23 @@ describe("going", () => {
     const door = open();
     door.hear(knock("Mia"), guest("a"));
     door.admit("a");
+    const { cam } = door.get().guests[0];
+    const there = () => door.get().guests.map((one) => [one.standing, one.left]);
     door.hear({ type: "leave" }, guest("a"));
-    expect(door.get().guests).toEqual([]);
+    expect(there()).toEqual([["away", true]]);
+    expect(said.at(-1)).toEqual(["dismiss", "a"]);
+    expect(door.hear({ type: "buzz", qKey: "0-0" }, guest("a"))).toBe(null);
     door.hear(knock("Mia"), guest("a"));
-    expect(standing(door)).toEqual({ Mia: "waiting" });
+    expect(there()).toEqual([["waiting", false]]);
+    // whoever gives up waiting still has their place, also when the page is loaded again
+    clock += SCREEN_LIFE + 1;
+    door.tick();
+    expect(there()).toEqual([["away", true]]);
+    door.hear(knock("Mia"), guest("a"));
+    expect(open().lock.seats).toEqual([]); // (nobody is in without having been let in)
+    expect(open().get().guests).toMatchObject([{ id: "a", row: "a", standing: "away", left: true }]);
+    door.admit("a");
+    expect(door.get().guests[0]).toMatchObject({ row: "a", cam, standing: "in", left: false });
   });
 
   it("forgets everybody after the show, but not its links", () => {

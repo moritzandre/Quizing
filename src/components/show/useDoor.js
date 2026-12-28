@@ -10,16 +10,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { memory } from "../../lib/memory.js";
 import { isRoomHeld } from "../../lib/roomTab.js";
+import { loadNameFilter } from "../../lib/stream/names.js";
 import { ticking } from "../../lib/ticker.js";
 
 /** The room's keys and who has a place in it: for all tabs of this browser, and its links for the next evening, too. */
 const kept = memory("localStorage", "quiznight.show");
 /** What lies over the picture: a break goes on when this page is loaded again. */
 const keptCover = memory("sessionStorage", "quiznight.cover");
+/** Whether this very tab has it open. */
+const keptHere = memory("sessionStorage", "quiznight.showHere");
+/** This tab had a show's room open when it was loaded again: then it belongs there, whichever page is up. */
+export const showWasHere = () => keptHere.read() === true;
 
 const NOBODY = { links: null, guests: [], picture: { there: false, onAir: false, seen: null } };
 /** So long (ms) the last words of a room have to get out. */
 const FAREWELL = 1200;
+/** So often (ms) we try once more to open one, if another tab had it, or the browser couldn't load a part of it. */
+const ONCE_MORE = 5000;
 
 /** The guests that are here, listed like the players' phones of a living room. */
 const whoIsHere = (guests) =>
@@ -96,7 +103,7 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
   const openShow = useCallback(async () => {
     if (wanted.current) return;
     const mine = (wanted.current = {}); // (whoever closes it in the meantime takes that away)
-    setState("opening");
+    setState((now) => (now === "closed" ? "opening" : now));
     try {
       const [{ createHostLock }, { mayPass }, { createDoor }] = await Promise.all([
         import("../../lib/seal.js"),
@@ -109,6 +116,7 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
         {
           memory: kept,
           onChange(next) {
+            if (doorRef.current !== door) return; // (while a room says goodbye, it is somebody else's turn)
             setNow(next);
             setParticipants(whoIsHere(next.guests));
           },
@@ -127,12 +135,14 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
       begin(door.lock.room, {
         lock: door.lock,
         sift(raw, from) {
+          if (doorRef.current !== door) return null;
           const msg = door.hear(raw, from);
           return msg?.type === "ctrl" && actions.current?.(msg.action, msg.args ?? {}, { byHost: false }) ? null : msg;
         },
       });
       setNow(door.get());
       setState("open");
+      keptHere.write(true);
     } catch (problem) {
       console.error(problem);
       if (wanted.current !== mine) return;
@@ -146,6 +156,7 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
   const closeShow = useCallback(
     (card = null) => {
       wanted.current = null;
+      keptHere.write(null);
       setState("closed");
       if (!doorRef.current) return;
       const words = {
@@ -169,14 +180,25 @@ export function useDoor({ begin, leave, farewell, command, setParticipants, tell
 
   useEffect(() => {
     if (state === "open") return ticking(5000, () => doorRef.current?.tick());
-  }, [state]);
+    if (state === "elsewhere" || state === "failed") return ticking(ONCE_MORE, openShow);
+  }, [state, openShow]);
 
   /* ---- who comes in ---- */
   const admit = useCallback((id, as) => doorRef.current?.admit(id, as), []);
   const dismiss = useCallback((id) => doorRef.current?.dismiss(id), []);
   const refuseAll = useCallback(() => doorRef.current?.refuseAll(), []);
   const renew = useCallback((kind) => doorRef.current?.renew(kind), []);
-  const letEverybodyIn = useCallback((yes) => doorRef.current?.letEverybodyIn(yes), []);
+  // (until the filter is there, nobody knows which names are fine: so everybody waits)
+  const everybody = useRef(false);
+  const letEverybodyIn = useCallback((yes) => {
+    const door = doorRef.current;
+    everybody.current = yes;
+    door?.letEverybodyIn(yes);
+    if (yes)
+      loadNameFilter().then((refuses) => {
+        if (everybody.current && doorRef.current === door) door?.letEverybodyIn(true, refuses);
+      });
+  }, []);
 
   return {
     sealed: state === "open",

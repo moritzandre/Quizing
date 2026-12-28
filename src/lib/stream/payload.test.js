@@ -126,6 +126,8 @@ const HOST = {
       emoji: "cow",
       role: "guest",
       standing: "in",
+      invited: true,
+      seated: true,
       word: "KIWI 42",
       sound: true,
       ready: true,

@@ -121,6 +121,18 @@ describe("a game for an audience", () => {
     expect(all.filter((h) => h === "…")).toEqual([]);
   });
 
+  it("tells nobody what kind of round comes first, nor the place of a street in its address", () => {
+    const list = { type: "toplist", questions: [{ q: "?", entries: [{ name: "a" }, { name: "b" }] }] };
+    const rounds = [list, { type: "anythingle", questions: [{ q: "?", target: { name: "x" } }] }];
+    const kinds = (one) => [one.toplist, one.anythingle].map(Boolean);
+    for (const round of rounds) expect(kinds(buildLive(game(round, { stage: "start" })))).toEqual([false, false]);
+    expect(kinds(buildLive(game(list)))).toEqual([true, false]);
+    const street = "https://www.mapillary.com/app/?lat=48.85&lng=2.29&pKey=123&focus=photo";
+    const sent = buildPresentQ(game({ type: "map", questions: [{ q: "?", lat: 48.85, lng: 2.29, street }] })).q.street;
+    expect(sent).toContain("123");
+    expect(sent).not.toMatch(/48|2\.29/);
+  });
+
   it("says what stands in front of the options, and that the votes are being counted", () => {
     const round = { type: "choice", questions: [{ q: "?", options: ["a", "b"], correct: 0 }] };
     const signs = ["1", "2"];

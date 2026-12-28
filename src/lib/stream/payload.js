@@ -14,7 +14,7 @@
    ==================================================================== */
 
 import { num, numOrNull, str } from "../model.js";
-import { cleanName } from "./names.js";
+import { MAX_NAME, cleanName } from "./names.js";
 
 /** The most that take part and score: more rows can't be read on a phone. */
 export const MOST_PLAYERS = 10;
@@ -43,7 +43,8 @@ const oneOf =
 const like = (pattern) => (raw) => (typeof raw === "string" && pattern.test(raw) ? raw : null);
 
 const text = (most) => (raw) => str(raw).slice(0, most);
-const name = (raw) => cleanName(raw);
+/** Somebody's name, or that of their chat: "The chat of" and a name. */
+const name = (raw) => cleanName(raw, MAX_NAME + 15);
 const id = text(64);
 const yes = (raw) => raw === true;
 const count = (raw) => Math.max(0, Math.round(num(raw, 0)));
@@ -167,7 +168,7 @@ export const showHost = form({
     }),
   ),
   guests: listOf(
-    30,
+    50, // (all that wait at the door, and those who are in)
     form({
       id,
       row: id, // their place at the table, whichever device they come with
@@ -177,6 +178,8 @@ export const showHost = form({
       emoji: sprite,
       role: oneOf("guest", "helper"),
       standing: oneOf("waiting", "in", "away"),
+      invited: yes, // the host has let them in in person; otherwise their chat doesn't play
+      seated: yes, // they have a place at the table: there are no more than ten
       word: (raw) => text(24)(raw) || null,
       sound: yes,
       ready: yes,

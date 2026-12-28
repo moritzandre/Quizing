@@ -9,12 +9,12 @@
    in the show's panel.
    ==================================================================== */
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { emitCue } from "../../lib/cues.js";
 import { DEPARTURE, crewOf } from "../../lib/launch.js";
-import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat } from "../../lib/model.js";
+import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat, withoutPlayer } from "../../lib/model.js";
 import { COVERS, showHost, showState } from "../../lib/stream/payload.js";
-import { chatsIn, hostSits, withCast } from "../../lib/stream/studio.js";
+import { chatsIn, hostSits, rowsOf, withCast } from "../../lib/stream/studio.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { useEdition } from "../EditionProvider.jsx";
 import { useNight } from "../useNight.js";
@@ -23,7 +23,9 @@ import { useShowQuizzes } from "./quizzes.js";
 import { answerLine, hostOf, tableOf } from "./table.js";
 
 /** What a helper may do in the panel. Names of viewers, and who else helps, are the host's own business. */
-const FOR_HELPERS = ["cover", "admit", "refuse", "dismiss", "refuseAll", "chatDelay"];
+const FOR_HELPERS = ["cover", "admit", "refuse", "dismiss", "refuseAll", "chatDelay", "chatOff"];
+/** So many minutes a break lasts at the most, if somebody says how long. */
+const LONGEST_BREAK = 180;
 
 /** The same thing until something in it changes, although it is made anew every time. */
 function useSame(thing) {
@@ -65,14 +67,25 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
 
   /* ---- who is at the table ---- */
   // (what kind of show it is can't be changed in the middle of it)
-  const { way, hostPlays, off } = game?.show ?? { ...settings, off: [] };
+  const { way, hostPlays } = game?.show ?? settings;
+  // Which chats sit out: until further notice, so also in the next game.
+  const [benched, setBenched] = useState([]);
+  const off = game?.show?.off ?? benched;
+  useEffect(() => {
+    const fresh = benched.filter((login) => !off.includes(login));
+    if (game?.stage === "start" && fresh.length)
+      setGame((now) => ({ ...now, show: { ...now.show, off: [...now.show.off, ...fresh] } }));
+  }, [game?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (game) setBenched(off);
+  }, [game?.show.off]); // eslint-disable-line react-hooks/exhaustive-deps
   const rules = { ...settings, way, hostPlays };
   const table = useSame(tableOf(rules, guests, { t, edition }));
   const comers = useSame(table.filter((one) => !(isChat(one) && off.includes(one.chat))));
   const running = !!game && game.stage !== "end";
   useEffect(() => {
     if (running) setGame((now) => (now?.show ? withCast(now, comers) : now));
-  }, [running, comers, setGame]);
+  }, [running, comers, game?.players.length, setGame]); // (when somebody has gone, there may be room for another one)
   const players = useSame(
     (game?.players ?? comers).map(({ id, name, color, emoji, chat }) => ({ id, name, color, emoji, chat })),
   );
@@ -87,8 +100,9 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
   const guestAt = (row) => guests.find((guest) => guest.row === row);
   const face = ({ id, name, color, emoji, chat }) => {
     const mine = id === HOST_DEVICE || chat === settings.channel;
-    const channel = chat || (mine ? settings.channel : guestAt(id)?.channel);
-    const cam = settings.cams === "ninja" ? guestAt(id)?.cam : null;
+    const theirs = guestAt(id)?.channel;
+    const channel = chat || (mine ? settings.channel : theirs === settings.channel ? null : theirs);
+    const cam = settings.cameras === "all" && settings.cams === "ninja" ? guestAt(id)?.cam : null;
     return { id, name, color, emoji, channel, cam, host: mine, chat: isChat({ id, chat }) };
   };
   const host = hostSits(rules) ? [] : [{ ...face(hostOf(settings, { t, edition })), asks: true }];
@@ -153,7 +167,7 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
       chats: [...aux.chats, ...sitting.map((chat) => ({ ...chat, state: "off" }))],
       answer,
       plays: hostSits(rules),
-      guests,
+      guests: guests.map((one) => ({ ...one, seated: players.some(({ id }) => id === one.row) })),
       cover,
       picture,
     }),
@@ -169,19 +183,47 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
 
   useEffect(() => {
     const roleOf = (id) => guests.find((guest) => guest.id === id)?.role;
+    const until = (minutes) => (minutes > 0 ? Date.now() + Math.min(minutes, LONGEST_BREAK) * 60_000 : null);
+    /** Whoever is sent away takes their row with them, and that of their chat. */
+    const clearPlace = (guest) => {
+      const others = guests.filter((one) => one !== guest);
+      const rows = rowsOf(tableOf(rules, others, { t, edition }), guest, settings.channel);
+      if (running) setGame((now) => rows.reduce(withoutPlayer, now));
+    };
+    const sendAway = (id) => {
+      const guest = guests.find((one) => one.id === id);
+      if (!guest) return;
+      if (room.buzz?.deviceId === id) room.resetBuzz();
+      dismiss(id);
+      if (guest.role === "guest") clearPlace(guest);
+    };
     const act = {
-      cover: ({ card, minutes }) =>
-        setCover(COVERS.includes(card) ? { card, until: minutes > 0 ? Date.now() + minutes * 60_000 : null } : null),
-      admit: ({ id, as }) => admit(id, as),
-      refuse: ({ id }) => dismiss(id),
-      dismiss: ({ id }) => dismiss(id),
+      cover: ({ card, minutes }) => setCover(COVERS.includes(card) ? { card, until: until(minutes) } : null),
+      admit({ id, as }) {
+        const guest = guests.find((one) => one.id === id);
+        const same = guests.find((one) => one.id === as);
+        if (guest && same && same !== guest && same.role === guest.role && same.standing !== "waiting") {
+          // (they are somebody who sits there already: the row that they got as a new player goes)
+          if (guest.standing !== "waiting" && guest.row !== same.row) clearPlace(guest);
+        }
+        admit(id, as);
+      },
+      refuse: ({ id }) => sendAway(id),
+      dismiss: ({ id }) => sendAway(id),
+      chatOff({ id, off: yes }) {
+        const login = String(id).replace(/^chat:/, "");
+        if (!players.some(({ chat }) => chat === login)) return;
+        const change = (list) => [...list.filter((other) => other !== login), ...(yes ? [login] : [])];
+        if (game) setGame((now) => ({ ...now, show: { ...now.show, off: change(now.show.off) } }));
+        else setBenched(change);
+      },
       // (a helper turns away guests, never another helper)
       refuseAll: (_, byHost) =>
         byHost
           ? refuseAll()
           : guests
               .filter(({ role, standing }) => role === "guest" && standing === "waiting")
-              .forEach(({ id }) => dismiss(id)),
+              .forEach(({ id }) => sendAway(id)),
       chatDelay: ({ login, seconds }) => show.setDelay(login, seconds ?? null),
       hideName: ({ user, yes }) => show.hide(user, yes),
       forgetName: ({ user }) => show.forget(user),
@@ -193,7 +235,7 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
       if (allowed) act[action](args, byHost);
       return true;
     });
-  }, [show, guests, onPanel, setCover, admit, dismiss, refuseAll]);
+  }); // (it looks at everything, so it is always the latest)
 
   return null;
 }

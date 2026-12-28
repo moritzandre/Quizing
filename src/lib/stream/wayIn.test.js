@@ -79,6 +79,42 @@ describe("the way into a show", () => {
     expect(show.game).toEqual([{ type: "buzz", qKey: "0-0", deviceId: mia.lock.id, name: "Mia" }]);
   });
 
+  it("stays shut for whoever was thrown out, also while everybody else is let in", async () => {
+    const show = await openShow();
+    show.say("state", { phase: "buzz" });
+    await show.act("letEverybodyIn", true, () => false);
+    const eve = await enter(show.door.get().links.guest, "E");
+    await eve.knock("Eve");
+    expect(show.find("Eve")).toMatchObject({ standing: "in", invited: false });
+    await show.act("dismiss", eve.lock.id);
+    await eve.say({ type: "leave" });
+    await eve.knock("Eve");
+    expect(show.find("Eve")).toBe(undefined);
+    show.door.lock.tick();
+    await settle(61_000);
+    show.door.lock.tick();
+    await eve.knock("Eve");
+    expect(show.find("Eve").standing).toBe("waiting");
+    expect(eve.now.door?.in).not.toBe(true);
+    show.say("state", { phase: "idle", secret: true });
+    await settle();
+    expect(eve.now.state?.secret).toBe(undefined);
+  });
+
+  it("leads somebody back to their place who has said goodbye, also with another device", async () => {
+    const show = await openShow();
+    await show.act("letEverybodyIn", true, () => false);
+    const phone = await enter(show.door.get().links.guest, "M");
+    await phone.knock("Mia");
+    await phone.say({ type: "leave" });
+    const pc = await enter(show.door.get().links.guest, "P");
+    await pc.knock("Mia");
+    expect(pc.now.door).toMatchObject({ in: true, row: pc.lock.id });
+    await show.act("admit", pc.lock.id, phone.lock.id);
+    expect(pc.now.door).toMatchObject({ in: true, row: phone.lock.id });
+    expect(show.door.get().guests).toHaveLength(1);
+  });
+
   it("isn't gone twice, however often a page is loaded", async () => {
     const show = await openShow();
     const mia = await seat(show, "Mia");

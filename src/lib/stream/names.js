@@ -98,28 +98,63 @@ const INSIDE = 7;
 /** Figures that say something to those who mean it. */
 const NUMBERS = /(?:^|\D)(?:14\D?88|88\D?14)(?:\D|$)|(?:^|[^a-z])hh[^a-z\d]?88(?:\D|$)/;
 
+const VOWELS = "aeiou";
+const alike = (s) => s.replace(/l/g, "i");
+
+/**
+ * Does a word begin at this place of a text? Its letters may be repeated, and a vowel may be a *.
+ * @param {[string, number][]} runs the word: each letter, and how often it stands there in a row
+ * @returns {?[number, number]} the places where it may end: [the first, the last]
+ */
+function reach(runs, s, from) {
+  let least = from;
+  let at = from;
+  for (const [ch, times] of runs) {
+    least = at + times;
+    while (s[at] === ch || (s[at] === "*" && VOWELS.includes(ch))) at++;
+    if (at < least) return null;
+  }
+  return [least, at];
+}
+
 /**
  * For words that count wherever they stand: in the middle of a name, in pieces, with letters that are repeated, with an l
  * for an i or a * for a vowel. Two parts of a name that only happen to have one between them are left alone.
+ * (One big regular expression would do as well, but a browser needs up to a second to get it ready.)
  */
 function findAnywhere(words, harmless) {
-  if (!words.length) return () => false;
-  const alike = (s) => s.replace(/l/g, "i");
-  const pattern = (word, between) =>
-    alike(word).replace(/(.)\1*/gu, (run, ch) => {
-      const one = `${"aeiou".includes(ch) ? `[${ch}*]` : ch}${between}`;
-      return `${one.repeat([...run].length - 1)}(?:${one})+`;
+  const byLetter = new Map([["*", []]]); // the words by what they begin with
+  for (const word of words) {
+    const runs = [...alike(word).matchAll(/(.)\1*/gu)].map(([run, ch]) => [ch, run.length / ch.length]);
+    const [[first]] = runs;
+    if (!byLetter.has(first)) byLetter.set(first, []);
+    for (const ch of VOWELS.includes(first) ? [first, "*"] : [first]) byLetter.get(ch).push(runs);
+  }
+  const someAt = (s, at, isFine) =>
+    (byLetter.get(s[at]) ?? []).some((runs) => {
+      const ends = reach(runs, s, at);
+      return !!ends && isFine(ends);
     });
-  const anyOf = (between) => words.map((word) => pattern(word, between)).join("|");
-  const inside = new RegExp(anyOf(""), "u");
-  const inPieces = new RegExp(`(?:^|_)(?:${anyOf("_?")})s?(?:_|$)`, "u");
+
   return (s) => {
     const parts = harmless
       .reduce((left, word) => left.replaceAll(word, "."), s)
       .split(/[^\p{L}\p{N}*]+/u)
       .filter(Boolean)
       .map(alike);
-    return parts.some((part) => inside.test(part)) || inPieces.test(parts.join("_"));
+    for (const part of parts) for (let at = 0; at < part.length; at++) if (someAt(part, at, () => true)) return true;
+
+    // in pieces: from the beginning of a part to the end of another one, a plural at the most behind it
+    const whole = parts.join("");
+    const edges = new Set([0]);
+    let length = 0;
+    for (const part of parts) edges.add((length += part.length));
+    const isEnd = ([least, most]) => {
+      for (let end = least; end <= most; end++)
+        if (edges.has(end) || (whole[end] === "s" && edges.has(end + 1))) return true;
+      return false;
+    };
+    return parts.length > 1 && [...edges].some((at) => someAt(whole, at, isEnd));
   };
 }
 

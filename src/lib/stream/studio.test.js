@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeGame, normalizeQuiz } from "../model.js";
-import { castOf, chatsIn, hostSits, normalizeStudio, ownChat, showQuiz, withCast } from "./studio.js";
+import { castOf, chatsIn, hostSits, normalizeStudio, ownChat, rowsOf, showQuiz, withCast } from "./studio.js";
 
 const guest = (id, more = {}) => ({
   id,
@@ -10,6 +10,7 @@ const guest = (id, more = {}) => ({
   emoji: "cow",
   role: "guest",
   standing: "in",
+  invited: true,
   ...more,
 });
 const cast = (settings, guests = []) =>
@@ -113,6 +114,13 @@ describe("the studio", () => {
       guest("ina", { channel: "eva" }),
     ];
     expect(names(cast({ way: "guests" }, twins))).toEqual(["Mira's chat", "TOM", "EVA", "EVA's chat", "INA"]);
+    // the host's viewers are the host's, also when they only watch
+    expect(names(cast({ way: "guests", myChat: false }, twins))).toEqual(["TOM", "EVA", "EVA's chat", "INA"]);
+  });
+
+  it("reads the chat of nobody whom the host hasn't let in in person, and seats nobody who has left", () => {
+    const some = [guest("tom", { invited: false }), guest("eva"), guest("ina", { standing: "away", left: true })];
+    expect(names(cast({ way: "guests", myChat: false }, some))).toEqual(["TOM", "EVA", "EVA's chat"]);
   });
 
   it("has ten places: people first, and then as many chats as there is room for", () => {
@@ -159,6 +167,66 @@ describe("the studio", () => {
     // a chat that has a place of its own already keeps it
     const team = withCast(game, cast({ way: "guests", guestChats: "team" }, [guest("tom")]));
     expect(team).toBe(game);
+  });
+
+  describe("while it is running", () => {
+    const quiz = { id: "q", title: "", rounds: [{ id: "r", type: "classic", questions: [{ q: "?", a: "!" }] }] };
+    const start = (rows, more) => {
+      const players = rows.map((row, i) => ({ ...row, score: i * 10 }));
+      return normalizeGame({ id: "g", quiz, players, show: { id: "s", way: "guests", off: [] }, ...more });
+    };
+    const table = (settings, guests) => cast({ way: "guests", ...settings }, guests);
+    const five = "abcde".split("").map((id) => guest(id));
+
+    it("makes room for a person, and a chat only watches from then on", () => {
+      const game = start(table({ hostPlays: true }, five.slice(0, 4)));
+      expect(game.players).toHaveLength(10);
+      const full = withCast(game, table({ hostPlays: true }, five));
+      expect(full.players).toHaveLength(10);
+      expect(names(full.players)).toContain("E");
+      expect(names(full.players)).not.toContain("A's chat"); // (it had the fewest points …)
+      expect(names(full.players)).toContain("Mira's chat"); // (… but for the host's)
+      expect(withCast(full, table({ hostPlays: true }, five))).toBe(full); // (and it doesn't come back)
+      const people = start(
+        table(
+          { myChat: false, guestChats: "off" },
+          "abcdefghij".split("").map((id) => guest(id)),
+        ),
+      );
+      expect(
+        withCast(people, table({ myChat: false }, [...five, guest("z")])).players.map(({ id }) => id),
+      ).not.toContain("z");
+    });
+
+    it("takes over a better name, for the person and for their chat", () => {
+      const game = start(table({}, [guest("tom", { name: "Tmo" })]));
+      const better = withCast(game, table({}, [guest("tom", { name: "Tom" })]));
+      expect(names(better.players)).toEqual(["Mira's chat", "Tom", "Tom's chat"]);
+      expect(better.players.map((p) => p.score)).toEqual([0, 10, 20]);
+    });
+
+    it("gives a chat a row of its own that doesn't play in a team any more", () => {
+      const tom = [guest("tom")];
+      const game = start(table({ guestChats: "team" }, tom));
+      const own = withCast(game, table({ guestChats: "own" }, tom));
+      expect(own.players.map(({ id, chat, deviceIds }) => [id, chat, deviceIds.join()])).toEqual([
+        ["chat:mira", "mira", "chat:mira"],
+        ["tom", undefined, "tom"],
+        ["chat:tom", "tom", "chat:tom"],
+      ]);
+      const none = withCast(game, table({ guestChats: "team" }, [guest("tom", { channel: null })]));
+      expect(none.players[1]).toMatchObject({ id: "tom", deviceIds: ["tom"] });
+      expect(chatsIn(none.players).map(({ login }) => login)).toEqual(["mira"]);
+    });
+
+    it("knows which rows go with somebody who is sent away", () => {
+      const others = table({}, [guest("eva")]);
+      expect(rowsOf(others, guest("tom", { row: "t1" }), "mira")).toEqual(["t1", "chat:tom"]);
+      expect(rowsOf(others, guest("tom", { row: "t1", channel: null }), "mira")).toEqual(["t1"]);
+      // (the host's chat stays, whoever has named it, and one that somebody else has as well)
+      expect(rowsOf(others, guest("tom", { row: "t1", channel: "mira" }), "mira")).toEqual(["t1"]);
+      expect(rowsOf(others, guest("tom", { row: "t1", channel: "eva" }), "mira")).toEqual(["t1"]);
+    });
   });
 
   it("leaves out what could cost a channel, and gives everybody time", () => {

@@ -11,7 +11,7 @@ import { writeNumber } from "../../lib/guess.js";
 import { BINARY_TYPES, HOST_DEVICE } from "../../lib/model.js";
 import { optionSigns, rightAnswers } from "../../lib/stream/chatRound.js";
 import { castOf } from "../../lib/stream/studio.js";
-import { colorAt, optionsFor, spriteAt } from "../ui.jsx";
+import { ALL_SPRITES, colorAt, optionsFor, spriteAt } from "../ui.jsx";
 
 /**
  * Everybody who scores.
@@ -21,11 +21,16 @@ import { colorAt, optionsFor, spriteAt } from "../ui.jsx";
  * @returns {ReturnType<typeof castOf>} the `players` for a game
  */
 export const tableOf = (settings, guests, { t, edition }) =>
-  castOf(settings, guests, {
-    // (with one chat there is no doubt whose it is)
-    chatName: (name) => (settings.way === "guests" ? t("show.chatOf", { name }) : t("show.chat")),
-    look: (i) => ({ color: colorAt(i), emoji: spriteAt(i, edition) }),
-  });
+  castOf(
+    { ...settings, name: settings.name || settings.channel || t("show.host") },
+    // (somebody may look like anything, but not like nothing at all)
+    guests.map((one) => (ALL_SPRITES.includes(one.emoji) ? one : { ...one, emoji: null })),
+    {
+      // (with one chat there is no doubt whose it is)
+      chatName: (name) => (settings.way === "guests" ? t("show.chatOf", { name }) : t("show.chat")),
+      look: (i) => ({ color: colorAt(i), emoji: spriteAt(i, edition) }),
+    },
+  );
 
 /** The host as everybody sees them: also one who only asks has a camera and a name. */
 export const hostOf = (settings, { t, edition }) => ({

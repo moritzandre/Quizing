@@ -6,7 +6,7 @@
    thing comes first; everything else is in the show's panel.
    ==================================================================== */
 
-import { AppWindow, Coffee, FlaskConical, WifiOff } from "lucide-react";
+import { AppWindow, Coffee, Copy, FlaskConical, WifiOff } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { FOCUS } from "../ui.jsx";
 
@@ -24,17 +24,17 @@ const LOOK = {
  */
 export default function AirLine({ room, rehearsal, onGoOn }) {
   const { t } = useI18n();
-  const { cover, picture, status } = room;
-  const news =
-    status !== "connected"
-      ? { look: "alarm", Icon: WifiOff, text: "cutOff", after: "1.5s" } // (not for the moment that connecting takes)
-      : cover
-        ? { look: "warning", Icon: Coffee, text: `cover.${cover.card}`, act: onGoOn }
-        : rehearsal
-          ? { look: "note", Icon: FlaskConical, text: "rehearsal" }
-          : !picture.there
-            ? { look: "warning", Icon: AppWindow, text: "noPicture", after: "3s" }
-            : null;
+  const { cover, picture, status, show } = room;
+  const whatIsUp = () => {
+    if (show.state === "elsewhere") return { look: "alarm", Icon: Copy, text: "elsewhere" };
+    // (not for the moment that connecting takes)
+    if (status !== "connected") return { look: "alarm", Icon: WifiOff, text: "cutOff", after: "1.5s" };
+    if (cover) return { look: "warning", Icon: Coffee, text: `cover.${cover.card}`, act: onGoOn };
+    if (rehearsal) return { look: "note", Icon: FlaskConical, text: "rehearsal" };
+    if (!picture.there) return { look: "warning", Icon: AppWindow, text: "noPicture", after: "3s" };
+    return null;
+  };
+  const news = whatIsUp();
   if (!news) return null;
   const { look, Icon, text, act, after = "0s" } = news;
   return (

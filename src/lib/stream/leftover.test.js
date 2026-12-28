@@ -39,6 +39,7 @@ describe("what is left of a show that nobody has ended", () => {
       expect(JSON.parse(localStorage.getItem("quiznight.show"))).toEqual({
         ...JSON.parse(JSON.stringify(show(at))),
         seats: [],
+        refused: [],
       });
       expect(sessionStorage.getItem("quiznight.viewers")).toBeNull();
       expect(sessionStorage.getItem("quiznight.cover")).toBeNull();

@@ -6,11 +6,11 @@
    Everything is sized in em, so it grows with the TV (`qn-read`).
    ==================================================================== */
 
-import { Zap } from "lucide-react";
+import { Eye, Zap } from "lucide-react";
 import { PLACE_TYPES } from "../lib/model.js";
 import { writeNumber } from "../lib/guess.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
-import { Avatar, Rank, colorAt } from "./ui.jsx";
+import { Avatar, FOCUS, Rank, colorAt } from "./ui.jsx";
 import Glide from "./Glide.jsx";
 
 /** The faces of some of the players, popping up one after the other. */
@@ -75,8 +75,13 @@ const LOOK = {
  * @param {number} [props.base] The question's points: whoever has more was quick.
  * @param {string} [props.after] When the first row comes.
  * @param {string} [props.className]
+ * @param {(row: object) => boolean} [props.isHeld] In a show, a wrong answer that somebody has typed stands on the
+ *   host's page only: has this one been held back?
+ * @param {(id: string) => void} [props.onLetOut] The host finds that everybody should read it.
  */
-export function Outcome({ type, rows, players, base = Infinity, after = "0.35s", className = "" }) {
+export function Outcome(props) {
+  const { type, rows, players, base = Infinity, after = "0.35s", className = "", isHeld, onLetOut } = props;
+  const { t } = useI18n();
   const { said, aside } = useWords(type);
   const places = PLACE_TYPES.includes(type);
   if (!rows.length) return null;
@@ -110,6 +115,17 @@ export function Outcome({ type, rows, players, base = Infinity, after = "0.35s",
               >
                 {said(row)}
               </span>
+              {isHeld?.(row) && (
+                <button
+                  type="button"
+                  onClick={() => onLetOut(row.id)}
+                  title={t("show.game.letOut", { name: p.name })}
+                  aria-label={t("show.game.letOut", { name: p.name })}
+                  className={`-my-1 shrink-0 rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-200 hover:text-stone-900 active:scale-90 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-stone-100 ${FOCUS}`}
+                >
+                  <Eye size={16} />
+                </button>
+              )}
               <span
                 className={`truncate text-right text-[0.85em] tabular-nums text-stone-500 dark:text-stone-400 ${isNumber(type) ? "min-w-0 flex-1" : "shrink-0"}`}
               >

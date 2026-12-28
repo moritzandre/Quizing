@@ -17,6 +17,7 @@ import {
   crowdWinners,
   letterTiles,
   onlyHeard,
+  FACE_DOWN,
   openCards,
 } from "../lib/model.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -152,8 +153,9 @@ export default function RoundBody({
   const left = !review && value > 0 ? value : null;
 
   // The open hints or clues, or what comes with a jeopardy clue. (A pub-quiz review shows them all:
-  // the guessing already happened.)
-  const cards = openCards(type, q, review ? Infinity : hintsShown);
+
+  // the guessing already happened. And the next one may be open already, but still on its way.)
+  const cards = openCards(type, q, review ? Infinity : hintsShown).filter((one) => one !== FACE_DOWN);
   const card = (i) => ({ n: i, place: (revealed && reveal?.places?.[i]) || "", stage, transport, volume });
 
   if (type === "classic" || type === "jeopardy") {

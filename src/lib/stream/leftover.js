@@ -27,7 +27,7 @@ export function clearLeftovers(now = Date.now()) {
   const room = memory("localStorage", "quiznight.show"); // (written by door.js, once a minute while it is open)
   const kept = room.read();
   if (!kept || isFresh(kept.at, now)) return false;
-  if (kept.seats?.length) room.write({ ...kept, seats: [] });
-  for (const key of ["quiznight.viewers", "quiznight.cover"]) memory("sessionStorage", key).write(null);
+  if (kept.seats?.length || kept.refused?.length) room.write({ ...kept, seats: [], refused: [] });
+  for (const key of ["viewers", "cover", "showHere"]) memory("sessionStorage", `quiznight.${key}`).write(null);
   return true;
 }

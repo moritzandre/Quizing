@@ -2108,7 +2108,7 @@ const placeNames = (type, q) => {
 };
 
 /** What a hint or clue is before its turn, for those who mustn't know it yet. */
-const FACE_DOWN = "…";
+export const FACE_DOWN = "…";
 
 /** Static, per-question display fields for the TV (never includes the answer). */
 function presentQ({ type, reveal }, q) {
@@ -2149,7 +2149,11 @@ function presentQ({ type, reveal }, q) {
     case "fusion":
       return { urlA: str(q.urlA), urlB: str(q.urlB), steps: num(q.steps, 4) };
     case "map":
-      return { q: str(q.q), tileLayer: q.tileLayer === "satellite" ? "satellite" : "map", street: str(q.street) };
+      return {
+        q: str(q.q),
+        tileLayer: q.tileLayer === "satellite" ? "satellite" : "map",
+        street: mapillaryEmbedUrl(q.street) ?? "", // (as it was pasted, it may name the place)
+      };
     case "choice":
       return { q: str(q.q), options: strings(q.options), points: num(q.points, 10) };
     case "crowdsays":
@@ -2584,13 +2588,14 @@ const liveTransport = (raw) => ({
  */
 export function buildLive(game, opts = {}) {
   const round = game.quiz?.rounds?.[game.ri];
+  const early = beforeStart(game.stage); // (then nobody is to know what kind of round comes first)
   const standings = (Array.isArray(game.players) ? game.players : []).map((p) => ({
     id: str(p.id) || str(p.name) || "p",
     name: str(p.name) || "Player",
     score: num(p.score, 0),
     color: typeof p.color === "string" ? p.color : null,
     emoji: typeof p.emoji === "string" ? p.emoji : null,
-    ...(beforeStart(game.stage) ? { members: memberNames(p.members) } : {}), // (who is in which team)
+    ...(early ? { members: memberNames(p.members) } : {}), // (who is in which team)
     ...(isChat(p) ? { chat: true } : {}),
   }));
   const live = {
@@ -2618,8 +2623,8 @@ export function buildLive(game, opts = {}) {
     soundOnTv: !!opts.soundOnTv,
     volume: Math.max(0, Math.min(100, num(opts.volume, 100))),
     whoknows: opts.whoknows ? normalizeWhoknows(opts.whoknows) : null,
-    anythingle: buildAnyLive(game, opts.anyQuote),
-    toplist: buildTopLive(game),
+    anythingle: early ? null : buildAnyLive(game, opts.anyQuote),
+    toplist: early ? null : buildTopLive(game),
     // Crowd Says live vote counts per option (safe — there's no secret key). The
     // TV shows the bars and, on reveal, computes the winner via crowdWinners.
     tally: Array.isArray(opts.tally) ? opts.tally.map((n) => Math.max(0, Math.round(num(n, 0)))) : null,

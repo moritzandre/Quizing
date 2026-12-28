@@ -15,13 +15,16 @@ import { numOrNull, str } from "../model.js";
 import { SCREEN_LIFE } from "../screens.js";
 import { isFresh } from "./leftover.js";
 import { cleanName } from "./names.js";
+import { MOST_PLAYERS } from "./payload.js";
 
 /** More people than this don't wait at a door: somebody is playing tricks. */
 const MOST_WAITING = 30;
-/** Nor do more guests than this come in by themselves: the link has got around, and from now on the host decides. */
-const MOST_BY_THEMSELVES = 20;
+/** Nor do more guests than this come in by themselves, for the table has no more chairs: then the host decides. */
+const MOST_BY_THEMSELVES = MOST_PLAYERS - 1;
 /** So long (ms) somebody who was turned away needn't knock again. */
 const TURNED_AWAY = 60_000;
+/** So many of them are remembered. */
+const MOST_TURNED_AWAY = 100;
 /** So often (ms) the browser is told that the room is still open. */
 const STILL_OPEN = 60_000;
 
@@ -33,10 +36,11 @@ const LOGIN = /^[a-z0-9_]{1,25}$/;
 /** Under such an id somebody's camera can be found (at VDO.Ninja, which allows no hyphens in it). */
 const CAMERA = /^[A-Za-z0-9_]{20}$/;
 const like = (raw, pattern) => (pattern.test(str(raw)) ? raw : null);
+const NO_NAME = "?";
 
 /** What somebody says about themselves. */
 const card = (raw) => ({
-  name: cleanName(raw?.name) || "?",
+  name: cleanName(raw?.name) || NO_NAME,
   channel: like(raw?.channel, LOGIN),
   color: like(raw?.color, /^#[0-9a-f]{6}$/i),
   emoji: raw?.emoji === "chat" ? null : like(raw?.emoji, /^[a-z]{1,20}$/), // (nobody looks like a chat but a chat)
@@ -51,21 +55,25 @@ const camera = (random) => toText(random(15)).replaceAll("-", "_");
 function recall(raw, { now, random }) {
   const seed = like(raw?.seed, /^[A-Za-z0-9_-]{43}$/);
   if (raw?.v !== 1 || !seed)
-    return { seed: toText(random(32)), counts: { picture: 0, guest: 0, helper: 0 }, seats: [] };
+    return { seed: toText(random(32)), counts: { picture: 0, guest: 0, helper: 0 }, seats: [], refused: [] };
   const recent = isFresh(raw.at, now());
+  const list = (what) => (recent && Array.isArray(what) ? what : []);
   return {
     seed,
     counts: Object.fromEntries(KINDS.map((kind) => [kind, Math.max(0, Math.floor(+raw.counts?.[kind]) || 0)])),
-    seats: (recent && Array.isArray(raw.seats) ? raw.seats : [])
+    refused: list(raw.refused).filter(str).slice(-MOST_TURNED_AWAY),
+    seats: list(raw.seats)
       .filter((seat) => str(seat?.id) && str(seat.key))
       .slice(0, 50)
       .map((seat) => ({
         id: seat.id,
         key: seat.key,
-        stage: str(seat.stage) || null,
+        stage: like(seat.stage, /^[\w-]{22}$/),
         row: str(seat.row) || seat.id,
         cam: like(seat.cam, CAMERA) ?? camera(random),
         role: seat.role === "helper" ? "helper" : "guest",
+        invited: seat.invited === true,
+        left: seat.left === true,
         ...card(seat),
       })),
   };
@@ -77,31 +85,38 @@ function recall(raw, { now, random }) {
  * @param {{createHostLock: Function, mayPass: Function, now?: () => number, random?: (n: number) => Uint8Array}} parts
  * @returns what is explained below; `lock` = what the room is opened with, `get()` = {links, guests, picture}, see
  *   `host.show` in payload.js. A guest's `row` is their place at the table, whichever device they come with, `cam` the
- *   id under which they may show their camera.
+ *   id under which they may show their camera, `invited` = the host has let them in in person, `left` = they have said
+ *   goodbye (their place is kept: they may come back, with another device as well)
  */
 export function createDoor(
   { memory, onChange },
   { createHostLock, mayPass, now = Date.now, random = (n) => crypto.getRandomValues(new Uint8Array(n)) },
 ) {
   const kept = recall(memory.read(), { now, random });
-  const lock = createHostLock({ seed: toBytes(kept.seed), counts: kept.counts, seats: kept.seats });
+  const lock = createHostLock({
+    seed: toBytes(kept.seed),
+    counts: kept.counts,
+    seats: kept.seats.filter((seat) => !seat.left),
+  });
   const gone = { sound: false, ready: false, lag: null, at: -Infinity };
   const people = new Map(kept.seats.map((seat) => [seat.id, { ...seat, ...gone, standing: "away" }]));
-  const turnedAway = new Map(); // id -> when
+  const turnedAway = new Map(kept.refused.map((id) => [id, now()])); // id -> when
   const pictures = new Map(); // the pages in OBS: id -> { onAir, at }
   let seen = null; // when one of them last spoke up
-  let everybody = false; // whoever has the link comes in right away
+  let everybody = false; // whoever has the link comes in right away …
+  let refuses = () => true; // … unless the host should have a look at the name first
 
   const waiting = () => [...people.values()].filter((one) => one.standing === "waiting");
-  const isOpenTo = ({ role }) => {
+  const isInside = (one) => !!one && one.standing !== "waiting" && !one.left;
+  const isOpenTo = ({ id, role, name }) => {
     if (!everybody || role !== "guest") return false; // (never a helper: whoever has that link would see all answers)
-    return (
-      [...people.values()].filter((one) => one.role === "guest" && one.standing !== "waiting").length <
-      MOST_BY_THEMSELVES
-    );
+    if (turnedAway.has(id) || name === NO_NAME || refuses(name)) return false;
+    return [...people.values()].filter((one) => one.role === "guest" && isInside(one)).length < MOST_BY_THEMSELVES;
   };
-  const about = ({ id, row, cam, role, standing, name, channel, color, emoji, sound, ready, lag }) => {
-    return { id, row, cam, role, standing, name, channel, color, emoji, sound, ready, lag, word: lock.word(id) };
+  const about = (one) => {
+    const { id, row, cam, role, standing, name, channel, color, emoji, sound, ready, lag, invited, left } = one;
+    const face = { name, channel, color, emoji };
+    return { id, row, cam, role, standing, ...face, sound, ready, lag, invited, left, word: lock.word(id) };
   };
   const look = () => ({
     links: lock.links,
@@ -117,33 +132,43 @@ export function createDoor(
       at: (written = now()),
       seed: kept.seed,
       counts: kept.counts,
+      // (who has a place and knocks again is remembered as they were before)
       seats: [...people.values()]
-        .filter((one) => one.standing !== "waiting")
-        .map(({ id, key, stage, row, cam, role, name, channel, color, emoji }) => {
-          return { id, key, stage, row, cam, role, name, channel, color, emoji };
+        .filter((one) => one.standing !== "waiting" || one.had)
+        .map(({ id, key, stage, row, cam, role, invited, left, had, name, channel, color, emoji }) => {
+          return { id, key, stage, row, cam, role, invited, left: left || !!had, name, channel, color, emoji };
         }),
+      refused: [...turnedAway.keys()].slice(-MOST_TURNED_AWAY),
     });
   remember();
 
+  const letIn = (one, byHost) => {
+    Object.assign(one, { standing: "in", had: false, invited: one.invited || byHost });
+    remember(); // (first: whoever is told that they are in stays in, whatever happens to this page)
+    lock.admit(one.id, { role: one.role, name: one.name, row: one.row });
+    changed();
+  };
   const admit = (id, as = null) => {
     const one = people.get(id);
-    if (one?.standing !== "waiting") return;
-    // The same person with another device: they get their place at the table back, and the old device loses it.
-    const before = as !== id && people.get(as);
+    if (!one || one.left) return;
+    // The same person with another device: they get their place at the table back, and the old device loses it. (Nobody
+    // gets the place of a helper that way, or of somebody who hasn't got one.)
+    const other = as === id ? null : people.get(as);
+    const before = other?.role === one.role && other.standing !== "waiting" ? other : null;
+    if (isInside(one) && !before && one.invited) return;
     if (before) {
       one.row = before.row;
       one.cam = before.cam;
       people.delete(as);
       lock.dismiss(as);
     }
-    one.standing = "in";
-    remember(); // (first: whoever is told that they are in stays in, whatever happens to this page)
-    lock.admit(id, { role: one.role, name: one.name, row: one.row });
-    changed();
+    turnedAway.delete(id);
+    letIn(one, true);
   };
 
   const dismiss = (id) => {
     if (!people.delete(id)) return;
+    turnedAway.delete(id); // (so that it comes last in the list)
     turnedAway.set(id, now());
     remember();
     lock.dismiss(id);
@@ -155,11 +180,22 @@ export function createDoor(
     const was = people.get(id);
     if (!was && waiting().length >= MOST_WAITING) return;
     const role = kind === "helper" ? "helper" : "guest";
-    const cam = was?.cam ?? camera(random);
-    const one = { id, key, stage: null, row: id, cam, ...gone, ...card(msg), role, standing: "waiting", at: now() };
+    const { row = id, cam = camera(random), invited = false } = was ?? {};
+    const place = { row, cam, invited, left: false, had: !!(was?.left || was?.had) };
+    const one = { id, key, stage: null, ...place, ...gone, ...card(msg), role, standing: "waiting", at: now() };
     people.set(id, one);
-    if (isOpenTo(one)) admit(id);
+    if (isOpenTo(one)) letIn(one, false);
     else if (!was || Object.keys(one).some((k) => k !== "at" && was[k] !== one[k])) changed();
+  };
+
+  /** Somebody goes home. What they had at the table is kept for them. */
+  const leave = (one) => {
+    const wasInside = isInside(one);
+    if (wasInside || one.had) Object.assign(one, { ...gone, standing: "away", left: true, had: false, stage: null });
+    else people.delete(one.id);
+    remember();
+    if (wasInside) lock.dismiss(one.id);
+    changed();
   };
 
   /** Somebody in the room says how they are doing. */
@@ -196,14 +232,11 @@ export function createDoor(
       if (from.kind !== "guest" && from.kind !== "helper") return null;
 
       const one = people.get(from.id);
-      const inside = !!one && one.standing !== "waiting";
       if (msg.type === "leave") {
-        if (inside) dismiss(from.id);
-        else if (people.delete(from.id)) changed();
-        turnedAway.delete(from.id); // (they have gone of their own accord)
+        if (one && !one.left) leave(one);
         return null;
       }
-      if (!inside) {
+      if (!isInside(one)) {
         if (msg.type === "knock") knock(from, msg);
         return null;
       }
@@ -221,16 +254,23 @@ export function createDoor(
         : { ...msg, deviceId: one.id, name: one.name };
     },
 
-    /** Let somebody in who waits. `as` = the id of somebody whose place they take, because they are the same person. */
+    /**
+     * The host lets somebody in, or says of somebody who has come in by themselves that they are welcome. `as` = the id
+     * of somebody whose place they take, because they are the same person.
+     */
     admit,
     /** Turn somebody away, or throw them out: from now on they are blind and mute. */
     dismiss,
     refuseAll: () => waiting().forEach((one) => dismiss(one.id)),
 
-    /** From now on, whoever has the guests' link comes in right away (or, again, only knocks). */
-    letEverybodyIn(yes) {
+    /**
+     * From now on, whoever has the guests' link comes in right away (or, again, only knocks). Not those that the host has
+     * turned away before, and not under a name that the filter (names.js) `refuse`s: they wait until the host has looked.
+     */
+    letEverybodyIn(yes, refuse = () => true) {
       everybody = yes;
-      waiting().forEach((one) => isOpenTo(one) && admit(one.id));
+      refuses = refuse;
+      waiting().forEach((one) => isOpenTo(one) && letIn(one, false));
     },
 
     /** A new link of this kind: the old one is worth nothing any more. Whoever is in stays in. */
@@ -248,7 +288,8 @@ export function createDoor(
       let news = false;
       for (const [id, one] of people) {
         if (one.at >= late || one.standing === "away") continue;
-        if (one.standing === "waiting") people.delete(id);
+        if (one.had) Object.assign(one, { standing: "away", left: true, had: false });
+        else if (one.standing === "waiting") people.delete(id);
         else one.standing = "away";
         news = true;
       }
@@ -260,6 +301,7 @@ export function createDoor(
     /** The show is over: nobody has a place any more. The links stay the same, for the next time. */
     forget() {
       people.clear();
+      turnedAway.clear();
       remember();
     },
   };

@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import { translate } from "../../i18n/strings.js";
 import { ROUND_TYPES, makeQuestion, normalizeQuiz } from "../../lib/model.js";
 import { normalizeStudio } from "../../lib/stream/studio.js";
+import { ALL_SPRITES } from "../ui.jsx";
 import { answerLine, hostOf, tableOf } from "./table.js";
 import { tableDone } from "./useAutopilot.js";
 
 const t = (key, vars) => translate("en", key, vars);
 const page = { t, lang: "en", edition: "classic" };
-const guest = (id, more = {}) => ({ id, row: id, role: "guest", standing: "in", name: id, channel: null, ...more });
+const guest = (id, more) => {
+  return { id, row: id, role: "guest", standing: "in", invited: true, name: id, channel: null, ...more };
+};
 const settings = (more) => normalizeStudio({ channel: "mira", name: "Mira", ...more });
 
 describe("the table of a show", () => {
@@ -25,6 +28,13 @@ describe("the table of a show", () => {
     expect(names).toContain("tom's chat");
     expect(names).toEqual(expect.arrayContaining(["tom", "eva"]));
     expect(names).not.toContain("eva's chat"); // (she has no channel)
+  });
+
+  it("has a name and a face for everybody, whatever they send", () => {
+    const odd = [guest("tom", { emoji: "constructor" }), guest("eva", { emoji: "nosuch" })];
+    const rows = tableOf(settings({ way: "guests", hostPlays: true, name: "", channel: "" }), odd, page);
+    expect(rows).toHaveLength(3);
+    for (const { name, emoji } of rows) expect([!!name, ALL_SPRITES.includes(emoji)]).toEqual([true, true]);
   });
 
   it("shows a host who only asks as well", () => {

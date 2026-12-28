@@ -8,7 +8,7 @@
    Pure and framework-free.
    ==================================================================== */
 
-import { HOST_DEVICE, answersTogether, chatDevice, isChat, num, str, strings } from "../model.js";
+import { HOST_DEVICE, answersTogether, chatDevice, isChat, num, str, strings, withoutPlayer } from "../model.js";
 import { chatPart } from "./chatRound.js";
 import { cleanName } from "./names.js";
 import { foreignMedia, withoutMedia } from "./rights.js";
@@ -81,7 +81,9 @@ export const ownChat = ({ way, myChat, channel }) => !!channel && (way !== "gues
  * then the people come first, and the last chats only watch.
  * @param {ReturnType<typeof normalizeStudio>} settings
  * @param {Array<{id: string, row?: string, name: string, channel: ?string, color: ?string, emoji: ?string, role: string,
- *   standing: string}>} guests as the room lists them. `row` = their place, which they keep with another device
+ *   standing: string, invited: boolean, left?: boolean}>} guests as the room lists them. `row` = their place, which they
+ *   keep with another device. The chat of somebody whom the host hasn't let in in person doesn't play: anybody can name
+ *   a channel with thousands of viewers
  * @param {{chatName?: (name: string) => string, look?: (i: number) => {color?: string, emoji?: string}}} [how] what a
  *   chat is called, and what the i-th streamer looks like who hasn't picked anything
  * @returns {Array<{id: string, name: string, color: ?string, emoji: ?string, deviceIds: string[], chat?: string}>}
@@ -100,17 +102,18 @@ export function castOf(settings, guests, { chatName = (name) => name, look = () 
       together: guestChats === "team" && settings.way === "guests",
     },
     ...(settings.way === "guests" ? guests : [])
-      .filter((guest) => guest.role === "guest" && guest.standing !== "waiting")
+      .filter((guest) => guest.role === "guest" && guest.standing !== "waiting" && !guest.left)
       .map((guest) => ({
         ...guest,
         id: guest.row || guest.id,
         device: guest.id,
-        channel: guestChats === "off" ? null : guest.channel,
+        channel: guestChats === "off" || !guest.invited ? null : guest.channel,
         sits: true,
         together: guestChats === "team",
       })),
   ];
-  const channels = new Set(); // (two guests who name the same channel can't both have its chat)
+  // Two guests who name the same channel can't both have its chat, and the host's is the host's, also if it doesn't play.
+  const channels = new Set(ownChat(settings) ? [] : [settings.channel]);
   const rows = parties.flatMap(({ id, device, name, color, emoji, channel, sits, together }, i) => {
     const chat = channel && !channels.has(channel) && channels.add(channel) ? channel : null;
     const own = look(i);
@@ -149,37 +152,82 @@ export const chatsIn = (players) =>
     .filter((player) => player.chat)
     .map(({ chat, name, color }) => ({ id: chatDevice(chat), login: chat, name, color: color || null }));
 
+/** Which row of a table has which device. */
+const seats = (rows) => new Map(rows.flatMap(({ id, deviceIds }) => (deviceIds || []).map((device) => [device, id])));
+
 /**
- * A running show with those who have come since: they start with nothing, and nobody loses anything. Whoever has gone
- * stays on the board, since they may come back, also with another device.
+ * The chat that makes room for a person: the one with the fewest points, the last of those. The host's comes first in
+ * the list, and only goes if there is no other.
+ */
+function chatToGo(players) {
+  const chats = players.filter(isChat);
+  return (chats.length > 1 ? chats.slice(1) : chats).reduce(
+    (last, one) => (!last || one.score <= last.score ? one : last),
+    null,
+  );
+}
+
+/**
+ * A running show with those who have come since: they start with nothing. Whoever has gone stays on the board, since they
+ * may come back, also with another device or under a better name. Nobody loses anything, but for a chat if a person needs
+ * its chair: from then on its viewers only watch, as they would if that person had been there from the start.
  * @param {object} game
  * @param {ReturnType<typeof castOf>} cast
  * @returns {object} the same object if there is nothing new
  */
 export function withCast(game, cast) {
-  const seated = new Set(game.players.map(({ id }) => id));
-  const taken = new Map(game.players.flatMap(({ id, deviceIds }) => (deviceIds || []).map((device) => [device, id])));
-  // (a chat never sits in two places, even if the streamer has changed their mind about that)
-  const devicesOf = (one) => one.deviceIds.filter((device) => (taken.get(device) ?? one.id) === one.id);
+  const before = seats(game.players);
   let news = false;
-  const players = game.players.map((player) => {
+  const known = game.players.map((player) => {
     const one = cast.find(({ id }) => id === player.id);
-    const devices = one && devicesOf(one);
-    if (!devices?.length || devices.join() === (player.deviceIds || []).join()) return player;
+    if (!one) return player;
+    // (a chat never sits in two places, even if the streamer has changed their mind about that)
+    const own = one.deviceIds.filter((device) => (before.get(device) ?? one.id) === one.id);
+    const deviceIds = own.length ? own : player.deviceIds || [];
+    const chat = one.chat && deviceIds.includes(chatDevice(one.chat)) ? one.chat : undefined;
+    const isSame = deviceIds.join() === (player.deviceIds || []).join() && chat === (player.chat || undefined);
+    if (isSame && one.name === player.name) return player;
     news = true;
-    const chat = one.chat && devices.includes(chatDevice(one.chat)) ? { chat: one.chat } : {};
-    return { ...player, ...chat, deviceIds: devices };
+    const { chat: _, ...rest } = player;
+    return { ...rest, name: one.name, deviceIds, ...(chat ? { chat } : {}) };
   });
-  const joined = cast
-    .filter((one) => !seated.has(one.id) && devicesOf(one).length === one.deviceIds.length)
-    .slice(0, Math.max(0, MOST_PLAYERS - players.length))
+
+  const taken = seats(known);
+  const isThere = ({ id }) => known.some((player) => player.id === id);
+  const comers = cast
+    .filter((one) => !isThere(one) && !one.deviceIds.some((device) => taken.has(device)))
     .map((one) => ({ ...one, score: 0 }));
-  if (!news && !joined.length) return game;
+  let next = game;
+  let players = known;
+  for (const one of [...comers.filter((row) => !isChat(row)), ...comers.filter(isChat)]) {
+    if (players.length >= MOST_PLAYERS) {
+      const chat = isChat(one) ? null : chatToGo(players);
+      if (!chat) continue;
+      players = players.filter((player) => player !== chat);
+      next = withoutPlayer(next, chat.id);
+    }
+    players = [...players, one];
+    news = true;
+  }
+  if (!news) return game;
+  const joined = players.filter((player) => !known.includes(player));
   return {
-    ...game,
-    players: [...players, ...joined],
-    roundStartScores: { ...game.roundStartScores, ...Object.fromEntries(joined.map(({ id }) => [id, 0])) },
+    ...next,
+    players,
+    roundStartScores: { ...next.roundStartScores, ...Object.fromEntries(joined.map(({ id }) => [id, 0])) },
   };
+}
+
+/**
+ * Whom the table loses together with a guest: their own row, and that of their chat, unless it is somebody else's as well.
+ * @param {ReturnType<typeof castOf>} cast the table without them
+ * @param {{row: string, channel: ?string}} guest
+ * @param {string} own the host's own channel, whose chat stays whoever has named it
+ * @returns {string[]} the ids of the rows
+ */
+export function rowsOf(cast, { row, channel }, own) {
+  const chat = channel && channel !== own && !cast.some((one) => one.chat === channel) ? [chatDevice(channel)] : [];
+  return [row, ...chat];
 }
 
 /**

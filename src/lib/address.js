@@ -38,6 +38,8 @@ export function hashFor(view) {
 }
 
 const kept = (seg) => `quiznight.link.${seg}`;
+/** The same for as long as this page lives: a browser may not want to remember anything. */
+const here = {};
 
 /**
  * The pages that stand alone, for whoever isn't the host. A key is moved from the address into this tab's memory.
@@ -49,11 +51,12 @@ export function guestPage(win = window) {
   const name = KEYED[seg];
   if (name && (!arg || isKey(arg))) {
     let code = arg || null;
+    if (code) here[seg] = code;
     try {
       if (code) win.sessionStorage.setItem(kept(seg), code);
       else code = win.sessionStorage.getItem(kept(seg));
     } catch {
-      // (without a memory the page works until it is loaded again)
+      code = here[seg] ?? null; // (without a memory the page works until it is loaded again)
     }
     // (that is no `hashchange`, so nobody takes it for a way somewhere else)
     if (arg) win.history.replaceState(null, "", `#/${seg}`);

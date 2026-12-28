@@ -29,6 +29,7 @@ import HomeView from "./components/HomeView.jsx";
 import LockedLanding from "./components/LockedLanding.jsx";
 import Swap from "./components/Swap.jsx";
 import { useHostRoom, lastRoom } from "./components/useRoom.js";
+import { showWasHere } from "./components/show/useDoor.js";
 import { useShow } from "./components/useShow.js";
 import { useAdmin } from "./components/useAdmin.js";
 import { useAwake } from "./components/useAwake.js";
@@ -70,6 +71,9 @@ const AT_HOME = ["home", "studio", "setup", "builder", "leaderboard", "admin"];
 const GATHERING = ["studio", "setup"];
 /** Pages that are looked at for a long time without anybody touching them. (The phones see to it themselves.) */
 const WATCHED = ["studio", "setup", "play", "present", "host", "helper"];
+
+/** Is this a game to come back to? An ended one isn't, but for a show: its winner is still being talked about. */
+const isOn = (game) => !!game && (game.stage !== "end" || !!game.show);
 
 function App() {
   // Initialise from the hash so a phone hitting #/join/<code> renders instantly.
@@ -141,25 +145,35 @@ function App() {
   // scores are bound to the deviceId). If this very tab had it open, it does so in any case; otherwise only
   // along with its game. Every other tab of this browser knows both as well, and the TV's window even starts
   // with a copy of what this tab knows: none of them must become a second host. (A show has a room of its own,
-  // which comes back with it: see ShowRoom.)
-  const { reopen: reopenRoom, closeShow } = room;
+  // which comes back with it: see below, and ShowRoom.)
+  const { reopen: reopenRoom, openShow, closeShow } = room;
   useEffect(() => {
     const { seg } = parseHash(window.location.hash);
     if (!loaded || GUESTS.includes(seg)) return;
-    const goesOn = seg === "play" && gameRef.current && gameRef.current.stage !== "end";
-    if (seg === "studio" || (goesOn && gameRef.current.show)) return;
+    const goesOn = seg === "play" && isOn(gameRef.current);
+    if (seg === "studio" || (goesOn && gameRef.current.show) || showWasHere()) return;
     reopenRoom(lastRoom({ here: true }) || (goesOn && lastRoom()));
   }, [loaded, reopenRoom]);
+  // The room of a show does so on every page of the host's: the viewers and the guests are still there, even if the
+  // host was only looking something up.
+  useEffect(() => {
+    const { seg } = parseHash(window.location.hash);
+    if (loaded && mayHost && !GUESTS.includes(seg) && showWasHere()) openShow();
+  }, [loaded, mayHost, openShow]);
   // Now it's the living room's turn: the show's room is closed, with everything it knows, and the one that was
   // open here before is back.
   const atHome = view.name === "setup" || (view.name === "play" && !!game && !game.show);
+  const showClosed = room.show.state === "closed";
   useEffect(() => {
-    if (!atHome || !room.sealed) return;
-    closeShow();
+    if (!loaded || !atHome) return;
+    if (!showClosed) closeShow();
     reopenRoom(lastRoom({ here: true }));
-  }, [atHome, room.sealed, closeShow, reopenRoom]);
+  }, [loaded, atHome, showClosed, closeShow, reopenRoom]);
 
   useAwake(WATCHED.includes(view.name));
+  useEffect(() => {
+    if (view.name !== "play") takeOff.current = null; // (whoever comes back to it later presses the button themselves)
+  }, [view.name]);
 
   // The rounds are stops of a journey; between games the scenery is at the first of them. While the players
   // are gathered, it is where the journey starts.
@@ -184,7 +198,7 @@ function App() {
       } else if (seg === "play") {
         // An ended game is kept in state for the final-scores screen but is no
         // longer "in progress" — match the home screen's resume gating.
-        setView(gameRef.current && gameRef.current.stage !== "end" ? { name: "play" } : { name: "home" });
+        setView(isOn(gameRef.current) ? { name: "play" } : { name: "home" });
       } else if (seg === "setup") {
         const builtIn = [...Object.values(XMAS_QUIZZES), SAMPLE, NERD_QUIZ, NFL_QUIZ];
         const quiz = [...builtIn, ...quizzesRef.current].find((q) => q.id === arg);
@@ -215,7 +229,7 @@ function App() {
     const g = typeof next === "function" ? next(gameRef.current) : next;
     gameRef.current = g;
     setGame(g);
-    if (g && g.stage !== "end") saveJSON("game", g);
+    if (isOn(g)) saveJSON("game", g);
     else removeKey("game");
   };
   persistRef.current = persistGame;
@@ -418,7 +432,10 @@ function App() {
               onDuplicate={duplicateQuiz}
               onDelete={(quiz) => persistQuizzes(quizzes.filter((x) => x.id !== quiz.id))}
               onResume={() => {
-                if (!game.show) reopenRoom(lastRoom());
+                if (!game.show) {
+                  closeShow();
+                  reopenRoom(lastRoom());
+                }
                 go({ name: "play" });
               }}
               onDiscard={() => persistGame(null)}
@@ -487,7 +504,7 @@ function App() {
           <ShowRoom
             show={show}
             room={room}
-            game={game?.show ? game : null}
+            game={game?.show && (game.stage !== "end" || view.name === "play") ? game : null}
             setGame={changeGame}
             quizzes={allQuizzes}
             page={view.name}

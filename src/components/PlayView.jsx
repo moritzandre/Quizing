@@ -50,6 +50,7 @@ import {
   admitPhones,
   isChat,
   isReserved,
+  chatDevice,
   questionKey,
   takesTurns,
   HOST_DEVICE,
@@ -504,7 +505,21 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const rows = game.stage === "question" ? answerRows(round, q, { ...given, awarded: game.awarded }) : [];
   const onMap = round?.type === "map";
   const answered = (p) => (onMap ? !!given.pins[p.id] : (given.answers[p.id] ?? "") !== "");
-  const people = game.players.filter((p) => !isChat(p)); // (nobody waits for a chat to tap something)
+  // Nobody waits for a chat to tap something, nor, in a show, for a guest who has gone home. (Their row stays.)
+  const isHere = (p) =>
+    !onAir.on ||
+    (p.deviceIds ?? []).some(
+      (id) => id === HOST_DEVICE || room.guests.some((one) => one.id === id && one.standing === "in" && !one.left),
+    );
+  const people = game.players.filter((p) => !isChat(p) && (isHere(p) || answered(p)));
+  /* What somebody has typed stands on a stream if it was right. Otherwise the host has a look at it first. */
+  const [letOut, setLetOut] = useState(null); // {qKey, ids}
+  const isHeld = ({ id, said, pts }) =>
+    onAir.on &&
+    typeof said === "string" &&
+    said !== "" &&
+    pts <= 0 &&
+    !(letOut?.qKey === qKey && letOut.ids.includes(id));
   const answeredIds = open && answersTogether(round) ? people.filter(answered).map((p) => p.id) : [];
 
   // A buzz auto-pauses the clip on whichever screen is the stage (host or TV).
@@ -576,9 +591,13 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   // Whoever joins while the game is running plays along from then on (see admitPhones; in a show they are let in,
   // see show/ShowRoom.jsx).
-  const deviceSig = game.players.map((p) => (p.deviceIds || []).join(".")).join("|");
+  // (A chat that sits out has none: otherwise everybody would wait at the buzzer for it to have its try.)
+  const devices = game.players.map(({ deviceIds = [] }) =>
+    deviceIds.filter((id) => !game.show?.off.some((login) => id === chatDevice(login))),
+  );
+  const deviceSig = devices.map((ids) => ids.join(".")).join("|");
   useEffect(() => {
-    if (!buzzerOn || onAir.on || game.stage === "end") return;
+    if (!buzzerOn || onAir.on || room.sealed || game.stage === "end") return;
     setGame((g) => admitPhones(g, room.participants, (i) => ({ color: colorAt(i), emoji: emojiAt(i, edition) })));
   }, [buzzerOn, room?.participants, deviceSig, qKey, game.stage === "end"]); // eslint-disable-line react-hooks/exhaustive-deps
   // In a team game they need to know the teams. (The room has forgotten them if this page was loaded anew.)
@@ -594,7 +613,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   // Cleared when the buzzer is off / this view unmounts.
   useEffect(() => {
     if (!buzzerOn) return;
-    room.setKnownDevices(game.players.flatMap((p) => p.deviceIds || []));
+    room.setKnownDevices(devices.flat());
     return () => room.setKnownDevices(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buzzerOn, deviceSig]);
@@ -695,7 +714,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         anyQuote,
         tally: onAir.on && !game.revealed ? null : crowdTally, // (who sees what leads, votes for it)
         spectrumGuesses,
-        results: rows,
+        results: rows.map((row) => (isHeld(row) ? { ...row, said: "" } : row)),
         answered: reviewing ? [] : answeredIds,
         clock: open && timerSecs > 0 ? { secs: timerSecs, left: timeLeft, run: !held } : null,
         review: reviewing,
@@ -705,7 +724,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), reviewing, held, laps, launching, onAir.closing, onAir.live, onAir.ready]); // prettier-ignore
+  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), letOut, reviewing, held, laps, launching, onAir.closing, onAir.live, onAir.ready]); // prettier-ignore
 
   // Mirror the standings onto phones so each player sees their own live score +
   // rank. deviceIds let a phone find its entity; pushed whenever scores change.
@@ -1103,14 +1122,15 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   }, [wk.phase, wkLeft > 0, wk.picked.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Somebody has gone home, or is in the game twice (another browser on the same phone, say). */
-  const sitOut = (login, off) =>
+  const sitOut = (login) =>
     setGame((now) => {
       const others = now.show.off.filter((other) => other !== login);
-      return { ...now, show: { ...now.show, off: off ? [...others, login] : others } };
+      return { ...now, show: { ...now.show, off: [...others, login] } };
     });
   const removePlayer = ({ id, chat, deviceIds = [] }) => {
+    if (deviceIds.includes(room?.buzz?.deviceId)) room.resetBuzz(); // (or it would stay theirs)
     if (onAir.on) {
-      if (chat) sitOut(chat, true);
+      if (chat) sitOut(chat);
       deviceIds.filter((device) => !isReserved(device)).forEach(room.dismiss);
     } else room?.forget(deviceIds);
     if (guessFor === id) setGuessFor(null);
@@ -1286,7 +1306,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       const more = (other, ri) => (ri === game.ri ? { ...other, questions: other.questions.map(accept) } : other);
       setGame((now) => ({ ...now, quiz: { ...now.quiz, rounds: now.quiz.rounds.map(more) } }));
     },
-    chatOff: ({ id, off }) => byChat({ deviceId: id }) && sitOut(id.slice(id.indexOf(":") + 1), !!off),
+
     // nobody gets anything for this question, whatever they have said
     strike() {
       if (!scoreActive || !together) return;
@@ -2187,7 +2207,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const votesOf = (oi) => chatVotes.reduce((sum, counts) => sum + num(counts[oi], 0), 0);
   const allVotes = chatVotes.flat().reduce((sum, n) => sum + n, 0);
   /* what everybody answered and got for it, as a list or in one line */
-  const how = { type: round.type, rows, players: game.players, base: ptsOr(q.points, 10) };
+  const onLetOut = (id) => setLetOut((now) => ({ qKey, ids: now?.qKey === qKey ? [...now.ids, id] : [id] }));
+  const how = { type: round.type, rows, players: game.players, base: ptsOr(q.points, 10), isHeld, onLetOut };
   /* what the question is still worth; it jumps with every change */
   const Worth = (
     <span
