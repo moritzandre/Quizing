@@ -60,10 +60,10 @@ function planRace({ W, H, cast, max, round }) {
   const seed = cast.reduce((sum, a) => (sum * 7 + a.from * 3 + a.to + 500) % 9973, round * 13 + n);
   const luck = (k) => dice(seed, k);
 
-  // the lanes share the height evenly, but the first one has to leave some for the crowd
+  // the lanes share the height evenly, but the first one has to leave some for the crowd (and for a jump)
   const lane = H / n;
   const top = Math.round(clamp(lane * 0.5 + (n < 8 ? 8 : 3), 17, 42));
-  const first = Math.max(lane * 0.5 + 15, top + (n < 8 ? 13 : 17));
+  const first = Math.max(lane * 0.5 + 15, top + (n < 8 ? 15 : 19));
   const last = Math.min(H - lane * 0.5 + 15, H - 4);
   const feet = cast.map((_, i) => Math.round(n > 1 ? first + ((last - first) * i) / (n - 1) : (first + last) / 2));
 
@@ -403,7 +403,6 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
 
       let shot;
       let hop = 0; // of the rider
-      const up = air < 0 ? 0 : Math.sin(air * Math.PI) * Math.min(15, foot - 25); // of the pig
       const phase = held && p > stop.whirl ? (t * 6) % 1 : ((ran + x) / one.stride + i * 0.37) % 1;
       if (show.idle) shot = resting(one, i, t, x, foot);
       else if (held && p < stop.at) shot = one.shot("brake", 0, 2, dirt);
@@ -429,6 +428,11 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
         shot = one.shot("gallop", Math.floor(phase * FRAMES) % FRAMES, FRAMES, dirt);
         hop = Math.max(0, Math.cos((phase - 0.34) * TAU)) ** 2 * 1.8;
       }
+      // whoever jumps ducks, and nobody jumps out of the picture (above the first lane there is little room)
+      const rise = air < 0 ? 0 : Math.sin(air * Math.PI);
+      const duck = 3 * rise;
+      const sits = foot - PIG.foot + shot.seat[1] - 4.5; // the middle of the rider's face
+      const up = rise * Math.min(15, sits + duck - one.tall);
       const py = foot - PIG.foot - up;
 
       if (inWater && !P.cold) {
@@ -451,7 +455,7 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
 
       // the rider: on the pig, or for a while behind it, holding on to its tail
       let rx = px + shot.seat[0];
-      let ry = py + shot.seat[1] - 4.5 - hop;
+      let ry = sits - up + duck - hop;
       if (one.hang > 0 && one.hang < 150 && running) {
         const off = settleDown(one.hang / 26) * (1 - smooth(118, 150, one.hang));
         const bump = Math.abs(Math.sin(one.hang * 0.11)) * 7;
@@ -577,8 +581,10 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
     () => splash(1),
   );
   for (let f = 0; f < LICK.frames; f++) show.later.push(() => cow(f));
-  // the print is as big as the room behind the line allows; for a small one (on a phone) the camera stands farther away
-  const inside = { w: clamp(rest - 11, 24, 44), h: clamp(Math.round((rest - 11) * 0.8), 20, 35) };
+  // the print is as big as the room behind the line allows; for a small one (on a phone) the camera stands farther
+  // away, so that there is always room for everything from a hat to the hoofs
+  const inside = { w: clamp(rest - 11, 24, 44) };
+  inside.h = clamp(Math.round(inside.w * 0.95), 23, 35);
   const away = sub === 3 && inside.w < 34 ? 1.5 : 1; // (two of a pixel's three rows are left of it then)
   const print = paintPrint(inside.w, inside.h, P);
   const photos = []; // of everybody who has won
@@ -727,7 +733,7 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
           if (a.to < cast[0].to) break;
           const photo = makeCanvas(inside.w * sub, inside.h * sub);
           const { width: w, height: h } = photo;
-          const above = Math.max(0, Math.round((feet[a.i] - inside.h * away + 3) * sub));
+          const above = Math.max(0, Math.round((feet[a.i] - inside.h * away + 1) * sub));
           const pc = photo.getContext("2d");
           pc.imageSmoothingEnabled = false;
           pc.drawImage(ctx.canvas, left, above, w * away, h * away, 0, 0, w, h);
