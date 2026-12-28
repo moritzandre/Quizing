@@ -14,7 +14,7 @@ import { clamp } from "../../scene/pixelTools.js";
 import { playCanvas } from "../../scene/playCanvas.js";
 import { seasonAt } from "../seasons.js";
 import { OUT, RIM, paintBlind, paintCrate } from "./crate.js";
-import { lanternOf, roosterOf, treadmillOf } from "./crateLife.js";
+import { ROOSTER_WIDTH, lanternOf, roosterOf, treadmillOf } from "./crateLife.js";
 
 const PICTURE = "pointer-events-none absolute max-w-none [image-rendering:pixelated]";
 
@@ -59,9 +59,10 @@ function planOf(crate, sign, hole, list) {
     [beside ? -17 : 5, y],
     [beside ? W + 17 : W - 5, y],
   ];
-  // on a narrow screen the headline is above the rooster, 24 px away from the crate's place
+  // the rooster: on a narrow screen the headline is above him, 24 px away from the crate's place
+  const perch = Math.min(Math.round(W * 0.84), W + room - ROOSTER_WIDTH);
   const head = w < 560 ? Math.floor((crate.offsetTop + 24) / q) - 2 : 99;
-  return { q, W, H, room, beside, lamps, head, sign: rect(sign), hole: rect(hole), list: rect(list) };
+  return { q, W, H, room, beside, lamps, perch, head, sign: rect(sign), hole: rect(hole), list: rect(list) };
 }
 
 /** Something that moves, with its upper left corner at x/y. */
@@ -122,11 +123,10 @@ function Blind({ hole, q, night, clock }) {
 
 /** What moves around the crate. */
 function Life({ plan, night, clock, won }) {
-  const { q, W, H, room, beside, lamps, head } = plan;
+  const { q, W, H, room, beside, lamps, perch, head } = plan;
   const lanterns = useMemo(() => [-1, 1].map((dir) => lanternOf(night, beside ? dir : 0, room)), [night, beside, room]);
   const wheel = useMemo(() => beside && treadmillOf(night, clock, room), [night, clock, beside, room]);
   const rooster = useMemo(() => roosterOf(night, clock, won, head), [night, clock, won, head]);
-  const perch = Math.min(Math.round(W * 0.84), W + room - rooster.W);
   return (
     <>
       {lanterns.map((piece, i) => (
@@ -156,7 +156,7 @@ export default function Crate({ className, lanes, round, clock, won, title, name
   const list = useRef(null);
   const [plan, setPlan] = useState(null);
   const night = useSyncExternalStore(watchNight, isNight);
-  const time = round ? seasonAt(round - 1).time : "summer";
+  const day = round ? seasonAt(round - 1).key : "sunflower";
 
   useLayoutEffect(() => {
     const parts = [crate, sign, hole, list].map((ref) => ref.current);
@@ -170,7 +170,7 @@ export default function Crate({ className, lanes, round, clock, won, title, name
     return () => resize.disconnect();
   }, [lanes]);
 
-  const front = useMemo(() => plan && (() => paintCrate({ ...plan, time, night })), [plan, time, night]);
+  const front = useMemo(() => plan && (() => paintCrate({ ...plan, day, night })), [plan, day, night]);
   const text = (
     <div ref={list} className={`z-10 flex shrink-0 ${lanes ? "pl-1.5 pr-2 sm:px-3" : "flex-col px-1 py-1 sm:px-5"}`}>
       {names}

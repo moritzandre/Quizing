@@ -356,6 +356,9 @@ const PLUMAGE = {
   K: "#2b180e",
 };
 
+/** How much room he needs. */
+export const ROOSTER_WIDTH = 34;
+
 /**
  * Behind the upper edge of the crate. The lower edge of his picture lies on it.
  * @param {boolean} night
@@ -364,7 +367,7 @@ const PLUMAGE = {
  * @param {number} head How far up he may come.
  */
 export function roosterOf(night, clock, won, head) {
-  const W = 34;
+  const W = ROOSTER_WIDTH;
   const H = 34;
   const colors = night
     ? Object.fromEntries(Object.entries(PLUMAGE).map(([k, hex]) => [k, moonlit(hex, 0.55)]))

@@ -295,13 +295,45 @@ function snow(ctx, W, night) {
   }
 }
 
-/** A few leaves, or petals, that the wind has left there. */
-function litter(ctx, W, shapes, colors, n) {
+/** On a frosty day there is only rime on the wood, and icicles hang from the upper batten. */
+function rime(ctx, W, night) {
+  const [edge, body, shade] = night ? ["#e3edfb", "#a9c0e6", "#6a86bd"] : ["#ffffff", "#e2ecf8", "#a3bcdc"];
+  const noise = valueNoise(seeded(19), 64);
+  const rnd = seeded(27);
+  for (let x = 1; x < W - 1; x++) {
+    if (noise(x * 0.21, 1) > 0.3) box(ctx, x, RIM - 1, 1, 1, edge);
+    if (noise(x * 0.34, 4) > 0.34) box(ctx, x, RIM, 1, 1, body);
+  }
+  for (let x = 14; x < W - 15; x += 3 + rnd() * 9) {
+    const long = 2 + rnd() ** 2 * 7;
+    for (let j = 0; j < long; j++) {
+      box(ctx, x, RIM + 4 + j, 1, 1, j < long - 1 ? edge : body);
+      if (j < long * 0.45) box(ctx, x + 1, RIM + 4 + j, 1, 1, shade);
+    }
+  }
+}
+
+/** After a shower there are drops where the icicles hang in winter. */
+function drops(ctx, W) {
+  const rnd = seeded(29);
+  for (let x = 15; x < W - 15; x += 4 + rnd() * 15) {
+    box(ctx, x, RIM + 4, 1, 2, "#d9f0fa");
+    box(ctx, x, RIM + 6, 1, 1, "#ffffff");
+  }
+}
+
+/**
+ * Small things on the upper edge: one of `shapes` after so many pixels, or a single one that has crept up there.
+ * Where the rooster looks over it, nothing is in his way.
+ */
+function litter(ctx, W, perch, { shapes, colors, every }) {
   const rnd = seeded(23);
+  const n = every ? Math.floor(W / every) : 1;
   for (let i = 0; i < n; i++) {
-    const [L, d] = colors[i % colors.length];
-    const x = 16 + ((i + rnd() * 0.8) / n) * (W - 40);
-    stamp(ctx, shapes[i % shapes.length], Math.round(x), RIM - 4, { L, d });
+    const rows = shapes[i % shapes.length];
+    const x = Math.round(every ? 16 + ((i + rnd() * 0.8) / n) * (W - 40) : W * 0.13);
+    if (x + rows[0].length > perch + 4 && x < perch + 30) continue;
+    stamp(ctx, rows, x, RIM + 1 - rows.length, colors[i % colors.length]);
   }
 }
 // prettier-ignore
@@ -338,6 +370,106 @@ const PETALS = [
     "LLLd dd  ",
   ],
 ];
+// prettier-ignore
+const STRAWS = [
+  "        L     L ",
+  " y  LL   y  LL  ",
+  "  yyy LLyy LL yy",
+  " LLLyyyLLLyyyy  ",
+  "yLyLLyyyLyLLyyLy",
+];
+// prettier-ignore
+const MELON = [
+  [
+    "GWRRRRRRRRRWG",
+    "GWRRKRRRKRRWG",
+    " GWRRRKRRRWg ",
+    "  GWWRRRWWg  ",
+    "   GGGGggg   ",
+  ],
+  // somebody has had a bite
+  [
+    "GWR       RWG",
+    "GWRR R R RRWG",
+    " GWRRRKRRRWg ",
+    "  GWWRRRWWg  ",
+    "   GGGGggg   ",
+  ],
+];
+// prettier-ignore
+const TOADSTOOLS = [
+  [
+    "  RRR       ",
+    " RWRRr      ",
+    "RRRRWrr  RR ",
+    "  WWw   RWRr",
+    "  WWw    Ww ",
+  ],
+  [
+    "   RRR ",
+    " RRWRRr",
+    " RRRRWr",
+    "   WWw ",
+    "   WWw ",
+  ],
+];
+// prettier-ignore
+const SNAIL = [
+  "k  k   sss  ",
+  " k k  sSSSS ",
+  " BBB sSdddSd",
+  " BBB SSdSdSd",
+  "  BBbSSSddSd",
+  "  BBBBBBBBBb",
+];
+// prettier-ignore
+const CATERPILLAR = [
+  "k  k         ",
+  " kk    LL    ",
+  "LLLL  LGGL   ",
+  "LKGKG LGGGLLG",
+  "GGGGgLGg GGGG",
+  " GGg GGg  Gg ",
+];
+
+/** What there is on top of it on a day of the year, by the key of the season. */
+const ON_TOP = {
+  blossom: {
+    shapes: PETALS,
+    colors: [
+      { L: "#ffd3df", d: "#f09ab4" },
+      { L: "#fff3f4", d: "#f3bccb" },
+    ],
+    every: 34,
+  },
+  sunflower: {
+    shapes: [CATERPILLAR],
+    colors: [{ L: "#cdea7c", G: "#8cc44c", g: "#4f8f38", K: LINE, k: "#5b3a20" }],
+  },
+  harvest: {
+    shapes: LEAVES,
+    colors: [
+      { L: "#f0a63c", d: "#b5651d" },
+      { L: "#d9603a", d: "#8f3022" },
+      { L: "#e8c24a", d: "#a3741d" },
+    ],
+    every: 44,
+  },
+  rain: {
+    shapes: [SNAIL],
+    colors: [{ s: "#f2c08a", S: "#cf8446", d: "#8a4a26", B: "#e8d3a8", b: "#b99a6c", k: "#8f7048" }],
+  },
+  wheat: {
+    shapes: [STRAWS, MELON[0], STRAWS, MELON[1]],
+    colors: [{ L: "#ffe38f", y: "#d39a35", R: "#ee5a4a", W: "#fff3dc", G: "#5fa348", g: "#3a7a3c", K: LINE }],
+    every: 46,
+  },
+  mist: {
+    shapes: [TOADSTOOLS[0], LEAVES[1], TOADSTOOLS[1]],
+    colors: [{ R: "#e2563a", r: "#a83422", W: "#fff3dc", w: "#cfb894", L: "#d9a25c", d: "#8f5a30" }],
+    every: 42,
+  },
+};
 
 /**
  * The crate for a size. Its picture is RIM higher than the crate itself.
@@ -348,11 +480,12 @@ const PETALS = [
  * @param {{x: number, y: number, w: number, h: number}} plan.sign The sign with its name.
  * @param {{x: number, y: number, w: number, h: number}} plan.list The sheet with the players' names.
  * @param {Array<[number, number]>} plan.lamps Where the lanterns hang.
- * @param {string} plan.time The season, see seasons.js.
+ * @param {number} plan.perch Where the rooster is, behind the upper edge.
+ * @param {string} plan.day The day of the year: the key of a season, see seasons.js.
  * @param {boolean} plan.night
  * @returns {HTMLCanvasElement}
  */
-export function paintCrate({ W, H, hole, sign, list, lamps, time, night }) {
+export function paintCrate({ W, H, hole, sign, list, lamps, perch, day, night }) {
   const canvas = makeCanvas(W, H + RIM);
   const ctx = canvas.getContext("2d");
   const post = Math.max(6, Math.min(hole.x, 11) - 2); // how broad the posts are
@@ -426,17 +559,17 @@ export function paintCrate({ W, H, hole, sign, list, lamps, time, night }) {
   for (const cx of [0, W - 1]) for (const cy of [0, H - 1]) ctx.clearRect(cx, cy, 1, 1);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (time === "autumn")
-    litter(ctx, W, LEAVES, [["#f0a63c", "#b5651d"], ["#d9603a", "#8f3022"], ["#e8c24a", "#a3741d"]], W / 44); // prettier-ignore
-  else if (time === "spring")
-    litter(ctx, W, PETALS, [["#ffd3df", "#f09ab4"], ["#fff3f4", "#f3bccb"]], W / 34); // prettier-ignore
+  if (ON_TOP[day]) litter(ctx, W, perch, ON_TOP[day]);
+  if (day === "rain") drops(ctx, W);
   if (night)
     duskOver(
       canvas,
       lamps.map(([lx, ly]) => [lx, ly + RIM]),
     );
 
-  if (time === "winter") snow(ctx, W, night); // (it shines by itself)
+  // (these shine by themselves)
+  if (day === "snow") snow(ctx, W, night);
+  if (day === "frost") rime(ctx, W, night);
 
   // (paper can be read by any light)
   ctx.translate(0, RIM);
