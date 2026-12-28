@@ -296,16 +296,24 @@ describe("the desk", () => {
     }
   });
 
-  it("settles the bets it has taken, even if they are switched off by then", async () => {
+  it("settles the bets it has taken, even if they are switched off by then, or the show has become a rehearsal", async () => {
     answer = () => fine(running);
-    for (const [moment, status] of [
-      ["end", "RESOLVED"],
-      ["stop", "CANCELED"],
+    for (const [moment, rehearsal, status] of [
+      ["end", false, "RESOLVED"],
+      ["stop", false, "CANCELED"],
+      ["end", true, "CANCELED"], // (whoever wins a rehearsal hasn't won)
+      ["stop", true, "CANCELED"],
     ]) {
       open(["predict"]);
       desk.tell("start", game());
+      await pass(1);
       choose();
-      desk.tell(moment, game());
+      asked = [];
+      desk.tell("start", game(), { rehearsal });
+      desk.tell("result", game(), { rehearsal });
+      await pass(15);
+      expect(asked).toEqual([]);
+      desk.tell(moment, game(), { rehearsal });
       await pass(15);
       expect(asked.pop()).toMatchObject({ to: "PATCH /predictions", body: { status } });
     }

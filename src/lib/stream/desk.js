@@ -177,18 +177,21 @@ export function openDesk(account, { every = ticking } = {}) {
    * @param {boolean} [how.rehearsal] the chats are made up. The host's isn't, so nothing happens there
    */
   function tell(moment, game, { behind: measured, rehearsal = false } = {}) {
+    const last = moment === "end" || moment === "stop";
     // (once it is over, closing it doesn't change anything: what there is to say about the end is still said)
-    if ((moment === "end" || moment === "stop") && over?.id === game.id) return;
+    if (last && over?.id === game.id) return;
     if (moment === "end") over = { id: game.id, at: Date.now() };
-    if (rehearsal) return;
+    // What has been bet is settled, even if the host has switched this off since. Or given back, if it has become a
+    // rehearsal: whoever wins that hasn't won.
+    const bets = betting === game.id && may("predict");
+    if (rehearsal) return void (last && bets && bet("stop", game));
     if (moment === "start" && !herald.begins(game.id)) return;
     const behind = (Number.isFinite(measured) ? measured : BEHIND) + (UNFOLDS[moment] ?? 0);
     // (nobody is asked to type answers into a chat that doesn't play)
     const fits = moment !== "start" || playsAlong(game.players, get().who?.login);
     if (can(moment) && fits) herald.tell(moment, textOf(moment, game), factsIn(game), { lang, behind });
     if (moment === "stop") herald.hush();
-    // (what has been bet is settled, even if the host has switched this off since)
-    if (can("predict") || (betting === game.id && may("predict"))) {
+    if (can("predict") || bets) {
       if (moment === "start") betting = game.id;
       if (moment === "end") later(Date.now() + behind * 1000, () => bet(moment, game));
       else if (moment === "start" || moment === "stop") bet(moment, game);
