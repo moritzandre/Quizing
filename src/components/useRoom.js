@@ -777,11 +777,12 @@ function read(channel, raw, extras) {
  * @param {ReturnType<typeof useWay>} way how to get in; null = we don't know yet
  * @param {string[]} channels what to listen to
  * @param {(state: ?object) => void} [onState] a new `state` has just arrived (null = the host is gone)
- * @returns {{connRef: object, status: string, alive: boolean, edition: ?string, launching: boolean, said: {state?: object,
- *   present?: object, live?: object, host?: object, names?: object, door?: object}}} `said` = what was said last, by
- *   channel. `edition` = the host's skin (kept while the host is briefly gone), `launching` = the flight to the first
- *   round, if we were here at its start. In a show everything stays as it was when the host is cut off, and only
- *   `alive` tells: a picture that thousands of people are watching mustn't go out for that.
+ * @returns {{connRef: object, hostNow: () => number, status: string, alive: boolean, edition: ?string, launching: boolean,
+ *   said: {state?: object, present?: object, live?: object, host?: object, names?: object, door?: object}}} `said` = what
+ *   was said last, by channel. `edition` = the host's skin (kept while the host is briefly gone), `launching` = the flight
+ *   to the first round, if we were here at its start. `hostNow` = what the host's clock says now (ms since 1970; ours may
+ *   be wrong by minutes). In a show everything stays as it was when the host is cut off, and only `alive` tells: a
+ *   picture that thousands of people are watching mustn't go out for that.
  */
 export function useMirror(way, channels, onState) {
   const [status, setStatus] = useState("connecting");
@@ -823,8 +824,9 @@ export function useMirror(way, channels, onState) {
     connRef.current = conn;
     return () => conn.close();
   }, [way, listen]);
+  const hostNow = useCallback(() => connRef.current?.hostNow() ?? Date.now(), []);
 
-  return { connRef, status, said, alive, edition, launching };
+  return { connRef, hostNow, status, said, alive, edition, launching };
 }
 
 /**
@@ -853,7 +855,7 @@ export function usePresenterRoom(code, opts = {}) {
     "state",
     ...(isHost ? ["host"] : way?.lock?.kind === "picture" ? ["names"] : []),
   ];
-  const { connRef, status, said, alive, edition, launching } = useMirror(way, channels, (state) => {
+  const { connRef, hostNow, status, said, alive, edition, launching } = useMirror(way, channels, (state) => {
     // The host doesn't know us (any more): we introduce ourselves. (The pictures of a show aren't on its list.)
     const known = sealed && !isHost ? met.current : state?.known.includes(way.lock?.id ?? screenId.current);
     met.current = !!state;
@@ -930,6 +932,7 @@ export function usePresenterRoom(code, opts = {}) {
     names,
     // (whose picture it is: the host's, or that of a guest who streams as well)
     mine: way?.lock?.kind === "picture" ? HOST_DEVICE : (door?.row ?? null),
+    hostNow,
     me,
     knock,
     leave,

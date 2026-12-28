@@ -20,13 +20,13 @@ const CHANNELS = ["state", "present", "live"];
  * @param {?string} code the key out of the link
  * @returns what `usePresenterRoom` gives a TV (`present`, `live`, `buzzer`, …) and `usePlayerRoom` a phone (`state`,
  *   `buzz`, `sendPin`, `sendAnswer`, `late`), and besides: `me`, `knock`, `leave` (see useKnock.js), `show` and `signs`
- *   (lib/stream/payload.js), `tell({sound, ready})` = how this page is doing, and `pictureLink()` = the address of a
- *   picture for the guest's own stream
+ *   (lib/stream/payload.js), `tell({sound, ready})` = how this page is doing, `hostNow()` = what the host's clock says,
+ *   and `pictureLink()` = the address of a picture for the guest's own stream
  */
 export function useSeat(code) {
   const way = useWay(code, "seat");
   const lock = way?.lock;
-  const { connRef, status, said, alive, edition, launching } = useMirror(way, CHANNELS, (state) => {
+  const { connRef, hostNow, status, said, alive, edition, launching } = useMirror(way, CHANNELS, (state) => {
     // The host doesn't see us (their page was loaded again): then we speak up right away.
     if (state && !state.here?.includes(lock.id) && performance.now() - reported.current > 1000) report.current();
   });
@@ -36,18 +36,16 @@ export function useSeat(code) {
   const say = useCallback((message, opts) => connRef.current?.say(message, { key: message.type, ...opts }), [connRef]);
   const { buzz, sendPin, sendAnswer, late } = useReplies(say, state);
 
-  // How we are doing, said after every change and every few seconds. How long that takes to arrive is part of it.
-  const about = useRef({ sound: false, ready: false, lag: null });
+  // How we are doing, said after every change and every few seconds. How long a message there and back takes is part of
+  // it. (At first we say it a few times in a row: that is how we find out, and what time it is over there.)
+  const about = useRef({ sound: false, ready: false });
   const inside = me.standing === "in";
   const reported = useRef(-Infinity); // when we did so last
   const report = useRef(() => {});
   report.current = () => {
     if (!inside) return;
-    const at = (reported.current = performance.now());
-    say(
-      { type: "seat", ...about.current },
-      { life: SCREEN_BEAT, onArrived: () => (about.current.lag = Math.round(performance.now() - at)) },
-    );
+    reported.current = performance.now();
+    say({ type: "seat", ...about.current, lag: connRef.current?.trip() ?? null }, { life: SCREEN_BEAT });
   };
   useEffect(() => {
     if (!inside) return;
@@ -55,9 +53,11 @@ export function useSeat(code) {
     const goodbye = () => say({ type: "seat", gone: true }, { life: 0 });
     window.addEventListener("pagehide", goodbye);
     const stop = ticking(SCREEN_BEAT, () => report.current());
+    const first = [1, 2, 3, 4].map((s) => setTimeout(() => report.current(), s * 1000));
     return () => {
       window.removeEventListener("pagehide", goodbye);
       stop();
+      first.forEach(clearTimeout);
     };
   }, [inside, say]);
   const tell = useCallback((news) => {
@@ -90,6 +90,7 @@ export function useSeat(code) {
     misses: state?.misses ?? 0,
     scores: state?.scores ?? [],
     deviceId: me.id,
+    hostNow,
     late,
     buzz,
     sendPin,

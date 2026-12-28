@@ -118,6 +118,8 @@ function connect({ code, lock, side, listen, onMessage, onStatus }) {
 
   return {
     say: talk.say,
+    trip: talk.trip, // (these two only on a guest's side)
+    hostNow: talk.hostNow,
     close() {
       if (closed) return;
       closed = true;
@@ -163,8 +165,8 @@ export function openRoom({ code, lock, onMessage, onStatus }) {
  *   instead of ours; null = nobody has decided yet (said once more as soon as there are words). It isn't told before
  *   the host has been heard.
  * @returns {{ say: (message: object, options?: { key?: string, life?: number, onArrived?: () => void }) => void,
- *   close: () => void }}
- *   `say` sends the host a message (see roomGuest.js for the options).
+ *   trip: () => number | null, hostNow: () => number, close: () => void }}
+ *   `say` sends the host a message (see roomGuest.js for the options, and for the other two).
  */
 export function enterRoom({ code, lock, listen, onMessage, onStatus }) {
   const channels = [...listen, ...(lock ? ["door"] : []), "beat"];

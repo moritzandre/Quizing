@@ -16,6 +16,9 @@
    lets through what really comes from the host. The channel `door` says
    whether we have been let in.
 
+   Besides, it knows what time it is at the host's (`hostNow`), whatever the
+   clock of this computer says, and how long a message takes (`trip`).
+
    Framework-free.
    ==================================================================== */
 
@@ -65,6 +68,10 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   let silence = { step: 0, until: Infinity }; // until when it is nothing to worry about
   let redialAt = 0;
   const askedAt = new Map(); // channel -> when we have asked for it last (and for the heartbeat every time)
+  // Every heartbeat says what time it is, but it has been on its way for a while. One that confirms a tap shows for how
+  // long: half of the time since the tap was sent. The quickest answer is the most exact one.
+  const trips = []; // of the last taps: { took, ahead } (ms; `ahead` = the host's clock minus ours)
+  let least = Infinity; // until there is one: our clock minus the host's, and the shortest way here on top
   lock?.lose(); // (it may have been in a room before)
 
   /** One of the ways that are open, another one every time (in a list, which may be empty). */
@@ -102,9 +109,18 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
 
   const hearBeat = (msg) => {
     modern = true;
+    const now = Date.now();
+    const says = Number.isFinite(msg.n);
+    if (says) least = Math.min(least, now - msg.n);
     if (Array.isArray(msg.got))
       for (const id of msg.got) {
-        unconfirmed.get(id)?.onArrived?.();
+        const entry = unconfirmed.get(id);
+        // (not one that was sent again: which of the two has arrived?)
+        if (says && entry && entry.saidAt - entry.since < 50) {
+          trips.push({ took: now - entry.saidAt, ahead: msg.n - (entry.saidAt + now) / 2 });
+          if (trips.length > 8) trips.shift();
+        }
+        entry?.onArrived?.();
         unconfirmed.delete(id);
       }
     if (!(msg.n > Math.max(beat?.n ?? 0, farewell))) return; // late, over the slower way
@@ -200,6 +216,15 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
       if (life) unconfirmed.set(id, entry);
       tap(links, id, entry);
       if (heard && !modern) onArrived?.(); // (an older version of the host doesn't confirm anything)
+    },
+
+    /** How long a message there and back usually takes (ms), by the last taps; null = we don't know yet. */
+    trip: () => trips.map(({ took }) => took).sort((a, b) => a - b)[trips.length >> 1] ?? null,
+
+    /** What the host's clock says now (ms since 1970). Ours may be wrong by minutes. */
+    hostNow() {
+      const best = trips.reduce((a, b) => (b.took < a.took ? b : a), { took: Infinity, ahead: -least });
+      return Date.now() + (Number.isFinite(best.ahead) ? best.ahead : 0);
     },
 
     tick() {
