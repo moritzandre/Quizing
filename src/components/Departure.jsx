@@ -44,7 +44,7 @@ export default function Departure({ code, lobby, title, rounds, crew }) {
           </p>
         </div>
         {crew.length > 0 && (
-          <Glide className="flex max-h-full max-w-[52vw] flex-wrap content-center items-center justify-start gap-[1.1vh] overflow-hidden space:max-w-[36vw]">
+          <Glide className="flex max-h-full max-w-[52vw] flex-wrap content-center items-center justify-start gap-[1.1vh] overflow-hidden space:max-w-[36vw] xmas:pt-[2vh] farm:pt-[2vh]">
             {crew.map((p) => (
               <span
                 key={p.id}

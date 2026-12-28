@@ -692,7 +692,7 @@ export default function JoinView({ code }) {
       card(
         <>
           {roomLine}
-          <div className="mb-4 mt-3 flex items-center gap-3">
+          <div className="mb-4 mt-3 flex items-center gap-3 xmas:mt-6 farm:mt-5">
             <Avatar color={pb.current.color} emoji={pb.current.emoji} name={pb.current.name} size={56} />
             <div className="min-w-0 flex-1">
               <p className="font-pixel text-[8px] uppercase tracking-widest text-stone-500 dark:text-stone-400">

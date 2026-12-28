@@ -41,12 +41,33 @@ export const svgUri = (body, w, h, scale = 1) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * scale}" height="${h * scale}" shape-rendering="crispEdges">${body}</svg>`,
   )}`;
 
-/** A character grid as an SVG data URI (memoised per drawing). */
-export function pixelUri(rows, palette = FESTIVE) {
-  const key = rows.join("\n") + (palette === FESTIVE ? "" : JSON.stringify(palette));
+/** The seams of a drawing, painted over: half of this pixel and half of the next one, wherever two of them touch. */
+function pixelSeams(rows, palette) {
+  const solid = (x, y) => palette[rows[y]?.[x]]?.length === 7; // (#rrggbb: not one that lets something through itself)
+  let out = "";
+  const patch = (x, y, fill) => (out += `<rect x="${x}" y="${y}" width="1" height="1" fill="${fill}"/>`);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (!solid(x, y)) continue;
+      if (solid(x, y + 1)) patch(x, y + 0.5, palette[row[x]]);
+      if (solid(x + 1, y)) patch(x + 0.5, y, palette[row[x]]);
+    }
+  });
+  return out;
+}
+
+/**
+ * A character grid as an SVG data URI (memoised per drawing).
+ * @param {string[]} rows
+ * @param {object} [palette]
+ * @param {boolean} [tilted] It is going to be shown at an angle: there, light would shine through between its pixels.
+ */
+export function pixelUri(rows, palette = FESTIVE, tilted = false) {
+  const key = rows.join("\n") + (palette === FESTIVE ? "" : JSON.stringify(palette)) + (tilted ? "/" : "");
   let uri = cache.get(key);
   if (!uri) {
-    uri = svgUri(pixelRects(rows, palette), rows[0].length, rows.length);
+    const behind = tilted ? pixelSeams(rows, palette) : "";
+    uri = svgUri(behind + pixelRects(rows, palette), rows[0].length, rows.length);
     cache.set(key, uri);
   }
   return uri;

@@ -6,13 +6,15 @@
    minigames between the rounds, and for the crew that travels along.
    ==================================================================== */
 
-import { ALL_DRAWINGS, EYES, HATS, PAINTS, SPRITES, mirrorRow, shade, wearsHat } from "./pixelSprites.js";
+import { ALL_DRAWINGS, EYES, HATS, PAINTS, SPRITES, isEye, mirrorRow, shade, wearsHat } from "./pixelSprites.js";
 import { box, makeCanvas, rasterise, stamp } from "./scene/pixelTools.js";
 
 /** An avatar's diameter. */
 export const FACE = 15;
 /** Where an edition's hat sits, seen from the avatar's upper left corner. */
-const HAT_AT = { xmas: { x: 1.5, y: -5 }, farm: { x: 0, y: -4 } };
+export const HAT_AT = { xmas: { x: 1.5, y: -5 }, farm: { x: 0, y: -4 } };
+/** In which row of an avatar a character begins (they aren't all of the same height). */
+export const spriteTop = (rows) => Math.round((FACE - rows.length) / 2);
 
 /** A player's colour, or one that will do. */
 export const colorOf = (color) => (/^#[0-9a-f]{6}$/i.test(color) ? color : "#6366f1");
@@ -21,7 +23,7 @@ export const colorOf = (color) => (/^#[0-9a-f]{6}$/i.test(color) ? color : "#636
 export function paintFace(color, emoji) {
   const rows = (ALL_DRAWINGS[emoji] || SPRITES.ghost).map(mirrorRow);
   const palette = { ...PAINTS, D: shade(color, -0.42), L: shade(color, 0.4) };
-  const eyes = EYES[emoji];
+  const asleep = rows.map((row, y) => row.replace(/\S/g, (c) => (isEye(emoji, y, c) ? EYES[emoji].lid : c)));
   const mid = (FACE - 1) / 2;
   return [false, true].map((shut) => {
     const canvas = makeCanvas(FACE, FACE);
@@ -33,8 +35,7 @@ export function paintFace(color, emoji) {
         const side = d > mid - 0.9 ? x + y - mid * 2 : 0; // the rim is lit from the upper left
         box(ctx, x, y, 1, 1, shade(color, side < -2 ? 0.5 : side > 2 ? -0.35 : 0));
       }
-    const own = shut && eyes ? rows.map((r, y) => (eyes.rows.includes(y) ? r.replaceAll("K", eyes.lid) : r)) : rows;
-    stamp(ctx, own, 2, Math.round((FACE - rows.length) / 2), palette);
+    stamp(ctx, shut ? asleep : rows, 2, spriteTop(rows), palette);
     return canvas;
   });
 }
