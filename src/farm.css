@@ -546,12 +546,14 @@
   .farm .qn-plate.border {
     --nail: url("./components/farm/ui/nail.png");
     --wide: clamp(0px, (100% - 170px) * 99, var(--art) * 4);
+    --near: calc(var(--art) * 0.5);
+    --far: calc(100% - var(--art) * 0.5);
     background-image: var(--nail), var(--nail), var(--nail), var(--nail), var(--qn-board);
     background-position:
-      calc(var(--art) * 1.5) calc(var(--art) * 1.5),
-      calc(100% - var(--art) * 1.5) calc(var(--art) * 1.5),
-      calc(var(--art) * 1.5) calc(100% - var(--art) * 1.5),
-      calc(100% - var(--art) * 1.5) calc(100% - var(--art) * 1.5),
+      var(--near) var(--near),
+      var(--far) var(--near),
+      var(--near) var(--far),
+      var(--far) var(--far),
       0 0;
     background-size:
       var(--wide) calc(var(--art) * 4),
