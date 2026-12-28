@@ -511,8 +511,9 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const onMap = round?.type === "map";
   const isIn = ({ answers, pins }, { id }) => (onMap ? !!pins[id] : (answers[id] ?? "") !== "");
   const answered = (p) => isIn(given, p);
-  // (Where a streamer and their chat are one, the chat may be done while the streamer is still thinking.)
-  const hasSent = (p) => isIn(sent, p);
+  // (Where a streamer and their chat are one, the chat may be done while the streamer is still thinking. In the review
+  // everybody's answers are in already.)
+  const hasSent = (p) => isIn(locked ? given : sent, p);
   // Nobody waits for a chat to tap something, nor, in a show, for a guest who has gone home. (Their row stays.) Whoever
   // has only lost the page may be back in a moment. If all of them have, they are waited for like anybody else.
   const isOneOf = (p, test) =>
@@ -532,15 +533,16 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     !(letOut?.qKey === qKey && letOut.ids.includes(id));
   const answeredIds = open && answersTogether(round) ? people.filter(hasSent).map((p) => p.id) : [];
 
-  // A buzz auto-pauses the clip on whichever screen is the stage (host or TV), and so does a break.
+  // A buzz auto-pauses the clip on whichever screen is the stage (host or TV), and so does a break. (Not a connection
+  // that is gone for a moment: nobody would press "play" again when it is back.)
   useEffect(() => {
-    if (room?.buzz || onAir.stopped) sendTransport("pause");
-  }, [room?.buzz?.deviceId, onAir.stopped]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (room?.buzz || room?.cover) sendTransport("pause");
+  }, [room?.buzz?.deviceId, !!room?.cover]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once the answer is out, the song goes on to its end, unless somebody operates it before.
   const wasOpen = useRef(false);
   useEffect(() => {
-    const goesOn = wasOpen.current && game.revealed && round?.type === "clip" && !onAir.stopped;
+    const goesOn = wasOpen.current && game.revealed && round?.type === "clip" && !room?.cover;
     wasOpen.current = open;
     if (!goesOn) return;
     goOn.current = setTimeout(() => sendTransport("play"), FANFARE_MS);
@@ -866,10 +868,14 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   // Keep presentation state in sync when the user leaves fullscreen via Esc.
   useEffect(() => onFull((full) => !full && setPres(false)), []);
 
+  // What it was worth to whoever was right at the buzzer. (To a chat it is what stood on its viewers' screens.)
+  const paid = useRef(null); // {qKey, id, worth}
   const toggleAward = (pid) => {
-    // Whoever lost their points by mistake gets them back as they were: for their answer, or for all they found.
+    // Whoever lost their points by mistake gets them back as they were: for their answer, at the buzzer, or for all
+    // they found.
     const hits = round.type === "toplist" ? (game.toplist?.found || []).filter((f) => f.by === pid).length : 0;
-    const own = scoreAnswers(round, q, given)[pid] ?? value * Math.max(1, hits);
+    const atBuzzer = paid.current?.qKey === qKey && paid.current.id === pid ? paid.current.worth : null;
+    const own = scoreAnswers(round, q, given)[pid] ?? atBuzzer ?? value * Math.max(1, hits);
     // Functional update so two coalesced host-remote award taps compose instead
     // of clobbering on a stale `game` closure.
     let sound = null;
@@ -924,7 +930,11 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const judge = (right, id = null) => {
     const p = open && room?.buzz && entityForDevice(room.buzz.deviceId);
     if (!p || (id && id !== p.id)) return; // (the remote meant somebody else)
-    if (right) return settle({ [p.id]: room.buzz.worth ?? value }); // (a chat sees everything a little later)
+    if (right) {
+      const worth = room.buzz.worth ?? value; // (a chat sees everything a little later)
+      paid.current = { qKey, id: p.id, worth };
+      return settle({ [p.id]: worth });
+    }
     playSound("wrong");
     retryAt.current = Math.min(1, morphP + MORPH_RETRY);
     room.passBuzz(peeked ? [...p.deviceIds, HOST_DEVICE] : p.deviceIds);
@@ -1153,7 +1163,10 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     // (the remote may send anything, and a round without questions has nothing to show)
     if (!Number.isInteger(ri) || ri < 0 || nextNonEmpty(quiz, ri) !== ri) return;
     setNav(false);
-    if (atStart) show?.begin(); // (without the flight)
+    if (atStart && onAir.on) {
+      room.setCover(null);
+      show.begin(); // (without the flight)
+    }
     if (ri !== game.ri || atStart) upd({ ...FRESH_ROUND, ri, stage: "intro" });
   };
 
@@ -1256,8 +1269,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       people: people.length,
       answered: answeredIds.length,
       timeUp,
-      // (a chat that can't be heard is "done" as well: then the question waits for its time to be up)
-      chatsDone: !onAir.waits || (!!onAir.ready && onAir.voters > 0),
+      // (if none of them can be heard, or none plays along, the question waits for its time to be up)
+      chatsDone: onAir.done,
     }),
     timeUp,
     said: JSON.stringify(sent),
@@ -1386,8 +1399,10 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       const a = cmd.args || {};
       // Whoever taps "next" twice before the first tap got through wants to go on once.
       if (GOES_ON.includes(cmd.action) && cmd.seen && cmd.seen !== now) return;
-      // While the recap is up, "advance" continues past it. Corrections of the points are welcome, nothing else.
-      if (recap && cmd.action !== "adjust") {
+      // While the recap is up, "advance" continues past it. Corrections of the points are welcome, nothing else; in a
+      // show also that the last question doesn't count, or that something else was right as well.
+      const correction = cmd.action === "adjust" || (onAir.on && Object.hasOwn(onShow, cmd.action));
+      if (recap && !correction) {
         if (cmd.action === "advance") continueAfterRecap();
         return;
       }
@@ -2220,7 +2235,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           <Radio size={14} /> {t(onMap ? "play.pinsIn" : "play.answersIn", { n: nIn, total: people.length })}
         </span>
       )}
-      <Faces of={answered} players={game.players} />
+      <Faces of={(p) => (isChat(p) ? answered(p) : hasSent(p))} players={game.players} />
       {ChatIn}
     </div>
   );

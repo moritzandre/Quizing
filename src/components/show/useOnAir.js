@@ -40,13 +40,14 @@ export const byChat = (buzz) => !!buzz && buzz.deviceId !== HOST_DEVICE && isRes
  * @param {number} page.value what the question is worth right now
  * @param {number} page.steps how often it has become easier
  * @param {string} page.lang
- * @returns {{on: boolean, part: string, plays: boolean, waits: boolean, ready: ?object, said: object, voters: number,
- *   left: number, closing: boolean, concluding: boolean, stopped: boolean, held: boolean, signs: ?string[],
+ * @returns {{on: boolean, part: string, plays: boolean, waits: boolean, ready: ?object, done: boolean, said: object,
+ *   voters: number, left: number, closing: boolean, concluding: boolean, stopped: boolean, held: boolean, signs: ?string[],
  *   live: ?object, settings: ?object, rehearsal: boolean, finish: {current: ?() => void}, conclude: () => void,
  *   closeTable: (reveal?: boolean) => void, accept: Function, strike: () => void}}
  *   `part` = what the chats do in this round (chatRound.js); `plays` = the host answers as well, so nothing on this page
  *   may give anything away; `waits` = the chats answer along with everybody else, and the answer waits for them; `said` =
- *   what they have said, by device, once all of them are done; `left` = the seconds until then; `closing` = the table is
+ *   what they have said, by device, once all of them are `ready`, and `done` = one of them could be heard, too (a chat
+ *   that can't be is soon ready as well, with nothing to say); `left` = the seconds until then; `closing` = the table is
  *   done, they aren't, and `concluding` = then the answer is to come by itself; `stopped` = the picture is covered, or we
  *   are cut off from it; `held` = the table's time stands still, for whatever reason; `live` = the show's part of the
  *   message `live`; `conclude` = the table is done: `finish` is called as soon as the chats are, or at once when it is
@@ -104,6 +105,8 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
 
   /* ---- waiting for the chats ---- */
   const ready = snapshot?.ready[key] ?? null;
+  const isHeard = ({ chat }) => snapshot.channels[chat]?.state === "on";
+  const done = waits && !!ready && snapshot.link === "on" && chats.some(isHeard);
   const [left, setLeft] = useState(0);
   const counting = asks && waits && !ready;
   useEffect(() => {
@@ -172,7 +175,8 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
 
   // Whatever covers the picture, or cuts us off from it, stops the clocks of the table.
   const stopped = on && (!!room.cover || room.status !== "connected");
-  const news = snapshot?.live ?? null;
+  // (what is known of the chats is about the question that was put to them last. That may be another one than this)
+  const news = snapshot?.key === key ? snapshot.live : null;
   const live = useMemo(() => (news || moment ? showLive({ ...news, moment }) : null), [news, moment]);
 
   return {
@@ -181,6 +185,7 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
     plays,
     waits,
     ready,
+    done,
     said: ready ?? NOTHING,
     voters: news?.voters ?? 0,
     left,
