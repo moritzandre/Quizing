@@ -8,6 +8,7 @@
    help crowing again. Where everything is depends on the clock alone.
    ==================================================================== */
 
+import { PRIZE } from "../../lib/farmSounds.js";
 import { bayer } from "../pixelArt.js";
 import { lazily } from "../scene/journey.js";
 import { playCanvas } from "../scene/playCanvas.js";
@@ -165,11 +166,11 @@ const FEATHERS = Object.fromEntries(
   ),
 );
 
-// What happens when
-const RISE = 0.32; // he comes up behind the rosette …
-const APEX = 0.8; // … is above it …
-const LAND = 0.98; // … and stands on it
-const CROW = 1.35;
+// What happens when (he is to be heard as well: see `first` in lib/farmSounds.js)
+const RISE = PRIZE.flies; // he comes up behind the rosette …
+const LAND = PRIZE.lands; // … and stands on it
+const APEX = LAND - 0.16; // before that he is above it
+const CROW = PRIZE.crows;
 const CROWS = 1.15; // that long
 const IDLE = 3; // from here on it goes round and round
 const ROUND = 6.5;

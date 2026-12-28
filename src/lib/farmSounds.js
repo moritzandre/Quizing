@@ -565,6 +565,9 @@ function ride() {
 
 /* ---- the sequences ---- */
 
+/** The prize for the fastest finger (farm/firstEngine.js): when its rooster flies up, stands on it, and crows. */
+export const PRIZE = { flies: 0.1, lands: 0.56, crows: 0.74 };
+
 /** The beginning of the dance, for a round that is over: two quick bars and the last chord. */
 const refrain = bars(0, 2, 0, 1.48);
 /** All of it, for the end of the evening. */
@@ -612,8 +615,15 @@ export const FARM_SEQUENCES = {
     strike("cowbell", 565, 0.13, 0.28, 0.6),
     strike("cowbell", 540, 0.3, 0.09, 0.4),
   ],
-  // This phone was the first. The rooster doesn't wait, because now somebody has to say the answer.
-  first: cockcrow(0),
+  // This phone was the first. That has to be heard at once, because now somebody has to say the answer. The rooster
+  // still has to get up there before he can tell the whole valley.
+  first: [
+    ...pluck(["D5", "G5"], 0.07, 0.4, 0.13),
+    strike("chime", noteHz("D7"), 0.07, 0.06, 0.5),
+    ...times(5, (i) => puff(PRIZE.flies + i * 0.09, 0.07, 0.17 - i * 0.015, [1700, 500], { swell: 0.02 })),
+    thump(PRIZE.lands, 0.06, 0.07, 210, 120),
+    ...cockcrow(PRIZE.crows),
+  ],
   // The animals on the meadow hop, and one of them says something.
   toy: [
     [cluck(0.1, 0.022), cluck(0.19, 0.022, 1.06), cackle(0.29, 0.019)],
