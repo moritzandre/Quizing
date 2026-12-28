@@ -92,16 +92,16 @@ function Note({ id }) {
 function OnAir({ code }) {
   const room = usePresenterRoom(code);
   const { show, present, live, alive, status, mine, me, tellHost } = room;
-  const { onAir, hidden } = useObs();
+  const { inside, onAir, hidden } = useObs();
   const { w, h } = useWindowSize();
   const { edition } = useEdition();
   const look = useLook(room);
   const lost = useLost(alive);
   useScenes(room);
 
-  // The host's lamp says how this picture is doing.
+  // The host's lamp says how this picture is doing. (`inside` = in OBS: it may also be open in any other browser.)
   const sound = show?.sound === "picture" && !isUpright(w, h);
-  useEffect(() => tellHost({ onAir, hidden, sound }), [tellHost, onAir, hidden, sound]);
+  useEffect(() => tellHost({ inside, onAir, hidden, sound }), [tellHost, inside, onAir, hidden, sound]);
 
   const [silence, setSilence] = useState(false);
   useEffect(() => {
