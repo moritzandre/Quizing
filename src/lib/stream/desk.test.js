@@ -319,6 +319,43 @@ describe("the desk", () => {
     }
   });
 
+  it("doesn't leave the bets lying, whether Twitch has stumbled or the host is in a hurry", async () => {
+    let now = null;
+    const twitch = (to, body) => {
+      const outcomes = body?.outcomes?.map(({ title }) => ({ id: `${title} in ${asked.length}`, title }));
+      if (to === "POST /predictions") now = { id: `p${asked.length}`, title: body.title, status: "ACTIVE", outcomes };
+      if (to === "PATCH /predictions") now = { ...now, ...body };
+      return fine(...(now ? [now] : []));
+    };
+    answer = twitch;
+    open(["predict"]);
+    desk.tell("start", game());
+    await pass(1);
+    answer = () => no(0, "offline"); // (the network is gone, just when the show ends)
+    desk.tell("end", game(), { behind: 0 });
+    await pass(120);
+    expect([now.status, desk.get().notes]).toEqual(["ACTIVE", { predict: "offline" }]);
+    answer = twitch;
+    await pass(30);
+    expect(now).toMatchObject({ status: "RESOLVED", winning_outcome_id: "Anna in 2" });
+    expect(desk.get().notes).toEqual({});
+    expect(vi.getTimerCount()).toBe(0);
+
+    desk.tell("start", game({ id: "g2" }));
+    await pass(1);
+    desk.tell("end", game({ id: "g2" }));
+    await pass(5); // (that would take thirteen seconds, but the next show begins)
+    asked = [];
+    desk.tell("start", game({ id: "g3" }));
+    await pass(1);
+    expect(asked.map(({ to, body }) => [to, body?.status])).toEqual([
+      ["GET /predictions", undefined],
+      ["PATCH /predictions", "RESOLVED"],
+      ["GET /predictions", undefined],
+      ["POST /predictions", undefined],
+    ]);
+  });
+
   it("reads the chats with the account of whoever is logged in", () => {
     open();
     const official = vi.fn(() => ({ close: () => {} }));

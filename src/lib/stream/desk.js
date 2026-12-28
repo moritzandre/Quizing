@@ -49,6 +49,8 @@ const PODIUM = 12;
 /** So often (ms) Twitch is asked when ads come, and so long after some should have begun, whether they have. */
 const ASK = 60_000;
 const BEGUN = 5000;
+/** If Twitch doesn't answer when the bets are to be settled, it is asked again after this time (ms). */
+const AGAIN = 30_000;
 
 /**
  * @typedef {object} Job Something that takes Twitch a while.
@@ -145,6 +147,8 @@ export function openDesk(account, { every = ticking } = {}) {
       stop: () => channel.prediction.cancel({ show, players }),
     }[moment]();
     note("predict", ok ? null : reason);
+    // (nobody gets their points back before that)
+    if (reason === "offline" && moment !== "start") later(Date.now() + AGAIN, () => bet(moment, game));
   }
 
   /** The clock only runs while there is something to wait for. */
@@ -186,6 +190,8 @@ export function openDesk(account, { every = ticking } = {}) {
     const bets = channel.prediction.isOf(game.id) && may("predict");
     if (rehearsal) return void (last && bets && bet("stop", game));
     if (moment === "start" && !herald.begins(game.id)) return;
+    // (whatever the last show has left to do can't wait any longer)
+    if (moment === "start") plans.splice(0).forEach(({ act }) => act());
     const behind = (Number.isFinite(measured) ? measured : BEHIND) + (UNFOLDS[moment] ?? 0);
     // (nobody is asked to type answers into a chat that doesn't play)
     const fits = moment !== "start" || playsAlong(game.players, get().who?.login);
