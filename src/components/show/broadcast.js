@@ -83,6 +83,10 @@ export function clockOf(room) {
  */
 const say = (id, vars = {}, more = {}) => ({ id, vars, ...more });
 
+/** A round that no chat can play: who does? */
+const withoutChats = (people) =>
+  people.length === 1 ? say("plays", { name: people[0].name }) : say(people.length ? "guests" : "next");
+
 /** Best viewers, if anybody may be named. */
 const bestOf = (names) => (names?.top.length ? [say("best", {}, { names: names.top, tone: "gold" })] : []);
 
@@ -136,9 +140,10 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
   if (!alive) return line("quiet", [say("moment")]);
   const live = nowOf(room);
   const best = bestOf(names);
-  const forGuests = HOST_RUN_TYPES.includes(present.roundType) && show.cast.some((one) => !one.chat && !one.asks);
   // What comes next. (Between two questions, news about them may take a moment longer than the question itself.)
-  const ahead = say(forGuests ? "guests" : chatsPlay(room) ? "upNext" : "next");
+  const ahead = HOST_RUN_TYPES.includes(present.roundType)
+    ? withoutChats(show.cast.filter((one) => !one.chat && !one.asks))
+    : say(chatsPlay(room) ? "upNext" : "next");
 
   if (present.stage === "end") return line("quiet", [say("thanksChat"), ...best]);
   if (live?.showRecap) return line("quiet", [say(live.recapRound < live.recapTotal ? "goesOn" : "whoWins"), ...best]);
@@ -173,23 +178,30 @@ export function tilesOf(room) {
   const standings = live?.standings ?? [];
   const scores = new Map(standings.map((one) => [one.id, one.score]));
   const leaders = new Set(leadersOf(rankStandings(standings)).map((one) => one.id));
+  const contested = standings.length > 1; // (nobody leads who is alone)
   const asking = isAsking(room);
   const now = nowOf(room);
   const chats = now?.show?.chats ?? [];
+  const { phase, signs } = now?.show?.ask ?? {};
   const news = (one) =>
     one && {
       ...one,
       score: one.asks ? null : (scores.get(one.id) ?? null),
-      leads: leaders.has(one.id),
+      leads: contested && leaders.has(one.id),
       answered: asking && now.answered.includes(one.id),
       buzzes: asking && buzzer?.id === one.id,
       waits: asking && (out.includes(one.id) || chats.some((chat) => chat.id === one.id && chat.sits)),
     };
+  const votesOf = (channel) => {
+    const votes = now?.revealed && chats.find((chat) => chat.login === channel);
+    if (!votes) return null;
+    return phase === "choice" ? { ...votes, value: signs?.[votes.value] ?? null } : votes; // (B, not the second one)
+  };
   return partiesOf(show.cast).map((party) => ({
     ...party,
     person: news(party.person),
     chat: news(party.chat),
-    votes: (now?.revealed && chats.find((chat) => chat.login === party.channel)) || null,
+    votes: votesOf(party.channel),
   }));
 }
 

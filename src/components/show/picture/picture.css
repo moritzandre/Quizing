@@ -149,10 +149,11 @@
   }
 }
 
-/* ---- the chat's line ---- */
+/* ---- the chat's line: its paper, its edge, and who is named on it ---- */
 .qn-air-line {
   --paper: #fff;
   --edge: var(--air);
+  --named: var(--edge);
   color: var(--air-deep);
   transition:
     --paper 0.35s,
@@ -192,10 +193,12 @@
 .qn-air-line[data-mood="quiet"] {
   --paper: #ffffffd9;
   --edge: #ffffff00;
+  --named: var(--air);
   color: var(--color-stone-700);
 }
 .dark .qn-air-line[data-mood="quiet"] {
   --paper: color-mix(in srgb, var(--color-stone-950) 86%, transparent);
+  --named: var(--color-amber-300);
   color: var(--color-stone-200);
 }
 /* there is something to do again */

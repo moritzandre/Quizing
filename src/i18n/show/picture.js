@@ -18,6 +18,7 @@ export const PICTURE = {
     "show.picture.buzzed": "{name} has the buzzer",
     // … and when there is nothing to do
     "show.picture.guests": "This round is for the guests",
+    "show.picture.plays": "{name} plays this round",
     "show.picture.next": "Next question in a moment",
     "show.picture.upNext": "Chat, you're up in a moment",
     "show.picture.goesOn": "Next round in a moment",
@@ -39,8 +40,6 @@ export const PICTURE = {
     "show.picture.best": "Top viewers",
     // the tiles
     "show.picture.atBuzzer": "Buzzer!",
-    "show.picture.sitsOut": "sits out",
-    "show.picture.answered": "{name} has answered",
     // big moments
     "show.picture.chatBuzzed": "{name} has the buzzer!",
     "show.picture.chatLeads": "{name} leads",
@@ -63,7 +62,7 @@ export const PICTURE = {
     "show.picture.break": "Back in a moment",
     "show.picture.ads": "Short ad break",
     "show.picture.backIn": "Back in",
-    "show.picture.score": "The score so far",
+
     "show.picture.thanks": "Thanks for playing!",
     "show.picture.thanksAll": "Thanks to everybody who played",
     "show.picture.seeYou": "See you next time",
@@ -88,6 +87,7 @@ export const PICTURE = {
     "show.picture.waits": "Das war's leider nicht. Jetzt sind die anderen dran",
     "show.picture.buzzed": "{name} ist am Buzzer",
     "show.picture.guests": "Diese Runde spielen die Gäste",
+    "show.picture.plays": "Diese Runde spielt {name}",
     "show.picture.next": "Gleich kommt die nächste Frage",
     "show.picture.upNext": "Chat, ihr seid gleich dran",
     "show.picture.goesOn": "Gleich kommt die nächste Runde",
@@ -107,8 +107,6 @@ export const PICTURE = {
     "show.picture.lateOne": "Eine Stimme kam zu spät",
     "show.picture.best": "Top-Zuschauer",
     "show.picture.atBuzzer": "Buzzer!",
-    "show.picture.sitsOut": "setzt aus",
-    "show.picture.answered": "{name} hat geantwortet",
     "show.picture.chatBuzzed": "{name} hat den Buzzer!",
     "show.picture.chatLeads": "{name} führt",
     "show.picture.chatScores": "Punkt für {name}",
@@ -129,7 +127,7 @@ export const PICTURE = {
     "show.picture.break": "Gleich geht es weiter",
     "show.picture.ads": "Kurze Werbepause",
     "show.picture.backIn": "Weiter geht es in",
-    "show.picture.score": "So steht es gerade",
+
     "show.picture.thanks": "Danke fürs Mitspielen!",
     "show.picture.thanksAll": "Danke an alle, die dabei waren",
     "show.picture.seeYou": "Bis zum nächsten Mal",

@@ -87,13 +87,15 @@ export default function TopBand({ present, title, box, free, out }) {
           </Shrunk>
         )}
       </div>
+      {/* (as wide as it will be in the last round, or the map would have to move for it) */}
       <p
         ref={round}
         data-out={over}
-        className={`qn-air-piece shrink-0 text-[34px] leading-[1.45] tabular-nums ${plate}`}
+        className={`qn-air-piece grid shrink-0 justify-items-center text-[34px] leading-[1.45] tabular-nums *:[grid-area:1/1] ${plate}`}
         style={{ "--from": "-130px" }}
       >
-        {t("play.roundProgress", { n: ri + 1, total })}
+        <span className="invisible">{t("play.roundProgress", { n: total, total })}</span>
+        <span>{t("play.roundProgress", { n: ri + 1, total })}</span>
       </p>
     </div>
   );

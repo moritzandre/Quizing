@@ -5,21 +5,41 @@
    head has to know where that is.
    ==================================================================== */
 
+import { PAD } from "../../../lib/stream/layouts.js";
+
 /** From this width on there is room for a name beside an avatar. */
 export const ROOMY = 300;
 /** … and for a chat with a score of its own next to that. */
 const ROOMY_FOR_TWO = 480;
 /** Below this height, name and score stand side by side. */
 export const LOW = 90;
+/** Below this width, the name is more important than an avatar. */
+export const FACED = 230;
 
 /** How large an avatar is on a wide tile of this height, and how far it is from the edge. */
 export const faceOn = (height) => (height < LOW ? 52 : Math.min(108, height - 32));
 export const EDGE = 16;
 /** … and on a scoreboard. */
 export const DUEL = { face: 84, edge: 24 };
+/** On a narrow tile the streamer is in the upper left corner, and their chat in the lower right one. */
+export const NARROW = { face: 40, chat: 36, top: 14 };
 
 /** The chat's sticker in the upper right corner of a camera: its place, its avatar, and the room for the points. */
 export const STICKER = { right: 12, top: 14, face: 36, points: 66 };
+
+/** So wide is a digit of the scores, for each pixel of its size. */
+const DIGIT = 0.6;
+
+/**
+ * How large scores can be that share a row.
+ * @param {Array<?number>} scores
+ * @param {number} room for all of them together
+ * @param {number} most
+ */
+export function pointsSize(scores, room, most) {
+  const digits = scores.reduce((n, score) => n + (score == null ? 0 : String(score).length), 0);
+  return Math.max(24, Math.min(most, Math.floor(room / DIGIT / (digits || 1))));
+}
 
 /**
  * @param {{person: ?object, chat: ?object}} tile from `tilesOf`
@@ -45,10 +65,13 @@ export function kindOf({ person, chat }, { box, cam }, alone) {
 export function crownAt(kind, { box, plate }, right) {
   const face = kind === "duel" ? DUEL.face : faceOn(box.h);
   const edge = kind === "duel" ? DUEL.edge : EDGE;
+  const faced = box.w >= FACED;
   const [x, y, size] = {
     duel: [edge + face / 2, (box.h - face) / 2, 6],
     wide: [edge + face / 2, (box.h - face) / 2, 6],
-    narrow: [34, 4, 4],
+    narrow: right
+      ? [PAD + NARROW.chat / 2, NARROW.top + NARROW.face + 6, 4]
+      : [PAD + NARROW.face / 2, faced ? NARROW.top : 4, 4],
     plate: right ? [STICKER.right + STICKER.points + 40, plate.h + STICKER.top + 6, 4] : [31, 7, 4],
   }[kind];
   return { x: right ? box.x + box.w - x : box.x + x, y: box.y + y, size };

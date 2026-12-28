@@ -48,7 +48,8 @@ function Keys({ said: { type, signs } }) {
         <Fragment key={word}>
           {i > 0 && (i < words.length - 1 ? ", " : ` ${t("show.picture.or")} `)}
           <span className="qn-air-key" style={{ "--i": i }}>
-            {word}
+            {/* (a letter looks like the one it stands for on the stage) */}
+            {word.length === 1 ? <span className="relative top-[0.07em] font-pixel text-[0.72em]">{word}</span> : word}
           </span>
         </Fragment>
       ))}
@@ -57,12 +58,15 @@ function Keys({ said: { type, signs } }) {
 }
 
 /** The viewers who were first, or are the best. */
-const Names = ({ said: { names } }) =>
-  names.slice(0, NAMES).map(({ name, points }, i) => (
+const Names = ({ said }) =>
+  said.names.slice(0, NAMES).map(({ name, points }, i, names) => (
     <Fragment key={name}>
-      {i > 0 && ", "}
-      <span className="inline-block max-w-[9.5em] truncate align-bottom text-(--edge)">{name}</span>
-      {points !== undefined && <span className="ml-[0.3em] opacity-75">{points}</span>}
+      {" "}
+      <span className="whitespace-nowrap">
+        <span className="inline-block max-w-[9.5em] truncate align-bottom text-(--named)">{name}</span>
+        {points !== undefined && <span className="ml-[0.3em] opacity-75">{points}</span>}
+        {i < names.length - 1 && ","}
+      </span>
     </Fragment>
   ));
 
@@ -97,7 +101,7 @@ function Phrase({ said, tall, width, leaving }) {
         )}
         {said.names && (
           <>
-            : <Names said={said} />
+            :<Names said={said} />
           </>
         )}
         {["counting", "moment"].includes(said.id) && (

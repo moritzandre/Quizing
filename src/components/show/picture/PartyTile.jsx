@@ -19,7 +19,7 @@ import Camera from "./Camera.jsx";
 import Mark from "./Mark.jsx";
 import Ring from "./Ring.jsx";
 import Room from "./Room.jsx";
-import { DUEL, EDGE, LOW, ROOMY, STICKER, faceOn, kindOf } from "./tiles.js";
+import { DUEL, EDGE, FACED, LOW, NARROW, ROOMY, STICKER, faceOn, kindOf, pointsSize } from "./tiles.js";
 import { useLeaving } from "./useLeaving.js";
 
 const ink = "text-stone-900 dark:text-stone-50";
@@ -59,7 +59,7 @@ const Stuck = ({ who, size, style }) =>
 
 /** An avatar, and on its edge how somebody is doing. */
 function Face({ who, size }) {
-  const mark = Math.max(32, Math.round(size * 0.44));
+  const mark = Math.max(28, Math.round(size * 0.44));
   return (
     <span className="relative inline-flex shrink-0">
       <Portrait who={who} size={size} />
@@ -109,21 +109,26 @@ function Said({ votes, short }) {
   );
 }
 
-/** One side of the scoreboard; the other one is its mirror image. What a chat has said sticks to the edge, above its name. */
-function Side({ who, votes, size, mirrored }) {
+/** … and stuck to the tile's upper edge, where there is no other room for it. (The shadow of the chat's line falls there.) */
+const Tab = ({ votes, short, className }) => (
+  <span className={`absolute -top-5 z-10 ${className}`}>
+    <Said votes={votes} short={short} />
+  </span>
+);
+
+/** One side of the scoreboard; the other one is its mirror image. */
+function Side({ who, votes, size, points, mirrored }) {
   return (
     <div className={`flex h-full min-w-0 flex-1 items-center gap-5 ${mirrored ? "flex-row-reverse" : ""}`}>
       <Face who={who} size={DUEL.face} />
       <div
         className={`relative flex h-full min-w-0 flex-1 flex-col justify-center ${mirrored ? "items-end" : "items-start"}`}
       >
-        <span className="absolute -top-5">
-          <Said votes={votes} />
-        </span>
+        <Tab votes={votes} className={mirrored ? "right-0" : "left-0"} />
         <Name who={who} size={size} className="max-w-full" />
         {who.asks && <Role size={34} />}
       </div>
-      <Score who={who} size={84} className="min-w-[1.1em] justify-center" />
+      <Score who={who} size={points} className="min-w-[1.1em] justify-center" />
     </div>
   );
 }
@@ -131,13 +136,14 @@ function Side({ who, votes, size, mirrored }) {
 /** Two against each other: like the scoreboard of a match. */
 function Duel({ person, chat, votes, width }) {
   const size = width < 1100 ? 38 : 44;
+  const points = Math.min(...[person, chat].map((one) => pointsSize([one.score], 170, 84)));
   return (
     <div className="flex h-full items-center gap-6" style={{ padding: `0 ${DUEL.edge}px` }}>
-      <Side who={person} size={size} />
+      <Side who={person} size={size} points={points} />
       {person.score !== null && chat.score !== null && (
         <span className="pb-3 text-[72px] font-extrabold leading-none text-stone-400 dark:text-stone-500">:</span>
       )}
-      <Side who={chat} votes={votes} size={size} mirrored />
+      <Side who={chat} votes={votes} size={size} points={points} mirrored />
     </div>
   );
 }
@@ -167,26 +173,42 @@ function Wide({ person, chat, votes, height }) {
   );
 }
 
-/** A narrow one: the name gets a line of its own. */
-function Narrow({ person, chat, votes }) {
+/** The points of a chat in a speech bubble: this is how they fit where its face doesn't. */
+const Bubble = ({ who, size }) => (
+  <span className="relative ml-auto inline-flex rounded-xl border-4 border-(--who) px-1 pt-0.5">
+    <Score who={who} size={size} />
+    <Stuck who={who} size={28} style={{ right: -12, bottom: -14 }} />
+  </span>
+);
+
+/** A narrow one: the name above, the points below. */
+function Narrow({ person, chat, votes, width }) {
   const first = person ?? chat;
   const second = person ? chat : null;
+  const { face, chat: small, top } = NARROW;
+  const faced = width >= FACED;
+  const role = first.asks && (faced || !second);
+  const room = width - 2 * PAD - (second ? (faced ? small + 24 : 28) : 0) - (role ? 76 : 0);
+  const size = pointsSize([first.score, second?.score], room, second && !faced ? 34 : 44);
   return (
-    <div className="flex h-full flex-col justify-center" style={{ padding: `0 ${PAD}px` }}>
-      <Name who={first} size={34} />
-      <div className="flex items-center gap-2.5">
-        <Face who={first} size={48} />
-        {first.asks ? <Role size={32} /> : <Score who={first} size={44} />}
-        <span className="flex-1" />
-        {second ? (
-          <>
-            <Score who={second} size={44} />
-            <Face who={second} size={44} />
-          </>
-        ) : (
-          <Said votes={votes} />
-        )}
+    <div className="relative flex h-full flex-col" style={{ padding: `${top}px ${PAD}px 0` }}>
+      <div className="flex items-center gap-2.5" style={{ height: face }}>
+        {faced && <Face who={first} size={face} />}
+        <Name who={first} size={34} className="flex-1 pt-1" />
       </div>
+      <div className="flex h-11 items-center justify-between">
+        {role ? <Role size={32} /> : <Score who={first} size={size} />}
+        {second && faced && (
+          <span className="flex items-center gap-2">
+            <Score who={second} size={size} />
+            <Face who={second} size={small} />
+          </span>
+        )}
+        {second && !faced && <Bubble who={second} size={size} />}
+        {!second && <Said votes={votes} />}
+      </div>
+      {!faced && <Stuck who={first} size={34} style={{ right: -6, top: -12 }} />}
+      {second && <Tab votes={votes} short className="right-3" />}
     </div>
   );
 }
