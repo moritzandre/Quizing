@@ -410,9 +410,15 @@ const WEB = {
   ],
 };
 
-function duck({ head = "up", x = 0, step, blink, swim, dive, wing, slide }) {
+function duck({ head = "up", x = 0, step, blink, swim, dive, wing, slide, sleep }) {
   const face = blink ? shut(DUCK_HEAD[head]) : DUCK_HEAD[head];
   if (dive != null) return [[DUCK_DIVING[dive], 5, 0]];
+  // the head on its own back
+  if (sleep)
+    return [
+      [DUCK_SITTING, 3, 0],
+      [face, 6, 4, LINE],
+    ];
   if (swim != null)
     return [
       [DUCK_BODY, 3, swim - 2],
@@ -1055,6 +1061,7 @@ export const YARD = {
       dive: [{ dive: 0 }, { dive: 1 }],
       flap: [{ wing: "up" }, { wing: "out" }],
       slide: [{ slide: true, head: "gasp" }],
+      sleep: [{ sleep: true, blink: true }],
     },
     pace: { waddle: 1 },
     coats: [
@@ -1097,6 +1104,10 @@ export const YARD = {
         { bow: true, tail: "left" },
       ],
       wind: [{ wind: 0 }, { wind: 1 }],
+      sniff: [
+        { nod: -4, x: 1 },
+        { nod: -5, x: 1 },
+      ],
       bark: [{}, { head: "bark", nod: 1 }],
       lie: [{ lie: true }],
       sleep: [{ lie: true, blink: true, nod: -3, x: 1 }],

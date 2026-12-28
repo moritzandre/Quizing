@@ -241,25 +241,58 @@ function hedgeOf({ w, H, front }) {
 
 /* ---- places above the ground ---- */
 
-/** @returns {object[]} `{on, x, to, y}`: edges somebody can sit on or walk along, y = where the feet are */
+/** What one can lie on, of all the things that stand around: how much of its width is flat. */
+const TOPS = { bale: 0.8, roundbale: 0.3, bench: 0.9, well: 0.4, cartHay: 0.4, deckchair: 0.3, glasshouse: 0.3 };
+
+/**
+ * Edges somebody can sit on or walk along.
+ * @returns {object[]} `{on, x, to, at}`: what it is, from where to where, and `at(x)` = where the feet are; `under` =
+ *   the thing it belongs to
+ */
 function perchesOf(v) {
-  const { house, barn, tree, fence, gate, pickets, scarecrow } = v;
+  const { house, barn, tree, fence, gate, pickets, scarecrow, railing, w, k } = v;
   const list = [];
-  const edge = (on, x, to, y) => list.push({ on, x: Math.round(x), to: Math.round(to), y: Math.round(y) });
-  // the ridge of the farmhouse, between the chimney and its end
-  const ridge = house.roof.map(([x, y]) => [x, y]);
-  edge("roof", ridge[0][0], ridge.at(-1)[0], ridge[0][1]);
+  const edge = (on, x, to, y, more) => {
+    const at = typeof y === "function" ? y : () => Math.round(y);
+    if (to - x >= 0) list.push({ on, x: Math.round(x), to: Math.round(to), at, ...more });
+  };
+  // the ridge of the farmhouse is a bit crooked, and there is a chimney in the way
+  const ridge = house.roof;
+  const chimneys = house.chimneys.map(([x]) => [x - 8 * k, x + 8 * k]);
+  const [free] = openStretches(ridge[0][0], ridge.at(-1)[0], chimneys, 12 * k);
+  if (free)
+    edge("roof", ...free, (x) => {
+      const i = clamp(ridge.findIndex(([rx]) => rx > x) - 1, 0, ridge.length - 2);
+      const [[ax, ay], [bx, by]] = [ridge[i], ridge[i + 1]];
+      return Math.round(ay + ((by - ay) * clamp(x - ax, 0, bx - ax)) / (bx - ax));
+    });
   for (const [x, y] of barn.perches) edge("barn", x, x, y);
   for (const [x, y] of tree.perches) edge("tree", x, x, y);
-  edge("branch", ...[tree.branch[0], tree.branch[0]], tree.branch[1]);
-  edge("sill", house.sill.x, house.sill.x + house.sill.w, house.sill.y);
-  edge("sill2", house.sill2.x, house.sill2.x + house.sill2.w, house.sill2.y);
+  edge("sill", house.sill.x, house.sill.x + house.sill.w, house.sill.y - 1);
+  edge("sill2", house.sill2.x, house.sill2.x + house.sill2.w, house.sill2.y - 1);
   if (fence) {
-    edge("fence", fence.x, gate[0] - 8, fence.y - fence.high);
-    edge("fence", gate[0] + 8, fence.x + fence.w, fence.y - fence.high);
+    // and the rail of a fence follows the ground
+    const top = new Int16Array(w);
+    for (let x = 0; x < w; x++) {
+      let y = fence.y - fence.high - 6;
+      while (y < fence.y && !isOf(railing.px[y * w + x], M.plank)) y++;
+      top[x] = y;
+    }
+    const rail = (x) => {
+      const col = clamp(Math.round(x), 2, w - 3);
+      // (a post is higher than the rail)
+      return Math.max(top[col - 2], top[col], top[col + 2]);
+    };
+    edge("fence", fence.x + 6, gate[0] - 12, rail);
+    edge("fence", gate[0] + 12, fence.x + fence.w - 6, rail);
   }
   if (pickets) edge("pickets", pickets[0][0], pickets.at(-1)[0], pickets[0][1]);
   if (scarecrow) for (const [i, [x, y]] of scarecrow.perches.entries()) edge(i < 2 ? "arm" : "hat", x, x, y);
+  for (const t of v.things) {
+    if (!TOPS[t.name] || t.spot || t.front) continue;
+    const half = (t.wide * TOPS[t.name]) / 2;
+    edge(t.name, t.x - half, t.x + half, t.y - t.high + (t.name === "bench" ? 1 : 3), { under: t });
+  }
   return list;
 }
 

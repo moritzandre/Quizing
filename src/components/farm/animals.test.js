@@ -25,6 +25,8 @@ const PROMISED = {
   frog: { sit: 1, croak: 1, jump: 2 },
   mouse: { sit: 1, nibble: 2, run: 2 },
   donkey: { stand: 1, look: 1, walk: 4, bray: 2 },
+  sparrow: { sit: 1, peck: 2, hop: 1, fly: 2 },
+  bat: { fly: 3 },
   bee: { fly: 2 },
   butterfly: { fly: 3, sit: 1 },
   snail: { crawl: 3, hide: 1 },

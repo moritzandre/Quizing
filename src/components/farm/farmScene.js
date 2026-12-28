@@ -14,6 +14,7 @@
 import { createStage } from "../scene/stage.js";
 import { drawAir, drawLand } from "./farmLife.js";
 import { startValley } from "./farmPainter.js";
+import { createResidents } from "./residents.js";
 import { seasonAt } from "./seasons.js";
 
 /** How long the painting may hold up a frame (ms): while nobody waits for it, and when it is needed now. */
@@ -27,6 +28,12 @@ let waiting = false; // the quiz has moved on already, `next` is only not finish
 
 /** Everything that moves goes by this (see drawLand). It starts somewhere in the middle, so that the air isn't empty. */
 const now = { t: 60, snap: Math.round, cam: { x: 0, y: 0 }, wind: 0, turned: 0, still: false };
+
+/** Who lives here (see drawLand for where they are drawn). */
+const residents = createResidents();
+now.pasture = () => residents.drawBack(now.ctx, now);
+now.yard = () => residents.drawYard(now.ctx, now);
+now.front = () => residents.drawAir(now.ctx, now);
 
 const wear = () => (document.documentElement.dataset.season = seasonAt(round).time);
 
@@ -43,6 +50,7 @@ function change() {
   valley = next.valley;
   next = null;
   waiting = false;
+  residents.settle(valley, round);
   wear();
 }
 
@@ -61,6 +69,7 @@ const stage = createStage({
     valley = job.valley;
     next = null;
     waiting = false;
+    residents.settle(valley, round);
     wear();
     return { W, H, night };
   },
@@ -69,17 +78,20 @@ const stage = createStage({
     // a slow look around: what is near moves more than what is far away
     now.cam.x = Math.sin(now.t * 0.11) * 0.55;
     now.cam.y = Math.sin(now.t * 0.07) * 0.12 - 0.12;
+    residents.step(dt, now);
     if (!next) prepare(round + 1);
     if (!next.ready) next.ready = next.work(performance.now() + (waiting ? URGENT : ASIDE));
     if (waiting && next.ready) change();
   },
   draw(ctx, _, { snap, veil }) {
     now.snap = snap;
+    now.ctx = ctx;
     drawLand(ctx, valley, now);
     veil();
     drawAir(ctx, valley, now);
   },
   react(kind, detail) {
+    residents.react(kind, detail);
     if ((kind !== "here" && kind !== "warp") || !travel(detail?.n)) return;
     waiting = true;
     prepare(round);
@@ -88,7 +100,11 @@ const stage = createStage({
   settle: (kind, detail) => (kind === "here" || kind === "warp") && travel(detail?.n),
   pose() {
     now.still = true;
-    return () => (now.still = false);
+    const undo = residents.pose();
+    return () => {
+      now.still = false;
+      undo();
+    };
   },
 });
 

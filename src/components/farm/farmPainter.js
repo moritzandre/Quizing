@@ -485,6 +485,7 @@ function* paintNear(scene) {
   scene.front = front.sort((a, b) => a.y - b.y);
   scene.things = things;
   scene.floor = s;
+  scene.railing = rail;
   const doll = things.find((t) => t.scarecrow);
   if (doll) {
     // both arms and the hat: no bird has ever been afraid of it
@@ -587,13 +588,14 @@ function* paint(scene) {
  *   no fence on a phone, where the pasture is in front of the barn)
  * - `pond` {x, y, rx, ry} and `jetty` [x, y]; `path` [[x, y] …] from the lower edge to the gate
  * - `house` {windows, lanterns, chimneys, roof, sill, sill2, door, steps, nest, post}, `barn` {door, windows, lanterns,
- *   hoist, vane, bell, silo, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
+ *   hoist, vane, bell, silo, nests, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
  * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches} (neither is there on a phone),
  *   `swing`, `washing`, `lamps`
  * - on the hills: `mill` {hub, long, top, windows}, `hamletLights`, `slopes` [left, right]: where the two nearest hills
  *   end, y for every x
- * - for whoever walks around (residentPlaces.js): `floor`, the near layer as a sheet of palette numbers; `things` with
- *   {name, x, y, wide, high, picture, front?, spot?}; `picketed` {sheet, x, y, foot}, the white fence
+ * - for whoever walks around (residentPlaces.js): `floor` and `railing`, the near layer and the one with the fence as
+ *   sheets of palette numbers; `things` with {name, x, y, wide, high, picture, front?, spot?}; `picketed` {sheet, x, y,
+ *   foot}, the white fence
  * @param {number} W
  * @param {number} H
  * @param {import("./seasons.js").Season} season

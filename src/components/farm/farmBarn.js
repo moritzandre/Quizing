@@ -263,6 +263,8 @@ export function* barn({ k, night, season, white }) {
   bale(31, 7, 13, 7);
   bale(39, 0, 13, 7);
   bale(26, 0, 13, 7);
+  // where hens sleep: right at the top, on the right one, in front of them
+  places.nests = [time === "spring" ? [X(37), Y(14)] : [X(42), Y(21)], [X(46), Y(7)], [X(29), Y(0)]];
   places.lanterns.push(lanternAt(s, X(37), Y(29), night));
   board(19.6, 0, 19.6, 33);
   board(54.4, 0, 54.4, 33);

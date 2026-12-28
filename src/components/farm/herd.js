@@ -574,7 +574,7 @@ const MUD = [
   "nmmmnnnmmmmmmmmnnnmmmmn",
 ];
 
-function pig({ head = "side", ear = "down", step, blink, nod = 0, x = 0, jump, sit, roll, root, dance }) {
+function pig({ head = "side", ear = "down", step, blink, nod = 0, x = 0, jump, sit, sleep, roll, root, dance }) {
   const face = blink ? shut(PIG_HEAD[head]) : PIG_HEAD[head];
   /** Head and ear, so many pixels away from where they usually are. */
   const headAt = (dx, dy) =>
@@ -598,6 +598,7 @@ function pig({ head = "side", ear = "down", step, blink, nod = 0, x = 0, jump, s
     ];
   }
   if (sit) return [[PIG_TAIL, 2, 1], [PIG_SITTING, 5, 0], ...headAt(-2, 4)];
+  if (sleep) return [[PIG_TAIL, 1, 4], [PIG_BODY, 4, 0], ...headAt(0, -4)];
   if (jump)
     return [
       [PIG_LEG.ahead, 4, 1, FAR | FLIP],
@@ -888,6 +889,7 @@ export const HERD = {
         { nod: -1, blink: true },
       ],
       sit: [{ sit: true }],
+      sleep: [{ sleep: true, blink: true }],
       roll: [{ roll: 0 }, { roll: 1 }],
     },
     pace: { walk: 1 },

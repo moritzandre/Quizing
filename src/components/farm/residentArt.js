@@ -2,14 +2,14 @@
    RESIDENT ART — the small things in the lives of the animals
    --------------------------------------------------------------------
    Framework-free. What the mole has brought along this time, hearts and
-   notes, a cloud that rains on the scarecrow, bats, sparrows, somebody from
-   very far away, and the sheep on the hills, of which there is not much more
-   to be seen than that they are sheep. `bit("umbrella", 1)` is a canvas:
-   painted once and then kept, so only ever copy from it.
+   notes, a cloud that rains on the scarecrow, somebody from very far away,
+   and the sheep on the hills, of which there is not much more to be seen than
+   that they are sheep. `bit("umbrella", 1)` is a canvas: painted once and then
+   kept, so only ever copy from it.
    ==================================================================== */
 
 import { makeCanvas } from "../scene/pixelTools.js";
-import { LAMP, STRAW, TIN, WATER, WET_SOIL, WOOD, atNight } from "./palette.js";
+import { LAMP, SOIL, STRAW, TIN, WATER, WET_SOIL, atNight } from "./palette.js";
 import { inks, lined, moonlit, pens, remember, sketch, toCanvas } from "./stencil.js";
 
 const BRASS = pens(["#ffe9a0", "#f2bf45", "#c68526", "#8a5514"], "#4a2a0c");
@@ -25,8 +25,6 @@ const HULL = pens([...TIN, "#435a68"], "#22333f");
 const DOME = pens(["#effcff", "#bfe9f2", "#86c5d8"], "#2f5f74");
 const PILOT = pens(["#b7f07a", "#7cc64a", "#3f8a35"]);
 const GLOOM = pens(["#dbe4ee", "#a9b8ca", "#7b8ca6"], "#3a4763");
-const BAT = pens(["#8d7bb0", "#66548c", "#483a69"], "#2a2145");
-const SPARROW = pens(["#c79463", "#96633a", "#663f22"], "#38200f");
 
 /**
  * Pictures by name. `hangs` = nothing stands on the ground, so there is a line all around it; `plain` = no line at all;
@@ -200,6 +198,14 @@ const ART = {
     art: [["  aa", "aab ", "b   "], ["a   ", "aaa ", " bbb"]],
   },
   drop: { ink: inks("ab", pens([WATER[0], WATER[2]])), plain: true, art: [["a", "a", "b"]] },
+  crumb: { ink: inks("ab", pens([SOIL[1], SOIL[2]])), plain: true, art: [["a"], ["ab"]] },
+  straw: { ink: inks("ab", pens([STRAW[0], STRAW[2]])), plain: true, art: [["a  ", " ab", "  b"], ["aab ", "   b"]] },
+  // what one sees after chasing one's own tail
+  star: {
+    ink: inks("ab", pens(["#fff6c9", "#ffd23f"], "#a8661a")),
+    hangs: true,
+    art: [[" a ", "aab", " b "]],
+  },
 
   /* weather for one */
   cloud: {
@@ -218,59 +224,7 @@ const ART = {
     ]],
   },
 
-  /* who flies */
-  bat: {
-    ink: inks("123", BAT, "E", pens(["#ffd873"])),
-    hangs: true,
-    shines: "E",
-    art: [
-      [
-        "1           2",
-        "11   1 1   22",
-        "111  E1E  222",
-        " 11111122222 ",
-        "   112 223   ",
-        "     1 3     ",
-      ],
-      [
-        "     1 1     ",
-        "  11 E1E 22  ",
-        "1111111122222",
-        "11 1112222 33",
-        "1    2 3    3",
-      ],
-      [
-        "     1 1     ",
-        "     E1E     ",
-        "   1111222   ",
-        " 111112223 3 ",
-        "111  2 3  333",
-        "1           3",
-      ],
-    ],
-  },
-  sparrow: {
-    ink: inks("123", SPARROW, "wW", pens(["#fff3dc", "#dcc39c"], "#38200f"), "y", GOLD, "K", pens(["#2b180e"])),
-    hangs: true,
-    art: [
-      [
-        "  2     ",
-        "  22    ",
-        "  222 11",
-        "3 22211K",
-        "33222www",
-        "  WWww  ",
-      ],
-      [
-        "      11",
-        "3 11111K",
-        "33222www",
-        "  233w  ",
-        "  23    ",
-        "  2     ",
-      ],
-    ],
-  },
+  /* from very far away */
   saucer: {
     ink: inks("abc", DOME, "ABCDE", HULL, "123", PILOT, "K", pens(["#20301c"]), "p", pens(["#ff9db4"]),
       "x", pens(["#ffcf6b"]), "y", pens(["#ff8fb0"]), "z", pens(["#8be8ff"])),
@@ -330,7 +284,7 @@ export const bit = (name, i = 0, night = false) =>
       : lined(drawing, !hangs);
     return toCanvas(night ? moonlit(picture, [...shines].map((letter) => ink[letter].color)) : picture); // prettier-ignore
   });
-/** How many pictures there are of it. */
+/** How many pictures there are of each. */
 export const BITS = Object.fromEntries(Object.entries(ART).map(([name, { art }]) => [name, art.length]));
 
 /* ---- mud ---- */
@@ -355,8 +309,3 @@ export const mud = (wide, night) =>
       }
     return c;
   });
-
-/** Straw that somebody has pulled out of the scarecrow. */
-export const STRAWS = STRAW.slice(1, 4);
-/** The wood of a perch. */
-export const PERCH = WOOD;

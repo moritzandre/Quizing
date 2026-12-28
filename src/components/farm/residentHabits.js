@@ -1,0 +1,580 @@
+/* ====================================================================
+   RESIDENT HABITS — what everybody does all day when nothing happens
+   --------------------------------------------------------------------
+   Framework-free. Everybody has a small repertoire, and most of it is
+   standing around. What comes next is a matter of chance, but nobody does
+   the same thing twice in a row if there is something else to do, nor what
+   the neighbour is doing right now. Only a few are ever on their way at the
+   same time (`w.mayGo`): people are reading in front of this.
+
+   A habit is a generator that hands out acts, see residentBody.js. `w` is
+   the world as residents.js knows it.
+   ==================================================================== */
+
+import { between, clamp, oneOf } from "../scene/pixelTools.js";
+import { be, go } from "./residentBody.js";
+
+export const chance = (p) => Math.random() < p;
+/** A while: mostly about as long as it says, now and then much longer. */
+export const a = (secs) => secs * (chance(0.2) ? between(1.4, 2.4) : between(0.6, 1.3));
+
+/** Standing there. Whoever does so for a while blinks. */
+function* idle(secs) {
+  for (let left = secs; left > 0; ) {
+    const now = Math.min(left, between(1.2, 3.4));
+    yield be("stand", now);
+    left -= now;
+    if (left > 0.3) yield be("blink", 0.13);
+  }
+}
+
+/* ---- what each of them can do: [how often, how, only if] ---- */
+
+const HEN = {
+  peck: [
+    6,
+    function* () {
+      for (let n = oneOf([1, 1, 2, 3]); n > 0; n--) {
+        yield be("peck", between(0.8, 1.7), 3.6);
+        yield be(chance(0.5) ? "stand" : "look", between(0.3, 0.8));
+      }
+    },
+  ],
+  scratch: [
+    3,
+    function* () {
+      yield be("scratch", between(0.7, 1.2), 5.5);
+      yield be("look", between(0.4, 0.9));
+      yield be("peck", between(0.5, 1), 4);
+    },
+  ],
+  look: [
+    2,
+    function* (me) {
+      yield be("look", a(1.2));
+      if (chance(0.4)) yield be("look", a(0.8), 0, { dir: -me.dir });
+    },
+  ],
+  stroll: [
+    4,
+    function* (me, w) {
+      const way = w.stroll(me, 10, 34);
+      if (way) yield go(way, "walk");
+    },
+    (me, w) => w.mayGo(me),
+  ],
+  sit: [
+    0.8,
+    function* () {
+      yield be("sit", a(8));
+    },
+  ],
+  flap: [
+    0.4,
+    function* () {
+      yield be("flap", 0.55, 10);
+    },
+  ],
+};
+
+/** In the rain they stand somewhere dry, and now and then one of them can't wait any longer. */
+const HEN_IN_RAIN = {
+  look: [
+    5,
+    function* () {
+      yield* idle(a(2.4));
+      yield be("look", a(1.4));
+    },
+  ],
+  sit: [
+    3,
+    function* () {
+      yield be("sit", a(6));
+    },
+  ],
+  shake: [
+    1.5,
+    function* (me, w) {
+      yield be("flap", 0.6, 12);
+      w.spray("drop", me.x, me.y - 8, 3);
+      yield be("stand", between(0.4, 1));
+    },
+  ],
+  dash: [
+    1.2,
+    function* (me, w) {
+      const [x, y] = me.home;
+      const goal = w.around(me, x + oneOf([-1, 1]) * between(16, 34), y + between(2, 8), 10, 4);
+      const way = goal && w.way(me, ...goal);
+      if (!way) return;
+      yield be("look", 0.5);
+      yield go(way, "run", 0.9);
+      yield be("peck", between(0.7, 1.5), 4);
+      yield be("look", 0.4);
+      yield* w.goHome(me, "run");
+      yield be("flap", 0.6, 12);
+      w.spray("drop", me.x, me.y - 8, 4);
+    },
+    (me, w) => w.mayGo(me),
+  ],
+};
+
+const ROOSTER = {
+  look: [
+    5,
+    function* (me) {
+      yield* idle(a(3));
+      if (chance(0.4)) yield be("stand", a(1.4), 0, { dir: -me.dir });
+    },
+  ],
+  strut: [
+    2,
+    function* (me, w) {
+      const way = w.along(me, 6, 26);
+      if (way) yield go(way, "walk");
+    },
+    (me, w) => w.mayGo(me),
+  ],
+  flap: [
+    0.6,
+    function* () {
+      yield be("flap", 0.7, 9);
+    },
+  ],
+  crow: [0.5, (me, w) => crowing(me, w), (me, w) => !w.night && w.t - (me.crowed ?? -20) > 24],
+};
+/** Three breaths of preparation, and then the whole valley knows. */
+export function* crowing(me, w) {
+  me.crowed = w.t;
+  yield be("crow", 0.42, 5, { hold: true });
+  w.notes(me.x + me.dir * 12, me.y - 19, me.dir);
+  yield be("crow", 0.95, 0, { first: 2 });
+  yield be("stand", 0.6);
+}
+
+const COW = {
+  graze: [
+    6,
+    function* () {
+      yield be("graze", a(6), 1.1);
+    },
+  ],
+  chew: [
+    5,
+    function* () {
+      yield be("chew", a(6), 1.8);
+    },
+  ],
+  look: [
+    1.6,
+    function* () {
+      yield be("look", a(2));
+    },
+  ],
+  tail: [
+    3,
+    function* () {
+      for (let n = oneOf([1, 2, 2]); n > 0; n--) {
+        yield be("tail", 0.62, 5);
+        yield be("stand", between(0.3, 0.9));
+      }
+    },
+  ],
+  stroll: [
+    1.4,
+    function* (me, w) {
+      const way = w.stroll(me, 8, 26);
+      if (way) yield go(way, "walk");
+    },
+    (me, w) => w.mayGo(me),
+  ],
+  lie: [
+    0.7,
+    function* () {
+      yield be("lie", a(16));
+    },
+  ],
+  moo: [
+    0.25,
+    function* (me, w) {
+      yield be("moo", 1.1);
+      if (chance(0.5)) w.notes(me.x + me.dir * 9, me.y - 15, me.dir, 1);
+    },
+  ],
+};
+
+const SHEEP = {
+  graze: [
+    6,
+    function* () {
+      yield be("graze", a(6), 1.4);
+    },
+  ],
+  look: [
+    2,
+    function* () {
+      yield be("look", a(1.8));
+    },
+  ],
+  stand: [
+    2,
+    function* () {
+      yield* idle(a(3));
+    },
+  ],
+  stroll: [
+    1.6,
+    function* (me, w) {
+      const way = w.stroll(me, 8, 30);
+      if (way) yield go(way, "walk");
+      // where one of them goes, the others want to be as well
+      w.follow(me);
+    },
+    (me, w) => w.mayGo(me),
+  ],
+  lie: [
+    1,
+    function* () {
+      yield be("lie", a(14));
+    },
+  ],
+  bleat: [
+    0.4,
+    function* () {
+      yield be("bleat", 0.8);
+      yield be("stand", 0.4);
+      if (chance(0.5)) yield be("bleat", 0.6);
+    },
+  ],
+  hop: [
+    0.2,
+    function* () {
+      yield be("stand", 0.7, 0, { hop: 48, air: "jump" });
+    },
+  ],
+};
+
+const PIG = {
+  sit: [
+    4,
+    function* () {
+      yield be("sit", a(6));
+    },
+  ],
+  roll: [
+    3,
+    function* (me, w) {
+      yield be("roll", a(2.4), 2.2);
+      w.splash(me.x, me.y);
+      yield be("sit", between(0.8, 2));
+    },
+  ],
+  root: [
+    3,
+    function* () {
+      yield be("root", a(2.2), 2.6);
+      yield be("look", between(0.6, 1.4));
+    },
+  ],
+  sleep: [
+    2,
+    function* () {
+      yield be("sleep", a(9));
+    },
+  ],
+  stand: [
+    1,
+    function* () {
+      yield* idle(a(2.4));
+    },
+  ],
+};
+
+const DUCK = {
+  bob: [
+    5,
+    function* (me) {
+      yield be("swim", a(4), 1.3, chance(0.4) ? { dir: -me.dir } : undefined);
+    },
+  ],
+  drift: [
+    4,
+    function* (me, w) {
+      const way = w.paddle(me);
+      if (way) yield go(way, "swim");
+    },
+    (me, w) => w.mayGo(me),
+  ],
+  dive: [
+    2,
+    function* (me, w) {
+      yield be("dive", between(1.3, 2.4), 2.6);
+      w.splash(me.x + me.dir * 4, me.y - 1, 3);
+      yield be("swim", between(0.8, 2), 2);
+    },
+  ],
+};
+
+/** On the ice everything is a little more difficult. */
+const DUCK_ON_ICE = {
+  stand: [
+    5,
+    function* () {
+      yield* idle(a(3));
+    },
+  ],
+  flap: [
+    1,
+    function* () {
+      yield be("flap", 0.8, 8);
+      yield be("stand", 0.6);
+    },
+  ],
+  waddle: [
+    4,
+    function* (me, w) {
+      const way = w.paddle(me);
+      if (!way) return;
+      yield go(way, "waddle");
+      if (chance(0.45)) yield* slipping(me, w);
+    },
+    (me, w) => w.mayGo(me),
+  ],
+  sleep: [
+    1,
+    function* () {
+      yield be("sleep", a(9));
+    },
+  ],
+};
+/** Down it goes, on and on, slower and slower. */
+export function* slipping(me, w) {
+  let v = 34;
+  const glide = (_, __, dt) => {
+    v *= Math.exp(-1.9 * dt);
+    const x = me.x + me.dir * v * dt;
+    if (w.places.swims(x, me.y, 7)) me.x = x;
+    else v = 0;
+  };
+  yield be("slide", between(1.2, 1.7), 0, { each: glide });
+  yield be("slide", between(0.6, 1.1));
+  yield be("flap", 0.6, 10);
+  yield be("stand", a(1.4));
+}
+
+const DOG = {
+  lie: [
+    5,
+    function* () {
+      yield be("lie", a(7));
+    },
+  ],
+  sleep: [
+    5,
+    function* (me, w) {
+      yield be("lie", between(0.8, 1.6));
+      yield* sleeping(me, w, a(13));
+      yield be("lie", between(1, 2));
+    },
+  ],
+  sit: [
+    3,
+    function* (me) {
+      yield be("sit", a(3.4));
+      if (chance(0.5)) yield be("sit", a(2), 0, { dir: -me.dir });
+    },
+  ],
+  look: [
+    1.6,
+    function* () {
+      yield be("look", a(1.8));
+      if (chance(0.5)) yield be("wag", between(0.8, 1.8), 7);
+    },
+  ],
+};
+
+/** At night it only gets up if there is something to be heard. */
+const DOG_AT_NIGHT = {
+  sleep: [
+    8,
+    function* (me, w) {
+      yield* sleeping(me, w, a(18));
+      yield be("lie", between(1.5, 4));
+    },
+  ],
+  listen: [
+    1.5,
+    function* (me) {
+      yield be("lie", a(2));
+      yield be("look", a(1.4));
+      if (chance(0.5)) yield be("sit", a(1.6), 0, { dir: -me.dir });
+    },
+  ],
+};
+
+/** Whoever sleeps shows it. */
+export function* sleeping(me, w, secs, pose = "sleep") {
+  for (let left = secs; left > 0; left -= 3.2) {
+    yield be(pose, Math.min(left, 3.2));
+    if (left > 2.4) w.snore(me);
+  }
+}
+
+const CAT = {
+  lie: [
+    6,
+    function* () {
+      yield be("lie", a(9), 0.9);
+    },
+    (me) => me.depth != null, // the tail has to have something to hang down from
+  ],
+  sleep: [
+    3,
+    function* (me, w) {
+      yield* sleeping(me, w, a(15));
+    },
+  ],
+  wash: [
+    3,
+    function* () {
+      yield be("sit", between(0.4, 1));
+      yield be("wash", a(2.8), 2.3);
+      yield be("sit", between(0.6, 1.6));
+    },
+  ],
+  sit: [
+    3,
+    function* (me) {
+      yield be("sit", a(3));
+      yield be("blink", between(0.3, 1.2));
+      if (chance(0.5)) yield be("look", a(1.8), 0, { dir: oneOf([1, -1]) * me.dir });
+    },
+  ],
+  stroll: [
+    1.6,
+    function* (me, w) {
+      yield be("stretch", between(0.8, 1.3));
+      const way = me.depth == null ? w.stroll(me, 14, 40) : w.along(me, 10, 60);
+      if (way) yield go(way, "walk");
+      yield be("sit", between(0.8, 2));
+    },
+    (me, w) => w.mayGo(me),
+  ],
+};
+
+const CROW = {
+  look: [
+    5,
+    function* (me) {
+      yield* idle(a(2.2));
+      if (chance(0.6)) yield be("stand", a(1), 0, { dir: -me.dir });
+    },
+  ],
+  hop: [
+    1,
+    function* () {
+      yield be("hop", 0.4, 6);
+    },
+  ],
+};
+
+const OWL = {
+  sit: [
+    5,
+    function* () {
+      yield be("sit", a(4));
+      yield be("blink", between(0.15, 0.5));
+    },
+  ],
+  turn: [
+    3,
+    function* (me) {
+      yield be("turn", a(2.4), 0, chance(0.5) ? { dir: -me.dir } : undefined);
+      yield be("sit", between(0.6, 1.4));
+    },
+  ],
+};
+
+const REPERTOIRE = {
+  hen: HEN,
+  henInRain: HEN_IN_RAIN,
+  rooster: ROOSTER,
+  cow: COW,
+  cowAfar: COW,
+  sheep: SHEEP,
+  sheepAfar: SHEEP,
+  sheepInWool: SHEEP,
+  pig: PIG,
+  duck: DUCK,
+  duckOnIce: DUCK_ON_ICE,
+  dog: DOG,
+  dogAtNight: DOG_AT_NIGHT,
+  cat: CAT,
+  crow: CROW,
+  owl: OWL,
+};
+/** The pose somebody goes back to between two things. */
+const AT_EASE = { duck: "swim", duckOnIce: "stand", owl: "sit", cat: "sit", dog: "lie", dogAtNight: "lie", pig: "sit" };
+
+/** What next? The more often it is done, the more likely; but not again already, and not just like the neighbour. */
+function choose(me, w, list) {
+  let sum = 0;
+  const odds = Object.entries(list).map(([what, [often, , only]]) => {
+    if (only && !only(me, w)) return [what, 0];
+    let p = often;
+    if (me.what === what) p *= 0.25;
+    if (w.neighbours(me).some((other) => other.what === what)) p *= 0.2;
+    sum += p;
+    return [what, p];
+  });
+  let at = Math.random() * sum;
+  for (const [what, p] of odds) if ((at -= p) <= 0 && p > 0) return what;
+  return odds[0][0];
+}
+
+/**
+ * The habit of a kind of animal, without end.
+ * @param {string} name A key of the table above.
+ * @param {object} w
+ */
+export const habitOf = (name, w) =>
+  function* (me) {
+    const list = REPERTOIRE[name];
+    const ease = AT_EASE[name] || "stand";
+    // nobody begins at the same moment as the others
+    yield be(ease, between(0, 1.6), ease === "swim" ? 1.3 : 0);
+    for (;;) {
+      me.what = choose(me, w, list);
+      yield* list[me.what][1](me, w);
+      if (name === "hen" || chance(0.6)) yield be(ease, clamp(a(0.8), 0.3, 2.4), ease === "swim" ? 1.3 : 0);
+    }
+  };
+
+/** Asleep, from time to time turning over. */
+export const nightOf = (w, pose = "sleep") =>
+  function* (me) {
+    yield be(pose, between(0, 4));
+    for (;;) {
+      yield* sleeping(me, w, a(16), pose);
+      yield be(pose, a(8), 0, chance(0.2) ? { dir: -me.dir } : undefined);
+    }
+  };
+
+/** A chick stays with its mother: `n` = its place in the line. */
+export const chickHabit = (w, mother, n) =>
+  function* (me) {
+    yield be("stand", between(0, 0.8));
+    for (;;) {
+      const goal = w.behind(mother, n);
+      const far = goal ? Math.hypot(goal[0] - me.x, (goal[1] - me.y) * 2) : 0;
+      if (far > 7) {
+        yield go([goal], "hop", clamp(far / 16, 0.8, 1.7));
+        continue;
+      }
+      if (chance(0.5)) {
+        yield be("peck", between(0.2, 0.5));
+        yield be("stand", between(0.2, 0.7));
+      } else if (chance(0.25)) yield be("stand", 0.4, 0, { dir: -me.dir });
+      else yield be(chance(0.2) ? "blink" : "stand", between(0.3, 1.1));
+    }
+  };
