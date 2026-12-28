@@ -230,7 +230,7 @@ export default function PresenterView({ code }) {
           {buzzer && present?.stage === "question" && !live?.revealed && (
             <div
               key={buzzer.id}
-              className="qn-pop flex items-center gap-[0.5em] rounded-full border-4 border-white bg-indigo-600 py-[0.2em] pl-[0.25em] pr-[0.8em] text-[clamp(1.5rem,5vh,3.25rem)] font-bold leading-none text-white shadow-2xl dark:border-stone-900"
+              className="qn-first qn-pop flex items-center gap-[0.5em] rounded-full border-4 border-white bg-indigo-600 py-[0.2em] pl-[0.25em] pr-[0.8em] text-[clamp(1.5rem,5vh,3.25rem)] font-bold leading-none text-white shadow-2xl dark:border-stone-900"
             >
               <Avatar
                 color={buzzer.color}

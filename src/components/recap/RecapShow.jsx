@@ -13,6 +13,7 @@ import { Avatar } from "../ui.jsx";
 import { Confetti } from "../kit.jsx";
 import Swap from "../Swap.jsx";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
+import { emitCue } from "../../lib/cues.js";
 import { recapStory } from "../../lib/model.js";
 import { playSound } from "../../lib/sound.js";
 import { playTime, rankRecap } from "./recapShared.js";
@@ -48,7 +49,7 @@ export default function RecapShow({ Game, variant, entities, present = false, ro
 
   const over = act === 3;
   useEffect(() => {
-    if (over && !present) playSound("sparkle"); // the host makes the sounds
+    if (over) (present ? emitCue : playSound)("sparkle"); // the host makes the sounds, the TV only the sparks
   }, [over, present]);
 
   const { topMoverId } = rankRecap(entities);
@@ -73,7 +74,7 @@ export default function RecapShow({ Game, variant, entities, present = false, ro
                   present ? "text-[clamp(0.7rem,2dvh,1.3rem)]" : "text-[10px] sm:text-xs"
                 }`}
               >
-                <Crown className="qn-bob size-[1.8em] shrink-0 fill-amber-400 text-amber-500" />
+                <Crown className="qn-crown qn-bob size-[1.8em] shrink-0 fill-amber-400 text-amber-500" />
                 <Avatar
                   color={best.color}
                   emoji={best.emoji}
