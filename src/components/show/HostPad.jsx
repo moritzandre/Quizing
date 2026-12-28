@@ -1,13 +1,13 @@
 /* ====================================================================
    THE HOST ANSWERS AS WELL
    --------------------------------------------------------------------
-   With the same thing as everybody else (Pad.jsx), on the page that asks the
+   With the same thing as the guests (ShowPad.jsx), on the page that asks the
    question. What it hears is what the room has been told, and what is
    answered goes the way of any other answer.
    ==================================================================== */
 
 import { HOST_DEVICE } from "../../lib/model.js";
-import Pad from "../Pad.jsx";
+import ShowPad from "./ShowPad.jsx";
 
 /**
  * @param {object} props
@@ -26,7 +26,7 @@ export default function HostPad({ room: { told, act }, me, covered = false, chil
   // opens it is a new one, which flies in like everything else, and can put the cursor into its field.)
   return (
     <div>
-      <Pad
+      <ShowPad
         key={covered ? "covered" : "open"}
         state={told}
         deviceId={HOST_DEVICE}
@@ -37,7 +37,7 @@ export default function HostPad({ room: { told, act }, me, covered = false, chil
         id="seen"
       >
         {children}
-      </Pad>
+      </ShowPad>
     </div>
   );
 }
