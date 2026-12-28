@@ -25,9 +25,14 @@ function initialLang() {
 
 export const I18nContext = createContext({ lang: "en", setLang: () => {}, t: (k) => k });
 
-/** Wrap the app so any component can read the current language and t(). */
-export function I18nProvider({ children }) {
-  const [lang, setLangState] = useState(initialLang);
+/**
+ * Wrap the app so any component can read the current language and t().
+ * @param {{lang?: "en"|"de", children: import("react").ReactNode}} props `lang` = everything in here speaks this
+ *   language, whatever has been chosen on this device
+ */
+export function I18nProvider({ lang: fixed, children }) {
+  const [chosen, setLangState] = useState(initialLang);
+  const lang = fixed ?? chosen;
   const value = useMemo(() => {
     const setLang = (next) => {
       setLangState(next);

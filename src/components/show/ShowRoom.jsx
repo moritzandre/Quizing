@@ -163,7 +163,13 @@ export default function ShowRoom({ show, room, game, setGame, quizzes, page }) {
       admit: ({ id, as }) => admit(id, as),
       refuse: ({ id }) => dismiss(id),
       dismiss: ({ id }) => dismiss(id),
-      refuseAll: () => refuseAll(),
+      // (a helper turns away guests, never another helper)
+      refuseAll: (_, byHost) =>
+        byHost
+          ? refuseAll()
+          : guests
+              .filter(({ role, standing }) => role === "guest" && standing === "waiting")
+              .forEach(({ id }) => dismiss(id)),
       chatDelay: ({ login, seconds }) => show.setDelay(login, seconds ?? null),
       hideName: ({ user, yes }) => show.hide(user, yes),
       forgetName: ({ user }) => show.forget(user),
@@ -172,7 +178,7 @@ export default function ShowRoom({ show, room, game, setGame, quizzes, page }) {
     return onPanel((action, args, { byHost }) => {
       if (!Object.hasOwn(act, action)) return false; // (it is about the game)
       const allowed = byHost || (FOR_HELPERS.includes(action) && !(args.id && roleOf(args.id) === "helper"));
-      if (allowed) act[action](args);
+      if (allowed) act[action](args, byHost);
       return true;
     });
   }, [show, guests, onPanel, setCover, admit, dismiss, refuseAll]);

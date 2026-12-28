@@ -241,7 +241,7 @@ function App() {
    * @param {object} quiz
    * @param {Array<object>} players solo players or team descriptors
    * @param {"solo"|"teams"} [mode="solo"]
-   * @param {?object} [asShow] how it is played for an audience: { id, way, hostPlays }
+   * @param {?object} [asShow] how it is played for an audience: { way, hostPlays }
    */
   const startGame = (quiz, players, mode = "solo", asShow = null) => {
     const teams = mode === "teams";
@@ -284,7 +284,7 @@ function App() {
       used: {},
       tile: null,
       guesses: {},
-      ...(asShow ? { show: asShow } : {}),
+      ...(asShow ? { show: { id: uid(), off: [], ...asShow } } : {}),
     });
     go({ name: "play" });
   };
