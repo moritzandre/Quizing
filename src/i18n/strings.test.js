@@ -2,12 +2,12 @@ import { describe, it, expect } from "vitest";
 import { STRINGS, addStrings, translate } from "./strings.js";
 import { RECAP_VARIANTS, ROUND_TYPES } from "../lib/model.js";
 
-// What is only loaded on demand, one file per part. Each exports its texts and adds them to the others by itself.
+// What is only loaded on demand, one file per part. Each exports its texts and adds them to the others by itself, so
+// they may only be loaded after the app's own keys are written down.
 const own = new Set(Object.keys(STRINGS.en));
-const PARTS = Object.entries(import.meta.glob("./show/*.js", { eager: true })).map(([file, part]) => [
-  file,
-  Object.values(part)[0],
-]);
+const PARTS = await Promise.all(
+  Object.entries(import.meta.glob("./show/*.js")).map(async ([file, load]) => [file, Object.values(await load())[0]]),
+);
 
 // English ordinals need their own word ("8th"), German ones only the number ("8."); callers pass both.
 const holes = (s) => (s.replace("{nth}", "{n}").match(/\{\w+\}/g) || []).sort();
