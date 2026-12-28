@@ -8,6 +8,18 @@
     <meta name="theme-color" content="#0c0a09" media="(prefers-color-scheme: dark)" />
     <title>Quiz Night</title>
     <script>
+      // The key of a show's link leaves the address before anything else is loaded (src/lib/address.js finds it again).
+      // Whatever goes wrong later, OBS writes into its log, together with the whole address that the page has then, and
+      // people hand such logs around when they ask for help.
+      (function () {
+        try {
+          var link = /^#\/?(join|host|live)\/([\w-]{64})(?:\/|$)/.exec(location.hash);
+          if (link) {
+            sessionStorage.setItem("quiznight.link." + link[1], link[2]);
+            history.replaceState(null, "", "#/" + link[1]);
+          }
+        } catch (e) {}
+      })();
       // Apply the saved (or OS-preferred) theme, the chosen edition and the wish for less motion
       // (see src/lib/still.js) before paint, to avoid a flash.
       (function () {

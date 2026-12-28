@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { airPage, guestPage, hashFor, isKey, linkTo, parseHash } from "./address.js";
 
@@ -58,6 +59,30 @@ describe("addresses", () => {
     });
     const noMemory = tab(`#/live/${KEY}`);
     noMemory.sessionStorage = null;
+    expect(guestPage(noMemory)).toEqual({ name: "live", code: KEY });
+  });
+
+  it("have lost their key before the app is loaded", () => {
+    const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+    const names = ["location", "sessionStorage", "history", "document", "localStorage", "window"];
+    const early = new Function(...names, /<script>([^]*?)<\/script>/.exec(html)[1]);
+    const run = (win) => early(...names.map((name) => win[name]));
+    for (const [seg, name] of Object.entries({ join: "seat", host: "helper", live: "live" })) {
+      const win = tab(`#/${seg}/${KEY}`);
+      run(win);
+      expect(win.location.hash).toBe(`#/${seg}`);
+      expect(guestPage(win)).toEqual({ name, code: KEY });
+      run(win); // (loaded again: there is none in the address, and the one it knows is kept)
+      expect(guestPage(win)).toEqual({ name, code: KEY });
+    }
+    for (const hash of ["#/join/ABC123", "#/play", "", `#/setup/${KEY}`]) {
+      const win = tab(hash);
+      run(win);
+      expect(win.location.hash).toBe(hash);
+    }
+    const noMemory = tab(`#/live/${KEY}`);
+    noMemory.sessionStorage = null;
+    run(noMemory);
     expect(guestPage(noMemory)).toEqual({ name: "live", code: KEY });
   });
 
