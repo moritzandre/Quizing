@@ -37,7 +37,7 @@ export default function ScoreBar({
         fixed ? "fixed inset-x-0 bottom-0" : "shrink-0"
       }`}
     >
-      <div className="mx-auto max-w-3xl px-4 py-3 short:max-w-6xl short:py-2">
+      <div className="mx-auto max-w-3xl px-4 py-3 short:max-w-6xl short:py-2 [.qn-onair_&]:max-w-6xl">
         {active && (
           <div className="qn-arrive mb-2 flex items-center justify-center gap-3">
             {allowNegative && (

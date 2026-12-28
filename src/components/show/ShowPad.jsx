@@ -251,26 +251,23 @@ export default function ShowPad(props) {
       ●●●●●
     </p>
   );
+  /** Where the window is low and there is room beside it, the button stands there. */
+  const beside = "mt-3 w-full px-6 py-3.5 text-base short:@lg:mt-0 short:@lg:h-14 short:@lg:w-auto short:@lg:shrink-0";
   const card = (content) => (
     <form
-      className={`${cardCls} my-auto p-4`}
+      className={`${cardCls} my-auto p-4 short:@lg:flex short:@lg:items-start short:@lg:gap-3 short:@lg:p-3`}
       onSubmit={(e) => {
         e.preventDefault();
         send();
       }}
     >
-      {content}
+      <div className="min-w-0 flex-1">{content}</div>
       {hidden ? (
-        <Button type="button" variant="outline" className="mt-3 w-full px-6 py-3.5 text-base" onClick={goType}>
+        <Button type="button" variant="outline" className={beside} onClick={goType}>
           {t("show.seat.change")}
         </Button>
       ) : (
-        <Button
-          type="submit"
-          variant="accent"
-          className="mt-3 w-full px-6 py-3.5 text-base"
-          disabled={value == null || sent}
-        >
+        <Button type="submit" variant="accent" className={beside} disabled={value == null || sent}>
           {sent && <Check size={18} />}
           {t(sent ? "show.seat.isIn" : "show.seat.send")}
           {hand && !sent && <Key className="h-6 px-2 text-[9px]">Enter</Key>}

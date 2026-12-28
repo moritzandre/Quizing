@@ -22,10 +22,11 @@ export default function HostPad({ room: { told, act }, me, covered = false, chil
     sendPin: (lat, lng) => act({ type: "pin", lat, lng }),
     sendAnswer: (value) => act({ type: "answer", value }),
   };
-  // (A box of its own: the pad fills whatever it lies in, and here that is as high as what is in it. When the question
-  // opens it is a new one, which flies in like everything else, and can put the cursor into its field.)
+  // (A box of its own: the pad fills whatever it lies in, and here that is as high as what is in it, unless there is
+  // less room. When the question opens it is a new one, which flies in like everything else, and can put the cursor
+  // into its field.)
   return (
-    <div>
+    <div className="flex min-h-0 flex-col">
       <ShowPad
         key={covered ? "covered" : "open"}
         state={told}

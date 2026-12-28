@@ -19,13 +19,14 @@ import { Button, IconButton, cardCls } from "../ui.jsx";
 import { useStore } from "../useStore.js";
 import { useWindowSize } from "../useWindowSize.js";
 import AirLine from "./AirLine.jsx";
+import HostDeck from "./HostDeck.jsx";
 import HostJudge from "./HostJudge.jsx";
 import HostPad from "./HostPad.jsx";
 import HowTo from "./HowTo.jsx";
 import Ready from "./Ready.jsx";
 import ShowPanel from "./ShowPanel.jsx";
 
-const PARTS = { AirLine, HostJudge, HostPad, HowTo, Ready, createClips };
+const PARTS = { AirLine, HostDeck, HostJudge, HostPad, HowTo, Ready, createClips };
 
 /** From this width (px) on, the panel stands beside the game. */
 const ROOM_FOR_BOTH = 1240;

@@ -187,6 +187,9 @@ const GOES_ON = ["start", "startRound", "reveal", "advance", "skipRound"];
     takes all the room there is. */
 const CENTERED = "flex flex-1 flex-col items-center justify-center pb-6 text-center short:pb-2";
 const FILLING = "flex h-full min-h-0 flex-col pb-2 text-center";
+/** … or, for a host who answers as well, in the middle, but no higher than the screen: what the answer is given with
+    gets smaller before anything has to be scrolled. */
+const FITTING = "flex min-h-0 flex-1 flex-col items-center justify-center-safe pb-6 text-center short:pb-2";
 /** Below a picture or a clip there is room for the answer and a button from the start, so the
     picture doesn't have to move for them. On a laptop they stand side by side and leave more to it. */
 const FOOT =
@@ -194,10 +197,11 @@ const FOOT =
 /** What lies over this page leaves the panel of a show beside it alone. */
 const BESIDE = "right-[var(--side,0px)]";
 
-/** What is being asked. Its width goes with the size of the letters. */
+/** What is being asked. Its width goes with the size of the letters. (In a low window beside the panel of a show, it
+    rather gets wider than higher.) */
 const Question = ({ big = false, children }) => (
   <h2
-    className={`mx-auto w-full max-w-[18em] shrink-0 text-balance font-bold leading-snug tracking-tight [.qn-present_&]:max-w-[12.8em] ${
+    className={`mx-auto w-full max-w-[18em] shrink-0 text-balance font-bold leading-snug tracking-tight [.qn-present_&]:max-w-[12.8em] short:[.qn-onair_&]:max-w-[25em] ${
       big ? "text-3xl md:text-5xl short:md:text-4xl" : "text-2xl md:text-4xl short:md:text-3xl"
     }`}
   >
@@ -1856,7 +1860,10 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
      parts really stay. (Before the first round there are no scores, and nothing hides the flight.) */
   const stageW = pres ? "max-w-7xl" : "max-w-6xl";
   const frame = (id, content, { width = stageW, hud = null, foot = null, scoring = {} } = {}) => (
-    <div onClickCapture={guard} className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""}`}>
+    <div
+      onClickCapture={guard}
+      className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""} ${onAir.on ? "qn-onair" : ""}`}
+    >
       <Glide className={`z-10 mx-auto w-full shrink-0 px-4 pt-9 ${stageW}`}>
         {!launching && Header}
         {onAir.on && !launching && (
@@ -2204,7 +2211,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   const Hud = (
     <Glide
-      className={`qn-arrive mb-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 ${timerSecs > 0 ? "min-h-20" : "min-h-11"}`}
+      className={`qn-arrive mb-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 short:[.qn-onair_&]:mb-1 ${timerSecs > 0 ? "min-h-20" : "min-h-11"}`}
     >
       {Progress}
       {Timer}
@@ -2215,7 +2222,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const auction = round.type === "whoknows";
   const picks = onAir.plays && (BINARY_TYPES.includes(round.type) || round.type === "crowdsays") && options.length;
   const Shortcuts = onAir.on ? (
-    <p className={`mb-2 mt-1 hidden shrink-0 text-center text-xs md:block ${ON_SCENE}`}>
+    <p className={`mb-2 shrink-0 text-center text-xs max-md:hidden short:hidden ${ON_SCENE}`}>
       {t("play.shortcuts", {
         keys: [
           t("show.game.keyOn"),
@@ -2257,24 +2264,24 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
      As long as the question is on its way, there is only the place for it, about as wide as it will be.) */
   const { voters } = onAir;
   const chatLeft = onAir.unseen ? 30 : onAir.left;
-  const ChatIn = onAir.waits && open && (voters > 0 || chatLeft > 0) && (
+  const chatSays = [
+    voters > 0 && t(voters === 1 ? "show.game.vote" : "show.game.votes", { n: voters.toLocaleString(lang) }),
+    chatLeft > 0 && !onAir.concluding && t("show.game.seconds", { n: chatLeft }),
+  ].filter(Boolean);
+  const ChatIn = onAir.waits && open && chatSays.length > 0 && (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1 text-sm font-medium tabular-nums text-violet-800 dark:bg-violet-950 dark:text-violet-200 ${onAir.unseen ? "invisible" : ""}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-violet-100 px-3 py-1 text-sm font-medium tabular-nums text-violet-800 dark:bg-violet-950 dark:text-violet-200 ${onAir.unseen ? "invisible" : ""}`}
     >
-      <MessagesSquare size={14} />
-      {[
-        voters > 0 && t(voters === 1 ? "show.game.vote" : "show.game.votes", { n: voters.toLocaleString(lang) }),
-        chatLeft > 0 && !onAir.concluding && t("show.game.seconds", { n: chatLeft }),
-      ]
-        .filter(Boolean)
-        .join(" · ")}
+      <MessagesSquare size={14} /> {chatSays.join(" · ")}
     </span>
   );
   /* A host who plays along answers in the place of what everybody else sees there (`seen`). */
   const me = onAir.plays ? game.players.find(({ id }) => id === HOST_DEVICE) : null;
+  const asksMe = me && open && !reviewing;
+  const centered = asksMe ? FITTING : CENTERED;
   const answering = (seen = null, width = "max-w-xl") =>
     me ? (
-      <div className={`mt-6 w-full text-left short:mt-4 ${width}`}>
+      <div className={`mt-6 flex w-full flex-col text-left short:mt-3 ${asksMe ? "min-h-44" : ""} ${width}`}>
         <parts.HostPad room={room} me={me} covered={onAir.unseen}>
           {seen}
         </parts.HostPad>
@@ -2285,19 +2292,23 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   /* who has answered already: a number, and a face that pops up for everyone who has */
   const nIn = answeredIds.length;
   const others = people.some((p) => p !== me); // (whoever sits here alone knows whether they have answered)
-  const AnswersIn = !game.revealed && (buzzerOn || reviewing) && (others || ChatIn) && (
-    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-      {others && (
-        <span
-          key={nIn}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${nIn ? "qn-beat" : ""} ${accentFor(round.type).soft}`}
-        >
-          <Radio size={14} /> {t(onMap ? "play.pinsIn" : "play.answersIn", { n: nIn, total: people.length })}
-        </span>
-      )}
+  const Answered = !game.revealed && (buzzerOn || reviewing) && !racing && others && (
+    <>
+      <span
+        key={nIn}
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${nIn ? "qn-beat" : ""} ${accentFor(round.type).soft}`}
+      >
+        <Radio size={14} /> {t(onMap ? "play.pinsIn" : "play.answersIn", { n: nIn, total: people.length })}
+      </span>
       <Faces of={(p) => (isChat(p) ? answered(p) : hasSent(p))} players={game.players} />
-      {ChatIn}
-    </div>
+    </>
+  );
+  /* In a show that stands at the foot of the page, together with everything there is to press (show/HostDeck.jsx). Only
+     the rounds that the host runs alone have buttons of their own, right below what they tap. */
+  const decked = onAir.on && !HOST_RUN_TYPES.includes(round.type);
+  let extras = null; // what this question has besides, e.g. the next hint
+  const AnswersIn = !decked && Answered && (
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">{Answered}</div>
   );
   /* Who is to be seen at an option: everybody once the answer is out, before that only a host who has picked it. */
   const pickedBy = (oi) => (p) => given.answers[p.id] === oi && (game.revealed || p === me);
@@ -2323,12 +2334,12 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const Cost = ladder?.cost > 0 && <span className="text-sm text-stone-400">(−{ladder.cost})</span>;
   /* where the way on is: below everything else, but never out of sight */
   const WAY_ON = "sticky bottom-2 z-10";
-  const Onwards = (
+  const Onwards = !decked && (
     <div className={`qn-arrive mt-8 short:mt-5 ${WAY_ON}`} style={{ "--after": "0.4s" }}>
       {NextBtn}
     </div>
   );
-  const Reveal = <div className={`mt-7 ${WAY_ON}`}>{RevealBtn}</div>;
+  const Reveal = !decked && <div className={`mt-7 ${WAY_ON}`}>{RevealBtn}</div>;
   /* what else there is to know about the answer */
   const Note = game.revealed && NOTED_TYPES.includes(round.type) && q.note && (
     <p className={`qn-arrive qn-read mt-4 max-w-xl text-balance text-sm ${ON_SCENE}`}>{q.note}</p>
@@ -2336,45 +2347,56 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const answerText = "qn-pop qn-answer font-bold text-indigo-600 dark:text-indigo-400";
   /* First the button that reveals the answer (and others next to it). Then the answer pops up,
      followed by what there is to say about it, and the way on. */
-  const resolution = (text, { size = "text-2xl md:text-4xl", more = null, buttons = null } = {}) =>
-    game.revealed ? (
-      <>
-        {text != null && (
-          <InSight as="p" lead className={`${answerText} mt-8 ${size}`}>
-            {text}
-          </InSight>
-        )}
-        {more}
-        {Onwards}
-      </>
-    ) : (
-      <div className={`mt-9 flex flex-wrap justify-center gap-3 short:mt-5 ${WAY_ON}`}>
-        {BuzzBtn}
-        {buttons}
-        {RevealBtn}
-      </div>
-    );
-  /* the same below a picture or a clip */
-  const footer = (text, buttons = null) => (
-    <div className={FOOT}>
-      {game.revealed ? (
+  const resolution = (text, { size = "text-2xl md:text-4xl", more = null, buttons = null } = {}) => {
+    extras = buttons;
+    if (game.revealed)
+      return (
         <>
-          <InSight as="p" className={`${answerText} text-2xl md:text-3xl`}>
-            {text}
-          </InSight>
-          <div className="qn-pop" style={{ animationDelay: "0.4s" }}>
-            {NextBtn}
-          </div>
+          {text != null && (
+            <InSight as="p" lead className={`${answerText} mt-8 ${size}`}>
+              {text}
+            </InSight>
+          )}
+          {more}
+          {Onwards}
         </>
-      ) : (
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {BuzzBtn}
+      );
+    return (
+      !decked && (
+        <div className={`mt-9 flex flex-wrap justify-center gap-3 short:mt-5 ${WAY_ON}`}>
           {buttons}
           {RevealBtn}
         </div>
-      )}
-    </div>
-  );
+      )
+    );
+  };
+  /* the same below a picture or a clip */
+  const footer = (text, buttons = null) => {
+    extras = buttons;
+    const answer = game.revealed && (
+      <InSight as="p" className={`${answerText} text-2xl md:text-3xl`}>
+        {text}
+      </InSight>
+    );
+    if (decked) return <div className="mt-2 flex min-h-14 shrink-0 items-center justify-center">{answer}</div>;
+    return (
+      <div className={FOOT}>
+        {game.revealed ? (
+          <>
+            {answer}
+            <div className="qn-pop" style={{ animationDelay: "0.4s" }}>
+              {NextBtn}
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {buttons}
+            {RevealBtn}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   /* what every clip has to know */
   const onHeard = clips && ((whole, place, at = null) => clips.sounds(at, whole, place));
@@ -2652,7 +2674,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     const capKey =
       q.mode === "minority" ? "play.crowdMinority" : q.mode === "poll" ? "play.crowdPoll" : "play.crowdMajority";
     body = (
-      <Glide className={CENTERED}>
+      <Glide className={centered}>
         <Question>{q.q}</Question>
         {AnswersIn}
         {answering(
@@ -2719,7 +2741,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     // (true/false & higher/lower have fixed 2 options, which need no letters unless somebody types them)
     const signed = round.type === "choice" || onAir.on;
     body = (
-      <Glide className={CENTERED}>
+      <Glide className={centered}>
         <Question>{q.q}</Question>
         {AnswersIn}
         {answering(
@@ -2784,13 +2806,13 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   if (round.type === "number") {
     body = (
-      <Glide className={CENTERED}>
+      <Glide className={centered}>
         <Question>{q.q}</Question>
-        <InSight now={game.revealed} lead className="mt-7 w-full short:mt-4">
+        <InSight now={game.revealed} lead className={`mt-7 w-full shrink-0 ${decked ? "short:mt-2" : "short:mt-4"}`}>
           <NumberTiles key={qKey} value={game.revealed ? q.answer : null} unit={q.unit} />
         </InSight>
         {AnswersIn}
-        {me && open && !reviewing && answering(null, "max-w-md")}
+        {asksMe && answering()}
         {resolution(q.answer == null ? "—" : null, {
           more: (
             <>
@@ -2806,15 +2828,15 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   if (round.type === "typeit") {
     body = (
-      <Glide className={CENTERED}>
+      <Glide className={centered}>
         <Question>{q.q}</Question>
         {q.letters && (
-          <InSight now={game.revealed} lead className="mt-7 w-full">
+          <InSight now={game.revealed} lead className={`mt-7 w-full shrink-0 ${decked ? "short:mt-2" : ""}`}>
             <LetterTiles key={qKey} letters={q.letters} answer={game.revealed ? q.answer : null} />
           </InSight>
         )}
         {AnswersIn}
-        {me && open && !reviewing && answering()}
+        {asksMe && answering()}
         {/* (tiles that spell the answer are enough) */}
         {resolution(q.letters && letterTiles(q.letters, q.answer).solved ? null : q.answer || "—", {
           size: "text-3xl md:text-5xl",
@@ -2836,7 +2858,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   if (round.type === "spectrum") {
     body = (
-      <Glide className={CENTERED}>
+      <Glide className={centered}>
         <Question>{q.q}</Question>
         {AnswersIn}
         {answering(
@@ -3311,45 +3333,37 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         <div className="shrink-0">
           <Question>{q.q}</Question>
 
-          {!game.revealed && (
+          {/* (in a show everybody has a page of their own) */}
+          {!game.revealed && !onAir.on && (
             <div className="mx-auto mt-3 max-w-2xl">
               <div className="mb-2">{AnswersIn}</div>
-              {me && !onAir.closing && <p className={`mb-2 text-sm ${ON_SCENE}`}>{t("show.game.tapMap")}</p>}
-              {/* (in a show everybody has a page of their own) */}
-              {!onAir.on && (
-                <>
-                  <p className={`mb-2 text-sm ${ON_SCENE}`}>
-                    {next ? t("play.dropPinFor", { name: next.name }) : t("play.everyoneGuessed")}
-                  </p>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {game.players.map((p) => {
-                      const has = answered(p);
-                      const sel = guessFor === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          onClick={() => setGuessFor(p.id)}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition active:scale-95 ${FOCUS} ${
-                            sel
-                              ? "border-transparent text-white shadow-sm"
-                              : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-                          }`}
-                          style={sel ? { backgroundColor: p.color } : undefined}
-                        >
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: sel ? "#fff" : p.color }}
-                          />
-                          {p.name}
-                          {has && (
-                            <span className={sel ? "text-white/80" : "text-emerald-600 dark:text-emerald-400"}>✓</span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
+              <p className={`mb-2 text-sm ${ON_SCENE}`}>
+                {next ? t("play.dropPinFor", { name: next.name }) : t("play.everyoneGuessed")}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {game.players.map((p) => {
+                  const has = answered(p);
+                  const sel = guessFor === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => setGuessFor(p.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition active:scale-95 ${FOCUS} ${
+                        sel
+                          ? "border-transparent text-white shadow-sm"
+                          : "border-stone-200 bg-white text-stone-700 hover:border-stone-300 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
+                      }`}
+                      style={sel ? { backgroundColor: p.color } : undefined}
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: sel ? "#fff" : p.color }} />
+                      {p.name}
+                      {has && (
+                        <span className={sel ? "text-white/80" : "text-emerald-600 dark:text-emerald-400"}>✓</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -3389,16 +3403,39 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
               className="h-full w-full"
             />
           )}
+          {/* (a host who plays along needs the whole map: it lies on it, and lets every tap through) */}
+          {asksMe && !onAir.closing && !given.pins[me.id] && (
+            <p className="pointer-events-none absolute inset-x-0 top-2.5 z-1 flex justify-center">
+              <span className={`qn-pop text-sm font-medium ${PLATE}`}>{t("show.game.tapMap")}</span>
+            </p>
+          )}
         </div>
 
         <div className="shrink-0">
           {game.revealed && <OutcomeStrip {...how} className="mt-3" />}
 
-          <div className="mt-4">{game.revealed ? NextBtn : RevealBtn}</div>
+          {!decked && <div className="mt-4">{game.revealed ? NextBtn : RevealBtn}</div>}
         </div>
       </Glide>
     );
   }
+
+  const Deck = decked && (
+    <parts.HostDeck left={Answered} right={ChatIn}>
+      {game.revealed ? (
+        // (first the answer, then the way on)
+        <div key="on" className="qn-arrive" style={{ "--after": "0.4s" }}>
+          {NextBtn}
+        </div>
+      ) : (
+        <>
+          {BuzzBtn}
+          {extras}
+          {RevealBtn}
+        </>
+      )}
+    </parts.HostDeck>
+  );
 
   return frame(
     `question-${qKey}${reviewing ? "-review" : ""}`,
@@ -3409,7 +3446,12 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     {
       width: onAir.plays && onAir.unseen ? `${stageW} ${COVERED}` : stageW,
       hud: Hud,
-      foot: !pres && Shortcuts,
+      foot: (
+        <>
+          {Deck}
+          {!pres && Shortcuts}
+        </>
+      ),
       scoring: {
         active: scoreActive,
         value,
