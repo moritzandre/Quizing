@@ -18,6 +18,7 @@ import { TAU, clamp, smooth } from "../scene/pixelTools.js";
 import { drawStars } from "../scene/sky.js";
 import { SAIL_STEPS } from "./farmBarn.js";
 import { drawFront } from "./farmCrops.js";
+import { drawGarlands } from "./farmFeast.js";
 import { drawDisc } from "./farmSky.js";
 import { breeze, gustOf, isSeen, swayed, windAt } from "./farmWind.js";
 
@@ -383,7 +384,8 @@ const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
  *   is called twice, for those whose feet are behind its wheels and for those in front of them: from < y <= to.
  * @property {(ctx, ox: number, oy: number, v: object) => void} [front] Whoever is in the air, or sits on the scarecrow:
  *   in front of everything.
- * @property {?(ctx, v: object, now: Now) => void} [wagon] The hay wagon, in its place between those in the yard.
+ * @property {(ctx, v: object, now: Now) => void} [wagon] The hay wagon, in its place between those in the yard. It is only
+ *   drawn in a valley that is `parked` in: before the quiz has begun, the place is empty.
  * @property {?(ctx, now: Now, ox: number, oy: number) => void} [thaw] The snow that comes down from the roofs after a
  *   winter (farmGust.js).
  */
@@ -456,13 +458,14 @@ export function drawLand(ctx, v, now, rise = 0) {
   }
   for (const [sx, sy] of v.hot) steam(ctx, now, sx + ox, sy + oy);
   if (v.washing) drawWashing(ctx, v, now, ox, oy);
+  if (v.feast) drawGarlands(ctx, v, now, ox, oy);
   now.thaw?.(ctx, now, ox, oy);
   drawTufts(ctx, v, now, ox, oy);
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
   if (v.fog) drawFog(ctx, v, now, "near");
   if (night) drawHalos(ctx, v, now, ox, oy);
-  if (now.wagon) {
+  if (v.parked) {
     now.yard?.(ctx, ox, oy, v, -Infinity, parking.y); // <- the residents behind the wagon, …
     now.wagon(ctx, v, now);
     now.yard?.(ctx, ox, oy, v, parking.y, Infinity); // <- … and those in front of it

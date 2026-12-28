@@ -12,6 +12,10 @@
    goes somewhere else, the wind rises and waits until the picture is
    finished. A second gust waits for the end of the first one.
 
+   As long as a quiz goes on, the hay wagon stands in the yard, and the game
+   makes the crops grow (farmCrops.js). Between two games the yard is empty,
+   and everything is ripe. `win` is the harvest festival (farmFeast.js).
+
    While the valley is there, <html data-season> tells stylesheets and small
    pieces what time of the year it is.
    ==================================================================== */
@@ -19,7 +23,8 @@
 import { createParticles } from "../scene/particles.js";
 import { makeCanvas } from "../scene/pixelTools.js";
 import { createStage } from "../scene/stage.js";
-import { GROWN, hearInBeds, isBare, newGarden, tend } from "./farmCrops.js";
+import { hearInBeds, isHarvested, newGarden, skipAhead, sow, tend } from "./farmCrops.js";
+import { layFeast, openFeast } from "./farmFeast.js";
 import { startGust } from "./farmGust.js";
 import { START, drawAir, drawLand, drawSky } from "./farmLife.js";
 import { startValley } from "./farmPainter.js";
@@ -30,20 +35,24 @@ import { seasonAt } from "./seasons.js";
 /** How long the painting may hold up a frame (ms): while nobody waits for it, and when it is needed now. */
 const ASIDE = 3;
 const URGENT = 9;
+/** How long there are fireworks when somebody has won (seconds). */
+const FIREWORKS = 9;
 
+let place = "home"; // where the quiz is: nowhere ("home"), or at one of its rounds ("quiz")
 let round = 0; // whose season the valley shows (during a gust: the one that comes)
-let goal = 0; // where the quiz has got to
-let windy = false; // it is to get there with a gust
+let coming = null; // the quiz has got somewhere else: {round, windy, how}, see travel()
 let valley = null;
 let next = null; // the valley that is being painted: {round, valley, work, ready}
 let gust = null;
 let restless = 0; // how hard the wind blows while it waits for a picture
+let party = null; // somebody has won: {feast, job, since}, see celebrate()
 
-const particles = createParticles([]);
+// what fireworks are made of on a farm: petals, straw and leaves
+const particles = createParticles(["#ffb9d1", "#fff3dc", "#ffd76a", "#fda048", "#ee5445", "#96d352", "#c49bee"]);
 const wagon = createWagon();
 
 /** Everything that moves goes by this, see Now in farmLife.js. */
-const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, gust: null, turned: 0, still: false, wagon: null };
+const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, gust: null, turned: 0, still: false, wagon: wagon.draw };
 
 /* ---- the calendar ---- */
 
@@ -74,7 +83,7 @@ function* rehearse(v) {
     ctx.drawImage(thing, 0, 0, 1, 1);
     if (++n % 5 === 0) yield;
   }
-  if (now.wagon) yield* wagon.rehearse(ctx, v);
+  yield* wagon.rehearse(ctx, v);
 }
 
 /** Goes on with something that is done in portions until a moment (performance.now()). @returns {boolean} It is done. */
@@ -95,11 +104,12 @@ function prepare(n) {
   next = { round: n, valley: job.valley, ready: false, work: (until) => goOn(all, until) };
 }
 
-/** Another valley, and what grows there. */
+/** This is the valley now, and what grows there. */
 function settle(v, garden) {
   valley = v;
-  valley.garden = garden;
-  tend(valley, now, 0);
+  valley.parked = place === "quiz";
+  valley.feast = null;
+  sow(valley, garden, now);
 }
 
 /** The wind brings a valley, and the first leaves come out of the ground behind it. */
@@ -109,42 +119,95 @@ function blow(from, to) {
   gust = own;
   settle(
     to,
-    newGarden(t, GROWN.sown, (x) => own.arrival(x) + 0.3),
+    newGarden("sown", t, (x) => own.arrival(x) + 0.3),
   );
 }
 
-/** The next season is painted: here it is. */
-function change() {
-  round = goal;
-  if (windy) blow(valley, next.valley);
+/** Its picture is finished: here is the place where the quiz has got to. */
+function change(v) {
+  const { windy, how } = coming;
+  ({ round } = coming);
+  coming = null;
+  if (windy) blow(valley, v);
   else {
     gust = null;
     stage.dissolve(0.9);
-    settle(next.valley, newGarden(now.t, GROWN.midway));
+    settle(v, newGarden(how, now.t));
   }
-  windy = false;
-  next = null;
+  inviteAgain();
   wear();
 }
 
-/** The quiz has got to another round. @param {boolean} blows Whether it gets there with a gust. */
-function travel(n, blows) {
-  const to = Math.max(0, n ?? 0); // before the first round it is spring already
-  // the first round begins where everybody has arrived: only the wind blows, and what has been sown comes up
-  if (to === goal && blows && !gust && isBare(valley)) blow(valley, valley);
-  if (to === goal) return;
-  goal = to;
-  windy = blows;
+/**
+ * The quiz is somewhere, or says once more where it is.
+ * @param {{n?: number, home?: boolean}} [to] See `here` in lib/cues.js.
+ * @param {boolean} [windy] It gets there with the wind.
+ * @returns {boolean} Whether anything has to change.
+ */
+function travel({ n = 0, home } = {}, windy = false) {
+  const to = Math.max(0, n); // before the first round it is spring already
+  const was = place;
+  place = home || n < 0 ? "home" : "quiz";
+  const stays = place === was && to === (coming || { round }).round;
+  // (the first round begins where everybody has arrived: only a breeze blows then, and what has been sown comes up)
+  if (stays && (!windy || gust || coming)) return false;
+  party = null;
+  // whoever has seen the round before sees this one from its beginning, even if its intro is cut short
+  const how = place === "home" ? "home" : was === "quiz" ? "sown" : "midway";
+  coming = { round: to, windy: windy && !(to === round && was === "home"), how };
+  return true;
 }
 
 /** One step further with whatever has to be painted: first of all what is needed now. */
 function paintAhead() {
-  const waits = goal !== round;
-  if (gust && !waits) return; // nothing may hold up the gust
-  prepare(waits ? goal : round + 1);
-  if (!next.ready) next.ready = next.work(performance.now() + (waits && !gust ? URGENT : ASIDE));
+  if (coming?.round === round && !gust) return change(valley);
+  if (gust && !coming) return; // nothing may hold up the gust
+  if (party && !coming) return celebrate();
+  prepare(coming ? coming.round : round + 1);
+  if (!next.ready) next.ready = next.work(performance.now() + (coming && !gust ? URGENT : ASIDE));
   // (a gust has to be over before the next one comes)
-  if (waits && next.ready && !(windy && gust)) change();
+  if (!coming || !next.ready || (coming.windy && gust)) return;
+  const v = next.valley;
+  next = null;
+  change(v);
+}
+
+/* ---- somebody has won ---- */
+
+/** Whatever is still in the beds is harvested; in the meantime everything gets ready for the feast. */
+function invite() {
+  if (party || place !== "quiz") return;
+  hearInBeds(valley, "fanfare", now.t);
+  const feast = {};
+  party = { feast, job: layFeast(valley, feast), since: null };
+}
+
+/** One step further with the preparations. When all is ready, and the harvest is in, the feast begins. */
+function celebrate() {
+  if (party.job && goOn(party.job, performance.now() + ASIDE)) party.job = null;
+  if (party.job || party.since || !isHarvested(valley, now.t)) return;
+  party.since = now.t;
+  openFeast(valley, party.feast, now);
+}
+
+/** The valley is another picture now, and the feast has to go on in there. */
+function inviteAgain() {
+  if (!party) return;
+  const { since } = party;
+  party = null;
+  invite();
+  if (!since) return;
+  goOn(party.job, Infinity);
+  Object.assign(party, { job: null, since });
+  openFeast(valley, party.feast, now, true);
+}
+
+/** Fireworks, and in the beds they hop for joy. */
+function rejoice() {
+  const { since, feast } = party;
+  if (now.t > since + FIREWORKS) return;
+  particles.celebrate(now.t, valley);
+  if (now.t - feast.garden.cheer > 1.7) feast.garden.cheer = now.t;
 }
 
 /* ---- the show ---- */
@@ -163,12 +226,20 @@ const aroundTheWagon = () => (gust && now.t < gust.arrival(valley.parking.x - va
 
 const stage = createStage({
   paint(W, H, night) {
-    round = goal;
-    const job = startValley(W, H, seasonAt(round), night);
-    job.work();
-    settle(job.valley, newGarden(now.t, GROWN.home));
-    next = gust = null;
-    windy = false;
+    // where the quiz has got to, and with everything as far as it was
+    const garden = valley && !coming ? valley.garden : newGarden(coming?.how ?? "home", now.t);
+    if (coming) ({ round } = coming);
+    coming = next = gust = null;
+    const season = seasonAt(round);
+    const fits =
+      valley && valley.W === W && valley.H === H && valley.night === night && valley.season.key === season.key;
+    if (fits) settle(valley, garden);
+    else {
+      const job = startValley(W, H, season, night);
+      job.work();
+      settle(job.valley, garden);
+    }
+    inviteAgain();
     wear();
     return { W, H, night };
   },
@@ -179,13 +250,16 @@ const stage = createStage({
     now.cam.y = Math.sin(now.t * 0.07) * 0.12 - 0.12;
     if (gust?.over(now.t)) gust = null;
     paintAhead();
-    restless += ((goal !== round && windy ? 0.5 : 0) - restless) * (1 - Math.exp(-dt * 4));
+    restless += ((coming?.windy ? 0.5 : 0) - restless) * (1 - Math.exp(-dt * 4));
     now.gust = gust || restless > 0.01 ? blows : null;
     setGust(now.gust && ((part) => blows(part * valley.W)));
     if (now.gust) now.turned += Math.max(0, blows(valley.mill.hub[0] - valley.margin)) * dt * 2.4;
     if (gust) wear();
     tend(valley, now, dt);
-    if (now.wagon) wagon.emit(particles, aroundTheWagon(), now, dt);
+    if (valley.feast) tend(valley.feast, now, dt);
+    if (party?.since) rejoice();
+    const around = aroundTheWagon();
+    if (around.parked) wagon.emit(particles, around, now, dt);
     particles.step(dt, valley);
   },
   draw(ctx, _, { snap, veil }) {
@@ -201,18 +275,32 @@ const stage = createStage({
     if (!gust) drawAir(ctx, valley, now);
   },
   react(kind, detail) {
-    hearInBeds(valley, kind, now.t);
     if (kind === "crew") wagon.crew.set(detail);
-    if (kind !== "here" && kind !== "warp") return;
-    now.wagon = detail.home || detail.n < 0 ? null : wagon.draw;
-    travel(detail.n, kind === "warp");
+    else if (kind === "here" || kind === "warp") travel(detail, kind === "warp");
+    else if (kind === "win") invite();
+    else if (place === "quiz") {
+      if (kind === "advance" && party) {
+        // back from the podium to a question
+        party = valley.feast = null;
+        stage.dissolve();
+      }
+      hearInBeds(valley, kind, now.t);
+    }
   },
   settle(kind, detail) {
     if (kind === "crew") wagon.crew.set(detail);
-    if (kind !== "here" && kind !== "warp") return false;
-    now.wagon = detail.home || detail.n < 0 ? null : wagon.draw;
-    travel(detail.n, false);
-    return goal !== round;
+    if (kind === "here" || kind === "warp") {
+      const goes = travel(detail);
+      // nobody will see it grow
+      if (goes && place === "quiz") coming.how = "midway";
+      return goes;
+    }
+    if (!valley || place !== "quiz") return false;
+    if (kind === "win") party = { since: now.t };
+    else if (kind === "advance") party = null;
+    hearInBeds(valley, kind === "win" ? "fanfare" : kind, now.t);
+    skipAhead(valley, now);
+    return ["crew", "advance", "fanfare", "win"].includes(kind);
   },
   pose() {
     now.still = true;
