@@ -8,7 +8,7 @@
 
 import { bayer } from "../pixelArt.js";
 import { TAU, clamp, fractal, makeCanvas, pack, rgb, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
-import { M, dot, limb, line, outline, oval, poly, print, print2canvas, rect, sheet } from "./farmBrush.js";
+import { M, dot, limb, line, outline, oval, print, print2canvas, rect, sheet } from "./farmBrush.js";
 
 /** Paint a canvas pixel by pixel, some rows at a time: `colorAt(x, y)` = [r, g, b, a] or null. */
 function* pixelRows(w, h, colorAt) {
@@ -84,37 +84,6 @@ export function hotAirBalloon({ colours, k, look }) {
   for (const dx of [-2, 2]) line(s, cx + dx * k, r * 2.1, cx + dx * 0.8 * k, r * 2.6, M.wood + 3);
   rect(s, cx - 2 * k, r * 2.55, 4 * k, 3 * k, (x) => M.wood + (x < cx ? 2 : 3));
   return print2canvas(s, colours, { far: (look.air.hills || 0) + 0.12 });
-}
-
-/**
- * A pinwheel on its stick, in all its positions: after half a turn it looks the same again.
- * @param {(paint: (colours: object) => HTMLCanvasElement, i: number) => HTMLCanvasElement} inLight Lets it be painted
- *   in the light of the place where it stands.
- */
-export function pinwheel(inLight) {
-  return Array.from({ length: 16 }, (_, i) =>
-    inLight((colours) => {
-      const s = sheet(17, 41);
-      const [x, y, r] = [8, 8, 7];
-      limb(
-        s,
-        [
-          [x, y, 0.6],
-          [x, 39, 0.6],
-        ],
-        (px, py, side) => M.wood + (side < 0 ? 1 : 3),
-      );
-      for (let wing = 0; wing < 4; wing++) {
-        const a = (i / 16 + wing / 2) * Math.PI;
-        const tip = (turn, far) => [x + 0.5 + Math.cos(a + turn) * far, y + 0.5 + Math.sin(a + turn) * far];
-        const shade = Math.cos(a) + Math.sin(a) < 0.2 ? 1 : 2;
-        poly(s, [[x + 0.5, y + 0.5], tip(0, r), tip(0.9, r * 0.8)], (wing % 2 ? M.yellow : M.red) + shade);
-        line(s, x, y, ...tip(0.9, r * 0.6), (wing % 2 ? M.yellow : M.red) + shade + 1);
-      }
-      print(s, ["cc", "cc"], x, y, { c: M.cloth });
-      return print2canvas(outline(s), colours);
-    }, i),
-  );
 }
 
 /** The glow around a lantern: `r` pixels far, in three rings that dissolve into each other. */
@@ -265,7 +234,7 @@ export function grassTufts({ colours, white, season, k }) {
     }
     if (kind === 1 && !white && season.time !== "autumn")
       print(s, ["y"], 5, s.h - Math.round(9 * k), { y: M.yellow + 1 });
-    return bends(print2canvas(s, colours), [-1.4, -0.6, 0, 0.7, 1.5]);
+    return bends(print2canvas(s, colours), [-1.4, -0.6, 0, 0.7, 1.5, 3]); // the last one is for a gust
   });
 }
 
@@ -311,7 +280,7 @@ export function washingLine({ colours, white }, from, to, names) {
     if (stiff)
       for (let x = 2; x < s.w - 2; x += 3) if (x % 2 === 0) rect(s, x, rows.length + 1, 1, 2 + (x % 3), M.water);
     for (const x of [1, s.w - 3]) dot(s, x, 0, M.wood);
-    return { f: (i + 0.35) / names.length, sway: bends(print2canvas(s, colours), [-0.7, 0, 1.3, 2.4], false) };
+    return { f: (i + 0.35) / names.length, sway: bends(print2canvas(s, colours), [-0.7, 0, 1.3, 2.4, 4.4], false) };
   });
   return { from, to, sag: 3, clothes, stiff, color: white ? "#8a93ad" : "#e9e2cf" };
 }

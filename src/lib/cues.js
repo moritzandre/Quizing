@@ -11,7 +11,8 @@
      warp {n}   the quiz travels to round n (0-based) …
      here {n}   … it is there. Before the first round, n is DEPARTURE:
                 everybody waits for the start (lib/launch.js). From there,
-                `launch` is the countdown and the flight to round 1.
+                `launch` is the countdown and the flight to round 1. With
+                `home: true` no quiz is running, n is 0 then.
      crew [..]  who travels along: [{id, color, emoji}]
    ==================================================================== */
 
