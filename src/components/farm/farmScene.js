@@ -238,7 +238,7 @@ const farm = {
    * @param {CanvasRenderingContext2D} ctx
    * @param {?{x: number, y: number, r?: number}} [disc] Sun or moon somewhere else, and bigger; null = without them.
    */
-  sky: (ctx, disc = farm.disc) => drawSky(ctx, farm.valley, now, disc),
+  sky: (ctx, disc) => drawSky(ctx, farm.valley, now, disc),
   /**
    * All the land from the mountains to the beds.
    * @param {CanvasRenderingContext2D} ctx
