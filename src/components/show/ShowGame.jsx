@@ -12,6 +12,7 @@ import { X } from "lucide-react";
 import "../../i18n/show/game.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { soundElsewhere } from "../../lib/sound.js";
+import { createClips } from "../../lib/stream/clips.js";
 import ErrorBoundary from "../ErrorBoundary.jsx";
 import PlayView from "../PlayView.jsx";
 import { Button, IconButton, cardCls } from "../ui.jsx";
@@ -24,7 +25,7 @@ import HowTo from "./HowTo.jsx";
 import Ready from "./Ready.jsx";
 import ShowPanel from "./ShowPanel.jsx";
 
-const PARTS = { AirLine, HostJudge, HostPad, HowTo, Ready };
+const PARTS = { AirLine, HostJudge, HostPad, HowTo, Ready, createClips };
 
 /** From this width (px) on, the panel stands beside the game. */
 const ROOM_FOR_BOTH = 1240;

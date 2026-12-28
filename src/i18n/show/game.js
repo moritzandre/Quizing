@@ -24,6 +24,8 @@ export const GAME = {
     "show.game.noPicture": "The picture isn't open in OBS: nobody can see the quiz.",
     "show.game.rehearsal": "Rehearsal: this chat is made up.",
     "show.game.inPicture": "Plays in the picture of the stream",
+    "show.game.playHave": "Play ({n} of {all} have it)",
+    "show.game.have": "{n} of {all} have it",
     // the chats' votes
     "show.game.vote": "1 vote",
     "show.game.votes": "{n} votes",
@@ -69,6 +71,8 @@ export const GAME = {
     "show.game.noPicture": "Das Bild ist in OBS nicht geöffnet: Niemand sieht das Quiz.",
     "show.game.rehearsal": "Probe: Dieser Chat ist erfunden.",
     "show.game.inPicture": "Läuft im Bild des Streams",
+    "show.game.playHave": "Abspielen (bei {n} von {all} geladen)",
+    "show.game.have": "Bei {n} von {all} geladen",
     "show.game.vote": "1 Stimme",
     "show.game.votes": "{n} Stimmen",
     "show.game.seconds": "{n} s",
