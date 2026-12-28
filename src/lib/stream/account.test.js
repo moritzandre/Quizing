@@ -371,6 +371,16 @@ describe("somebody who is logged in", () => {
     expect(count("GET /x")).toBe(times);
   });
 
+  it("isn't told that something is forbidden because Twitch has stumbled just when the token ran out", async () => {
+    const { fetch } = twitch;
+    twitch.fetch = async () => {
+      twitch.fetch = fetch;
+      return twitch.answer(503);
+    };
+    runOut();
+    expect(await account.helix("GET", "/x")).toMatchObject({ ok: true });
+  });
+
   it("is asked for every hour, and is gone when Twitch says so", async () => {
     await pass(HOUR - 10_000);
     expect(twitch.asked).toEqual([]);

@@ -246,7 +246,8 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     for (const [key, value] of Object.entries(query))
       for (const one of [value].flat()) url.searchParams.append(key, one);
 
-    for (let last = false; ; last = true) {
+    const tried = new Set(); // the answers that are worth one more try, but only one each
+    for (;;) {
       const used = tokens;
       if (!used) return { ok: false, reason: "gone", status: 401, message: "" };
       const res = await request(url.href, {
@@ -262,9 +263,9 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
       if (res.ok) return { ok: true, status, data: Array.isArray(res.body?.data) ? res.body.data : [] };
 
       const failed = { ok: false, reason: reasonFor(status), status, message: String(res.body?.message ?? "") };
-      if (last) return failed;
+      if (tried.has(status) || (status !== 503 && status !== 401)) return failed;
+      tried.add(status);
       if (status === 503) continue; // "retry once", says Twitch
-      if (status !== 401) return failed;
       // That can mean that the token has run out, but also that it may not do this. Renewing it doesn't help then, and
       // costs the refresh token.
       const found = tokens === used ? await look(used.access) : "gone";
