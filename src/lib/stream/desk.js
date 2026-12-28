@@ -1,0 +1,223 @@
+/* ====================================================================
+   THE HOST'S DESK ON TWITCH
+   --------------------------------------------------------------------
+   Here the account (account.js), the host's channel (channel.js) and the
+   herald (herald.js) sit together, with what the host has switched on. The
+   show only says what is happening ("round 3 begins"), and whatever has
+   been switched on for that moment gets done.
+
+   There is one desk per page, whichever of our pages is up (`deskOf`): the
+   log-in can only be renewed once, the pauses between two messages count for
+   everybody, and what has been said has been said.
+
+   Nobody has pressed a button for most of this, so nobody would notice if it
+   didn't work: what went wrong stays in `notes` until it has worked again.
+   Framework-free.
+   ==================================================================== */
+
+import { leadersOf, rankStandings } from "../model.js";
+import { ticking } from "../ticker.js";
+import { idsOf, openAccount } from "./account.js";
+import { openChannel } from "./channel.js";
+import { BEHIND, EXTRAS, compose, createHerald, factsOf, isOn, normalizeExtras, permissionsFor } from "./herald.js";
+
+/**
+ * @typedef {import("./account.js").AccountState & {
+ *   extras: {on: string[], texts: Record<string, string>},
+ *   notes: Record<string, string>,
+ * }} DeskState `extras` = what is switched on, see normalizeExtras; `notes` = what went wrong last with an extra, one of
+ *   the TROUBLES in account.js
+ */
+
+/**
+ * @param {ReturnType<typeof openAccount>} account
+ * @param {{every?: typeof ticking}} [how]
+ */
+export function openDesk(account, { every = ticking } = {}) {
+  const listeners = new Set();
+  let lang = "en";
+  let t = (key) => key;
+  const channel = openChannel(account, { every, unnamed: (n) => t("setup.playerN", { n }) });
+  const herald = createHerald({ memory: account.memory });
+  const plans = []; // what happens later: {at, act}
+  let clock = null;
+
+  let known = account.get();
+  /** @type {DeskState} */
+  let state = { ...known, extras: normalizeExtras(), notes: {} };
+  /** Everything there is to know right now, and the same object until something has changed. */
+  function get() {
+    const now = account.get();
+    if (now !== known) {
+      const same = now.who?.id === known.who?.id;
+      known = now;
+      state = { ...state, ...now, notes: same ? state.notes : {} };
+    }
+    return state;
+  }
+  function change(news) {
+    state = { ...get(), ...news };
+    [...listeners].forEach((listener) => listener());
+  }
+  /** `trouble` = what went wrong with an extra, null = nothing. */
+  function note(key, trouble) {
+    const notes = { ...get().notes };
+    if (trouble) notes[key] = trouble;
+    else delete notes[key];
+    change({ notes });
+  }
+
+  const may = (key) => account.may(EXTRAS[key].needs);
+  const can = (key) => isOn(state.extras, key) && may(key);
+
+  /** The host's own words, or the usual ones. */
+  const textOf = (key) => state.extras.texts[key] ?? t(`account.text.${key}`);
+  const factsIn = (game) => factsOf(game, (type) => t(`round.${type}.label`));
+  const titleOf = (key, game) => compose(key, textOf(key), factsIn(game), lang);
+
+  /** Posts what the herald has handed out. */
+  async function post({ kind, text }) {
+    if (!can(kind)) return; // switched off, or logged out, in the meantime
+    const pin = kind === "start" && can("pin");
+    // (an announcement can't be pinned)
+    const { ok, reason } = await (can("loud") && !pin ? channel.announce(text) : channel.say(text, { pin }));
+    note(kind, ok ? null : reason);
+  }
+
+  /** The viewers' bets on who wins: taken when the show starts, settled when it is over. */
+  async function bet(moment, game) {
+    const { players } = game;
+    const first = leadersOf(rankStandings(players));
+    const { ok, reason } = await {
+      start: () => channel.prediction.open({ title: titleOf("predict", game) ?? t("account.text.predict"), players }),
+      end: () => channel.prediction.resolve({ players, winner: first.length === 1 ? first[0].id : null }),
+      stop: () => channel.prediction.cancel({ players }),
+    }[moment]();
+    note("predict", ok ? null : reason);
+  }
+
+  /** The clock only runs while there is something to wait for. */
+  function wind() {
+    clock ??= every(1000, () => {
+      for (const plan of plans.filter(({ at }) => at <= Date.now())) {
+        plans.splice(plans.indexOf(plan), 1);
+        plan.act();
+      }
+      const news = herald.due();
+      if (news) post(news);
+      if (plans.length || herald.busy()) return;
+      clock();
+      clock = null;
+    });
+  }
+
+  /**
+   * Something happens in the show. Whatever is switched on for this moment gets done now, or as soon as the viewers have
+   * seen it: a chat isn't behind, a picture is. Saying the same thing twice does no harm.
+   * @param {"start"|"round"|"result"|"end"|"stop"} moment the show starts · the intro of a round is to be seen · the
+   *   standings after a round are · the winner is · the show has been ended before its time
+   * @param {object} game as the app keeps it
+   * @param {{behind?: number}} [how] by how many seconds the viewers are behind, if that has been measured
+   */
+  function tell(moment, game, { behind = BEHIND } = {}) {
+    if (can(moment)) herald.tell(moment, textOf(moment), factsIn(game), { lang, behind });
+    if (moment === "stop") herald.hush();
+    if (can("predict")) {
+      if (moment === "end") plans.push({ at: Date.now() + behind * 1000, act: () => bet(moment, game) });
+      else if (moment === "start" || moment === "stop") bet(moment, game);
+    }
+    if (plans.length || herald.busy()) wind();
+  }
+
+  return {
+    /** Has this site an application at Twitch? If not, nothing of all this should be offered. */
+    ready: account.ready,
+    account,
+    channel,
+    /** @returns {DeskState} */
+    get,
+    /** @returns {() => void} no more news, please */
+    subscribe(listener) {
+      listeners.add(listener);
+      const stop = account.subscribe(listener);
+      return () => {
+        listeners.delete(listener);
+        stop();
+      };
+    },
+
+    /**
+     * What the host has chosen, and the language everything is said in.
+     * @param {{extras: unknown, lang: string, t: (key: string, vars?: object) => string}} how
+     */
+    choose(how) {
+      ({ lang, t } = how);
+      const extras = normalizeExtras(how.extras);
+      if (JSON.stringify(extras) !== JSON.stringify(state.extras)) change({ extras });
+    },
+    /** Would Twitch allow this, whether it is switched on or not? */
+    may,
+    /** Is it switched on, and allowed? */
+    can,
+    /**
+     * Has this channel got it at all? Only asks, nobody notices anything. The answer is also in `notes`.
+     * @param {string} key
+     * @returns {Promise<boolean>} false = it hasn't
+     */
+    async tryOut(key) {
+      const look = { ads: channel.nextAd, predict: channel.prediction.look }[key];
+      const { ok, reason } = look ? await look() : { ok: true };
+      note(key, ok ? null : reason);
+      return ok || reason !== "unavailable";
+    },
+
+    /**
+     * Opens the small window, so it has to be called in the click itself. Asks for what is switched on, and nothing else.
+     * @param {{extra?: string, other?: boolean}} [what] `extra`: this one is to be switched on; `other`: somebody else
+     * @returns {ReturnType<typeof account.logIn>}
+     */
+    logIn: ({ extra, other } = {}) =>
+      account.logIn({ scopes: [...permissionsFor(get().extras), ...(EXTRAS[extra]?.needs ?? [])], other }),
+    cancel: account.cancel,
+    logOut: account.logOut,
+
+    tell,
+    /**
+     * Keeps the last 45 seconds as a clip.
+     * @param {object} game
+     * @returns {ReturnType<typeof channel.makeClip>}
+     */
+    async clip(game) {
+      const made = await channel.makeClip(titleOf("clip", game) ?? "");
+      note("clip", made.ok ? null : made.reason);
+      return made;
+    },
+    /**
+     * Shows the viewers where to follow the guests, one after the other, two minutes apart. See channel.shoutOut.
+     * @param {string[]} logins the guests' channels; one that doesn't exist is left out
+     * @param {{onStep?: (step: {login: string, ok: boolean, reason?: string, left: number}) => void}} [how]
+     * @returns {ReturnType<typeof channel.shoutOut>}
+     */
+    async shoutOut(logins, { onStep } = {}) {
+      const { ok, reason, ids = new Map() } = await idsOf(account, logins);
+      const guests = new Map(logins.filter((login) => ids.has(login)).map((login) => [ids.get(login), login]));
+      const done = ok
+        ? await channel.shoutOut([...guests.keys()], {
+            onStep: ({ id, ...step }) => onStep?.({ login: guests.get(id), ...step }),
+          })
+        : { ok, reason };
+      note("shout", done.ok ? null : done.reason);
+      return done;
+    },
+  };
+}
+
+const desks = new Map();
+/**
+ * The desk of this page: everybody who asks gets the same one.
+ * @param {string} [clientId] the application at Twitch, only in tests: usually it is that of this build
+ */
+export function deskOf(clientId) {
+  if (!desks.has(clientId)) desks.set(clientId, openDesk(openAccount({ clientId })));
+  return desks.get(clientId);
+}

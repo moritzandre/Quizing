@@ -1,0 +1,290 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { deskOf, openDesk } from "./desk.js";
+import { EXTRAS } from "./herald.js";
+import { translate } from "../../i18n/strings.js";
+import "../../i18n/show/account.js";
+
+const NOVA = { id: "1", login: "nova_plays", name: "Nova_Plays" };
+const ALL = [...new Set(Object.values(EXTRAS).flatMap(({ needs }) => needs))];
+const t = (key, vars) => translate("en", key, vars);
+
+/* An account as the desk sees it. What Twitch is asked for is kept, with the second it came in. */
+let account, listeners, asked, answer, begin;
+const fine = (...data) => ({ ok: true, status: 200, data });
+const no = (status, reason) => ({ ok: false, status, reason, message: "" });
+function openFake(memory) {
+  let state = { who: NOVA, scopes: ALL, asking: false, trouble: null };
+  listeners = new Set();
+  account = {
+    ready: true,
+    get: () => state,
+    become(news) {
+      state = { ...state, ...news };
+      listeners.forEach((listener) => listener(state));
+    },
+    subscribe: (listener) => (listeners.add(listener), () => listeners.delete(listener)),
+    may: (scopes) => !!state.who && scopes.every((scope) => state.scopes.includes(scope)),
+    async helix(method, path, query, body) {
+      asked.push({ to: `${method} ${path}`, query, body, at: Math.round((Date.now() - begin) / 1000) });
+      return answer(`${method} ${path}`, body);
+    },
+    memory: { read: () => memory, write: (value) => (memory = JSON.parse(JSON.stringify(value))) },
+    logIn: vi.fn(async () => ({ ok: true })),
+  };
+}
+const every = (ms, act) => {
+  const timer = setInterval(() => act(ms), ms);
+  return () => clearInterval(timer);
+};
+
+let desk;
+const open = (on = [], texts = {}, memory = null) => {
+  openFake(memory);
+  desk = openDesk(account, { every });
+  desk.choose({ extras: { on, texts }, lang: "en", t });
+};
+const choose = (...on) => desk.choose({ extras: { on, texts: {} }, lang: "en", t });
+const pass = (seconds) => vi.advanceTimersByTimeAsync(seconds * 1000);
+const game = (more) => ({
+  id: "g1",
+  quiz: {
+    title: "Friday Night",
+    rounds: [{ title: "Music", type: "clip" }, { title: "", type: "choice" }, { type: "map" }],
+  },
+  ri: 0,
+  players: [
+    { id: "a", name: "Anna", score: 40 },
+    { id: "b", name: "Ben", score: 10 },
+  ],
+  ...more,
+});
+/** What has been posted, with the second it was. */
+const posted = () =>
+  asked
+    .filter(({ to }) => /messages|announcements/.test(to))
+    .map(({ to, body, at }) => [at, `${to.slice(11)} ${body.message}${body.pin ? " (pinned)" : ""}`]);
+const running = {
+  id: "p1",
+  status: "ACTIVE",
+  outcomes: [
+    { id: "o1", title: "Anna" },
+    { id: "o2", title: "Ben" },
+  ],
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  [asked, begin] = [[], Date.now()];
+  answer = (to) => (to === "POST /chat/messages" ? fine({ is_sent: true }) : fine());
+});
+afterEach(() => vi.useRealTimers());
+
+describe("the desk", () => {
+  it("does nothing by itself, and says nothing that hasn't been switched on", async () => {
+    open();
+    for (const moment of ["start", "round", "result", "end", "stop"]) desk.tell(moment, game());
+    await pass(60);
+    expect(asked).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("posts what is switched on: how to play at once, everything else when the viewers have seen it", async () => {
+    open(["start", "pin", "round", "result", "end"], { end: "{winner}!" });
+    desk.tell("start", game());
+    await pass(25);
+    desk.tell("round", game(), { behind: 4 });
+    desk.tell("round", game(), { behind: 4 }); // (drawn once more)
+    await pass(35);
+    desk.tell("result", game());
+    await pass(60);
+    desk.tell("round", game({ ri: 1 }));
+    await pass(60);
+    desk.tell("result", game({ ri: 2 })); // who leads after the last round has won
+    desk.tell("end", game({ ri: 2 }));
+    await pass(60);
+    expect(posted()).toEqual([
+      [1, expect.stringMatching(/^messages \[Quiz-Bot\] We're playing Friday Night.* \(pinned\)$/)],
+      [29, "messages [Quiz-Bot] Round 1 of 3: Music"],
+      [70, "messages [Quiz-Bot] In the lead after round 1 of 3: Anna with 40 points"],
+      [130, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"], // (a round without a title of its own)
+      [190, "messages [Quiz-Bot] Anna!"],
+    ]);
+    expect(vi.getTimerCount()).toBe(0); // the clock stands still when there is nothing to wait for
+  });
+
+  it("can say it louder, but only a message can be pinned", async () => {
+    open(["start", "round", "loud"]);
+    desk.tell("start", game());
+    await pass(30);
+    desk.tell("round", game(), { behind: 0 });
+    await pass(30);
+    expect(posted().map(([, text]) => text.split(" ")[0])).toEqual(["announcements", "announcements"]);
+    choose("start", "pin", "loud");
+    desk.tell("start", game({ id: "g2" }));
+    await pass(5);
+    expect(posted().at(-1)[1]).toMatch(/^messages .*\(pinned\)$/);
+  });
+
+  it("holds its tongue when it is switched off, or logged out, before the moment has come", async () => {
+    open(["round"]);
+    desk.tell("round", game());
+    choose();
+    await pass(30);
+    choose("round");
+    desk.tell("round", game({ ri: 1 }));
+    account.become({ who: null, scopes: [] });
+    await pass(30);
+    account.become({ who: NOVA, scopes: ALL });
+    desk.tell("round", game({ ri: 2 }));
+    desk.tell("stop", game({ ri: 2 }));
+    await pass(30);
+    expect(posted()).toEqual([]);
+  });
+
+  it("doesn't say anything twice after a reload", async () => {
+    open(["round"]);
+    desk.tell("round", game(), { behind: 0 });
+    await pass(5);
+    open(["round"], {}, account.memory.read());
+    desk.tell("round", game(), { behind: 0 });
+    desk.tell("round", game({ ri: 1 }), { behind: 0 });
+    await pass(30);
+    expect(posted()).toEqual([
+      [1, "messages [Quiz-Bot] Round 1 of 3: Music"],
+      [21, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"], // (the pause between two messages counts on)
+    ]);
+  });
+
+  it("lets the viewers bet on the players, and settles it when they have seen who has won", async () => {
+    open(["predict"]);
+    desk.tell("start", game());
+    await pass(1);
+    expect(asked.at(-1)).toMatchObject({
+      to: "POST /predictions",
+      body: { title: "Who wins the quiz?", outcomes: [{ title: "Anna" }, { title: "Ben" }] },
+    });
+    answer = () => fine(running);
+    desk.tell("end", game(), { behind: 8 });
+    await pass(6);
+    expect(asked.map(({ to }) => to)).not.toContain("PATCH /predictions");
+    await pass(4);
+    expect(asked.at(-1)).toMatchObject({
+      to: "PATCH /predictions",
+      body: { status: "RESOLVED", winning_outcome_id: "o1" },
+    });
+  });
+
+  it("gives the bets back when nobody has won, or when the show is ended before its time", async () => {
+    answer = () => fine(running);
+    const draw = game({ players: game().players.map((player) => ({ ...player, score: 5 })) });
+    for (const [moment, how] of [
+      ["end", draw],
+      ["stop", game()],
+    ]) {
+      open(["predict"]);
+      desk.tell(moment, how);
+      await pass(15);
+      expect(asked.pop()).toMatchObject({ to: "PATCH /predictions", body: { status: "CANCELED" } });
+    }
+  });
+
+  it("makes a clip with the host's title, or without one", async () => {
+    answer = (to) => fine(to === "GET /clips" ? { url: "https://clips.twitch.tv/x" } : { id: "x" });
+    open(["clip"], { clip: "{quiz} live" });
+    for (const title of ["Friday Night", ""]) {
+      const clip = desk.clip(game({ quiz: { ...game().quiz, title } }));
+      await pass(6);
+      expect(await clip).toMatchObject({ ok: true, url: "https://clips.twitch.tv/x" });
+    }
+    const made = asked.filter(({ to }) => to === "POST /clips");
+    expect(made.map(({ query }) => query.title)).toEqual(["Friday Night live", undefined]);
+    answer = () => no(404, "failed");
+    expect(await desk.clip(game())).toEqual({ ok: false, reason: "notLive" });
+    expect(desk.get().notes).toEqual({ clip: "notLive" });
+  });
+
+  it("shouts out the guests by the names of their channels, in the order it is given", async () => {
+    open(["shout"]);
+    const numbers = { cara_live: "8", ben_live: "9" };
+    answer = (to) =>
+      fine(...(to === "GET /users" ? Object.entries(numbers).map(([login, id]) => ({ login, id })) : []));
+    const steps = [];
+    const all = desk.shoutOut(["ben_live", "nobody", "cara_live"], { onStep: (step) => steps.push(step) });
+    await pass(130);
+    expect(await all).toEqual({ ok: true });
+    expect(steps).toEqual([
+      { login: "ben_live", ok: true, left: 1 },
+      { login: "cara_live", ok: true, left: 0 },
+    ]);
+    expect(asked.map(({ to }) => to)).toEqual(["GET /users", "POST /chat/shoutouts", "POST /chat/shoutouts"]);
+    answer = () => no(0, "offline");
+    expect(await desk.shoutOut(["dora"])).toEqual({ ok: false, reason: "offline" });
+    expect(desk.get().notes).toEqual({ shout: "offline" });
+  });
+});
+
+describe("what a page gets to see", () => {
+  it("is the same until something changes, and then it is told", async () => {
+    open(["round"]);
+    const news = vi.fn();
+    const stop = desk.subscribe(news);
+    const before = desk.get();
+    choose("round");
+    expect(desk.get()).toBe(before);
+    expect(news).not.toHaveBeenCalled();
+    choose("round", "end");
+    account.become({ asking: true });
+    expect(desk.get()).toEqual({ ...before, extras: { on: ["round", "end"], texts: {} }, asking: true });
+    expect(news).toHaveBeenCalledTimes(2);
+    stop();
+    expect(listeners.size).toBe(0); // (an account that nobody listens to doesn't outlive the page)
+  });
+
+  it("includes what went wrong while nobody pressed anything, until it works again or somebody else logs in", async () => {
+    open(["round", "predict"]);
+    answer = (to) => (to === "GET /predictions" ? no(403, "unavailable") : fine({ is_sent: false }));
+    desk.tell("start", game());
+    desk.tell("round", game(), { behind: 0 });
+    await pass(5);
+    expect(desk.get().notes).toEqual({ predict: "unavailable", round: "dropped" });
+    answer = () => fine({ is_sent: true });
+    desk.tell("round", game({ ri: 1 }), { behind: 0 });
+    await pass(30);
+    expect(desk.get().notes).toEqual({ predict: "unavailable" });
+    account.become({ who: { ...NOVA, name: "Nova" } });
+    expect(desk.get().notes).toEqual({ predict: "unavailable" });
+    account.become({ who: { id: "2", login: "somebody", name: "Somebody" } });
+    expect(desk.get().notes).toEqual({});
+  });
+
+  it("knows what this channel hasn't got", async () => {
+    open();
+    answer = () => no(400, "failed");
+    expect(await Promise.all(["ads", "predict", "start"].map(desk.tryOut))).toEqual([false, false, true]);
+    expect(desk.get().notes).toEqual({ ads: "unavailable", predict: "unavailable" });
+    answer = () => no(0, "offline"); // nobody has answered: that doesn't mean no
+    expect(await desk.tryOut("ads")).toBe(true);
+    expect(desk.get().notes.ads).toBe("offline");
+    answer = () => fine();
+    await desk.tryOut("ads");
+    expect(desk.get().notes).toEqual({ predict: "unavailable" });
+  });
+
+  it("asks for what is switched on, and for what is to be", () => {
+    open(["round"]);
+    desk.logIn();
+    desk.logIn({ extra: "clip" });
+    desk.logIn({ other: true });
+    expect(account.logIn.mock.calls).toEqual([
+      [{ scopes: ["user:write:chat"], other: undefined }],
+      [{ scopes: ["user:write:chat", "clips:edit"], other: undefined }],
+      [{ scopes: ["user:write:chat"], other: true }],
+    ]);
+    expect([desk.may("clip"), desk.can("clip"), desk.can("round")]).toEqual([true, false, true]);
+  });
+
+  it("is one and the same wherever it is asked for", () => {
+    expect(deskOf()).toBe(deskOf());
+    expect(deskOf().ready).toBe(false); // (this site has no application at Twitch)
+  });
+});
