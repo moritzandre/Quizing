@@ -1003,3 +1003,277 @@
     animation: none;
   }
 }
+
+/* ---- plots: the jeopardy board as a garden (farm/PlotTile.jsx) ---- */
+
+/* The names of the categories stand on boards behind the beds, with their feet in the grass that belongs to those. How
+   large their pixels and their letters are goes by the screen (`--gap` = how far they are apart). */
+.farm [data-size] {
+  --px: 2px;
+  --gap: 8px;
+  --least: 11px;
+  --most: 1rem;
+  container-type: inline-size;
+}
+.farm [data-size="tv"] {
+  --px: 3px;
+  --gap: 12px;
+  --least: 14px;
+  --most: 1.75rem;
+}
+.farm .qn-present [data-size="host"] {
+  --most: 1.5rem;
+}
+@media (max-width: 47.99rem) {
+  .farm [data-size="host"] {
+    --least: 8px;
+  }
+}
+.farm [data-size="remote"] {
+  --px: 1px;
+  --gap: 6px;
+  --least: 8px;
+  --most: 0.75rem;
+}
+/* Every name is as large as it can be in two lines, but none is much larger than the one that needs the most room. It
+   has some air on both sides, as long as it doesn't need that itself. */
+.farm .qn-board-head {
+  --column: calc((100cqw + var(--gap)) / var(--cats) - var(--gap));
+  --room: calc(var(--column) - 7 * var(--px));
+  padding-inline: clamp(2 * var(--px), (var(--column) - var(--wide) * var(--least)) / 2, 3.5 * var(--px));
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: clamp(var(--least), min(var(--room) / var(--wide), 1.25 * var(--room) / var(--widest)), var(--most));
+  line-height: 1.15;
+  letter-spacing: 0;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='24' shape-rendering='crispEdges'%3E%3Cpath fill='%2353301a' d='M1 0h30v1h1v22h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%237f4d26' d='M1 1h30v22H1z'/%3E%3Cpath fill='%23c98f50' d='M1 1h30v1H1z'/%3E%3Cpath fill='%23a9713c' d='M1 2h30v1H2v18H1z'/%3E%3Cpath fill='%235f3a1d' d='M30 3h1v20H1v-1h29zM0 17h32v1H0z'/%3E%3Cpath fill='%23714321' d='M5 6h9v1H5zM15 9h10v1H15zM8 14h11v1H8zM21 20h6v1h-6z'/%3E%3Cpath fill='%238d582d' d='M18 5h6v1h-6zM6 11h5v1H6zM20 12h5v1h-5zM1 18h29v1H1z'/%3E%3Cpath fill='%232b180e' d='M3 4h1v1H3zM28 4h1v1h-1zM3 20h1v1H3zM28 20h1v1h-1z'/%3E%3Cpath fill='%23d9cdb8' d='M3 3h1v1H3zM28 3h1v1h-1zM3 19h1v1H3zM28 19h1v1h-1z'/%3E%3C/svg%3E")
+    4 fill / calc(4 * var(--px)) / 0 0 calc(2 * var(--px)) stretch repeat;
+  /* the same brown below it: on some screens there are hairlines between the planks */
+  background: linear-gradient(#7f4d26, #7f4d26) center / calc(100% - 2 * var(--px)) calc(100% - 2 * var(--px)) no-repeat;
+  text-shadow: 0 max(1px, var(--px) - 1px) 0 rgb(43 18 10 / 0.6);
+  image-rendering: pixelated;
+}
+.farm.dark .qn-board-head {
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='24' shape-rendering='crispEdges'%3E%3Cpath fill='%231d130b' d='M1 0h30v1h1v22h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%2353371f' d='M1 1h30v22H1z'/%3E%3Cpath fill='%2394683c' d='M1 1h30v1H1z'/%3E%3Cpath fill='%2375502d' d='M1 2h30v1H2v18H1z'/%3E%3Cpath fill='%2338240f' d='M30 3h1v20H1v-1h29zM0 17h32v1H0z'/%3E%3Cpath fill='%23472e19' d='M5 6h9v1H5zM15 9h10v1H15zM8 14h11v1H8zM21 20h6v1h-6z'/%3E%3Cpath fill='%235f4126' d='M18 5h6v1h-6zM6 11h5v1H6zM20 12h5v1h-5zM1 18h29v1H1z'/%3E%3Cpath fill='%23140c07' d='M3 4h1v1H3zM28 4h1v1h-1zM3 20h1v1H3zM28 20h1v1h-1z'/%3E%3Cpath fill='%23a89a86' d='M3 3h1v1H3zM28 3h1v1h-1zM3 19h1v1H3zM28 19h1v1h-1z'/%3E%3C/svg%3E");
+  background-image: linear-gradient(#53371f, #53371f);
+}
+/* On the TV every pixel that the names don't need is for the beds. */
+.farm [data-size="tv"] > .qn-board-head {
+  padding-block: 0.75rem;
+}
+
+/* The plants stand on a strip with four pictures of themselves: upright, leaning, leaning far, leaning back. A gust
+   of wind runs over the board from left to right: every plot has the same nine seconds, begun a little later. */
+.qn-plot-row {
+  animation: qn-plot-gust 9s calc(var(--ci) * 0.24s + var(--qi) * 0.13s - 9s) steps(1) infinite;
+  transition:
+    scale 0.45s var(--ease-spring),
+    translate 0.45s var(--ease-spring);
+}
+@keyframes qn-plot-gust {
+  0%,
+  23%,
+  35%,
+  87%,
+  91%,
+  97% {
+    background-position-x: 0%;
+  }
+  21%,
+  33%,
+  70%,
+  75%,
+  79%,
+  83.5%,
+  95% {
+    background-position-x: 33.334%;
+  }
+  71.5%,
+  77% {
+    background-position-x: 66.667%;
+  }
+  88.5% {
+    background-position-x: 100%;
+  }
+}
+/* A sign begins at a whole pixel of the screen, wherever its column does, and its letters are drawn on a layer of their
+   own: only then they have neither blurred nor coloured edges. (`transform` would be the wrong hint: such a layer keeps
+   the size at which it was painted, and that may have been in the middle of popping up.) */
+.qn-plot-sign {
+  contain: layout style;
+  will-change: opacity;
+  transition: translate 0.35s var(--ease-spring);
+}
+/* A bed stays where it is, whatever lies on it: instead of the whole tile it is the plants that move. The ring around
+   the one that the keyboard is at has to lie on top of the pictures. */
+.farm button:has(> .qn-plot) {
+  translate: none;
+  scale: none;
+}
+.farm button:focus-visible:has(> .qn-plot) {
+  z-index: 1;
+}
+.farm button:focus-visible > .qn-plot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    0 0 0 2px #53301a,
+    0 0 0 5px #ffd36b,
+    0 0 0 7px #53301a;
+}
+/* Whoever is pointed at stretches: pick me! */
+.farm button:is(:hover, :focus-visible) > .qn-plot .qn-plot-row {
+  scale: 0.97 1.13;
+}
+.farm button:is(:hover, :focus-visible) > .qn-plot .qn-plot-sign {
+  translate: 0 calc(-1 * var(--px));
+}
+.farm button:active > .qn-plot .qn-plot-row {
+  scale: 1.05 0.88;
+}
+.farm button:active > .qn-plot .qn-plot-sign {
+  translate: 0 var(--px);
+}
+
+/* A plot that has just been played: the sign falls over backwards, everybody jumps, over all other plots, and what is
+   below them is the harvested plot. It begins when the page has arrived. */
+.qn-plot-tip,
+.qn-plot-jump,
+.qn-plot-burst {
+  z-index: 1;
+}
+.qn-plot-tip {
+  animation: qn-plot-tip 1.15s 0.5s linear both;
+}
+@keyframes qn-plot-tip {
+  0% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  12% {
+    transform: rotate(-5deg);
+    animation-timing-function: ease-in-out;
+  }
+  24% {
+    transform: rotate(4deg) scaleY(1.03);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.7);
+  }
+  42% {
+    transform: skewX(-16deg) scaleY(0.26);
+    animation-timing-function: ease-out;
+  }
+  51% {
+    transform: skewX(-12deg) scaleY(0.46);
+    animation-timing-function: ease-in;
+  }
+  60% {
+    transform: skewX(-16deg) scaleY(0.26);
+  }
+  84% {
+    transform: skewX(-16deg) scaleY(0.26);
+    opacity: 1;
+  }
+  100% {
+    transform: skewX(-16deg) scaleY(0.26);
+    opacity: 0;
+  }
+}
+.qn-plot-jump {
+  transform-origin: 50% calc(100% - var(--roots));
+  animation: qn-plot-jump 1.15s calc(0.92s + var(--i) * 0.07s) linear both;
+}
+@keyframes qn-plot-jump {
+  0% {
+    transform: none;
+    clip-path: inset(-20px -20px var(--roots));
+    animation-timing-function: ease-in-out;
+  }
+  12% {
+    transform: scale(1.14, 0.78);
+    clip-path: inset(-20px -20px var(--roots));
+    animation-timing-function: ease-in;
+  }
+  20% {
+    transform: scale(0.92, 1.18);
+    clip-path: inset(-20px -20px var(--roots));
+    animation-timing-function: cubic-bezier(0.12, 0.7, 0.4, 1);
+  }
+  21% {
+    clip-path: inset(-20px);
+  }
+  54% {
+    transform: translate(var(--side), var(--up)) rotate(var(--turn)) scale(1.02, 0.98);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.9, 0.6);
+  }
+  84% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--side) * 1.7), calc(var(--up) * 1.6)) rotate(calc(var(--turn) * 1.8)) scale(0.8);
+    clip-path: inset(-20px);
+    opacity: 0;
+  }
+}
+.qn-plot-gone {
+  animation: qn-plot-gone 0.1s 1.14s linear both;
+}
+@keyframes qn-plot-gone {
+  to {
+    opacity: 0;
+  }
+}
+.qn-plot-burst {
+  animation: qn-plot-strip 0.75s 1.12s steps(10, jump-none) both; /* as many pictures as BURST has */
+}
+@keyframes qn-plot-strip {
+  to {
+    background-position-x: 100%;
+  }
+}
+/* The mole looks after what is left, once in a while. */
+.qn-plot-mole {
+  animation: qn-plot-mole 13s calc(var(--ci) * -3.7s - var(--qi) * 2.3s) steps(1) infinite;
+}
+@keyframes qn-plot-mole {
+  0%,
+  89% {
+    background-position-x: 0%;
+  }
+  62% {
+    background-position-x: 16.667%;
+  }
+  63%,
+  64.6%,
+  88% {
+    background-position-x: 33.334%;
+  }
+  63.8%,
+  65.6% {
+    background-position-x: 50%;
+  }
+  68%,
+  78% {
+    background-position-x: 66.667%;
+  }
+  73%,
+  82% {
+    background-position-x: 83.334%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qn-plot-row,
+  .qn-plot-mole {
+    animation: none;
+  }
+  .qn-plot-mole {
+    background-position-x: 66.667%;
+  }
+  .qn-plot-tip,
+  .qn-plot-jump,
+  .qn-plot-gone,
+  .qn-plot-burst {
+    display: none;
+  }
+}

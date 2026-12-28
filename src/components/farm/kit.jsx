@@ -30,7 +30,9 @@ export const PictureStage = (props) => <PictureCanvas look={BARN_WALL} {...props
 
 export { default as LetterTile } from "./LetterTile.jsx";
 export { default as RoundGate } from "./RoundPlant.jsx";
+export { default as RoundTrail } from "./BedTrail.jsx";
 export { default as TimerGauge } from "./PetalClock.jsx";
+export { default as BoardTile } from "./PlotTile.jsx";
 export { default as BigBuzzer } from "./RadishBuzzer.jsx";
 export { default as FirstBadge } from "./Rosette.jsx";
 export { default as AvatarGlobe } from "./Meadow.jsx";
