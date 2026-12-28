@@ -6,13 +6,11 @@
    full of crystals, warm black stone, and at the bottom a cave full of gold.
    There are two pictures of it: as a lantern shows it, and as it is without
    one. Lamps uncover the first one on top of the second (mine.js).
-   Row 0 is the grass; what is above it has negative rows.
+   Row 0 is the grass; what is above it has negative rows (see meadowArt.js).
    ==================================================================== */
 
 import { bayer } from "../../pixelArt.js";
 import {
-  TAU,
-  ball,
   box,
   clamp,
   fractal,
@@ -27,9 +25,9 @@ import {
   valueNoise,
   withOutline,
 } from "../../scene/pixelTools.js";
-import { oneCloud } from "../../scene/sky.js";
-import { BARN, LEAF, TIN, TRIM, WATER, WOOD, atNight } from "../palette.js";
+import { WATER } from "../palette.js";
 import { figure } from "./figure.js";
+import { paintMeadow } from "./meadowArt.js";
 
 /** Where the hard rock begins, and with it the digging: this is how deep somebody without any points is. */
 export const BASE = 108;
@@ -561,116 +559,6 @@ export function paintFrontGold(W, h) {
   return canvas;
 }
 
-/* ---- above it ---- */
-
-const DAY = { sky: ["#4c9bdc", "#7dc0ee", "#b4e0f4", "#e8f4e4", "#fff1cc"], hills: ["#a9d39c", "#86bd7c", "#66a566"] };
-const NIGHT = {
-  sky: ["#131a3f", "#1f2a5c", "#33427c", "#54649a", "#8093b8"],
-  hills: ["#2f4d6b", "#263f5c", "#1e334d"],
-};
-const CROSS = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // prettier-ignore
-/** The farm as it stands on the meadow: `sky` rows high, and as wide as the earth. Its lower edge is the grass. */
-function paintFarm(ctx, W, sky, night) {
-  const P = night ? NIGHT : DAY;
-  const lamp = (hex, far = 0) => (night ? atNight(hex, far) : hex);
-  const rnd = seeded(41);
-  const air = ramp(P.sky, 13);
-  const hills = ramp(P.hills, 5);
-  const patch = makeCanvas(W, sky);
-  const pc = patch.getContext("2d");
-  const high = (x) => sky - 13 - 6 * Math.sin(x / 41 + 1) - 3 * Math.sin(x / 17);
-  paintPixels(pc, W, sky, (x, y) =>
-    y > high(x) ? pick(hills, (y - high(x)) / 18, x, y) : pick(air, y / (sky - 8), x, y),
-  );
-  if (night)
-    for (let k = 0; k < W / 7; k++) {
-      const [x, y] = [Math.floor(rnd() * W), Math.floor(rnd() * (sky - 24))];
-      if (k % 9 === 4) for (const [a, b] of CROSS) box(pc, x + a, y + b, 1, 1, "#7f92cf");
-      box(pc, x, y, 1, 1, ["#fff6d8", "#c9d6ff", "#8fa3dc"][k % 3]);
-    }
-  const sun = night ? ["#fffdf0", "#f2ecd2", "#cfc9b0"] : ["#fffef2", "#ffefa8", "#ffd978"];
-  ball(pc, Math.round(W * 0.8), 13, 6, sun, -1);
-  const white = ["#ffffff", "#f4f8fb", "#dbe8f1", "#bfd3e3"];
-  if (!night) {
-    pc.drawImage(oneCloud(34, white, rnd), Math.round(W * 0.12), 3);
-    pc.drawImage(oneCloud(26, white, rnd), Math.round(W * 0.52), 9);
-  }
-
-  // the barn, far away
-  const [bx, by] = [Math.round(W * 0.64), sky - 27];
-  for (let k = 0; k < 12; k++)
-    box(pc, bx + 14 - k * 1.2, by + k * 0.75, 4 + k * 2.4, 1, lamp(k ? BARN[2] : BARN[1], 0.3));
-  box(pc, bx + 2, by + 9, 28, 16, lamp(BARN[1], 0.3));
-  box(pc, bx + 24, by + 9, 6, 16, lamp(BARN[2], 0.3));
-  for (const x of [2, 13, 23]) box(pc, bx + x, by + 9, 1, 16, lamp(TRIM, 0.3));
-  box(pc, bx + 9, by + 15, 10, 10, lamp(BARN[3], 0.3));
-  box(pc, bx + 13, by + 4, 4, 4, night ? "#ffcf6b" : lamp(BARN[3], 0.3));
-  ctx.drawImage(patch, 0, -sky);
-
-  // the meadow in front
-  const grass = LEAF.map((hex) => lamp(hex));
-  for (let x = 0; x < W; x++) {
-    const h = 5 + Math.round(Math.sin(x / 13) * 1.2 + rnd() * 2);
-    box(ctx, x, -h, 1, h, grass[2]);
-    box(ctx, x, -h, 1, 1 + Math.round(rnd()), grass[rnd() < 0.4 ? 0 : 1]);
-    box(ctx, x, -1, 1, 2 + Math.round(rnd() * 2), grass[4]);
-  }
-  for (let k = 0; k < W / 11; k++) {
-    const x = Math.floor(rnd() * W);
-    const petal = lamp(["#fffaf0", "#ffd84d", "#f7a6c0", "#8fc8f0"][Math.floor(rnd() * 4)]);
-    box(ctx, x - 1, -7, 3, 1, petal);
-    box(ctx, x, -8, 1, 3, petal);
-    box(ctx, x, -7, 1, 1, lamp("#e59a1f"));
-  }
-}
-
-/** The winding tower, 50 × 54; its wheel turns by itself (`wheels`, with their middle at `hub`). */
-export function paintTower(night) {
-  const lamp = (hex) => (night ? atNight(hex) : hex);
-  const wood = WOOD.map(lamp);
-  const canvas = makeCanvas(48, 52);
-  const ctx = canvas.getContext("2d");
-  const beam = (x0, y0, x1, y1, w = 3) => {
-    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
-    for (let k = 0; k <= n; k++) {
-      const [x, y] = [x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n];
-      box(ctx, x, y, w, 1, wood[2]);
-      box(ctx, x, y, 1, 1, wood[0]);
-      box(ctx, x + w - 1, y, 1, 1, wood[3]);
-    }
-  };
-  // the hut of the winch, with a red roof
-  box(ctx, 28, 33, 18, 18, lamp("#d8a468"));
-  for (let k = 0; k < 18; k += 4) box(ctx, 28 + k, 33, 1, 18, wood[2]);
-  box(ctx, 41, 33, 5, 18, lamp("#a9713c"));
-  box(ctx, 32, 39, 6, 6, night ? "#ffcf6b" : lamp("#5a86a0"));
-  box(ctx, 34, 39, 1, 6, wood[3]);
-  box(ctx, 32, 41, 6, 1, wood[3]);
-  for (let k = 0; k < 8; k++) box(ctx, 26 + k * 1.1, 32 - k, 22 - k * 2.2, 1, lamp(k % 3 ? BARN[1] : BARN[2]));
-  beam(4, 51, 10, 9);
-  beam(24, 51, 17, 9);
-  beam(8, 36, 22, 24, 2);
-  beam(21, 36, 9, 24, 2);
-  beam(28, 45, 17, 12, 2);
-  box(ctx, 5, 37, 20, 2, wood[1]);
-  box(ctx, 5, 39, 20, 1, wood[3]);
-  box(ctx, 7, 21, 15, 2, wood[1]);
-  box(ctx, 7, 23, 15, 1, wood[3]);
-  const rim = [lamp(TIN[1]), lamp(TIN[3])];
-  const wheels = [0, 1, 2, 3].map((f) => {
-    const wheel = makeCanvas(17, 17);
-    const wc = wheel.getContext("2d");
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6 + f / 24) * TAU;
-      for (let d = 0; d < 7; d += 0.6) box(wc, 8 + Math.cos(a) * d, 8 + Math.sin(a) * d, 1, 1, rim[1]);
-    }
-    for (let a = 0; a < TAU; a += 0.1) box(wc, 8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, 1, 1, rim[0]);
-    box(wc, 7, 7, 3, 3, rim[0]);
-    return withOutline(wheel, lamp("#3b2a22"));
-  });
-  return { tower: withOutline(canvas, lamp("#3f2414")), wheels, hub: [16, 10] };
-}
-
 /**
  * Put everything into the ground, and the farm on top.
  * @param {object} ctx Row 0 is the grass.
@@ -678,12 +566,12 @@ export function paintTower(night) {
  * @param {number} size.W
  * @param {number} size.sky
  * @param {number} size.deep
- * @param {boolean} size.night
+ * @param {object} size.day What the farm on top looks like (see year.js).
  * @param {number} size.summit Where in the cave the gold lies highest …
  * @param {number} size.wide … and how wide that heap is.
  * @returns {Array<[number, number, string]>} Where something glitters.
  */
-export function furnishEarth(ctx, { W, sky, deep, night, summit, wide }) {
+export function furnishEarth(ctx, { W, sky, deep, day, summit, wide }) {
   const rnd = seeded(17);
   const at = strata(deep);
   const spots = [];
@@ -694,7 +582,7 @@ export function furnishEarth(ctx, { W, sky, deep, night, summit, wide }) {
     for (let k = 0; k < (W * (to - from)) / area; k++) put(rnd() * W, from + rnd() * (to - from), k);
   };
 
-  paintFarm(ctx, W, sky, night);
+  paintMeadow(ctx, W, sky, day);
   for (let k = 0; k < W / 34; k++)
     roots(ctx, 12 + k * 34 + rnd() * 14, 0, 9 + rnd() * 6, 3, rnd, ["#d9b07a", "#8d6038"]);
   // the vegetables of the farm, seen from below

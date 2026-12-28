@@ -2,8 +2,8 @@
    MINE ART — who digs for treasure, and with what
    --------------------------------------------------------------------
    Framework-free. Bodies with their pickaxes (the faces are the avatars),
-   carts, gems, the trapdoors in the meadow, a swim ring, a bat, the mole in
-   all situations of its life, and the light of the lanterns.
+   carts, gems, a swim ring, a bat, the mole in all situations of its life,
+   and the light of the lanterns.
    Everything is lit: down here only what is near a lantern can be seen.
    ==================================================================== */
 
@@ -20,7 +20,7 @@ import {
   stamp,
   withOutline,
 } from "../../scene/pixelTools.js";
-import { LAMP, STRAW, TIN, WOOD, atNight } from "../palette.js";
+import { LAMP, STRAW, TIN, WOOD } from "../palette.js";
 import { FANS, MOLE, PAINT } from "./fairArt.js";
 import { figure } from "./figure.js";
 
@@ -216,73 +216,6 @@ export function paintFlag(color) {
     box(ctx, 1, y + 1, long, 1, y < 2 ? shade(color, 0.3) : color);
   }
   return withOutline(canvas, LINE);
-}
-
-/**
- * A way down in the meadow over a shaft that is `wide`: a frame with a pulley (wide + 10 × 32, the grass at 31), and
- * its trapdoor, shut and open (wide + 4 × 14, the grass at 1). `slim` = the frame is narrower by 4, because the next
- * one stands right beside it.
- */
-export function paintHatch(color, wide, night, slim) {
-  const lamp = (hex) => (night ? atNight(hex) : hex);
-  const wood = WOOD.map(lamp);
-  const line = lamp("#3f2414");
-  const long = wide + (slim ? 4 : 8);
-  const mid = Math.floor(long / 2);
-  const frame = makeCanvas(long, 30);
-  const ctx = frame.getContext("2d");
-  const post = slim ? 2 : 3;
-  for (const x of [1, long - 1 - post]) {
-    box(ctx, x, 5, post, 25, wood[1]);
-    box(ctx, x + post - 1, 5, 1, 25, wood[x > 1 ? 3 : 2]);
-  }
-  for (let k = 0; k < (slim ? 0 : 5); k++) {
-    box(ctx, 4 + k, 11 - k, 2, 1, wood[3]);
-    box(ctx, long - 6 - k, 11 - k, 2, 1, wood[3]);
-  }
-  box(ctx, 0, 3, long, 3, wood[1]);
-  box(ctx, 0, 3, long, 1, wood[0]);
-  box(ctx, 0, 5, long, 1, wood[3]);
-  // a pulley, and somebody's colour over it
-  box(ctx, mid - 2, 5, 5, 5, lamp(TIN[2]));
-  box(ctx, mid - 1, 6, 3, 3, lamp(TIN[1]));
-  box(ctx, mid, 7, 1, 1, lamp(TIN[3]));
-  box(ctx, mid, 0, 1, 3, wood[3]);
-  for (let y = 0; y < 3; y++) box(ctx, mid + 1, y, 6 - y * 2, 1, lamp(color));
-  const span = wide + 2;
-  const doors = [false, true].map((open) => {
-    const door = makeCanvas(span, 12);
-    const dc = door.getContext("2d");
-    if (open)
-      for (const x of [0, span - 3]) {
-        box(dc, x, 0, 3, 12, wood[2]);
-        box(dc, x + (x ? 0 : 2), 0, 1, 12, wood[1]);
-        box(dc, x, 3, 3, 1, lamp(TIN[2]));
-      }
-    else {
-      box(dc, 0, 0, span, 3, wood[1]);
-      box(dc, 0, 0, span, 1, wood[0]);
-      for (let k = 3; k < span; k += 4) box(dc, k, 1, 1, 2, wood[3]);
-      box(dc, Math.floor(span / 2), 0, 1, 3, wood[4]);
-    }
-    return withOutline(door, line);
-  });
-  return { frame: withOutline(frame, line), doors };
-}
-
-/** The mole's hill in the meadow, 23 × 9. */
-export function paintHill(night) {
-  const soil = ["#c08a5a", "#97663d", "#744a2b", "#52321d"].map((hex) => (night ? atNight(hex) : hex));
-  const canvas = makeCanvas(23, 9);
-  const ctx = canvas.getContext("2d");
-  for (let y = 0; y < 9; y++)
-    for (let x = 0; x < 23; x++) {
-      const high = 9 * (1 - ((x - 11) / 11.6) ** 2) - bayer(x * 3, 1) * 1.8;
-      if (9 - y > high) continue;
-      const lit = (11 - x) / 24 + (9 - y) / 14 + bayer(x + y * 3, y) * 0.5;
-      box(ctx, x, y, 1, 1, soil[lit > 0.75 ? 0 : lit > 0.42 ? 1 : lit > 0.05 ? 2 : 3]);
-    }
-  return canvas;
 }
 
 /** A swim ring with the head of a duck, 29 × 18, for somebody whose middle is at 14; the water reaches up to row 13. */

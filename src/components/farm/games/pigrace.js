@@ -31,7 +31,6 @@ import {
   paintPrint,
   paintProps,
   paintPuddle,
-  paintSky,
   paintSplat,
   paintTrack,
   paintUmbrellas,
@@ -40,7 +39,7 @@ import {
 } from "./fairArt.js";
 import { paintLawn } from "./lawnArt.js";
 import { PIG, POSES, paintPig, pigFor, strideOf } from "./pigArt.js";
-import { createAir } from "./year.js";
+import { createAir, paintSky } from "./year.js";
 
 const FAST = 124; // art pixels per second at full gallop …
 const SLOW = 40; // … and in the slow motion of the finish

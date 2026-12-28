@@ -33,7 +33,6 @@ import {
   paintFrontGold,
   paintRiver,
   paintTail,
-  paintTower,
   strata,
   unlit,
 } from "./earthArt.js";
@@ -48,9 +47,7 @@ import {
   paintDigger,
   paintFlag,
   paintGems,
-  paintHatch,
   paintHen,
-  paintHill,
   paintLamp,
   paintLight,
   paintLodgers,
@@ -61,6 +58,8 @@ import {
   paintShine,
   paintSnores,
 } from "./mineArt.js";
+import { paintHatches, paintHill, paintTower } from "./meadowArt.js";
+import { createAir, dayOf } from "./year.js";
 
 // Moments in seconds; 0 is when the points begin to count.
 const TITLE = 1.3; // for so long RecapShow's title card stands in front of the meadow
@@ -199,6 +198,7 @@ const lazy = (paint) => {
 function openMine({ W, H, snap, fx, cast, round, sound }) {
   const night = document.documentElement.classList.contains("dark");
   const where = night ? "night" : "day";
+  const day = dayOf(round, night);
   const plan = planDig({ W, H, cast, round });
   const { n, seconds, idle, luck, column, wide, miners, deep, at, summit, heap, high, cameraAt } = plan;
   const sky = Math.round(clamp(H * 0.36, 50, 130));
@@ -208,7 +208,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
   let spots = [];
   const earth = createEarth({
     ...{ W, sky, deep, night },
-    furnish: (ctx) => (spots = furnishEarth(ctx, { W, sky, deep, night, summit, wide: heap })),
+    furnish: (ctx) => (spots = furnishEarth(ctx, { W, sky, deep, day, summit, wide: heap })),
   });
   earth.work(Math.ceil(sky / 16) + 1);
   const pictures = ["lit", "dark"].map((which) => [which, earth[which].getContext("2d")]);
@@ -232,8 +232,11 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
   const front = paintFrontGold(W, 11);
   const frontDark = lazy(() => unlit(front, "cave"));
   const tail = layTail();
-  const tower = paintTower(night);
-  const hill = paintHill(night);
+  const tower = paintTower(day);
+  const hill = paintHill(day);
+  const colors = miners.map((m) => m.a.color);
+  const hatches = paintHatches(colors, wide, day, column < wide + 14);
+  const air = createAir(day, { W, H: sky, snap });
   const props = { lamp: paintLamp(), gems: paintGems(), ring: paintRing(), bat: paintBat(), cracks: paintCracks() };
   const mole = { ...planMole(), dig: paintMole(), ...paintMoleFace(), at: W + 20, bored: W };
   const lodgers = moveIn();
@@ -254,7 +257,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
       cut: 0, // down to which row their shaft is there
       strokes: 0,
       shaft: { x: m.x - half, w: wide },
-      hatch: paintHatch(m.a.color, wide, night, column < wide + 14),
+
       cart: paintCart(m.a.color),
       flag: paintFlag(m.a.color),
       kind: Math.floor(luck(m.i * 5 + 2) * 5),
@@ -559,21 +562,33 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     ctx.drawImage(tower.tower, x, -53 - top);
     const turn = Math.floor(t * (now > -1 ? 22 : 8)) & 3;
     ctx.drawImage(tower.wheels[turn], x + tower.hub[0] - 9, -53 + tower.hub[1] - 9 - top);
-    // the mole wants to see this
-    const spot = Math.round(miners[Math.floor((n - 1) / 2)].x + (n > 1 ? column / 2 : 28));
-    const up = Math.round(smooth(-1.25, -1.05, now) * 9);
+    for (const m of miners) ctx.drawImage(hatches.frames[m.i], m.x - (hatches.frames[m.i].width >> 1), -31 - top);
+    // the mole wants to see this: from its hill, or, if there is no room for one, from the top of two frames
+    const spot = Math.round(miners[Math.floor((n - 1) / 2)].x + (n > 1 ? column / 2 : 34));
+    const room = n < 2 || column - hatches.frames[0].width > 12;
+    if (room) ctx.drawImage(hill, spot - 14, -12 - top);
+    const foot = (room ? -7 : -27) - top;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(spot - 12, -40 - top, 24, 36);
+    ctx.rect(spot - 8, foot - 20, 17, 20);
     ctx.clip();
-    ctx.drawImage(mole.plain[now > -0.98 ? 1 : 0], spot - 8, -3 - up - top);
+    ctx.drawImage(mole.plain[now > -0.95 ? 1 : 0], spot - 7, foot - Math.round(smooth(-1.25, -1.08, now) * 14));
     ctx.restore();
-    ctx.drawImage(hill, spot - 11, -8 - top);
-    for (const m of miners) ctx.drawImage(m.hatch.frame, m.x - (m.hatch.frame.width >> 1), -31 - top);
   };
   const drawDoors = (ctx, now, top) => {
     if (top > 14) return;
-    for (const m of miners) ctx.drawImage(m.hatch.doors[now > m.jump ? 1 : 0], m.x - half - 2, -2 - top);
+    for (const m of miners) ctx.drawImage(hatches.doors[now > m.jump ? 1 : 0], m.x - half - 2, -2 - top);
+  };
+  /** Blossoms, leaves or snow: it falls in front of everybody (mist stays behind them), but not into the earth. */
+  const drawAir = (ctx, t, top) => {
+    if (top > -3) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, -3 - top);
+    ctx.clip();
+    ctx.translate(0, -sky - top);
+    air(ctx, t);
+    ctx.restore();
   };
 
   /* ---- the miners ---- */
@@ -640,7 +655,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
   /** From the frame in the meadow she flutters into the cart, and there she sits on the gems as if they were eggs. */
   const drawHen = (ctx, m, now, top, nest, startled) => {
     const f = smooth(m.jump + 0.25, m.jump + 0.6, now);
-    const perch = -45 - top;
+    const perch = -42 - top;
     const y = Math.round(perch + (nest - perch) * f - Math.sin(f * Math.PI) * 9);
     const flaps = startled || (f > 0 && f < 1);
     ctx.drawImage(hen.poses[flaps && Math.floor(now * 15) & 1 ? 1 : 0], m.x - 6, y);
@@ -913,6 +928,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
       drawGlints(ctx, t, top);
       drawCracks(ctx, now, top);
       drawKing(ctx, now, t, top);
+      if (day.air === "mist") drawAir(ctx, t, top);
       drawMeadow(ctx, show.clock, t, top);
       for (const m of miners) {
         if (m.sinks && now > m.when[1] + 0.2 && m.y - m.from > 5)
@@ -927,6 +943,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
         drawGem(ctx, m, now, top);
       }
       drawDoors(ctx, show.clock, top);
+      if (day.air !== "mist") drawAir(ctx, t, top);
       drawMole(ctx, now, t, top);
       ctx.restore();
     },

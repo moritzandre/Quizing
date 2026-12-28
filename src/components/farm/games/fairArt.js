@@ -1,8 +1,8 @@
 /* ====================================================================
    FAIR ART — the county fair around the great pig race
    --------------------------------------------------------------------
-   Framework-free. The sky, the tents and the ferris wheel behind the fence,
-   the crowd at it, the muddy track, and everything that lies about on it.
+   Framework-free. The tents and the ferris wheel behind the fence, the crowd
+   at it, the muddy track, and everything that lies about on it.
    All of it is painted once, in the colours of the day on which the race is
    held (see year.js). The light comes from the upper left.
    ==================================================================== */
@@ -25,7 +25,6 @@ import {
   valueNoise,
   withOutline,
 } from "../../scene/pixelTools.js";
-import { oneCloud } from "../../scene/sky.js";
 import { BARN, STRAW, TIN, TRIM, WOOD } from "../palette.js";
 import { figure } from "./figure.js";
 import { dayOf, mix, snowOn, sprout, strew } from "./year.js";
@@ -48,40 +47,6 @@ export function fairLight(round, night) {
 }
 
 /* ---- behind the fence ---- */
-
-/** The sky, `h` high, with a few clouds; the sun (or the moon) stands in the upper left. */
-export function paintSky(W, h, P) {
-  const canvas = makeCanvas(W, h);
-  const ctx = canvas.getContext("2d");
-  const sky = ramp(P.sky, 13);
-  const disc = ramp(P.sun, 3);
-  const sun = { x: Math.round(W * 0.16), y: Math.round(h * 0.34), r: Math.max(4, Math.round(h * 0.13)) };
-  paintPixels(ctx, W, h, (x, y) => {
-    const d = Math.hypot(x - sun.x, y - sun.y);
-    if (d <= sun.r) return pick(disc, d / sun.r, x, y);
-    return pick(sky, y / h + Math.max(0, 1 - (d - sun.r) / (h * 0.8)) ** 2 * 0.3, x, y);
-  });
-  const rnd = seeded(23);
-  if (P.night) for (let k = 0; k < W / 8; k++) box(ctx, rnd() * W, rnd() * h * 0.6, 1, 1, P.sun[k % 2]);
-  else if (P.air === "rain") paintRainbow(ctx, Math.round(W * 0.72), Math.round(h * 1.25), h * 1.12);
-  for (const [f, y, w] of [[0.34, 0.02, 34], [0.62, 0.16, 26], [0.86, 0, 40]]) // prettier-ignore
-    ctx.drawImage(oneCloud(w, P.cloud, rnd), Math.round(W * f - w / 2), Math.round(h * y));
-  return canvas;
-}
-
-/** A rainbow around x/y, as wide as it is while it still rains here. */
-function paintRainbow(ctx, x, y, r) {
-  ctx.globalAlpha = 0.42;
-  ["#f2705e", "#f8a44a", "#ffe14d", "#82c24a", "#5bb2ea", "#8f7fd6"].forEach((color, k) => {
-    const q = r - k * 1.3;
-    for (let d = -Math.floor(q); d <= q; d++) {
-      const high = Math.sqrt(q * q - d * d);
-      const inner = Math.sqrt(Math.max(0, (q - 1.3) ** 2 - d * d));
-      box(ctx, x + d, y - high, 1, Math.max(1, high - inner), color);
-    }
-  });
-  ctx.globalAlpha = 1;
-}
 
 /** A striped tent, `w` wide, with a pennant on top. */
 function tent(ctx, x, base, w, h, [light, dark], P) {

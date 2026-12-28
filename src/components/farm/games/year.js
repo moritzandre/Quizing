@@ -8,7 +8,19 @@
    ==================================================================== */
 
 import { dice } from "../../scene/journey.js";
-import { box, clamp, makeCanvas, pack, paintPixels, rgb, seeded, valueNoise } from "../../scene/pixelTools.js";
+import {
+  box,
+  clamp,
+  makeCanvas,
+  pack,
+  paintPixels,
+  pick,
+  ramp,
+  rgb,
+  seeded,
+  valueNoise,
+} from "../../scene/pixelTools.js";
+import { oneCloud } from "../../scene/sky.js";
 import { SEASONS, seasonAt } from "../seasons.js";
 
 /** One colour pulled towards another. */
@@ -146,6 +158,43 @@ export function dayOf(round, night) {
   };
 }
 
+/** Where clouds are, and how wide: `[x, y, w]`, the first two as parts of the sky. */
+const CLOUDS = [[0.34, 0.02, 34], [0.62, 0.16, 26], [0.86, 0, 40]]; // prettier-ignore
+
+/** The sky, `h` high, with a few clouds; the sun (or the moon) stands in the upper left. */
+export function paintSky(W, h, P, clouds = CLOUDS) {
+  const canvas = makeCanvas(W, h);
+  const ctx = canvas.getContext("2d");
+  const sky = ramp(P.sky, 13);
+  const disc = ramp(P.sun, 3);
+  const sun = { x: Math.round(W * 0.16), y: Math.round(h * 0.34), r: Math.max(4, Math.round(h * 0.13)) };
+  paintPixels(ctx, W, h, (x, y) => {
+    const d = Math.hypot(x - sun.x, y - sun.y);
+    if (d <= sun.r) return pick(disc, d / sun.r, x, y);
+    return pick(sky, y / h + Math.max(0, 1 - (d - sun.r) / (h * 0.8)) ** 2 * 0.3, x, y);
+  });
+  const rnd = seeded(23);
+  if (P.night) for (let k = 0; k < W / 8; k++) box(ctx, rnd() * W, rnd() * h * 0.6, 1, 1, P.sun[k % 2]);
+  else if (P.air === "rain") paintRainbow(ctx, Math.round(W * 0.72), Math.round(h * 1.25), h * 1.12);
+  for (const [f, y, w] of clouds)
+    ctx.drawImage(oneCloud(w, P.cloud, rnd), Math.round(W * f - w / 2), Math.round(h * y));
+  return canvas;
+}
+
+/** A rainbow around x/y, as wide as it is while it still rains here. */
+function paintRainbow(ctx, x, y, r) {
+  ctx.globalAlpha = 0.42;
+  ["#f2705e", "#f8a44a", "#ffe14d", "#82c24a", "#5bb2ea", "#8f7fd6"].forEach((color, k) => {
+    const q = r - k * 1.3;
+    for (let d = -Math.floor(q); d <= q; d++) {
+      const high = Math.sqrt(q * q - d * d);
+      const inner = Math.sqrt(Math.max(0, (q - 1.3) ** 2 - d * d));
+      box(ctx, x + d, y - high, 1, Math.max(1, high - inner), color);
+    }
+  });
+  ctx.globalAlpha = 1;
+}
+
 /** What comes out of the grass, around its foot: `[x, y, w, h, tone]`; tone 0 is its own colour, 1 its green. */
 const SPROUTS = {
   flower: [[-1, -2, 3, 1, 0], [0, -3, 1, 3, 0], [0, -2, 1, 1, "#e59a1f"]],
@@ -207,8 +256,8 @@ const AIR = {
   petals: { n: 6, fall: 9, wind: 9, sway: 6, turns: true, lies: true, shapes: [[2, 1], [1, 2]], colors: ["#ffe3ec", "#ffffff", "#f6b6cd"] },
   pollen: { n: 4, fall: -3, wind: 4, sway: 7, shapes: [[1, 1]], colors: ["#fff6c4", "#ffffff"] },
   leaves: { n: 5, fall: 15, wind: 14, sway: 9, turns: true, lies: true, shapes: [[3, 2], [2, 2], [3, 1], [1, 2]], colors: ["#f5a04a", "#dc7030", "#fbd05c", "#bf4334"] },
-  snow: { n: 15, fall: 15, wind: -4, sway: 4, shapes: [[1, 1], [2, 2], [1, 1]], colors: ["#ffffff"] },
-  rain: { n: 10, fall: 190, wind: -38, sway: 0, shapes: [[1, 5], [1, 3]], colors: ["#eef8fc", "#c3e0ee"] },
+  snow: { n: 22, fall: 15, wind: -4, sway: 4, shapes: [[1, 1], [2, 2], [1, 1]], colors: ["#ffffff"] },
+  rain: { n: 16, fall: 190, wind: -38, sway: 0, shapes: [[1, 5], [1, 3]], colors: ["#eef8fc", "#c3e0ee"] },
   chaff: { n: 7, fall: 3, wind: 20, sway: 6, turns: true, lies: true, shapes: [[2, 1], [1, 1]], colors: ["#fff0b8", "#f7cb55"] },
   mist: { n: 0 },
   glitter: { n: 9, fall: 6, wind: 3, sway: 3, blinks: true, shapes: [[1, 1]], colors: ["#ffffff", "#e4f6ff"] },
