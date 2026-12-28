@@ -141,10 +141,10 @@ export function privacy({ operator, database, login }) {
               {
                 group: "guest",
                 name: "As a guest or mod of a show",
-                more: "your link and a random number",
+                more: "your link, a random number, name, channel and character, and how far you have got at the door",
                 cells: [
-                  "so that the host recognises you after a reload",
-                  "the link until you close the tab, the number until you delete it",
+                  "so that the host recognises you after a reload, and next time you needn't type it all again",
+                  "the link until you close the tab, everything else until you delete it",
                 ],
               },
             ],

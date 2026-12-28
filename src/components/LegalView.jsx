@@ -27,7 +27,7 @@ import { Backdrop } from "./kit.jsx";
 import { BackButton, FOCUS, PANE, PLATE, ThemeToggle, cardCls, prefersReducedMotion } from "./ui.jsx";
 
 /** When the texts were last compared with the app. */
-const AS_OF = new Date(2026, 11, 28);
+const AS_OF = new Date(2026, 11, 29);
 
 const TEXTS = { privacy: { de: privacyDe, en: privacyEn }, imprint: { de: imprintDe, en: imprintEn } };
 /** What the texts have to know about this site. */

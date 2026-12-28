@@ -139,10 +139,10 @@ export function privacy({ operator, database, login }) {
               {
                 group: "guest",
                 name: "Als Gast oder Mod einer Show",
-                more: "dein Link und eine zufällige Nummer",
+                more: "dein Link, eine zufällige Nummer, Name, Kanal und Figur, und wie weit du an der Tür gekommen bist",
                 cells: [
-                  "damit der Host dich nach einem Neuladen wiedererkennt",
-                  "der Link, bis du den Tab schließt, die Nummer, bis du sie löschst",
+                  "damit der Host dich nach einem Neuladen wiedererkennt und du beim nächsten Mal nichts neu eintippst",
+                  "der Link, bis du den Tab schließt, alles andere, bis du es löschst",
                 ],
               },
             ],

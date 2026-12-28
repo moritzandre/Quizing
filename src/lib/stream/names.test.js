@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cleanName, plain, makeNameFilter, loadNameFilter, MAX_NAME } from "./names.js";
+import { cleanName, plain, makeNameFilter, ownWords, loadNameFilter, MAX_NAME } from "./names.js";
 
 /** Half an emoji: what is left over when a text is cut between the two halves of a character. */
 const broken = (s) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
@@ -110,6 +110,57 @@ describe("makeNameFilter", () => {
     for (const name of ["Max1488", "14/88", "88_14", "HH88", "hh 88"]) expect([name, bad(name)]).toEqual([name, true]);
     for (const name of ["Anna88", "1888", "Max_1988", "21488", "Ohh88"])
       expect([name, bad(name)]).toEqual([name, false]);
+  });
+});
+
+describe("ownWords", () => {
+  const check = (isHidden, names, wanted) => {
+    for (const name of names) expect([name, isHidden(name)]).toEqual([name, wanted]);
+  };
+
+  it("takes what stands in a line as a whole, wherever it is in a name", () => {
+    const person = ownWords("Eva Berg");
+    const said = ["Eva Berg", "eva_berg", "EvaBerg99", "evabergleaks", "wusstest_du_eva_berg", "theeva_bergfan"];
+    check(person, [...said, "bergeva", "Berg.Eva", "3va_b3rg", "e.v.a.b.e.r.g", "EEvaaBerrg", "*va_berg"], true);
+    check(person, ["Eva", "evas_fan", "Bergziege", "berg_auf", "Evan_Bergman", ""], false);
+    const place = ownWords("Kiel");
+    check(place, ["Kiel", "kielerin", "wohntinkiel", "kiel24", "ausKiel", "K1el", "k_i_e_l", "KIEEEL"], true);
+    check(place, ["Yuki_Elena", "Keil", "Kiesel", "Kai_elf"], false);
+  });
+
+  it("knows an address, and doesn't hide everybody with the number of the house", () => {
+    const street = ownWords("Mondstraße 7\n24999");
+    check(street, ["mondstrasse7", "Mondstraße 7", "in der mondstr4sse 7", "kiel24999"], true);
+    check(street, ["7", "spieler_7", "lucky 7", "mondstrasse_12", "2499"], false);
+  });
+
+  it("knows both ways to write an umlaut", () => {
+    check(ownWords("Jürgen"), ["juergen", "jurgen", "xXJuergenXx", "Jürgen_2"], true);
+    check(ownWords("Juergen"), ["Jürgen"], true);
+  });
+
+  it("is careful with very short ones, and takes nothing for something", () => {
+    const short = ownWords("Bo; 7");
+    check(short, ["bo", "der_bo", "Bo99", "b_o", "spieler_7", "7"], true);
+    check(short, ["Boris", "Limbo", "Robo_Tim", "17"], false);
+    for (const text of ["", " ,;\n; ", "--- !?", null, undefined])
+      check(ownWords(text), ["anna", "", "---", "7"], false);
+  });
+
+  it("can be told to look at whole words only", () => {
+    const answer = ownWords("Ulm\nBielefeld", { inside: 7 });
+    check(answer, ["Ulm", "in Ulm", "Ul m", "Uuulm", "Bielefeld", "die Bielefelder"], true);
+    check(answer, ["Ulme", "Stulm", "Bulma"], false);
+  });
+
+  it("is quick, even if somebody pastes a whole page", () => {
+    const many = Array.from({ length: 400 }, (_, i) => `wort${i}`).join("\n");
+    const isHidden = ownWords(many);
+    const at = performance.now();
+    for (let i = 0; i < 100; i++) isHidden(`viewer_number_${i}`);
+    isHidden("i".repeat(500));
+    expect(performance.now() - at).toBeLessThan(1500);
+    expect(isHidden("mein_wort399")).toBe(true);
   });
 });
 

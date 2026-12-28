@@ -188,6 +188,48 @@ export function makeNameFilter(words, { anywhere = [], harmless = [] } = {}) {
   };
 }
 
+/** Letters, figures, the * for a vowel, and a space for all the rest. (Expressions that have to know all the letters of
+ * the world themselves take a browser a hundred times as long to get ready.) */
+const spaced = (s) => s.replace(/[^\p{L}\p{N}*]+/gu, " ");
+/** Next to a letter is no other letter, and next to a figure no other figure: here something begins, or ends. */
+const kindOf = (ch) => (/\d/.test(ch) ? "[0-9]" : "[^0-9 *]");
+const some = (ch, times) => `${VOWELS.includes(ch) ? `[${ch}*]` : ch}{${times},}`;
+
+/** One of the host's own words, or several that belong together, as an expression (see `ownWords`). */
+function expressionOf(parts, inside) {
+  const all = [...parts.join("")];
+  const together = parts.map((part) => part.replace(/(.)\1*/gu, (run, ch) => some(ch, [...run].length))).join(" ?");
+  const inPieces = all.map((ch) => some(ch, 1)).join(" ?");
+  const alone = (what) => `(?<!${kindOf(all[0])})(?:${what})(?!${kindOf(all.at(-1))})`;
+  return new RegExp(all.length < inside ? alone(inPieces) : `${together}|${alone(inPieces)}`, "u");
+}
+
+/**
+ * What the host never wants to read on a screen: their real name, their town. One thing per line (or between commas), and
+ * what stands in a line belongs together: "Eva Berg" hides "TheEvaBergFan", "berg.eva" and "3va_b3rg", but neither "Eva"
+ * nor "Bergziege". Better one too many than one too few: the host can show a name after all, but can't take it back.
+ * @param {unknown} text as it was typed
+ * @param {{inside?: number}} [how] from how many letters on it also counts in the middle of other words
+ * @returns {(said: string) => boolean} true = not on a screen, please
+ */
+export function ownWords(text, { inside = 3 } = {}) {
+  const read = (s) => [plain(s), withoutFigures(plain(s))].map((look) => spaced(alike(look)));
+  const known = new Map();
+  for (const line of String(text ?? "").split(/[\n,;]+/)) {
+    // (an umlaut is written as two letters, or without its dots)
+    for (const look of [line, line.normalize("NFD").replace(/\p{M}/gu, "")].flatMap(read)) {
+      const parts = look.split(/[ *]+/).filter(Boolean);
+      const orders = parts.length === 2 ? [parts, [...parts].reverse()] : [parts];
+      if (parts.length) for (const order of orders) known.set(order.join(" "), order);
+    }
+  }
+  const expressions = [...known.values()].map((parts) => expressionOf(parts, inside));
+  return (said) => {
+    const looks = expressions.length ? read(String(said ?? "")) : [];
+    return expressions.some((one) => looks.some((look) => one.test(look)));
+  };
+}
+
 /** So long (ms) until the list is asked for again, if it couldn't be loaded. */
 const AGAIN = 10_000;
 const load = () =>

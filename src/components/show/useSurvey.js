@@ -11,7 +11,7 @@
    ==================================================================== */
 
 import { useEffect, useReducer, useRef, useState } from "react";
-import { loadNameFilter, makeNameFilter, plain } from "../../lib/stream/names.js";
+import { loadNameFilter, ownWords } from "../../lib/stream/names.js";
 import { openSurvey } from "../../lib/stream/survey.js";
 import { ticking } from "../../lib/ticker.js";
 
@@ -102,7 +102,7 @@ export function useSurvey({ listen, removed, onAsk, words = "", late = 10 }) {
     left,
 
     start(question, seconds) {
-      const secret = makeNameFilter(plain(words).split(/[\s,;]+/));
+      const secret = ownWords(words, { inside: 7 }); // (or "Jan" would cost the board all its Januaries)
       const survey = openSurvey({ question, seconds, late, unwanted, secret });
       setRun({ question, seconds, late, survey, clock: { now: 0, ends: seconds * 1000, news: false } });
       setLeft(seconds);

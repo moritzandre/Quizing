@@ -30,7 +30,7 @@ export const MEMORY = {
   evenings: ["leaderboard"],
   show: ["viewers", "cover", "showHere"],
   studio: ["studio", "show"],
-  guest: ["link", "showKey"],
+  guest: ["link", "showKey", "seat"],
   twitch: ["twitch"],
   room: ["roomCode", "roomPass"],
   phone: ["deviceId", "lastJoin"],

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { openSurvey, toRound } from "./survey.js";
-import { loadNameFilter, makeNameFilter } from "./names.js";
+import { loadNameFilter, ownWords } from "./names.js";
 import { normalizeQuiz } from "../model.js";
 
 let n = 0;
@@ -105,12 +105,12 @@ describe("the answers of a chat", () => {
   });
 
   it("are never what the host keeps to themselves, not even among what is left out", () => {
-    const survey = openSurvey({ secret: makeNameFilter(["musterfrau", "bielefeld"]) });
+    const survey = openSurvey({ secret: ownWords("Musterfrau\nBielefeld", { inside: 7 }) });
     const lines = ["a: Erika Musterfrau", "b: M.u.s.t.e.r.f.r.a.u", "c: ham, B1elefeld", "a: corn"];
     expect(hear(survey, lines)).toEqual([null, null, "new", "new"]);
     expect(survey.groups().map((g) => g.said)).toEqual(["Ham", "Corn"]);
     const short = ["a: Ulm", "b: Ul m", "c: Uuuuulm", "d: Ul🍕m", "e: Ulme"];
-    expect(board(asked(short, { secret: makeNameFilter(["ulm"]) }))).toEqual(["Ulme 1"]);
+    expect(board(asked(short, { secret: ownWords("Ulm", { inside: 7 }) }))).toEqual(["Ulme 1"]);
   });
 
   it("stand on the board as the careful ones have written them", () => {
