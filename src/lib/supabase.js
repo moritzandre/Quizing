@@ -22,6 +22,12 @@ const ANON_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || "";
 export const isSupabaseConfigured = !!(URL && ANON_KEY);
 
 /**
+ * Where the SDK keeps this device's session in localStorage (null: unconfigured). It is the name the SDK would choose
+ * by itself; said out loud, so that "delete everything" (lib/forget.js) finds it.
+ */
+export const SESSION_KEY = isSupabaseConfigured ? `sb-${/^https?:\/\/([^.:/]+)/.exec(URL)?.[1]}-auth-token` : null;
+
+/**
  * Does the configured backend answer at all? This tells "you aren't signed in"
  * apart from "the project is gone": a free-tier project is paused after a week
  * without traffic, and then sign-in can never succeed. Any reply below 500
@@ -61,7 +67,12 @@ export function getSupabaseClient() {
           // detectSessionInUrl:false — the app routes off window.location.hash, and
           // admins sign in with email+password (no magic-link/OAuth redirect), so we
           // must NOT let the SDK consume/rewrite the hash and disrupt routing.
-          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: false,
+            storageKey: SESSION_KEY,
+          },
         }),
       )
       .catch(() => null);
