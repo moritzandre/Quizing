@@ -525,7 +525,7 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
       const beat = t * (4.6 + dice(k, 4) * 1.6) + k * 1.9;
       const joy = shotAt ? 1 : show.idle ? 0 : 0.3 + 0.7 * Math.exp(-(((x - spot) / 46) ** 2)) * smooth(0, 0.1, p);
       const wild = kind !== FAN.cow && dice(Math.floor(beat / TAU), k) < joy;
-      const picture = crowd[kind][kind === FAN.cow ? Math.floor(t * 2.4 + k) % 2 : wild ? 1 : 0]; // (a cow just chews)
+      const picture = crowd[kind][kind === FAN.cow ? Math.floor(t * 2.4 + k) & 1 : wild ? 1 : 0]; // (a cow just chews)
       const up = wild ? Math.abs(Math.sin(beat)) * (shotAt ? 5 : 3) : 0;
       const y = top - 1 - picture.height - (kind === FAN.hen || kind === FAN.chicks ? 3 : 0) - up;
       const long = Math.min(13, y - 8); // the string of a balloon

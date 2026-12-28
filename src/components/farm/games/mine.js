@@ -172,7 +172,7 @@ function depthAt(m, now) {
 }
 
 /** How long somebody falls from the last rock to the gold. */
-const plunge = (m, seconds) => Math.sqrt((m.gold - depthAt(m, seconds)) / 420);
+const plunge = (m, seconds) => Math.sqrt((m.gold - depthAt(m, seconds + HANG)) / 420);
 
 /** How deep their feet are from the first moment to the last. */
 function feetAt(m, now, seconds) {
@@ -181,13 +181,19 @@ function feetAt(m, now, seconds) {
   if (fell < m.fall) return m.from * (fell / m.fall) ** 1.9;
   if (!m.wins || now < seconds + HANG) return depthAt(m, now);
   // through the last rock, and a few bounces on the gold
-  const from = depthAt(m, seconds);
+  const from = depthAt(m, seconds + HANG);
   const since = now - seconds - HANG;
   const down = plunge(m, seconds);
   if (since < down) return from + (m.gold - from) * (since / down) ** 2;
   const hop = (since - down) / 0.3;
   return m.gold - Math.abs(Math.sin(Math.min(hop, 3) * Math.PI)) * (hop < 1 ? 9 : hop < 2 ? 4 : 1.5);
 }
+
+/** A picture that is painted when it is needed, or ahead of that while there is time. */
+const lazy = (paint) => {
+  let picture;
+  return () => (picture ??= paint());
+};
 
 /** Dig. */
 function openMine({ W, H, snap, fx, cast, round, sound }) {
@@ -198,13 +204,13 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
   const sky = Math.round(clamp(H * 0.36, 50, 130));
   const half = (wide - 1) / 2;
 
-  // The upper part of the earth is painted right away, the rest while everybody is still up there.
+  // The meadow is painted right away, and the earth below it while everybody is still up there.
   let spots = [];
   const earth = createEarth({
     ...{ W, sky, deep, night },
     furnish: (ctx) => (spots = furnishEarth(ctx, { W, sky, deep, night, summit, wide: heap })),
   });
-  earth.work(Math.ceil((H + 8) / 16) + 1);
+  earth.work(Math.ceil(sky / 16) + 1);
   const pictures = ["lit", "dark"].map((which) => [which, earth[which].getContext("2d")]);
   const veil = makeCanvas(W, H + 1);
   const vc = veil.getContext("2d");
@@ -214,17 +220,17 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
   const shine = paintShine(13);
 
   const river = paintRiver(W + 64, at.river[1] - at.river[0]);
-  const waters = { lit: river, dark: unlit(river, where) };
+  const waters = { lit: () => river, dark: lazy(() => unlit(river, where)) };
   const fish = paintFish();
   const size = clamp((W * 0.56) / 130, 0.62, 1.05);
   const dragon = { ...paintDragon(size), x: Math.round(W - 130 * size - Math.min(8, W * 0.02)), breath: 0 };
   dragon.y = at.end - dragon.body.height + 1;
-  dragon.dark = [unlit(dragon.body, "cave"), unlit(dragon.heads[0], "cave")];
+  dragon.dark = [dragon.body, dragon.heads[0]].map((part) => lazy(() => unlit(part, "cave")));
   // the front of the light that floods the cave: to the left and to the right, and up into the rock
   const fray = paintFray(32, ROOF + CAVE, (x) => (x < 16 ? x + 0.5 : 31.5 - x) / 16);
   const roof = paintFray(W, ROOF, (x, y) => ((y + 0.5) / ROOF) ** 1.4);
   const front = paintFrontGold(W, 11);
-  const frontDark = unlit(front, "cave");
+  const frontDark = lazy(() => unlit(front, "cave"));
   const tail = layTail();
   const tower = paintTower(night);
   const hill = paintHill(night);
@@ -257,8 +263,9 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     });
     m.a.steps = m.steps;
   }
-  // everybody's pictures: painted ahead, one with every frame
-  const ahead = POSE_NAMES.flatMap((pose) => miners.map((m) => () => m.shot(pose)));
+  // painted ahead, one with every frame: first what is needed first
+  const poses = (names) => names.flatMap((pose) => miners.map((m) => () => m.shot(pose)));
+  const ahead = [...poses(["fall"]), waters.dark, ...tail.poses, ...dragon.dark, frontDark, ...poses(POSE_NAMES)];
 
   const show = { now: null, clock: 0, over: 0, broken: false, spoke: {}, cam: null, speed: 0, top: 0, far: 0 };
 
@@ -281,18 +288,20 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     const swing = Math.min(room * 0.3, 16);
     return {
       ...{ x: x0 - 12, y: top },
-      poses: [0, 1, -1].map((flick) => {
-        const points = [
-          [w - 22, h + 2],
-          [w - 18, mid + swing],
-          [w - 34, mid - swing * 0.7],
-          ...[0.66, 0.42, 0.24].map((f, k) => [w * f, mid + (k % 2 ? -swing : swing * 0.8)]),
-          [24, mid + swing * 0.3 - flick * 3],
-          [12, mid - flick * 7],
-        ];
-        const lit = paintTail(w, h, points, clamp(room * 0.17, 3.4, 7) * Math.max(0.8, size));
-        return { lit, dark: unlit(lit, where) };
-      }),
+      poses: [0, 1, -1].map((flick) =>
+        lazy(() => {
+          const points = [
+            [w - 22, h + 2],
+            [w - 18, mid + swing],
+            [w - 34, mid - swing * 0.7],
+            ...[0.66, 0.42, 0.24].map((f, k) => [w * f, mid + (k % 2 ? -swing : swing * 0.8)]),
+            [24, mid + swing * 0.3 - flick * 3],
+            [12, mid - flick * 7],
+          ];
+          const lit = paintTail(w, h, points, clamp(room * 0.17, 3.4, 7) * Math.max(0.8, size));
+          return { lit, dark: unlit(lit, where) };
+        }),
+      ),
     };
   }
 
@@ -427,7 +436,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
   const drawRiver = (ctx, which, now, top) => {
     const [r0, r1] = at.river;
     if (r0 - top > H || r1 < top) return;
-    ctx.drawImage(waters[which], -((((now + 2) * 13) % 64) | 0), r0 - top);
+    ctx.drawImage(waters[which](), -((((now + 2) * 13) % 64) | 0), r0 - top);
     const swum = (luck(6) * 0.6 + 0.7) * W - (now + 2) * 15;
     const x = Math.round((((swum + 30) % (W + 60)) + W + 60) % (W + 60)) - 30;
     fish.x = x + 2;
@@ -448,7 +457,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     return near.struck > now - 0.14 ? (near.strokes % 2 ? 1 : 2) : 0;
   };
   const drawTail = (ctx, which, now, top) => {
-    if (tail.y - top < H) ctx.drawImage(tail.poses[flinch(now)][which], tail.x, tail.y - top);
+    if (tail.y - top < H) ctx.drawImage(tail.poses[flinch(now)]()[which], tail.x, tail.y - top);
   };
   const drawLodgers = (ctx, which, t, top) => {
     for (const one of lodgers) {
@@ -470,9 +479,9 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     const rise = Math.sin(now * 1.9) > 0.2 ? 1 : 0; // breathing
     const since = now - seconds;
     const mood = idle || since < 0.42 ? 0 : since < 1 ? 1 : 2;
-    ctx.drawImage(lit ? dragon.body : dragon.dark[0], dragon.x, dragon.y - top - rise);
-    ctx.drawImage(lit ? dragon.heads[mood] : dragon.dark[1], dragon.x, dragon.y - top - (mood ? 1 : 0));
-    ctx.drawImage(lit ? front : frontDark, 0, at.end - 11 - top);
+    ctx.drawImage(lit ? dragon.body : dragon.dark[0](), dragon.x, dragon.y - top - rise);
+    ctx.drawImage(lit ? dragon.heads[mood] : dragon.dark[1](), dragon.x, dragon.y - top - (mood ? 1 : 0));
+    ctx.drawImage(lit ? front : frontDark(), 0, at.end - 11 - top);
   };
 
   /** Everything the lamps shine on, on top of the earth in the dark. */
@@ -857,8 +866,9 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
       // the canvas may have come late: then the way down is a little faster, instead of a jump
       const behind = show.now === null ? 9 : now - show.clock;
       show.clock = behind > 1 ? now : Math.min(now, show.clock + dt * 2.4);
+      // (whoever comes later still, because the window has another size now, gets everything at once)
+      earth.work(show.now === null && now > DIVE ? 999 : earth.ready() < H ? 3 : 1);
       show.now = now;
-      earth.work(1);
       ahead.shift()?.();
       digShafts(now);
 

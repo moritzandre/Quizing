@@ -157,7 +157,7 @@ export function createEarth({ W, sky, deep, night, furnish }) {
   const lit = makeCanvas(W, H);
   const dark = makeCanvas(W, H);
   const extras = makeCanvas(W, H);
-  const xc = extras.getContext("2d");
+  const xc = extras.getContext("2d", { willReadFrequently: true }); // (its pixels are needed for every band)
   xc.translate(0, sky);
   furnish(xc);
 
