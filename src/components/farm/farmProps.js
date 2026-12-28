@@ -31,6 +31,7 @@ import {
   rect,
   sheet,
   snowOn,
+  tone,
 } from "./farmBrush.js";
 import { LAMP } from "./palette.js";
 import { thingPicture } from "./things.js";
@@ -605,11 +606,19 @@ const OWN = {
   }),
   glasshouse: drawn(50, 32, (s, X, Y, night) => {
     const rnd = seeded(14);
+    // by night there is a lamp inside, and the farther from it, the darker the glass
+    const lit = (x, y, shine) =>
+      tone(
+        M.lamp,
+        clamp(0.2 + Math.hypot((x - X(29)) / 30, (y - Y(9)) / 20) * 0.7 - (shine ? 0.14 : 0), 0, 0.92),
+        x,
+        y,
+      );
     const pane = (x, y, high) => {
       // what grows in there leans against the glass
       const plant = 7 + Math.sin(x * 0.9) * 2.4 + Math.sin(x * 0.37 + 1) * 3;
       if (high < plant) return M.green + 1 + (Math.sin(x * 1.7 + y * 2.3) > 0.2 ? 1 : 0) + (x > X(40) ? 1 : 0);
-      if (night) return M.lamp + (high < plant + 4 ? 2 : (x + y) % 6 === 0 ? 1 : 2) + (x > X(42) ? 1 : 0);
+      if (night) return lit(x, y);
       return M.glass + ((x + y * 1.4) % 11 < 3 ? 0 : 1);
     };
     // the long side and its roof
@@ -622,10 +631,7 @@ const OWN = {
         [X(42), Y(29)],
         [X(49.5), Y(15)],
       ],
-      (x, y) =>
-        night
-          ? M.lamp + ((x + y * 2) % 13 < 3 ? 1 : 2) + (y > Y(20) ? 0 : 1)
-          : M.glass + ((x + y * 2) % 13 < 4 ? 0 : 1),
+      (x, y) => (night ? lit(x, y, (x + y * 2) % 13 < 3) : M.glass + ((x + y * 2) % 13 < 4 ? 0 : 1)),
     );
     for (const x of [16, 24, 32, 40, 48]) {
       rect(s, X(x), Y(15), 1, 14, M.trim + (x > 30 ? 2 : 1));
@@ -642,7 +648,7 @@ const OWN = {
       [X(16), Y(15)],
       [X(16), Y(0)],
     ];
-    poly(s, front, (x, y) => pane(x + 60, y, Y(0) - y));
+    poly(s, front, (x, y) => pane(x, y, Y(0) - y));
     for (let i = 0; i < front.length - 1; i++) line(s, ...front[i], ...front[i + 1], M.trim);
     rect(s, X(0), Y(15), 17, 1, M.trim);
     rect(s, X(5), Y(14), 1, 14, M.trim);

@@ -119,7 +119,7 @@ export function createFlight(fx, wagon) {
      * Once per frame, for as long as the ride is what there is to be seen.
      * @param {{W: number, H: number, u: number, night: boolean}} scenery The same object while size and theme stay.
      * @param {number} dt Seconds.
-     * @param {typeof import("./farmScene.js").farm} farm Where the ride ends.
+     * @param {object} farm Where the ride ends: the valley of the first round, see `farm` in farmScene.js.
      */
     step(scenery, dt, farm) {
       wagon.rig.emit(fx, stateAt(time(), scenery, farm), dt);
