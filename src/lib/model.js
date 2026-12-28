@@ -111,8 +111,10 @@ export function crowdWinners(counts, mode) {
  * A typed answer without anything a phone's keyboard adds or leaves out: capitals, accents,
  * spaces, hyphens, quotes and apostrophes of any kind (iPhones turn ' into ’), full stops.
  * "ß" is "ss". A comma or point between digits stays, 1.5 isn't 15.
+ * @param {string} s
+ * @returns {string} Two answers are the same if this is the same.
  */
-function foldTyped(s) {
+export function foldTyped(s) {
   const folded = normText(s).replace(/ß/g, "ss");
   const bare = folded.replace(/(\d)[.,](?=\d)|[\s\p{Pd}\p{Ps}\p{Pe}\p{Pi}\p{Pf}'"`´.,:;!?¡¿…/]/gu, (_, digit) =>
     digit ? `${digit}.` : "",

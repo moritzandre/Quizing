@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readVote, readAmount } from "./votes.js";
+import { answerKey, isRight, readVote, readAmount } from "./votes.js";
 
 const vote = (asked, text, words) => readVote({ text, words }, asked);
 const all = (asked, texts, value) => {
@@ -15,13 +15,18 @@ describe("one of several options", () => {
     all(cities, ["D", "4"], 3);
   });
 
+  it("may be repeated, for joy or because Twitch refuses the same line twice", () => {
+    all(cities, ["BB", "BBBB", "b b b", "B B", "22", "2222", "vote bb"], 1);
+    all(cities, ["AAAAAAAAAAAA", "abab", "bbc", "b c", "12", "b b b c"], null); // a scream, and nothing at all
+  });
+
   it("is what the option says, however it is written", () => {
     all(cities, ["München", "munchen", "MUENCHEN", "münchen!", "Mun chen"], 1);
     all(cities, ["the hague", "The Hague."], 3);
   });
 
   it("is nothing but that", () => {
-    all(cities, ["ich nehme B", "2 please", "BB", "LUL", "E", "5", "0", "22", "", "Berlin oder Köln", "?"], null);
+    all(cities, ["ich nehme B", "2 please", "LUL", "E", "5", "0", "55", "", "Berlin oder Köln", "?"], null);
   });
 
   it("is no smiley", () => {
@@ -42,21 +47,19 @@ describe("one of several options", () => {
     expect(vote({ phase: "choice", options: ["", "", ""] }, "")).toBe(null);
   });
 
-  it("is yes or no in both languages, and the letters of the show's own", () => {
-    const fact = { phase: "choice", type: "truefalse", options: ["Wahr", "Falsch"], lang: "de" };
-    all(fact, ["wahr", "true", "ja", "Richtig!", "w", "a", "1", "✅", "✔️"], 0);
-    all(fact, ["falsch", "FALSE", "nein", "nope", "f", "b", "2", "❌"], 1);
-    expect(vote({ ...fact, options: ["True", "False"], lang: "en" }, "W")).toBe(null); // a cheer
-    expect(vote({ ...fact, options: ["True", "False"], lang: "en" }, "t")).toBe(0);
+  it("is yes or no in both languages, or A or B, but no cheer", () => {
+    const fact = { phase: "choice", type: "truefalse", options: ["Wahr", "Falsch"] };
+    all(fact, ["wahr", "true", "ja", "Richtig!", "a", "1", "✅", "✔️"], 0);
+    all(fact, ["falsch", "FALSE", "nein", "nope", "b", "2", "❌"], 1);
+    all(fact, ["W", "WWWW", "F", "t", "L"], null);
   });
 
   it("is up or down", () => {
-    const more = { phase: "choice", type: "higherlower", options: ["Höher", "Niedriger"], lang: "de" };
-    all(more, ["höher", "hoeher", "HIGHER", "mehr", "h", "⬆️", "🔼"], 0);
-    all(more, ["niedriger", "lower", "weniger", "n", "⬇️", "tiefer"], 1);
-    expect(vote(more, "L")).toBe(null);
+    const more = { phase: "choice", type: "higherlower", options: ["Höher", "Niedriger"] };
+    all(more, ["höher", "hoeher", "HIGHER", "mehr", "⬆️", "🔼", "A"], 0);
+    all(more, ["niedriger", "lower", "weniger", "⬇️", "tiefer", "bb"], 1);
     // true and false have no business here
-    expect(vote(more, "wahr")).toBe(null);
+    all(more, ["L", "h", "wahr"], null);
   });
 });
 
@@ -184,6 +187,33 @@ describe("words", () => {
     expect(vote({ phase: "text", answers: ["?"] }, "?")).toBe("?");
     const long = "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb";
     expect(vote({ phase: "text", answers: [long] }, long.toLowerCase())).toBe(long.toLowerCase());
+  });
+
+  it("are right however they are put", () => {
+    for (const [said, answer] of [
+      ["eiffel tower", "The Eiffel Tower"],
+      ["the eiffel tower!", "Eiffel Tower"],
+      ["gingerbread house", "A gingerbread house"],
+      ["Lebkuchenhaus", "ein Lebkuchenhaus"],
+      ["6", "Six"],
+      ["zwölf", "12"],
+      ["muenchen", "München"],
+    ])
+      expect([said, isRight(said, [answer])]).toEqual([said, true]);
+    for (const [said, answer] of [
+      ["who", "The Who"],
+      ["hard", "Die Hard"],
+      ["a", "The A"],
+      ["tower", "The Eiffel Tower"],
+    ])
+      expect([said, isRight(said, [answer])]).toEqual([said, false]);
+    expect(vote({ phase: "text", answers: ["Six"] }, "6")).toBe("6");
+    expect(isRight("anything")).toBe(false);
+  });
+
+  it("are the same answer however they are written", () => {
+    expect(new Set(["The Eiffel Tower", "eiffel tower", "Eiffel-Tower!"].map(answerKey)).size).toBe(1);
+    expect(answerKey("Rom")).not.toBe(answerKey("Rome"));
   });
 
   it("aren't only emotes", () => {

@@ -78,6 +78,7 @@ describe("chatMessage", () => {
       words: "B",
       bot: false,
       mod: true,
+      known: true,
     });
   });
 

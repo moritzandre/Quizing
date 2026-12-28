@@ -64,8 +64,9 @@ const toNobody = (s) => s.replace(/^\s*@\S+\s+/, "");
  * `key` is the same for all of its copies, and `home` is the chat it was typed in.
  * @param {ReturnType<typeof readLine>} line a PRIVMSG
  * @returns {{id: string, key: string, user: string, login: string, name: string, room: string, home: string,
- *   text: string, words: string, bot: boolean, mod: boolean}} `room` = the chat it was read in (ids, like `home` and
- *   `user`); `text` = without "/me" and without the name of whom it answers; `words` = the same without emotes
+ *   text: string, words: string, bot: boolean, mod: boolean, known: boolean}} `room` = the chat it was read in (ids,
+ *   like `home` and `user`); `text` = without "/me" and without the name of whom it answers; `words` = the same
+ *   without emotes; `known` = this chat knows them: moderators, VIPs, subscribers
  */
 export function chatMessage({ tags, from, params }) {
   const said = params[1] ?? "";
@@ -85,6 +86,7 @@ export function chatMessage({ tags, from, params }) {
     words: toNobody(withoutEmotes(line, tags.emotes)),
     bot: wears("bot-badge"),
     mod: ["broadcaster", "moderator", "lead_moderator"].some(wears),
+    known: ["broadcaster", "moderator", "lead_moderator", "vip", "subscriber", "founder"].some(wears),
   };
 }
 

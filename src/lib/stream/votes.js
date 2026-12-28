@@ -13,7 +13,7 @@
    Pure and framework-free. Who may vote, how often and when: ballot.js.
    ==================================================================== */
 
-import { matchTyped } from "../model.js";
+import { foldTyped, matchTyped } from "../model.js";
 import { readNumber } from "../guess.js";
 import { readCell } from "./mapGrid.js";
 
@@ -31,9 +31,16 @@ const bare = (s) => tidy(s).replace(/^[!#("'[ ]+|[)\].,!?"' ]+$/g, "");
 
 /* ---- one of several options ---- */
 
-const LETTER_OR_DIGIT = /^(?:(?:vote|antwort|answer|option)[ :]*)?([a-z]|\d{1,2})$/;
+/**
+ * A letter or a digit, or the same one a few times: chats write "BBBB" and "b b b", not least because Twitch refuses
+ * the same line twice within half a minute. (More than six are no answer but a scream.)
+ */
+const LETTER_OR_DIGIT = /^(?:(?:vote|antwort|answer|option)[ :]*)?([a-z]|\d)(?: ?\1){0,5}$/;
 
-/** How else people say yes and no, up and down: the first option, then the second. */
+/**
+ * How else people say yes and no, up and down: the first option, then the second. No single letters besides A and B,
+ * which stand on the screen: "W", "F" and "L" are what a chat cheers and mourns with all evening.
+ */
 const SAYINGS = {
   truefalse: [
     ["true", "yes", "yep", "right", "correct", "wahr", "ja", "jo", "jup", "richtig", "stimmt", "✅", "✔", "☑"],
@@ -59,13 +66,8 @@ const SAYINGS = {
     ],
   ],
 };
-/** Single letters only as they are used in the language of the show: elsewhere, "W" and "L" are cheers and boos. */
-const LETTERS = {
-  truefalse: { en: ["t", "f"], de: ["w", "f"] },
-  higherlower: { en: ["h", "l"], de: ["h", "n"] },
-};
 
-function readOption(text, { options = [], type, lang }) {
+function readOption(text, { options = [], type }) {
   const said = bare(text);
   if (!said) return null;
   const own = options.findIndex((o) => bare(o) === said || (bare(o).length > 2 && matchTyped(said, o)));
@@ -73,7 +75,7 @@ function readOption(text, { options = [], type, lang }) {
   const sign = LETTER_OR_DIGIT.exec(said)?.[1];
   const place = !sign ? -1 : /\d/.test(sign) ? Number(sign) - 1 : sign.charCodeAt(0) - 97;
   if (place >= 0 && place < options.length) return place;
-  const saying = SAYINGS[type]?.findIndex((words, i) => words.includes(said) || LETTERS[type][lang]?.[i] === said);
+  const saying = SAYINGS[type]?.findIndex((words) => words.includes(said));
   return saying >= 0 ? saying : null;
 }
 
@@ -132,6 +134,31 @@ const readScale = (text, asked) => {
 
 /* ---- words ---- */
 
+const COUNTING = [
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty",
+  "null eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn fünfzehn sechzehn siebzehn achtzehn neunzehn zwanzig",
+];
+const IN_DIGITS = new Map(COUNTING.flatMap((words) => words.split(" ").map((word, n) => [word, String(n)])));
+/** (Only in front of something longer: "The Who" and "Die Hard" are nothing without it.) */
+const ARTICLE = /^(?:the|an?|der|die|das|den|dem|ein(?:e[mnrs]?)?) (?=.{5})/;
+/** What is left of an answer without what people add or leave out: "the Eiffel Tower", "Six". */
+const core = (s) => {
+  const words = tidy(s).replace(ARTICLE, "");
+  return IN_DIGITS.get(words) ?? words;
+};
+
+/**
+ * Is this one of the right answers? More generous than a phone's typed answers are: at the buzzer a host hears "Eiffel
+ * Tower" and lets it pass, and nobody can ask a viewer what they meant.
+ * @param {string} said
+ * @param {string[]} [answers]
+ */
+export const isRight = (said, answers = []) =>
+  answers.some((a) => matchTyped(said, a) || matchTyped(core(said), core(a)));
+
+/** Answers with the same key are the same answer, however they are written. */
+export const answerKey = (said) => foldTyped(core(said));
+
 /** Nobody types more than this for an answer. (A message may have 500 characters, and some are written to do harm.) */
 const TOO_LONG = 200;
 /** Longer than this, and it is a conversation. */
@@ -152,7 +179,7 @@ function readWords(text, { answers = [] }, whole) {
       .trim(),
   );
   // whatever it looks like: an answer may be "LOL", or the name of an emote, or ten words long
-  const right = [all, said].find((s) => answers.some((a) => matchTyped(s, a)));
+  const right = [all, said].find((s) => isRight(s, answers));
   if (right) return right;
   const low = tidy(said).replace(/[.!?, ]+$/, "");
   if (!low || /^[!/]/.test(low) || low.includes("@") || LINK.test(low) || NOISE.test(low)) return null;
