@@ -441,6 +441,17 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     }
   };
 
+  /** When the fish swims past behind the boards of a shaft, its lamp shines through the gaps between them. */
+  const drawGaps = (ctx, m, h, y) => {
+    ctx.fillStyle = "rgb(157 238 245 / 0.36)";
+    for (let row = 4; row < h; row += 5)
+      for (const reach of [15, 11, 7]) {
+        const far = Math.sqrt(Math.max(0, reach * reach - (row - 5) ** 2));
+        const from = Math.round(Math.max(m.x - half + 1, fish.x - far));
+        const to = Math.round(Math.min(m.x + half, fish.x + far));
+        if (to > from) ctx.fillRect(from, y + row, to - from, 1);
+      }
+  };
   /** The river goes through everything but the shafts, which are boarded up there. */
   const drawRiver = (ctx, which, now, top) => {
     const [r0, r1] = at.river;
@@ -455,6 +466,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
       const h = Math.min(r1, m.cut) - r0;
       if (h <= 0) continue;
       ctx.drawImage(earth[which], m.x - half, r0 + sky, wide, h, m.x - half, r0 - top, wide, h);
+      if (which === "dark") drawGaps(ctx, m, h, r0 - top);
       // not all the way through yet: then there is a floor to stand on
       if (m.cut < r1) for (const k of [0, 1]) box(ctx, m.x - half, r0 + h + k - top, wide, 1, TIMBER[which][k ? 3 : 1]);
     }
@@ -497,11 +509,15 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
   const drawLit = (ctx, now, t, top) => {
     vc.globalCompositeOperation = "source-over";
     vc.clearRect(0, 0, W, H + 1);
+    if (fish.y) {
+      const y = fish.y - 14 - top;
+      vc.drawImage(small, fish.x - 17, y);
+      for (const m of miners) if (m.cut > at.river[0]) vc.clearRect(m.x - half, y, wide, 36);
+    }
     for (const m of miners) {
       const mask = lights[Math.sin(t * 11 + m.i * 2.4) + Math.sin(t * 7.3 + m.i) > 0.6 ? 1 : 0];
       vc.drawImage(mask, Math.round(m.x - mask.width / 2), Math.round(m.y - 11 - mask.height / 2) - top);
     }
-    if (fish.y) vc.drawImage(small, fish.x - 17, fish.y + 4 - top - 18);
     if (mole.on) vc.drawImage(small, Math.round(mole.at) - 22, Math.round(mole.y) - 30 - top);
     // (that thin, the rock isn't: no lamp shines into the cave)
     const cave = at.cave - ROOF - top;

@@ -149,7 +149,7 @@ function planRace({ W, H, cast, max, round }) {
     if (n > 4 && seconds > 5) stops[drawn(4)] = stopAt(cast[drawn(4)], 0.44 + luck(3) * 0.08, 0.03);
   }
   return {
-    ...{ n, seconds, idle, luck, top, feet, max, room, rest, line, hurdles, puddles, lawns, guests, stops },
+    ...{ n, seconds, idle, luck, top, feet, room, rest, line, hurdles, puddles, lawns, guests, stops },
     ...{ speedAt, ranAt, placeAt, posts: postsOf(n, line) },
     crasher: drawn(1),
     slider: n > 1 ? drawn(2) : 0,
@@ -317,7 +317,7 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
   };
   /** The race is over: joy, a bath in the mud, or no breath left. */
   const arrived = (one, a, t) => {
-    if (a.to === show.max) return one.shot("rear", Math.floor(t * 9) % 4, 4, 2);
+    if (a.to === cast[0].to) return one.shot("rear", Math.floor(t * 9) % 4, 4, 2);
     if (a.to < a.from) return one.shot("lie", Math.floor(t * 3) % 4, 4, 2);
     const mood = ["wallow", "sit", "stand"][Math.floor(luck(a.i + 90) * 3)];
     return one.shot(mood, Math.floor(t * (mood === "stand" ? 12 : 6)) % 4, 4, 2);
@@ -576,10 +576,11 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
     () => splash(1),
   );
   for (let f = 0; f < LICK.frames; f++) show.later.push(() => cow(f));
-  // the print is as big as the room behind the line allows
+  // the print is as big as the room behind the line allows; for a small one (on a phone) the camera stands farther away
   const inside = { w: clamp(rest - 11, 24, 44), h: clamp(Math.round((rest - 11) * 0.8), 20, 35) };
+  const away = sub === 3 && inside.w < 34 ? 1.5 : 1; // (two of a pixel's three rows are left of it then)
   const print = paintPrint(inside.w, inside.h, P);
-  let photo = null;
+  const photos = []; // of everybody who has won
   let shotAt = null;
 
   /** Something that goes on for ever, seen from x on. */
@@ -720,11 +721,17 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
       if (!shotAt) {
         // what the camera sees is what is on the screen right now
         shotAt = t;
-        photo = makeCanvas(inside.w * sub, inside.h * sub);
-        const left = Math.max(0, Math.round((line - show.ran - inside.w * 0.84) * sub));
-        const above = Math.max(0, Math.round((feet[0] - inside.h + 3) * sub));
-        const { width: w, height: h } = photo;
-        photo.getContext("2d").drawImage(ctx.canvas, left, above, w, h, 0, 0, w, h);
+        const left = Math.max(0, Math.round((line - show.ran - inside.w * away * 0.84) * sub));
+        for (const a of cast) {
+          if (a.to < cast[0].to) break;
+          const photo = makeCanvas(inside.w * sub, inside.h * sub);
+          const { width: w, height: h } = photo;
+          const above = Math.max(0, Math.round((feet[a.i] - inside.h * away + 3) * sub));
+          const pc = photo.getContext("2d");
+          pc.imageSmoothingEnabled = false;
+          pc.drawImage(ctx.canvas, left, above, w * away, h * away, 0, 0, w, h);
+          photos.push(photo);
+        }
         sound("sparkle");
         for (let k = 0; k < 16; k++)
           fx.add({
@@ -746,12 +753,19 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
         ctx.fillRect(0, 0, W, H);
         ctx.globalAlpha = 1;
       }
-      const f = settleDown((since - 0.3) / 0.45);
-      if (f <= 0) return;
-      const x = snap(midX + (W - print.width - 2 - midX) * f);
-      const y = snap(midY + (Math.min(H - print.height - 3, feet[0] + 12) - midY) * f - Math.sin(f * Math.PI) * 10);
-      ctx.drawImage(print, x, y);
-      ctx.drawImage(photo, x + 3, y + 3, inside.w, inside.h);
+      // the prints fly to the lanes of those they show; many of them make a pile
+      const lowest = H - print.height - 3;
+      const y0 = Math.min(lowest, feet[0] + 12);
+      const apart = Math.min((lowest - y0) / Math.max(1, photos.length - 1), H / show.n);
+      const pause = Math.min(0.14, 0.5 / photos.length);
+      photos.forEach((photo, k) => {
+        const f = settleDown((since - 0.3 - k * pause) / 0.45);
+        if (f <= 0) return;
+        const x = snap(midX + (W - print.width - 2 - (k % 2) * 3 - midX) * f);
+        const y = snap(midY + (y0 + k * apart - midY) * f - Math.sin(f * Math.PI) * 10);
+        ctx.drawImage(print, x, y);
+        ctx.drawImage(photo, x + 3, y + 3, inside.w, inside.h);
+      });
     },
   };
 };
