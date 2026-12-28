@@ -20,7 +20,8 @@ export const legal = {
     "legal.forget.save.one": "Save my quiz as a file first",
     "legal.forget.save.many": "Save all {n} quizzes as files first",
     "legal.forget.several": "If your browser asks whether it may save several files, allow it.",
-    "legal.forget.saved": "Saved. The files are among your downloads, and “Import” on the home page brings them back.",
+    "legal.forget.saved":
+      "Have a quick look at your downloads to see that everything is there. “Import” on the home page brings your quizzes back later.",
     "legal.forget.yes": "Delete everything",
     "legal.forget.unsaved": "Delete without saving",
     "legal.forget.done": "Done. This page no longer remembers anything on this device.",
@@ -77,7 +78,7 @@ export const legal = {
     "legal.forget.save.many": "Alle {n} Quizze vorher als Dateien sichern",
     "legal.forget.several": "Fragt dein Browser, ob er mehrere Dateien speichern darf, erlaub es ihm.",
     "legal.forget.saved":
-      "Gesichert. Die Dateien liegen bei deinen Downloads, und mit „Importieren“ auf der Startseite holst du sie zurück.",
+      "Schau kurz bei deinen Downloads nach, ob alles da ist. Mit „Importieren“ auf der Startseite holst du deine Quizze später zurück.",
     "legal.forget.yes": "Alles löschen",
     "legal.forget.unsaved": "Ohne Sichern löschen",
     "legal.forget.done": "Erledigt. Diese Seite weiß auf diesem Gerät nichts mehr.",
