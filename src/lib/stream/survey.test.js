@@ -103,6 +103,8 @@ describe("the answers of a chat", () => {
     const lines = ["a: Erika Musterfrau", "b: M.u.s.t.e.r.f.r.a.u", "c: ham, B1elefeld", "a: corn"];
     expect(hear(survey, lines)).toEqual([null, null, "new", "new"]);
     expect(survey.groups().map((g) => g.said)).toEqual(["Ham", "Corn"]);
+    const short = ["a: Ulm", "b: Ul m", "c: Uuuuulm", "d: Ul🍕m", "e: Ulme"];
+    expect(board(asked(short, { secret: makeNameFilter(["ulm"]) }))).toEqual(["Ulme 1"]);
   });
 
   it("stand on the board as the careful ones have written them", () => {
@@ -284,6 +286,27 @@ describe("rude words", () => {
     expect(board(survey)).toEqual(["Shit 3", "Ham 2"]);
     survey.hide(keyOf(survey, "Shit"));
     expect(survey.groups()[0]).toMatchObject({ said: "Shit", hidden: true, filtered: false }); // (now the host has said so)
+  });
+
+  it("are found in pieces as well, or with a letter left out", async () => {
+    const survey = asked(["a: sh it", "b: shiiiiit", "c: Sh🍕it", "d: Sh*t", "e: Sh*t", "f: ham"], {
+      unwanted: await loadNameFilter(),
+    });
+    expect(board(survey)).toEqual(["Ham 1"]);
+  });
+
+  it("are what most people have written: nobody can smuggle one in, or lock out an answer, for all others", async () => {
+    const unwanted = await loadNameFilter();
+    for (const [troll, text, isLeftOut] of [
+      ["sh it", "shit", true],
+      ["kl ass e", "klasse", false],
+      ["cock tail", "cocktail", false],
+    ]) {
+      const survey = asked([`troll: ${troll}`], { unwanted });
+      survey.groups(); // (the host's page is drawn)
+      hear(survey, crowd(5, text));
+      expect(survey.groups()).toMatchObject([{ people: 6, hidden: isLeftOut }]);
+    }
   });
 
   it("don't get onto the board as another spelling of something", async () => {

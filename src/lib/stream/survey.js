@@ -74,6 +74,10 @@ const spelledOut = (said) => keyOf(said.normalize("NFC").replace(/[äöü]/gi, "
  */
 const HARMLESS =
   /\b(?:eier|esel|fehler|felgen|flat|glocke|huhn|hunde|kokos|kuemmel|kummer|lust|lustig|mist|nuesse|pfoten|stiche|ziegen)\b|huendchen|knochen|knospen|knueppel|metzger|phantasievoll|scherben|schrauben|splitter|twinkie|wahnsinn/g;
+/** "Sh*t": whoever leaves a letter out knows why. */
+const CENSORED = /\p{L}\*+\p{L}/u;
+/** What a filter looks at: an answer as it is written, and its letters alone, or "sh it" and "shiiiit" would get past. */
+const looksOf = (said) => [said, keyOf(said)];
 
 /* ---- how an answer is written on the board ---- */
 
@@ -191,12 +195,15 @@ export function openSurvey({
   const asked = /\p{L}\s+\p{L}/u.test(question) && foldTyped(question); // (a single word may be part of an answer)
   const people = new Map(); // user → [{ said, key, at, messages }]
   const edits = []; // what the host has done, one after the other; each is a list of steps
-  const rude = new Map(); // key → is it left out from the start?
+  const rude = new Map(); // said → is it left out from the start?
   let view = null; // how things stand, until something changes
 
-  const isRude = ({ key, said }) => {
-    if (!rude.has(key)) rude.set(key, unwanted(plain(said).replace(HARMLESS, " ")));
-    return rude.get(key);
+  // (By what most people have written, not by the key: with that, the first one to write "sh it" or "kl ass e" would
+  // decide for everybody who writes it properly.)
+  const isRude = ({ said }) => {
+    const strikes = (look) => unwanted(plain(look).replace(HARMLESS, " "));
+    if (!rude.has(said)) rude.set(said, CENSORED.test(said) || looksOf(said).some(strikes));
+    return rude.get(said);
   };
 
   /** Everything that was said, by its key. */
@@ -314,7 +321,7 @@ export function openSurvey({
     take(message, at) {
       if (at > ends || message.bot || !message.user) return null;
       if (asked && foldTyped(message.text).includes(asked)) return null;
-      const answers = answersIn(message).filter((said) => !secret(said));
+      const answers = answersIn(message).filter((said) => !looksOf(said).some(secret));
       if (!answers.length) return null;
       const mine = people.get(message.user) ?? [];
       const before = mine.length;
