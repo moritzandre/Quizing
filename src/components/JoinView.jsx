@@ -1133,7 +1133,11 @@ export default function JoinView({ code }) {
       <div className="mx-auto mb-3 w-full max-w-md shrink-0 px-4">
         <div className={BAR}>
           <h1 className="px-1.5 py-1.5 font-pixel text-xs leading-tight text-stone-900 dark:text-stone-50">
-            QUIZ<span className="text-indigo-600 dark:text-indigo-300"> NIGHT</span>
+            QUIZ
+            <span className="text-indigo-600 dark:text-indigo-300 farm:text-indigo-700 farm:dark:text-indigo-300">
+              {" "}
+              NIGHT
+            </span>
           </h1>
           <div className="flex items-center gap-1">
             <span

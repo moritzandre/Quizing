@@ -323,6 +323,25 @@ const BALES = {
   silver: ["#fdf8dd", "#e6dcb4", "#c3b68b", "#948760", "#5c5238"],
   bronze: ["#ffd6a1", "#eda75f", "#c97b3a", "#935022", "#5a2f14"],
 };
+
+/** A slice of a tree trunk, with the bark still on it: what the place is burnt into. */
+function slice(w, h) {
+  const p = paper(w, h);
+  const far = (x, y) => (Math.abs((2 * x + 1) / w - 1) ** 2.7 + Math.abs((2 * y + 1) / h - 1) ** 2.7) ** (1 / 2.7);
+  const inside = (x, y) => far(x, y) <= 1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!inside(x, y)) continue;
+      const rim = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+      const lit = !inside(x - 2, y) || !inside(x, y - 2);
+      const bark = lit || !inside(x + 2, y) || !inside(x, y + 2);
+      // the year rings; they aren't quite round, and where the numeral stands they are faint
+      const ring = Math.abs(((far(x + (y % 3 ? 0 : 0.4), y) * w) / 5) % 1) < 0.24;
+      dot(p, x, y, rim ? DAY.line : bark ? (lit ? WOOD[2] : WOOD[3]) : ring ? "#f3d9a8" : "#fbecca");
+    }
+  return p;
+}
+
 /* ---- what grows on the upper beam of a frame, season by season ----
    Every plant has a small drawing, a bigger one and the finished one. A sprig is a handful of
    them on a tendril, each with its own moment to come out. */
@@ -558,9 +577,9 @@ function grain() {
   return p;
 }
 /** A nail that sits a little deep in the wood. */
-const nail = () => {
+const nail = ([a, b, c]) => {
   const p = paper(4, 4);
-  stamp(p, [".ss.", "sabs", "sbcs", ".ss."], 0, 0, { a: TIN[0], b: TIN[1], c: TIN[2], s: "#2b120a6b" });
+  stamp(p, [".ss.", "sabs", "sbcs", ".ss."], 0, 0, { a, b, c, s: "#2b120a6b" });
   return p;
 };
 
@@ -653,10 +672,13 @@ const pictures = {
   "winter-b": snow(8, [[17, 11, 4.6]]),
   guest: guest(),
   grain: grain(),
-  nail: nail(),
+  nail: nail(TIN),
+  "nail-night": nail(["#a08d74", "#75634e", "#4a3b2c"]),
   knob: knob(DAY),
   tick: tick(),
   ...Object.fromEntries(Object.entries(BALES).map(([metal, straw]) => [`bales-${metal}`, bales(straw)])),
+  slice: slice(20, 17),
+  "slice-big": slice(28, 23),
 };
 mkdirSync(OUT, { recursive: true });
 for (const [name, picture] of Object.entries(pictures)) {

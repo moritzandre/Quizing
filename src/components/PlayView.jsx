@@ -172,7 +172,7 @@ const FOOT =
 /** What is being asked. Its width goes with the size of the letters. */
 const Question = ({ big = false, children }) => (
   <h2
-    className={`qn-headline mx-auto w-full max-w-[18em] shrink-0 text-balance font-bold leading-snug tracking-tight farm:short:max-w-[26em] [.qn-present_&]:max-w-[12.8em] ${
+    className={`qn-headline mx-auto w-full max-w-[18em] shrink-0 text-balance font-bold leading-snug tracking-tight farm:short:max-w-[26em] farm:short:leading-tight [.qn-present_&]:max-w-[12.8em] ${
       big ? "text-3xl md:text-5xl short:md:text-4xl" : "text-2xl md:text-4xl short:md:text-3xl"
     }`}
   >
@@ -1509,7 +1509,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
       <Swap
         id={id}
         still={launching}
-        className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 farm:pt-[calc(var(--art)*9)] ${width}`}
+        className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 farm:pt-[calc(var(--art)*9)] farm:short:pt-[calc(var(--art)*7)] ${width}`}
       >
         {content}
       </Swap>
@@ -1796,7 +1796,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   const auction = round.type === "whoknows";
   const Shortcuts = (
     <p
-      className={`mb-2 mt-1 hidden shrink-0 text-center text-xs farm:mb-4 md:block ${ON_SCENE} ${auction && !over ? "invisible" : ""}`}
+      className={`mb-2 mt-1 hidden shrink-0 text-center text-xs farm:mb-4 farm:short:mb-3 md:block ${ON_SCENE} ${auction && !over ? "invisible" : ""}`}
     >
       {t("play.shortcuts", {
         keys: [
@@ -1861,7 +1861,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
     game.revealed ? (
       <>
         {text != null && (
-          <InSight as="p" lead className={`${answerText} mt-8 ${size}`}>
+          <InSight as="p" lead className={`${answerText} mt-8 farm:short:mt-5 ${size}`}>
             {text}
           </InSight>
         )}
@@ -1979,7 +1979,9 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
           ))}
         </div>
         {game.revealed && (
-          <p className={`mb-[-1.25rem] mt-8 font-pixel text-[10px] uppercase tracking-widest ${ON_SCENE}`}>
+          <p
+            className={`mb-[-1.25rem] mt-8 font-pixel text-[10px] uppercase tracking-widest farm:short:mb-[-0.5rem] farm:short:mt-5 ${ON_SCENE}`}
+          >
             {t("play.theConnection")}
           </p>
         )}

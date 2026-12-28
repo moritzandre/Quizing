@@ -32,17 +32,17 @@ const STEPS = [
   {
     height: 8.3,
     metal: "bg-[linear-gradient(100deg,#b8730c,#f8c22e_20%,#fff0a6_40%,#f2ae1c_64%,#a35f08)] text-[#7a4a06]",
-    edge: "bg-[linear-gradient(100deg,#e59a16,#ffe27a_25%,#fffbe0_45%,#ffd34d_70%,#d78a10)] text-[#7a4a06] farm:from-[#ffdf72] farm:to-[#eda82c]",
+    edge: "bg-[linear-gradient(100deg,#e59a16,#ffe27a_25%,#fffbe0_45%,#ffd34d_70%,#d78a10)] text-[#7a4a06] farm:bg-linear-to-b farm:from-[#ffdf72] farm:to-[#eda82c] farm:text-[#4d2c04]",
   },
   {
     height: 6.6,
     metal: "bg-[linear-gradient(100deg,#68748f,#bfc9da_20%,#f7f9fd_40%,#aebace_64%,#5a6680)] text-[#475069]",
-    edge: "bg-[linear-gradient(100deg,#97a3ba,#e6ebf4_25%,#ffffff_45%,#d3dbe8_70%,#8995ad)] farm:from-[#e6eff0] farm:to-[#a9bdc3]",
+    edge: "bg-[linear-gradient(100deg,#97a3ba,#e6ebf4_25%,#ffffff_45%,#d3dbe8_70%,#8995ad)] farm:bg-linear-to-b farm:from-[#e6eff0] farm:to-[#a9bdc3]",
   },
   {
     height: 5.2,
     metal: "bg-[linear-gradient(100deg,#7a3d1b,#d6813f_20%,#fac99c_40%,#bf672a_64%,#6a3214)] text-[#5e2c11]",
-    edge: "bg-[linear-gradient(100deg,#b0622c,#f3ad75_25%,#ffe2c7_45%,#e2935a_70%,#a05524)] farm:from-[#f0a56b] farm:to-[#c06f35]",
+    edge: "bg-[linear-gradient(100deg,#b0622c,#f3ad75_25%,#ffe2c7_45%,#e2935a_70%,#a05524)] farm:bg-linear-to-b farm:from-[#f0a56b] farm:to-[#c06f35]",
   },
 ];
 

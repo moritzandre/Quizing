@@ -152,6 +152,9 @@
 }
 /* Night: dark walnut by lamplight. */
 .farm.dark {
+  --color-stone-50: #fff8e8;
+  --color-stone-100: #fcf1de;
+  --color-stone-200: #f4e4c8;
   --color-stone-300: #e8d5b4;
   --color-stone-400: #c9ab84;
   --color-stone-500: #b3926c;
@@ -238,8 +241,8 @@
   }
   @media (max-height: 740px) {
     .farm .qn-headline {
-      margin-bottom: calc(var(--art) * 5);
-      padding-block: 0.08em 0.14em;
+      margin-bottom: calc(var(--art) * 3);
+      padding-block: 0.12em 0.06em;
     }
   }
   .farm :is(.qn-panel, .qn-headline) {
@@ -302,6 +305,12 @@
 }
 .farm .qn-panel .qn-headline::before {
   content: none;
+}
+/* (In a small window there is less room above a signboard.) */
+@media (max-height: 740px) {
+  .farm .qn-headline::before {
+    top: calc(var(--art) * -7);
+  }
 }
 /* No two cards of a list look alike. */
 .farm .qn-panel:nth-child(even)::before {
@@ -482,6 +491,7 @@
 .farm .opacity-60:is(.border, .border-2) {
   --qn-rim: #b99a68;
   --qn-lip: #94723f;
+  --color-stone-400: #5b4226; /* (how many have picked it) */
   opacity: 1;
   color: #5b4226;
   background-color: #e0c999;
@@ -489,6 +499,7 @@
 .farm.dark .opacity-60:is(.border, .border-2) {
   --qn-rim: #3a2817;
   --qn-lip: #0b0705;
+  --color-stone-400: #a98863;
   color: #a98863;
   background-color: #1c120a;
 }
@@ -527,10 +538,17 @@
       calc(100% - var(--art) * 1.5) calc(100% - var(--art) * 1.5),
       0 0;
     background-size:
-      calc(var(--art) * 4), calc(var(--art) * 4), calc(var(--art) * 4), calc(var(--art) * 4), calc(var(--art) * 96);
+      var(--wide) calc(var(--art) * 4),
+      var(--wide) calc(var(--art) * 4),
+      var(--wide) calc(var(--art) * 4),
+      var(--wide) calc(var(--art) * 4),
+      calc(var(--art) * 96);
     background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat;
     box-shadow: 0 var(--art) 0 var(--qn-wood-deep);
     image-rendering: pixelated;
+  }
+  .farm.dark .qn-plate.border {
+    --nail: url("./components/farm/ui/nail-night.png");
   }
   /* Labels are cut from wood, with a darker edge below. */
   .farm :where(.rounded-full:is([class*="px-"], [class*="pr-"])) {
@@ -652,6 +670,18 @@
     calc(var(--art) * 72) calc(var(--art) * 32),
     auto;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+  image-rendering: pixelated;
+}
+/* A smaller one of a single colour is painted wood, too: right or wrong, points to give and to take. */
+.farm button:is(.bg-emerald-500, .bg-emerald-600, .bg-red-600, .bg-indigo-600) {
+  background-image:
+    linear-gradient(rgb(255 240 205 / 0.36) var(--art), transparent var(--art)),
+    linear-gradient(to top, rgb(43 18 10 / 0.32) var(--art), transparent var(--art)),
+    url("./components/farm/ui/grain.png");
+  background-size:
+    auto,
+    auto,
+    calc(var(--art) * 72) calc(var(--art) * 32);
   image-rendering: pixelated;
 }
 /* As long as it can't be pressed, it hasn't been painted yet. */
@@ -780,23 +810,41 @@
 .farm .qn-step[data-place="2"] {
   background-image: url("./components/farm/ui/bales-bronze.png");
 }
+/* At night they lie in the light of the lanterns. */
 .farm.dark .qn-step {
-  background-color: #a9b7ba;
+  background-color: #cfa687;
   background-blend-mode: multiply;
 }
-/* The number is painted on with a stencil: on straw it needs an edge. */
+.farm.dark .qn-step[data-place="1"] {
+  background-color: #a3a1b4;
+}
+.farm.dark .qn-step[data-place="2"] {
+  background-color: #b99a92;
+}
+/* The place is burnt into a slice of a tree trunk. */
+.farm .qn-step {
+  gap: 0.25em;
+}
+.farm .qn-step[data-place="0"] {
+  gap: 0.6em;
+}
 .farm .qn-place {
-  --edge: 0.07em;
-  color: #7c261d;
-  text-shadow:
-    var(--edge) 0 #fff3dc,
-    calc(-1 * var(--edge)) 0 #fff3dc,
-    0 var(--edge) #fff3dc,
-    0 calc(-1 * var(--edge)) #fff3dc,
-    var(--edge) var(--edge) #fff3dc,
-    calc(-1 * var(--edge)) var(--edge) #fff3dc,
-    var(--edge) calc(-1 * var(--edge)) #fff3dc,
-    calc(-1 * var(--edge)) calc(-1 * var(--edge)) #fff3dc;
+  display: grid;
+  width: 2.5em;
+  height: 2.125em;
+  place-items: center;
+  padding: 0.2em 0 0 0.2em; /* (a numeral of this font has some room on its right and below it) */
+  color: #6d2814;
+  text-shadow: none;
+  background: url("./components/farm/ui/slice.png") 0 0 / 100% 100%;
+}
+.farm .qn-step[data-place="0"] .qn-place {
+  width: 3.5em;
+  height: 2.875em;
+  background-image: url("./components/farm/ui/slice-big.png");
+}
+.farm.dark .qn-step > :is(.qn-place, .qn-plank) {
+  filter: brightness(0.86);
 }
 .farm .qn-chase {
   background-image:

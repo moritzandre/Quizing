@@ -441,7 +441,7 @@ export function Button({ variant = "dark", className = "", children, ...props })
   const off =
     "disabled:bg-stone-200 disabled:bg-none disabled:text-stone-400 disabled:shadow-none dark:disabled:bg-stone-800 dark:disabled:text-stone-500";
   const variants = {
-    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d] farm:bg-linear-to-b farm:from-[#c9592f] farm:to-[#a03f1f] farm:shadow-[0_4px_0_0_#6d2814]",
+    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d] farm:bg-linear-to-b farm:from-[#c9592f] farm:via-[#b04a26] farm:via-30% farm:to-[#963a1c] farm:shadow-[0_4px_0_0_#6d2814]",
     accent:
       "qn-key text-white hover:brightness-115 bg-linear-to-b from-sky-500 to-blue-700 shadow-[0_4px_0_0_#173a8f] xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_4px_0_0_#14532d] farm:from-[#4b801d] farm:to-[#3b6914] farm:shadow-[0_4px_0_0_#2f5311]",
     outline:
@@ -509,7 +509,7 @@ export function Segments({ options, value, onChange, label, className = "" }) {
     >
       <span
         aria-hidden
-        className="absolute inset-y-1 left-1 rounded-lg bg-violet-600 transition-transform duration-500 ease-spring xmas:bg-red-700 farm:bg-linear-to-b farm:from-[#c04f28] farm:to-[#a03f1f] farm:shadow-[inset_0_2px_0_rgb(255_240_205/0.35),inset_0_-2px_0_#6d2814]"
+        className="absolute inset-y-1 left-1 rounded-lg bg-violet-600 transition-transform duration-500 ease-spring xmas:bg-red-700 farm:bg-linear-to-b farm:from-[#c04f28] farm:via-[#ad4824] farm:via-30% farm:to-[#963a1c] farm:shadow-[inset_0_2px_0_rgb(255_240_205/0.35),inset_0_-2px_0_#6d2814]"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }}
       />
       {options.map(({ key, label: text, icon: Icon }) => (
