@@ -122,7 +122,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "show",
                 name: "As the host of a show: who plays along in the chat",
-                more: "names and points, and who [doesn't want to play](#/privacy/viewers)",
+                more: "names, points and the latest answers, and who [doesn't want to play](#/privacy/viewers)",
                 cells: [
                   "so that a reload costs nobody their points",
                   "until the show is over; if nobody ends it, it expires after 12 hours",
@@ -197,10 +197,10 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "Your answer",
-                more: "with your name and your Twitch id",
+                more: "with your name and your Twitch id. Where words are typed, almost any short message is taken for one",
                 cells: [
-                  "so that everybody counts only once",
-                  "until the next question; if a round only gives its answers at the end, until then",
+                  "so that everybody counts only once, even if the stream is behind",
+                  "until the answer is out, and one question longer",
                 ],
               },
               {

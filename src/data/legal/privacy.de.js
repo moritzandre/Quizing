@@ -120,7 +120,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "show",
                 name: "Als Host einer Show: wer im Chat mitspielt",
-                more: "Namen und Punkte, und wer [nicht mitspielen will](#/privacy/viewers)",
+                more: "Namen, Punkte und die letzten Antworten, und wer [nicht mitspielen will](#/privacy/viewers)",
                 cells: [
                   "damit ein Neuladen niemanden seine Punkte kostet",
                   "bis zum Ende der Show; beendet sie niemand, verfällt es nach 12 Stunden",
@@ -195,10 +195,10 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "Deine Antwort",
-                more: "mit deinem Namen und deiner Twitch-Nummer",
+                more: "mit deinem Namen und deiner Twitch-Nummer. Wo man Wörter tippt, gilt fast jede kurze Nachricht als eine",
                 cells: [
-                  "damit jeder nur einmal zählt",
-                  "bis zur nächsten Frage; wird erst am Ende einer Runde aufgelöst, bis dahin",
+                  "damit jeder nur einmal zählt, auch wenn der Stream hinterherhinkt",
+                  "bis zur Auflösung, und noch eine Frage länger",
                 ],
               },
               {
