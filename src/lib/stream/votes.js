@@ -1,0 +1,190 @@
+/* ====================================================================
+   WHAT A MESSAGE MEANS AS AN ANSWER
+   --------------------------------------------------------------------
+   Viewers don't learn commands: they type the answer the way they would
+   say it. "B", "b)", "!b", "2" and the option's own words are the same
+   vote; "ca. 4k" is a number, "K7" a place on the map.
+
+   Apart from emotes, the whole message has to be the answer. That is what
+   keeps ordinary chatting out of the count (measured with 8,721 messages:
+   0.2 % of them would have been votes), and it is why signs are only taken
+   off where people put them around an answer: "<3" is no 3, ":D" no D.
+
+   Pure and framework-free. Who may vote, how often and when: ballot.js.
+   ==================================================================== */
+
+import { matchTyped } from "../model.js";
+import { readNumber } from "../guess.js";
+import { readCell } from "./mapGrid.js";
+
+/** One spelling for what looks alike: small letters, keycaps and circled digits as digits, nothing invisible. */
+const tidy = (s) =>
+  String(s ?? "")
+    .normalize("NFKC")
+    .replace(/[\p{C}\u20E3\uFE0F\u115F\u1160\u2800\u3164]/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Without what people put around an answer: "!b", "#2", "(b)", "b)", "b!!". */
+const bare = (s) => tidy(s).replace(/^[!#("'[ ]+|[)\].,!?"' ]+$/g, "");
+
+/* ---- one of several options ---- */
+
+const LETTER_OR_DIGIT = /^(?:(?:vote|antwort|answer|option)[ :]*)?([a-z]|\d{1,2})$/;
+
+/** How else people say yes and no, up and down: the first option, then the second. */
+const SAYINGS = {
+  truefalse: [
+    ["true", "yes", "yep", "right", "correct", "wahr", "ja", "jo", "jup", "richtig", "stimmt", "✅", "✔", "☑"],
+    ["false", "no", "nope", "wrong", "falsch", "nein", "nö", "ne", "nee", "stimmt nicht", "❌", "✖", "❎"],
+  ],
+  higherlower: [
+    ["higher", "high", "up", "more", "over", "höher", "hoeher", "hoch", "mehr", "drüber", "⬆", "↑", "🔼", "🔺"],
+    [
+      "lower",
+      "low",
+      "down",
+      "less",
+      "under",
+      "niedriger",
+      "tiefer",
+      "runter",
+      "weniger",
+      "drunter",
+      "⬇",
+      "↓",
+      "🔽",
+      "🔻",
+    ],
+  ],
+};
+/** Single letters only as they are used in the language of the show: elsewhere, "W" and "L" are cheers and boos. */
+const LETTERS = {
+  truefalse: { en: ["t", "f"], de: ["w", "f"] },
+  higherlower: { en: ["h", "l"], de: ["h", "n"] },
+};
+
+function readOption(text, { options = [], type, lang }) {
+  const said = bare(text);
+  if (!said) return null;
+  const own = options.findIndex((o) => bare(o) === said || (bare(o).length > 2 && matchTyped(said, o)));
+  if (own >= 0) return own; // the option's own words come first: "3" may be what stands at place 4
+  const sign = LETTER_OR_DIGIT.exec(said)?.[1];
+  const place = !sign ? -1 : /\d/.test(sign) ? Number(sign) - 1 : sign.charCodeAt(0) - 97;
+  if (place >= 0 && place < options.length) return place;
+  const saying = SAYINGS[type]?.findIndex((words, i) => words.includes(said) || LETTERS[type][lang]?.[i] === said);
+  return saying >= 0 ? saying : null;
+}
+
+/* ---- numbers ---- */
+
+const THOUSANDS = [
+  [/^(?:k|tsd|tausend|thousands?)$/, 1e3],
+  [/^(?:mio|mill?|millions?|millionen)$/, 1e6],
+  [/^(?:mrd|milliarden?|bn|billions)$/, 1e9],
+  [/^billionen$/, 1e12],
+];
+const timesOf = (word, lang) =>
+  word === "billion" ? (lang === "de" ? 1e12 : 1e9) : THOUSANDS.find(([name]) => name.test(word))?.[1];
+
+const UNITS = new Set(
+  (
+    "% prozent percent € eur euro euros $ usd dollar dollars £ cent ct ° °c °f grad degrees " +
+    "km m cm mm kilometer kilometers kilometre kilometres meter meters metre metres zentimeter centimeters meilen miles mi ft feet " +
+    "km² m² ha hektar t tonne tonnen tons kg g mg kilo kilos kilogramm gramm grams lbs pounds l ml liter liters litre litres " +
+    "km/h kmh mph m/s jahr jahre jahren years year tag tage days day std h stunden stunde hours hour min minuten minutes sek s " +
+    "sekunden seconds sec mal times stück pieces leute menschen people einwohner"
+  ).split(" "),
+);
+
+const ROUGHLY =
+  /^(?:(?:ca|circa|approx|approximately|about|around|roughly|etwa|ungefähr|ungefaehr|rund|knapp|fast|so|vielleicht|maybe|i guess|ich sag|ich sage|tippe)\b\.?|[~≈])\s*/;
+const AMOUNT =
+  /^([-−–+]?(?:\d{1,3}(?:[ '’]\d{3})+(?:[.,]\d+)?|\d[\d.,]*|[.,]\d+)) ?([\p{L}%€$£°][\p{L}%€$£°/²³]*)?\.?(?: ([\p{L}%€$£°][\p{L}%€$£°/²³]*))?$/u;
+
+/**
+ * An amount as people write it: "4.000", "ca. 4k", "4,5 Mio €", "1492!".
+ * @param {string} text
+ * @param {{unit?: string, lang?: string}} [asked] what the question counts in ("Mio. €": then "5 Mio" is 5)
+ * @returns {number|null}
+ */
+export function readAmount(text, { unit = "", lang = "en" } = {}) {
+  let said = tidy(text).replace(/^[!# ]+|[!? ]+$/g, "");
+  for (let i = 0; i < 2; i++) said = said.replace(ROUGHLY, "");
+  const [, digits, ...words] = AMOUNT.exec(said) ?? [];
+  const value = digits && readNumber(digits, lang);
+  if (typeof value !== "number") return null;
+  const behind = words.filter(Boolean);
+  const own = tidy(unit).split(/[ .]+/);
+  const times = timesOf(behind[0], lang);
+  if (times) behind.shift();
+  if (behind.some((word) => !UNITS.has(word) && !own.includes(word))) return null; // "2 beers please"
+  const inUnit = own.map((word) => timesOf(word, lang)).find(Boolean) ?? 1;
+  // (0.1 × 3 isn't 0.3 for a computer)
+  return times ? Number(((value * times) / inUnit).toPrecision(15)) : value;
+}
+
+const readScale = (text, asked) => {
+  const n = readAmount(text, { ...asked, unit: "" });
+  return n != null && n >= 0 && n <= 100 ? n : null;
+};
+
+/* ---- words ---- */
+
+/** Nobody types more than this for an answer. (A message may have 500 characters, and some are written to do harm.) */
+const TOO_LONG = 200;
+/** Longer than this, and it is a conversation. */
+const LONGEST = 60;
+const MOST_WORDS = 8;
+const LINK = /https?:|www\.|\w\.(?:com|net|org|tv|gg|de|ly|io)\b/;
+/** What a chat says all the time, and what nobody means as an answer (unless it is the answer). */
+const NOISE =
+  /^(?:l+o+l+|l+u+l+[wz]?|lma+o+|lmfao|rofl|kek\w*|x+d+|omega\w*|pog\w*|monka\w*|pepe\w*|sadge|copium|clap|based|cringe|gg+|ggwp|wp|ez|nt|nice|wow|omg|wtf|wth|bruh|true|same|yes|no|yep|nope|ja|nein|doch|ok|okay|idk|kp|ka|keine ahnung|no idea|no clue|weiß nicht|was|what|wie|hä+|huh|hm+|ah+|oh+|ach so|achso|first|last|skip|next|easy|leicht|schwer|hard|f|w|l|a*(?:h+[aei]+|ja+){2,}h*|\d|[^\p{L}\p{N}]+)$/u;
+const OPENING =
+  /^(?:(?:ich (?:glaube?|denke?|sage?|tippe(?: auf)?|würde sagen)|i(?:'d| would)? (?:think|guess|say)|(?:das|es|dat) (?:ist|sind|war|is)|(?:ist|is|war) (?:es|das|it|that)|it'?s|that'?s|vielleicht|maybe|probably|bestimmt|sicher|definitely|safe|antwort|answer)\b[:,]? )+/;
+
+function readWords(text, { answers = [] }, whole) {
+  const [said, all] = [text, whole].map((s) =>
+    String(s ?? "")
+      .replace(/[\p{Cf}\p{Cc}]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
+  // whatever it looks like: an answer may be "LOL", or the name of an emote, or ten words long
+  const right = [all, said].find((s) => answers.some((a) => matchTyped(s, a)));
+  if (right) return right;
+  const low = tidy(said).replace(/[.!?, ]+$/, "");
+  if (!low || /^[!/]/.test(low) || low.includes("@") || LINK.test(low) || NOISE.test(low)) return null;
+  const opening = OPENING.exec(low)?.[0].length ?? 0;
+  const answer = said.slice(opening);
+  return answer.length <= LONGEST && answer.split(" ").length <= MOST_WORDS ? answer : null;
+}
+
+/**
+ * How the phones are asked is how a chat is asked, too (see `phase` in useRoom.js).
+ */
+const READ = new Map([
+  ["choice", readOption],
+  ["number", readAmount],
+  ["slider", readScale],
+  ["map", readCell],
+  ["text", readWords],
+  ["buzz", readWords],
+]);
+
+/**
+ * What a message means as an answer to a question.
+ * @param {{text: string, words?: string}} message as `chatMessage` makes it: `words` are without emotes
+ * @param {{phase: string, type?: string, options?: string[], unit?: string, answers?: string[], lang?: string}} asked
+ *   `type` = the round's (true/false and higher/lower have words of their own); `answers` = everything that would be
+ *   right, so that no right answer is taken for chatting
+ * @returns {number|string|null} the option's number, a number, a field of the map, or the words; null = it is no answer
+ */
+export function readVote({ text, words = text }, asked) {
+  const read = READ.get(asked.phase);
+  if (!read || text.length > TOO_LONG) return null;
+  if (read === readWords) return read(words, asked, text);
+  // as it is first: an option may be called like an emote
+  return read(text, asked) ?? (words === text ? null : read(words, asked));
+}
