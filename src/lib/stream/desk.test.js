@@ -5,7 +5,7 @@ import { translate } from "../../i18n/strings.js";
 import "../../i18n/show/account.js";
 
 const NOVA = { id: "1", login: "nova_plays", name: "Nova_Plays" };
-const ALL = [...new Set(Object.values(EXTRAS).flatMap(({ needs }) => needs))];
+const ALL = ["user:read:chat", ...new Set(Object.values(EXTRAS).flatMap(({ needs }) => needs))];
 const t = (key, vars) => translate("en", key, vars);
 
 /* An account as the desk sees it. What Twitch is asked for is kept, with the second it came in. */
@@ -186,6 +186,13 @@ describe("the desk", () => {
       await pass(15);
       expect(asked.pop()).toMatchObject({ to: "PATCH /predictions", body: { status: "CANCELED" } });
     }
+  });
+
+  it("reads the chats with the account of whoever is logged in", () => {
+    open();
+    const official = vi.fn(() => ({ close: () => {} }));
+    desk.openChat(["anna"], {}, { official, every }).close();
+    expect(official.mock.calls[0]).toEqual([["anna"], expect.any(Object), { account, every }]);
   });
 
   it("makes a clip with the host's title, or without one", async () => {

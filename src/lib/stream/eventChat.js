@@ -14,7 +14,8 @@
    - It doesn't tell a suspended channel from one that doesn't exist: both
      are "missing".
    - "refused" is final. The log-in is gone, or this way doesn't work here:
-     from then on nothing comes any more, and `openChat` has to take over.
+     from then on nothing comes any more, and `openChat` has to take over
+     (reader.js sees to that).
 
    Nothing is ever sent over the connection itself, Twitch hangs up on that.
    Framework-free.

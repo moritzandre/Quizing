@@ -20,6 +20,7 @@ import { ticking } from "../ticker.js";
 import { idsOf, openAccount } from "./account.js";
 import { openChannel } from "./channel.js";
 import { BEHIND, EXTRAS, compose, createHerald, factsOf, isOn, normalizeExtras, permissionsFor } from "./herald.js";
+import { openReader } from "./reader.js";
 
 /**
  * @typedef {import("./account.js").AccountState & {
@@ -180,6 +181,14 @@ export function openDesk(account, { every = ticking } = {}) {
       account.logIn({ scopes: [...permissionsFor(get().extras), ...(EXTRAS[extra]?.needs ?? [])], other }),
     cancel: account.cancel,
     logOut: account.logOut,
+
+    /**
+     * Reads chats, with the account as long as somebody is logged in, and without it otherwise. In place of `openChat`.
+     * @param {string[]} channels
+     * @param {Parameters<typeof openReader>[1]} on
+     * @param {object} [how]
+     */
+    openChat: (channels, on, how) => openReader(channels, on, { ...how, account }),
 
     tell,
     /**
