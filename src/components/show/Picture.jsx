@@ -1,0 +1,230 @@
+/* ====================================================================
+   THE BROADCAST PICTURE — what OBS shows, and everybody watches
+   --------------------------------------------------------------------
+   From back to front: the edition's scenery (with holes for the cameras
+   that lie under the page in OBS) · a band along the top · the stage with
+   the question (StageFrame.jsx, a window of its own) · everybody who plays ·
+   the chat's line · cards for the time before the show, for breaks and for
+   the end · big moments · a sign while it is only a rehearsal.
+
+   Where things lie says lib/stream/layouts.js, in the pixels of the stream;
+   what they say is decided in broadcast.js. The whole picture is as large as
+   its window allows. There is nothing to press.
+
+   A camera is only to be seen while the game is on. Whenever its place
+   changes or a card comes up, first its shutters close, then the scenery,
+   and only then does anything else move.
+   ==================================================================== */
+
+import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../../i18n/I18nProvider.jsx";
+import "../../i18n/show/picture.js";
+import { emitCue } from "../../lib/cues.js";
+import { playSound } from "../../lib/sound.js";
+import { fitInto, isUpright, layoutOf } from "../../lib/stream/layouts.js";
+import Countdown from "../Countdown.jsx";
+import { useWindowSize } from "../useWindowSize.js";
+import ChatLine from "./ChatLine.jsx";
+import StageFrame from "./StageFrame.jsx";
+import { camerasOf, sceneOf, tilesOf } from "./broadcast.js";
+import Boarding from "./picture/Boarding.jsx";
+import Credits, { AFTER } from "./picture/Credits.jsx";
+import Crowns from "./picture/Crowns.jsx";
+import Extra from "./picture/Extra.jsx";
+import Moment from "./picture/Moment.jsx";
+import PartyTile from "./picture/PartyTile.jsx";
+import Pause from "./picture/Pause.jsx";
+import Scenery from "./picture/Scenery.jsx";
+import TopBand from "./picture/TopBand.jsx";
+import { crownAt, crownOnCard, kindOf } from "./picture/tiles.js";
+import { useLeaving } from "./picture/useLeaving.js";
+import { useMoment } from "./picture/useMoment.js";
+import { useObs } from "./picture/useObs.js";
+import { useSteps } from "./picture/useSteps.js";
+import "./picture/picture.css";
+
+/** Cameras: everybody comes in (ms), the scenery opens behind the closed shutters, and then those open. */
+const OPENING = [800, 60];
+const CLOSING = [280, 0];
+
+/** What a big moment sounds like, if the picture makes the sounds. */
+const SOUNDS = { buzzer: "sparkle", overtakes: "zap", lead: "levelup", allWrong: "shatter", wins: "sparkle" };
+
+/** The room on the right of the band that the sign "Rehearsal" needs. */
+const SIGN = 270;
+
+/** The chats are made up, and nobody should ever go live with them by accident. */
+function RehearsalSign({ right }) {
+  const { t } = useI18n();
+  return (
+    <p
+      className="qn-arrive absolute z-20 flex h-16 items-stretch overflow-hidden rounded-lg shadow-lg"
+      style={{ right, top: 40 }}
+    >
+      <span className="qn-air-tape w-7" />
+      <span className="bg-stone-900 px-4 pt-3 text-[38px] leading-none text-amber-300">
+        {t("show.picture.rehearsal")}
+      </span>
+      <span className="qn-air-tape w-7" />
+    </p>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {object} props.room what usePresenterRoom returns
+ * @param {boolean} [props.lost] nobody has heard from the host for a while
+ */
+export default function Picture({ room, lost = false }) {
+  const { w, h } = useWindowSize();
+  const { inside, hidden } = useObs();
+  const { present, show, names } = room;
+  const scene = sceneOf(room, lost);
+  const playing = scene === "game";
+  const upright = isUpright(w, h);
+
+  /* ---- where everything lies ---- */
+  const tiles = show ? tilesOf(room) : [];
+  const wanted = layoutOf({
+    upright,
+    ...(show && camerasOf(room, tiles)),
+    people: tiles.length,
+    hostAsks: !!tiles[0]?.person?.asks,
+  });
+  // As long as a camera can be seen, nothing moves away from under it.
+  const kept = useRef(wanted);
+  const cams = (layout) => JSON.stringify(layout.people.map((place) => place.cam));
+  const steps = useSteps(playing && cams(kept.current) === cams(wanted), OPENING, CLOSING);
+  if (steps === 0) kept.current = wanted;
+  const layout = steps ? kept.current : wanted;
+  const open = steps === OPENING.length;
+  const out = !playing && steps === 0;
+  const place = fitInto(layout, { width: w, height: h });
+  const seated = tiles.slice(0, layout.people.length).map((tile, i) => ({ tile, place: layout.people[i], i }));
+  const holes =
+    steps && inside ? seated.filter(({ tile, place }) => place.cam && !camOf(tile)).map(({ place }) => place.cam) : [];
+
+  /* ---- who has a card of their own, who wears the crown ---- */
+  const viewers = names?.top ?? [];
+  const own = layout.extra ? seated.find(({ place }) => place.cam)?.tile : null;
+  const card = own?.person && own.chat?.score != null ? own.chat : null;
+  const alone = tiles.length === 1;
+  const heads = seated.flatMap(({ tile, place }) => {
+    const kind = kindOf({ person: tile.person, chat: tile.chat === card ? null : tile.chat }, place, alone);
+    return [
+      tile.person?.leads && crownAt(kind, place, false),
+      tile.chat?.leads &&
+        (tile.chat === card ? crownOnCard(layout.extra, viewers.length > 0) : crownAt(kind, place, !!tile.person)),
+    ].filter(Boolean);
+  });
+
+  /* ---- big moments, and the end ---- */
+  const loud = show?.sound === "picture" && !upright;
+  const moment = useMoment(room, hidden || !playing);
+  const kind = moment?.kind;
+  useEffect(() => {
+    if (kind) (loud ? playSound : emitCue)(SOUNDS[kind]);
+  }, [kind, loud]);
+  const moments = useLeaving(moment ? [{ key: `${moment.n}`, moment }] : [], 350);
+
+  const ended = playing && present.stage === "end";
+  const [rolling, setRolling] = useState(false);
+  useEffect(() => {
+    if (!ended) return setRolling(false);
+    const id = setTimeout(setRolling, AFTER, true);
+    return () => clearTimeout(id);
+  }, [ended]);
+  const credits = useLeaving(rolling ? [{ key: "credits" }] : [], 280);
+
+  /* ---- the cards ---- */
+  const covered = show && ["boarding", "break", "ads", "thanks"].includes(scene) ? scene : null;
+  const cards = useLeaving(covered && steps === 0 ? [{ key: covered, room }] : [], 400);
+
+  return (
+    <div className="qn-air qn-present fixed inset-0 overflow-hidden text-stone-900 antialiased select-none dark:text-stone-50">
+      <Scenery window={{ w, h }} place={place} holes={holes} />
+      <div
+        className="absolute left-0 top-0 origin-top-left"
+        style={{
+          width: layout.width,
+          height: layout.height,
+          transform: `translate(${place.x}px, ${place.y}px) scale(${place.scale})`,
+        }}
+      >
+        {present && show && (
+          <>
+            <TopBand
+              present={present}
+              title={show.title || present.quizTitle}
+              box={layout.top}
+              free={show.rehearsal ? SIGN : 0}
+              out={out}
+            />
+            {/* It stays where it is behind a card, so that nothing in it starts anew. */}
+            <div
+              className={`absolute transition-opacity duration-500 ${playing && !rolling ? "" : "opacity-0"}`}
+              style={{ left: layout.stage.x, top: layout.stage.y, width: layout.stage.w, height: layout.stage.h }}
+            >
+              <StageFrame room={room} view="picture" className="h-full w-full" loud={upright ? false : undefined} />
+            </div>
+            {/* (in an order that never changes: a frame loads anew when it is moved, and a guest's camera would be gone) */}
+            {seated.toSorted(byId).map(({ tile, place, i }) => (
+              <PartyTile
+                key={tile.id}
+                tile={tile}
+                place={place}
+                i={i}
+                out={out}
+                open={open && (inside || !!camOf(tile))}
+                alone={alone}
+                apart={!!card && tile.chat === card}
+              />
+            ))}
+            {layout.extra && <Extra box={layout.extra} chat={card} viewers={viewers} out={out} />}
+            <Crowns at={heads} out={out} />
+            <ChatLine room={room} box={layout.line} out={out || moments.some((one) => !one.leaving)} />
+            {moments.map(({ key, moment, leaving }) => (
+              <Moment
+                key={key}
+                moment={moment}
+                box={layout.line}
+                picture={{ width: layout.width, height: layout.height }}
+                leaving={leaving}
+              />
+            ))}
+            {credits.map(({ key, leaving }) => (
+              <Credits
+                key={key}
+                show={show}
+                names={names}
+                box={layout.stage}
+                leaving={leaving}
+                onOver={() => setRolling(false)}
+              />
+            ))}
+          </>
+        )}
+        {cards.map(({ key, room, leaving }) => (
+          <div key={key} data-leaving={leaving} className="qn-air-card absolute inset-0">
+            {key === "boarding" ? (
+              <Boarding room={room} upright={upright} />
+            ) : (
+              <Pause room={room} card={key} upright={upright} />
+            )}
+          </div>
+        ))}
+        {show?.rehearsal && <RehearsalSign right={layout.width - layout.top.x - layout.top.w} />}
+      </div>
+      {scene === "launch" && (
+        <div className="absolute inset-x-0 top-[6vh]">
+          <Countdown />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The camera that a guest sends by themselves; null = theirs lies under the page. */
+const camOf = ({ person, chat }) => (person ?? chat)?.cam ?? null;
+
+const byId = (a, b) => (a.tile.id < b.tile.id ? -1 : 1);

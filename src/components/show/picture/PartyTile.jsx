@@ -1,0 +1,296 @@
+/* ====================================================================
+   WHO PLAYS: a streamer and their chat, on one tile
+   --------------------------------------------------------------------
+   Name, score, and how they are doing: has answered, has the buzzer, was
+   wrong. Where a streamer's chat plays for itself, it sits on the other side
+   of the tile with a score of its own. Two who play against each other, and
+   nobody else, get a scoreboard.
+
+   Nobody changes places here; whoever leads wears the crown (Crowns.jsx).
+   Everything has its size in the picture's pixels: nothing below 32.
+   ==================================================================== */
+
+import { useI18n } from "../../../i18n/I18nProvider.jsx";
+import "../../../i18n/show/table.js";
+import { writeNumber } from "../../../lib/guess.js";
+import { FRAME, PAD } from "../../../lib/stream/layouts.js";
+import { AnimatedNumber, Avatar, POINTS_FLIGHT, ScoreGain } from "../../ui.jsx";
+import Camera from "./Camera.jsx";
+import Mark from "./Mark.jsx";
+import Ring from "./Ring.jsx";
+import Room from "./Room.jsx";
+import { DUEL, EDGE, LOW, ROOMY, STICKER, faceOn, kindOf } from "./tiles.js";
+import { useLeaving } from "./useLeaving.js";
+
+const ink = "text-stone-900 dark:text-stone-50";
+
+/** Points, wherever they are: the stars fly to it, and it counts up when they land. */
+export function Score({ who, size, className = "", style }) {
+  if (who?.score == null) return null;
+  return (
+    <span
+      data-entity={who.id}
+      className={`relative inline-flex font-extrabold leading-none tabular-nums ${ink} ${className}`}
+      style={{ fontSize: size, ...style }}
+    >
+      <AnimatedNumber value={who.score} pop delay={POINTS_FLIGHT} />
+      <ScoreGain
+        value={who.score}
+        delay={POINTS_FLIGHT}
+        className="bottom-full left-1/2 -translate-x-1/2 text-[32px] [text-shadow:0_4px_0_rgb(0_0_0/0.35)]"
+      />
+    </span>
+  );
+}
+
+const isMarked = (who) => who.answered || who.waits;
+
+const Portrait = ({ who, size }) => (
+  <Avatar color={who.color} emoji={who.emoji} name={who.name} size={size} className={who.buzzes ? "qn-hop" : ""} />
+);
+
+/** How somebody is doing, stuck on something else. */
+const Stuck = ({ who, size, style }) =>
+  useLeaving(isMarked(who) ? [{ key: who.waits ? "waits" : "answered", who }] : [], 250).map(
+    ({ key, who, leaving }) => (
+      <Mark key={key} who={who} size={size} className={`absolute ${leaving ? "qn-leave" : "qn-pop"}`} style={style} />
+    ),
+  );
+
+/** An avatar, and on its edge how somebody is doing. */
+function Face({ who, size }) {
+  const mark = Math.max(32, Math.round(size * 0.44));
+  return (
+    <span className="relative inline-flex shrink-0">
+      <Portrait who={who} size={size} />
+      <Stuck who={who} size={mark} style={{ right: -mark * 0.28, bottom: -mark * 0.18 }} />
+    </span>
+  );
+}
+
+const Name = ({ who, size, className = "" }) => (
+  <span className={`block truncate font-bold ${ink} ${className}`} style={{ fontSize: size, lineHeight: 1.1 }}>
+    {who.name}
+  </span>
+);
+
+/** What somebody is who has no score: the host who asks. */
+function Role({ size }) {
+  const { t } = useI18n();
+  return (
+    <span className="font-semibold text-stone-500 dark:text-stone-300" style={{ fontSize: size }}>
+      {t("show.host")}
+    </span>
+  );
+}
+
+/** What a chat has said, in a word; null = nothing yet, or nothing that can be said in one. */
+function saidBy(votes, lang) {
+  if (!votes?.voters) return null;
+  if (votes.share !== null) return `${Math.round(votes.share * 100)} %`;
+  return typeof votes.value === "number" ? writeNumber(votes.value, lang) : votes.value;
+}
+
+/** … on a chip, once the answer is out. */
+function Said({ votes, short }) {
+  const { lang } = useI18n();
+  const text = saidBy(votes, lang);
+  const look = votes?.share === null ? "bg-stone-600" : votes?.right ? "bg-emerald-600" : "bg-rose-600";
+  return (
+    <Room id={text ?? ""}>
+      {text && (
+        <span
+          className={`block truncate rounded-lg px-2.5 pt-1 text-[32px] leading-[1.05] text-white ${short ? "max-w-[5.2em]" : "max-w-[7em]"} ${look}`}
+        >
+          {text}
+        </span>
+      )}
+    </Room>
+  );
+}
+
+/** One side of the scoreboard; the other one is its mirror image. What a chat has said sticks to the edge, above its name. */
+function Side({ who, votes, size, mirrored }) {
+  return (
+    <div className={`flex h-full min-w-0 flex-1 items-center gap-5 ${mirrored ? "flex-row-reverse" : ""}`}>
+      <Face who={who} size={DUEL.face} />
+      <div
+        className={`relative flex h-full min-w-0 flex-1 flex-col justify-center ${mirrored ? "items-end" : "items-start"}`}
+      >
+        <span className="absolute -top-5">
+          <Said votes={votes} />
+        </span>
+        <Name who={who} size={size} className="max-w-full" />
+        {who.asks && <Role size={34} />}
+      </div>
+      <Score who={who} size={84} className="min-w-[1.1em] justify-center" />
+    </div>
+  );
+}
+
+/** Two against each other: like the scoreboard of a match. */
+function Duel({ person, chat, votes, width }) {
+  const size = width < 1100 ? 38 : 44;
+  return (
+    <div className="flex h-full items-center gap-6" style={{ padding: `0 ${DUEL.edge}px` }}>
+      <Side who={person} size={size} />
+      {person.score !== null && chat.score !== null && (
+        <span className="pb-3 text-[72px] font-extrabold leading-none text-stone-400 dark:text-stone-500">:</span>
+      )}
+      <Side who={chat} votes={votes} size={size} mirrored />
+    </div>
+  );
+}
+
+/** A wide tile: the avatar at the edge, name and score beside it. */
+function Wide({ person, chat, votes, height }) {
+  const face = faceOn(height);
+  const big = height > 140;
+  const low = height < LOW; // name and score side by side
+  const name = big ? 44 : low ? 34 : 38;
+  const score = big ? 64 : low ? 40 : 48;
+  const first = person ?? chat;
+  const second = person ? chat : null;
+  return (
+    <div className="flex h-full items-center gap-4" style={{ padding: `0 ${EDGE}px` }}>
+      <Face who={first} size={face} />
+      <div className={`flex min-w-0 flex-1 ${low ? "items-center justify-between gap-3" : "flex-col items-start"}`}>
+        <Name who={first} size={name} className="max-w-full" />
+        {first.asks ? <Role size={32} /> : <Score who={first} size={score} />}
+      </div>
+      <div className={`flex shrink-0 ${low ? "items-center gap-3" : "flex-col items-end gap-1"}`}>
+        {second && <Score who={second} size={score} />}
+        <Said votes={votes} />
+      </div>
+      {second && <Face who={second} size={Math.round(face * 0.8)} />}
+    </div>
+  );
+}
+
+/** A narrow one: the name gets a line of its own. */
+function Narrow({ person, chat, votes }) {
+  const first = person ?? chat;
+  const second = person ? chat : null;
+  return (
+    <div className="flex h-full flex-col justify-center" style={{ padding: `0 ${PAD}px` }}>
+      <Name who={first} size={34} />
+      <div className="flex items-center gap-2.5">
+        <Face who={first} size={48} />
+        {first.asks ? <Role size={32} /> : <Score who={first} size={44} />}
+        <span className="flex-1" />
+        {second ? (
+          <>
+            <Score who={second} size={44} />
+            <Face who={second} size={44} />
+          </>
+        ) : (
+          <Said votes={votes} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Above a camera: what has to be read, in one row. (Above a small one there is only room for a name and the points.) */
+function Plate({ person, chat, votes, width }) {
+  const who = person ?? chat;
+  const roomy = width >= ROOMY;
+  return (
+    <div className="flex h-full items-center gap-3 [--gap:12px]" style={{ padding: `0 ${PAD}px` }}>
+      {roomy && <Portrait who={who} size={38} />}
+      <Name who={who} size={roomy ? 36 : 32} className="flex-1" />
+      <Room id={who.waits ? "waits" : "answered"}>{roomy && isMarked(who) && <Mark who={who} size={34} />}</Room>
+      {!(person && chat) && <Said votes={votes} />}
+      {who.asks ? roomy && <Role size={32} /> : <Score who={who} size={roomy ? 40 : 34} />}
+    </div>
+  );
+}
+
+/** In the corner of a streamer's camera: their chat, which plays for itself. What it has said hangs below, if need be. */
+function Sticker({ who, votes, top, roomy }) {
+  return (
+    <span className="absolute flex flex-col items-end gap-1.5" style={{ top, right: STICKER.right }}>
+      <span className="flex items-center gap-2 rounded-xl border-4 border-white bg-white py-0.5 pl-2 pr-2.5 shadow-lg [--gap:8px] dark:border-stone-700 dark:bg-stone-900">
+        {roomy && <Said votes={votes} />}
+        <Room id="waits">{who.waits && <Mark who={who} size={34} />}</Room>
+        <Portrait who={who} size={STICKER.face} />
+        <Score who={who} size={36} className="justify-end" style={{ minWidth: STICKER.points }} />
+      </span>
+      {!roomy && <Said votes={votes} short />}
+    </span>
+  );
+}
+
+/** Who has the buzzer, in the lower part of their camera: below the face. */
+function AtBuzzer({ on }) {
+  const { t } = useI18n();
+  return useLeaving(on ? [{ key: "buzzer" }] : [], 280).map(({ key, leaving }) => (
+    <span key={key} className="absolute inset-x-0 flex justify-center" style={{ bottom: FRAME + 10 }}>
+      <span
+        className={`rounded-full border-4 border-white bg-(--who) px-5 pt-1 text-[32px] leading-tight text-white [text-shadow:0_2px_0_rgb(0_0_0/0.4)] ${leaving ? "qn-leave" : "qn-pop"}`}
+      >
+        {t("show.picture.atBuzzer")}
+      </span>
+    </span>
+  ));
+}
+
+const KINDS = { plate: Plate, duel: Duel, wide: Wide, narrow: Narrow };
+
+/**
+ * @param {object} props
+ * @param {object} props.tile from `tilesOf`
+ * @param {import("../../../lib/stream/layouts.js").Tile} props.place
+ * @param {number} props.i whose turn it is to come in
+ * @param {boolean} props.out it has left the picture
+ * @param {boolean} props.open the camera may be seen
+ * @param {boolean} props.alone nobody else plays: the two of them get a scoreboard
+ * @param {boolean} props.apart the chat has a card of its own elsewhere
+ */
+export default function PartyTile({ tile, place, i, out, open, alone, apart }) {
+  const { person, votes } = tile;
+  const chat = apart ? null : tile.chat;
+  const { box, plate, cam } = place;
+  const roomy = box.w >= ROOMY;
+  const who = person ?? chat;
+  const here = [person, chat].filter(Boolean);
+  const holder = here.find((one) => one.buzzes);
+  const waits = here.every((one) => one.waits);
+
+  const Inside = KINDS[kindOf({ person, chat }, place, alone)];
+  return (
+    <div
+      data-out={out}
+      data-buzzes={!!holder}
+      data-cam={!!cam}
+      className="qn-air-tile qn-air-piece absolute"
+      style={{
+        left: box.x,
+        top: box.y,
+        width: box.w,
+        height: box.h,
+        "--i": i,
+        "--who": holder?.color ?? who.color ?? "#6366f1",
+      }}
+    >
+      <Ring on={!!holder} />
+      <div
+        className={`qn-panel relative rounded-2xl border border-stone-200 bg-white transition-[filter] duration-500 dark:border-stone-700 dark:bg-stone-900 ${waits ? "brightness-90 saturate-[0.25]" : ""}`}
+        style={{ height: plate.h }}
+      >
+        <Inside person={person} chat={chat} votes={apart ? null : votes} width={plate.w} height={box.h} />
+        {/* everybody has a colour: it is the one of their avatar, of their buzzer, and of the camera's frame */}
+        <span className="absolute inset-x-3 bottom-0 h-1.5 rounded-t-full bg-(--who)" />
+      </div>
+      {cam && (
+        <>
+          <Camera who={who} width={cam.w} height={cam.h} open={open} />
+          {!roomy && <Stuck who={who} size={40} style={{ left: FRAME + 8, top: plate.h + FRAME + 8 }} />}
+          {person && chat && <Sticker who={chat} votes={votes} top={plate.h + STICKER.top} roomy={roomy} />}
+          {/* (Without a camera, the chat's line says so right beside the tile.) */}
+          <AtBuzzer on={!!holder} />
+        </>
+      )}
+    </div>
+  );
+}

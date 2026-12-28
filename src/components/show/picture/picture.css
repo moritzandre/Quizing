@@ -1,0 +1,508 @@
+/* ====================================================================
+   THE BROADCAST PICTURE — what utilities can't express
+   --------------------------------------------------------------------
+   Only loaded with the picture (Picture.jsx). `qn-air` is its root; what is
+   inside is laid out in the pixels of the stream (lib/stream/layouts.js).
+
+   It is made for people who see it through 6000 kbit/s, on a phone: pixels
+   of 4, coloured lines of 4 at least, big steps between light and dark, and
+   where something has to be read, nothing moves.
+   ==================================================================== */
+
+/* These two change softly when the chat's line changes its mood. */
+@property --paper {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+@property --edge {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7c3aed;
+}
+
+.qn-air {
+  --air: #6d28d9; /* the edition's colour, with white on it */
+  --air-deep: #2a1065; /* dark enough to be read on white */
+  --air-pale: #ede9fe;
+  --air-metal: #2a2150; /* what frames and shutters are made of */
+  --air-metal-lit: #5b4d9a;
+  --air-metal-dark: #120e2c;
+  font-family: "Baloo 2 Variable", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.05;
+}
+.xmas .qn-air {
+  --air: #b91c1c;
+  --air-deep: #5f0f0f;
+  --air-pale: #fee2e2;
+  --air-metal: #7a4522;
+  --air-metal-lit: #b9793f;
+  --air-metal-dark: #3d2110;
+}
+.farm .qn-air {
+  --air: #a3440f;
+  --air-deep: #5a2408;
+  --air-pale: #fdebd3;
+  --air-metal: #8a5a30;
+  --air-metal-lit: #c08a4e;
+  --air-metal-dark: #4a2e17;
+}
+
+/* ---- corners out of pixels, `--c` = how big one is ---- */
+.qn-air-pixels {
+  --c: 8px;
+  --d: calc(var(--c) * 2);
+  clip-path: polygon(
+    0 var(--d),
+    var(--c) var(--d),
+    var(--c) var(--c),
+    var(--d) var(--c),
+    var(--d) 0,
+    calc(100% - var(--d)) 0,
+    calc(100% - var(--d)) var(--c),
+    calc(100% - var(--c)) var(--c),
+    calc(100% - var(--c)) var(--d),
+    100% var(--d),
+    100% calc(100% - var(--d)),
+    calc(100% - var(--c)) calc(100% - var(--d)),
+    calc(100% - var(--c)) calc(100% - var(--c)),
+    calc(100% - var(--d)) calc(100% - var(--c)),
+    calc(100% - var(--d)) 100%,
+    var(--d) 100%,
+    var(--d) calc(100% - var(--c)),
+    var(--c) calc(100% - var(--c)),
+    var(--c) calc(100% - var(--d)),
+    0 calc(100% - var(--d))
+  );
+}
+
+/* ---- things come in from where they belong, and leave the same way ----
+   `--from` = how far away they are while they are out, `--i` = whose turn it is */
+.qn-air-piece {
+  transition:
+    translate 0.75s calc(var(--i, 0) * 0.07s) var(--ease-spring),
+    opacity 0.35s calc(var(--i, 0) * 0.07s) ease-out;
+}
+.qn-air-piece[data-out="true"] {
+  translate: 0 var(--from, 80px);
+  opacity: 0;
+  transition:
+    translate 0.4s cubic-bezier(0.5, 0, 0.9, 0.6),
+    opacity 0.3s 0.05s ease-in;
+}
+@starting-style {
+  .qn-air-piece {
+    translate: 0 var(--from, 80px);
+    opacity: 0;
+  }
+}
+
+/* ---- something in a row that comes and goes: the others make room for it, and close up again (Room.jsx) ----
+   `--gap` = the gap of the row, which it brings along inside of itself */
+.qn-air-room {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  margin-left: calc(var(--gap, 0px) * -1);
+  white-space: nowrap;
+  transition:
+    grid-template-columns 0.35s var(--ease-glide),
+    scale 0.4s var(--ease-spring),
+    opacity 0.2s;
+}
+.qn-air-room > * {
+  min-width: 0;
+  padding-left: var(--gap, 0px);
+}
+.qn-air-room[data-leaving="true"] {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  scale: 0.3;
+  transition:
+    grid-template-columns 0.28s ease-in-out,
+    scale 0.25s ease-in,
+    opacity 0.25s ease-in;
+}
+@starting-style {
+  .qn-air-room {
+    grid-template-columns: 0fr;
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+
+/* ---- the chat's line ---- */
+.qn-air-line {
+  --paper: #fff;
+  --edge: var(--air);
+  color: var(--air-deep);
+  transition:
+    --paper 0.35s,
+    --edge 0.35s,
+    color 0.35s;
+}
+.qn-air-line[data-mood="wait"] {
+  --paper: var(--air-pale);
+}
+.qn-air-line[data-mood="news"] {
+  --edge: #64748b;
+  color: #1e293b;
+}
+.qn-air-line[data-tone="good"] {
+  --paper: #ecfdf5;
+  --edge: #059669;
+  color: #064e3b;
+}
+.qn-air-line[data-tone="bad"] {
+  --paper: #fff1f2;
+  --edge: #e11d48;
+  color: #881337;
+}
+.qn-air-line[data-tone="gold"] {
+  --paper: #fffbeb;
+  --edge: #d97706;
+  color: #78350f;
+}
+.qn-air-line[data-mood="buzz"] {
+  --paper: var(--who-deep);
+  --edge: var(--who);
+  color: #fff;
+}
+/* when there is nothing to do, it steps back */
+.qn-air-line[data-mood="quiet"] {
+  --paper: #ffffffd9;
+  --edge: #ffffff00;
+  color: var(--color-stone-700);
+}
+.dark .qn-air-line[data-mood="quiet"] {
+  --paper: color-mix(in srgb, var(--color-stone-950) 86%, transparent);
+  color: var(--color-stone-200);
+}
+/* there is something to do again */
+.qn-air-line[data-mood="ask"] .qn-air-bubble {
+  animation: qn-air-call 0.6s var(--ease-spring);
+}
+@keyframes qn-air-call {
+  from {
+    transform: scale(0.97, 0.86);
+  }
+}
+
+/* One thing takes the place of another. */
+.qn-air-said {
+  animation: qn-air-said 0.45s var(--ease-glide) backwards;
+}
+.qn-air-said[data-leaving="true"] {
+  animation: qn-air-unsaid 0.22s ease-in forwards;
+}
+@keyframes qn-air-said {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+@keyframes qn-air-unsaid {
+  to {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+/* What to type stands on keys. Now and then somebody presses them, one after the other. */
+.qn-air-key {
+  display: inline-block;
+  min-width: 1.35em;
+  padding: 0.1em 0.28em 0.02em;
+  border-radius: 0.14em;
+  background: var(--air);
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 0.12em 0 var(--air-deep);
+  translate: 0 -0.06em;
+  animation: qn-air-key 5.2s calc(0.9s + var(--i, 0) * 0.16s) infinite;
+}
+@keyframes qn-air-key {
+  0%,
+  7%,
+  100% {
+    transform: none;
+    box-shadow: 0 0.12em 0 var(--air-deep);
+  }
+  2.5%,
+  4.5% {
+    transform: translateY(0.12em);
+    box-shadow: 0 0 0 var(--air-deep);
+  }
+}
+/* somebody is counting, or thinking */
+.qn-air-dot {
+  display: inline-block;
+  animation: qn-air-dot 1.4s calc(var(--i, 0) * 0.18s) ease-in-out infinite;
+}
+@keyframes qn-air-dot {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-0.3em);
+  }
+}
+/* a vote has come in */
+.qn-air-vote {
+  animation: qn-air-vote 0.9s ease-out both;
+}
+@keyframes qn-air-vote {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.5);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-44px) scale(0.9);
+  }
+}
+/* the chat's face talks */
+.qn-air-talk {
+  animation: qn-air-talk 0.32s steps(1) 6;
+  opacity: 0;
+}
+@keyframes qn-air-talk {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---- the tiles ---- */
+.qn-air-tile {
+  transition:
+    left 0.65s var(--ease-glide),
+    top 0.65s var(--ease-glide),
+    width 0.65s var(--ease-glide),
+    scale 0.45s var(--ease-spring),
+    translate 0.75s calc(var(--i, 0) * 0.07s) var(--ease-spring),
+    opacity 0.35s calc(var(--i, 0) * 0.07s) ease-out;
+}
+.qn-air-tile[data-out="true"] {
+  transition:
+    translate 0.4s cubic-bezier(0.5, 0, 0.9, 0.6),
+    opacity 0.3s 0.05s ease-in;
+}
+/* whoever has the buzzer (one with a camera stays as large as it is: the hole in the scenery is) */
+.qn-air-tile[data-buzzes="true"] {
+  z-index: 2;
+}
+.qn-air-tile[data-buzzes="true"][data-cam="false"] {
+  scale: 1.04;
+}
+.qn-air-ring {
+  box-shadow:
+    0 0 0 6px var(--who),
+    0 0 0 12px #fff,
+    0 0 36px 10px var(--who);
+  animation: qn-air-ring 1.1s ease-in-out infinite;
+  transition: opacity 0.25s;
+}
+.qn-air-ring[data-leaving="true"] {
+  opacity: 0;
+}
+@keyframes qn-air-ring {
+  50% {
+    box-shadow:
+      0 0 0 6px var(--who),
+      0 0 0 8px #fff,
+      0 0 20px 4px var(--who);
+  }
+}
+
+/* ---- cameras ---- */
+.qn-air-frame {
+  box-shadow:
+    inset 0 0 0 4px var(--air-metal-dark),
+    inset 0 0 0 8px var(--who);
+}
+/* the shutters in front of a camera: two halves that meet in the middle */
+.qn-air-shutter {
+  transition: translate 0.55s cubic-bezier(0.7, 0, 0.25, 1);
+}
+.qn-air-shutter[data-open="true"] {
+  translate: var(--aside) 0;
+}
+.qn-air-shutter[data-open="false"] {
+  transition-duration: 0.24s;
+  transition-timing-function: ease-in;
+}
+
+/* ---- the crown goes from one to the next ---- */
+.qn-air-crown {
+  transition: translate 1s 0.9s var(--ease-glide);
+}
+
+/* ---- cards ---- */
+/* A headline that lies on the scenery: whatever is behind it, a moon or the night, it has an edge of its own. */
+.qn-air-title {
+  font-weight: 800;
+  line-height: 1.02;
+  -webkit-text-stroke: 0.13em #fff;
+  paint-order: stroke fill;
+}
+.dark .qn-air-title {
+  -webkit-text-stroke-color: var(--color-stone-950);
+}
+.qn-air-card[data-leaving="true"] {
+  animation: qn-air-off 0.4s ease-in forwards;
+}
+@keyframes qn-air-off {
+  to {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.98);
+  }
+}
+/* a figure turns over to the next one */
+.qn-air-turn {
+  animation: qn-air-turn 0.3s ease-out;
+}
+@keyframes qn-air-turn {
+  from {
+    transform: translateY(-14%) scaleY(0.7);
+  }
+}
+
+/* ---- big moments ---- */
+.qn-air-moment {
+  animation: qn-air-moment 0.55s var(--ease-spring) backwards;
+}
+.qn-air-moment[data-leaving="true"] {
+  animation: qn-air-off 0.35s ease-in forwards;
+}
+@keyframes qn-air-moment {
+  from {
+    opacity: 0;
+    transform: translateY(70px) scale(0.9);
+  }
+}
+/* a speech bubble that flies in, from `--dx`/`--dy` away */
+.qn-air-flying {
+  animation: qn-air-flying 0.75s var(--after, 0s) cubic-bezier(0.55, 0, 0.75, 0.6) both;
+}
+@keyframes qn-air-flying {
+  0% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--turn)) scale(1.3);
+  }
+  12% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+/* what they land on feels it */
+.qn-air-hit {
+  animation: qn-air-hit 1.3s 0.7s ease-in-out both;
+}
+@keyframes qn-air-hit {
+  0%,
+  100% {
+    transform: none;
+  }
+  8%,
+  30%,
+  52% {
+    transform: scale(1.14, 0.84);
+  }
+  18%,
+  40%,
+  64% {
+    transform: scale(0.94, 1.08);
+  }
+  80% {
+    transform: scale(1.12);
+  }
+}
+/* one jumps over the other */
+.qn-air-leap {
+  animation: qn-air-leap 1.5s 0.45s both;
+}
+@keyframes qn-air-leap {
+  0% {
+    translate: calc(var(--way) * -1) 0;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.6);
+  }
+  30% {
+    translate: calc(var(--way) * -0.45) 0;
+    rotate: 0deg;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  52% {
+    translate: 0 -54px;
+    rotate: 180deg;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  72% {
+    translate: calc(var(--way) * 0.45) 0;
+    rotate: 360deg;
+    scale: 1.15 0.85;
+  }
+  100% {
+    translate: calc(var(--way) * 0.6) 0;
+    rotate: 360deg;
+    scale: 1;
+  }
+}
+.qn-air-topple {
+  transform-origin: 50% 100%;
+  animation: qn-air-topple 1.2s 0.7s cubic-bezier(0.5, 0, 0.8, 0.6) both;
+}
+@keyframes qn-air-topple {
+  0%,
+  30% {
+    transform: none;
+  }
+  10% {
+    transform: rotate(-7deg);
+  }
+  20% {
+    transform: rotate(8deg);
+  }
+  72% {
+    transform: rotate(82deg);
+  }
+  84% {
+    transform: rotate(70deg);
+  }
+  100% {
+    transform: rotate(82deg);
+  }
+}
+
+/* ---- the credits ---- */
+.qn-air-credits {
+  animation: qn-air-credits var(--long) linear both;
+}
+@keyframes qn-air-credits {
+  from {
+    transform: translateY(var(--room));
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+/* ---- the chats are made up: hazard tape ---- */
+.qn-air-tape {
+  background: repeating-linear-gradient(-45deg, #1c1917 0 16px, #fbbf24 16px 32px);
+}

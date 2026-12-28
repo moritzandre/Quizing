@@ -46,6 +46,8 @@ const PLATE = 52;
 const APART = 32;
 /** With more than these beside the only camera, the others get a row of their own. */
 const BESIDE = 3;
+/** How wide the only tile gets: it has a streamer on one side and their chat on the other, like the board of a match. */
+const SCOREBOARD = 1200;
 
 /** From where to where things are read, and how high the chat's line is. */
 const WIDE = { width: 1920, height: 1080, from: 96, to: 1824, top: 132, bottom: 960, line: 104 };
@@ -123,7 +125,7 @@ function wideWithout(many, apart) {
   const people =
     many > 9
       ? strip(many, 6, WIDE_FLOOR, WIDE, { widest: 568, apart, tall: 80 })
-      : strip(many, 9, WIDE_FLOOR, WIDE, { widest: 568, apart });
+      : strip(many, 9, WIDE_FLOOR, WIDE, { widest: many > 1 ? 568 : SCOREBOARD, apart });
   const { stage, line } = stageAndLine(WIDE.bottom, WIDE);
   return { stage: { ...stage, h: (people.length ? people[0].box.y - GAP : WIDE_FLOOR) - WIDE.top }, line, people };
 }
@@ -183,7 +185,8 @@ function wideWithAll(many, apart) {
   };
 }
 
-const uprightRows = (many, bottom) => strip(many, many > 4 ? Math.ceil(many / 2) : 4, bottom, UPRIGHT, { widest: 492 });
+const uprightRows = (many, bottom) =>
+  strip(many, many > 4 ? Math.ceil(many / 2) : 4, bottom, UPRIGHT, { widest: many > 1 ? 492 : SCOREBOARD });
 
 /** One camera, as large as it gets, and the others beside it or above it. */
 function uprightWithOne(many, mine) {
