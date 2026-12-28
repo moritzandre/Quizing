@@ -169,7 +169,10 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
     if (text !== was?.text) onMessage("door", "in" in content ? content : null);
   };
 
-  /** The host's page was loaded again, or we are new here: its numbers begin anew, and it hasn't heard our taps. */
+  /**
+   * The host's page was loaded again, or we are new here. It hasn't heard our taps, and its numbers may be lower than
+   * before: they go by its clock, which may have been put back.
+   */
   const startOver = () => {
     beat = null;
     farewell = 0;

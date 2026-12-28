@@ -83,7 +83,7 @@ export function hostSide({ topics, links, lock, onMessage }) {
   let soon = null;
   let tickedAt = Date.now();
 
-  /** Rises, even from one visit of the page to the next. */
+  /** Rises, even from one visit of the page to the next (as long as nobody puts the clock back in between). */
   const next = () => (number = Math.max(number + 1, Date.now()));
   const onThis = (link, name) => `${links.indexOf(link)} ${name}`;
   const send = (link, name, text) => {
@@ -145,7 +145,6 @@ export function hostSide({ topics, links, lock, onMessage }) {
 
     /** How things stand on a channel from now on (null = nothing). */
     say(name, content) {
-      if (!topics[name]) return; // (an open room has no secrets)
       const raw = JSON.stringify(content ?? {});
       if (latest.get(name)?.raw === raw) return;
       latest.set(name, { n: next(), raw });

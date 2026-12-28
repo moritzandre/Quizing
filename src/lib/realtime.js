@@ -134,7 +134,7 @@ function connect({ code, lock, side, listen, onMessage, onStatus }) {
 
 /**
  * Open a room as its host.
- * @param {{ code: string, lock?: ReturnType<import("./seal.js").createHostLock>,
+ * @param {{ code?: string, lock?: ReturnType<import("./seal.js").createHostLock>,
  *   onMessage?: (message: object, from?: { id: string, kind: string, known: string | null, key: string }) => void,
  *   onStatus?: (status: string) => void }} room `lock`: this is a closed room, and it goes by the name on the lock.
  *   onMessage gets what the guests send, every message once, and in a closed room who has really sent it (`from`, see
@@ -156,7 +156,7 @@ export function openRoom({ code, lock, onMessage, onStatus }) {
 
 /**
  * Enter a room as a phone, TV or host remote.
- * @param {{ code: string, lock?: ReturnType<import("./seal.js").createGuestLock>, listen: string[],
+ * @param {{ code?: string, lock?: ReturnType<import("./seal.js").createGuestLock>, listen: string[],
  *   onMessage?: (channel: string, content: object | null) => void, onStatus?: (status: string) => void }} room
  *   `lock`: this is a closed room, and it goes by the name on the lock. `listen`: the channels to follow. onMessage
  *   tells how things stand there now (null = nothing, or the host is gone). In a closed room there is one more, `door`:
