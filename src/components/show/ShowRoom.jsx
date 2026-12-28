@@ -43,7 +43,7 @@ export default function ShowRoom({ show, room, game, setGame, quizzes, page }) {
   const { t, lang } = useI18n();
   const { edition } = useEdition();
   const dark = useNight();
-  const { settings, aux, names } = useStore(show);
+  const { settings, rehearsal, aux, names } = useStore(show);
   const { sealed, guests, picture, cover, setCover, openShow } = room;
 
   const here = page === "studio" || page === "play";
@@ -85,6 +85,7 @@ export default function ShowRoom({ show, room, game, setGame, quizzes, page }) {
       title,
       lang,
       dark,
+      rehearsal,
       sound: settings.sound,
       cameras: settings.cameras,
       scenes: settings.scenes.on ? settings.scenes : null,

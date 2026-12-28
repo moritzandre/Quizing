@@ -9,6 +9,7 @@
    ==================================================================== */
 
 import { HOST_DEVICE, answersTogether, chatDevice, isChat, num, str, strings } from "../model.js";
+import { chatPart } from "./chatRound.js";
 import { cleanName } from "./names.js";
 import { foreignMedia, withoutMedia } from "./rights.js";
 import { MOST_PLAYERS } from "./payload.js";
@@ -183,11 +184,12 @@ export function withCast(game, cast) {
 
 /**
  * The quiz as it is played on a stream: without recorded music and other people's films, unless the streamer has said
- * that they may, and with some time for every question where everybody answers at once.
+ * that they may, and with some time for every question where everybody answers at once. Without guests, the rounds that
+ * are a conversation at the table are left out as well: a chat can't play them.
  * @param {object} quiz a valid one
  * @param {ReturnType<typeof normalizeStudio>} settings
  */
-export function showQuiz(quiz, { rights, seconds }) {
+export function showQuiz(quiz, { way, rights, seconds }) {
   const cleared = new Set(rights);
   const off = foreignMedia(quiz).filter(({ key, risky }) => risky && !cleared.has(key));
   const { rounds, ...rest } = withoutMedia(
@@ -196,8 +198,10 @@ export function showQuiz(quiz, { rights, seconds }) {
   );
   return {
     ...rest,
-    rounds: rounds.map((round) =>
-      seconds && answersTogether(round) && !(num(round.timer, 0) > 0) ? { ...round, timer: seconds } : round,
-    ),
+    rounds: rounds
+      .filter((round) => way === "guests" || chatPart(round) !== "out")
+      .map((round) =>
+        seconds && answersTogether(round) && !(num(round.timer, 0) > 0) ? { ...round, timer: seconds } : round,
+      ),
   };
 }

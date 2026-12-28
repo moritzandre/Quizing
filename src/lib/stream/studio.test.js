@@ -169,6 +169,7 @@ describe("the studio", () => {
         { type: "number", title: "B", timer: 12, questions: [{ q: "?", answer: 4 }] },
         { type: "classic", title: "C", questions: [{ q: "?", a: "!" }] },
         { type: "video", title: "D", questions: [{ q: "?", url: "https://youtu.be/dQw4w9WgXcQ", a: "!" }] },
+        { type: "toplist", title: "E", questions: [{ q: "?", entries: [{ name: "a" }, { name: "b" }] }] },
       ],
     });
     const played = (settings) =>
@@ -184,5 +185,7 @@ describe("the studio", () => {
       ["C", null],
       ["D", null],
     ]);
+    // a round for the table, where nobody else sits there
+    expect(played({ way: "guests" }).map(([title]) => title)).toEqual(["A", "B", "C", "E"]);
   });
 });

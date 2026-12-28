@@ -253,7 +253,7 @@ export const PLAYER_COLORS = [
 export const PLAYER_SPRITES = SPRITE_KEYS;
 export const PLAYER_EMOJI = SPRITE_KEYS;
 /** Every character an avatar can be, whichever edition is on (a Santa picked in December stays one). */
-export const ALL_SPRITES = Object.keys(ALL_DRAWINGS);
+export const ALL_SPRITES = [...SPRITE_KEYS, ...XMAS_SPRITE_KEYS, ...FARM_SPRITE_KEYS];
 const OWN_SPRITES = { xmas: XMAS_SPRITE_KEYS, farm: FARM_SPRITE_KEYS };
 /** The characters to offer: an edition that has some of its own puts them first. */
 export const spritesFor = (edition) => [...(OWN_SPRITES[edition] || []), ...SPRITE_KEYS];
@@ -277,7 +277,7 @@ export function Avatar({ color, emoji, name, size = 28, className = "" }) {
   const base = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full leading-none shadow-sm ring-2 ring-white/70 dark:ring-white/15 ${hat ? "" : className}`;
   const disc = (
     <span aria-hidden className={base} style={{ width: size, height: size, backgroundColor: tile }}>
-      {ALL_SPRITES.includes(emoji) ? (
+      {Object.hasOwn(ALL_DRAWINGS, emoji) ? (
         <PixelSprite name={emoji} color={tile} size={part(0.82)} />
       ) : (
         <span className="font-semibold text-white" style={{ fontSize: part(0.5) }}>

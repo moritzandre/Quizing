@@ -923,6 +923,8 @@ export function usePresenterRoom(code, opts = {}) {
     show: state?.show ?? null,
     signs: state?.signs ?? null,
     names,
+    // (whose picture it is: the host's, or that of a guest who streams as well)
+    mine: way?.lock?.kind === "picture" ? HOST_DEVICE : (door?.row ?? null),
     me,
     knock,
     leave,

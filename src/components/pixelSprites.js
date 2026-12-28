@@ -58,6 +58,7 @@ export const EYES = {
   mole: { rows: [5, 6], lid: "N", parts: "KW" },
   sunflower: { rows: [3, 4], lid: "A" },
   scarecrow: { rows: [4, 5], lid: "d" },
+  chat: { rows: [2, 3], lid: "W" },
 };
 
 /** Whether this letter in this row of a character is a part of its eyes. */
@@ -426,8 +427,13 @@ export const FARM_SPRITES = {
 
 export const FARM_SPRITE_KEYS = Object.keys(FARM_SPRITES);
 
+/** A chat that plays along in a show: a speech bubble with a face. Nobody can pick it. */
+export const CHAT_SPRITE = {
+  chat: [" WWWWW", "WWWWWW", "WWWKWW", "WWWKWW", "WWWWWW", "WWWKWW", "WWWWKK", " WWWWW", "    WW", "     W"],
+};
+
 /** Every character there is, by its key. */
-export const ALL_DRAWINGS = { ...SPRITES, ...XMAS_SPRITES, ...FARM_SPRITES };
+export const ALL_DRAWINGS = { ...SPRITES, ...XMAS_SPRITES, ...FARM_SPRITES, ...CHAT_SPRITE };
 
 /** Characters that have something on their head already (a hat, a comb, ears, leaves, a molehill): no hat for them. */
 const BARE_HEADED = new Set([

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   ALL_DRAWINGS,
+  CHAT_SPRITE,
   EYES,
   FARM_SPRITES,
   FARM_SPRITE_KEYS,
@@ -37,7 +38,7 @@ describe("the farm's characters", () => {
   });
 
   it("no key means two characters", () => {
-    const keys = [SPRITES, XMAS_SPRITES, FARM_SPRITES].flatMap((all) => Object.keys(all));
+    const keys = [SPRITES, XMAS_SPRITES, FARM_SPRITES, CHAT_SPRITE].flatMap((all) => Object.keys(all));
     expect(new Set(keys).size).toBe(keys.length);
     expect(Object.keys(ALL_DRAWINGS)).toHaveLength(keys.length);
   });

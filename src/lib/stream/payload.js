@@ -65,6 +65,7 @@ export const showState = form({
   title: text(120),
   lang: oneOf("en", "de"),
   dark: yes,
+  rehearsal: yes, // the chats are made up
   cover,
   sound: oneOf("host", "picture"),
   cameras: oneOf("none", "mine", "all"),

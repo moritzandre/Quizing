@@ -7,6 +7,7 @@ const STATE = {
   title: "Quiz Friday",
   lang: "de",
   dark: true,
+  rehearsal: true,
   cover: { card: "break", until: 1_798_000_000_000 },
   sound: "picture",
   cameras: "all",

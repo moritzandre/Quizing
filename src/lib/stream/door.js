@@ -32,7 +32,7 @@ const card = (raw) => ({
   name: cleanName(raw?.name) || "?",
   channel: like(raw?.channel, LOGIN),
   color: like(raw?.color, /^#[0-9a-f]{6}$/i),
-  emoji: like(raw?.emoji, /^[a-z]{1,20}$/),
+  emoji: raw?.emoji === "chat" ? null : like(raw?.emoji, /^[a-z]{1,20}$/), // (nobody looks like a chat but a chat)
 });
 
 const camera = (random) => toText(random(15)).replaceAll("-", "_");
