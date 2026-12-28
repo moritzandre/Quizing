@@ -10,7 +10,7 @@
    clock, the scores and the round alone, so every screen shows the same race.
    ==================================================================== */
 
-import { shade } from "../../pixelSprites.js";
+import { shade, wearsHat } from "../../pixelSprites.js";
 import { race } from "../../recap/arcade/race.js";
 import { phaseFor, playTime } from "../../recap/recapShared.js";
 import { dice, settleDown } from "../../scene/journey.js";
@@ -183,6 +183,7 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
       stride: strideOf(pig.build),
       row: show.posts[a.i],
       scarf: [a.color, shade(a.color, -0.3), shade(a.color, 0.45)],
+      tall: wearsHat("farm", a.emoji) ? 11 : 8, // from the middle of the rider's face to the top
       phase: 0,
       broke: null, // when it ran through a bale
       wet: 0, // how many puddles it has been in
@@ -376,7 +377,7 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
           one.broke = missed ? -1 : p;
           if (missed) return;
           spray(x + 34, foot - 6, 26, show.straw, 62, -40);
-          sound("shatter");
+          sound("thud");
         }
       });
       let dirt = 0;
@@ -468,7 +469,7 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
           ctx.fillStyle = show.straw[k % 3];
           const onHat = k % 2;
           const at = snap(onHat ? rx - 8 + dice(k, 1) * 13 : px + PIG.nose - 16 + dice(k, 1) * 10);
-          const y = snap(onHat ? ry - 11 + dice(k, 2) * 4 : py + shot.seat[1] - 3 + dice(k, 2) * 5);
+          const y = snap(onHat ? ry - one.tall + dice(k, 2) * 4 : py + shot.seat[1] - 3 + dice(k, 2) * 5);
           if (k % 3) ctx.fillRect(at, y, 4, 1);
           else for (let j = 0; j < 3; j++) ctx.fillRect(at + j, y - j, 1, 1);
         }

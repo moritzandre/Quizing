@@ -13,6 +13,7 @@
    alone (`planDig`), so every screen shows the same.
    ==================================================================== */
 
+import { wearsHat } from "../../pixelSprites.js";
 import { shatter } from "../../recap/arcade/machine.js";
 import { glyphsForDelta, playTime } from "../../recap/recapShared.js";
 import { dice } from "../../scene/journey.js";
@@ -103,6 +104,7 @@ function planDig({ W, H, cast, round }) {
     return {
       ...{ a, i, begin, long, steps },
       x: Math.round((i + 0.5) * column),
+      lamp: wearsHat("farm", a.emoji) ? 11 : 9, // on their hat, or, if they have none, on their head
       sinks: points > 0,
       floats: points < 0,
       wins: !idle && a.to === cast[0].to,
@@ -315,7 +317,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     const pause = idle ? 0 : Math.min(0.6, seconds * 0.09);
     const speed = (W + 34) / (end - begin - pause);
     const reached = (x) => begin + (W + 17 - x) / speed + (x < miners[bow].x ? pause : 0);
-    const stops = miners.map((m) => [m.x, depthAt(m, reached(m.x)) - 28]);
+    const stops = miners.map((m) => [m.x, depthAt(m, reached(m.x)) - DIGGER.face - m.lamp]);
     const heights = [[W + 20, stops[n - 1][1] - 5], ...stops.toReversed(), [-20, stops[0][1] + 9]];
     return {
       ...{ begin, end, bow },
@@ -668,7 +670,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     if (y < 0 || y > H + 6) return;
     splinter(m.x + (flip ? 8 : -8), y, m.y, 4);
     if (Math.random() < 0.5) puff(m.x, y);
-    speak("thud", 0.42);
+    speak("shatter", 0.42);
   };
 
   /** What the k-th stone (from 1 on) had in it. */
@@ -799,11 +801,11 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
       ctx.drawImage(part, ox, oy);
       ctx.restore();
     };
-    ctx.drawImage(shine, m.x - 13, y - 21);
+    ctx.drawImage(shine, m.x - 13, y - m.lamp - 10);
     if (pose === "float") ctx.drawImage(props.ring.back, m.x - 14, foot - 20 + bob);
     turned(picture.back);
     m.a.face(ctx, m.x + 0.5, y + 0.5, t);
-    ctx.drawImage(props.lamp, m.x - 2, y - 11);
+    ctx.drawImage(props.lamp, m.x - 2, y - m.lamp);
     if (pose === "float") ctx.drawImage(props.ring.front, m.x - 14, foot - 20 + bob);
     turned(picture.front);
   };
@@ -933,7 +935,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
         show.broken = true;
         breakThrough();
         for (const m of miners) if (m.wins) splinter(m.x, m.y - top, m.y, 26, 110);
-        sound("shatter");
+        for (const kind of ["shatter", "thud"]) sound(kind);
       }
       if (show.over > 0.5) speak("sparkle", 9);
 
