@@ -8,3 +8,8 @@ export { default as TimerGauge } from "./PetalClock.jsx";
 export { default as BigBuzzer } from "./RadishBuzzer.jsx";
 export { default as RoundGate } from "./RoundPlant.jsx";
 export { default as AvatarGlobe } from "./Meadow.jsx";
+import PictureCanvas from "../scene/PictureCanvas.jsx";
+import { BARN_WALL } from "./frameEngine.js";
+
+/** The picture on the barn wall, with a bean that climbs around it. */
+export const PictureStage = (props) => <PictureCanvas look={BARN_WALL} {...props} />;
