@@ -90,9 +90,10 @@ describe("a question for a chat", () => {
     time(7);
     vote("a:C b:C c:A d:A e:A");
     time(15); // (Tom's viewers still have some time)
-    one.remove({ user: "c" });
-    one.remove({ user: "d" });
-    expect(time(26).ready).toMatchObject({ answers: { "chat:mia": 2 }, voters: { "chat:mia": 3 } });
+    vote("f:C");
+    expect(one.late).toBe(1);
+    for (const user of ["c", "d", "f"]) one.remove({ user });
+    expect(time(26)).toMatchObject({ late: 0, ready: { answers: { "chat:mia": 2 }, voters: { "chat:mia": 3 } } });
     one.remove({ user: "a" });
     one.remove({ user: "b" });
     expect(time(26.25).ready).toMatchObject({ answers: { "chat:mia": 0 }, voters: { "chat:mia": 1 } });
@@ -186,7 +187,7 @@ describe("a chat at the buzzer", () => {
   const by = (who, out = [], fresh = 1) => ({ by: who, out, fresh });
 
   it("presses with the right answer only, and only when viewers can see that it is free", () => {
-    const { one, time, vote } = table(buzzer);
+    const { one, time, vote, gone } = table(buzzer);
     one.buzzer(by(null));
     time(5);
     vote("a:Abba");
@@ -202,6 +203,27 @@ describe("a chat at the buzzer", () => {
     expect(press(one, "mia", 40)).toBeNull(); // (from forty people one isn't enough)
     one.cover(true);
     expect(press(time(30))).toBeNull();
+    one.cover(false);
+    expect(press(time(33.9))).toBeNull(); // (that the card is gone they see late as well)
+    expect(press(time(34))).toBe("Queen");
+    // … if it can be heard, and hasn't been wrong itself
+    one.buzzer(by(null, ["tom", "chat:mia"]));
+    expect(press(one)).toBeNull();
+    one.buzzer(by(null, ["tom"]));
+    gone.add("mia");
+    expect(press(one)).toBeNull();
+  });
+
+  it("needs more than one voice as soon as many have a go", () => {
+    const { one, time, vote } = table(buzzer);
+    one.buzzer(by(null));
+    time(5);
+    vote("a:Queen");
+    expect(press(one)).toBe("Queen");
+    vote("b:Abba c:Blur d:Cher e:Dido f:Enya g:Falco h:Genesis");
+    expect(press(one)).toBeNull();
+    vote("i:queen");
+    expect(press(one)).toBe("Queen");
   });
 
   it("isn't taken for a parrot, and doesn't get anything for being one", () => {
@@ -222,7 +244,9 @@ describe("a chat at the buzzer", () => {
     time(28);
     vote("d:queen");
     one.end(true);
+    one.buzzer(by(null, ["tom"])); // (the table tidies up)
     expect(one.voters("mia")).toBe(3);
+    expect(press(time(40))).toBeNull();
   });
 
   it("gets what the question was worth on its viewers' screens", () => {
@@ -288,24 +312,28 @@ describe("a chat at the buzzer", () => {
 
 describe("a reload in the middle of a question", () => {
   it("costs nobody their vote, and the clock goes on", () => {
-    const at = table(choice, { delays: { mia: 6, tom: 10 }, timer: 30 });
+    const at = table(choice, { delays: { mia: 6, tom: 10, kim: 2 }, timer: 30 });
     at.time(9);
     at.vote("a:C b:A");
     at.vote("x:B", "tom");
+    at.vote("k:C", "kim");
     const before = at.one;
     const after = at.reload();
     for (const what of ["ask", "clock", "left", "since", "ready", "over"]) expect(after[what]).toEqual(before[what]);
     expect(after.look("mia")).toEqual(before.look("mia"));
+    at.gone.add("kim");
     at.time(20);
     at.vote("c:C a:A");
-    // one of the two is done, then the page is loaded once more, and in the end everything is as it would have been
+    // two of them are done (Kim's chat couldn't be heard in the end, so it has no answer), then the page is loaded once
+    // more, and everything is as it would have been
     expect(at.time(24.5).look("mia").left).toBe(0);
+    at.gone.delete("kim");
     at.reload();
     at.vote("late:C");
     expect(at.time(30).ready.answers).toEqual({ "chat:mia": 0, "chat:tom": 1 });
     expect(at.one.late).toBe(1);
     at.one.end(true);
-    expect(at.reload().paid).toMatchObject([{ user: "c", chat: "mia" }]);
+    expect(at.reload().paid).toMatchObject([{ user: "k" }, { user: "c", chat: "mia" }]); // (her vote had arrived)
     expect(at.one.look("tom")).toMatchObject({ value: 1, right: false });
   });
 
@@ -355,7 +383,7 @@ describe("two questions at once", () => {
     // something wrong is for the older one, as long as they haven't answered that
     expect(meant("a", "Madrid")).toBe("0");
     one.vote("a:Madrid");
-    expect(meant("a", "Milan")).toBe("1");
+    expect([meant("a", "Milan"), meant("a", "Paris")]).toEqual(["1", "0"]);
   });
 
   it("tell letters from digits", () => {
@@ -363,7 +391,8 @@ describe("two questions at once", () => {
     const now = both(choice, rhine, 14, 6);
     expect(["B", "bbb!", "2", "Kiel"].map((text) => now.meant("a", text))).toEqual(["0", "0", "1", "1"]);
     // … until everybody has the new one on their screens: then a letter is as good as a digit
-    expect(both(choice, rhine, 25, 10, { close: true }).meant("a", "B")).toBe("1");
+    const later = (secs) => both(choice, rhine, 25, secs, { close: true }).meant("a", "B");
+    expect([later(5), later(10)]).toEqual(["0", "1"]);
   });
 
   it("leave a question that nobody can have seen yet alone", () => {

@@ -137,7 +137,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
 
   /** What every single viewer has earned with it. */
   function earned() {
-    if (overAt == null || !counts || isPoll) return []; // (an opinion is worth nothing)
+    if (overAt == null || !counts) return [];
     const rows = rateViewers(ballot.people(), {
       phase,
       worth: priceAt,
@@ -251,8 +251,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
 
     /** One chat more. As long as its viewers can't have seen the question, they haven't missed anything. */
     join({ login, delay }) {
-      if (!voting.has(login) && !closed && time() < seenAfter(delay))
-        voting.set(login, { delay, endedAt: null, tally: null });
+      if (!voting.has(login) && time() < seenAfter(delay)) voting.set(login, { delay, endedAt: null, tally: null });
     },
     /** Time has passed, or a connection is gone, or back. @returns {boolean} does that change anything? */
     settle() {
@@ -330,7 +329,6 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
       if (isFree || news) freeAt = time();
       if (by !== table.by) {
         buzzedAt = time();
-        refusedAt = -Infinity;
         const login = said && [...voting.keys()].find((one) => chatDevice(one) === by);
         taken = login ? { login, said } : null;
       }

@@ -60,8 +60,7 @@ export function openChannels(
   const heard = {
     message(message) {
       const login = rooms.get(message.home);
-      // (streamers have the quiz in front of them, and bots only make announcements)
-      if (lamps.has(login) && !message.bot && !rooms.has(message.user)) on.message(message, login);
+      if (lamps.has(login) && !rooms.has(message.user)) on.message(message, login); // (streamers have the quiz before them)
     },
     removed: on.removed,
     channel(login, { id, ...lamp }) {

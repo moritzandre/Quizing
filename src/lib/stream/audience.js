@@ -164,7 +164,7 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
     accept(key, said) {
       const one = questions.get(key);
       one?.accept(said);
-      if (one?.over) one.pay(viewers);
+      one?.pay(viewers);
     },
     /**
      * The answer is out.

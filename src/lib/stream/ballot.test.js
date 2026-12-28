@@ -112,8 +112,9 @@ describe("words", () => {
     expect(ballot.tally("c").top[0]).toEqual({ said: "New York City", votes: 4, right: true, struck: false });
     // … also what looked like chatting until then, and nobody counts twice who has written it in both ways
     ballot.accept("KEKW");
-    expect(cast(ballot, "f:kekw d:NYC d:kekw")).toEqual(["new", "changed", "same"]);
-    expect(ballot.tally("c")).toMatchObject({ voters: 6, share: 1 });
+    expect(cast(ballot, "f:kekw d:NYC d:kekw g:Gotham g:nyc")).toEqual(["new", "changed", "same", "new", "changed"]);
+    ballot.accept("Gotham");
+    expect(ballot.tally("c")).toMatchObject({ voters: 7, share: 1 });
   });
 
   it("have no right and wrong where nobody has said what is right", () => {
@@ -130,6 +131,7 @@ describe("the buzzer", () => {
     const ballot = openBallot(asked);
     cast(ballot, "a:Queen b:Abba c:queen");
     expect(ballot.agreement("c", 40)).toMatchObject({ said: "Queen", votes: 2, need: 4, agreed: false, right: true });
+    expect(ballot.agreement("c", 8)).toMatchObject({ need: 2, agreed: true }); // (one alone never speaks for so many)
     cast(ballot, "d:QUEEN e:queen");
     expect(ballot.agreement("c", 40)).toMatchObject({ agreed: true, since: 2000 }); // (that was the last one it took)
     // … clearly: another answer with more than half as many friends is a quarrel

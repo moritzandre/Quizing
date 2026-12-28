@@ -18,7 +18,8 @@ describe("moments that deserve the whole picture", () => {
   it("says once that a chat leads, not after every question", () => {
     expect(answered([mia(0), chat(0)], [mia(0), chat(10)])).toEqual({ kind: "lead", chat: "chat:mia" });
     expect(answered([mia(0), chat(10)], [mia(0), chat(20)])).toBeNull();
-    expect(answered([mia(0), chat(0)], [mia(10), chat(10)])).toBeNull();
+    const tom = chat(0, "tom");
+    expect(answered([chat(0), mia(0), tom], [chat(10), mia(10), tom])).toBeNull(); // (a draw at the top)
     expect(answered([mia(0), chat(0)], [mia(10), chat(0)])).toBeNull(); // (that is a streamer's own business)
   });
 
