@@ -11,7 +11,7 @@
 
    Art is painted in fat pixels, but the canvas is finer than that: a show
    may place things on `1 / sub` of an art pixel, so they glide instead of
-   hopping. A device that can't keep up gets a coarser canvas.
+   hopping. A device that can't keep up gets a coarser canvas, if that helps.
    ==================================================================== */
 
 import { onCue } from "../../lib/cues.js";
@@ -20,9 +20,12 @@ import { clamp, makeCanvas } from "./pixelTools.js";
 
 /** Screens faster than ~110 Hz are drawn on every second frame (ms). */
 export const MIN_FRAME = 9;
-/** Slower than this (ms per frame, over a whole sample) and the canvas gets coarser. */
+/** Slower than this (ms per frame, over a whole sample) and the canvas gets coarser … */
 const TOO_SLOW = 25;
 const SAMPLE = 80; // frames
+/** … on trial: if it isn't that much quicker after so many frames, the canvas wasn't what took so long. */
+const TRIAL = 30;
+const QUICKER = 0.87;
 
 const isNight = () => document.documentElement.classList.contains("dark");
 export const wantsStill = isStill;
@@ -56,6 +59,8 @@ export function createStage(show) {
   let shown = false;
   let stopListening = null;
   let coarser = 0; // how often the canvas had to get coarser
+  let before = 0; // ms per frame before it did, while that is on trial
+  let tooSlow = TOO_SLOW;
   let frames = 0;
   let spent = 0;
 
@@ -122,14 +127,27 @@ export function createStage(show) {
     });
   };
 
-  /** Give up some finesse when whole samples of frames come too late. */
+  /**
+   * Give up some finesse when whole samples of frames come too late. But not for nothing: a television at 30 Hz or a
+   * stream with 30 frames a second is that slow however little there is to draw.
+   */
   const watchSpeed = (ms) => {
     if (ms > 250) return; // the tab was asleep
     spent += ms;
-    if (++frames < SAMPLE) return;
-    if (spent / frames > TOO_SLOW && top().sub > 1) coarser += 1;
+    if (++frames < (before ? TRIAL : SAMPLE)) return;
+    const pace = spent / frames;
     frames = 0;
     spent = 0;
+    if (before) {
+      if (pace > before * QUICKER) {
+        coarser -= 1;
+        tooSlow = before * 1.25; // (that's what is normal here)
+      }
+      before = 0;
+    } else if (pace > tooSlow && top().sub > 1) {
+      before = pace;
+      coarser += 1;
+    }
   };
 
   const tick = (now) => {
