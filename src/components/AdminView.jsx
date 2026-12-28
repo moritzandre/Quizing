@@ -116,7 +116,9 @@ function EditPlayerModal({ player, onClose, onChanged, t }) {
         />
       </div>
 
-      <p className="mb-1.5 font-pixel text-[8px] uppercase tracking-widest text-stone-400">{t("admin.character")}</p>
+      <p className="mb-1.5 font-pixel text-[8px] uppercase tracking-widest text-stone-400 farm:mb-3">
+        {t("admin.character")}
+      </p>
       <div className="flex flex-wrap gap-1.5 xmas:gap-y-2.5 farm:gap-y-2.5">
         {spritesFor(edition).map((key) => (
           <button
@@ -354,12 +356,12 @@ export default function AdminView({ admin, onBack }) {
                 {t("admin.noGames")}
               </div>
             ) : (
-              <div className="qn-stagger space-y-2">
+              <div className="qn-stagger space-y-2 farm:space-y-3.5">
                 {games.map((g) => {
                   const winner = g.entries.find((e) => e.won) || g.entries[0];
                   const wp = winner && namesById[winner.profileId];
                   return (
-                    <div key={g.gameId} className={`${cardCls} p-3`}>
+                    <div key={g.gameId} className={`${cardCls} p-3 farm:px-4`}>
                       <div className="flex items-center justify-between gap-2">
                         <p className="min-w-0 truncate text-sm font-semibold">
                           {g.quizTitle || t("admin.untitledQuiz")}
