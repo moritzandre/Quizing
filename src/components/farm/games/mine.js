@@ -63,9 +63,10 @@ import { paintHatches, paintHill, paintTower } from "./meadowArt.js";
 import { createAir, dayOf } from "./year.js";
 
 // Moments in seconds; 0 is when the points begin to count.
-const TITLE = 1.3; // for so long RecapShow's title card stands in front of the meadow
-const DIVE = -0.64; // when the camera follows them down …
-const RUSH = 1.06; // … and how long that takes
+const TITLE = 1.3; // for so long RecapShow's title card stands in front of the meadow (and maybe a blind)
+const DIVE = 0.1; // when the camera follows them down …
+const RUSH = 0.85; // … and how long that takes
+const FIRST = 0.4; // nobody finds anything before that
 const HANG = 0.13; // for so long somebody hangs in the air before they notice
 const STROKE = 0.33; // one stroke with the pickaxe, about
 const FLY = 0.4; // how long a gem is in the air
@@ -100,9 +101,12 @@ function planDig({ W, H, cast, round }) {
     const begin = late * 0.4 * seconds;
     const long = (n > 1 ? 0.6 : 1) * seconds;
     const points = Math.round(a.to - a.from);
-    const steps = points < 0 ? Math.min(3, -points) : Math.min(glyphsForDelta(points, 8), Math.floor(long / STROKE));
+    // (fewer and bigger ones for those who dig first: they have to get down there before)
+    const few = begin < FIRST ? 1 / (1 - (1 - (FIRST - begin) / long) ** 1.5) : Infinity;
+    const steps =
+      points < 0 ? Math.min(3, -points) : Math.min(glyphsForDelta(points, 8), Math.floor(Math.min(few, long / STROKE)));
     return {
-      ...{ a, i, begin, long, steps },
+      ...{ a, i, late, begin, long, steps },
       x: Math.round((i + 0.5) * column),
       lamp: wearsHat("farm", a.emoji) ? 11 : 9, // on their hat, or, if they have none, on their head
       sinks: points > 0,
@@ -110,7 +114,6 @@ function planDig({ W, H, cast, round }) {
       wins: !idle && a.to === cast[0].to,
       /** The moments when something happens: a stone breaks, or a gem is gone. */
       when: Array.from({ length: steps + 1 }, (_, k) => begin + long * (steps ? 1 - (1 - k / steps) ** (2 / 3) : 0)),
-      jump: -0.98 + late * Math.min(0.36, (n - 1) * 0.06),
       /** How much of the way through this round is behind them. */
       way: (now) => 1 - (1 - clamp((now - begin) / long, 0, 1)) ** 1.5,
     };
@@ -135,6 +138,9 @@ function planDig({ W, H, cast, round }) {
     m.from = BASE + level(m.a.from) * deep;
     m.to = BASE + level(m.a.to) * deep;
     m.fall = 0.4 + (0.2 * m.from) / H;
+    // they jump one after the other, the leader last (just when the camera goes down), but in time for their first stone
+    const turn = m.late * Math.min(0.6, 0.05 + n * 0.15) - 0.35;
+    m.jump = Math.min(turn, (m.steps ? m.when[1] : Infinity) - 0.1 - m.fall - HANG);
     m.gold = at.end - high(m.x) + 1;
   }
 
@@ -312,7 +318,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
 
   /** The mole digs from one side to the other, over everybody's head, and stops on one of them to take a bow. */
   function planMole() {
-    const [begin, end] = idle ? [-0.2, 1.7] : [seconds * 0.3, seconds * 0.76];
+    const [begin, end] = idle ? [0.25, 2] : [seconds * 0.3, seconds * 0.76];
     const bow = Math.floor(luck(4) * n);
     const pause = idle ? 0 : Math.min(0.6, seconds * 0.09);
     const speed = (W + 34) / (end - begin - pause);
@@ -584,7 +590,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     if (top > 2) return;
     const x = Math.round(W * 0.3);
     ctx.drawImage(tower.tower, x, -53 - top);
-    const turn = Math.floor(t * (now > -1 ? 22 : 8)) & 3;
+    const turn = Math.floor(t * (now > -0.35 ? 22 : 8)) & 3;
     ctx.drawImage(tower.wheels[turn], x + tower.hub[0] - 9, -53 + tower.hub[1] - 9 - top);
     for (const m of miners) ctx.drawImage(hatches.frames[m.i], m.x - (hatches.frames[m.i].width >> 1), -31 - top);
     // the mole wants to see this: from its hill, or, if there is no room for one, from the top of two frames
@@ -596,7 +602,7 @@ function openMine({ W, H, snap, fx, cast, round, sound }) {
     ctx.beginPath();
     ctx.rect(spot - 8, foot - 20, 17, 20);
     ctx.clip();
-    ctx.drawImage(mole.plain[now > -0.95 ? 1 : 0], spot - 7, foot - Math.round(smooth(-1.25, -1.08, now) * 14));
+    ctx.drawImage(mole.plain[now > -0.05 ? 1 : 0], spot - 7, foot - Math.round(smooth(-0.6, -0.4, now) * 14));
     ctx.restore();
   };
   const drawDoors = (ctx, now, top) => {
