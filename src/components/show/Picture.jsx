@@ -88,8 +88,9 @@ export default function Picture({ room, lost = false }) {
   /* ---- where everything lies ---- */
   const wanted = whereAll(room, upright);
   const seen = wanted.layout.people.flatMap(({ cam }, i) => (cam ? [wanted.tiles[i].id, cam] : []));
-  const cameras = useSteps(playing && seen.length ? JSON.stringify(seen) : null, OPENING, CLOSING);
-  // As long as a camera can be seen, nothing moves away from under it.
+  const cameras = useSteps(playing ? JSON.stringify(seen) : null, OPENING, CLOSING);
+  // As long as a camera can be seen, nothing moves away from under it. (Also without one it takes that moment until a
+  // card comes: the question has to go first.)
   const kept = useRef(wanted);
   if (!cameras.leaving) kept.current = wanted;
   const { tiles, layout } = kept.current;
