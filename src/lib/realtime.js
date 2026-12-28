@@ -4,7 +4,10 @@
    How players' phones, the TV and the host remote reach the host screen
    with no backend of our own: over free public MQTT brokers. A short
    random room code in the topic is the only privacy boundary: fine for a
-   living-room game, not for anything sensitive. Framework-free.
+   living-room game, not for anything sensitive. For a show, which has an
+   audience, there are closed rooms: everything in them is sealed and
+   signed. They need a lock (seal.js), which only they load, and which
+   has to be made before the room is opened or entered. Framework-free.
 
    Everybody is in the room over all of the brokers at the same time, and
    a message counts once, whichever way it comes. So it doesn't matter if
@@ -30,6 +33,8 @@ export const BROKERS = [
   { url: "wss://broker.emqx.io:8084/mqtt", pace: 8, most: 1_000_000 },
 ];
 const TOPIC_ROOT = "quiznight";
+/** What closed rooms are called: longer than any code that somebody could type. */
+const CLOSED = /^s[a-z2-7]{20}$/;
 
 /**
  * The channels of a room. All but `up` belong to the host.
@@ -40,9 +45,12 @@ const TOPIC_ROOT = "quiznight";
  *            Who-Knows-More answer list). The TV never listens to it.
  * - beat:    the host's heartbeat (see roomHost.js)
  * - up:      everybody to the host (join, buzz, pin, answer, leave, commands of the remote)
+ * And in a closed room:
+ * - names:   for the host's own picture in OBS ONLY: names of viewers
+ * - door:    who is let in (said by the lock itself, see seal.js)
  */
 export function roomTopics(code) {
-  const names = ["state", "present", "live", "host", "beat", "up"];
+  const names = ["state", "present", "live", "host", "beat", "up", ...(CLOSED.test(code) ? ["names", "door"] : [])];
   return Object.fromEntries(names.map((name) => [name, `${TOPIC_ROOT}/${code}/${name}`]));
 }
 
@@ -57,9 +65,14 @@ export function newRoomCode() {
 /** How often (ms) each side looks whether something is missing or due. */
 const TICK = 500;
 
-function connect({ code, side, listen, lastWord, onMessage, onStatus }) {
-  const topics = roomTopics(code);
-  const me = Math.random().toString(36).slice(2, 10);
+/** Some random letters and digits. */
+const anyName = (length) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) => (byte % 36).toString(36)).join("");
+
+function connect({ code, lock, side, listen, onMessage, onStatus }) {
+  const room = lock?.room ?? code;
+  if (CLOSED.test(room) !== !!lock) throw new Error("This room is closed: it takes its lock to get in.");
+  const topics = roomTopics(room);
   const links = [];
   let closed = false;
   let status = null;
@@ -73,20 +86,27 @@ function connect({ code, side, listen, lastWord, onMessage, onStatus }) {
         : "connecting";
     if (now !== status) onStatus?.((status = now));
   };
-  const talk = side({ topics, links, listen, me, onMessage: (name, msg) => closed || onMessage?.(name, msg) });
+  const talk = side({
+    topics,
+    links,
+    listen,
+    lock,
+    me: anyName(8),
+    onMessage: (...news) => closed || onMessage?.(...news),
+  });
 
   for (const broker of BROKERS) {
     const link = openLink({
       broker,
-      clientId: `qn_${code}_${me}`,
+      clientId: `qn_${anyName(20)}`,
       topics: listen.map((name) => topics[name]),
-      lastWord: lastWord && topics[lastWord],
+      lastWord: talk.lastWord,
       onUp() {
         report();
         talk.up(link);
       },
       onDown: report,
-      onText: (topic, text) => closed || talk.hear(link, topic, text),
+      onMessage: (topic, payload) => closed || talk.hear(link, topic, payload),
     });
     links.push(link);
   }
@@ -112,32 +132,41 @@ function connect({ code, side, listen, lastWord, onMessage, onStatus }) {
 
 /**
  * Open a room as its host.
- * @param {{ code: string, onMessage?: (message: object) => void, onStatus?: (status: string) => void }} room
- *   onMessage gets what the guests send, every message once; onStatus "connecting", "connected" or "error".
+ * @param {{ code: string, lock?: ReturnType<import("./seal.js").createHostLock>,
+ *   onMessage?: (message: object, from?: { id: string, kind: string, known: string | null, key: string }) => void,
+ *   onStatus?: (status: string) => void }} room `lock`: this is a closed room, and it goes by the name on the lock.
+ *   onMessage gets what the guests send, every message once, and in a closed room who has really sent it (`from`, see
+ *   seal.js; what they may send is decided in stream/gate.js). onStatus: "connecting", "connected" or "error".
  * @returns {{ say: (channel: string, content: object | null) => void, close: () => void }}
  *   `say` tells how things stand on a channel from now on. Contents in between may be skipped, but
  *   whoever is in the room or comes later ends up with the latest one.
  */
-export function openRoom({ code, onMessage, onStatus }) {
+export function openRoom({ code, lock, onMessage, onStatus }) {
   return connect({
     code,
+    lock,
     side: hostSide,
     listen: ["up"],
-    lastWord: "state",
-    onMessage: (_name, msg) => onMessage?.(msg),
+    onMessage: (_name, msg, from) => onMessage?.(msg, from),
     onStatus,
   });
 }
 
 /**
  * Enter a room as a phone, TV or host remote.
- * @param {{ code: string, listen: string[], onMessage?: (channel: string, content: object | null) => void,
- *   onStatus?: (status: string) => void }} room `listen`: the channels to follow. onMessage tells how
- *   things stand there now (null = nothing, or the host is gone).
+ * @param {{ code: string, lock?: ReturnType<import("./seal.js").createGuestLock>, listen: string[],
+ *   onMessage?: (channel: string, content: object | null) => void, onStatus?: (status: string) => void }} room
+ *   `lock`: this is a closed room, and it goes by the name on the lock. `listen`: the channels to follow. onMessage
+ *   tells how things stand there now (null = nothing, or the host is gone). In a closed room there is one more, `door`:
+ *   { in: true, role, name, row, word } (`row` = the place at the table that is ours, or whose picture we are; `word`,
+ *   see `lock.word()`); { in: false } = turned away, or thrown out; the same with `old: true` = there is a new link
+ *   instead of ours; null = nobody has decided yet (said once more as soon as there are words). It isn't told before
+ *   the host has been heard.
  * @returns {{ say: (message: object, options?: { key?: string, life?: number, onArrived?: () => void }) => void,
  *   close: () => void }}
  *   `say` sends the host a message (see roomGuest.js for the options).
  */
-export function enterRoom({ code, listen, onMessage, onStatus }) {
-  return connect({ code, side: guestSide, listen: [...listen, "beat"], onMessage, onStatus });
+export function enterRoom({ code, lock, listen, onMessage, onStatus }) {
+  const channels = [...listen, ...(lock ? ["door"] : []), "beat"];
+  return connect({ code, lock, side: guestSide, listen: channels, onMessage, onStatus });
 }

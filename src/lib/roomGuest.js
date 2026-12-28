@@ -12,6 +12,10 @@
      other (EMQX, measured 12/2026: every seventh screen stayed deaf),
    - a broker says that the host is gone: maybe only that one way is.
 
+   In a closed room everything passes through our lock (seal.js), which only
+   lets through what really comes from the host. The channel `door` says
+   whether we have been let in.
+
    Framework-free.
    ==================================================================== */
 
@@ -29,6 +33,8 @@ const QUIET = 12000;
 const ANSWER = 3000;
 /** Something is missing for this long (ms): it isn't just still on its way. */
 const MISSING = 2000;
+/** So long (ms) an answer may be on its way before we ask again, although we have a new reason to. */
+const UNDER_WAY = 1000;
 /** All waiting gets longer from one attempt to the next, up to this (ms). */
 const LONGEST = 60000;
 /** After this long (ms) without a tick the device must have been asleep. */
@@ -40,10 +46,11 @@ const NAP = 5000;
  * @param {string[]} room.listen The channels to follow.
  * @param {ReturnType<import("./link.js").openLink>[]} room.links The ways in.
  * @param {string} room.me A random name for this visit.
+ * @param {ReturnType<import("./seal.js").createGuestLock>} [room.lock] Of a closed room.
  * @param {(channel: string, content: object | null) => void} room.onMessage How things stand on a
  *   channel now; null = nothing, or the host is gone.
  */
-export function guestSide({ topics, listen, links, me, onMessage }) {
+export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   const known = new Map(); // channel -> { n, text }: how things stand, as far as we know
   const unconfirmed = new Map(); // id -> tap
   const doubts = new Map(); // channel -> since when a broker says that the host is gone
@@ -57,6 +64,8 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
   let missing = { since: 0, patience: MISSING };
   let silence = { step: 0, until: Infinity }; // until when it is nothing to worry about
   let redialAt = 0;
+  const askedAt = new Map(); // channel -> when we have asked for it last (and for the heartbeat every time)
+  lock?.lose(); // (it may have been in a room before)
 
   /** One of the ways that are open, another one every time (in a list, which may be empty). */
   const nextWay = () => {
@@ -64,13 +73,32 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
     return open.length ? [open[turn++ % open.length]] : [];
   };
   const longer = (step) => Math.min(ANSWER * 2 ** step, LONGEST);
-  const ask = (to, type, want) =>
-    to.forEach((link) => link.send(topics.up, JSON.stringify({ type, want }), `ask ${type}`));
+  const question = (link, text, key) => link.send(topics.up, lock ? () => lock.ask(text) : text, key);
+  const ask = (to, type, want) => {
+    for (const name of [...want, "beat"]) askedAt.set(name, Date.now());
+    to.forEach((link) => question(link, JSON.stringify({ type, want }), `ask ${type}`));
+  };
+  const isUnderWay = (name) => Date.now() - (askedAt.get(name) ?? 0) < UNDER_WAY;
+  /** Whether a channel is for us. (Whoever waits at the door of a closed room couldn't read what the others can.) */
+  const isOurs = (name) => !lock || lock.reads(name);
+  /** We are here: how do things stand? */
+  const greet = (to) => ask(to, "hello", listen.filter(isOurs));
+  /** Somebody speaks up in a closed room: is that the host? */
+  const askWho = () => lock?.doubtful && !isUnderWay("beat") && ask(links, "again", []);
 
   const tap = (to, id, message) => {
     message.saidAt = Date.now();
-    to.forEach((link) => link.send(topics.up, message.text, message.key ?? id));
+    const words = lock ? () => lock.seal(message.text) : message.text;
+    to.forEach((link) => link.send(topics.up, words, message.key ?? id));
   };
+  /** Send what isn't confirmed yet, if it is still worth it. */
+  const tapAgain = (to) => {
+    const now = Date.now();
+    for (const [id, message] of unconfirmed) if (now - message.since < message.life) tap(to, id, message);
+  };
+
+  /** Whether there is something on a channel that we haven't heard. */
+  const lacks = (name) => (beat?.has[name] ?? 0) > (known.get(name)?.n ?? 0) && isOurs(name);
 
   const hearBeat = (msg) => {
     modern = true;
@@ -85,8 +113,8 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
       beat = null;
       doubts.clear();
       unconfirmed.clear();
-      const channels = [...known.keys()];
-      known.clear();
+      const channels = [...known.keys()].filter((name) => name !== "door"); // (we still have our place)
+      channels.forEach((name) => known.delete(name));
       channels.forEach((name) => onMessage(name, null));
       return;
     }
@@ -94,36 +122,69 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
     for (const name of doubts.keys()) if (beat.has[name]) doubts.delete(name);
   };
 
+  /** What the host says on a channel. */
+  const hear = (name, text) => {
+    if (!text) {
+      // The host's connection to one of the brokers broke off, or it has left.
+      if (!known.has(name) || doubts.has(name)) return;
+      doubts.set(name, Date.now());
+      return ask(links, "again", []);
+    }
+    const msg = parseMessage(text);
+    if (!msg) return;
+    heard = true;
+    silence = { step: 0, until: Date.now() + QUIET };
+    if (name === "beat") return hearBeat(msg);
+    const { _n: n = 0, ...content } = msg;
+    if (n) modern = true;
+    const was = known.get(name);
+    if (n < (was?.n ?? 0) || (n && n < farewell)) return; // late, over the slower way
+    doubts.delete(name);
+    if (was && (n ? n === was.n : text === was.text)) return;
+    if (name === "door") return hearDoor(n, content, was);
+    known.set(name, { n, text: n ? "" : text });
+    onMessage(name, Object.keys(content).length ? content : null);
+  };
+  /** (There is another door whenever anybody comes or goes, but what it says to us stays the same.) */
+  const hearDoor = (n, content, was) => {
+    const text = JSON.stringify(content);
+    known.set("door", { n, text });
+    if (text !== was?.text) onMessage("door", "in" in content ? content : null);
+  };
+
+  /** The host's page was loaded again, or we are new here: its numbers begin anew, and it hasn't heard our taps. */
+  const startOver = () => {
+    beat = null;
+    farewell = 0;
+    for (const entry of known.values()) entry.n = 0;
+    tapAgain(links);
+  };
+  /** An envelope of a closed room. */
+  const open = (name, payload) => {
+    const letters = lock.open(name, payload);
+    for (const { channel, text, anew } of letters) {
+      if (anew) startOver();
+      hear(channel, text);
+    }
+    askWho();
+    // We may have just been let in: then we don't wait until something has been missing for a while.
+    if (!letters.some(({ channel, anew }) => anew || channel === "door")) return;
+    const wanted = listen.filter((channel) => lacks(channel) && !isUnderWay(channel));
+    if (wanted.length) ask(links, "hello", wanted);
+  };
+
   return {
     up(link) {
-      const now = Date.now();
-      if (silence.until === Infinity) silence.until = now + ANSWER;
-      if (heard && !modern) link.send(topics.up, HELLO, "hello");
-      else ask([link], "hello", listen);
-      for (const [id, message] of unconfirmed) if (now - message.since < message.life) tap([link], id, message);
+      if (silence.until === Infinity) silence.until = Date.now() + ANSWER;
+      if (heard && !modern) question(link, HELLO, "hello");
+      else greet([link]);
+      tapAgain([link]);
     },
 
-    hear(_link, topic, text) {
+    hear(_link, topic, payload) {
       const name = topic.slice(topic.lastIndexOf("/") + 1);
-      if (!text) {
-        // The host's connection to one of the brokers broke off, or it has left.
-        if (!known.has(name) || doubts.has(name)) return;
-        doubts.set(name, Date.now());
-        return ask(links, "again", []);
-      }
-      const msg = parseMessage(text);
-      if (!msg) return;
-      heard = true;
-      silence = { step: 0, until: Date.now() + QUIET };
-      if (name === "beat") return hearBeat(msg);
-      const { _n: n = 0, ...content } = msg;
-      if (n) modern = true;
-      const was = known.get(name);
-      if (n < (was?.n ?? 0) || (n && n < farewell)) return; // late, over the slower way
-      doubts.delete(name);
-      if (was && (n ? n === was.n : text === was.text)) return;
-      known.set(name, { n, text: n ? "" : text });
-      onMessage(name, Object.keys(content).length ? content : null);
+      if (lock) open(name, payload);
+      else hear(name, payload.toString());
     },
 
     /**
@@ -131,7 +192,8 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
      * still under way. It is sent again until it is confirmed (`onArrived`), or for `life` ms (0 = only once).
      */
     say(message, { key, life = LIFE, onArrived } = {}) {
-      const id = `${me}.${++count}`;
+      if (lock?.mute) return;
+      const id = `${lock ? `${lock.id}-` : ""}${me}.${++count}`;
       if (key) for (const [other, before] of unconfirmed) if (before.key === key) unconfirmed.delete(other);
       const text = JSON.stringify({ ...message, _id: id });
       const entry = { text, key, life, onArrived, since: Date.now(), saidAt: 0 };
@@ -145,11 +207,13 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
       if (now - tickedAt > NAP) links.forEach((link) => link.hurry());
       tickedAt = now;
       if (!links.some((link) => link.up)) return;
+      askWho();
 
       for (const [name, since] of doubts) {
         if (now - since < ANSWER) continue;
         doubts.delete(name); // nobody has objected
         known.delete(name);
+        lock?.lose();
         onMessage(name, null);
       }
 
@@ -165,7 +229,6 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
         nextWay().forEach((link) => link.again());
       }
 
-      const lacks = (name) => (beat?.has[name] ?? 0) > (known.get(name)?.n ?? 0);
       if (!listen.some(lacks)) missing = { since: 0, patience: MISSING };
       else if (!missing.since) missing.since = now;
       else if (now - missing.since > missing.patience) {
@@ -178,7 +241,8 @@ export function guestSide({ topics, listen, links, me, onMessage }) {
       silence = { step: step + 1, until: now + longer(step) };
       if (step) nextWay().forEach((link) => link.again());
       else if (heard) ask(links, "again", []);
-      else links.forEach((link) => link.send(topics.up, HELLO, "hello")); // (all versions understand this)
+      else if (lock) greet(links);
+      else links.forEach((link) => question(link, HELLO, "hello")); // (all versions understand this)
     },
   };
 }

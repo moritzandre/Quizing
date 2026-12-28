@@ -1,74 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mend, net } from "./paperBrokers.js";
 import { BROKERS, enterRoom, openRoom, roomTopics } from "./realtime.js";
+import { createGuestLock, createHostLock } from "./seal.js";
 
-/* The public brokers, as bad as they can be: messages get lost or come late, machines are deaf,
-   connections break off (then the broker says the client's last word), and nothing is stored. */
-const { net } = vi.hoisted(() => ({ net: {} }));
-vi.mock("mqtt", () => ({
-  default: {
-    connect(url, options) {
-      const handlers = {};
-      const emit = (name, ...args) => (handlers[name] || []).forEach((fn) => fn(...args));
-      const deliver = (topic, text) => {
-        if (net.lose?.(url, topic, text)) return;
-        const to = net.clients.filter((c) => c.url === url && c.connected && !c.deaf && c.topics.includes(topic));
-        const arrive = () => to.forEach((c) => c.connected && c.emit("message", topic, text, { retain: false }));
-        if (net.delay[url]) setTimeout(arrive, net.delay[url]);
-        else arrive();
-      };
-      const gone = () => {
-        const was = client.connected;
-        client.connected = false;
-        if (was && options.will) deliver(options.will.topic, options.will.payload);
-      };
-      const client = {
-        url,
-        emit,
-        connected: false,
-        topics: [],
-        said: [],
-        on: (name, fn) => (handlers[name] ||= []).push(fn),
-        subscribe(topics, _opts, done) {
-          client.topics = topics;
-          setTimeout(() => done(null), 5);
-        },
-        publish(topic, text) {
-          if (!client.connected) return;
-          client.said.push([topic.split("/").pop(), text]);
-          if (!client.mute) deliver(topic, text);
-        },
-        end(force) {
-          client.ended = true;
-          if (force) gone();
-          client.connected = false;
-        },
-        cut() {
-          gone();
-          emit("close");
-        },
-      };
-      net.clients.push(client);
-      setTimeout(() => {
-        if (client.ended) return;
-        if (net.down.has(url)) return client.cut();
-        net.meet?.(client);
-        client.connected = true;
-        emit("connect");
-      }, 5);
-      return client;
-    },
-  },
-}));
+vi.mock("mqtt", () => import("./paperBrokers.js"));
 
 const [FIRST, SECOND] = BROKERS.map((b) => b.url);
-const CODE = "TEST";
-const topics = roomTopics(CODE);
 const settle = (ms = 100) => vi.advanceTimersByTimeAsync(ms);
+
+/* Whatever holds for an open room holds for a closed one as well. (Most of its guests are pictures here, because
+   nobody has to let them in. Who may send what is decided elsewhere.) */
+const newLock = () => createHostLock({ seed: new Uint8Array(32).fill(7), counts: { picture: 0, guest: 0, helper: 0 } });
+let isClosed = false;
+let CODE, topics;
+const pick = (closed) => {
+  isClosed = closed;
+  CODE = closed ? newLock().room : "TEST";
+  topics = roomTopics(CODE);
+};
+const keyFor = (listen) => createGuestLock(newLock().links[listen.includes("host") ? "helper" : "picture"]);
 
 async function host() {
   const got = [];
   const status = [];
-  const room = openRoom({ code: CODE, onMessage: (msg) => got.push(msg), onStatus: (s) => status.push(s) });
+  const lock = isClosed ? newLock() : undefined;
+  const onMessage = (msg, from) => (msg.type === "knock" ? lock.admit(from.id, { role: from.kind }) : got.push(msg));
+  const room = openRoom({ code: CODE, lock, onMessage, onStatus: (s) => status.push(s) });
   await settle();
   return { ...room, got, status, ways: net.clients.slice(-2) };
 }
@@ -77,20 +34,26 @@ async function guest(listen = ["state", "live"]) {
   const status = [];
   const room = enterRoom({
     code: CODE,
+    lock: isClosed ? keyFor(listen) : undefined,
     listen,
-    onMessage: (channel, content) => got.push([channel, content]),
+    onMessage: (channel, content) => channel === "door" || got.push([channel, content]),
     onStatus: (s) => status.push(s),
   });
+  if (isClosed && listen.includes("host")) room.say({ type: "knock" });
   await settle();
   return { ...room, got, status, ways: net.clients.slice(-2) };
 }
 /** How often a client has said something on a channel. */
 const times = (client, channel) => client.said.filter(([name]) => name === channel).length;
 
-describe("a room", () => {
+describe.each([
+  ["open", false],
+  ["closed", true],
+])("a room that is %s", (_name, closed) => {
   beforeEach(async () => {
     vi.useFakeTimers();
-    Object.assign(net, { clients: [], down: new Set(), delay: {}, lose: null, meet: null });
+    mend();
+    pick(closed);
     await import("mqtt"); // so the transport's own import resolves within a few ticks
   });
   afterEach(() => vi.useRealTimers());
@@ -105,6 +68,16 @@ describe("a room", () => {
     expect(tv.got).toContainEqual(["state", { phase: "map" }]);
     expect(tv.got).toContainEqual(["live", { step: 2 }]);
     expect(h.got).toEqual([]); // that it asked stays between the two sides
+  });
+
+  it("keeps nobody waiting, however many come at the same time", async () => {
+    net.down.add(SECOND);
+    const h = await host();
+    h.say("state", { phase: "map" });
+    const crowd = [];
+    for (let i = 0; i < 10; i++) crowd.push(await guest());
+    await settle(1500);
+    expect(crowd.map(({ got }) => got.length)).toEqual(crowd.map(() => 1));
   });
 
   it("disturbs nobody when somebody new comes, or when nothing changes", async () => {
@@ -373,7 +346,7 @@ describe("a room", () => {
   });
 
   it("leaves nobody behind who enters and leaves at once", async () => {
-    enterRoom({ code: CODE, listen: ["state"] }).close();
+    enterRoom({ code: CODE, lock: closed ? keyFor([]) : undefined, listen: ["state"] }).close();
     await settle(5000);
     expect(net.clients.filter((client) => client.connected)).toEqual([]);
   });
@@ -410,7 +383,81 @@ describe("a room", () => {
     });
   });
 
-  describe("with older versions of the app, which only know the second broker", () => {
+  describe("with somebody in it who doesn't play by the rules", () => {
+    it("goes on when something goes wrong with one of the messages", async () => {
+      const report = vi.fn();
+      vi.stubGlobal("reportError", report);
+      const h = await host();
+      const phone = await guest();
+      h.got.push = () => {
+        throw new Error("the page can't cope with this one");
+      };
+      phone.say({ type: "answer", value: 1 });
+      await settle();
+      delete h.got.push;
+      phone.say({ type: "answer", value: 2 });
+      await settle(5000);
+      expect(h.got).toEqual([{ type: "answer", value: 2 }]);
+      expect(report).toHaveBeenCalledOnce();
+      vi.unstubAllGlobals();
+    });
+
+    it("never says by which names the brokers know us (whoever goes by the same one throws us out)", async () => {
+      const h = await host();
+      const phone = await guest();
+      h.say("state", { phase: "buzz" });
+      phone.say({ type: "buzz" });
+      await settle(1000);
+      const names = net.clients.map(({ options }) => options.clientId.slice(3));
+      expect(new Set(names.filter((name) => /^[a-z0-9]{20}$/.test(name))).size).toBe(4);
+      const said = net.clients.flatMap((client) => client.said.map(([, text]) => text)).join();
+      expect(names.filter((name) => said.includes(name))).toEqual([]);
+    });
+
+    it("only takes something for the id of a device that can be one", async () => {
+      const h = await host();
+      const phone = await guest();
+      for (const deviceId of [null, 5, "", {}, ["d1"], "d".repeat(65)]) phone.say({ type: "buzz", deviceId });
+      phone.say({ type: "buzz", deviceId: "d1" });
+      await settle(5000);
+      expect(h.got).toEqual([{ type: "buzz", deviceId: "d1" }]);
+    });
+
+    it.skipIf(closed)("only answers now and then if somebody asks all the time", async () => {
+      const h = await host();
+      const phone = await guest();
+      const pest = await guest([]);
+      h.say("state", { step: 0 });
+      h.say("present", { url: "x".repeat(200_000) });
+      await settle(10_000);
+      const count = () => h.ways.map((way) => ["state", "present", "beat"].map((channel) => times(way, channel)));
+      const before = count();
+      for (let i = 1; i <= 200; i++) {
+        for (const way of pest.ways) way.publish(topics.up, '{"type":"again","want":["state","present","state"]}');
+        if (i % 40 === 0) h.say("state", { step: i / 40 });
+        await settle(50);
+      }
+      expect(phone.got.map(([, { step }]) => step)).toEqual([0, 1, 2, 3, 4, 5]);
+      count().forEach((way, i) => {
+        const [state, present, beat] = way.map((n, channel) => n - before[i][channel]);
+        expect(state).toBeLessThanOrEqual(5 + 5 + 10);
+        expect(present).toBeLessThanOrEqual(3 + 1);
+        expect(beat).toBeLessThanOrEqual(2 + 4 + 40);
+      });
+    });
+
+    it.skipIf(closed)("has a heartbeat of the usual length, however many taps there are to confirm", async () => {
+      const h = await host();
+      const phone = await guest();
+      for (let i = 0; i < 3000; i++) phone.ways[0].publish(topics.up, `{"type":"buzz","_id":"somebody.${i}"}`);
+      await settle(3000);
+      expect(h.got).toHaveLength(3000);
+      const beats = h.ways[0].said.filter(([channel]) => channel === "beat");
+      expect(Math.max(...beats.map(([, text]) => text.length))).toBeLessThan(5000);
+    });
+  });
+
+  describe.skipIf(closed)("with older versions of the app, which only know the second broker", () => {
     it("tells an old phone everything when it says hello", async () => {
       const h = await host();
       h.say("state", { phase: "buzz" });
