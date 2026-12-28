@@ -9,16 +9,23 @@
    Where everything is depends on nothing but the time `t` (and the wind), so
    the valley can be drawn at any moment: for a still picture as well as while
    the season changes.
+
+   Sky and land are drawn one after the other, by drawSky and drawLand: on
+   the way to the first round there is something else between them.
    ==================================================================== */
 
 import { TAU, clamp, smooth } from "../scene/pixelTools.js";
 import { drawStars } from "../scene/sky.js";
 import { SAIL_STEPS } from "./farmBarn.js";
 import { drawFront } from "./farmCrops.js";
+import { drawDisc } from "./farmSky.js";
 import { breeze, gustOf, swayed, windAt } from "./farmWind.js";
 
 /** How far each layer moves with the camera, in art pixels. */
 export const DEPTH = { sky: 1.5, clouds: 2.4, alps: 3.4, back: 5, hills: 7, near: 10 };
+
+/** What has to be added to places on the near layer to find them on the screen: [x, y]. */
+export const nearAt = (v, { snap, cam }) => [snap(cam.x * DEPTH.near) - v.margin, snap(cam.y * DEPTH.near)];
 
 /** Always the same random number for the same two numbers, 0 … 1. */
 const rand = (a, b = 0) => {
@@ -350,43 +357,71 @@ const CHIMNEY = {
 };
 const FAR_SMOKE = { n: 9, every: 1.1, rise: 2.6, lean: 0.4, size: 2.2, alpha: 0.55 };
 const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
-const MIDDLE = { x: 0, y: 0 };
 
 /**
- * The valley without the weather.
+ * What everything that moves goes by.
+ * @typedef {object} Now
+ * @property {number} t Seconds.
+ * @property {(n: number) => number} snap Rounds to what the canvas can show.
+ * @property {{x: number, y: number}} cam Where the camera has got to, x = −1 … 1, y = −0.6 (up) … 1.
+ * @property {?(x: number) => number} gust How much harder than usual the wind blows at a place on the screen.
+ * @property {number} turned How far gusts have turned the sails.
+ * @property {boolean} still There will be only this one picture.
+ *
+ * And who else is in the picture. Each of these paints something between two layers of the valley; `ox`, `oy` = what has
+ * to be added to places on the near layer. While the season changes there are two valleys at once, so `v` says which one
+ * it is about.
+ * @property {(ctx, ox: number, oy: number, v: object) => void} [pasture] Whoever is behind the fence of the pasture.
+ * @property {(ctx, ox: number, oy: number, v: object, from: number, to: number) => void} [yard] Whoever is on this side
+ *   of it: in the yard and on the path, in front of the houses and behind the beds. If the hay wagon stands there, this
+ *   is called twice, for those whose feet are behind its wheels and for those in front of them: from < y <= to.
+ * @property {(ctx, ox: number, oy: number, v: object) => void} [front] Whoever is in the air, or sits on the scarecrow:
+ *   in front of everything.
+ * @property {?(ctx, v: object, now: Now) => void} [wagon] The hay wagon, in its place between those in the yard.
+ */
+
+/**
+ * The sky, with all that floats and flies in it, down to where the land begins.
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} v From startValley() in farmPainter.js.
- * @param {object} now
- * @param {number} now.t Seconds.
- * @param {(n: number) => number} now.snap Rounds to what the canvas can show.
- * @param {{x: number, y: number}} [now.cam] Where the camera has got to, x = −1 … 1, y = −0.6 (up) … 1.
- * @param {(x: number) => number} [now.gust] How much harder than usual the wind blows at a place on the screen.
- * @param {number} now.turned How far gusts have turned the sails.
- * @param {boolean} [now.still] There will be only this one picture.
- * @param {(x: number, y: number) => void} [now.pasture] Paints who is behind the fence of the pasture; x/y = what has
- *   to be added to places on the near layer.
- * @param {(x: number, y: number) => void} [now.yard] The same for everybody on this side of it: they are in front of
- *   the houses and behind the beds.
- * @param {(x: number, y: number) => void} [now.front] And for whoever is in front of the beds, or sits on the scarecrow.
+ * @param {Now} now
+ * @param {?{x: number, y: number, size?: number}} [disc] Where on the screen the middle of sun or moon is, if it isn't
+ *   where it always is in this valley, and how many times as big; null = not in the picture. Then the sky reaches down
+ *   to the lower edge of the screen.
  */
-export function drawLand(ctx, v, now) {
-  const { snap, t, cam = MIDDLE } = now;
-  const { night, season, look } = v;
-  const x = (depth) => snap(cam.x * depth) - v.margin;
-  const y = (depth) => snap(cam.y * depth);
-  const layer = ({ picture, y: top }, depth) => ctx.drawImage(picture, x(depth), y(depth) + top);
-
-  ctx.drawImage(v.sky, x(DEPTH.sky), 0);
+export function drawSky(ctx, v, now, disc) {
+  const { snap, t, cam } = now;
+  const { night, season } = v;
+  const x = snap(cam.x * DEPTH.sky);
+  ctx.drawImage(disc === undefined ? v.sky : v.bare, x - v.margin, 0);
   if (night) {
     ctx.save();
-    ctx.translate(snap(cam.x * DEPTH.sky), 0);
+    ctx.translate(x, 0);
     drawStars(ctx, v.stars, t);
     if (!now.still && season.time === "winter") shootingStar(ctx, v, now, season.key === "frost" ? 6.5 : 17);
     ctx.restore();
   }
+  if (disc) drawDisc(ctx, v.disc, snap(disc.x) + x, snap(disc.y), disc.size);
   drawClouds(ctx, v, now, cam.x * DEPTH.clouds);
   if (v.balloon) drawBalloon(ctx, v, now);
   if (!night) drawBirds(ctx, v, now);
+}
+
+/**
+ * The land, from the mountains to the beds right in front of us.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} v From startValley() in farmPainter.js.
+ * @param {Now} now
+ * @param {number} [rise] How much lower than usual it lies, in art pixels: so it can come up from below.
+ */
+export function drawLand(ctx, v, now, rise = 0) {
+  const { snap, t, cam } = now;
+  const { night, season, look, parking } = v;
+  const x = (depth) => snap(cam.x * depth) - v.margin;
+  const y = (depth) => snap(cam.y * depth);
+  const layer = ({ picture, y: top }, depth) => ctx.drawImage(picture, x(depth), y(depth) + top);
+  ctx.save();
+  if (rise) ctx.translate(0, snap(rise));
 
   layer(v.alps, DEPTH.alps);
   if (v.fog) drawFog(ctx, v, now, "alps");
@@ -400,11 +435,11 @@ export function drawLand(ctx, v, now) {
   drawMill(ctx, v, now, hx, hy);
   if (v.fog) drawFog(ctx, v, now, "hills");
 
-  const [ox, oy] = [x(DEPTH.near), y(DEPTH.near)];
+  const [ox, oy] = nearAt(v, now);
   for (const [sx, sy] of v.house.chimneys)
     smoke(ctx, v, now, sx + ox, sy + oy, CHIMNEY[season.key] || { lean: breeze(t) * 1.4, size: 5.5, alpha: 0.72 });
   layer(v.near, DEPTH.near);
-  now.pasture?.(ox, oy);
+  now.pasture?.(ctx, ox, oy, v); // <- the residents behind the fence
   layer(v.rail, DEPTH.near);
   glitter(ctx, v.glints, now, ox, oy, look.glint);
   if (night) {
@@ -418,14 +453,19 @@ export function drawLand(ctx, v, now) {
   drawSwing(ctx, v, now, ox, oy);
   if (v.fog) drawFog(ctx, v, now, "near");
   if (night) drawHalos(ctx, v, now, ox, oy);
-  now.yard?.(ox, oy);
+  if (now.wagon) {
+    now.yard?.(ctx, ox, oy, v, -Infinity, parking.y); // <- the residents behind the wagon, …
+    now.wagon(ctx, v, now);
+    now.yard?.(ctx, ox, oy, v, parking.y, Infinity); // <- … and those in front of it
+  } else now.yard?.(ctx, ox, oy, v, -Infinity, Infinity); // <- the residents in the yard and on the path
   drawFront(ctx, v, now, ox, oy);
   for (const [sx, sy] of v.stoves) smoke(ctx, v, now, sx + ox, sy + oy, STOVE);
-  now.front?.(ox, oy);
+  now.front?.(ctx, ox, oy, v); // <- the residents in the air
+  ctx.restore();
 }
 
 /** The banks of mist that drift along in front of a layer. */
-function drawFog(ctx, v, { t, snap, cam = MIDDLE }, on) {
+function drawFog(ctx, v, { t, snap, cam }, on) {
   for (const b of v.fog) {
     if (b.on !== on) continue;
     const x = wrap(b.x + t * b.speed + cam.x * DEPTH[on], b.picture.width);

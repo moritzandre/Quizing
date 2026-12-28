@@ -11,9 +11,11 @@
    camera sways. All places are given on the layer they belong to, i.e. MARGIN
    further to the right than on the screen.
 
-   What is made where: farmSky.js (sky, clouds), farmLand.js (hills, meadow),
-   farmHouse.js, farmBarn.js, farmTree.js (the landmarks), farmYard.js (paths,
-   pond, beds, and the stories of each season), farmBits.js (what moves).
+   What is made where: farmSky.js and farmClouds.js, farmLand.js (hills,
+   meadow), farmHouse.js, farmBarn.js, farmTree.js (the landmarks),
+   farmYard.js (paths, pond, beds, and the stories of each season),
+   farmProps.js (things that only the valley needs), farmCrops.js (what grows
+   in the beds), farmBits.js (what moves). farmLooks.js has the colours.
    ==================================================================== */
 
 import { clamp, makeCanvas, seeded, valueNoise } from "../scene/pixelTools.js";
@@ -482,6 +484,13 @@ function* paintNear(scene) {
 
 /* ---- everything together ---- */
 
+/** What `valley.places` has; see startValley below for what each of them is. */
+const PLACES = [
+  ...["beds", "front", "plants", "crates", "things", "parking", "path", "yard", "lamps"],
+  ...["pasture", "fence", "gate", "pond", "jetty", "house", "barn", "tree", "swing", "washing", "pickets", "scarecrow"],
+  ...["mill", "hamletLights", "slopes", "floor", "railing"],
+];
+
 /** Clouds that are lit up from inside, for a thunderstorm far away. */
 const FLASH = ["#ffffff", "#f3e6ff", "#cdb4ee", "#9a83cf", "#6f5fae"];
 
@@ -528,22 +537,30 @@ function* paint(scene) {
   yield;
   if (season.air === "mist") scene.fog = yield* fogBanks(scene);
   else if (!night) scene.shadows = yield* cloudShadows(scene);
+  scene.places = Object.fromEntries(PLACES.map((name) => [name, scene[name]]));
 }
 
 /**
  * Begin to paint the valley for a screen of W × H art pixels.
  *
- * Once it is finished, `valley` has everything farmLife.js needs, and the places others may want. They are given on the
- * near layer, i.e. `valley.margin` further to the right than on the screen; `y` is always where something stands.
- * - `beds` [{x, y, w, tall, crop, apart}], from back to front; `front`: every plant in them {x, y, left, top, sway}
+ * Once it is finished, `valley` has everything farmLife.js needs, and in `valley.places` (as well as directly) those
+ * places that others may want. They are given on the near layer, i.e. `valley.margin` further to the right than on the
+ * screen; `y` is always where something stands. What isn't there, on a phone or in this season, is undefined or null.
+ * - `parking` {x, y, w, high}: where the hay wagon stands during a quiz: x = its middle, y = the row of its wheels
+ * - `beds` [{x, y, w, tall, crop, apart}], from back to front; `plants`: whatever grows in them; `front`: these and all
+ *   that stands between them, in front of the wagon {x, y, left, top, sway or picture}; `crates` [{x, y}] for the harvest
+ * - `things` {name, x, y, left, top, wide, high, picture, front?, spot?}: all that stands or lies around; a `spot` isn't
+ *   on the ground
+ * - `yard`: the row house and barn stand on; `path` [[x, y] …] from the lower edge to the gate
  * - `pasture` {x, y, w, deep}: free ground for grazing, behind `fence` {x, y, w, high} with its `gate` [x, y] (there is
  *   no fence on a phone, where the pasture is in front of the barn)
- * - `pond` {x, y, rx, ry} and `jetty` [x, y]; `path` [[x, y] …] from the lower edge to the gate
+ * - `pond` {x, y, rx, ry} and `jetty` [x, y]
  * - `house` {windows, lanterns, chimneys, roof, sill, sill2, door, steps, nest, post}, `barn` {door, windows, lanterns,
  *   hoist, vane, bell, silo, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
- * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches} (neither is there on a phone),
- *   `swing`, `washing`, `lamps`
- * - on the hills: `mill` {hub, long, top, windows}, `hamletLights`
+ * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches}, `swing`, `washing`, `lamps`
+ * - on the hills (whose layer moves less, see DEPTH in farmLife.js): `mill` {hub, long, top, windows}, `hamletLights`,
+ *   `slopes` [left, right]: where the two nearest hills end, y for every x
+ * - `floor` and `railing`: the ground and the fence as sheets of palette numbers (farmBrush.js), to see what is where
  * @param {number} W
  * @param {number} H
  * @param {import("./seasons.js").Season} season
