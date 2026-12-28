@@ -181,6 +181,11 @@ describe("words", () => {
     all(paris, ["also ich hab das damals in der Schule gelernt aber wieder vergessen", "x".repeat(61)], null);
   });
 
+  it("are no emotes only because they begin like one", () => {
+    all(paris, ["KEKWait", "omegalulu", "poggers", "PogU", "PogChamp", "pepeLaugh", "Pepega", "monkaS"], null);
+    for (const text of ["Peperoni", "Keks", "Kekse", "Pogba", "Omega"]) expect(vote(paris, text)).toBe(text);
+  });
+
   it("are always an answer if they are the answer", () => {
     expect(vote({ phase: "text", answers: ["LOL"] }, "lol")).toBe("lol");
     expect(vote({ phase: "text", answers: ["Wasserstoff", "H", "3"] }, "3")).toBe("3");
