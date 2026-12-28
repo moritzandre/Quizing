@@ -32,7 +32,7 @@ describe("texts to copy", () => {
   it("fit where they are pasted", () => {
     for (const one of all) {
       expect(pinText(one).length).toBeLessThan(200);
-      expect(botText(one).length).toBeLessThan(400); // a message in a chat has 500, and a bot may put a name in front
+      expect(botText(one).length).toBeLessThan(470); // a message in a chat has 500, and a bot may put a name in front
       expect(guestText(one).length).toBeLessThan(2000); // a message on Discord
       for (const oneLine of [pinText(one), botText(one)]) expect(oneLine).not.toContain("\n");
     }
@@ -43,7 +43,8 @@ describe("texts to copy", () => {
       expect(text).not.toMatch(/undefined|null|false|true|\[object|\$\{|[ \t]\n| {2}|\n{3}|[*`]/);
       expect(text).toBe(text.trim());
     });
-    expect(panelText({ ...show, host: "" })).toContain("im Browser des Hosts.");
+    expect(panelText({ ...show, host: "" })).toContain("im Browser des Hosts,");
+    expect(botText({ ...show, host: "" })).toContain("verantwortlich ist der Streamer.");
   });
 
   it("lead to the privacy page of this very site", () => {
@@ -74,17 +75,19 @@ describe("texts to copy", () => {
     each((text, { names, guestChats }, name) => {
       if (name === "guestText" && !guestChats) return; // (there, only the panel's text speaks of viewers)
       expect(/!dabei|!in\b/.test(text)).toBe(names === "asked");
-      expect(/nicht ins Bild|aren't shown|isn't shown|don't show any/.test(text)).toBe(names === "none");
+      expect(/nicht ins Bild|aren't shown|isn't shown/.test(text)).toBe(names === "none");
       expect(/im Bild stehen|show up on screen\./.test(text)).toBe(names === "all");
     });
   });
 
   it("only speak of other chats, regulars and the guests' own panels where there are any", () => {
     const alone = Object.values(TEXTS).map((make) => make(show));
-    expect(alone.join("\n")).not.toMatch(/Chat gegen Chat|zuerst antworte|Abos|Panel/);
+    expect(alone.join("\n")).not.toMatch(/Chat gegen Chat|zuerst antworte|Abos|Stammgäste|Panel/);
     expect(pinText({ ...show, chats: ["marlene", "ben"] })).toMatch("Chat gegen Chat");
     expect(rulesText({ ...show, guestChats: true })).toMatch("zuerst antwortet");
-    expect(botText({ ...show, regulars: true })).toMatch("Abos, VIPs, Mods");
+    for (const make of [panelText, botText, rulesText])
+      expect(make({ ...show, regulars: true })).toMatch("Abos, VIPs, Mods");
+    expect(pinText({ ...show, regulars: true })).toMatch("Stammgäste");
     const theirs = { ...show, guestChats: true };
     expect(guestText(theirs)).toContain(panelText(theirs));
   });

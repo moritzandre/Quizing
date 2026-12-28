@@ -30,27 +30,36 @@ const paragraphs = (...parts) => parts.filter(Boolean).join("\n\n");
 const line = (...parts) => parts.filter(Boolean).join(" ");
 const list = (title, ...points) => [title, ...points.filter(Boolean).map((point) => `- ${point}`)].join("\n");
 
+const ONLY_REGULARS = {
+  de: "Es zählen nur Abos, VIPs, Mods und wer schon vor der Show hier geschrieben hat.",
+  en: "Only subs, VIPs, mods and people who wrote here before the show are counted.",
+};
+
 const DE = {
-  panel: ({ host, names, privacy }) =>
+  // (Twitch doesn't say how long a panel may be. So: no more than there has to be, and what to type comes first.)
+  panel: ({ host, names, regulars, privacy }) =>
     paragraphs(
-      "Chat-Quiz: Schreib deine Antwort einfach rein, die Frage steht im Bild.",
       line(
-        `Dafür liest das Spiel den Chat mit, im Browser ${host ? `von ${host}` : "des Hosts"}.`,
-        "Was keine Antwort ist, speichert es nicht, den Rest vergisst es nach der Show. Nur Aufzeichnungen bleiben.",
+        "Chat-Quiz: Schreib deine Antwort einfach in den Chat, die Frage steht im Bild.",
+        regulars && ONLY_REGULARS.de,
+        "Du willst nicht mitspielen? Schreib !raus.",
+      ),
+      line(
+        `Das Spiel liest dafür den Chat mit, im Browser ${host ? `von ${host}` : "des Hosts"}, und vergisst nach der Show alles.`,
+        "Nur was im Bild war, bleibt in Aufzeichnungen.",
         {
-          none: "Namen von Zuschauern kommen nicht ins Bild.",
-          asked: "Dein Name kommt erst ins Bild, wenn du !dabei schreibst oder vor dem Start die Zahl, die dort steht.",
+          none: "Dein Name kommt nicht ins Bild.",
+          asked: "Dein Name kommt erst ins Bild, wenn du !dabei schreibst oder vor dem Start die Zahl aus dem Bild.",
           all: "Dein Name kann dabei im Bild stehen.",
         }[names],
       ),
-      "Du willst nicht mitspielen? Schreib !raus.",
       `Fragen? Frag mich, ich bin dafür verantwortlich. Mehr: ${privacy}/viewers`,
     ),
 
-  pin: ({ names, several, privacy }) =>
+  pin: ({ names, several, regulars, privacy }) =>
     line(
       several ? "Quiz, Chat gegen Chat!" : "Quiz!",
-      "Schreibt eure Antwort einfach in den Chat.",
+      regulars ? "Stammgäste, schreibt eure Antwort in den Chat." : "Schreibt eure Antwort einfach in den Chat.",
       {
         none: "Namen kommen nicht ins Bild. !raus = ohne mich.",
         asked: "!dabei = mein Name darf ins Bild, !raus = ohne mich.",
@@ -59,17 +68,18 @@ const DE = {
       `Mehr: ${privacy}/viewers`,
     ),
 
-  bot: ({ names, several, regulars, privacy }) =>
+  bot: ({ host, names, several, regulars, privacy }) =>
     line(
-      "So geht's: Schreib deine Antwort einfach in den Chat, die Frage steht im Bild.",
+      "Schreib deine Antwort einfach in den Chat, die Frage steht im Bild.",
       several && "Du zählst in dem Chat, in dem du zuerst antwortest.",
-      regulars && "Es zählen nur Abos, VIPs, Mods und wer schon vor der Show hier geschrieben hat.",
+      regulars && ONLY_REGULARS.de,
       {
         none: "Dein Name kommt nicht ins Bild.",
         asked: "Mit !dabei darf dein Name ins Bild.",
         all: "Dein Name kann im Bild stehen.",
       }[names],
-      "!raus nimmt dich raus, und nach der Show vergisst dich das Spiel.",
+      "Mit !raus bist du draußen.",
+      `Das Spiel liest den Chat mit und vergisst dich nach der Show, verantwortlich ist ${host || "der Streamer"}.`,
       `Mehr: ${privacy}/viewers`,
     ),
 
@@ -104,58 +114,62 @@ const DE = {
       "Schreibt eure Antwort einfach in den Chat, die Frage steht im Bild.",
       "Umentschieden? Eure letzte Antwort gilt. Nur wo ihr Wörter tippt, habt ihr drei Versuche.",
       several && "Ihr zählt nur in einem Chat, und zwar in dem, in dem ihr zuerst antwortet.",
-      regulars && "Es zählen nur Abos, VIPs, Mods und wer schon vor der Show hier geschrieben hat.",
+      regulars && ONLY_REGULARS.de,
       {
-        none: "Namen von euch kommen nicht ins Bild.",
+        none: "Eure Namen kommen nicht ins Bild.",
         asked: "Wer mit Namen ins Bild will, schreibt !dabei.",
         all: "Eure Namen können im Bild stehen.",
       }[names],
-      "Sagt den Mitspielern nichts vor, weder hier noch anderswo.",
+      "Wer im Bild mitspielt, soll selbst draufkommen: keine Tipps per Flüstern, Discord oder Spende.",
       "Seid nett zueinander. Wer gesperrt wird, verliert auch seine Punkte.",
       "Keine Lust mitzuspielen? Schreibt !raus.",
     ),
 };
 
 const EN = {
-  panel: ({ host, names, privacy }) =>
+  panel: ({ host, names, regulars, privacy }) =>
     paragraphs(
-      "Chat quiz: just type your answer, the question is on screen.",
       line(
-        `The game reads the chat for this, in ${host ? `${host}'s` : "the host's"} browser.`,
-        "Whatever isn't an answer is never saved, the rest is forgotten after the show. Only recordings remain.",
+        "Chat quiz: just type your answer in the chat, the question is on screen.",
+        regulars && ONLY_REGULARS.en,
+        "Don't want to play? Type !out.",
+      ),
+      line(
+        `The game reads the chat for this, in ${host ? `${host}'s` : "the host's"} browser, and forgets everything after the show.`,
+        "Only what was on screen stays in recordings.",
         {
-          none: "Names of viewers aren't shown.",
-          asked: "Your name only shows up on screen once you type !in, or, before the start, the number you see there.",
+          none: "Your name isn't shown.",
+          asked: "Your name only shows up on screen once you type !in, or the number you see there before the start.",
           all: "Your name may show up on screen.",
         }[names],
       ),
-      "Don't want to play? Type !out.",
       `Questions? Ask me, I'm responsible for this. More: ${privacy}/viewers`,
     ),
 
-  pin: ({ names, several, privacy }) =>
+  pin: ({ names, several, regulars, privacy }) =>
     line(
       several ? "Quiz, chat against chat!" : "Quiz!",
-      "Just type your answer in the chat.",
+      regulars ? "Regulars, just type your answer in the chat." : "Just type your answer in the chat.",
       {
-        none: "We don't show any names. !out = leave me out.",
+        none: "Names aren't shown. !out = leave me out.",
         asked: "!in = my name may be on screen, !out = leave me out.",
         all: "Your names may show up on screen. !out = leave me out.",
       }[names],
       `More: ${privacy}/viewers`,
     ),
 
-  bot: ({ names, several, regulars, privacy }) =>
+  bot: ({ host, names, several, regulars, privacy }) =>
     line(
-      "How it works: just type your answer in the chat, the question is on screen.",
+      "Just type your answer in the chat, the question is on screen.",
       several && "You count in the chat you answer in first.",
-      regulars && "Only subs, VIPs, mods and people who wrote here before the show are counted.",
+      regulars && ONLY_REGULARS.en,
       {
         none: "Your name isn't shown.",
         asked: "With !in, your name may be on screen.",
         all: "Your name may show up on screen.",
       }[names],
-      "!out takes you out of it, and after the show the game forgets you.",
+      "!out takes you out of it.",
+      `The game reads the chat and forgets you after the show; ${host || "the streamer"} is responsible for that.`,
       `More: ${privacy}/viewers`,
     ),
 
@@ -170,11 +184,11 @@ const EN = {
       )}\nYou don't need an account.`,
       `Before the show: about 15 minutes early, open ${
         invitation ? `this link: ${invitation}\n` : "the link I'm going to send you. "
-      }Pick a name that may be on stream. As soon as you are in, we test sound and buzzer. Please don't pass the link on, and don't show it on stream.`,
+      }Pick a name that may be on stream. Once you're in, we'll test sound and buzzer. Please don't pass the link on, and don't show it on stream.`,
       list(
         "During the show:",
-        "Don't look anything up, and don't let anybody tell you.",
-        "Don't watch my stream on the side. It is behind and only distracts you.",
+        "Don't look anything up, and don't let anybody tell you the answers.",
+        "Don't watch my stream on the side. It lags behind and only distracts you.",
         "Please hide your chat while a question is open. The answer is often in there already.",
         "You can stop at any time, even in the middle of the game.",
       ),
@@ -188,15 +202,15 @@ const EN = {
     list(
       "House rules for our chat quiz:",
       "Just type your answer in the chat, the question is on screen.",
-      "Changed your mind? Your last answer counts. Only where you type words you have three tries.",
+      "Changed your mind? Your last answer counts. Only where you type words, you have three tries.",
       several && "You count in one chat only, the one you answer in first.",
-      regulars && "Only subs, VIPs, mods and people who wrote here before the show are counted.",
+      regulars && ONLY_REGULARS.en,
       {
-        none: "We don't show any names of yours.",
+        none: "Your names aren't shown.",
         asked: "Want your name on screen? Type !in.",
         all: "Your names may show up on screen.",
       }[names],
-      "No hints for the players, not here and not anywhere else.",
+      "Whoever plays on screen should get there by themselves: no hints by whisper, Discord or donation.",
       "Be nice to each other. If you get banned, your points are gone as well.",
       "Don't feel like playing? Type !out.",
     ),
