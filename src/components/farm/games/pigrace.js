@@ -34,11 +34,13 @@ import {
   paintSky,
   paintSplat,
   paintTrack,
+  paintUmbrellas,
   paintWheel,
-  postsAt,
+  postsOf,
 } from "./fairArt.js";
 import { paintLawn } from "./lawnArt.js";
 import { PIG, POSES, paintPig, pigFor, strideOf } from "./pigArt.js";
+import { createAir } from "./year.js";
 
 const FAST = 124; // art pixels per second at full gallop …
 const SLOW = 40; // … and in the slow motion of the finish
@@ -149,7 +151,7 @@ function planRace({ W, H, cast, max, round }) {
   }
   return {
     ...{ n, seconds, idle, luck, top, feet, max, room, rest, line, hurdles, puddles, lawns, guests, stops },
-    ...{ speedAt, ranAt, placeAt },
+    ...{ speedAt, ranAt, placeAt, posts: postsOf(n, line) },
     crasher: drawn(1),
     slider: n > 1 ? drawn(2) : 0,
     towed: hurdles.length > 1 ? drawn(3) : -1,
@@ -180,7 +182,7 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
     const album = {};
     return {
       stride: strideOf(pig.build),
-      row: postsAt(a.i, show.n),
+      row: show.posts[a.i],
       scarf: [a.color, shade(a.color, -0.3), shade(a.color, 0.45)],
       phase: 0,
       broke: null, // when it ran through a bale
@@ -232,8 +234,22 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
       alpha: 0.5,
       color: P.mud[1],
     });
-  const mud = P.mud.slice(1, 5);
+  const mud = P.snowy ? [...P.grass.slice(0, 3), ...P.mud.slice(1, 3)] : P.mud.slice(1, 5);
   const wet = [...P.water.slice(0, 3), P.mud[2], P.mud[3]];
+  /** On a cold day everybody's breath can be seen. */
+  const breathe = (x, y, back) =>
+    fx.add({
+      x,
+      y,
+      vx: between(4, 14) - back,
+      vy: between(-9, -3),
+      drag: 1.5,
+      life: between(0.5, 0.9),
+      size: 2,
+      grow: 5,
+      alpha: 0.62,
+      color: P.dim("#ffffff"),
+    });
 
   /** What lies in a lane. */
   const layLane = (ctx, i, foot, ran, one) => {
@@ -415,7 +431,7 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
       }
       const py = foot - PIG.foot - up;
 
-      if (inWater) {
+      if (inWater && !P.cold) {
         // no shadow on the water, but rings
         ctx.fillStyle = P.water[0];
         for (let k = 0; k < 4; k++) {
@@ -490,6 +506,10 @@ const pigs = ({ snap, fx, cast, sound, show }) => {
               speed * 0.5,
             );
       if (air < 0 && one.jumped) spray(x + 26, foot, 8, mud, 40); // it has landed
+      if (P.cold && (running ? one.phase > phase : t > (one.breath ?? i * 0.23))) {
+        one.breath = t + 1.4;
+        breathe(px + PIG.nose + 1, py + shot.seat[1] + 5, speed * 0.4);
+      }
       one.jumped = air >= 0;
       one.phase = phase;
       if (row) {
@@ -541,14 +561,16 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
   const wheel = paintWheel(clamp(Math.round(top * 0.5), 12, 20), P);
   const crowd = paintCrowd(P);
   const balloons = paintBalloons(P);
+  const umbrellas = P.air === "rain" ? paintUmbrellas(P) : null;
+  const air = createAir(P, { W, H, snap });
   const fence = paintFence(P);
-  const track = paintTrack(256, H, top, feet, P);
+  const track = paintTrack(256, H, top, feet, show.posts, P);
   const judge = paintJudge(P);
   const size = clamp(Math.round(Math.min(W * 0.17, H * 0.27)), 24, 44);
   const splats = [];
   const lick = [];
   const splash = (k) =>
-    (splats[k] ??= k ? paintSplat(size, 4 + Math.floor(luck(2) * 5)) : paintSplat(Math.round(size * 0.6), 8));
+    (splats[k] ??= k ? paintSplat(size, 4 + Math.floor(luck(2) * 5), P) : paintSplat(Math.round(size * 0.6), 8, P));
   const cow = (f) => (lick[f] ??= paintLick(f / (LICK.frames - 1), P));
   show.later.push(
     () => splash(0),
@@ -588,9 +610,30 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
       const up = wild ? Math.abs(Math.sin(beat)) * (shotAt ? 5 : 3) : 0;
       const y = top - 1 - picture.height - (kind === FAN.hen || kind === FAN.chicks ? 3 : 0) - up;
       const long = Math.min(13, y - 8); // the string of a balloon
-      if (long > 3 && dice(k, 21) < 0.2)
-        drawBalloon(ctx, balloons[Math.floor(dice(k, 22) * balloons.length)], x + 9, y + 3, long, t, k);
+      const color = Math.floor(dice(k, 22) * balloons.length);
+      if (!umbrellas && long > 3 && dice(k, 21) < 0.2) drawBalloon(ctx, balloons[color], x + 9, y + 3, long, t, k);
       ctx.drawImage(picture, snap(x), snap(y));
+      if (!umbrellas || dice(k, 21) > 0.5) continue;
+      const mid = x + picture.width / 2 + 3;
+      ctx.fillStyle = P.mud[6];
+      ctx.fillRect(snap(mid), snap(y) - 1, 1, picture.height - 3);
+      ctx.drawImage(umbrellas[color], snap(mid - 9), snap(y) - 7);
+    }
+  };
+
+  /** It rains: drops burst on the ground, which moves on below them. */
+  const drawDrops = (ctx, t) => {
+    ctx.fillStyle = P.water[0];
+    for (let k = 0; k < 34; k++) {
+      const beat = t * 3 + k * 0.37;
+      const nth = Math.floor(beat);
+      const age = beat - nth;
+      if (age > 0.55) continue;
+      const x = dice(k, nth) * (W + 20) - (show.speed * age) / 3;
+      const y = top + 4 + dice(nth, k + 40) * (H - top - 6);
+      const r = 1 + age * 5;
+      for (const side of [-r, r]) ctx.fillRect(snap(x + side), snap(y), 1, 1);
+      if (age < 0.25) ctx.fillRect(snap(x), snap(y - 1 - age * 9), 1, 1);
     }
   };
 
@@ -669,6 +712,8 @@ const fair = ({ H, sub, snap, fx, cast, sound, show }) => {
     },
 
     front(ctx, { t, p }) {
+      if (umbrellas) drawDrops(ctx, t);
+      air(ctx, t, show.ran);
       if (show.splat) cleanGlass(ctx, t);
       if (show.idle || p < HIT) return;
       const midX = line - show.ran + 14;
@@ -719,7 +764,7 @@ export const pigrace = {
   // with few pigs in the race there is room for more of the fair
   needs: (n) => ({ w: 150, h: Math.max(130, n * 26 + (n < 8 ? 22 : 4)) }),
   start(stage) {
-    const light = fairLight(document.documentElement.classList.contains("dark"));
+    const light = fairLight(stage.round, document.documentElement.classList.contains("dark"));
     const show = Object.assign(planRace(stage), {
       light,
       wide: stage.W,

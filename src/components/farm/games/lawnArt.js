@@ -10,6 +10,7 @@ import { shade } from "../../pixelSprites.js";
 import { TAU, box, clamp, makeCanvas, rasterise, withOutline } from "../../scene/pixelTools.js";
 import { STRAW } from "../palette.js";
 import { FANS, PAINT, tinted } from "./fairArt.js";
+import { snowOn } from "./year.js";
 
 // prettier-ignore
 const THINGS = {
@@ -30,6 +31,7 @@ export function paintLawn(P) {
   const colors = tinted({ ...PAINT, C: "#3f9fd0", c: "#2b739f" }, P);
   const tone = P.dim;
   const line = tone("#5a3018");
+  const shadow = shade(P.grass[4], -0.45);
   const straw = STRAW.map(tone);
   const drawn = (rows) => withOutline(rasterise(rows, colors), line);
   const thing = Object.fromEntries(Object.entries(THINGS).map(([name, rows]) => [name, drawn(rows)]));
@@ -40,11 +42,11 @@ export function paintLawn(P) {
       const canvas = makeCanvas(w, h);
       const ctx = canvas.getContext("2d");
       ctx.globalAlpha = 0.3;
-      box(ctx, from + 2, h - 4, to - from, 4, tone("#173a1c"));
-      box(ctx, from, h - 3, to - from + 4, 2, tone("#173a1c"));
+      box(ctx, from + 2, h - 4, to - from, 4, shadow);
+      box(ctx, from, h - 3, to - from + 4, 2, shadow);
       ctx.globalAlpha = 1;
       paint(ctx, wild);
-      return canvas;
+      return P.snowy ? snowOn(canvas, P) : canvas;
     });
 
   return [

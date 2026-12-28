@@ -3,12 +3,11 @@
    --------------------------------------------------------------------
    Framework-free. The sky, the tents and the ferris wheel behind the fence,
    the crowd at it, the muddy track, and everything that lies about on it.
-   All of it is painted once: by day in the light theme, by lantern light at
-   nightfall in the dark one. The light comes from the upper left.
+   All of it is painted once, in the colours of the day on which the race is
+   held (see year.js). The light comes from the upper left.
    ==================================================================== */
 
 import { shade } from "../../pixelSprites.js";
-import { bayer } from "../../pixelArt.js";
 import {
   TAU,
   ball,
@@ -27,47 +26,30 @@ import {
   withOutline,
 } from "../../scene/pixelTools.js";
 import { oneCloud } from "../../scene/sky.js";
-import { BARN, LEAF, STRAW, TIN, TRIM, WOOD } from "../palette.js";
+import { BARN, STRAW, TIN, TRIM, WOOD } from "../palette.js";
 import { figure } from "./figure.js";
+import { dayOf, mix, snowOn, sprout, strew } from "./year.js";
 
-/** One colour pulled towards another. */
-const mix = (hex, other, f) =>
-  `#${rgb(hex)
-    .map((v, i) => Math.round(v + (rgb(other)[i] - v) * f))
-    .map((v) => v.toString(16).padStart(2, "0"))
-    .join("")}`;
+/** What mud looks like by day, from light to dark. */
+const MUD = ["#cc9b66", "#b8834f", "#a16d40", "#895832", "#714527", "#5a351d", "#472815"];
 
-const DAY = {
-  sky: ["#5aa7e0", "#86c5ee", "#b5e0f4", "#e4f3ee", "#fdf0cf"],
-  sun: ["#fffdf0", "#fff1b8"],
-  cloud: ["#ffffff", "#f4f8fb", "#dbe8f1", "#bfd3e3", "#a9c3d8"],
-  hills: ["#a9cfa0", "#8dbd86", "#74aa6d"],
-  mud: ["#cc9b66", "#b8834f", "#a16d40", "#895832", "#714527", "#5a351d", "#472815"],
-  chalk: "#f6e8cc",
-  water: ["#f2fbfd", "#a3d6ec", "#6fb3d8", "#4f8ab4"],
-  glow: ["#e6bd86", "#dbab72"],
-  dim: (hex) => hex,
-  far: (hex) => mix(hex, "#cfe6ee", 0.34),
-  lamp: null,
-};
-const DUSK = {
-  sky: ["#1d2250", "#3c3473", "#74508a", "#c26d78", "#f59a5f", "#ffc77d"],
-  sun: ["#fff3c4", "#ffd98a"],
-  cloud: ["#f7a98a", "#cf7f8c", "#9b6591", "#6d4f86", "#4d3f77"],
-  hills: ["#5d4a7c", "#4a3f6f", "#393461"],
-  mud: ["#a57a62", "#86604f", "#6d4c44", "#583c3b", "#462f33", "#37252c", "#2b1c25"],
-  chalk: "#e3cba6",
-  water: ["#ffc58c", "#8a5f93", "#54488a", "#393368"],
-  glow: ["#ffcf87", "#d89c60"],
-  dim: (hex) => mix(hex, "#3a2a5c", 0.24),
-  far: (hex) => mix(hex, "#4a3a70", 0.5),
-  lamp: ["#fff3c4", "#ffcf6b", "#ff9d3c"],
-};
-export const fairLight = (night) => (night ? DUSK : DAY);
+/**
+ * The light of the fair after a round: that of the day (see dayOf), and in it the `mud`, what a lantern makes of it
+ * (`glow`), and `chalk`.
+ */
+export function fairLight(round, night) {
+  const day = dayOf(round, night);
+  const [tint, much] = day.soil ?? [MUD[0], 0];
+  const mud = MUD.map((hex, i) => shade(day.dim(mix(hex, tint, much)), night ? i * -0.05 : 0));
+  const glow = night
+    ? [0.8, 0.62, 0.42, 0.22].map((f) => mix(mud[0], "#ffc873", f))
+    : [0.45, 0.2].map((f) => mix(mud[0], "#fff0cc", f));
+  return { ...day, mud, glow, chalk: day.dim("#f6e8cc") };
+}
 
 /* ---- behind the fence ---- */
 
-/** The sky, `h` high, with a few clouds; the sun stands in the upper left. */
+/** The sky, `h` high, with a few clouds; the sun (or the moon) stands in the upper left. */
 export function paintSky(W, h, P) {
   const canvas = makeCanvas(W, h);
   const ctx = canvas.getContext("2d");
@@ -80,9 +62,25 @@ export function paintSky(W, h, P) {
     return pick(sky, y / h + Math.max(0, 1 - (d - sun.r) / (h * 0.8)) ** 2 * 0.3, x, y);
   });
   const rnd = seeded(23);
+  if (P.night) for (let k = 0; k < W / 8; k++) box(ctx, rnd() * W, rnd() * h * 0.6, 1, 1, P.sun[k % 2]);
+  else if (P.air === "rain") paintRainbow(ctx, Math.round(W * 0.72), Math.round(h * 1.25), h * 1.12);
   for (const [f, y, w] of [[0.34, 0.02, 34], [0.62, 0.16, 26], [0.86, 0, 40]]) // prettier-ignore
     ctx.drawImage(oneCloud(w, P.cloud, rnd), Math.round(W * f - w / 2), Math.round(h * y));
   return canvas;
+}
+
+/** A rainbow around x/y, as wide as it is while it still rains here. */
+function paintRainbow(ctx, x, y, r) {
+  ctx.globalAlpha = 0.42;
+  ["#f2705e", "#f8a44a", "#ffe14d", "#82c24a", "#5bb2ea", "#8f7fd6"].forEach((color, k) => {
+    const q = r - k * 1.3;
+    for (let d = -Math.floor(q); d <= q; d++) {
+      const high = Math.sqrt(q * q - d * d);
+      const inner = Math.sqrt(Math.max(0, (q - 1.3) ** 2 - d * d));
+      box(ctx, x + d, y - high, 1, Math.max(1, high - inner), color);
+    }
+  });
+  ctx.globalAlpha = 1;
 }
 
 /** A striped tent, `w` wide, with a pennant on top. */
@@ -116,10 +114,11 @@ export function paintGrounds(w, h, P) {
   const hills = ramp(P.hills, 6);
   const top = (x) => Math.round(h - 13 - 4 * Math.sin((x / w) * TAU + 1) - 2.5 * Math.sin((x / w) * TAU * 3));
   paintPixels(ctx, w, h, (x, y) => (y < top(x) ? 0 : pick(hills, (y - top(x)) / 14, x, y)));
-  const leaves = [LEAF[1], LEAF[2], LEAF[3], LEAF[4]].map(far);
+  const trees = P.trees.map((tones) => tones.slice(1).map(far));
   for (let k = 0; k < 12; k++) {
     const x = Math.round((k / 12) * w + rnd() * 16);
     const r = 5 + Math.round(rnd() * 4);
+    const leaves = trees[k % trees.length];
     for (const [dx, dy, dr] of [[0, -r, r], [-r + 1, -r * 0.4, r - 2], [r - 1, -r * 0.5, r - 2]]) // prettier-ignore
       ball(ctx, Math.round(x + dx), Math.round(h - 5 - r * 0.4 + dy), Math.max(3, Math.round(dr)), leaves, -1);
   }
@@ -127,6 +126,7 @@ export function paintGrounds(w, h, P) {
   tent(ctx, Math.round(w * 0.3), h, 24, 21, [far("#ffe08a"), far("#3f8fb5")], P);
   tent(ctx, Math.round(w * 0.72), h, 30, 24, [far("#fff3dc"), far("#55a23c")], P);
   tent(ctx, Math.round(w * 0.86), h, 22, 18, [far("#ffe08a"), far("#c9592f")], P);
+  snowOn(canvas, P);
   if (P.lamp)
     for (const [x, y] of [[0.08, 18], [0.3, 11], [0.72, 13], [0.86, 10]]) // prettier-ignore
       for (let k = 0; k < 5; k++) box(ctx, Math.round(w * x) + 3 + k * 5, h - y, 1, 1, P.lamp[k % 2]);
@@ -221,13 +221,15 @@ export const FANS = {
 };
 const KINDS = Object.keys(FANS);
 export const FAN = { hen: 0, cow: 1, sheep: 2, piglet: 3, cat: 4, duck: 5, donkey: 6, chicks: 7 };
-/** Everybody in the crowd as [calm, cheering] pictures. */
+/** Everybody in the crowd as [calm, cheering] pictures. If it snows, they have been standing there for a while. */
 export function paintCrowd(P) {
   const colors = tinted(PAINT, P);
   return KINDS.map((kind) =>
-    FANS[kind].map((rows) =>
-      withOutline(rasterise(rows, colors), P.dim(kind === "sheep" || kind === "donkey" ? "#4a413c" : "#5a3018")),
-    ),
+    FANS[kind].map((rows) => {
+      const line = P.dim(kind === "sheep" || kind === "donkey" ? "#4a413c" : "#5a3018");
+      const picture = withOutline(rasterise(rows, colors), line);
+      return P.snowy ? snowOn(picture, P) : picture;
+    }),
   );
 }
 /** Colours in the light of the fair. */
@@ -244,8 +246,22 @@ export const paintBalloons = (P) =>
     box(canvas.getContext("2d"), 1, 2, 1, 1, "#ffffff");
     return withOutline(canvas, shade(c, -0.55));
   });
+/** And umbrellas, for a day in April. */
+export const paintUmbrellas = (P) =>
+  PARTY.slice(0, 5).map((color) => {
+    const canvas = makeCanvas(17, 9);
+    const ctx = canvas.getContext("2d");
+    const tones = [color, "#fffaf0"].map(P.dim);
+    for (let d = -8; d <= 8; d++) {
+      const high = Math.round(Math.sqrt(1 - (d / 8.6) ** 2) * 7);
+      const tone = tones[Math.floor((Math.asin(d / 8.6) / Math.PI + 0.5) * 5) % 2];
+      box(ctx, d + 8, 8 - high, 1, high + ((d + 8) % 4 ? 1 : 0), shade(tone, d > 3 ? -0.2 : 0));
+      box(ctx, d + 8, 8 - high, 1, 1, shade(tone, d > 3 ? 0 : 0.35));
+    }
+    return withOutline(canvas, shade(tones[0], -0.55));
+  });
 
-/** Two fields of the fence, 64 wide, with pennants on a line. At dusk a lantern hangs on every second post. */
+/** Two fields of the fence, 64 wide, with pennants on a line. In the evening a lantern hangs on every second post. */
 export function paintFence(P) {
   const canvas = makeCanvas(64, 13);
   const ctx = canvas.getContext("2d");
@@ -276,6 +292,7 @@ export function paintFence(P) {
     box(ctx, x + 5, 1, 1, 11, gap);
     box(ctx, x + 2, 9, 1, 1, tones[3]);
   }
+  snowOn(canvas, P);
   if (P.lamp) {
     box(ctx, 14, 2, 3, 1, "#4a2f22");
     box(ctx, 13, 3, 5, 5, "#4a2f22");
@@ -287,13 +304,17 @@ export function paintFence(P) {
 
 /* ---- the track ---- */
 
-/** Where the posts between the j-th lane and the next one stand: at `x`, and then again and again. Many lanes have fewer. */
-export const postsAt = (j, lanes) => {
-  if (j > lanes - 2 || (lanes > 7 && j % 2)) return null;
-  const every = lanes > 5 ? 256 : 128;
-  return { x: (70 + j * 101) % every, every };
-};
-/** What stands there: by day a striped pole with a pennant (in two moments of the wind), at dusk a lantern. */
+/**
+ * Where the posts between the lanes stand: for each of them at `x`, and then again and again. Many lanes have fewer.
+ * None of them gets in front of the winner on the finishing `line`.
+ */
+export const postsOf = (lanes, line) =>
+  Array.from({ length: lanes }, (_, j) => {
+    if (j > lanes - 2 || (lanes > 7 && j % 2)) return null;
+    const every = lanes > 5 ? 256 : 128;
+    return { x: Math.round(line + 186 + j * 101) % every, every };
+  });
+/** What stands there: by day a striped pole with a pennant (in two moments of the wind), in the evening a lantern. */
 export function paintPosts(P) {
   const wood = [TRIM, "#e0452f"].map(P.dim);
   if (P.lamp) {
@@ -306,6 +327,7 @@ export function paintPosts(P) {
     box(ctx, 2, 2, 5, 6, P.lamp[2]);
     box(ctx, 2, 2, 4, 4, P.lamp[1]);
     box(ctx, 3, 3, 2, 3, P.lamp[0]);
+    snowOn(canvas, P);
     return [[canvas, canvas]];
   }
   return PARTY.slice(0, 5).map((color) =>
@@ -319,106 +341,118 @@ export function paintPosts(P) {
         const y = 2 + k * 0.4 + (f ? (k % 4 > 1 ? 1 : 0) : k % 5 > 2 ? -1 : 0);
         box(ctx, 7 - k, y, 1, high, shade(P.dim(color), k % 3 === 2 ? -0.12 : 0.05));
       }
-      return withOutline(canvas, P.dim("#5a3018"));
+      return snowOn(withOutline(canvas, P.dim("#5a3018")), P);
     }),
   );
 }
 
-/** Where there is room below a lane, the meadow has come back: `[{lane, from, to}]`, from one row to another. */
+/** Nobody runs between the lanes, so there the meadow has come back: `[{lane, from, to}]`, from one row to another. */
 export const lawnsOf = (feet, H) =>
   feet
-    .map((f, lane) => ({ lane, from: f + 9, to: lane < feet.length - 1 ? feet[lane + 1] - 14 : H + 6 }))
-    .filter(({ from, to }) => to - from >= 16);
+    .map((foot, lane) => {
+      const next = feet[lane + 1] ?? H + 20;
+      return { lane, from: foot + clamp(Math.round((next - foot - 22) * 0.45), 4, 9), to: next - 13 };
+    })
+    .filter(({ from, to }) => to - from > 3);
 
 /**
- * The track, `w` wide (it goes on at its other side), from the fence at `top` down to `H`.
+ * The track, `w` wide (it goes on at its other side), from the fence at `top` down to `H`, and the grass on it.
  * @param {number[]} feet The rows the pigs run in: that is where the mud is deepest.
+ * @param {Array<{x: number, every: number}|null>} posts See postsOf: in the evening there is light around them.
  */
-export function paintTrack(w, H, top, feet, P) {
+export function paintTrack(w, H, top, feet, posts, P) {
   const canvas = makeCanvas(w, H);
   const ctx = canvas.getContext("2d");
   const fine = valueNoise(seeded(9), 32);
   const wide = valueNoise(seeded(4), 8);
-  const mud = [...P.glow, ...P.mud].map((hex) => pack(...rgb(hex)));
-  const gap = feet.length > 1 ? feet[1] - feet[0] : 60;
+  const inks = (tones) => tones.map((hex) => pack(...rgb(hex)));
+  const mud = inks([...P.glow, ...P.mud]);
+  const lit = P.lamp ? [0.6, 0.25].map((f) => mix(P.grass[0], P.lamp[1], f)) : []; // what a lantern makes of grass
+  const green = inks([...lit, ...P.grass]);
+  const lawns = lawnsOf(feet, H);
+  /** How deep in the grass a point is; not at all below 0. */
+  const inGrass = ({ lane, from, to }, x, y) => {
+    const rough = Math.min(1, (to - from) / 16);
+    const edge = (side) => (wide((x / w) * 8, side) * 3 + fine((x / w) * 64, side) * 2) * rough;
+    return Math.min(y - from - edge(lane * 2), to - y - edge(lane * 2 + 1));
+  };
+  /** The pattern of the earth, around 0. */
+  const soil = (x, y) => fractal(fine, (x / w) * 32, y / 3.1, 3) - 0.5 + (wide((x / w) * 8, y / 13) - 0.5) * 0.5;
+  const broad = Math.min(9, (feet.length > 1 ? feet[1] - feet[0] : 60) * 0.36);
+  /** How trodden a row is: 1 where all the hooves come down. */
+  const trodden = (y) => Math.max(0, ...feet.map((f) => 1 - Math.abs(y - f + 2.5) / broad));
   // the lanterns: on every second post of the fence, and between the lanes
   const lamps = P.lamp ? [0, 64, 128, 192].map((x) => [x + 15, top, 27, 17]) : [];
   if (P.lamp)
-    feet.forEach((f, j) => {
-      const row = postsAt(j, feet.length);
-      if (row) for (let at = row.x; at < w; at += row.every) lamps.push([at, f + 3, 44, 19]);
+    posts.forEach((row, j) => {
+      if (row) for (let at = row.x; at < w; at += row.every) lamps.push([at, feet[j] + 3, 44, 19]);
     });
   let near = [];
+  let lawn;
+  let [here, below] = [0, 0]; // how trodden this row is, and the next one
+  /** Is there grass, or snow? */
+  const covered = (x, y, trod) =>
+    (lawn && inGrass(lawn, x, y) >= 0) || (P.snowy && y > top + 1 && soil(x, y) - trod * 0.42 > 0.03);
   paintPixels(ctx, w, H, (x, y) => {
     if (y < top) return 0;
-    if (!x) near = lamps.filter(([, ly, , ry]) => Math.abs(y - ly) < ry);
-    let wet = 0;
-    let lane = 0;
-    for (const f of feet) {
-      wet = Math.max(wet, 1 - Math.abs(y - f + 2.5) / Math.min(9, gap * 0.36));
-      if (y > f + 4) lane++;
+    if (!x) {
+      near = lamps.filter(([, ly, , ry]) => Math.abs(y - ly) < ry);
+      lawn = lawns.find(({ from, to }) => y >= from && y < to + 3);
+      [here, below] = [trodden(y), trodden(y + 1)];
     }
     let light = 0;
     for (const [lx, ly, rx, ry] of near) {
       const dx = Math.abs(x - lx);
       light += Math.max(0, 1 - Math.hypot(Math.min(dx, w - dx) / rx, (y - ly) / ry));
     }
-    const n = fractal(fine, (x / w) * 32, y / 3.1, 3) - 0.5 + (wide((x / w) * 8, y / 13) - 0.5) * 0.5;
-    const dark = 0.34 + n * 0.5 + wet * 0.27 + (lane % 2 ? 0.05 : -0.02) + Math.max(0, 1 - (y - top) / 5) * 0.24;
-    return pick(mud, clamp(dark - Math.min(1, light) * (0.2 + dark * 0.85), 0.02, 1), x, y);
+    light = Math.min(1, light);
+    if (covered(x, y, here)) {
+      // the light falls on its upper edge, and the lower one lies in the shade
+      let v = 0.36 + (fractal(fine, (x / w) * 64, y / 1.6, 2) - 0.5) * 0.7;
+      if (!covered(x, y + 1, below)) v = 1;
+      else if (lawn && inGrass(lawn, x, y) < 1) v = 0.14;
+      // (mown in stripes for the great day, where there is enough of it)
+      else if (lawn && lawn.to - lawn.from > 15) v += Math.floor((x + (y - lawn.from) * 0.6) / 32) & 1 ? 0.1 : -0.04;
+      return pick(green, (lit.length + v * 4 - light * 2.8) / (green.length - 1), x, y);
+    }
+    // below the fence and below the grass it is a little darker
+    const shadow = Math.max(0, 1 - (y - top) / 5) * 0.24 + (y > top + 9 && covered(x, y - 2, here) ? 0.18 : 0);
+    const dark = (P.night ? 0.34 : 0.18) + soil(x, y) * 0.5 + here * 0.27 + shadow;
+    return pick(mud, (P.glow.length + dark * 6 - light * (4 + dark * 3)) / (mud.length - 1), x, y);
   });
   const rnd = seeded(31);
   const tone = (i) => P.mud[i];
+  const bare = (y) => !lawns.some(({ from, to }) => y > from - 2 && y < to);
   // clods and stones, each with a light and a dark side
-  for (let k = 0; k < (w * (H - top)) / 150; k++) {
+  for (let k = 0; k < (w * (H - top)) / 300; k++) {
     const x = Math.floor(rnd() * w);
     const y = Math.floor(top + 3 + rnd() * (H - top - 4));
     const s = rnd() < 0.25 ? 3 : 2;
-    box(ctx, x, y + 1, s, 1, tone(5));
+    if (!bare(y)) continue;
+    box(ctx, x, y + 1, s, 1, tone(4));
     box(ctx, x, y, s, 1, tone(rnd() < 0.5 ? 0 : 1));
   }
   // the prints of many small hooves
   for (const f of feet)
-    for (let x = rnd() * 5; x < w - 3; x += 4 + rnd() * 5) {
+    for (let x = rnd() * 5; x < w - 3; x += 5 + rnd() * 9) {
       const y = f - 5 + rnd() * 6;
-      box(ctx, x, y, 2, 1, tone(6));
+      box(ctx, x, y, 2, 1, tone(5));
       box(ctx, x, y + 1, 2, 1, tone(2));
     }
-  const grass = [LEAF[1], LEAF[2], LEAF[3]].map(P.dim);
-  const lawns = lawnsOf(feet, H);
-  const green = LEAF.map((hex) => pack(...rgb(P.dim(hex))));
+  const blades = P.grass.slice(1, 4);
   for (const { from, to } of lawns) {
-    const edge = (x, side) => 1 + wide((x / w) * 8, side) * 3 + fine((x / w) * 32 * 2, side) * 2;
-    paintPixels(ctx, w, H, (x, y) => {
-      const deep = Math.min(y - from - edge(x, 1), to - y - edge(x, 4));
-      if (deep < 0) return 0;
-      if (deep < 1.2) return green[4];
-      // mown in stripes for the great day
-      const stripe = Math.floor((x + (y - from) * 0.6) / 32) & 1 ? 0.09 : -0.05;
-      const n = fractal(fine, (x / w) * 32 * 2, y / 1.6, 2) - 0.5;
-      return pick(green, 0.36 + n * 0.7 + stripe + 0.2 * Math.min(1, (y - from) / 50), x, y);
-    });
-    for (let k = 0; k < (w * (to - from)) / 260; k++) {
-      const x = Math.floor(rnd() * (w - 8)) + 4;
-      const y = from + 9 + rnd() * (to - from - 14);
-      if (k % 3) tuft(ctx, x, y, grass, rnd);
-      else {
-        const petal = P.dim(["#fffaf0", "#ffd84d", "#f7a6c0"][Math.floor(rnd() * 3)]);
-        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) box(ctx, x + dx, y + dy, 1, 1, petal); // prettier-ignore
-        box(ctx, x, y, 1, 1, P.dim("#e59a1f"));
-      }
-    }
+    const margin = Math.min(9, (to - from) / 2);
+    const count = Math.round((w * (to - from + 16)) / 260);
+    // (the golden ratio keeps them apart)
+    const plants = Array.from({ length: count }, (_, k) => [
+      Math.floor(((k * 0.618 + from * 0.37) % 1) * (w - 12)) + 4,
+      from + margin + rnd() * Math.max(1, to - from - margin * 1.5),
+    ]);
+    plants.sort((a, b) => a[1] - b[1]);
+    plants.forEach(([x, y], k) => (k % 2 ? tuft(ctx, x, y, blades, rnd) : sprout(ctx, x, y, P, k / 2)));
   }
-  // between two lanes: chalk, trodden away here and there, and tufts of grass
-  feet.slice(0, -1).forEach((f, i) => {
-    if (lawns.some(({ lane }) => lane === i)) return;
-    const y = Math.round(f + 4);
-    for (let x = 0; x < w; x++)
-      if (fine((x / w) * 32 * 4, y) > 0.34)
-        box(ctx, x, y, 1, 1, bayer(x, y) < 0.7 ? P.chalk : mix(P.chalk, tone(1), 0.4));
-    for (let k = 0; k < w / 70; k++) tuft(ctx, Math.floor(rnd() * (w - 6)) + 2, y + 1, grass, rnd);
-  });
-  for (let k = 0; k < w / 9; k++) tuft(ctx, Math.floor(rnd() * (w - 5)) + 2, top + 1 + rnd() * 2, grass, rnd);
+  for (let k = 0; k < w / 9; k++) tuft(ctx, Math.floor(rnd() * (w - 5)) + 2, top + 1 + rnd() * 2, blades, rnd);
+  strew(ctx, w, top + 4, H, (w * (H - top)) / 500, P, rnd);
   return canvas;
 }
 
@@ -430,7 +464,7 @@ export function tuft(ctx, x, y, tones, rnd) {
   }
 }
 
-/** A puddle, `w` wide, that mirrors the sky. */
+/** A puddle, `w` wide, that mirrors the sky. In winter it is frozen, and somebody has been skating on it. */
 export function paintPuddle(w, P, seed = 3) {
   const h = 9;
   const canvas = makeCanvas(w, h);
@@ -445,7 +479,7 @@ export function paintPuddle(w, P, seed = 3) {
   paintPixels(canvas.getContext("2d"), w, h, (x, y) => {
     if (!inside(x, y)) return inside(x, y - 1) ? bank : 0;
     if (!inside(x, y - 1) || !inside(x - 1, y - 1)) return rim;
-    if (y < h * 0.6 && noise(x / 5 + 7, y * 1.6) > 0.7) return water[0]; // the sky in it
+    if (P.cold ? (x * 3 + y * 7) % 29 < 3 : y < h * 0.6 && noise(x / 5 + 7, y * 1.6) > 0.7) return water[0];
     return pick(water, 0.42 + (y / h) * 0.4 + (noise(x / 9, y / 2) - 0.5) * 0.7, x, y);
   });
   return canvas;
@@ -472,7 +506,7 @@ export function paintBale(P) {
     box(ctx, x, 6, 1, 8, P.dim("#c4422f"));
     box(ctx, x + 1, 1, 1, 5, P.dim("#e0452f"));
   }
-  return withOutline(canvas, straw[4]);
+  return snowOn(withOutline(canvas, straw[4]), P, 3);
 }
 
 /* ---- what lies, stands and creeps about ---- */
@@ -491,14 +525,15 @@ export const MOLE = [
   ["    YYYYY    ", "   YYyyyYY   ", "  YYYyLyYYY  ", "  YYYyyyYYY  ", " yyyyyyyyyyy ", "  MMMMMMMMM  ", "  MWKMMMWKM  ", "  MMMPPPMMM  ", "  MMPPPPPMM  ", "  mMMPpPMMm  ", "PPmMMKKKMmPP ", "PPPmmMMMmPPP "],
   ["    YYYYY    ", "   YYyyyYY   ", "  YYYyLyYYY  ", "  YYYyyyYYY  ", " yyyyyyyyyyy ", "  MMMMMMMMM  ", "  MKMMMMKMM  ", "  KMKPPKMKM  ", "  MMPPPPPMM  ", "  mMMPpPMMm  ", "PPmMMMKKMmPP ", "PPPmmMMMmPPP "],
 ];
-/** Everything small, in the light of the fair, with a line around it. */
+/** Everything small, in the light of the fair, with a line around it. (What the pigs are after is as bright as they are.) */
 export function paintProps(P) {
   const colors = { ...PAINT, M: "#6b5468", m: "#4b394c", L: "#fffbe0" };
   const paint = (rows, line = "#4a2413") => withOutline(rasterise(rows, tinted(colors, P)), P.dim(line));
+  const treat = (rows) => withOutline(rasterise(rows, colors), "#4a2413");
   return {
-    apple: paint(PROPS.apple),
-    core: paint(PROPS.core),
-    carrot: paint(PROPS.carrot),
+    apple: treat(PROPS.apple),
+    core: treat(PROPS.core),
+    carrot: treat(PROPS.carrot),
     chick: paint(PROPS.chick),
     snail: paint(PROPS.snail),
     mole: MOLE.map((rows) => paint(rows, "#2e2230")),
@@ -554,7 +589,7 @@ export function paintJudge(P) {
   const colors = tinted({ ...PAINT, C: "#3f9fd0", c: "#2b739f", K: "#3b2a22" }, P);
   return {
     rooster: ROOSTER.map((rows) => withOutline(rasterise(rows, colors), P.dim("#5a3018"))),
-    camera: withOutline(rasterise(CAMERA, colors), P.dim("#2b180e")),
+    camera: snowOn(withOutline(rasterise(CAMERA, colors), P.dim("#2b180e")), P),
     flags: Array.from({ length: 8 }, (_, f) => paintFlag(f / 8, P)),
   };
 }
@@ -582,11 +617,16 @@ function paintFlag(f, P) {
 
 /* ---- on the glass of the camera ---- */
 
+/** What flies against the glass, from its shine to its rim: mud, or snow. */
+const SPLAT = {
+  mud: ["#f0d3a6", "#9b6a3f", "#6a4325", "#50301a", "#2c190e"],
+  snow: ["#ffffff", "#ffffff", "#eaf3f9", "#c6d9e9", "#7f9cbd"],
+};
 /**
- * A splash of mud on the glass, about `size` across: flat, with a wet rim, fingers in all directions, and tears.
+ * A splash on the glass, about `size` across: flat, with a wet rim, fingers in all directions, and tears.
  * @returns {HTMLCanvasElement} `size * 1.6` wide and `size * 2` high, the middle of the splash at 0.36 of its height.
  */
-export function paintSplat(size, seed) {
+export function paintSplat(size, seed, P) {
   const [w, h] = [Math.round(size * 1.6), Math.round(size * 2)];
   const canvas = makeCanvas(w, h);
   const rnd = seeded(seed);
@@ -625,9 +665,7 @@ export function paintSplat(size, seed) {
   };
   const depth = Float32Array.from({ length: w * h }, (_, i) => deep((i % w) + 0.5, Math.floor(i / w) + 0.5));
   const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : depth[y * w + x]);
-  const [shine, light, mud, dark, rim] = ["#f0d3a6", "#9b6a3f", "#6a4325", "#50301a", "#2c190e"].map((hex) =>
-    pack(...rgb(hex)),
-  );
+  const [shine, light, mud, dark, rim] = SPLAT[P.snowy ? "snow" : "mud"].map((hex) => pack(...rgb(hex)));
   paintPixels(canvas.getContext("2d"), w, h, (x, y) => {
     if (at(x, y) <= 0) return 0;
     if (at(x + 1, y + 1) <= 0 || at(x, y + 1) <= 0) return rim;
