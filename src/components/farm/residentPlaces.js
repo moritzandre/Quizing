@@ -258,7 +258,7 @@ const TOPS = { bale: 0.8, roundbale: 0.3, bench: 0.9, well: 0.4, cartHay: 0.4, d
  *   the thing it belongs to, if that stands in the yard; `under.y` is where
  */
 function perchesOf(v) {
-  const { house, barn, tree, fence, gate, pickets, picketed, scarecrow, railing, w, k } = v;
+  const { house, barn, tree, fence, gate, pickets, scarecrow, railing, w, k } = v;
   const list = [];
   const edge = (on, x, to, y, more) => {
     const at = typeof y === "function" ? y : () => Math.round(y);
@@ -303,7 +303,10 @@ function perchesOf(v) {
     for (const [from, to] of openStretches(fence.x + 6, fence.x + fence.w - 6, shut, 14))
       edge("fence", from, to - 1, rail);
   }
-  if (pickets) edge("pickets", pickets[0][0], pickets.at(-1)[0], pickets[0][1], { under: { y: picketed.foot } });
+  if (pickets) {
+    const [[from, head], [to]] = [pickets[0], pickets.at(-1)];
+    edge("pickets", from, to, head, { under: { y: head + Math.round(12 * k) } });
+  }
   if (scarecrow) for (const [i, [x, y]] of scarecrow.perches.entries()) edge(i < 2 ? "arm" : "hat", x, x, y);
   for (const t of v.things) {
     if (!TOPS[t.name] || t.spot || t.front) continue;

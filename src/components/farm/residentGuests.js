@@ -369,7 +369,6 @@ function createHerds(w) {
     hill.dots.sort((a, b) => a.y - b.y);
   }
   return {
-    hills,
     step(dt) {
       if (night) return; // they sleep standing
       for (const hill of hills)
