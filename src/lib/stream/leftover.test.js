@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { KEPT, clearLeftovers } from "./leftover.js";
+import { loadJSON, saveJSON } from "../storage.js";
+import { KEPT, clearLeftovers, forgetGuests } from "./leftover.js";
 
 /** A storage of a browser. */
 const storage = () => {
@@ -49,6 +50,17 @@ describe("what is left of a show that nobody has ended", () => {
       });
       expect(sessionStorage.getItem("quiznight.viewers")).toBeNull();
       expect(sessionStorage.getItem("quiznight.cover")).toBeNull();
+    }
+  });
+
+  it("is also how far the guests' chats were behind: only the host's own is the same next time", async () => {
+    saveJSON("studio", { channel: "mira", name: "Mira", delays: { tom: 9, mira: 12, eva: 3 } });
+    await forgetGuests();
+    expect(await loadJSON("studio")).toEqual({ channel: "mira", name: "Mira", delays: { mira: 12 } });
+    for (const settings of [null, {}, { delays: 7 }, { channel: "mira", delays: { mira: 1 } }]) {
+      saveJSON("studio", settings);
+      await forgetGuests();
+      expect(await loadJSON("studio", null)).toEqual(settings);
     }
   });
 

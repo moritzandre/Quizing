@@ -101,8 +101,8 @@ export function createDoor(
   const gone = { sound: false, ready: false, lag: null, at: -Infinity };
   const people = new Map(kept.seats.map((seat) => [seat.id, { ...seat, ...gone, standing: "away" }]));
   const turnedAway = new Map(kept.refused.map((id) => [id, now()])); // id -> when
-  const pictures = new Map(); // the pages in OBS: id -> { onAir, at }
-  let seen = null; // when one of them last spoke up
+  const pictures = new Map(); // the pages with the picture: id -> { inside, onAir, at }, `inside` = in OBS
+  let seen = null; // when one of those in OBS last spoke up
   let everybody = false; // whoever has the link comes in right away …
   let refuses = () => true; // … unless the host should have a look at the name first
 
@@ -118,11 +118,15 @@ export function createDoor(
     const face = { name, channel, color, emoji };
     return { id, row, cam, role, standing, ...face, sound, ready, lag, invited, left, word: lock.word(id) };
   };
-  const look = () => ({
-    links: lock.links,
-    guests: [...people.values()].map(about),
-    picture: { there: pictures.size > 0, onAir: [...pictures.values()].some((one) => one.onAir), seen },
-  });
+  const look = () => {
+    const open = [...pictures.values()];
+    const inObs = open.filter((one) => one.inside).length;
+    return {
+      links: lock.links,
+      guests: [...people.values()].map(about),
+      picture: { there: open.length > 0, onAir: open.some((one) => one.onAir), inObs, seen },
+    };
+  };
   let snapshot = look();
   const changed = () => onChange((snapshot = look()));
   let written = 0; // when that was
@@ -208,13 +212,16 @@ export function createDoor(
     changed();
   };
 
-  /** A page in OBS does. */
+  /** A page with the picture does. (It is meant for OBS, but any other browser can open it as well.) */
   const watch = (id, msg) => {
-    const { there, onAir } = snapshot.picture;
+    const was = snapshot.picture;
     if (msg.gone) pictures.delete(id);
-    else pictures.set(id, { onAir: !!msg.onAir, at: (seen = now()) });
+    else {
+      if (msg.inside) seen = now();
+      pictures.set(id, { inside: !!msg.inside, onAir: !!msg.onAir, at: now() });
+    }
     const { picture } = look();
-    if (picture.there !== there || picture.onAir !== onAir) changed();
+    if (["there", "onAir", "inObs"].some((what) => picture[what] !== was[what])) changed();
   };
 
   return {

@@ -38,11 +38,12 @@ function useSame(thing) {
  * @param {object} props.show the conductor of the chats
  * @param {object} props.room what useHostRoom returns
  * @param {?object} props.game the show's; null = everybody is still getting ready, or it is over
+ * @param {?object} [props.last] the one that was over last
  * @param {(update: (game: object) => object) => void} props.setGame
  * @param {object[]} props.quizzes the ones that this browser has
  * @param {string} props.page the one that is open: "studio", "play", or another one
  */
-export default function ShowRoom({ show, room, game, setGame, quizzes: given, page }) {
+export default function ShowRoom({ show, room, game, last = null, setGame, quizzes: given, page }) {
   const { t, lang } = useI18n();
   const quizzes = useShowQuizzes(given);
   const { edition } = useEdition();
@@ -68,17 +69,18 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
   /* ---- who is at the table ---- */
   // (what kind of show it is can't be changed in the middle of it)
   const { way, hostPlays } = game?.show ?? settings;
-  // Which chats sit out: until further notice, so also in the next game.
+  // Which chats sit out: until further notice, so also in the next game. (That one has to be told first, and nobody may
+  // get a chair in the meantime.)
   const [benched, setBenched] = useState([]);
-  const off = game?.show?.off ?? benched;
+  const written = game?.show?.off;
+  const off = [...new Set([...(written ?? []), ...benched])];
   useEffect(() => {
-    const fresh = benched.filter((login) => !off.includes(login));
-    if (game?.stage === "start" && fresh.length)
-      setGame((now) => ({ ...now, show: { ...now.show, off: [...now.show.off, ...fresh] } }));
+    if (game?.stage === "start" && off.length > written.length)
+      setGame((now) => ({ ...now, show: { ...now.show, off: [...new Set([...now.show.off, ...off])] } }));
   }, [game?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (game) setBenched(off);
-  }, [game?.show.off]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (written) setBenched(written);
+  }, [written]);
   const rules = { ...settings, way, hostPlays };
   const table = useSame(tableOf(rules, guests, { t, edition }));
   const comers = useSame(table.filter((one) => !(isChat(one) && off.includes(one.chat))));
@@ -114,6 +116,7 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
       rehearsal,
       sound: settings.sound,
       cameras: settings.cameras,
+      names: settings.names,
       scenes: settings.scenes.on ? settings.scenes : null,
       cast: [...host, ...players.map(face)],
     }),
@@ -156,13 +159,15 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
     room.pushLive(buildLive(lobby));
   }, [waiting, page, sealed, players, title, quiz?.rounds?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Whoever leaves the game for another page has a break, and the viewers are told so.
-  const away = running && page !== "play";
-  const breaks = !!cover?.auto;
+  // What the viewers see if the host says nothing: whoever leaves the game for another page has a break, and when it is
+  // over they are thanked, until another quiz is chosen. (Nobody is told that this very one is about to start.)
+  const isOver = !game && !!quiz && last?.quiz.id === quiz.id;
+  const byItself = running && page !== "play" ? "break" : isOver ? "thanks" : null;
+  const theirs = cover && !cover.auto; // the host's own word
+  const lies = cover?.card ?? null;
   useEffect(() => {
-    if (away && !cover) setCover({ card: "break", until: null, auto: true });
-    else if (!away && breaks) setCover(null);
-  }, [away, breaks, !cover, setCover]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!theirs && lies !== byItself) setCover(byItself && { card: byItself, until: null, auto: true });
+  }, [theirs, lies, byItself, setCover]);
   const card = cover?.card ?? (game ? null : "soon");
   useEffect(() => void show.cover(card), [show, card]);
 
@@ -221,7 +226,8 @@ export default function ShowRoom({ show, room, game, setGame, quizzes: given, pa
       dismiss: ({ id }) => sendAway(id),
       chatOff({ id, off: yes }) {
         const login = String(id).replace(/^chat:/, "");
-        if (!players.some(({ chat }) => chat === login)) return;
+        // (one that sits out has no row in this game, but a place at the table)
+        if (![...players, ...table].some(({ chat }) => chat === login)) return;
         const change = (list) => [...list.filter((other) => other !== login), ...(yes ? [login] : [])];
         if (game) setGame((now) => ({ ...now, show: { ...now.show, off: change(now.show.off) } }));
         else setBenched(change);

@@ -36,7 +36,9 @@ export default function AirLine({ room, rehearsal, onGoOn }) {
     if (status !== "connected") return { look: "alarm", Icon: WifiOff, text: "cutOff", after: "1.5s" };
     if (cover) return { look: "warning", Icon: Coffee, text: `cover.${cover.card}`, act: onGoOn };
     if (rehearsal) return { look: "note", Icon: FlaskConical, text: "rehearsal" };
-    if (!picture.there) return { look: "warning", Icon: AppWindow, text: "noPicture", after: "3s" };
+    // (one that has been in OBS and isn't any more is missing, even if it is still open in a window somewhere)
+    const isMissing = !picture.there || (!!picture.seen && !picture.inObs);
+    if (isMissing) return { look: "warning", Icon: AppWindow, text: "noPicture", after: "3s" };
     return null;
   };
   const news = whatIsUp();

@@ -91,7 +91,7 @@ export function foreignMedia(quiz, home = here()) {
 /** A question without some of its parts. null = nothing is left to ask. */
 function without(type, q, parts) {
   if (!parts.size) return q;
-  if (type === "jeopardy") return str(q.clue).trim() ? { ...q, media: null } : null;
+  if (type === "jeopardy") return null; // (what is left may be "Who is this?")
   if (type === "hints" || type === "connect") {
     const field = type === "hints" ? "hints" : "clues";
     const left = q[field].filter((_, i) => !parts.has(String(i)));
@@ -102,8 +102,8 @@ function without(type, q, parts) {
 }
 
 /**
- * The quiz without what was found under these keys. A question goes with its clip or picture, unless there is something
- * left to ask; a round without questions goes as well.
+ * The quiz without what was found under these keys. A question goes with its clip or picture, unless there is certainly
+ * something left to ask; a round without questions goes as well.
  * @param {object} quiz the same quiz that `foreignMedia` has looked through
  * @param {Iterable<string>} keys
  */

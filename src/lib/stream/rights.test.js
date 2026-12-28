@@ -107,7 +107,7 @@ describe("withoutMedia", () => {
           {
             name: "Mixed",
             questions: [
-              { clue: "with words", points: 100, media: { type: "video", url: YT } },
+              { clue: "Who sings this?", points: 100, media: { type: "video", url: YT } },
               { clue: "", points: 200, media: { type: "audio", url: SP } },
               { clue: "just words", points: 300 },
             ],
@@ -130,13 +130,7 @@ describe("withoutMedia", () => {
     expect(out.rounds.map((r) => r.type)).toEqual(["hints", "jeopardy", "map"]);
     expect(out.rounds[0].questions[0].hints).toEqual(["old", "easy"]);
     expect(out.rounds[1].categories.map((c) => [c.name, c.questions.map((x) => [x.clue, x.media, x.points])])).toEqual([
-      [
-        "Mixed",
-        [
-          ["with words", null, 100],
-          ["just words", null, 300],
-        ],
-      ],
+      ["Mixed", [["just words", null, 300]]],
     ]);
     expect(out.rounds[2].questions.map((x) => [x.q, x.street])).toEqual([["Where?", ""]]);
     // what comes out is a quiz like any other

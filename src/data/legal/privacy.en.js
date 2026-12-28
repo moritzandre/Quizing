@@ -408,7 +408,7 @@ export function privacy({ operator, database, login }) {
             ],
           },
         },
-        "In shows, the broadcast picture and the guests' pages load whatever is on screen, too. YouTube, Spotify and other people's sound and video files stay off there until the host confirms for a clip that they have the rights to it.",
+        "In shows, the broadcast picture and the guests' pages load whatever is on screen, too. YouTube, Spotify and other people's sound and video files stay off there until the host confirms for a clip that they have the rights to it, and so do pictures from servers the game doesn't know, until the host allows the server.",
         "Some of the companies named here are outside the EU, most of those in the USA, and the others may pass data on there as well. In the EU's view, the United Kingdom and Canada protect data well enough; in the USA, that only goes for companies on [this list](https://www.dataprivacyframework.gov/list). What the rest do about it is in their privacy policies.",
         "Fonts, icons, music and sounds come from this page itself. Nothing is loaded from Google or anybody else for them.",
       ],

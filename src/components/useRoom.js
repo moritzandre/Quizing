@@ -873,7 +873,7 @@ export function usePresenterRoom(code, opts = {}) {
   const toldRef = useRef(-Infinity); // when we did so last
   const introduce = useRef(() => {});
   introduce.current = (more) => {
-    toldRef.current = performance.now();
+    if (connRef.current) toldRef.current = performance.now(); // (or nobody has heard it)
     if (!isHost) greetHost(); // (it may be the page that has opened this window)
     connRef.current?.say(
       { type: "screen", ...aboutRef.current, ...more, deviceId: screenId.current },

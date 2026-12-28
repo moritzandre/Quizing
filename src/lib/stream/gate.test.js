@@ -16,6 +16,7 @@ const EVERYTHING = {
   full: true,
   can: true,
   sound: false,
+  inside: true,
   onAir: true,
   hidden: false,
   gone: true,
@@ -41,7 +42,7 @@ const become = (from, type, field, values) =>
 
 describe("who may say what", () => {
   it.each([
-    ["a picture in OBS", { kind: "picture", known: null }, { screen: "full can sound onAir hidden gone" }],
+    ["a picture in OBS", { kind: "picture", known: null }, { screen: "full can sound inside onAir hidden gone" }],
     ["the picture on a guest's own stream", { kind: "stage", known: null }, {}],
     ["a guest at the door", { kind: "guest", known: null }, { knock: "name channel color emoji", leave: "" }],
     ["a helper at the door", { kind: "helper", known: null }, { knock: "name", leave: "" }],

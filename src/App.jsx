@@ -12,7 +12,7 @@
 import { useCallback, useState, useEffect, useRef, lazy, Suspense } from "react";
 import { airPage, GUESTS, guestPage, hashFor, parseHash } from "./lib/address.js";
 import { loadJSON, saveJSON, removeKey, loadWithLegacy } from "./lib/storage.js";
-import { clearLeftovers } from "./lib/stream/leftover.js";
+import { clearLeftovers, forgetGuests, ownDelays } from "./lib/stream/leftover.js";
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
 import { beforeForgetting, onForgotten } from "./lib/forget.js";
@@ -116,6 +116,7 @@ function App() {
   const persistRef = useRef(null);
   const changeGame = useCallback((update) => persistRef.current(update), []);
   const takeOff = useRef(null); // the id of a show that starts with the press of a button in the studio
+  const [lastOfShow, setLastOfShow] = useState(null); // the game that was over last, as long as the show goes on
 
   // Phones, TV and host remote wear whatever edition this screen wears.
   const { setEdition: setRoomEdition } = room;
@@ -127,7 +128,9 @@ function App() {
       const qs = await loadWithLegacy("quizzes", "quiznight-quizzes", []);
       setQuizzes((Array.isArray(qs) ? qs : []).map(normalizeQuiz).filter(Boolean));
       const g = normalizeGame(await loadJSON("game", null));
-      const tooOld = clearLeftovers() && !!g?.show;
+      const isLongOver = clearLeftovers();
+      if (isLongOver) await forgetGuests();
+      const tooOld = isLongOver && !!g?.show;
       if (tooOld) removeKey("game");
       setGame(tooOld ? null : g);
       const p = await loadWithLegacy("players", "quiznight-players", ["", ""]);
@@ -248,12 +251,13 @@ function App() {
     // PlayView also passes updater functions. They are resolved right here, because
     // the game itself has to be saved (a function would be stored as nothing, and a
     // reload would lose the game) and because a quick second tap builds on the first.
-    const g = typeof next === "function" ? next(gameRef.current) : next;
-    if (g === gameRef.current) return;
+    const before = gameRef.current;
+    const g = typeof next === "function" ? next(before) : next;
+    if (g === before) return;
     gameRef.current = g;
     setGame(g);
     // (Another tab has the show: what is saved is its game, and what this tab knows of it is old.)
-    if (g?.show && room.show.state === "elsewhere") return;
+    if ((g ?? before)?.show && room.show.state === "elsewhere") return;
     if (isOn(g)) saveJSON("game", g);
     else removeKey("game");
   };
@@ -338,9 +342,12 @@ function App() {
 
   /** The show is over: everybody goes home, and nothing is left of the viewers. */
   const endShow = () => {
+    // (how it is set up in another tab that has it is none of our business)
+    if (room.show.state !== "elsewhere") show?.set({ delays: ownDelays(show.get().settings) });
     show?.end();
     room.endShow();
     if (game?.show) persistGame(null);
+    setLastOfShow(null);
     go({ name: "home" });
   };
   endShowRef.current = endShow;
@@ -435,6 +442,8 @@ function App() {
   const home = () => go({ name: "home" });
   // (the chats of a show take a moment longer than this page, and without them it would be a game like any other)
   const Game = !game?.show ? PlayView : show && ShowGame;
+  // Its result can be copied until the show is over, and the viewers are thanked for it.
+  const ended = game?.show && game.stage === "end" ? game : lastOfShow;
 
   return (
     <div className="qn-app-bg min-h-screen font-sans text-stone-900 antialiased transition-colors dark:text-stone-100">
@@ -487,6 +496,7 @@ function App() {
                 show={show}
                 room={room}
                 game={game?.show && game.stage !== "end" ? game : null}
+                last={ended}
                 onStart={({ quiz, players, show: asShow }) => startGame(quiz, players, "solo", asShow)}
                 onResume={() => go({ name: "play" })}
                 onBack={home}
@@ -505,7 +515,10 @@ function App() {
                 room={room}
                 {...(game.show ? { show, takeOff: takeOff.current === game.id } : {})}
                 onExit={() => {
-                  if (game.stage === "end") persistGame(null);
+                  if (game.stage === "end") {
+                    if (game.show) setLastOfShow(game);
+                    persistGame(null);
+                  }
                   go({ name: game.show ? "studio" : "home" });
                 }}
               />
@@ -530,6 +543,7 @@ function App() {
             show={show}
             room={room}
             game={game?.show && (game.stage !== "end" || view.name === "play") ? game : null}
+            last={ended}
             setGame={changeGame}
             quizzes={allQuizzes}
             page={view.name}

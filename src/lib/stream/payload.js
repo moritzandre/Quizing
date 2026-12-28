@@ -70,6 +70,7 @@ export const showState = form({
   cover,
   sound: oneOf("host", "picture"),
   cameras: oneOf("none", "mine", "all"),
+  names: oneOf("none", "asked", "all"), // which viewers may be named: nobody, whoever has asked for it, or everybody
   // OBS changes to these scenes by itself
   scenes: (raw) => (raw?.game || raw?.cover ? { game: text(80)(raw.game), cover: text(80)(raw.cover) } : null),
   cast: listOf(
@@ -187,5 +188,11 @@ export const showHost = form({
     }),
   ),
   cover,
-  picture: (raw) => ({ there: !!raw?.there, onAir: !!raw?.onAir, seen: numOrNull(raw?.seen) }),
+  // `there` = it is open somewhere, `inObs` = in so many OBS, `seen` = when one of those last spoke up
+  picture: (raw) => ({
+    there: !!raw?.there,
+    onAir: !!raw?.onAir,
+    inObs: count(raw?.inObs),
+    seen: numOrNull(raw?.seen),
+  }),
 });

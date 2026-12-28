@@ -12,6 +12,7 @@
    ==================================================================== */
 
 import { memory } from "../memory.js";
+import { loadJSON, saveJSON } from "../storage.js";
 
 /** So long (ms) a show is remembered that nobody has ended. */
 export const KEPT = 12 * 60 * 60_000;
@@ -33,4 +34,21 @@ export function clearLeftovers(now = Date.now()) {
   if (kept.seats?.length || kept.refused?.length) room.write({ ...kept, seats: [], refused: [] });
   for (const key of ["viewers", "cover", "showHere"]) memory("sessionStorage", `quiznight.${key}`).write(null);
   return true;
+}
+
+/**
+ * What the studio may still know after a show of how far the chats were behind: only the host's own is the same next
+ * time, all others were those of guests.
+ * @param {{channel: string, delays: Record<string, number>}} settings see normalizeStudio
+ * @returns {Record<string, number>}
+ */
+export const ownDelays = ({ channel, delays }) =>
+  Object.fromEntries(Object.entries(delays).filter(([login]) => login === channel));
+
+/** The same for a show that nobody has ended. */
+export async function forgetGuests() {
+  const studio = await loadJSON("studio", null);
+  if (!studio?.delays || typeof studio.delays !== "object") return;
+  const delays = ownDelays(studio);
+  if (Object.keys(delays).length < Object.keys(studio.delays).length) saveJSON("studio", { ...studio, delays });
 }

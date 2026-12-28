@@ -22,7 +22,7 @@ const keptHere = memory("sessionStorage", "quiznight.showHere");
 /** This tab had a show's room open when it was loaded again: then it belongs there, whichever page is up. */
 export const showWasHere = () => keptHere.read() === true;
 
-const NOBODY = { links: null, guests: [], picture: { there: false, onAir: false, seen: null } };
+const NOBODY = { links: null, guests: [], picture: { there: false, onAir: false, inObs: 0, seen: null } };
 /** So long (ms) the last words of a room have to get out. */
 const FAREWELL = 1200;
 /** So often (ms) we try once more to open one, if the browser couldn't load a part of it. */

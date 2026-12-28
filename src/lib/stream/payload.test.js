@@ -11,6 +11,7 @@ const STATE = {
   cover: { card: "break", until: 1_798_000_000_000 },
   sound: "picture",
   cameras: "all",
+  names: "asked",
   scenes: { game: "Quiz", cover: "Quiz break" },
   cast: [
     {
@@ -135,7 +136,7 @@ const HOST = {
     },
   ],
   cover: null,
-  picture: { there: true, onAir: true, seen: 1_798_000_000_000 },
+  picture: { there: true, onAir: true, inObs: 1, seen: 1_798_000_000_000 },
 };
 
 describe("what a show says in its room", () => {

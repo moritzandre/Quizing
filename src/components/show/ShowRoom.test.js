@@ -72,8 +72,8 @@ async function evening({ settings, game, ...start } = {}) {
     };
     const [now, setNow] = useState({ ...first, game: null, ...start });
     set = setNow;
-    const { page, game, ...rest } = now;
-    ShowRoom({ show, setGame, game, page, quizzes: [SAMPLE], room: { ...room, ...rest } });
+    const { page, game, last, ...rest } = now;
+    ShowRoom({ show, setGame, game, last, page, quizzes: [SAMPLE], room: { ...room, ...rest } });
     return now;
   });
   const begin = (id, more) => ({
@@ -177,6 +177,26 @@ describe("a chat that sits out", () => {
     expect(e.it.now.game.show.off).toEqual(["mira"]);
     await e.it.leave();
   });
+
+  it("comes back as soon as the host says so: between two games, and in one that began without it", async () => {
+    const e = await evening();
+    const playing = () =>
+      e
+        .heard("cast")
+        .at(-1)[1]
+        .map(({ login }) => login);
+    await e.press("chatOff", { id: "tom", off: true });
+    expect(playing()).toEqual(["mira"]);
+    await e.press("chatOff", { id: "tom", off: false });
+    expect(playing()).toEqual(["mira", "tom"]);
+    await e.press("chatOff", { id: "tom", off: true });
+    const { players, ...game } = e.begin("one", { stage: "start" });
+    await e.change({ page: "play", game: { ...game, players: players.filter(({ chat }) => chat !== "tom") } });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "eva"]);
+    await e.press("chatOff", { id: "tom", off: false });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "eva", "tom's chat"]);
+    await e.it.leave();
+  });
 });
 
 describe("what the viewers see", () => {
@@ -194,6 +214,32 @@ describe("what the viewers see", () => {
     expect(e.it.now.cover).toEqual({ card: "ads", until: null });
     await e.press("cover", { card: "a picture of a cat" });
     expect(e.it.now.cover).toBe(null);
+    await e.it.leave();
+  });
+
+  it("are thanks when a game is over, until another quiz is chosen or the host says something else", async () => {
+    const e = await evening({ game: true, settings: { quizId: SAMPLE.id } });
+    const ended = { ...e.it.now.game, stage: "end" };
+    await e.change({ game: ended });
+    expect(e.it.now.cover).toBe(null); // (the podium)
+    await e.change({ page: "studio", game: null, last: ended });
+    expect(e.it.now.cover).toEqual({ card: "thanks", until: null, auto: true });
+    expect(e.heard("covered").at(-1)).toEqual(["covered", "thanks"]);
+    await e.change({ last: { ...ended, quiz: { ...SAMPLE, id: "another one" } } });
+    expect(e.it.now.cover).toBe(null);
+    expect(e.heard("covered").at(-1)).toEqual(["covered", "soon"]);
+
+    await e.change({ last: ended });
+    await e.press("cover", { card: "soon", minutes: 5 });
+    expect(e.it.now.cover).toMatchObject({ card: "soon" });
+    await e.change({ page: "play", game: e.begin("two") });
+    expect(e.it.now.cover).toMatchObject({ card: "soon" }); // (what the host has put up stays)
+    await e.it.leave();
+  });
+
+  it("says whose names may be on screen", async () => {
+    const e = await evening({ settings: { names: "none" } });
+    expect(e.heard("pushShow").at(-1)[1]).toMatchObject({ names: "none", cameras: "none" });
     await e.it.leave();
   });
 

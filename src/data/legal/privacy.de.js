@@ -411,7 +411,7 @@ export function privacy({ operator, database, login }) {
             ],
           },
         },
-        "In Shows laden auch das Sendebild und die Seiten der Gäste, was gerade zu sehen ist. YouTube, Spotify und fremde Ton- und Videodateien bleiben dort aus, bis der Host für einen Clip bestätigt, dass er die Rechte daran hat.",
+        "In Shows laden auch das Sendebild und die Seiten der Gäste, was gerade zu sehen ist. YouTube, Spotify und fremde Ton- und Videodateien bleiben dort aus, bis der Host für einen Clip bestätigt, dass er die Rechte daran hat. Auch Bilder von Servern, die das Spiel nicht kennt, erscheinen dort erst, wenn der Host den Server erlaubt.",
         "Einige der hier genannten Firmen sitzen außerhalb der EU, die meisten davon in den USA, und auch die anderen können Daten dorthin weitergeben. Großbritannien und Kanada schützen Daten nach Ansicht der EU gut genug, in den USA gilt das nur für Firmen auf [dieser Liste](https://www.dataprivacyframework.gov/list). Was die übrigen dafür tun, steht in ihren Datenschutzerklärungen.",
         "Schriften, Symbole, Musik und Geräusche bringt die Seite selbst mit. Dafür wird nichts bei Google oder sonst wem geladen.",
       ],
