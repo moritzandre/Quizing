@@ -176,8 +176,23 @@ export function createHerald({ now = Date.now, memory } = {}) {
   const said = Array.isArray(before?.said) ? before.said : [];
   let last = Number(before?.last) || -Infinity; // when the last message went out
   const waiting = new Map(); // kind → {once, text, at}
+  const remember = (once) => {
+    said.push(once);
+    memory?.write({ said: said.slice(-MEMORY), last });
+  };
 
   return {
+    /**
+     * A show begins. When the page is loaded anew in the middle of it, that may be said once more.
+     * @param {string} [show] its id
+     * @returns {boolean} it really does
+     */
+    begins(show = "") {
+      if (said.includes(show)) return false;
+      remember(show);
+      return true;
+    },
+
     /**
      * Something is to be seen in the picture now.
      * @param {string} kind one of `MESSAGES`
@@ -212,9 +227,8 @@ export function createHerald({ now = Date.now, memory } = {}) {
       if (!next) return null;
       const [kind, { once, text }] = next;
       waiting.delete(kind);
-      said.push(once);
       last = time;
-      memory?.write({ said: said.slice(-MEMORY), last });
+      remember(once);
       return { kind, text };
     },
 

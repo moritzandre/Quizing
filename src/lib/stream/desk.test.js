@@ -95,7 +95,7 @@ describe("the desk", () => {
     desk.tell("round", game(), { behind: 4 });
     desk.tell("round", game(), { behind: 4 }); // (drawn once more)
     await pass(35);
-    desk.tell("result", game());
+    desk.tell("result", game(), { behind: null }); // (nobody has measured it)
     await pass(60);
     desk.tell("round", game({ ri: 1 }));
     await pass(60);
@@ -115,7 +115,7 @@ describe("the desk", () => {
   it("speaks to a chat as to one that plays, alone or not, and asks nobody for answers who doesn't", async () => {
     open(["start", "result"]);
     for (const chat of [undefined, "ben_live"])
-      desk.tell("start", game({ players: [{ id: "a", name: "Anna", score: 0, chat }] }));
+      desk.tell("start", game({ id: `with ${chat}`, players: [{ id: "a", name: "Anna", score: 0, chat }] }));
     await pass(30);
     expect(posted()).toEqual([]);
     const alone = game({ players: [{ id: "chat:nova_plays", name: "Chat", score: 60, chat: "nova_plays" }] });
@@ -170,6 +170,40 @@ describe("the desk", () => {
       [1, "messages [Quiz-Bot] Round 1 of 3: Music"],
       [21, "messages [Quiz-Bot] Round 2 of 3: Multiple Choice"], // (the pause between two messages counts on)
     ]);
+  });
+
+  it("starts nothing when the page is loaded anew in the middle of a show", async () => {
+    open();
+    desk.tell("start", game());
+    open(["start", "predict"], {}, account.memory.read()); // (switched on in the meantime)
+    desk.tell("start", game({ ri: 1 }));
+    await pass(30);
+    expect(asked).toEqual([]);
+    desk.tell("start", game({ id: "the next show" }));
+    await pass(30);
+    expect(asked.map(({ to }) => to)).toEqual(["GET /predictions", "POST /predictions", "POST /chat/messages"]);
+  });
+
+  it("leaves the real chat alone in a rehearsal", async () => {
+    open(["start", "round", "end", "predict"]);
+    for (const moment of ["start", "round", "end", "stop"]) desk.tell(moment, game(), { rehearsal: true, behind: 0 });
+    await pass(60);
+    expect(asked).toEqual([]);
+    desk.tell("start", game());
+    await pass(5);
+    expect(posted()).toHaveLength(1); // now it counts
+  });
+
+  it("still says who has won, and settles the bets, when the show is closed right after the end", async () => {
+    open(["result", "end", "predict"]);
+    answer = (to) => fine(...(to === "POST /chat/messages" ? [{ is_sent: true }] : [running]));
+    desk.tell("result", game());
+    desk.tell("end", game({ ri: 2 }));
+    await pass(2);
+    desk.tell("stop", game({ ri: 2 }));
+    await pass(30);
+    expect(posted()).toEqual([[10, expect.stringContaining("First place: Anna with 40 points")]]);
+    expect(asked.filter(({ to }) => to === "PATCH /predictions").map(({ body }) => body.status)).toEqual(["RESOLVED"]);
   });
 
   it("lets the viewers bet on the players, and settles it when they have seen who has won", async () => {

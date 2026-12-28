@@ -53,6 +53,7 @@ export function openDesk(account, { every = ticking } = {}) {
   const herald = createHerald({ memory: account.memory });
   const plans = []; // what happens later: {at, act}
   let clock = null;
+  let finished = null; // the show that has been played to the end
 
   let known = account.get();
   /** @type {DeskState} */
@@ -125,13 +126,21 @@ export function openDesk(account, { every = ticking } = {}) {
 
   /**
    * Something happens in the show. Whatever is switched on for this moment gets done now, or as soon as the viewers have
-   * seen it: a chat isn't behind, a picture is. Saying the same thing twice does no harm.
+   * seen it: a chat isn't behind, a picture is. Saying the same thing twice does no harm, also after a reload.
    * @param {"start"|"round"|"result"|"end"|"stop"} moment the show starts · the intro of a round is to be seen · the
-   *   standings after a round are · the winner is · the show has been ended before its time
+   *   standings after a round are · the winner is · the show is closed, whether it was over or not
    * @param {object} game as the app keeps it. A player who is a chat, or brings one along, has its channel as `chat`
-   * @param {{behind?: number}} [how] by how many seconds the viewers are behind, if that has been measured
+   * @param {object} [how]
+   * @param {?number} [how.behind] by how many seconds the viewers are behind, if that has been measured. For something
+   *   that is only to be seen in a while, that long is added
+   * @param {boolean} [how.rehearsal] the chats are made up. The host's isn't, so nothing happens there
    */
-  function tell(moment, game, { behind = BEHIND } = {}) {
+  function tell(moment, game, { behind: measured, rehearsal = false } = {}) {
+    if (rehearsal) return;
+    if (moment === "start" && !herald.begins(game.id)) return;
+    if (moment === "end") finished = game.id;
+    if (moment === "stop" && finished === game.id) return; // (what there is to say about the end is still said)
+    const behind = Number.isFinite(measured) ? measured : BEHIND;
     // (nobody is asked to type answers into a chat that doesn't play)
     const fits = moment !== "start" || playsAlong(game.players, get().who?.login);
     if (can(moment) && fits) herald.tell(moment, textOf(moment, game), factsIn(game), { lang, behind });
