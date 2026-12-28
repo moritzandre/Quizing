@@ -34,7 +34,7 @@ export function imprint({ operator, database, licences }) {
               "These are the details that section 18(1) of Germany's Interstate Media Treaty (Medienstaatsvertrag) asks for.",
             ]),
         "Quiz Night is a private project: it costs nothing, shows no ads and sells nothing.",
-        "What happens to your data is on the page [Privacy](#/privacy).",
+        "What happens to your data is explained on the page [Privacy](#/privacy).",
       ],
     },
     {
@@ -47,10 +47,10 @@ export function imprint({ operator, database, licences }) {
     },
     {
       id: "notice",
-      title: "Is something wrong, or does something belong to you?",
+      title: "Is something wrong, or is something here yours?",
       body: [
-        `Write to ${me}. If something in a built-in quiz is wrong, or something in it is yours, I change it or take it out.`,
-        `Quizzes that other people have built aren't on this page but on their devices. For those, turn to whoever has made them.${
+        `Write to ${me}. If something in a built-in quiz is wrong, or something in it is yours, I'll change it or take it out.`,
+        `Quizzes that other people have built aren't on this page but on their devices. For those, ask whoever made them.${
           database
             ? " There is also a [backup](#/privacy/database) of the quizzes of signed-in hosts, which only I can see."
             : ""
@@ -66,7 +66,7 @@ export function imprint({ operator, database, licences }) {
         ...(licences ? [`The full texts of the licences are in [a file of their own](${licences}).`] : []),
         { h: "Maps, data and lists" },
         creditsTable(CONTENTS),
-        `Riot Games wants this to be read here: ${RIOT_NOTICE}`,
+        `Riot Games asks for this notice: ${RIOT_NOTICE}`,
         "The drawings, the music and the sounds were made for this quiz. The Christmas carols in it are old tunes that belong to nobody any more.",
       ],
     },

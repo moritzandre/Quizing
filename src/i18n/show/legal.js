@@ -18,7 +18,7 @@ export const legal = {
     "legal.forget.final": "None of it can be brought back. Other tabs in which this page is open start afresh as well.",
     "legal.forget.database": "What is in the player database stays there.",
     "legal.forget.save.one": "Save my quiz as a file first",
-    "legal.forget.save.many": "Save all {n} quizzes as files first",
+    "legal.forget.save.many": "Save my {n} quizzes as files first",
     "legal.forget.several": "If your browser asks whether it may save several files, allow it.",
     "legal.forget.saved":
       "Have a quick look at your downloads to see that everything is there. “Import” on the home page brings your quizzes back later.",
@@ -59,7 +59,7 @@ export const legal = {
     "legal.missing.address": "is your postal address with a | between the lines (no PO box)",
     "legal.missing.email": "is your e-mail address",
     "legal.missing.then":
-      "Then run the workflow “Deploy to GitHub Pages” once more. On your own computer, all this belongs into the file `.env`. If you earn money with the page, section 5 DDG asks for more than that.",
+      "Then run the workflow “Deploy to GitHub Pages” once more. On your own computer, all this goes into the file `.env`. If you earn money with the page, section 5 DDG asks for more than that.",
   },
   de: {
     "legal.asOf": "Stand: {date}",
@@ -75,7 +75,7 @@ export const legal = {
       "Zurückholen lässt sich davon nichts. Auch andere Tabs, in denen diese Seite offen ist, fangen neu an.",
     "legal.forget.database": "Was in der Spielerdatenbank steht, bleibt dort.",
     "legal.forget.save.one": "Mein Quiz vorher als Datei sichern",
-    "legal.forget.save.many": "Alle {n} Quizze vorher als Dateien sichern",
+    "legal.forget.save.many": "Meine {n} Quizze vorher als Dateien sichern",
     "legal.forget.several": "Fragt dein Browser, ob er mehrere Dateien speichern darf, erlaub es ihm.",
     "legal.forget.saved":
       "Schau kurz bei deinen Downloads nach, ob alles da ist. Mit „Importieren“ auf der Startseite holst du deine Quizze später zurück.",

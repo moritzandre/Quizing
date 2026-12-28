@@ -35,7 +35,7 @@ export const PARTS = [
     packages: ["tailwindcss"],
     license: "MIT",
     name: "[Tailwind CSS](https://tailwindcss.com)",
-    use: { en: "says what they look like", de: "bestimmt, wie sie aussehen" },
+    use: { en: "decides how they look", de: "bestimmt, wie sie aussehen" },
     by: `${licence("MIT")}, © Tailwind Labs, Inc.`,
   },
   {
@@ -115,7 +115,7 @@ export const CONTENTS = [
   },
   {
     name: "[Esri](https://www.esri.com)",
-    use: { en: "the pictures of maps and satellites", de: "die Karten- und Satellitenbilder" },
+    use: { en: "the maps and satellite pictures", de: "die Karten- und Satellitenbilder" },
     by: {
       en: "Maps: Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community. Satellite: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
       de: "Karten: Esri, HERE, Garmin, © OpenStreetMap-Mitwirkende und die GIS User Community. Satellit: Esri, Vantor, Earthstar Geographics und die GIS User Community",

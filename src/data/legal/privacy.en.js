@@ -296,7 +296,7 @@ export function privacy({ operator, database, login }) {
             id: "database",
             title: "What is in the player database?",
             body: [
-              "So that you are recognised at the next quiz, and there is an all-time leaderboard, you choose a player when you join, or create a new one. The data are kept by Supabase, a provider of databases.",
+              "So that you are recognised at the next quiz, and there is an all-time leaderboard, you choose a player when you join, or create a new one. All of it is kept by Supabase, a company that runs databases.",
               {
                 table: {
                   head: ["What", "Who can see it"],
@@ -417,7 +417,7 @@ export function privacy({ operator, database, login }) {
       id: "hosting",
       title: "Where is this page hosted?",
       body: [
-        "On GitHub Pages, a service of GitHub (GitHub B.V. in Amsterdam and GitHub, Inc. in San Francisco). When you open the page, GitHub learns your IP address and stores it to protect the service. I don't get to see any of that. For data that go to the USA, GitHub has joined the EU-US Data Privacy Framework. There is more in [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).",
+        "On GitHub Pages, a service of GitHub (GitHub B.V. in Amsterdam and GitHub, Inc. in San Francisco). When you open the page, GitHub learns your IP address and stores it to protect the service. I don't get to see any of that. For data that goes to the USA, GitHub has joined the EU-US Data Privacy Framework. There is more in [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).",
       ],
     },
     {

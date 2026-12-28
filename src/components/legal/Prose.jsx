@@ -51,7 +51,7 @@ function Marked({ text }) {
       return (
         <code
           key={i}
-          className="rounded-md bg-stone-900/8 px-1.5 py-0.5 font-mono text-[0.92em] font-semibold text-stone-900 dark:bg-white/12 dark:text-stone-50"
+          className="whitespace-nowrap rounded-md bg-stone-900/8 px-1.5 py-0.5 font-mono text-[0.92em] font-semibold text-stone-900 dark:bg-white/12 dark:text-stone-50"
         >
           {words}
         </code>
