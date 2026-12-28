@@ -25,10 +25,12 @@ import { DOWN, OUT, UP, hang, lanternsAt, lightAt, stamp, tint } from "./frameTo
 const EDGE = { x: 18, top: 21, bottom: 15 };
 const SIGN = 12; // the middle of the signs, so far below the picture
 /**
- * While a picture is enlarged, a second sign says how much. Below a narrow picture the two would get in each other's
- * way, so this one hangs so many pixels further to the right than PictureCanvas has it.
+ * While a picture is enlarged, a second sign says how much. So that the two don't get in each other's way, this one
+ * hangs so many pixels further to the right than PictureCanvas has it …
  */
 const ASIDE = 14;
+/** … and below a narrow picture the one with the points moves to the left, which is good for the pod beside it, too. */
+const signAt = (W) => W / 2 - clamp(37 - W / 2, 0, 20);
 
 let buzzed = -Infinity;
 onCue((cue) => {
@@ -38,22 +40,20 @@ onCue((cue) => {
 /** The bean: up on the left, along the top, down on the right, and back below the picture to the sign. */
 function plantBean(W, H, keepOff) {
   const [left, up, right, low] = [-5.5, -5.5, W + 4.5, H + 5];
-  const end = Math.round(W / 2) + 23;
-  const roomy = end < W - 4;
-  const corners = [
-    [left, H - 26],
-    [left, up],
-    [right, up],
-  ];
-  if (roomy) corners.push([right, low], [end + 6, low]);
-  else corners.push([right, H - 20]);
+  const end = Math.round(signAt(W)) + 23;
   return createPlant(BEAN, {
     W,
     H,
     hand: 1,
-    corners,
+    corners: [
+      [left, H - 26],
+      [left, up],
+      [right, up],
+      [right, low],
+      [end + 6, low],
+    ],
     keepOff: [...keepOff, [W + 14, H - 3, 9]], // (that is the watering can)
-    end: roomy ? [end, H + 2] : [right, H - 14],
+    end: [end, H + 2],
   });
 }
 
@@ -111,14 +111,17 @@ export const BARN_WALL = {
   over: { x: OUT - EDGE.x, top: UP - EDGE.top, bottom: DOWN - EDGE.bottom },
   sign: {
     y: SIGN + 0.5,
-    // (of the two numbers only the second one is `aria-hidden`; an em is 8 pixels, so this is ASIDE)
-    className: "text-[#fff3dc] [text-shadow:0_0.125em_0_#2b180e] aria-hidden:translate-x-[1.75em]",
+    // An em is 8 pixels, and half of the stage W / 2 + EDGE.x of them: so this is signAt, and for the second number (only
+    // that one is `aria-hidden`) it is ASIDE.
+    className:
+      "text-[#fff3dc] [text-shadow:0_0.125em_0_#2b180e] translate-x-[clamp(-2.5em,50cqw-6.875em,0px)] aria-hidden:translate-x-[1.75em]",
   },
   build({ W, H, effect }) {
     const lamps = lanternsAt(W);
     const keepOff = [...lamps.map(([x, y]) => [x, y - 1, 10]), ...ropesAt(W).map((x) => [x, -14, 8])];
     const plants = effect ? [plantBean(W, H, keepOff)] : plantGlories(W, H, keepOff);
     const [main] = plants;
+    const signX = signAt(W);
     const cover = createCover(effect, W, H);
 
     // the cat keeps clear of the rope if there is room, and the snail of the cat
@@ -174,7 +177,7 @@ export const BARN_WALL = {
       for (const [x, y, w, h] of edges) ctx.drawImage(wall, x + OUT, y + UP, w, h, x, y, w, h);
       if (s.value != null) {
         const wide = Math.max(20, String(s.value).length * 8 + 10);
-        stamp(ctx, paintSign(wide, lightAt(W, W / 2, H + SIGN, night)), W / 2, H + SIGN);
+        stamp(ctx, paintSign(wide, lightAt(W, signX, H + SIGN, night)), signX, H + SIGN);
       }
       for (const plant of plants) plant.draw(ctx, t);
       if (effect === "zoom") {
