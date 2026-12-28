@@ -26,6 +26,7 @@ import {
   grassTufts,
   halo,
   hotAirBalloon,
+  pinwheel,
   smokePuffs,
   swingFor,
   washingLine,
@@ -296,11 +297,12 @@ function* plantBeds(scene) {
       x < bed.x + bed.w - bed.apart * 0.2;
       x += bed.apart * (0.94 + rnd() * 0.12)
     ) {
-      const stage = rnd() < 0.3 ? 3 : 4;
-      const y = bed.y + Math.round(rnd());
+      const stage = rnd() < 0.36 ? 3 : 4;
+      const y = bed.y + Math.floor(rnd() * 2.6);
       const own = relit(scene, (name, how) => crop(bed.crop, stage, how), `${bed.crop} ${stage}`, x, y - 10 * k);
       if (!pictures.has(own)) {
-        pictures.set(own, bends(own, own.height > 24 * k ? [-2, -1, 0, 1, 2] : [-1.2, 0, 1.2]));
+        const sheen = bed.crop === "wheat" ? 0.3 : 0;
+        pictures.set(own, bends(own, own.height > 24 * k ? [-2, -1, 0, 1, 2] : [-1.2, 0, 1.2], true, sheen));
         yield;
       }
       const sway = pictures.get(own);
@@ -315,6 +317,27 @@ function* plantBeds(scene) {
     }
   }
   return plants;
+}
+
+/** Of all the places where the water glitters, those that nothing stands in front of. */
+function openWater(glints, s, things, front) {
+  const isWater = (x, y) => {
+    const c = toneAt(s, Math.round(x), y);
+    return c >= M.water && c < M.water + 6;
+  };
+  const before = [
+    ...things.filter((t) => !t.spot).map((t) => [t.x - t.wide / 2, t.y - t.high, t.wide, t.high]),
+    ...front.map(({ left, top, picture, sway }) => {
+      const { width, height } = picture || sway[0];
+      return [left, top, width, height];
+    }),
+  ];
+  return glints.filter(
+    ([x, y, wide]) =>
+      isWater(x - wide / 2 - 1, y) &&
+      isWater(x + wide / 2 + 1, y) &&
+      !before.some(([left, top, w, h]) => x + wide / 2 > left && x - wide / 2 < left + w && y > top && y < top + h),
+  );
 }
 
 /** Long grass here and there on the meadow, but not in front of something that stands there. */
@@ -350,7 +373,7 @@ function* paintNear(scene) {
   const s = sheet(w, h);
   const rail = sheet(w, h);
   const to = ruler(scene);
-  yield* meadow(s, { top, u, seed: 44, white });
+  yield* meadow(s, { top, u, seed: 44, white, drifts: scene.season.key === "snow" });
   blades(s, { top, n: Math.round((w * u) / 90), seed: 45, white });
   yield;
   yield* paintGround(s, rail, scene);
@@ -401,14 +424,19 @@ function* paintNear(scene) {
     return ctx;
   });
   scene.hot = [];
+  scene.stoves = [];
   for (const [i, t] of things.entries()) {
-    const picture = relit(scene, thing, t.name, t.x, t.y - (t.scarecrow ? 26 : 6) * k);
+    const turns =
+      t.name === "pinwheel" &&
+      pinwheel((paint, n) => relit(scene, (_, how) => paint(how.colours), `pinwheel ${n}`, t.x, t.y - 30));
+    const picture = turns ? turns[0] : relit(scene, thing, t.name, t.x, t.y - (t.scarecrow ? 26 : 6) * k);
     Object.assign(t, { picture, wide: picture.width, high: picture.height });
     const [left, head] = [Math.round(t.x - picture.width / 2), t.spot === "hoist" ? t.y : t.y - picture.height + 2];
     if (t.hot) scene.hot.push([t.x - 3, head]);
+    if (t.stove) scene.stoves.push([t.x + t.stove[0], t.y - t.stove[1]]);
     if (t.spot === "crown") scene.stuck = { picture, x: left, y: head };
     else if (t.spot === "swing") hang.picture = picture;
-    else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture });
+    else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture, turns });
     else {
       if (!t.spot) {
         ground.fillStyle = white ? "rgba(70,100,160,.35)" : night ? "rgba(8,20,34,.4)" : "rgba(24,52,28,.36)";
@@ -422,6 +450,7 @@ function* paintNear(scene) {
   }
   scene.front = front.sort((a, b) => a.y - b.y);
   scene.scarecrow = things.find((t) => t.scarecrow);
+  scene.glints = openWater(scene.glints, s, things, front);
   yield;
   scene.tufts = plantTufts(scene, s, things);
   yield;

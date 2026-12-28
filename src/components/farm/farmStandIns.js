@@ -15,8 +15,10 @@ import { TAU, clamp, seeded, valueNoise } from "../scene/pixelTools.js";
 import {
   M,
   around,
+  at,
   ball,
   curve,
+  darker,
   dot,
   flat,
   limb,
@@ -90,6 +92,7 @@ const KEY = {
   A: M.plaster + 1,
   F: M.plaster + 2,
   H: M.plaster + 3,
+  "%": M.lamp,
   "*": M.lamp + 1,
   "+": M.lamp + 3,
   _: M.glass + 1,
@@ -258,17 +261,21 @@ const THINGS = {
   sandals: grid([" 3  3 ", "343343", "222222"]),
   hat: grid(["   aam   ", "  ammmM  ", "  rrrRR  ", "aammmmmMM", " MMMMMWW "]),
   letterbox: grid([
-    "  rrrrr Y",
-    " rqrrrRRY",
-    " rqqrrRRQ",
-    " rrrrrRRQ",
-    " RRRRRRQQ",
-    "    23   ",
-    "    23   ",
-    "    23   ",
-    "    23   ",
-    "    34   ",
-    "    34   ",
+    "             rrr",
+    "  bbbbbbbbB  rrR",
+    " b_bbbBbbbBB rR ",
+    "bbbbbbBbbbBBBR  ",
+    "bbccCbBbbbBBdR  ",
+    "bLccCLBbbBBBdR  ",
+    "bbbbbbBbbBBBd   ",
+    "bbbbbBBbBBBdd   ",
+    "BBBBBBdBBdddd   ",
+    "      23        ",
+    "      23        ",
+    "      23        ",
+    "      23        ",
+    "      34        ",
+    "      34        ",
   ]),
   bench: grid([
     "11111111111111111111",
@@ -327,6 +334,43 @@ const THINGS = {
       "lKKKKKL",
     ];
   }),
+  // a bucket of water, left outside overnight, and a candle in the ice
+  icelamp: grid((night) =>
+    night
+      ? ["  ^^^^^  ", " ^*****~ ", "^**%%**+~", "^*%%%%*+~", "^**%%**+~", "^+*%%*++~", "^++**+++~", " ^+++++~ "]
+      : ["  ^^^^^  ", " ^~~~~~~ ", "^_^_y__=~", "^___Y_==~", "^_^_c__=~", "^___c_==~", "^__=C===~", " ^=====~ "],
+  ),
+  snowballs: drawn(17, 14, (s, X, Y) => {
+    // each with a rim of its own, or the heap would melt into one
+    for (const [x, y] of [
+      [3, 2.5],
+      [8, 2.5],
+      [13, 2.5],
+      [5.5, 6.5],
+      [10.5, 6.5],
+      [8, 10.5],
+    ]) {
+      oval(s, X(x), Y(y), 2.9, 2.9, M.snow + 4);
+      ball(s, X(x), Y(y), 1.9, M.snow, -0.16);
+    }
+  }),
+  mitten: grid([
+    "  rrR  ",
+    " qrrRR ",
+    " rrrRR ",
+    " rrrRRrR",
+    " rrrRRRR",
+    " rrrRRR ",
+    " rrrRR ",
+    " cCcCc ",
+    " CcCcC ",
+    "   23  ",
+    "   23  ",
+    "   23  ",
+    "   34  ",
+    "   34  ",
+    "   34  ",
+  ]),
   boat: grid(["    c    ", "   ccC   ", "  cccCC  ", "ccccCCCDD", " cccCCDD "]),
   packets: grid(["cccc yyyy", "crRc yoOy", "cgRc ygOy", "cccc yyyy", " 2    2  ", " 3    3  "]),
   molehill: drawn(15, 7, (s, X, Y) => {
@@ -335,6 +379,19 @@ const THINGS = {
     oval(s, X(7), Y(0), 5.6, 6.2, (x, y, a, b) =>
       b > 0.1 ? 0 : flat(M.soil, clamp(0.36 + a * 0.4 + b * 0.34 + (rnd() - 0.5) * 0.4, 0, 0.9)),
     );
+  }),
+  // when it freezes, the mole stays at home and heats
+  molehome: drawn(21, 19, (s, X, Y, night) => {
+    const rnd = seeded(14);
+    rect(s, X(15), Y(15), 2, 10, (x) => M.tin + (x === X(15) ? 1 : 3));
+    rect(s, X(14), Y(17), 4, 1, M.tin + 1);
+    rect(s, X(15), Y(16), 2, 1, M.coal + 3);
+    oval(s, X(10), Y(0), 9.4, 11, (x, y, a, b) =>
+      b > 0.06 ? 0 : flat(M.soil, clamp(0.3 + a * 0.4 + b * 0.24 + (rnd() - 0.5) * 0.36, 0, 0.9)),
+    );
+    print(s, ["  11  ", " 1eE3 ", "1eeEE3", "1eeEE3", "1eeyE3", "1eeEE3", "1eeEE3"], X(4), Y(6), KEY);
+    const [a, b] = night ? ["*", "+"] : ["_", "="];
+    print(s, [" 11 ", `1${a}${a}3`, `1${a}${b}3`, " 33 "], X(12), Y(6), KEY);
   }),
   boletus: grid(["  122  ", " 122233", "1222334", "  AFH  ", "  AFH  "]),
   tulips: grid(["r  y  p ", "rR yY pP", "RR YY PP", " g  g  g", " gG gG g", "GgnGgnGg", " n  n  n"]),
@@ -440,6 +497,41 @@ const THINGS = {
       oval(s, X(x), Y(y), 2.4, 1.8, (px, py, dx, dy) => (dy > 0.3 ? 0 : m + (dx < 0 ? 0 : 1)));
     }
     basket(s, X(0), Y(0), 14, 5);
+  }),
+  basketCarrots: drawn(17, 11, (s, X, Y) => {
+    for (const [x, y] of [
+      [13, 9],
+      [15, 7],
+      [14, 5],
+    ])
+      pad(s, X(x), Y(y), 2.2, M.green);
+    for (const [x, y] of [
+      [3, 8],
+      [1, 6],
+      [4, 5],
+    ])
+      limb(
+        s,
+        [
+          [X(x), Y(y), 0.6],
+          [X(x + 8), Y(y + 1), 1.8],
+        ],
+        (px, py, side) => M.orange + (side < -0.2 ? 1 : side < 0.5 ? 2 : 3),
+      );
+    basket(s, X(0), Y(0), 16, 5);
+  }),
+  basketCorn: drawn(17, 16, (s, X, Y) => {
+    for (const [x, y] of [
+      [3.4, 9],
+      [12.6, 9],
+      [8, 10.5],
+    ]) {
+      oval(s, X(x), Y(y), 2.6, 4.6, (px, py, a, b) =>
+        a * a + b * b > 0.74 ? M.yellow + 4 : M.yellow + clamp(Math.round(0.6 + a + b * 0.5), 0, 2) + ((px + py) % 2),
+      );
+      for (const dir of [-1, 1]) blade(s, X(x), Y(y - 5), dir, 4, 4, 0, M.green, 1.5);
+    }
+    basket(s, X(0), Y(0), 16, 6);
   }),
   crateGrapes: drawn(17, 11, (s, X, Y) => {
     const rnd = seeded(5);
@@ -669,9 +761,9 @@ const THINGS = {
     rect(s, X(5), Y(8), 9, 2, (x) => M.red + (x < X(9) ? 1 : 2));
   }),
   snowhen: drawn(20, 20, (s, X, Y) => {
-    ball(s, X(9), Y(6), 7.4, M.snow, -0.12, 6);
-    ball(s, X(4), Y(11), 3.6, M.snow, -0.16);
-    ball(s, X(13), Y(14), 4.4, M.snow, -0.16);
+    ball(s, X(9), Y(6), 7.4, M.snow, 0.02, 6);
+    ball(s, X(4), Y(11), 3.6, M.snow, -0.04);
+    ball(s, X(13), Y(14), 4.4, M.snow, -0.04);
     print(s, [" rr r ", "rrRrrR", " RRRR "], X(10), Y(20), KEY);
     print(s, ["oO", "O "], X(18), Y(15), KEY);
     dot(s, X(14), Y(15), M.coal + 3);
@@ -764,7 +856,7 @@ const THINGS = {
     rect(s, X(1), Y(15), 25, 1, M.teal);
     wheel(s, X(5), Y(4), 4, { spokes: 5, thick: 1.4 });
   }),
-  well: drawn(27, 36, (s, X, Y) => {
+  well: drawn(27, 36, (s, X, Y, night) => {
     for (const x of [4, 21]) rect(s, X(x), Y(26), 2, 20, (px) => M.wood + (px === X(x) ? 1 : 3));
     rect(s, X(4), Y(21), 19, 2, (x, y) => M.wood + (y === Y(21) ? 1 : 3));
     line(s, X(13), Y(20), X(13), Y(15), M.straw + 2);
@@ -796,6 +888,9 @@ const THINGS = {
     oval(s, X(13), Y(10.5), 12.4, 2.6, (x, y, a, b) =>
       Math.hypot(a, b) > 0.76 ? M.stone + (a < 0.3 ? 0 : 1) : M.hollow + 3,
     );
+    // for whoever needs water after dark
+    const [a, b] = night ? ["*", "+"] : ["y", "Y"];
+    print(s, [" KK ", "KKKK", `K${a}${a}K`, `K${a}${b}K`, `K${b}${b}K`, "KKKK"], X(0), Y(24), KEY);
   }),
   hives: drawn(28, 18, (s, X, Y) => {
     rect(s, X(0), Y(4), 28, 2, (x, y) => M.wood + (y === Y(4) ? 1 : 3));
@@ -1162,7 +1257,7 @@ const young = (stage) =>
     blade(s, X(6), Y(4), 1, 3, 4, 1, M.green, 1.2);
   });
 
-/** `(s, X, Y, ripe)`: half grown (ripe = 0), nearly there (1), ripe (2). [width, height, paint] */
+/** `paint(s, X, Y, ripe)`: half grown (ripe = 0), nearly there (1), ripe (2). [width, height, paint, how it is drawn] */
 const CROPS = {
   radish: [
     17,
@@ -1516,12 +1611,18 @@ const CROPS = {
     (s, X, Y, ripe) => {
       const m = ripe ? M.straw : M.green;
       const rnd = seeded(9);
-      // behind the ears a dark mass of stalks, from one edge to the other: so the plants grow together to a field
-      for (let x = 0; x < s.w; x++) {
-        const [top, light] = [15 + rnd() * 5 + ripe, 3 + rnd() * 9];
-        const stem = rnd() < 0.3 ? 2 : 3;
-        rect(s, x, Y(top), 1, top + 1, (px, y) => m + (y < Y(light) ? 4 : stem));
+      // a dense tuft of stalks, lower at its sides and without a line: so the plants grow together to a field
+      for (let i = 0; i < 64; i++) {
+        const [f, c] = [rnd(), rnd()];
+        const high = 15 + rnd() * 6 + ripe - Math.abs(f - 0.5) * 9;
+        line(s, X(2 + f * 17), Y(0), X(f * 21), Y(high), m + (c < 0.26 ? 1 : c < 0.72 ? 2 : 3));
       }
+      // it is dark down there
+      for (let x = 0; x < s.w; x++)
+        for (let up = 0; up < 9; up++) {
+          const c = at(s, x, Y(up));
+          if (c) dot(s, x, Y(up), darker(c, up < 3 ? 2 : (x * 5 + up * 3) % 7 < 9 - up ? 1 : 0));
+        }
       const ear = ([x, high, lean], tone) => {
         const [px, py] = [X(x + lean), Y(high + ripe * 1.6)];
         line(s, X(x), Y(2), px, py, m + 1 + tone);
@@ -1560,6 +1661,7 @@ const CROPS = {
       ])
         ear(e, 0);
     },
+    { line: false },
   ],
   melon: [
     26,
@@ -1664,10 +1766,17 @@ const CROPS = {
           ])
             dot(s, X(x) + dx * r, Y(y + dy * r), M.cloth);
       };
-      cap(14, 4 + ripe * 1.4, 3 + ripe * 0.7, M.wood, false);
-      cap(6, 5 + ripe * 2, 3 + ripe, M.red, true);
-      cap(17, 2, 2.4, M.red, true);
-      cap(10, 2, 2.2, M.wood, false);
+      if (ripe === 2) {
+        cap(14, 7, 4.4, M.wood, false);
+        cap(6, 9, 5, M.red, true);
+        cap(17, 2, 2.4, M.red, true);
+        cap(10, 2, 2.2, M.wood, false);
+      } else {
+        cap(15, 5 + ripe * 2, 3 + ripe * 0.6, M.red, true);
+        cap(8, 3 + ripe * 1.4, 3.4 + ripe * 0.8, M.wood, false);
+        cap(3, 2, 2.2, M.red, true);
+        cap(13, 1.4, 1.8, M.wood, false);
+      }
     },
   ],
   sprouts: [
@@ -1722,8 +1831,8 @@ const CROPS = {
   ],
 };
 const ripen = (key, stage) => {
-  const [w, h, paint] = CROPS[key];
-  return drawn(w, h, (s, X, Y) => paint(s, X, Y, stage - 2));
+  const [w, h, paint, how] = CROPS[key];
+  return drawn(w, h, (s, X, Y) => paint(s, X, Y, stage - 2), how);
 };
 
 /* ---- the way out ---- */

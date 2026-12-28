@@ -8,7 +8,7 @@
 
 import { bayer } from "../pixelArt.js";
 import { clamp, fractal, makeCanvas, pack, rgb, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
-import { M, dot, limb, line, outline, oval, print, print2canvas, rect, sheet } from "./farmBrush.js";
+import { M, dot, limb, line, outline, oval, poly, print, print2canvas, rect, sheet } from "./farmBrush.js";
 
 /** Paint a canvas pixel by pixel, some rows at a time: `colorAt(x, y)` = [r, g, b, a] or null. */
 function* pixelRows(w, h, colorAt) {
@@ -86,6 +86,37 @@ export function hotAirBalloon({ colours, k, look }) {
   return print2canvas(s, colours, { far: (look.air.hills || 0) + 0.12 });
 }
 
+/**
+ * A pinwheel on its stick, in all its positions: after half a turn it looks the same again.
+ * @param {(paint: (colours: object) => HTMLCanvasElement, i: number) => HTMLCanvasElement} inLight Lets it be painted
+ *   in the light of the place where it stands.
+ */
+export function pinwheel(inLight) {
+  return Array.from({ length: 16 }, (_, i) =>
+    inLight((colours) => {
+      const s = sheet(17, 41);
+      const [x, y, r] = [8, 8, 7];
+      limb(
+        s,
+        [
+          [x, y, 0.6],
+          [x, 39, 0.6],
+        ],
+        (px, py, side) => M.wood + (side < 0 ? 1 : 3),
+      );
+      for (let wing = 0; wing < 4; wing++) {
+        const a = (i / 16 + wing / 2) * Math.PI;
+        const tip = (turn, far) => [x + 0.5 + Math.cos(a + turn) * far, y + 0.5 + Math.sin(a + turn) * far];
+        const shade = Math.cos(a) + Math.sin(a) < 0.2 ? 1 : 2;
+        poly(s, [[x + 0.5, y + 0.5], tip(0, r), tip(0.9, r * 0.8)], (wing % 2 ? M.yellow : M.red) + shade);
+        line(s, x, y, ...tip(0.9, r * 0.6), (wing % 2 ? M.yellow : M.red) + shade + 1);
+      }
+      print(s, ["cc", "cc"], x, y, { c: M.cloth });
+      return print2canvas(outline(s), colours);
+    }, i),
+  );
+}
+
 /** The glow around a lantern: `r` pixels far, in three rings that dissolve into each other. */
 export function halo(r, color = "#ffb14e") {
   const c = rgb(color);
@@ -148,8 +179,14 @@ export function* cloudShadows({ hills, look, u }) {
   return { tile, canvas, ctx: canvas.getContext("2d"), at: null };
 }
 
-/** The pictures of something that bends in the wind; `foot` = it stands on its foot, else it hangs from its top. */
-export function bends(picture, amounts, foot = true) {
+/**
+ * The pictures of something that bends in the wind.
+ * @param {HTMLCanvasElement} picture
+ * @param {number[]} amounts How far, in pixels, for each of the pictures.
+ * @param {boolean} [foot] It stands on its foot, else it hangs from its top.
+ * @param {number} [sheen] How much brighter its upper end gets when it is bent: ripe ears catch the light.
+ */
+export function bends(picture, amounts, foot = true, sheen = 0) {
   const { width: w, height: h } = picture;
   const room = Math.ceil(Math.max(...amounts.map(Math.abs)));
   return amounts.map((by) => {
@@ -161,6 +198,14 @@ export function bends(picture, amounts, foot = true) {
       while (y + rows < h && at(y + rows) === at(y)) rows++;
       ctx.drawImage(picture, 0, y, w, rows, room + at(y), y, w, rows);
       y += rows;
+    }
+    if (sheen && by > 0) {
+      // its own colours once more on top of themselves, less and less of them farther down
+      ctx.globalCompositeOperation = "lighter";
+      for (let y = 0; y < h * 0.7; y++) {
+        ctx.globalAlpha = (by / room) * sheen * (1 - y / (h * 0.7));
+        ctx.drawImage(picture, 0, y, w, 1, room + at(y), y, w, 1);
+      }
     }
     return c;
   });

@@ -13,10 +13,11 @@ import { clamp, fractal, makeCanvas, pack, ramp, rgb, seeded, smooth, valueNoise
 
 const RAINBOW = ["#ff7a6e", "#ffb057", "#ffe866", "#86dd86", "#6fbdf0", "#a58be8"].map(rgb);
 
-/** Which part of a disc is lit, for the phases of the moon. `x`, `y` = −1 … 1 */
+/** The phases of the moon: how far inside its lit part a point lies, below 0 in the dark one. `x`, `y` = −1 … 1 */
 const PHASES = {
-  crescent: (x, y) => Math.hypot(x - 0.52, y + 0.2) > 0.86,
-  gibbous: (x, y) => Math.hypot(x + 0.34, y + 0.06) < 1.16,
+  crescent: (x, y) => Math.hypot(x - 0.52, y + 0.2) - 0.86,
+  // the shadow comes from the lower right, and its edge runs from pole to pole
+  gibbous: (x, y) => 0.4 * Math.sqrt(Math.max(0, 1 - (y * 0.92 - x * 0.39) ** 2)) - (x * 0.92 + y * 0.39),
 };
 /** The dark spots on the moon: where, and how big. */
 const SPOTS = [
@@ -108,15 +109,16 @@ export function* paintSky({ W, H, u, w, h, margin, night, look }) {
 
       if (d <= dr + 0.3) {
         const [nx, ny] = [ox / dr, oy / dr];
-        const lit = PHASES[disc.kind]?.(nx, ny) ?? true;
-        if (lit) {
-          let shade = clamp(0.3 + nx * 0.36 + ny * 0.42, 0, 0.999) * (tones.length - 1);
+        const lit = PHASES[disc.kind]?.(nx, ny) ?? 1;
+        if (lit > 0) {
+          let shade = clamp(0.3 + nx * 0.36 + ny * 0.42, 0, 0.999) * (tones.length - 1) + 1 - smooth(0, 0.3, lit);
           if (night) for (const [px, py, pr] of SPOTS) if (Math.hypot(nx - px, ny - py) < pr) shade += 0.62;
           const i = Math.min(tones.length - 1, Math.floor(shade + bayer(x, y) * 0.9));
           buf[y * w + x] = pack(...tones[i]);
           continue;
         }
-        to(halo, 0.16); // the dark side of the moon
+        to(halo, 0.18); // the dark side of the moon, and the twilight at its edge
+        if (lit > -0.1) to(tones.at(-1), 0.42);
       }
       const q = bayer(x, y) * step;
       const c = (v) => clamp(Math.floor((v + q) / step) * step, 0, 255);

@@ -418,6 +418,10 @@ const LIT = 7; // … and from dark to right beside the lamp
 const MOONLIT = [0.2, 0.1, 0.03, 0, 0, 0]; // how much of the moon lies on each tone
 const toward = (a, b, f) => a + (b - a) * f;
 const mixed = (a, b, f) => [toward(a[0], b[0], f), toward(a[1], b[1], f), toward(a[2], b[2], f)];
+const lightOf = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+/** Nothing in the valley is darker than these two, by day and by night. */
+const DEEPEST = [lightOf(rgb("#2b180e")), lightOf(rgb("#0b1a24"))];
+const WHITE = [255, 255, 255];
 
 /**
  * The colours of a day (or night) of the year.
@@ -433,6 +437,8 @@ export function mixColours(look, night) {
   const moon = night ? rgb(look.dark.moon || "#a9d2ff") : null;
   const day = [[0, 0, 0]];
   const own = [[0, 0, 0]];
+  const least = DEEPEST[night ? 1 : 0];
+  const lifted = (c) => mixed(c, WHITE, Math.max(0, least - lightOf(c)) / 255);
   for (const name of NAMES) {
     const tones = look.paint?.[name] || MATERIALS[name];
     const given = night && look.paintNight?.[name];
@@ -445,9 +451,9 @@ export function mixColours(look, night) {
       }
       if (!night) {
         // the light of the season: lit tones take on its colour, dark ones that of the shade
-        const l = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;
+        const l = lightOf(c) / 255;
         c = mixed(c, [(c[0] * tint[0]) / 255, (c[1] * tint[1]) / 255, (c[2] * tint[2]) / 255], bright);
-        c = mixed(c, deep, dim * (1 - l) * (i === LINE ? 0.4 : 1));
+        c = lifted(mixed(c, deep, dim * (1 - l) * (i === LINE ? 0.4 : 1)));
         day.push(c);
         own.push(c);
         return;
@@ -460,7 +466,7 @@ export function mixColours(look, night) {
         const lit = much * (1.16 - i * 0.07);
         const [r, g, b] = WARM.has(name) ? [1.02, 0.88, 1.02] : [0.86, 0.97, 1.12];
         c = mixed([c[0] * lit * r, c[1] * lit * g, c[2] * lit * b], dark, blue * (0.72 + i * 0.12));
-        own.push(mixed(c, moon, MOONLIT[i]));
+        own.push(lifted(mixed(c, moon, MOONLIT[i])));
       }
     });
   }

@@ -326,10 +326,19 @@ function swayed(p, t, wind) {
   return p.sway[clamp(Math.round((s * 0.5 + 0.5) * (n - 1)), 0, n - 1)];
 }
 
-/** Whatever grows and bends in the wind, and what stands between it: `{left, top, sway | picture, phase}`. */
-function drawTufts(ctx, list, t, wind, ox, oy) {
-  for (const p of list) ctx.drawImage(p.sway ? swayed(p, t, wind) : p.picture, p.left + ox, p.top + oy);
+/**
+ * Whatever grows and bends in the wind, and what stands between it: `{left, top, phase, sway | turns | picture}`, `turns`
+ * = the pictures of something that the wind turns.
+ */
+function drawTufts(ctx, list, now, wind, ox, oy) {
+  const { t, turned = 0 } = now;
+  const turn = wrap(t * 0.7 + Math.sin(t * 0.31) * 0.6 + turned * 2, 1);
+  for (const p of list) {
+    const picture = p.sway ? swayed(p, t, wind) : p.turns ? p.turns[Math.floor(turn * p.turns.length)] : p.picture;
+    ctx.drawImage(picture, p.left + ox, p.top + oy);
+  }
 }
+
 /** The light around a lantern, which is never quite still. */
 function drawHalos(ctx, v, now, ox, oy) {
   const { t, still } = now;
@@ -351,6 +360,7 @@ const CHIMNEY = {
   mist: { n: 13, rise: 6, lean: 0.5, size: 6 },
 };
 const FAR_SMOKE = { n: 9, every: 1.1, rise: 2.6, lean: 0.4, size: 2.2, alpha: 0.55 };
+const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
 const MIDDLE = { x: 0, y: 0 };
 
 /**
@@ -406,21 +416,22 @@ export function drawLand(ctx, v, now) {
   now.pasture?.(ox, oy);
   layer(v.rail, DEPTH.near);
   glitter(ctx, v.glints, now, ox, oy, look.glint);
-  for (const p of v.puddles) glitter(ctx, p.glints, now, ox, oy, look.glint);
   if (night) {
     flicker(ctx, v.house.windows, now, ox, oy, 1);
     flicker(ctx, v.barn.windows, now, ox, oy, 2);
   }
   for (const [sx, sy] of v.hot) steam(ctx, now, sx + ox, sy + oy);
   if (v.washing) drawWashing(ctx, v, now, ox, oy);
-  drawTufts(ctx, v.tufts, t, wind, ox, oy);
+  drawTufts(ctx, v.tufts, now, wind, ox, oy);
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
   if (v.fog) drawFog(ctx, v, now, 1);
   if (night) drawHalos(ctx, v, now, ox, oy);
   now.yard?.(ox, oy);
-  drawTufts(ctx, v.front, t, wind, ox, oy);
+  drawTufts(ctx, v.front, now, wind, ox, oy);
+  for (const [sx, sy] of v.stoves) smoke(ctx, v, now, sx + ox, sy + oy, STOVE);
 }
+
 /** Banks of mist that drift through the valley, behind the yard (0) or through it (1). */
 function drawFog(ctx, v, now, near) {
   const { t, snap } = now;
@@ -501,7 +512,7 @@ function snowflakes(ctx, v, now) {
 /** The last drops of a shower, and those that fall from the leaves. */
 function raindrops(ctx, v, now) {
   const { t, snap } = now;
-  const { W, H, k, tree, margin, puddles, pond, yard } = v;
+  const { W, H, k, tree, margin, glints, yard } = v;
   ctx.fillStyle = v.night ? "#a9cfd6" : "#f2fbff";
   for (let i = 0; i < 26; i++) {
     const life = 0.62 + rand(i) * 0.2;
@@ -524,19 +535,18 @@ function raindrops(ctx, v, now) {
     ctx.fillRect(snap(tree.crown.x - margin + (rand(i, n) - 0.5) * tree.crown.rx * 1.7), snap(y), 1, 2);
   }
   // rings on the water
-  const pools = [...puddles, pond];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 9 && glints.length; i++) {
     const every = 1.3 + rand(i, 11) * 1.2;
     const n = Math.floor(t / every + rand(i, 12));
     const f = t / every + rand(i, 12) - n;
-    const p = pools[i % pools.length];
-    const [px, py] = [p.x - margin + (rand(i, n + 20) - 0.5) * p.rx, p.y + (rand(i, n + 40) - 0.5) * p.ry * 0.8];
+    const [x, py] = glints[Math.floor(rand(i, n + 20) * glints.length)];
+    const px = x - margin;
     const r = Math.round(1 + f * 4 * k);
     ctx.globalAlpha = (1 - f) * 0.7;
-    ctx.fillRect(snap(px) - r, Math.round(py), 1, 1);
-    ctx.fillRect(snap(px) + r, Math.round(py), 1, 1);
-    ctx.fillRect(snap(px) - r + 1, Math.round(py) - 1, r * 2 - 1, 1);
-    if (r > 2) ctx.fillRect(snap(px) - r + 1, Math.round(py) + 1, r * 2 - 1, 1);
+    ctx.fillRect(snap(px) - r, py, 1, 1);
+    ctx.fillRect(snap(px) + r, py, 1, 1);
+    ctx.fillRect(snap(px) - r + 1, py - 1, r * 2 - 1, 1);
+    if (r > 2) ctx.fillRect(snap(px) - r + 1, py + 1, r * 2 - 1, 1);
   }
   ctx.globalAlpha = 1;
 }

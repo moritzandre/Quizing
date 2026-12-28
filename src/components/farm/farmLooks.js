@@ -84,7 +84,7 @@ const LOOKS = {
       light: { tint: "#fff6da", bright: 0.35, shade: "#2c5a5c", dim: 0.12 },
     },
     night: {
-      sky: ["#041a26", "#08303d", "#0f4a55", "#1d6a6e", "#3a8c86", "#6fae9a"],
+      sky: ["#07222f", "#0a3340", "#0f4a55", "#1d6a6e", "#3a8c86", "#6fae9a"],
       disc: {
         kind: "full",
         x: 0.17,
@@ -168,7 +168,7 @@ const LOOKS = {
       light: { tint: "#fff3c4", bright: 0.3, shade: "#12445c", dim: 0.14 },
     },
     night: {
-      sky: ["#070823", "#0e1040", "#1a1d5c", "#2c2f7a", "#454a94", "#6668a4"],
+      sky: ["#141946", "#181d54", "#20246a", "#2f3380", "#474c98", "#6a6ca8"],
       disc: {
         kind: "crescent",
         x: 0.17,
@@ -208,7 +208,7 @@ const LOOKS = {
       water: ["#fff5d6", "#e3e2bd", "#93c0bd", "#5796ab", "#3b718f", "#264e6c"],
     },
     day: {
-      sky: ["#4a9fc4", "#79bcc8", "#b2d2bd", "#e6dca2", "#fdd382", "#fdbd6a"],
+      sky: ["#6ba6c4", "#9dc1c2", "#d2d3b0", "#f3d893", "#fdc968", "#fbb056"],
       disc: {
         x: 0.17,
         y: 0.24,
@@ -245,7 +245,7 @@ const LOOKS = {
       light: { tint: "#ffd98c", bright: 0.42, shade: "#4a2a4c", dim: 0.14 },
     },
     night: {
-      sky: ["#160c1e", "#2a162e", "#48233c", "#743a45", "#a6574a", "#d17d55"],
+      sky: ["#27152d", "#351b37", "#4f2640", "#783c46", "#a8594b", "#d47f55"],
       disc: {
         kind: "full",
         x: 0.172,
@@ -291,8 +291,8 @@ const LOOKS = {
     paint: {
       ...SNOWY,
       alp: ["#ffffff", "#e9f2fa", "#bdd4e8", "#97b9d8", "#7fa5c9", "#6b93ba"],
-      grass: ["#ffffff", "#f3f8fd", "#dfebf6", "#c3d8ea", "#a3bfd8", "#7c9cbd"],
-      path: ["#f4f3f0", "#e2e4e6", "#c9d1d9", "#a9b6c4", "#8898ab", "#5f7088"],
+      grass: ["#ffffff", "#f0f6fc", "#d9e8f5", "#bfd6ea", "#a0bdd8", "#7c9cbd"],
+      path: ["#f4f9fd", "#dde9f4", "#c5d7e8", "#a8bfd7", "#84a0bf", "#5c7a9f"],
       leaf: ["#e9f2f8", "#c3d6e6", "#8fa9c0", "#667f98", "#4a5f78", "#2f4058"],
       green: ["#b9dba0", "#86bb7c", "#569061", "#386d4d", "#25503c", "#15342a"],
       water: ["#ffffff", "#e6f5fb", "#c6e4f1", "#a0cbe2", "#7badcd", "#5887ad"],
@@ -330,7 +330,7 @@ const LOOKS = {
       light: { tint: "#fff4e0", bright: 0.3, shade: "#33507c", dim: 0.18 },
     },
     night: {
-      sky: ["#030919", "#081634", "#102a57", "#1c447c", "#3167a0", "#5a90c0"],
+      sky: ["#0a1a3c", "#0c2149", "#122f60", "#1d4782", "#3269a4", "#5c92c4"],
       disc: {
         kind: "full",
         x: 0.17,
@@ -412,20 +412,20 @@ const LOOKS = {
       light: { tint: "#fffbe0", bright: 0.25, shade: "#1f4a52", dim: 0.16 },
     },
     night: {
-      sky: ["#070f17", "#0f1f2a", "#1a333f", "#2a4b56", "#42686e", "#688c88"],
+      sky: ["#151c30", "#1c2740", "#283854", "#3a4f6d", "#566f89", "#8299a8"],
       disc: {
         kind: "full",
         x: 0.17,
         y: 0.2,
         r: 0.062,
-        tones: ["#fffff6", "#eef6ee", "#c9dcd6"],
-        halo: "#a8cfc8",
+        tones: ["#ffffff", "#eef2f8", "#ccd6e4"],
+        halo: "#a9bcd8",
         reach: 0.4,
         strength: 0.6,
       },
-      veils: [{ color: "#5b7f88", amount: 0.45, wide: 90, flat: 18, from: 0.02, to: 0.6, seed: 43 }],
+      veils: [{ color: "#62789a", amount: 0.45, wide: 90, flat: 18, from: 0.02, to: 0.6, seed: 43 }],
       clouds: {
-        tones: ["#e8f4f0", "#7f9fa6", "#3f5c68", "#263d4a", "#1a2d39"],
+        tones: ["#eef4fb", "#8ea0b8", "#4c5f7c", "#2f3f5a", "#222e45"],
         shapes: [
           [128, 40],
           [96, 32],
@@ -443,12 +443,12 @@ const LOOKS = {
         speed: 1.9,
       },
       stars: 0.35,
-      haze: "#27454e",
-      glint: "#e4fff8",
+      haze: "#2c3f58",
+      glint: "#e6f2ff",
       fireflies: 5,
       air: { alp: 0.6, back: 0.44, hills: 0.24, floor: 0.26 },
-      dark: { tint: "#12323c", blue: 0.42, dim: 0.72 },
-      paintNight: { leaf: ["#a8e0b4", "#68b08e", "#42877a", "#2c6467", "#1f4a55", "#11303c"] },
+      dark: { tint: "#1a2c48", blue: 0.42, dim: 0.74 },
+      paintNight: { leaf: ["#a6d8c0", "#68a99c", "#437f87", "#2e5c70", "#21425a", "#14293e"] },
     },
   },
 
@@ -468,19 +468,19 @@ const LOOKS = {
       water: ["#fff3cf", "#ffd9a0", "#b9c7b4", "#6fa9b0", "#43809a", "#2c5a76"],
     },
     day: {
-      sky: ["#2f97ac", "#5cb4b4", "#9ccdb6", "#e2d7a4", "#ffc48a", "#ff9f78"],
+      sky: ["#2690ae", "#54b1ba", "#a0cdc0", "#f2cdab", "#ffb08c", "#f98f84"],
       disc: {
         x: 0.17,
         y: 0.33,
         r: 0.085,
         tones: ["#fffff2", "#fff0b0", "#ffd25e"],
-        halo: "#ffe39a",
+        halo: "#ffdcb0",
         reach: 0.75,
         strength: 0.85,
       },
       veils: [
-        { color: "#ffd9a8", amount: 0.7, wide: 130, flat: 7, from: 0.2, to: 0.66, seed: 52 },
-        { color: "#ff9d86", amount: 0.55, wide: 110, flat: 6, from: 0.4, to: 0.76, seed: 57 },
+        { color: "#ffd2b0", amount: 0.7, wide: 130, flat: 7, from: 0.2, to: 0.66, seed: 52 },
+        { color: "#ff8f88", amount: 0.55, wide: 110, flat: 6, from: 0.4, to: 0.76, seed: 57 },
       ],
       clouds: {
         tones: ["#fff8e2", "#ffdcb0", "#fbb390", "#dc8d8a", "#a97389"],
@@ -508,7 +508,7 @@ const LOOKS = {
       light: { tint: "#ffcf86", bright: 0.45, shade: "#4c2f5c", dim: 0.16 },
     },
     night: {
-      sky: ["#0f0d28", "#1f1740", "#382657", "#5b3a69", "#8a5672", "#c07c74"],
+      sky: ["#1b1637", "#271d49", "#3c295c", "#5e3c6c", "#8d5874", "#c37f75"],
       disc: {
         kind: "gibbous",
         x: 0.17,
@@ -543,7 +543,10 @@ const LOOKS = {
       smoke: ["#c9a6b0", "#8f6b86", "#5f4668"],
       air: { alp: 0.52, back: 0.42, hills: 0.2, floor: 0.18 },
       dark: { tint: "#2c2350", blue: 0.42, dim: 0.72 },
-      paintNight: { leaf: ["#c8b98e", "#9a9a78", "#6c7c66", "#4d6059", "#39484f", "#221f3c"] },
+      paintNight: {
+        leaf: ["#dfd18a", "#adac66", "#768857", "#506854", "#394b52", "#221f3c"],
+        straw: ["#ecca94", "#cfa268", "#a87a50", "#7d5848", "#573c46", "#2e2038"],
+      },
     },
   },
 
@@ -596,7 +599,7 @@ const LOOKS = {
       light: { tint: "#ffeedd", bright: 0.3, shade: "#56505e", dim: 0.2 },
     },
     night: {
-      sky: ["#0b1720", "#142731", "#223d45", "#38585b", "#58777a", "#83988f"],
+      sky: ["#10202a", "#172b36", "#243f48", "#395a5d", "#59797c", "#859a91"],
       disc: {
         kind: "full",
         x: 0.17,
@@ -687,7 +690,7 @@ const LOOKS = {
       light: { tint: "#ffe6dc", bright: 0.32, shade: "#4a4a86", dim: 0.18 },
     },
     night: {
-      sky: ["#030720", "#081038", "#101f5c", "#1e3c86", "#3a63ae", "#7192cb"],
+      sky: ["#0f194b", "#122056", "#162b6c", "#21428e", "#3c66b2", "#7495ce"],
       disc: {
         kind: "crescent",
         x: 0.17,

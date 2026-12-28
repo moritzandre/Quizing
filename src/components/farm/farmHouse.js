@@ -108,7 +108,8 @@ export function lanternAt(s, x, y, night) {
   return [x, y + 2];
 }
 
-const NEST = ["         ", " e  e    ", "ba bab ab", "babababba", " babbab  "];
+/** A bowl of twigs and straw, with eggs in it in spring and a cap of snow in winter. */
+const NEST = ["   ef ef    ", "b eefeefe b ", "bbababbababb", " cbabbababc ", " bcbabbabcb ", "  ccbccbcc  "];
 
 /**
  * @param {object} scene From farmPainter.js.
@@ -124,7 +125,7 @@ export function* farmhouse({ k, night, season, white }) {
   const places = { windows: [], lanterns: [], chimneys: [] };
 
   /* the chimney stands behind the ridge */
-  const [cx, cw] = [80, 10];
+  const [cx, cw] = [77, 13];
   rect(s, X(cx), Y(90), z(cw), z(34), (x, y) => {
     const row = Math.floor((y - Y(90)) / 3);
     const joint = (y - Y(90)) % 3 === 2 || (x - X(cx) + (row % 2) * 3) % 6 === 5;
@@ -133,17 +134,21 @@ export function* farmhouse({ k, night, season, white }) {
       ? M.brick + 3
       : M.brick + (side < 0.3 ? 0 : side < 0.7 ? 1 : 2) + (noise(Math.floor((x + row * 3) / 6), row) > 0.7 ? 1 : 0);
   });
-  rect(s, X(cx) - 1, Y(91), z(cw) + 2, z(3), (x, y) => M.stone + (y === Y(91) ? 0 : 2) + (x > X(cx + 7) ? 1 : 0));
-  rect(s, X(cx + 1), Y(95), z(3), z(4), (x) => M.orange + (x === X(cx + 1) ? 2 : 3));
-  places.chimneys.push([X(cx + 2), Y(96)]);
-  if (time === "winter") print(s, ["ababa", "babab"], X(cx + 5), Y(93), { a: M.bark + 1, b: M.bark + 3 });
-  else
-    print(s, NEST, X(cx + 4), Y(96), {
-      a: M.straw + 3,
-      b: M.bark + 2,
-      e: season.key === "blossom" ? M.teal : 0,
-    });
-  places.nest = [X(cx + 8), Y(94)];
+  rect(s, X(cx) - 1, Y(91), z(cw) + 2, z(3), (x, y) => M.stone + (y === Y(91) ? 0 : 2) + (x > X(cx + 9) ? 1 : 0));
+  // one flue has a tall pot and is in use, the other one belongs to the birds
+  rect(s, X(cx), Y(100), z(4), z(9), (x, y) =>
+    y === Y(100) + 1 ? M.brick + 4 : M.orange + clamp(x - X(cx), 0, 3) + (y === Y(100) ? 0 : 1),
+  );
+  places.chimneys.push([X(cx + 2), Y(101)]);
+  const inside = { blossom: M.cloth, snow: M.snow }[season.key];
+  print(s, NEST, X(cx + 5), Y(91) - NEST.length, {
+    a: M.straw + (time === "winter" ? 4 : 2),
+    b: M.bark + 1,
+    c: M.bark + 3,
+    e: inside,
+    f: inside && inside + 2,
+  });
+  places.nest = [X(cx + 10), Y(95)];
 
   /* the walls */
   const plaster = (x, y) => {
@@ -395,7 +400,8 @@ export function* farmhouse({ k, night, season, white }) {
   if (white)
     snowOn(bent.sheet, z(season.key === "snow" ? 3 : 1), {
       up: season.key === "snow" ? 2 : 0,
-      where: (x, y) => y < shop.oy - 2,
+      // the pot is warm: nothing stays on it
+      where: (x, y) => y < shop.oy - 2 && (y > Y(93) || (x > X(cx + 5) && season.key !== "snow")),
     });
   outline(bent.sheet, true);
   return { ...shop, sheet: bent.sheet, places };

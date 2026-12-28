@@ -46,9 +46,11 @@ export function* mountains(s, { peaks, foot, m, seed, snow = 0.3 }) {
         const ridge = p.x + Math.sin(y * 0.31 + p.x) * 2 + Math.sin(y * 0.13 + p.x * 2) * 4 + down * p.h * 0.22;
         const spur = noise(x / 7 + p.x, y / 11) - 0.5; // smaller ribs
         const lit = x < ridge + spur * 9;
-        let f = (lit ? 0.24 : 0.74) + down * 0.2 + spur * 0.34;
-        if (down < snow + (noise(x / 5, 40 + p.x) - 0.5) * 0.26 - (lit ? 0 : 0.05)) f = lit ? 0 : 0.26;
-        s.px[y * s.w + x] = tone(m, clamp(f, 0, 1), x, y);
+        // snow lies on the upper part, in long folds
+        s.px[y * s.w + x] =
+          down < snow + (noise(x / 5, 40 + p.x) - 0.5) * 0.26 - (lit ? 0 : 0.05)
+            ? flat(m, clamp((lit ? 0.08 : 0.36) + spur * 0.8, 0, 0.6))
+            : tone(m, clamp((lit ? 0.24 : 0.74) + down * 0.2 + spur * 0.34, 0, 1), x, y);
       }
     }
     if (x % 60 === 59) yield;
@@ -239,9 +241,9 @@ export function trail(s, points, { noise, m = M.path, squash = 0.36 }) {
 
 /**
  * The ground right in front of us, from its edge `top[x]` down to the lower edge of the sheet.
- * @param {object} meadow `top`, `u`, `seed`, `white` = under snow
+ * @param {object} meadow `top`, `u`, `seed`, `white` = under hoarfrost or snow, `drifts` = the wind has piled that up
  */
-export function* meadow(s, { top, u, seed, white }) {
+export function* meadow(s, { top, u, seed, white, drifts }) {
   const noise = valueNoise(seeded(seed), 64);
   const deep = s.h - Math.min(...top);
   for (let y = 0; y < s.h; y++) {
@@ -253,6 +255,13 @@ export function* meadow(s, { top, u, seed, white }) {
       let f = white
         ? 0.08 + (big - 0.36) * 0.62 + (small - 0.5) * 0.12 + (d / deep) * 0.12
         : 0.3 + (big - 0.5) * 0.58 + (small - 0.5) * 0.3 + (d / deep) * 0.14;
+      if (drifts) {
+        // each one begins with a crest in the light and ends in the shade, before the next one rises
+        const wave = (d / u) ** 0.8 * 13 + noise(x / (u * 0.24), y / (u * 0.16) + 7) * 3.4 + x / (u * 0.8);
+        const down = wave - Math.floor(wave);
+        const high = clamp((noise(x / (u * 0.3) + 60, Math.floor(wave) * 1.7) - 0.24) * 2.4, 0.15, 1);
+        f = down < 0.14 ? 0 : (0.06 + down * down * 0.62) * high + (small - 0.5) * 0.1;
+      }
       if (d < 2) f -= 0.2;
       s.px[y * s.w + x] = flat(M.grass, clamp(f, 0, 1));
     }

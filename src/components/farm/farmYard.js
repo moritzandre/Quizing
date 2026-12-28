@@ -18,7 +18,10 @@ import { mound, pebble, picketFence, pond, trail } from "./farmLand.js";
 
 /* ---- what lies where ---- */
 
-/** [thing, side + x, y, more]. `front` = in front of the beds, `hot` = it steams. */
+/**
+ * [thing, side + x, y, more]. `front` = in front of the beds, `hot` = it steams, `stove` = where its smoke comes out: to
+ * the right, and up.
+ */
 const ALWAYS = [
   ["hives", "l10", 239],
   ["bench", "l141", 234],
@@ -60,6 +63,7 @@ const STORIES = {
     ["bale", "r415", 236],
     ["bale", "hoist", 0],
     ["watercan", "l196", 264, { front: true }],
+    ["pinwheel", "r283", 265, { front: true }],
   ],
   harvest: [
     ["gourd", "sill", 0],
@@ -78,6 +82,7 @@ const STORIES = {
     ["sack", "r401", 238],
     ["jack", "hoist", 0],
     ["pumpkins", "l196", 265, { front: true }],
+    ["basketCorn", "r275", 266, { front: true }],
   ],
   snow: [
     ["candle", "sill", 7],
@@ -88,6 +93,8 @@ const STORIES = {
     ["glasshouse", "r296", 250],
     ["sack", "r394", 236],
     ["bale", "hoist", 0],
+    ["snowballs", "l195", 264, { front: true }],
+    ["icelamp", "r404", 264, { front: true }],
   ],
   rain: [
     ["umbrella", "l162", 240],
@@ -99,6 +106,7 @@ const STORIES = {
     ["tulips", "sill", 5],
     ["boat", "c226", 259],
     ["watercan", "l196", 264, { front: true }],
+    ["basketCarrots", "r275", 266, { front: true }],
   ],
   wheat: [
     ["slices", "sill", 0],
@@ -113,6 +121,7 @@ const STORIES = {
     ["sack", "r404", 238],
     ["sack", "hoist", 0],
     ["watercan", "l196", 264, { front: true }],
+    ["stook", "r404", 264, { front: true }],
   ],
   mist: [
     ["jars", "sill", 5],
@@ -126,7 +135,8 @@ const STORIES = {
     ["barrel", "hoist", 0],
     ["lantern", "c199", 240],
     ["lantern", "c205", 219],
-    ["lantern", "c251", 247],
+    ["lantern", "c243", 249],
+    ["lantern", "r404", 264, { front: true }],
     ["pumpkins", "l196", 265, { front: true }],
   ],
   frost: [
@@ -137,6 +147,9 @@ const STORIES = {
     ["glasshouse", "r296", 250],
     ["sack", "r394", 236],
     ["sack", "hoist", 0],
+    ["watercan", "l196", 264, { front: true }],
+    ["mitten", "r283", 266, { front: true }],
+    ["molehome", "r404", 264, { front: true, stove: [5, 17] }],
   ],
 };
 
@@ -159,10 +172,13 @@ const WASHING = {
 
 /** What else shines at night: how far, how strong, its glow, and where on it the light is: up, and to the right. */
 const SHINING = {
+  well: [34, 0.9, 0.6, 20, -11],
+  icelamp: [26, 0.9, 0.45, 4],
   jack: [34, 0.9, 0.5, 6],
   lantern: [30, 0.9, 0.62, 4],
   candle: [16, 0.9, 0.45, 5],
   igloo: [26, 0.8, 0.3, 4],
+  molehome: [20, 0.8, 0.34, 5, 4],
   glasshouse: [62, 0.9, 0, 12],
   scarecrowMist: [30, 0.9, 0.62, 17, 13],
 };
@@ -333,6 +349,22 @@ function reeds(s, x, y, n, k, seed, dry) {
   }
 }
 
+/**
+ * Moonlight or a lantern on the water: strokes one below the other, from the far bank towards us, broken by the ripples.
+ * @param {number} m The tone of the light. @param {number} n How many rows of them.
+ */
+function mirrored(s, x, y, wide, n, m, rnd) {
+  for (let j = 0; j < n; j++) {
+    if (j > 1 && rnd() < 0.24) continue;
+    const half = wide * (0.55 + rnd() * 0.45) * (1 - (j / n) * 0.5);
+    const from = Math.round(x + (rnd() - 0.5) * wide * 0.7 - half);
+    for (let i = from; i <= from + half * 2; i++) {
+      const c = at(s, i, y + j);
+      if (c >= M.water && c < M.water + 6) dot(s, i, y + j, m + (i === from || i > from + half * 2 - 1 ? 1 : 0));
+    }
+  }
+}
+
 const LILIES = [
   [0.42, 0.34, 3.4],
   [0.6, 0.02, 2.6],
@@ -362,6 +394,14 @@ function paintPond(s, rail, scene, place) {
   scene.pond = { x: cx, y: cy, rx, ry };
   scene.glints = pond(s, { cx, cy, rx, ry, seed: 6, frozen: white });
   const rnd = seeded(66);
+  if (scene.night) {
+    // the evening moon is so big that it colours the water
+    const [stroke, shine] = key === "harvest" ? [6, M.lamp + 3] : [3.4, white ? M.water : M.lamp];
+    mirrored(s, cx + rx * 0.06, Math.round(cy - ry * 0.7), stroke * k, Math.round(ry * 1.4), shine, rnd);
+    // and the lantern at the well, if that stands near enough
+    if (wide && place.r(314) - cx < rx * 1.6)
+      mirrored(s, cx + rx * 0.76, Math.round(cy - ry * 0.4), 2.6 * k, Math.round(ry * 0.9), M.lamp + 2, rnd);
+  }
   if (!white && time !== "autumn")
     for (const [fx, fy, r] of LILIES) {
       const [x, y] = [cx + fx * rx, cy + fy * ry];
@@ -417,17 +457,18 @@ function steps(s, [x0, y0], [x1, y1], bend, k, rnd) {
   }
 }
 
+/** Where, how big, and the light it mirrors at night: the moon, or a lantern. */
 const PUDDLES = [
-  ["c226", 258, 18, 3.6],
-  ["l108", 239, 10, 2],
-  ["l178", 243, 8, 1.7],
-  ["r428", 242, 15, 2.6],
-  ["r370", 248, 9, 1.8],
+  ["c226", 258, 18, 3.6, M.lamp],
+  ["l136", 240, 10, 2.1, M.lamp + 2],
+  ["c206", 243, 9, 1.9, M.lamp + 2],
+  ["r428", 242, 15, 2.6, M.lamp + 2],
+  ["r370", 248, 9, 1.8, M.lamp + 2],
 ];
-/** Puddles, each with a few places where they mirror the light. */
-function paintPuddles(s, place, k, noise) {
+/** Puddles; they glitter like the pond. */
+function paintPuddles(s, place, { k, noise, night, glints }) {
   const rnd = seeded(95);
-  return PUDDLES.map(([where, v, rx, ry]) => {
+  return PUDDLES.map(([where, v, rx, ry, light]) => {
     const [x, y] = [place.x(where), place.v(v)];
     oval(s, x, y, rx * k + 1, ry * k + 1, (px, py, a, b) =>
       a * a + b * b < 0.7 + noise(px / 4, py) * 0.5 ? M.path + 3 : 0,
@@ -437,12 +478,14 @@ function paintPuddles(s, place, k, noise) {
         ? M.water + (b < -0.3 ? 3 : (py + Math.floor(px / 5)) % 3 === 0 ? 0 : 1)
         : 0,
     );
-    const glints = Array.from({ length: 3 }, () => [
-      Math.round(x + (rnd() - 0.5) * rx * k),
-      Math.round(y + rnd() * ry * 0.6 * k),
-      2 + rnd() * 3,
-    ]);
-    return { x, y, rx: rx * k, ry: ry * k, glints };
+    if (night) mirrored(s, x - rx * 0.4 * k, Math.round(y - ry * 0.6 * k), 3 * k, Math.round(ry * 1.5 * k), light, rnd);
+    for (let i = 0; i < 3; i++)
+      glints.push([
+        Math.round(x + (rnd() - 0.5) * rx * k),
+        Math.round(y + (rnd() - 0.3) * ry * 0.8 * k),
+        2 + Math.floor(rnd() * 3),
+      ]);
+    return { x, y, rx: rx * k, ry: ry * k };
   });
 }
 
@@ -527,7 +570,7 @@ export function* paintGround(s, rail, scene) {
     steps(s, door, [place.r(wide ? 408 : 420), place.v(237)], 11 * k, k, rnd);
     steps(s, door, [place.c(246), place.v(234)], 4 * k, k, rnd);
   }
-  scene.puddles = key === "rain" ? paintPuddles(s, place, k, noise) : [];
+  scene.puddles = key === "rain" ? paintPuddles(s, place, scene) : [];
   if (key === "mist")
     // where the elves have been dancing
     for (let i = 0; i < 9; i++) {
@@ -653,7 +696,7 @@ export function lampsOf({ house, barn, yard, k }, things, hang) {
     const shines = SHINING[t.name];
     if (!shines) continue;
     const [r, power, glow, up, right = 0] = shines;
-    lamp(t.x + right * k, t.y - up * k, r, power, glow);
+    lamp(t.x + right, t.y - up, r, power, glow);
     if (!t.spot) pool(t.x, t.y, r * 1.3, power * 0.9);
   }
   if (hang?.lamp) {
