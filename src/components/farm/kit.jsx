@@ -2,4 +2,4 @@
    FARM KIT — this edition's version of every piece in ../kit.jsx
    ==================================================================== */
 
-export {};
+export { default as AvatarGlobe } from "./Meadow.jsx";
