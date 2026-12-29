@@ -312,7 +312,7 @@ describe("going", () => {
     const there = () => door.get().guests.map((one) => [one.standing, one.left]);
     door.hear({ type: "leave" }, guest("a"));
     expect(there()).toEqual([["away", true]]);
-    expect(said.at(-1)).toEqual(["dismiss", "a"]);
+    expect(said.at(-1)).toEqual(["dismiss", "a", { goodbye: true }]);
     expect(door.hear({ type: "buzz", qKey: "0-0" }, guest("a"))).toBe(null);
     door.hear(knock("Mia"), guest("a"));
     expect(there()).toEqual([["waiting", false]]);

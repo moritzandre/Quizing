@@ -17,6 +17,7 @@ import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
 import { beforeForgetting, onForgotten } from "./lib/forget.js";
 import { DEPARTURE } from "./lib/launch.js";
+import { alwaysMove } from "./lib/still.js";
 import { uid, deepClone, str, normalizeQuiz, normalizeGame, nextNonEmpty, summarizeGame } from "./lib/model.js";
 import { SAMPLE } from "./data/sampleQuiz.js";
 import { NERD_QUIZ } from "./data/nerdQuiz.js";
@@ -72,10 +73,10 @@ const ALONE = {
 /** Pages in a stream. Nothing is to be seen there until there is something to see. */
 const ON_AIR = ["live", "stage"];
 
-/** The pages of the host's screen between games. */
-const AT_HOME = ["home", "studio", "setup", "builder", "leaderboard", "admin"];
+/** Pages on which nothing is played: those of the host's screen between games, and a guest's until they are in. */
+const AT_HOME = ["home", "studio", "setup", "builder", "leaderboard", "admin", "seat"];
 /** Those of them on which the players are gathered. */
-const GATHERING = ["studio", "setup"];
+const GATHERING = ["studio", "setup", "seat"];
 /** Pages that are looked at for a long time without anybody touching them. (The phones see to it themselves.) */
 const WATCHED = ["studio", "setup", "play", "present", "host", "helper"];
 
@@ -585,7 +586,11 @@ function LoadAgain() {
 
 /** App entry: the shell wrapped in the error boundary, plus the edition's effects on top. */
 export default function Root() {
-  const [air] = useState(() => airPage());
+  const [air] = useState(() => {
+    const page = airPage();
+    if (page === "live") alwaysMove(); // (before anything is drawn, the effects included)
+    return page;
+  });
   return (
     <ErrorBoundary instead={air ? () => <LoadAgain /> : undefined}>
       <App />

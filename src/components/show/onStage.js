@@ -34,8 +34,9 @@ export function contentOf(present, now) {
   ]);
 }
 
-/** Does any chat play in this show? (One that shares a row with its streamer only shows up with the first question.) */
-export const chatsPlay = ({ show, live }) => !!live?.show?.chats.length || !!show?.cast.some((one) => one.chat);
+/** Does any chat play in this show: with a row of its own, or in one with its streamer? */
+export const chatsPlay = ({ show, live }) =>
+  !!live?.show?.chats.length || !!show?.cast.some((one) => one.chat || one.together);
 
 /** Is there anybody who answers by themselves, and not only a chat? */
 export const peoplePlay = ({ show }) => !!show?.cast.some((one) => !one.chat && !one.asks);

@@ -377,13 +377,19 @@ export function createHostLock({ seed, counts, seats = [] }) {
       inside.set(id, { ...device, role, name, row, refusedAt: 0 });
       changed();
     },
-    /** Turn somebody away, or throw them out. Then they are blind from now on, and so is the picture on their stream. */
-    dismiss(id) {
+    /**
+     * Turn somebody away, or throw them out. Then they are blind from now on, and so is the picture on their stream.
+     * @param {string} id
+     * @param {{goodbye?: boolean}} [how] `goodbye` = they have left by themselves: nobody has said No to them, and they
+     *   may knock again at once.
+     */
+    dismiss(id, { goodbye = false } = {}) {
       const device = find(id);
       if (!device) return;
       if (inside.delete(id)) keys = { ...keys, show: newKey(), helpers: newKey() };
       const now = Date.now();
-      note(outside, id, { ...device, role: null, stage: undefined, heardAt: now, refusedAt: now }, STRANGERS);
+      const refusedAt = goodbye ? 0 : now;
+      note(outside, id, { ...device, role: null, stage: undefined, heardAt: now, refusedAt }, STRANGERS);
       changed();
     },
     /** A new link of this kind. Whoever is in stays in, but nobody else gets as far as the door with the old one. */

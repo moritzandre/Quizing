@@ -28,7 +28,7 @@ const PLACES = ["asked", "in", "left", "refused", "out"];
  * @param {unknown} raw as it was stored
  * @returns {{name: string, channel: string, color: ?string, emoji: ?string, hide: boolean, volume: number, place: ?{id:
  *   string, was: string, at: number}, check: ?{id: string, at: number, sound: boolean}}} `hide` = nobody is to see what
- *   they answer, `volume` = of the clips (0 to 1), `place` = how far they have got in which show (one of PLACES), `check`
+ *   they answer, `volume` = of this page (0 to 1), `place` = how far they have got in which show (one of PLACES), `check`
  *   = that they have tried the buzzer there, and whether they heard it. The `id` is the one that this browser has in
  *   that show, `at` = when that was.
  */

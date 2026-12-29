@@ -115,6 +115,24 @@ describe("the way into a show", () => {
     expect(show.door.get().guests).toHaveLength(1);
   });
 
+  it("says No to nobody who has left by themselves: they may knock again at once", async () => {
+    const show = await openShow();
+    const mia = await seat(show, "Mia");
+    show.say("state", { round: 1 });
+    await settle();
+    await mia.say({ type: "leave" });
+    expect(mia.now.door).toBe(null); // (as if they had never been there, and not {in: false})
+    show.say("state", { round: 2 });
+    await settle();
+    expect(mia.now.state).toEqual({ round: 1 }); // (but they don't see anything any more)
+    await mia.knock("Mia");
+    const { standing, word } = show.find("Mia");
+    expect(standing).toBe("waiting");
+    expect([mia.now.door, mia.lock.word()]).toEqual([null, word]);
+    await show.act("admit", mia.lock.id);
+    expect(mia.now).toMatchObject({ state: { round: 2 }, door: { in: true, name: "Mia" } });
+  });
+
   it("isn't gone twice, however often a page is loaded", async () => {
     const show = await openShow();
     const mia = await seat(show, "Mia");

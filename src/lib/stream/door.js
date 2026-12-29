@@ -200,7 +200,7 @@ export function createDoor(
     if (wasInside || one.had) Object.assign(one, { ...gone, standing: "away", left: true, had: false, stage: null });
     else people.delete(one.id);
     remember();
-    if (wasInside) lock.dismiss(one.id);
+    if (wasInside) lock.dismiss(one.id, { goodbye: true });
     changed();
   };
 

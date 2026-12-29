@@ -47,6 +47,21 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // The picture of a stream is shown by the browser that comes with OBS, and an old one can't do what this app is
+      // made with: it wouldn't even get as far as saying so. So it is said here, and nothing else is loaded.
+      (function () {
+        var version = /Chrome\/(\d+)/.exec(navigator.userAgent);
+        if (!version || version[1] >= 111 || !/^#\/?live(\/|$)/.test(location.hash)) return;
+        var note = document.createElement("p");
+        note.textContent = /^de/i.test(navigator.language) ? "Bitte OBS aktualisieren" : "Please update OBS";
+        note.style.cssText =
+          "position:absolute;left:0;top:42%;width:100%;margin:0;text-align:center;font:bold 48px/120px sans-serif;" +
+          "color:#fff;background:#1c1917";
+        document.body.appendChild(note);
+        window.stop();
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

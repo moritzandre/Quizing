@@ -38,7 +38,11 @@ class Param {
     if (!(at > (this.steps.at(-1)?.[1] ?? 0))) made.wrong.push(`a ramp that ends before it starts: ${at}`);
     this.steps.push([v, at]);
   }
-  setTargetAtTime() {}
+  setTargetAtTime(v, at) {
+    fine(v, "value", this.least);
+    fine(at, "time");
+    this.target = v;
+  }
 }
 
 class Node {
@@ -154,6 +158,22 @@ describe("sounds", () => {
     }
     expect(made.gains.length).toBeGreaterThan(100);
     for (const gain of made.gains) expect(gain.value).toBe(0);
+  });
+
+  it("are as loud as somebody would like to have this page, also those that are still on", () => {
+    sound.setSoundEdition("classic");
+    const asEver = sound.setLoudness(0.4);
+    sound.playSound("launch");
+    sound.playSound("coin");
+    const dials = made.gains.filter((gain) => gain.value === 0.4);
+    expect(dials).toHaveLength(1); // (one for all of them)
+    sound.setLoudness(7);
+    expect(dials[0].target).toBe(1);
+    sound.setLoudness(0);
+    expect(dials[0].target).toBe(0);
+    asEver();
+    expect(dials[0].target).toBe(1);
+    expect(made.wrong).toEqual([]);
   });
 
   it("of the flight to the first round are over when it is", () => {

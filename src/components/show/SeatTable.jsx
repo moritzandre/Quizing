@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { beforeStart } from "../../lib/model.js";
-import { hushSound, playSound } from "../../lib/sound.js";
+import { hushSound, playSound, setLoudness } from "../../lib/sound.js";
 import Countdown from "../Countdown.jsx";
 import Swap from "../Swap.jsx";
 import { POINTS_FLIGHT } from "../ui.jsx";
@@ -69,6 +69,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const [off, turnOff] = useMute();
   const { volume, hide } = kept;
   const sound = { off, asleep: !audible, volume, turnOff, turnTo: (to) => keep({ volume: to }) };
+  useEffect(() => setLoudness(volume), [volume]);
   const heard = useMemo(
     () => (live && volume < 1 ? { ...room, live: { ...live, volume: live.volume * volume } } : room),
     [room, live, volume],
@@ -102,7 +103,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
 
   /* ---- how we are doing, for the host ---- */
   const check = useSeatCheck(kept, keep, deviceId);
-  const hears = audible && !off && (check.heard ?? !early);
+  const hears = audible && !off && volume > 0 && (check.heard ?? !early);
   useEffect(() => {
     const id = setTimeout(() => tell({ sound: hears }), SETTLED);
     return () => clearTimeout(id);

@@ -81,8 +81,8 @@ function Sound({ off, asleep, volume, turnOff, turnTo, slider = false }) {
  * @param {boolean} props.scored There are points to be had by now.
  * @param {?object} props.chat How our own chat is doing.
  * @param {{off: boolean, asleep: boolean, volume: number, turnOff: (yes: boolean) => void, turnTo: (volume: number) =>
- *   void}} props.sound `asleep` = the browser keeps this page quiet until somebody presses something, `volume` = of the
- *   clips
+ *   void}} props.sound `asleep` = the browser keeps this page quiet until somebody presses something, `volume` = of all
+ *   that this page plays
  * @param {() => void} props.onMenu
  * @param {boolean} [props.away] There is something in front of it.
  */

@@ -56,7 +56,8 @@ describe("who plays", () => {
   it("knows a chat as soon as there is one", () => {
     expect(chatsPlay({ show: { cast }, live: null })).toBe(false);
     expect(chatsPlay({ show: { cast: [...cast, { id: "b", chat: { login: "mara" } }] }, live: null })).toBe(true);
-    // one that shares a row with its streamer shows up with the first question
+    // one that shares a row with its streamer
+    expect(chatsPlay({ show: { cast: [{ ...cast[0], together: true }] }, live: null })).toBe(true);
     expect(chatsPlay({ show: { cast }, live: { show: { chats: [{ id: "chat:mara" }] } } })).toBe(true);
     expect(chatsPlay({ show: null, live: null })).toBe(false);
   });

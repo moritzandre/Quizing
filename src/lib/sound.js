@@ -62,6 +62,30 @@ export function setMuted(m) {
   }
 }
 
+let level = 1;
+let dial = null; // {ac, node}: what every sound goes through, once somebody has turned it
+
+/** Where a sound goes. */
+function speaker(ac) {
+  if (level === 1 && !dial) return ac.destination;
+  if (dial?.ac !== ac) {
+    dial = { ac, node: ac.createGain() };
+    dial.node.gain.value = level;
+    dial.node.connect(ac.destination);
+  }
+  return dial.node;
+}
+
+/**
+ * How loud all sounds of this page are, from 0 to 1. (A guest of a show has a slider for that.)
+ * @returns {() => void} They are as loud as ever again.
+ */
+export function setLoudness(to) {
+  level = Math.max(0, Math.min(1, to));
+  dial?.node.gain.setTargetAtTime(level, dial.ac.currentTime, 0.02);
+  return () => void setLoudness(1);
+}
+
 let ctx = null;
 function audioCtx() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -571,11 +595,12 @@ export function playSound(kind, detail) {
   try {
     const ac = audioCtx();
     if (!ac) return;
-    let out = ac.destination;
+    let out = speaker(ac);
     if (kind === "launch") {
       hushSound();
-      out = flight = ac.createGain();
-      flight.connect(ac.destination);
+      flight = ac.createGain();
+      flight.connect(out);
+      out = flight;
     }
     // (this clock goes on while we are still writing things down, and an ensemble has to start together)
     const now = ac.currentTime;

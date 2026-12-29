@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import "../../i18n/show/picture.js";
 import { HOST_DEVICE, beforeStart } from "../../lib/model.js";
-import { alwaysMove } from "../../lib/still.js";
+
 import { isUpright } from "../../lib/stream/layouts.js";
 import { ticking } from "../../lib/ticker.js";
 import { useEdition } from "../EditionProvider.jsx";
@@ -30,8 +30,6 @@ import { PATIENCE, noteOf, sceneOf } from "./broadcast.js";
 import { useLeaving } from "./picture/useLeaving.js";
 import { showScene, useObs } from "./picture/useObs.js";
 import "./picture/picture.css";
-
-alwaysMove(); // (this file is only loaded by this very page, and before anything is drawn)
 
 /** After so long (ms) without a word, the scenery is there alone. (It may be the wrong edition's, so not at once.) */
 const SILENCE = 4000;

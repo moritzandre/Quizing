@@ -89,7 +89,7 @@ export const SEAT = {
     "show.seat.chat.right": "{n}% right",
     "show.seat.chat.wrong": "was wrong",
     "show.seat.menu": "Settings",
-    "show.seat.volume": "Volume of the clips",
+    "show.seat.volume": "Volume",
     "show.seat.hide": "Cover my answers",
     "show.seat.hide.why":
       "What you've picked is only shown while you hold the eye. For everybody who streams this window.",
@@ -306,7 +306,7 @@ export const SEAT = {
     "show.seat.chat.right": "{n} % richtig",
     "show.seat.chat.wrong": "lag daneben",
     "show.seat.menu": "Einstellungen",
-    "show.seat.volume": "Lautstärke der Clips",
+    "show.seat.volume": "Lautstärke",
     "show.seat.hide": "Meine Antworten verdecken",
     "show.seat.hide.why":
       "Was du gewählt hast, ist nur zu sehen, solange du das Auge hältst. Für alle, die dieses Fenster streamen.",

@@ -73,8 +73,9 @@ function StandIn({ frame, selector, canvas = false, ...look }) {
  *   promises are those on the screen in any case.)
  * @param {boolean} [props.loud] Its clips can be heard, and in view "picture" the game's sounds as well. If left out:
  *   in the picture what the host has chosen (`room.show.sound`), in a seat always.
- * @param {boolean} [props.cues] false = it is just there for a look (the studio's small one): nothing out here hears
- *   of it or reacts to it.
+ * @param {boolean|((kind: string, detail: any) => void)} [props.cues] false = it is just there for a look (the studio's
+ *   small one): nothing out here hears of it or reacts to it. A function = whoever has put it here announces what
+ *   happens in the game (`emitCue` or `playSound`), because they have made some of its sounds already.
  * @param {boolean} [props.covered] The question is there, but nobody sees it yet (useOpening.js).
  * @param {?{there: (qKey: string) => void, heard: () => void, failed?: (what: string) => void}} [props.on] Wants to know
  *   how far the question has got, see useThere.js.
@@ -103,7 +104,7 @@ export default function StageFrame(props) {
   };
   const sounds = picture && heard && cues; // those of the game
   const announce = useRef(null);
-  announce.current = !cues ? null : sounds ? playSound : emitCue;
+  announce.current = typeof cues === "function" ? cues : !cues ? null : sounds ? playSound : emitCue;
   const asks = useRef(null);
   asks.current = on;
 
