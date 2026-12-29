@@ -85,7 +85,7 @@ export default function SeatLobby({ room, row, check, camera = null, picture }) 
   const cover = show?.cover;
   const left = useUntil(cover?.card === "soon" ? cover.until : null, hostNow); // (ads end as well, but nothing starts then)
   return (
-    <div className="flex flex-col items-start pb-4 pt-5 max-sm:pt-0">
+    <div className="@container flex flex-col items-start pb-4 pt-5 max-sm:pt-0">
       <p className={`text-sm font-semibold ${PLATE}`}>
         {left ? t("show.seat.startsIn", { time: fmtClock(left) }) : t("start.soon")}
       </p>
@@ -97,7 +97,7 @@ export default function SeatLobby({ room, row, check, camera = null, picture }) 
 
       <Glide className="mt-4 flex w-full max-w-4xl flex-col gap-3 xmas:gap-y-5">
         {cover?.card === "survey" && <Hush key="hush" />}
-        <div key="lists" className="grid gap-3 lg:grid-cols-2 xmas:gap-y-5">
+        <div key="lists" className="grid gap-3 @3xl:grid-cols-2 xmas:gap-y-5">
           <section className={`${cardCls} qn-arrive px-4 py-2`} style={{ "--after": "0.15s" }}>
             <ul className="divide-y divide-stone-200 dark:divide-stone-700">
               <Lamp

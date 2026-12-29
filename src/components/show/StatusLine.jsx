@@ -72,7 +72,7 @@ export default function StatusLine({
       onClick={onClick}
       role={onClick ? undefined : "status"}
       onAnimationEnd={(e) => e.target === e.currentTarget && onShaken?.()}
-      className={`flex min-h-19 w-full shrink-0 items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors duration-300 short:min-h-16 short:py-1 ${
+      className={`qn-status flex min-h-19 w-full shrink-0 items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors duration-300 short:min-h-18 short:py-1.5 ${
         shake ? "qn-shake" : ""
       } ${onClick ? `cursor-pointer ${FOCUS}` : ""} ${line}`}
     >
@@ -87,7 +87,7 @@ export default function StatusLine({
         </span>
         {more && (
           <span
-            className={`mt-0.5 block text-pretty text-sm font-medium leading-tight ${
+            className={`mt-0.5 block text-balance text-sm font-medium leading-tight ${
               quiet ? "text-stone-600 dark:text-stone-300" : ""
             }`}
           >

@@ -51,8 +51,33 @@
   }
 }
 
-/* half a screen, or a tablet: the stage across, below it the own place beside the pad */
-@media (width >= 640px) and (max-aspect-ratio: 6/5) {
+/* half a small screen, or a tablet: what there is to press needs the whole width. So the own place lies in the pad,
+   beside the line on top of it. */
+@media (640px <= width < 896px) and (max-aspect-ratio: 6/5) {
+  .qn-table {
+    --me: clamp(16rem, 46vw, 22rem);
+    gap: 0.75rem;
+    padding: 0.75rem;
+    grid-template: "stage" minmax(0, 1fr) "pad" minmax(17.5rem, 38dvh) / minmax(0, 1fr);
+  }
+  .qn-table > [data-part="me"] {
+    grid-area: pad;
+    place-self: start;
+    z-index: 1;
+    justify-content: center;
+    width: var(--me);
+  }
+  .qn-table .qn-status {
+    width: auto;
+    margin-left: calc(var(--me) + 0.75rem);
+  }
+  .qn-table :is([data-part="me"], .qn-status) {
+    min-height: 4.5rem;
+  }
+}
+
+/* half a large one: the stage across, below it the own place beside the pad */
+@media (width >= 896px) and (max-aspect-ratio: 6/5) {
   .qn-table {
     gap: 0.75rem;
     padding: 0.75rem;

@@ -89,7 +89,8 @@ function Sound({ off, asleep, volume, turnOff, turnTo, slider = false }) {
  */
 export default function SeatTile({ look, mine, row, scored, chat, sound, sign = null, onMenu, away = false }) {
   const { t } = useI18n();
-  const roomy = useMedia("(width >= 640px) and (height >= 480px)"); // otherwise all of it is in one line
+  // (where there is little room for it, all of it is in one line: seat.css)
+  const flat = useMedia("(height < 480px), (width < 640px), (width < 896px) and (max-aspect-ratio: 6/5)");
   const score = scored ? (mine?.score ?? null) : null;
   const landing = { animationDelay: `${POINTS_FLIGHT}ms` }; // (when the stars are there)
   return (
@@ -113,17 +114,13 @@ export default function SeatTile({ look, mine, row, scored, chat, sound, sign = 
           )}
         </div>
         {score !== null && <ScoreGain value={score} delay={POINTS_FLIGHT} className="left-28 top-5 text-2xl" />}
-        {!roomy && chat && <ChatNews key={chat.kind} news={chat} tight />}
-        {!roomy && <Sound {...sound} />}
-        <IconButton
-          label={t("show.seat.menu")}
-          onClick={onMenu}
-          className={`-mr-1.5 ${roomy ? "" : "-ml-1.5"} ${ICON}`}
-        >
+        {flat && chat && <ChatNews key={chat.kind} news={chat} tight />}
+        {flat && <Sound {...sound} />}
+        <IconButton label={t("show.seat.menu")} onClick={onMenu} className={`-mr-1.5 ${flat ? "-ml-1.5" : ""} ${ICON}`}>
           <Settings size={22} />
         </IconButton>
       </div>
-      {roomy && (
+      {!flat && (
         <div className="flex h-9 items-center gap-2">
           <Glide className="flex min-w-0 flex-1">{chat && <ChatNews key={chat.kind} news={chat} />}</Glide>
           <Sound {...sound} slider />

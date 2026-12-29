@@ -405,7 +405,7 @@ export default function ShowPad(props) {
         role="group"
         aria-labelledby={lineId}
         // (as high as they like to be; where there is less room, they move closer together before anybody has to scroll)
-        className={`my-auto grid min-h-0 shrink grid-cols-1 py-1 ${options.length > 4 ? "auto-rows-[minmax(min-content,3rem)] gap-2" : "auto-rows-[minmax(min-content,4rem)] gap-2.5"} ${options.length > 1 ? "@xl:grid-cols-2" : ""}`}
+        className={`my-auto grid min-h-0 shrink grid-cols-1 py-1 ${options.length > 4 ? "auto-rows-[minmax(min-content,3rem)] gap-2" : "auto-rows-[minmax(min-content,4rem)] gap-2.5"} ${options.length > 1 ? "@xl:grid-cols-2 short:@md:grid-cols-2" : ""}`}
       >
         {options.map((option, i) => {
           const picked = !hidden && answer === i;
@@ -488,7 +488,7 @@ export default function ShowPad(props) {
         </>,
       ),
     map: () => (
-      <div className="min-h-56 flex-1 pt-1">
+      <div className="min-h-32 flex-[1_1_14rem] pt-1">
         <LeafletMap
           key={`${qKey}-${asked}`}
           answer={myPin && !hidden ? { lat: myPin.lat, lng: myPin.lng, label: me.name } : undefined}
