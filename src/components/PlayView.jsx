@@ -1591,8 +1591,9 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       return toggleBreak();
     }
     if (busy && !recap) return;
-    if (e.target.closest?.("input, textarea, select, button, a") || e.ctrlKey || e.metaKey || e.altKey || e.repeat)
-      return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    // (a slider keeps the focus when the volume has been set, and has no use for these keys)
+    if (e.target.closest?.('input:not([type="range"]), textarea, select, button, a')) return;
     if (e.key === " " && mayBuzz) {
       e.preventDefault();
       return onAir.buzzer.press();
