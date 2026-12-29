@@ -55,6 +55,7 @@ export function lookAt({ settings, rehearsal, playing, delayOf, channels, audien
       })),
     voters: chats.reduce((sum, { voters }) => sum + voters, 0),
     late: one.late,
+    struck: one.struck,
     moment: null, // (that is for the game to say, see moments.js)
   };
   return {
@@ -65,7 +66,7 @@ export function lookAt({ settings, rehearsal, playing, delayOf, channels, audien
     live: chats.length ? live : null,
     aux: {
       ...{ link, rehearsal },
-      ...{ qKey: one ? placeOf(one.key) : "", struck: !!one?.struck },
+      ...{ qKey: one ? placeOf(one.key) : "", struck: !!one?.struck, late: one?.late ?? 0 },
       chats: chats.map(({ chat, lamp, byHand, voters, sits, left, top }) => ({
         ...{ ...chat, ...lamp, byHand },
         ...{ voters, sits, left, top },

@@ -16,6 +16,7 @@ import { writeNumber } from "../../../lib/guess.js";
 import { ENOUGH } from "../../../lib/stream/delay.js";
 import { listsSayings, votersOf } from "../../../lib/stream/panel.js";
 import { Avatar, Button, FOCUS } from "../../ui.jsx";
+import { counted } from "../counted.js";
 import Sayings from "./Sayings.jsx";
 import { useLeft } from "./clocks.js";
 import { KEY, SMALL, TONES } from "./looks.js";
@@ -85,7 +86,7 @@ function Delay({ chat: { login, delay, measured, byHand }, act }) {
         ) : measured >= ENOUGH ? (
           t("show.panel.delay.measured", { n: measured })
         ) : (
-          t("show.panel.delay.guessed")
+          t(measured > 0 ? "show.panel.delay.few" : "show.panel.delay.guessed")
         )}
       </p>
     </>
@@ -165,9 +166,10 @@ function Chat({ chat, data, only, asked, act }) {
  */
 export default function Chats({ data, where, asked, later, question, act }) {
   const { t, lang } = useI18n();
-  const { chats } = data;
+  const { chats, late } = data;
   const { secs, share } = useLeft(data, question);
   const voters = votersOf(data);
+  const isMuch = late > 1 && late * 3 >= voters; // (then it isn't their fault)
   const isAsked = asked.phase !== null || asked.stage === null; // (or we don't know)
   const isCounted = voters > 0 || (asked.out === true && !later); // (nobody else is coming)
   const only = chats.length === 1;
@@ -211,6 +213,9 @@ export default function Chats({ data, where, asked, later, question, act }) {
         ))}
       </ul>
       <Fold open={hasSayings}>{hasSayings && <Sayings {...{ data, asked, later, covered, question, act }} />}</Fold>
+      <Fold open={isAsked && asked.out === true && late > 0} className={`pt-1.5 ${SMALL}`}>
+        {counted(t, "show.panel.late", late)} {isMuch && t("show.panel.late.much")}
+      </Fold>
     </Part>
   );
 }

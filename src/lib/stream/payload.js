@@ -154,6 +154,7 @@ export const showLive = form({
   ),
   voters: count,
   late: count,
+  struck: yes, // it doesn't count: the points have been taken back
   moment: (raw) =>
     raw?.n > 0
       ? {
@@ -182,6 +183,7 @@ export const showHost = form({
   rehearsal: yes,
   qKey: text(40), // the question that all of this about the chats belongs to: the last one that they were asked …
   struck: yes, // … and it doesn't count, so nobody gets anything for it
+  late: count, // so many votes came too late for it
   chats: listOf(
     MOST_PLAYERS,
     form({

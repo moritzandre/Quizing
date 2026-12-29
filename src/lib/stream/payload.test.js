@@ -98,6 +98,7 @@ const LIVE = {
   ],
   voters: 155,
   late: 7,
+  struck: true,
   moment: { n: 3, kind: "overtakes", chat: "chat:mira_plays" },
 };
 
@@ -115,6 +116,7 @@ const HOST = {
   rehearsal: false,
   qKey: "2-0",
   struck: true,
+  late: 7,
   chats: [
     {
       id: "chat:mira_plays",

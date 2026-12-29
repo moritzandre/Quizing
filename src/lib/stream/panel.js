@@ -245,6 +245,7 @@ export function askedOf(live, before = null) {
 const unanswered = (data) => ({
   ...data,
   struck: false,
+  late: 0,
   chats: data.chats.map((chat) => ({ ...chat, voters: 0, sits: false, left: 0, top: [] })),
 });
 

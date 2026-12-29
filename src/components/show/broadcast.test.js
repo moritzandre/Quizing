@@ -250,9 +250,21 @@ describe("the chat's line", () => {
     expect(ids(roomAt("board", { names: best }))).toEqual(["next", "best"]);
     expect(ids(roomAt("recap"))).toEqual(["goesOn"]);
     expect(ids(roomAt("recap", { live: { recapRound: 20 } }))).toEqual(["whoWins"]);
+    // (a chat that plays alone has nobody to win against)
+    expect(ids(roomAt("recap", { way: "crowd", live: { recapRound: 20 } }))).toEqual(["yourResult"]);
     expect(ids(roomAt("end", { names: best }))).toEqual(["thanksChat", "best"]);
     expect(ids(roomAt("end", { way: "table" }))).toEqual(["thanksAll"]); // (no chat has played)
     expect(ids(roomAt("gone:choice"))).toEqual(["moment"]); // (and nobody is told to vote for nothing)
+  });
+
+  it("tells whoever has come in after the start how to be named, and only where that is up to them", () => {
+    const at = (moment, names, more) => ids(roomAt(moment, { show: { names }, ...more }));
+    expect(at("intro:choice", "asked")).toEqual(["upNext", "askName"]);
+    expect(at("recap", "asked")).toEqual(["goesOn", "askName"]);
+    expect(at("recap", "asked", { live: { recapRound: 20 } })).toEqual(["whoWins"]); // (it's too late for that)
+    for (const names of ["none", "all"]) expect(at("intro:choice", names)).toEqual(["upNext"]);
+    expect(at("intro:choice", "asked", { way: "guests", mine: "jonas" })).toEqual(["upNext"]);
+    expect(at("intro:choice", "asked", { way: "table" })).toEqual(["next"]);
   });
 
   it("goes by the question that is on, not by news about another one", () => {
@@ -308,11 +320,23 @@ describe("what has come of a question", () => {
     expect(tilesOf(at({ share: 0.31, right: true }))[0].votes.knew).toBe(true); // (it was quick, and has won the buzzer)
   });
 
-  it("never says that nobody has voted", () => {
-    const nobody = { votes: { voters: 0, late: 0 }, said: [{ voters: 0, share: 0, value: null, right: false }] };
-    expect(says(nobody).map((one) => one.id)).toEqual(["more"]);
-    expect(lineOf(roomAt("revealed:choice", nobody)).mood).toBe("quiet");
+  it("never says that nobody has voted, but that somebody came too late", () => {
+    const nobody = (late) => {
+      return { votes: { voters: 0, late }, said: [{ voters: 0, share: 0, value: null, right: false }] };
+    };
+    expect(says(nobody(0)).map((one) => one.id)).toEqual(["more"]);
+    expect(lineOf(roomAt("revealed:choice", nobody(0))).mood).toBe("quiet");
+    expect(says(nobody(1)).map((one) => one.id)).toEqual(["lateOne", "more"]);
+    expect(says(nobody(3))[0]).toMatchObject({ id: "late", vars: { n: "3" } });
     expect(lineOf(roomAt("ask:choice", { votes: { voters: 0 } })).voters).toBe(0);
+  });
+
+  it("has only one thing to say of a question that doesn't count, to everybody", () => {
+    for (const mine of ["host", "jonas", "ole"]) {
+      const room = roomAt("revealed:choice", { way: "guests", mine, votes: { struck: true, late: 3 } });
+      const first = names({ qKey: room.present.qKey, first: [{ name: "Pixelpeter", chat: MARAS }] });
+      expect(ids({ ...room, names: first }), mine).toEqual(["struck", "more"]);
+    }
   });
 
   it("names the best of several chats", () => {
@@ -363,6 +387,18 @@ describe("what has come of a question", () => {
       ids({ ...roomAt("revealed:number"), names: { ...mine, qKey: roomAt("revealed:number").present.qKey } }),
     ).toContain("closest");
     expect(ids({ ...room, names: null })).toEqual(["right", "late", "more"]);
+  });
+
+  it("calls nobody the first of all if those before them may not want to be named", () => {
+    const at = (moment, names) => {
+      const room = roomAt(moment, { show: { names } });
+      const first = [{ name: "Pixelpeter", chat: MARAS }];
+      return ids({ ...room, names: { qKey: room.present.qKey, first, top: [] } }).find((id) =>
+        /^(first|closest)/.test(id),
+      );
+    };
+    expect([at("revealed:choice", "all"), at("revealed:number", "all")]).toEqual(["first", "closest"]);
+    expect([at("revealed:choice", "asked"), at("revealed:number", "asked")]).toEqual(["firstNamed", "closestNamed"]);
   });
 });
 

@@ -189,6 +189,21 @@ describe("the chats of a show", () => {
     expect(show.get().names.mine.map(({ name }) => name)).toEqual(["ANNA"]);
   });
 
+  it("get more time if one or two of them say that they need it, although it takes three to be sure", async () => {
+    const { show, clock, pass, say } = await open();
+    const seen = (behind) => String(numberAt(clock.now() - 2400 - behind * 1000));
+    const behind = (said) => {
+      say(said);
+      pass(1);
+      const { delay, measured } = show.get().channels.mia;
+      return [Math.floor(delay), measured];
+    };
+    show.cover("soon");
+    expect(behind(`anna:${seen(50)}`)).toEqual([20, 1]); // (or she is joking)
+    expect(behind(`ben:${seen(14)}`)).toEqual([14, 2]);
+    expect(behind(`cleo:${seen(14)}`)).toEqual([14, 3]);
+  });
+
   it("only name who has typed the number if it said so when they did", async () => {
     const { show, clock, pass, say } = await open({ settings: { names: "none" } });
     show.cover("soon");
@@ -476,14 +491,31 @@ describe("a question in front of an audience", () => {
     expect(points()).toEqual(["ANNA 15", "BEN 15", "CLEO 15"]);
     show.over("g/0-0", { counts: true }); // (said twice)
     expect(points()).toHaveLength(3);
-    const told = () => [show.get().aux.qKey, show.get().aux.struck]; // (that is what every panel goes by)
-    expect(told()).toEqual(["0-0", false]);
+    const told = () => {
+      const { aux, live } = show.get(); // (every panel goes by the one, every picture by the other)
+      return [aux.qKey, aux.struck, live.struck];
+    };
+    expect(told()).toEqual(["0-0", false, false]);
     show.over("g/0-0", { counts: false });
     show.over("g/0-0", { counts: true });
     expect(points()).toEqual([]);
-    expect(told()).toEqual(["0-0", true]);
+    expect(told()).toEqual(["0-0", true, true]);
     ask(show, "g/0-1", choice);
-    expect(told()).toEqual(["0-1", false]);
+    expect(told()).toEqual(["0-1", false, false]);
+  });
+
+  it("says how many came too late, to the panel as well", async () => {
+    const { show, pass, say } = await open();
+    ask(show, "g/0-0", choice);
+    pass(6);
+    say("anna:C");
+    pass(20);
+    show.over("g/0-0", { counts: true });
+    say("ben:C cleo:A");
+    pass(1);
+    expect(show.get()).toMatchObject({ live: { voters: 1, late: 2 }, aux: { late: 2 } });
+    ask(show, "g/0-1", choice, 1);
+    expect(show.get().aux.late).toBe(0);
   });
 
   it("goes by the crowd where opinions are asked", async () => {
@@ -543,6 +575,18 @@ describe("a chat at the buzzer", () => {
     expect(show.get().live).toMatchObject({ clock: null, chats: [{ value: "Queen", right: true, share: 1 / 2 }] });
     expect(show.get().names.mine).toMatchObject([{ name: "BEN", place: 1 }]);
     expect(table.buzzes).toHaveLength(1);
+  });
+
+  it("counts everybody at the first question, whether they have written something before or not", async () => {
+    for (const said of ["anna:Abba ben:queen cara:queen", `${crowd(28, "queen")} ${crowd(12, "Abba", "w")}`]) {
+      const { show, pass, say, table } = await open();
+      ask(show, "g/0-0", song);
+      show.buzzer("g/0-0", free());
+      pass(6);
+      say(said);
+      pass(1);
+      expect(table.buzzes).toHaveLength(1);
+    }
   });
 
   it("goes by how many usually answer", async () => {
@@ -639,6 +683,23 @@ describe("a chat at the buzzer", () => {
     expect(table.buzzes).toHaveLength(1);
     show.over("g/0-1", { counts: true });
     expect([sing(at, "g/0-2", 3), sing(at, "g/0-3", 4)]).toEqual([0, 1]); // … also when they have gone again
+  });
+
+  it("… also when the page has been loaded again meanwhile", async () => {
+    const before = await open();
+    typeIt(before, "g/0-0", 12);
+    before.show.close();
+    const { show, pass, say, table } = await open({ ...before, chats: [] });
+    pass(1);
+    ask(show, "g/0-1", song);
+    show.buzzer("g/0-1", free());
+    pass(6);
+    say(crowd(200, "queen", "raider"));
+    pass(1);
+    expect(table.buzzes).toEqual([]);
+    say(crowd(12, "queen"));
+    pass(1);
+    expect(table.buzzes).toHaveLength(1);
   });
 
   it("goes to the chat that had the answer first on its own screens, if several had to wait", async () => {
@@ -926,6 +987,7 @@ describe("a reload of the page", () => {
       names: { mine: [], picture: { first: [] } },
       ready: { "g/0-0": { right: { "chat:mia": 1 } } }, // (that was accepted all the same)
       aux: { qKey: "0-0", struck: true },
+      live: { struck: true },
     });
   });
 

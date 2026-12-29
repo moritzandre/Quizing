@@ -160,11 +160,13 @@ function bestChat({ ask, chats }) {
 /** What has come of a question, one thing after the other. */
 function results(room, lang) {
   const { present, live, names } = room;
-  const { ask, chats, late, voters } = live.show;
-  if (!voters) return [];
-  // (all the rest is said to those who have voted)
-  if (!chats.some(({ login }) => login === channelHere(room))) return bestChat(live.show);
+  const { ask, chats, late, voters, struck } = live.show;
+  if (struck) return [say("struck")];
   const write = (n) => writeNumber(n, lang);
+  const tooLate = !late ? [] : [late === 1 ? say("lateOne") : say("late", { n: write(late) })];
+  // (all the rest is said to those who have voted)
+  if (!chats.some(({ login }) => login === channelHere(room))) return voters ? bestChat(live.show) : [];
+  if (!voters) return tooLate;
   const guessed = GUESSES.includes(ask?.phase);
   const only = chats.length === 1 ? chats[0].value : null;
   const measured = chats.filter((chat) => chat.share !== null);
@@ -183,10 +185,13 @@ function results(room, lang) {
     else said.push(say(few ? "rightFew" : "right", { n: write(right) }, { tone: few ? "bad" : "good" }));
     said.push(...bestChat(live.show));
   }
-  if (names?.qKey === present.qKey && names.first.length)
-    said.push(say(guessed ? "closest" : "first", {}, { names: names.first, tone: "good" }));
-  if (late) said.push(late === 1 ? say("lateOne") : say("late", { n: write(late) }));
-  return said;
+  if (names?.qKey === present.qKey && names.first.length) {
+    // (nobody is called the first who may not be it: somebody quicker may not want to be named)
+    const id = guessed ? "closest" : "first";
+    const some = room.show.names === "asked" ? "Named" : "";
+    said.push(say(`${id}${some}`, {}, { names: names.first, tone: "good" }));
+  }
+  return [...said, ...tooLate];
 }
 
 /**
@@ -201,6 +206,8 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
   const line = (mood, says, voters = 0) => ({ mood, says, voters });
   const live = nowOf(room);
   const best = bestOf(names);
+  // (whoever has come in after the start hasn't read how to be named)
+  const invites = isHosts(room) && show.names === "asked" && isInvited(room) ? [say("askName")] : [];
   const part = partOf(room);
   // (nobody has to wait for a host who has gone after the end)
   if (present.stage === "end") return line("quiet", [say(part ? "thanksChat" : "thanksAll"), ...best]);
@@ -211,11 +218,14 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
     ? () => withoutChats(show.cast.filter((one) => !one.chat && !one.asks))
     : (otherwise) => say(part === "sitsOut" ? part : part ? "upNext" : otherwise);
 
-  if (live?.showRecap) return line("quiet", [say(live.recapRound < live.recapTotal ? "goesOn" : "whoWins"), ...best]);
+  if (live?.showRecap) {
+    if (live.recapRound < live.recapTotal) return line("quiet", [say("goesOn"), ...invites, ...best]);
+    return line("quiet", [say(live.standings.length > 1 ? "whoWins" : "yourResult"), ...best]);
+  }
   // (whether another question follows in this round, only a board says)
   if (live?.showStandings) return line("quiet", [say("more"), ...best]);
   if (present.stage === "board") return line("quiet", [say(boardDone(present.board) ? "more" : "next"), ...best]);
-  if (present.stage !== "question") return line("quiet", [ahead("next"), ...best]);
+  if (present.stage !== "question") return line("quiet", [ahead("next"), ...invites, ...best]);
 
   const chat = live?.show;
   if (live?.revealed) {
