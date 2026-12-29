@@ -457,12 +457,12 @@ export const HATS = {
     "WWWWWWWWW wWw",
     " wwwwwww     ",
   ],
-  // of straw: the brim dips a little, a blade sticks out of the red ribbon, and a shadow falls on the forehead
+  // of straw: the brim dips a little, a blade sticks out of the green ribbon, and a shadow falls on the forehead
   farm: [
     "     HHIIJ   H ",
     "    HHIIIJh HJ ",
-    "    RRRRRrrJh  ",
-    "   HRRRRRrrh   ",
+    "    EEEEEuuJh  ",
+    "   HEEEEEuuh   ",
     " HHIIIIIIIJJJh ",
     "HIIIIIJJJJJhhhz",
     "JJhzzzzzzzzzhh ",

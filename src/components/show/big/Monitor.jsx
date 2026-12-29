@@ -188,6 +188,7 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
       <div className={`flex min-h-0 flex-1 flex-col ${smaller > 1 ? "qn-lifesize" : ""}`} style={{ zoom: smaller }}>
         <Case
           {...{ cabinet, lanes, round, clock, won, title, names }}
+          onSound={emitCue}
           className={`relative flex min-h-0 flex-1 flex-col ${look}`}
         >
           <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />

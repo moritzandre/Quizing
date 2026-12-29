@@ -22,6 +22,7 @@ import { wantsStill } from "../scene/stage.js";
 import { animal } from "./animals.js";
 import { fruit } from "./crops.js";
 import { mishap, robbery } from "./farmMishaps.js";
+import { behindSigns } from "./signs.js";
 import { FALLEN, inTheAir, sides } from "./flyArt.js";
 import { carry, crumb, heavy, light, toss } from "./loose.js";
 import { WET_SOIL } from "./palette.js";
@@ -608,13 +609,13 @@ export function startFarmFx(canvas) {
       missed = 0;
       fx.later(60, () => robbery(fx, scoreOf(id)));
     },
-    reveal: (_, fx) => fx.later(90, () => scatter(fx, ANSWER, 26, inTheAir().petals)),
+    reveal: (_, fx) => fx.later(90, () => scatter(behindSigns(fx), ANSWER, 26, inTheAir().petals)),
     correct(_, fx) {
       // (when the host rewards several players by hand, one after the other, that is still one harvest)
       if (performance.now() - reaped < 1400) return;
       reaped = performance.now();
       pace();
-      fx.later(90, () => harvest(fx));
+      fx.later(90, () => harvest(behindSigns(fx)));
     },
     wrong(_, fx) {
       const at = (missed = performance.now());

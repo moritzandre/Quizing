@@ -510,19 +510,19 @@
 }
 /* So the options that were wrong don't become see-through either: they turn into plain wood … */
 .farm .opacity-60:is(.border, .border-2) {
-  --qn-rim: #b99a68;
-  --qn-lip: #94723f;
+  --qn-rim: #cbb180;
+  --qn-lip: #a98a58;
   --color-stone-400: #5b4226; /* (how many have picked it) */
   opacity: 1;
   color: #5b4226;
-  background-color: #e0c999;
+  background-color: #ecdcb6;
 }
 .farm.dark .opacity-60:is(.border, .border-2) {
-  --qn-rim: #3a2817;
-  --qn-lip: #0b0705;
-  --color-stone-400: #a98863;
-  color: #a98863;
-  background-color: #1c120a;
+  --qn-rim: #463120;
+  --qn-lip: #140c07;
+  --color-stone-400: #b9976d;
+  color: #b9976d;
+  background-color: #2a1c11;
 }
 /* … and so does a button that can't be pressed. (One without a box of its own just fades.) */
 .farm [class*="disabled:opacity-"]:is(.border, [class*=" bg-"]):disabled {
@@ -970,8 +970,27 @@
   background-color: var(--color-stone-900);
 }
 .farm .qn-lost > * {
-  opacity: 0.68;
+  opacity: 0.86;
   transition: opacity 0.5s;
+}
+
+/* "+15" rises from a score in front of green beds or a dark sky: it has an edge like the app's name. */
+.farm .qn-present .qn-float-up {
+  --edge: #fff8e8;
+  color: #1f6b12;
+  text-shadow:
+    0.09em 0 var(--edge),
+    -0.09em 0 var(--edge),
+    0 0.09em var(--edge),
+    0 -0.09em var(--edge),
+    0.09em 0.09em var(--edge),
+    -0.09em 0.09em var(--edge),
+    0.09em -0.09em var(--edge),
+    -0.09em -0.09em var(--edge);
+}
+.farm.dark .qn-present .qn-float-up {
+  --edge: #1c120a;
+  color: #b6f26a;
 }
 
 /* ---- room for the scores ----
@@ -1039,9 +1058,11 @@
 }
 @keyframes qn-farm-falls {
   from {
+    opacity: 1;
     translate: 0 -12vh;
   }
   to {
+    opacity: 0; /* (names and scores stand behind it) */
     translate: 0 112vh;
   }
 }
