@@ -11,13 +11,13 @@ import { useMemo } from "react";
 import { useFit } from "./useFit.js";
 
 const ZOOMS = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.54];
-/** So small on the screen, nobody could read who got how much. Then it is left out, and everything else is larger. (The scores
-    say it as well, and a guest's own pad says what is theirs.) */
-const READABLE = 0.58;
+/** Any smaller on the screen, nobody could read who got how much. Then it is left out instead, and everything else stays large.
+    (The scores say it as well, and a guest's own pad says what is theirs.) */
+const READABLE = 0.65;
 
 const dress = (root, { zoom, bare }) => {
   root.firstElementChild.style.setProperty("--fitted", zoom);
-  root.toggleAttribute("data-bare", bare);
+  root.toggleAttribute("data-bare", !!bare);
 };
 
 /**
@@ -27,10 +27,10 @@ const dress = (root, { zoom, bare }) => {
  * @param {import("react").ReactNode} props.children What has the class `qn-extra` is left out where there is no room for it.
  */
 export default function Fitted({ again, scale, children }) {
-  const sizes = useMemo(
-    () => [...ZOOMS.map((zoom) => ({ zoom, bare: zoom * scale < READABLE })), { zoom: ZOOMS.at(-1), bare: true }],
-    [scale],
-  );
+  const sizes = useMemo(() => {
+    const whole = ZOOMS.filter((zoom) => zoom * scale >= READABLE);
+    return [...whole.map((zoom) => ({ zoom })), ...ZOOMS.map((zoom) => ({ zoom, bare: true }))];
+  }, [scale]);
   const { ref, size, settled } = useFit(sizes, dress, again);
   const steps = "transition-[--fitted] duration-650 ease-glide motion-reduce:transition-none";
   return (
