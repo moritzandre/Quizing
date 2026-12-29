@@ -18,11 +18,12 @@ import { partiesOf } from "../../../lib/stream/layouts.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import { Avatar, Words } from "../../ui.jsx";
 import { chatsOf, isHosts, isInvited } from "../onStage.js";
-import { PLACE } from "./cards.js";
+import { PLACE, crewOf } from "./cards.js";
 import { useFit } from "./useFit.js";
 import { useNow } from "./useNow.js";
 
-const panel = "qn-panel relative rounded-3xl border border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900";
+const panel =
+  "qn-panel relative flex min-h-0 flex-1 items-center gap-6 rounded-3xl border border-stone-200 bg-white px-7 text-left dark:border-stone-700 dark:bg-stone-900";
 const plate = "bg-white/90 text-stone-800 dark:bg-stone-950/85 dark:text-stone-100";
 
 /**
@@ -38,6 +39,25 @@ export function Until({ until, before, clock }) {
       {before}
       <span className="font-pixel leading-none tabular-nums text-(--air) dark:text-amber-300">{fmtClock(left)}</span>
     </span>
+  );
+}
+
+/** The largest letters of the two panels (px): on a wide card, each of the rules has a line of its own. */
+const LETTERS = {
+  upright: { rules: 56, number: 60 },
+  wide: { rules: 40, number: 50 },
+  beside: { rules: 44, number: 50 },
+};
+
+/** What stands in a panel, as large as there is room for it. `children` = one thing, `text` = whatever is written there. */
+function Fitted({ text, most, children }) {
+  return (
+    <div
+      ref={useFit(text, { most, least: most * 0.7 })}
+      className="mt-4 mb-3 flex min-w-0 flex-1 items-center self-stretch leading-[1.04]"
+    >
+      {children}
+    </div>
   );
 }
 
@@ -59,29 +79,23 @@ function whyType(room, t) {
 }
 
 /** The number to type, and what for. */
-function TypeThis({ room, upright }) {
+function TypeThis({ room, most }) {
   const { t } = useI18n();
   const number = numberAt(useNow(room.hostNow));
+  const why = whyType(room, t);
   return (
-    <div
-      className={`${panel} qn-arrive flex flex-1 items-center justify-center gap-7 px-7 py-5 text-left`}
-      style={{ "--i": 5 }}
-    >
-      <p className="qn-air-pixels flex h-[152px] w-60 shrink-0 items-center justify-center overflow-hidden bg-(--air) text-white">
-        <span key={number} className="qn-air-turn pt-3 font-pixel text-[96px] leading-none">
+    <div className={`${panel} qn-arrive`} style={{ "--i": 5 }}>
+      <p className="qn-air-pixels flex h-36 w-54 shrink-0 items-center justify-center overflow-hidden bg-(--air) text-white">
+        <span key={number} className="qn-air-turn pt-3 font-pixel text-[88px] leading-none">
           {number}
         </span>
       </p>
-      <div className="min-w-0 flex-1">
-        <p className={`text-balance leading-[1.04] ${upright ? "text-[56px]" : "text-[44px]"}`}>
-          {t("show.picture.typeThis")}
-        </p>
-        <p
-          className={`mt-2.5 text-balance font-semibold leading-[1.08] text-stone-500 dark:text-stone-300 ${upright ? "text-[38px]" : "text-[32px]"}`}
-        >
-          {whyType(room, t)}
-        </p>
-      </div>
+      <Fitted text={why} most={most}>
+        <div className="max-w-full text-balance wrap-anywhere">
+          <p>{t("show.picture.typeThis")}</p>
+          <p className="mt-[0.2em] text-[0.76em] font-semibold text-stone-500 dark:text-stone-300">{why}</p>
+        </div>
+      </Fitted>
     </div>
   );
 }
@@ -95,50 +109,74 @@ function goodFor(room) {
 }
 
 /** How to play along, in three lines. */
-function HowTo({ room, upright }) {
+function HowTo({ room, most }) {
   const { t } = useI18n();
+  const lines = ["how1", "how2", goodFor(room)].map((id) => t(`show.picture.${id}`));
   return (
-    <ol className={`${panel} qn-stagger flex flex-1 flex-col justify-center gap-4 px-7 py-4 text-left`}>
-      {["how1", "how2", goodFor(room)].map((id, i) => (
-        <li key={id} className={`flex items-center gap-5 leading-[1.04] ${upright ? "text-[48px]" : "text-[40px]"}`}>
-          <span className="qn-air-key shrink-0 text-[0.95em]" style={{ "--i": i * 3 }}>
-            {i + 1}
-          </span>
-          <span className="text-balance pt-1">{t(`show.picture.${id}`)}</span>
-        </li>
-      ))}
-    </ol>
+    <div className={`${panel} qn-arrive`}>
+      <Fitted text={lines.join()} most={most}>
+        <ol className="qn-stagger flex max-w-full flex-col gap-[0.36em]">
+          {lines.map((line, i) => (
+            <li key={line} className="flex items-center gap-[0.5em]">
+              <span className="qn-air-key shrink-0 text-[0.95em]" style={{ "--i": i * 3 }}>
+                {i + 1}
+              </span>
+              <span className="text-balance pt-[0.1em]">{line}</span>
+            </li>
+          ))}
+        </ol>
+      </Fitted>
+    </div>
   );
 }
 
-/** Who is coming along; a streamer and their chat together. */
-function Crew({ cast, upright }) {
-  const parties = partiesOf(cast);
-  const many = parties.length > (upright ? 3 : 4);
+/** One of the crew, a streamer and their chat together. */
+function Mate({ party: { person, chat: own }, large }) {
+  const who = person ?? own;
+  const chat = own ?? (person.together ? { ...person, emoji: "chat" } : null);
   return (
-    <div className="qn-stagger flex flex-wrap items-center justify-center gap-3" style={{ "--after": "0.5s" }}>
-      {parties.map(({ id, person, chat: own }) => {
-        const who = person ?? own;
-        const chat = own ?? (person.together ? { ...person, emoji: "chat" } : null);
-        return (
-          <span
-            key={id}
-            className={`flex items-center gap-3 rounded-full border-2 border-stone-200 py-1 pl-1.5 pr-6 dark:border-stone-700 ${plate}`}
-          >
-            <Avatar color={who.color} emoji={who.emoji} name={who.name} size={many ? 48 : 60} />
-            {person && chat && (
-              <Avatar
-                color={chat.color}
-                emoji={chat.emoji}
-                name={chat.name}
-                size={many ? 38 : 46}
-                className="-ml-6 mt-4"
-              />
-            )}
-            <span className={`max-w-[9em] truncate pt-1 ${many ? "text-[34px]" : "text-[42px]"}`}>{who.name}</span>
-          </span>
-        );
-      })}
+    <span
+      className={`flex items-center gap-3 rounded-full border-2 border-stone-200 pl-1.5 pr-6 dark:border-stone-700 ${plate}`}
+    >
+      <Avatar color={who.color} emoji={who.emoji} name={who.name} size={large ? 60 : 48} />
+      {person && chat && (
+        <Avatar
+          color={chat.color}
+          emoji={chat.emoji}
+          name={chat.name}
+          size={large ? 46 : 36}
+          className={large ? "-ml-6 mt-3.5" : "-ml-5 mt-3"}
+        />
+      )}
+      <span className={`truncate pt-1 ${large ? "text-[42px]" : "text-[34px]"}`}>{who.name}</span>
+    </span>
+  );
+}
+
+/** Who is coming along. Where a row is full, it is the longest names that give way. */
+function Crew({ cast, upright, width }) {
+  const { rows, large } = crewOf(partiesOf(cast), { width, upright });
+  const high = large ? 76 : 64;
+  return (
+    <div
+      className="flex w-full shrink-0 flex-col gap-3 transition-[height] duration-650 ease-glide"
+      style={{ height: rows.length * (high + 12) - 12 }}
+    >
+      {rows.map((row, i) => (
+        <div
+          key={i}
+          className="qn-stagger grid shrink-0 justify-center gap-3"
+          style={{
+            height: high,
+            gridTemplateColumns: `repeat(${row.length}, minmax(0, max-content))`,
+            "--after": `${0.3 + i * 0.12}s`,
+          }}
+        >
+          {row.map((party) => (
+            <Mate key={party.id} party={party} large={large} />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -153,17 +191,16 @@ export default function Boarding({ room, upright }) {
   const { edition } = useEdition();
   const { show, present, hostNow } = room;
   const title = show.title || present?.quizTitle || "";
-  const beside = !upright && edition === "classic";
+  const shape = upright ? "upright" : edition === "classic" ? "beside" : "wide";
+  const place = PLACE[shape];
+  const letters = LETTERS[shape];
   const playing = isInvited(room);
-  const heading = useFit(`${title} ${upright} ${beside} ${playing}`, {
-    most: upright || beside ? 116 : 132,
-    least: 60,
-  });
+  const heading = useFit(title, { most: shape === "wide" ? 132 : 116, least: 60 });
   const until = show.cover?.card === "soon" && show.cover.until;
   return (
     <div
       className={`absolute flex flex-col items-center text-center text-stone-900 dark:text-stone-50 ${playing ? "justify-between gap-4" : "justify-center gap-10"}`}
-      style={PLACE[upright ? "upright" : beside ? "beside" : "wide"]}
+      style={place}
     >
       <p className={`qn-arrive shrink-0 rounded-2xl px-8 pt-2.5 pb-1 text-[46px] leading-tight ${plate}`}>
         {until ? <Until until={until} before={t("show.picture.startsIn")} clock={hostNow} /> : t("show.picture.soon")}
@@ -171,7 +208,7 @@ export default function Boarding({ room, upright }) {
       {title && (
         <h1
           ref={heading}
-          className={`qn-air-title flex w-full shrink-0 items-center justify-center ${upright ? "h-[250px]" : beside ? "h-[136px]" : "h-[172px]"}`}
+          className={`qn-air-title flex w-full shrink-0 items-center justify-center ${{ upright: "h-[250px]", wide: "h-[172px]", beside: "h-32" }[shape]}`}
         >
           <span className="max-w-full text-balance wrap-anywhere">
             <Words text={title} />
@@ -179,12 +216,12 @@ export default function Boarding({ room, upright }) {
         </h1>
       )}
       {playing && (
-        <div className={`flex w-full min-h-0 flex-1 items-stretch gap-5 ${upright ? "flex-col" : "max-w-[1560px]"}`}>
-          <HowTo room={room} upright={upright} />
-          <TypeThis room={room} upright={upright} />
+        <div className={`flex min-h-0 w-full flex-1 items-stretch gap-5 ${upright ? "flex-col" : "max-w-[1560px]"}`}>
+          <HowTo room={room} most={letters.rules} />
+          <TypeThis room={room} most={letters.number} />
         </div>
       )}
-      <Crew cast={show.cast} upright={upright} />
+      <Crew cast={show.cast} upright={upright} width={place.width} />
     </div>
   );
 }
