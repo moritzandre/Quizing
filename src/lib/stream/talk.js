@@ -22,8 +22,21 @@ import { cleanName } from "./names.js";
 const LINES = 40;
 const LONGEST = 200;
 
+/**
+ * A line as the host reads it. (That takes a moment if somebody has written it to do harm. So it is done once for every
+ * line, and only when it is to be read: a raid writes thousands.)
+ */
+const readable = ({ message, login, at }) => ({
+  id: message.key,
+  user: message.user,
+  name: cleanName(message.name) || message.login,
+  chat: chatDevice(login),
+  text: cleanName(message.text, LONGEST),
+  at,
+});
+
 export function createTalk({ now = Date.now } = {}) {
-  let lines = []; // { message, login, during, at }, the newest one last
+  let lines = []; // { message, login, during, at, line }, the newest one last. `line` = as the host reads it
 
   return {
     /**
@@ -46,14 +59,7 @@ export function createTalk({ now = Date.now } = {}) {
     list: (isSecret) =>
       lines
         .filter(({ during }) => !during || !isSecret(during))
-        .map(({ message, login, at }) => ({
-          id: message.key,
-          user: message.user,
-          name: cleanName(message.name) || message.login,
-          chat: chatDevice(login),
-          text: cleanName(message.text, LONGEST),
-          at,
-        }))
+        .map((one) => (one.line ??= readable(one)))
         .filter(({ text }) => text),
   };
 }

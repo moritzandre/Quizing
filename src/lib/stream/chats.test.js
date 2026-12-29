@@ -772,6 +772,17 @@ describe("what else a chat says", () => {
     expect(texts(show)).toEqual([]);
   });
 
+  it("is made fit to be read only once, however long it stands there", async () => {
+    const { show, pass, say } = await open();
+    say("anna:hello");
+    pass(1);
+    const [first] = show.get().names.talk;
+    say("ben:hi");
+    pass(1);
+    expect(texts(show)).toEqual(["hello", "hi"]);
+    expect(show.get().names.talk[0]).toBe(first); // (some lines are written to keep the page busy with that)
+  });
+
   it("isn't shown to a host who plays along before the answer is out", async () => {
     const { show, pass, say } = await open();
     ask(show, "g/0-0", typed);
