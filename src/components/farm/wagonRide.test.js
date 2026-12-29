@@ -268,6 +268,7 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
   let still = false;
   const odd = []; // calls with a number that isn't one: a browser just draws nothing then, and nobody notices
   let seen = []; // whose face has been drawn on the scene's canvas in this picture, and where: [colour, x, y]
+  let sky = null; // what has been drawn first of all, behind everything else
   const watching = new Set(); // whoever wants to know when size or theme change
   let sheet; // the scene's canvas
   let close;
@@ -308,9 +309,11 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
         clearRect: () => (this.faces = []),
         drawImage: (picture, ...at) => {
           call("drawImage")(...at);
+          if (this !== sheet) return;
+          sky ??= picture;
           const [x, y, wide] = at;
           const size = wide / picture.width;
-          if (this === sheet) for (const [who, u, v] of picture.faces) known.face(who, x + u * size, y + v * size);
+          for (const [who, u, v] of picture.faces) known.face(who, x + u * size, y + v * size);
         },
         /** Somebody's face is drawn here. */
         face: (color, x, y) => {
@@ -358,7 +361,7 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
     for (let k = 1; k <= seconds * fps; k++) {
       now += Math.max(1000 / fps, spent);
       const draw = next;
-      [next, seen, spent] = [null, [], 0];
+      [next, seen, sky, spent] = [null, [], null, 0];
       draw?.(now);
       look(k / fps);
     }
@@ -477,11 +480,15 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
       cue("here", { n: DEPARTURE });
       expect(far(play(3), waiting), `after ${s} s`).toBeLessThan(SAME);
     }
-    cue("launch");
-    play(1.3);
-    cue("here", { n: 0 });
-    cue("warp", { n: 0 });
-    expect(far(play(4), parked)).toBeLessThan(SAME);
+    for (const s of [1.3, 6, 10.75]) {
+      cue("launch");
+      play(s, 20);
+      cue("here", { n: 0 }); // from now on the wagon stands in the yard, also if it has just landed
+      cue("warp", { n: 0 });
+      expect(far(play(0.1), parked), `after ${s} s`).toBeLessThan(SAME);
+      expect(far(play(3), parked), `after ${s} s`).toBeLessThan(SAME);
+      gather(5);
+    }
   });
 
   it("whoever comes during the countdown rides along, and the first round may be a little early", () => {
@@ -549,6 +556,38 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
     expect(far(play(2), waiting)).toBeLessThan(SAME); // there they wait with whoever has only just tuned in
     cue("here", { n: 0 });
     expect(far(play(4), parked)).toBeLessThan(SAME);
+  });
+
+  it("nobody has to hold their breath when night falls at the station, or day breaks on the way", () => {
+    show(UPRIGHT);
+    goHome();
+    let before = gather(5);
+    effort = 1; // (see above)
+    /** Goes on for some seconds. No picture may take too long, and nobody may jump. @returns {object} The sky then. */
+    const calmly = (seconds) => {
+      play(seconds, 60, (s) => {
+        if (spent > 45) expect.fail(`a picture takes ${spent} ms, ${s} s later`);
+        if (far(faces(), before) > 14) expect.fail(`somebody jumps ${far(faces(), before)} px, ${s} s later`);
+        before = faces();
+      });
+      return sky;
+    };
+    const day = calmly(0.5);
+    show(UPRIGHT, { dark: true });
+    expect(calmly(0.1)).toBe(day); // until everything is painted for the night
+    const dark = calmly(8);
+    expect(dark).not.toBe(day);
+    show(UPRIGHT);
+    calmly(0.1);
+    show(UPRIGHT, { dark: true }); // no, it was fine the way it was
+    expect(calmly(1)).toBe(dark);
+
+    cue("launch");
+    const spring = calmly(3.4);
+    show(UPRIGHT);
+    expect(calmly(0.1)).toBe(spring);
+    const landed = calmly(7.6);
+    expect(calmly(8)).not.toBe(landed); // and then the sun shines on the farm
   });
 
   it("is only two pictures if nothing should move", () => {
