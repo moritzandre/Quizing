@@ -35,25 +35,13 @@ function useGrowing(value) {
 }
 
 /**
- * @param {object} props
- * @param {string} props.url Image URL or data URL.
- * @param {"blur"|"pixelate"|"tiles"|"zoom"|"slices"} props.effect Reveal effect.
- * @param {number} [props.progress] 0 = fully morphed → 1 = clear.
- * @param {boolean} [props.revealed] Force the clean image.
- * @param {number|null} [props.value] What an answer is still worth (null = it doesn't matter here).
- * @param {object} props.about `onThere` and `onFailed`, see useSeen.
+ * The picture in blocks that get finer. The canvas and what paints it belong together: when the edition's pieces only arrive
+ * now, everything gets another frame, and this is another canvas in it.
  */
-export default function MorphImage({ url, effect, progress = 0, revealed = false, value = null, ...about }) {
-  const canvasRef = useRef(null);
-  const { img, shape, failed } = usePicture(url);
-  const t = revealed ? 1 : Math.max(0, Math.min(1, progress));
-  const clear = t >= FIRM;
-  const running = useGrowing(t);
-
-  // pixelate: redraw the canvas at increasing block resolution as it demorphs
+function Blocks({ img, t, className }) {
+  const ref = useRef(null);
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (effect !== "pixelate" || clear || !img || !canvas) return;
+    const canvas = ref.current;
     // 4 = brutally chunky; every second makes it finer by the same factor, or it would be easy at once
     const blocks = Math.round(4 * (170 / 4) ** t);
     const ar = img.height / Math.max(1, img.width);
@@ -69,8 +57,25 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(tmp, 0, 0, tmp.width, tmp.height, 0, 0, canvas.width, canvas.height);
-  }, [effect, t, clear, img]);
-  useSeen([img], !url || failed, about); // (after the canvas has been painted)
+  }, [img, t]);
+  return <canvas ref={ref} className={className} style={{ imageRendering: "pixelated" }} />;
+}
+
+/**
+ * @param {object} props
+ * @param {string} props.url Image URL or data URL.
+ * @param {"blur"|"pixelate"|"tiles"|"zoom"|"slices"} props.effect Reveal effect.
+ * @param {number} [props.progress] 0 = fully morphed → 1 = clear.
+ * @param {boolean} [props.revealed] Force the clean image.
+ * @param {number|null} [props.value] What an answer is still worth (null = it doesn't matter here).
+ * @param {object} props.about `onThere` and `onFailed`, see useSeen.
+ */
+export default function MorphImage({ url, effect, progress = 0, revealed = false, value = null, ...about }) {
+  const { img, shape, failed } = usePicture(url);
+  const t = revealed ? 1 : Math.max(0, Math.min(1, progress));
+  const clear = t >= FIRM;
+  const running = useGrowing(t);
+  useSeen([img], !url || failed, about); // (after its blocks have been painted)
 
   if (!url || failed) return <NoPicture />;
   if (!img) return null;
@@ -79,8 +84,7 @@ export default function MorphImage({ url, effect, progress = 0, revealed = false
   let view = null; // (the pieces of tiles and slices bring the picture with them)
   if (!(effect in GRIDS)) {
     if (clear) view = <img src={url} alt="" className={fill} />;
-    else if (effect === "pixelate")
-      view = <canvas ref={canvasRef} className={fill} style={{ imageRendering: "pixelated" }} />;
+    else if (effect === "pixelate") view = <Blocks img={img} t={t} className={fill} />;
     else {
       const look =
         effect === "zoom"
