@@ -20,7 +20,8 @@ import {
 import { TIMES, layRoad } from "./rideRoad.js";
 import { sunPlace } from "./rideSky.js";
 import { wagonPlan } from "./wagonArt.js";
-import { GAP, LEAP, NOSE, onto, place } from "./wagonPose.js";
+import { createDust } from "./wagonDust.js";
+import { GAP, LEAP, NOSE, complete, onto, place } from "./wagonPose.js";
 
 const FRAME = 1 / 60;
 const SCREENS = {
@@ -198,6 +199,24 @@ describe("everybody", () => {
       expect(calm).toBeLessThan(890);
       expect(restAt(60.5, i, { joy }).arms.every((arm) => arm > 0.5)).toBe(true);
     }
+  });
+});
+
+describe("fresh hay", () => {
+  it("comes in a cloud as soon as another row is needed, or one less", () => {
+    const dust = createDust();
+    const state = complete({ x: 40, road: () => 200, way: 0, speed: 0 });
+    /** Are there clouds when so many are on it? */
+    const flies = (n) => {
+      let much = 0;
+      const fx = { add: () => much++ };
+      const plan = wagonPlan(n);
+      dust.make(fx, fx, state, place(state, plan.long), { list: [], plan }, FRAME);
+      return much > 30;
+    };
+    expect([4, 4, 5, 8, 4, 0].map(flies)).toEqual([false, false, true, false, true, false]);
+    dust.reset(); // it is somewhere else now
+    expect(flies(8)).toBe(false);
   });
 });
 

@@ -21,6 +21,7 @@ const CLOUDS = {
   soot: ["#a3978c", "#7d736b", "#5d5551", "#46403e"],
   dust: ["#f4e2bd", "#e6cb98", "#cfab78", "#b48c5c"],
   snow: ["#ffffff", "#f2f7fd", "#dbe7f4", "#bccfe4"],
+  hay: HAY,
 };
 const SHAPES = [0, 1, 2];
 /** A little cloud: a few round ones in one, lit from the upper left. */
@@ -121,9 +122,9 @@ export function createDust() {
      */
     make(fx, near, s, { cart, tractor }, crew, dt) {
       const { night, ground } = s;
-      const { long, seats } = crew.plan;
-      const before = last || s;
-      last = { strokes: s.strokes, landed: s.landed, snow: s.snow, farmer: s.farmer };
+      const { long, rows, seats } = crew.plan;
+      const before = last || { ...s, rows };
+      last = { strokes: s.strokes, landed: s.landed, snow: s.snow, farmer: s.farmer, rows };
       const drift = -s.pan;
       const paint = (color) => (night ? byNight(color) : color);
       /** So many of them per second. */
@@ -219,6 +220,19 @@ export function createDust() {
         if (since > 0.2) continue; // has been sitting there for some time
         const [x, y] = onto(cart, seats[i].x, seats[i].y + 6);
         for (let n = 0; n < 11; n++) stalk(x + between(-8, 8), y, between(-42, 42) + drift, between(-74, -20), 0.6);
+      }
+      // the fifth one needs a second row, and that needs more hay: nobody sees in its cloud how it has got there
+      if (rows !== before.rows) {
+        for (let n = 0; n < 44; n++) {
+          const [x, y] = onto(cart, between(0, long), between(-60, -40));
+          stalk(x, y, between(-44, 44) + drift, between(-96, -20), 0.7);
+        }
+        for (let n = 0; n < 36; n++) {
+          const row = n % 3;
+          const [x, y] = onto(cart, (long * (Math.floor(n / 3) + 0.25 + (row % 2) / 2)) / 12, -65 + row * 8);
+          const more = { vx: between(-12, 12) + drift, vy: between(-16, -6), g: 14, age: 0.12, front: 1 };
+          puff(x, y + between(-2, 2), "hay", between(5.5, 7), between(0.5, 0.8), more);
+        }
       }
 
       // snow blows off, too, and then all of it falls down at once
