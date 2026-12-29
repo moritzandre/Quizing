@@ -189,15 +189,15 @@ function Hearing({ check }) {
  * @param {?object} props.mine Our row in the standings.
  * @param {number} props.earned By how much our score has changed since this question was put.
  * @param {boolean} props.offline Our own line is down.
+ * @param {object} props.opening See useOpening.js.
  * @param {{name: string, color: ?string, emoji: ?string}} props.look
  * @param {object} props.check See useSeatCheck.js.
  * @param {boolean} props.hideMine
- * @param {() => void} props.onUse They have pressed or answered something.
  * @param {boolean} [props.still] See ShowPad.jsx.
  * @param {boolean} [props.blank] Nobody sees it, so there is nothing on it.
  */
 export default function SeatPad(props) {
-  const { room, scene, mine, earned, offline, look, check, hideMine, onUse, still = false, blank = false } = props;
+  const { room, scene, mine, earned, offline, opening, look, check, hideMine, still = false, blank = false } = props;
   const { t } = useI18n();
   const desk = useDesk();
   const { state, present, live, alive, deviceId, late, signs } = room;
@@ -242,26 +242,20 @@ export default function SeatPad(props) {
   const early = scene === "hello" || scene === "lobby";
   const { trial = false, id, idle, content } = blank ? { id: "blank" } : early ? before() : during();
 
-  const used = (act) => (value, more) => {
-    onUse();
-    act(value, more);
-  };
+  const { sendPin, sendAnswer } = room;
   return (
     <ShowPad
       state={trial ? TRIAL : state}
       deviceId={deviceId}
       me={me}
-      on={
-        trial
-          ? { buzz: check.press }
-          : { buzz: used(room.buzz), sendPin: used(room.sendPin), sendAnswer: used(room.sendAnswer) }
-      }
+      on={trial ? { buzz: check.press } : { buzz: opening.buzzer.press, sendPin, sendAnswer }}
+      buzzer={trial ? null : opening.buzzer}
       late={late}
       known={!!mine && live?.qKey === state?.qKey && !!live?.answered.includes(mine.id)}
       signs={signs}
       keys={desk}
       hideMine={hideMine}
-      open={trial || (!blank && scene === "table" && ready && !!mine)}
+      open={trial || (!blank && scene === "table" && ready && !!mine && opening.open)}
       still={still}
       trial={trial}
       id={id}

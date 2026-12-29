@@ -15,7 +15,10 @@
    ==================================================================== */
 
 /** What the stage has to know about the room. There is more in it, which is none of its business. */
-const SEEN = ["present", "live", "launching", "alive", "buzzer", "lockedBy", "out", "misses", "show", "signs"];
+const SEEN = [
+  ...["present", "live", "launching", "alive", "buzzer", "lockedBy", "out", "misses", "show", "signs"],
+  "hostNow", // (a clip starts everywhere at the same moment by the host's clock)
+];
 
 /** That part of what usePresenterRoom or useSeat returns. */
 export const seenOf = (room) => Object.fromEntries(SEEN.map((key) => [key, room?.[key]]));
@@ -29,6 +32,7 @@ const kept = (old, next) => (Object.keys(next).every((key) => Object.is(old[key]
  * @property {"picture"|"seat"} view
  * @property {number} scale how much larger than its own pixels it is on the screen
  * @property {boolean} loud it makes the sound of the clips
+ * @property {boolean} covered nobody is to see the question yet: it is laid out, but invisible (useOpening.js)
  * @property {boolean} dark
  * @property {"en"|"de"} lang
  * @property {string} edition
@@ -37,9 +41,10 @@ const kept = (old, next) => (Object.keys(next).every((key) => Object.is(old[key]
 /**
  * The feed of one frame.
  * @param {Shown} first
- * @param {{cue: (kind: string, detail?: any) => void, ready: (yes: boolean) => void, rain: (pieces: number) => void}} hear
+ * @param {{cue: (kind: string, detail?: any) => void, ready: (yes: boolean) => void, rain: (pieces: number) => void,
+ *   there: (qKey: string) => void, heard: () => void, failed: (what: string) => void}} hear
  *   What the page around is told: what happens in the game (lib/cues.js), whether there is something to see in there,
- *   and how much confetti is falling.
+ *   how much confetti is falling, and what useThere.js says about the question.
  */
 export function createFeed(first, hear) {
   let now = first;

@@ -45,6 +45,7 @@ import { useNewPlace } from "./picture/useNewPlace.js";
 import { useNow } from "./picture/useNow.js";
 import { useObs } from "./picture/useObs.js";
 import { useSteps } from "./picture/useSteps.js";
+import { useOpening } from "./useOpening.js";
 import "./picture/picture.css";
 
 /** Cameras: everybody comes in (ms), the scenery opens behind the closed shutters, and then those open. */
@@ -97,6 +98,7 @@ export default function Picture({ room, lost = false }) {
   const { w, h } = useWindowSize();
   const { inside, hidden } = useObs();
   const scene = sceneOf(room, lost);
+  const opening = useOpening(room); // (viewers mustn't know a question before those who play it from home)
   const playing = scene === "game";
   const upright = isUpright(w, h);
   // While a card comes, whatever has to go for it stays as it was: the room may be about something else already.
@@ -193,7 +195,13 @@ export default function Picture({ room, lost = false }) {
               className={`absolute transition-opacity delay-(--hold) ${stage.away ? "duration-200" : "duration-500"} ${playing && !rolling && !stage.away ? "" : "opacity-0"}`}
               style={{ left: stage.box.x, top: stage.box.y, width: stage.box.w, height: stage.box.h }}
             >
-              <StageFrame room={room} view="picture" className="h-full w-full" loud={upright ? false : undefined} />
+              <StageFrame
+                room={room}
+                view="picture"
+                className="h-full w-full"
+                loud={upright ? false : undefined}
+                covered={opening.covered}
+              />
             </div>
             {/* (in an order that never changes: a frame loads anew when it is moved, and a guest's camera would be gone) */}
             {people.toSorted(byId).map(({ key, leaving, ...one }) => (

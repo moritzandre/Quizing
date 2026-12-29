@@ -75,8 +75,12 @@ function StandIn({ frame, selector, canvas = false, ...look }) {
  *   in the picture what the host has chosen (`room.show.sound`), in a seat always.
  * @param {boolean} [props.cues] false = it is just there for a look (the studio's small one): nothing out here hears
  *   of it or reacts to it.
+ * @param {boolean} [props.covered] The question is there, but nobody sees it yet (useOpening.js).
+ * @param {?{there: (qKey: string) => void, heard: () => void, failed?: (what: string) => void}} [props.on] Wants to know
+ *   how far the question has got, see useThere.js.
  */
-export default function StageFrame({ room, view, className = "", scale = 1, loud, cues = true }) {
+export default function StageFrame(props) {
+  const { room, view, className = "", scale = 1, loud, cues = true, covered = false, on = null } = props;
   const { lang } = useI18n();
   const { edition } = useEdition();
   const dark = useNight();
@@ -92,6 +96,7 @@ export default function StageFrame({ room, view, className = "", scale = 1, loud
     view,
     scale: cues ? scale : 1, // (a small copy looks like the large one, only smaller)
     loud: heard,
+    covered,
     dark: host?.dark ?? dark,
     lang: host?.lang ?? lang,
     edition: (picture && room.edition) || edition,
@@ -99,6 +104,8 @@ export default function StageFrame({ room, view, className = "", scale = 1, loud
   const sounds = picture && heard && cues; // those of the game
   const announce = useRef(null);
   announce.current = !cues ? null : sounds ? playSound : emitCue;
+  const asks = useRef(null);
+  asks.current = on;
 
   const [feed] = useState(() =>
     createFeed(shown, {
@@ -106,6 +113,9 @@ export default function StageFrame({ room, view, className = "", scale = 1, loud
       cue: (kind, detail) => announce.current?.(kind, detail && structuredClone(detail)),
       ready: setReady,
       rain: setRain,
+      there: (qKey) => asks.current?.there(qKey),
+      heard: () => asks.current?.heard(),
+      failed: (what) => asks.current?.failed?.(what),
     }),
   );
   useLayoutEffect(() => feedFrame(frame.current, feed), [feed]);
@@ -154,7 +164,7 @@ export default function StageFrame({ room, view, className = "", scale = 1, loud
       {/* The frame itself says nothing to a screen reader, or the Tab key would lead into it as well. */}
       {!picture && (
         <p aria-live="polite" className="sr-only">
-          {asked}
+          {!covered && asked}
         </p>
       )}
     </div>

@@ -142,6 +142,7 @@ function roomAt(moment, { truth = 0, me, ...more } = {}) {
     present: what === "hello" ? null : present,
     live: { ...live, show: q && showLive({ ask: { phase: "choice" }, chats: [chat], voters: 17 }) },
     state,
+    ...{ qKey: state.qKey, opened: "", opens: null }, // (it has opened already)
     deviceId: "laptop",
     me: { id: "laptop", row: "mira", name: "Mira", role: "guest", word: "KIWI 42", standing: "in", ...me },
     ...{ hostNow: Date.now, buzz() {}, sendPin() {}, sendAnswer() {}, knock() {}, leave() {}, tell() {} },
@@ -249,6 +250,20 @@ describe("a guest's page", () => {
         expect(after(type, ["mira"], { qKey: "the last one" }), type).not.toContain("Youranswerisin");
       }
     }
+  });
+
+  it("keeps a question to itself until it opens for everybody, and only the buzzer is there already", () => {
+    const early = (moment) => letters(draw(roomAt(moment, { opened: "one", opens: null })));
+    for (const type of ROUND_TYPES) {
+      const talk = ["whoknows", "anythingle", "toplist"].includes(type);
+      early(`ask:${type}`);
+      expect(page.stage.covered, type).toBe(!talk);
+      draw(roomAt(`ask:${type}`));
+      expect(page.stage.covered, type).toBe(false);
+    }
+    expect(early("ask:classic")).toContain("Thebuzzerisabouttoopen");
+    expect(early("ask:choice")).toContain("Getready");
+    expect(early("ask:choice")).not.toContain("blue");
   });
 
   it("begins with a check of buzzer and sound, once in an evening", () => {

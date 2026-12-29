@@ -19,7 +19,7 @@ import { isWide } from "./big/sizes.js";
 import { chatsPlay, contentOf, nowOf, numbered, votesFor } from "./onStage.js";
 
 /** Takes the props of `Stage`, without `corner`, and `scale` (see StageFrame.jsx). */
-export default function SeatStage({ room, scale, ...more }) {
+export default function SeatStage({ room, on, scale, ...more }) {
   const { t } = useI18n();
   const { present } = room;
   const now = nowOf(room);
@@ -58,6 +58,8 @@ export default function SeatStage({ room, scale, ...more }) {
       votes: now?.revealed && q ? votesFor(now.show, optionsFor(type, q, t).length) : null,
       grid: !now?.revealed && now?.show?.ask?.phase === "map",
       note: t("show.stage.soundOff"),
+      hostNow: room.hostNow,
+      on, // (the page around wants to know how far the question has got, see useThere.js)
     },
     fit: (question) => <Fitted again={contentOf(present, now)}>{question}</Fitted>,
     end: (

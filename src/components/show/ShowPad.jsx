@@ -67,6 +67,8 @@ function Peek({ look, label }) {
  * @param {string} props.deviceId
  * @param {{id?: string, name: string, color?: string, emoji?: string}} props.me
  * @param {{buzz: Function, sendPin: Function, sendAnswer: Function}} props.on
+ * @param {?{dark: boolean, early: boolean}} [props.buzzer] What useOpening.js says about ours: it takes nothing right now,
+ *   and that is because we were too early.
  * @param {boolean} [props.late] What was said last is still on its way to the host.
  * @param {boolean} [props.known] The host has an answer of ours. (This page may have been loaded again since then, and
  *   doesn't know any more what it was.)
@@ -83,7 +85,7 @@ function Peek({ look, label }) {
  * @param {import("react").ReactNode} [props.children] What is there while nothing is asked.
  */
 export default function ShowPad(props) {
-  const { state, deviceId, me, on, late = false, signs, keys = false, hideMine = false } = props;
+  const { state, deviceId, me, on, buzzer = null, late = false, signs, keys = false, hideMine = false } = props;
   const { known = false, open = true, still = false, trial = false } = props;
   const { id = "idle", idle = null, className = "", children } = props;
   const { t, lang } = useI18n();
@@ -111,9 +113,11 @@ export default function ShowPad(props) {
 
   /* ---- what can be done ---- */
   const buzz = () => {
-    mine.buzz();
-    setPressed(true);
+    if (pressed) return; // (a click comes after its own touch)
+    if (mine.buzz()) setPressed(true);
+    else setNo(true);
   };
+  const dark = !!buzzer?.dark && !pressed;
   useEffect(() => {
     if (!pressed) return;
     const lost = setTimeout(() => setPressed(false), PRESSED);
@@ -231,6 +235,8 @@ export default function ShowPad(props) {
     if (buzzing && turn === "out") return says("stop", X, "out", mine.retry ? "outAgain" : "outWhy");
     if (trial) return says("go", Zap, hand ? "pressKey" : "pressTap", "trialWhy");
     if (buzzing && pressed) return says("wait", Loader2, "pressed", "pressedWhy");
+    if (buzzing && dark)
+      return buzzer.early ? says("stop", Hourglass, "early", "earlyWhy") : says("wait", Hourglass, "dark", "darkWhy");
     if (buzzing) return says("go", Zap, "free", hand ? "freeKey" : "freeTap");
     if (sent && late) return says("wait", Loader2, "late", "lateWhy");
     if (sent) return says("good", Check, "in", "inWhy");
@@ -343,8 +349,10 @@ export default function ShowPad(props) {
     free: () => (
       <div className={whole}>
         <Shrink className="qn-buzzer">
+          {/* (what counts is when they touch it, and not when they let go) */}
           <div
-            className={`flex w-full transition-transform ease-spring ${held ? "scale-90 duration-75" : "duration-300"}`}
+            onPointerDown={(e) => e.button === 0 && buzz()}
+            className={`flex w-full transition ease-spring ${dark ? "opacity-60 grayscale" : ""} ${held ? "scale-90 duration-75" : "duration-300"}`}
           >
             <BigBuzzer color={me.color} label={t("show.seat.buzz")} onClick={buzz} />
           </div>

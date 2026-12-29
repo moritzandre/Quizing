@@ -22,6 +22,7 @@ import { chatIn, mineIn, sceneOf } from "./seatSteps.js";
 import { useMedia } from "./useFront.js";
 import { useLong } from "./useLong.js";
 import { useAudible, useMute } from "./usePageSound.js";
+import { useOpening } from "./useOpening.js";
 import { useSeatCheck } from "./useSeatCheck.js";
 
 /** So long (ms) things may go to and fro before the host is told. */
@@ -101,13 +102,16 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
 
   /* ---- how we are doing, for the host ---- */
   const check = useSeatCheck(kept, keep, deviceId);
-  const [used, setUsed] = useState(false); // something has been pressed or answered in the game
   const hears = audible && !off && (check.heard ?? !early);
-  const ready = check.tried || used;
   useEffect(() => {
-    const id = setTimeout(() => tell({ sound: hears, ready }), SETTLED);
+    const id = setTimeout(() => tell({ sound: hears }), SETTLED);
     return () => clearTimeout(id);
-  }, [hears, ready, tell]);
+  }, [hears, tell]);
+  useEffect(() => {
+    if (check.tried) tell({ ready: "tried" });
+  }, [check.tried, tell]);
+  // (in the game, this one says which question we have)
+  const opening = useOpening(room);
 
   /* ---- how it ended ---- */
   const [result, setResult] = useState(null);
@@ -124,7 +128,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const away = !early && scene !== "table";
   // The pad fades away as it was, and then there is nothing on it any more: so whatever comes afterwards flies in.
   const seen = useRef(null);
-  if (!away || !seen.current) seen.current = { room, scene, mine, earned, offline };
+  if (!away || !seen.current) seen.current = { room, scene, mine, earned, offline, opening };
   const blank = useLong(away, FADED) && away;
 
   const layers = {
@@ -154,6 +158,8 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
             scale={small ? SMALL : large ? LARGE : 1}
             loud={!off && !away}
             cues={announce}
+            covered={opening.covered}
+            on={opening}
           />
           <Swap
             id={early ? "lobby" : "stage"}
@@ -164,15 +170,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
           </Swap>
         </section>
         <section data-part="pad" inert={away} className="flex min-h-0 min-w-0 flex-col">
-          <SeatPad
-            {...seen.current}
-            still={away}
-            blank={blank}
-            look={look}
-            check={check}
-            hideMine={hide}
-            onUse={() => setUsed(true)}
-          />
+          <SeatPad {...seen.current} still={away} blank={blank} look={look} check={check} hideMine={hide} />
         </section>
       </main>
       <div className={`absolute inset-0 z-20 ${away ? "" : "pointer-events-none"}`}>

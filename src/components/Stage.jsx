@@ -14,7 +14,7 @@
 
 import { useRef } from "react";
 import { Check, Tv, X } from "lucide-react";
-import { Avatar, AnimatedNumber, ScoreGain, Words, ON_SCENE, POINTS_FLIGHT } from "./ui.jsx";
+import { Avatar, AnimatedNumber, COVERED, ScoreGain, Words, ON_SCENE, POINTS_FLIGHT } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { beforeStart, leadersOf, rankStandings } from "../lib/model.js";
 import Glide from "./Glide.jsx";
@@ -37,6 +37,7 @@ import { RoundGate, RoundTrail } from "./kit.jsx";
  * @param {?{id: string, content: import("react").ReactNode}} [props.instead] What the page has to say itself, in the
  *   place of the game: while there is none yet, or no host.
  * @param {import("react").ReactNode} [props.corner] What the page has to say up on the right.
+ * @param {boolean} [props.covered] The question is there, but nobody sees it yet (people play from home).
  * @param {?object} [props.show] What is different for the guests of a show (show/SeatStage.jsx makes it); in a living
  *   room there is none of it.
  * @param {import("react").ReactNode} props.show.head stands in the place of the title,
@@ -46,7 +47,8 @@ import { RoundGate, RoundTrail } from "./kit.jsx";
  * @param {(question: import("react").ReactNode) => import("react").ReactNode} props.show.fit makes a question fit
  * @param {import("react").ReactNode} props.show.end who has won
  */
-export default function Stage({ room, loud = false, flying = false, instead = null, corner = null, show = null }) {
+export default function Stage(props) {
+  const { room, loud = false, flying = false, instead = null, corner = null, covered = false, show = null } = props;
   const { t } = useI18n();
   const { present, live, buzzer } = room;
   const waiting = !!present && beforeStart(present.stage);
@@ -66,7 +68,7 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
 
   // A plain function (not a component) so that what stays on screen from one stage to the
   // next really stays: only what's in the middle flies out and in, whenever `id` changes.
-  const shell = (id, children) => (
+  const shell = (id, children, hidden = false) => (
     <>
       {/* (The room for the clock stays, so that nothing moves when it goes. During the flight, there is nothing
           to read up here.) */}
@@ -98,7 +100,7 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
         </Glide>
         <div className="flex items-center justify-end gap-2">{corner}</div>
       </div>
-      <Swap id={id} still={flying} className="flex min-h-0 flex-1 flex-col justify-center">
+      <Swap id={id} still={flying} className={`flex min-h-0 flex-1 flex-col justify-center ${hidden ? COVERED : ""}`}>
         {children}
       </Swap>
       {showScoreStrip && (
@@ -288,5 +290,5 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
       </div>
     </div>
   );
-  return shell(`question-${presentQKey}`, show ? show.fit(question) : question);
+  return shell(`question-${presentQKey}`, show ? show.fit(question) : question, covered);
 }

@@ -105,8 +105,9 @@ export function useAnswer({ state, deviceId, me, on }) {
       playSound("select");
     },
     buzz() {
-      on.buzz();
+      if (on.buzz() === false) return false; // (too early: it doesn't count)
       playSound("buzz");
+      return true;
     },
   };
 }

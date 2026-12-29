@@ -12,6 +12,7 @@ import { useRef } from "react";
 import { Trophy } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import Swap from "../../Swap.jsx";
+import { COVERED } from "../../ui.jsx";
 import { useWindowSize } from "../../useWindowSize.js";
 import BigQuestion from "./BigQuestion.jsx";
 import Board from "./Board.jsx";
@@ -32,9 +33,10 @@ const EDGE = 8;
  * @param {boolean} props.loud clips are to be heard here
  * @param {number} props.scale the frame is drawn so many times as large as it is
  * @param {boolean} props.flying everybody is on the way to the first round
+ * @param {boolean} props.covered the question is there, but nobody sees it yet: not before those who play
  * @param {?{id: string, content: import("react").ReactNode}} props.instead there is no game to be seen yet
  */
-export default function BigStage({ room, loud, scale, flying, instead }) {
+export default function BigStage({ room, loud, scale, flying, covered, instead }) {
   const { t } = useI18n();
   const { w, h } = useWindowSize();
   const shape = w / h;
@@ -72,7 +74,11 @@ export default function BigStage({ room, loud, scale, flying, instead }) {
     ];
   })();
   return (
-    <Swap id={id} still={flying} className="flex min-h-0 flex-1 flex-col">
+    <Swap
+      id={id}
+      still={flying}
+      className={`flex min-h-0 flex-1 flex-col ${covered && id.startsWith("question-") ? COVERED : ""}`}
+    >
       {scene}
     </Swap>
   );

@@ -46,7 +46,7 @@ function Ready({ feed }) {
   }, [feed]);
 }
 
-function Shown({ feed, room, view, loud, scale }) {
+function Shown({ feed, room, view, loud, scale, covered }) {
   const { lang } = useI18n();
   const { present, live } = room;
 
@@ -85,6 +85,8 @@ function Shown({ feed, room, view, loud, scale }) {
             room={room}
             loud={loud}
             scale={scale}
+            covered={covered}
+            on={view === "seat" ? feed : null} // (nobody waits for a picture)
             flying={flying}
             instead={nothing ? { id: flying ? "launch" : "nothing", content: null } : null}
           />
