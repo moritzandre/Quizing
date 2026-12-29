@@ -6,7 +6,7 @@
    where there is hardly more room than for the card itself.
    ==================================================================== */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DoorOpen, Hand, HeartHandshake, LoaderCircle, Unlink, Unplug, WifiOff } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { fmtClock } from "../../../lib/model.js";
@@ -98,9 +98,25 @@ function AgainButton({ kind, since, busy, onKnock }) {
   );
 }
 
+/** So long (ms) the two words stay after the host has taken them away: mostly the answer is right behind that. */
+const LINGER = 400;
+
+/** What was there a moment ago, if there is nothing now. */
+function useLinger(now) {
+  const [last, setLast] = useState(now);
+  if (now && now !== last) setLast(now);
+  useEffect(() => {
+    if (now) return;
+    const id = setTimeout(() => setLast(null), LINGER);
+    return () => clearTimeout(id);
+  }, [now]);
+  return now ?? last;
+}
+
 /** They have asked. Now both have the same two words in front of them, so nobody lets in the wrong one. */
-function Waiting({ word, onChange }) {
+function Waiting({ word: now, onChange }) {
   const { t } = useI18n();
+  const word = useLinger(now);
   const text = `show.panel.door.${word ? "waiting" : "nobody"}`;
   return (
     <div className={CARD}>

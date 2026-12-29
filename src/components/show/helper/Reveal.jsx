@@ -44,6 +44,7 @@ export default function Reveal({ data, question, closing, className = "", onClic
           {{ press: has, counting: t("show.panel.reveal.counting") }[word] ?? children}
         </span>
         <span
+          aria-hidden={!below}
           className={`grid text-xs font-medium transition-[grid-template-rows,opacity] duration-300 ease-glide ${below ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0"}`}
         >
           <span className="min-h-0 overflow-hidden">
