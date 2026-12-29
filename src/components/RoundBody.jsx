@@ -25,7 +25,7 @@ import {
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { accentFor, optionsFor, AnimatedNumber, Avatar, Words, ON_SCENE, SCENE_PLATE } from "./ui.jsx";
 import { GuessGrid, TraitLegend, AnyQuote, AnyColors } from "./anythingleTraits.jsx";
-import { Faces, Outcome, OutcomeStrip } from "./Outcome.jsx";
+import { Faces, Outcome as OutcomeList, OutcomeStrip } from "./Outcome.jsx";
 import { Check, X, Target } from "lucide-react";
 import Glide from "./Glide.jsx";
 import MorphImage from "./MorphImage.jsx";
@@ -87,6 +87,10 @@ const Letter = ({ on = false, children }) => (
     <span className="text-[0.7em]">{children}</span>
   </span>
 );
+
+/** Who answered what: a list, or chips where so many rows would make all of it small. */
+const Outcome = ({ fitted, ...how }) =>
+  fitted && how.rows.length > 6 ? <OutcomeStrip {...how} brief className="mt-4" /> : <OutcomeList {...how} />;
 
 /**
  * @param {object} props
@@ -150,7 +154,7 @@ export default function RoundBody({
   const answer = revealed && reveal?.answer != null ? reveal.answer : null;
   // Who answered what, and what it earned them. (Only sent once the answer is out.)
   const results = (revealed && reveal?.results) || [];
-  const how = { type, rows: results, players, base: q.points };
+  const how = { type, rows: results, players, base: q.points, fitted };
   const said = Object.fromEntries(results.map((r) => [r.id, r.said]));
   const worth = !revealed && !review && value > 0 && (
     <span
@@ -359,6 +363,9 @@ export default function RoundBody({
     // Before reveal, show the street view (the puzzle) if the question has one;
     // on reveal switch to the map so the answer location is shown.
     const showStreet = !revealed && mapillaryEmbedUrl(q.street);
+    // There is room for who was how close from the start, so that the map stays as it is. (Unless there is so little of it
+    // that the question needs it more.)
+    const kept = compact ? "min-h-14" : players.length > 5 ? "min-h-[max(8rem,20vh)]" : "min-h-[max(6rem,15.5vh)]";
     return (
       <div className="flex h-full min-h-0 flex-col text-center">
         {q.q && (
@@ -384,12 +391,7 @@ export default function RoundBody({
             />
           )}
         </div>
-        {/* there is room for who was how close from the start, so that the map stays as it is */}
-        <div
-          className={`flex shrink-0 flex-col items-center justify-center gap-2 pt-2 ${
-            compact ? "min-h-14" : players.length > 5 ? "min-h-[max(8rem,20vh)]" : "min-h-[max(6rem,15.5vh)]"
-          }`}
-        >
+        <div className={`flex shrink-0 flex-col items-center justify-center gap-2 pt-2 ${fitted ? "" : kept}`}>
           {ans?.name && <p className={answerLook}>{ans.name}</p>}
           <OutcomeStrip {...how} />
         </div>
@@ -561,7 +563,7 @@ export default function RoundBody({
     return (
       <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        <div className="qn-arrive mt-8 w-full" style={{ "--after": "0.3s" }}>
+        <div className={`qn-arrive ${fitted ? "mt-4" : "mt-8"} w-full`} style={{ "--after": "0.3s" }}>
           <SpectrumBar
             left={q.left}
             right={q.right}
@@ -573,11 +575,13 @@ export default function RoundBody({
           />
         </div>
         {revealed && reveal?.target != null && (
-          <p className={`${answerCls} md:text-3xl`}>{t("play.spectrumTargetAt", { n: reveal.target })}</p>
+          <p className={`${fitted ? `${answerLook} mt-2` : answerCls} md:text-3xl`}>
+            {t("play.spectrumTargetAt", { n: reveal.target })}
+          </p>
         )}
-        {/* (everybody stands on the scale already: where ten rows would make all of it small, chips are enough) */}
-        {fitted && results.length > 6 ? (
-          <OutcomeStrip {...how} brief after="1.4s" className="mt-5" />
+        {/* (everybody stands on the scale already: where there is little room, chips are enough) */}
+        {fitted ? (
+          <OutcomeStrip {...how} brief={results.length > 4} after="1.4s" className="mt-4" />
         ) : (
           <Outcome {...how} />
         )}

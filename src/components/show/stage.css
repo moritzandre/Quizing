@@ -41,6 +41,10 @@
 .dark .qn-seat .qn-fitted h2:not(.farm .qn-headline) {
   background: color-mix(in srgb, var(--color-stone-950) 74%, transparent);
 }
+/* (The light that wanders along a scale is cut off at both ends: when it is tried out what fits, it takes no room.) */
+.qn-double .qn-seek {
+  display: none;
+}
 /* (Leaflet gives every picture among its markers the width it comes with, and a hat would no longer fit its head) */
 .qn-stage .leaflet-container .leaflet-marker-pane img {
   width: revert-layer;
