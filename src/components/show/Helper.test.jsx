@@ -339,6 +339,16 @@ describe("a helper in front of the door", () => {
     expect(says("in", "in", over)).toContain("Theshowisover");
   });
 
+  it("is mostly the host themselves in a dock in OBS: they aren't thanked for helping, but told what to do", () => {
+    const says = (standing, was, more) => words(at(standing, was, { dock: true }, more));
+    expect(says("new", null)).toContain("Your dock for the show");
+    expect(says("waiting", "asked")).toMatch(/One more click in the studio.*Your dock is knocking there/);
+    expect(says("waiting", "asked", { alive: false })).toContain("Open the studio");
+    expect(says("old", null)).toContain("There is a new link for your mods in the studio.");
+    const over = { alive: false, live: null, show: { cover: { card: "thanks", until: null } } };
+    expect(says("in", "in", over)).toContain("This dock can stay where it is.");
+  });
+
   it("is told what to do about a link that has lost its last part", () => {
     for (const room of [null, roomAt("lobby", { status: "error", me: { id: null, standing: null } })])
       expect(letters(draw(room))).toContain("Openyourinvitationoncemore");

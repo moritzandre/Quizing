@@ -218,6 +218,17 @@ export const PANEL = {
     "show.panel.door.back.why": "Stay here, it goes on by itself.",
     "show.panel.door.over": "The show is over",
     "show.panel.door.over.why": "Thanks for helping! You can close this page now.",
+    // … and what is said otherwise in a dock in OBS, where it is mostly the host who reads it
+    "show.panel.door.hello.dock": "Your dock for the show",
+    "show.panel.door.hello.why.dock":
+      "Reveal answers, go on, judge, take a break, let guests in: all of that without leaving OBS.",
+    "show.panel.door.waiting.dock": "One more click in the studio",
+    "show.panel.door.waiting.why.dock":
+      "Your dock is knocking there, under “Mods”, with the same two words. Let it in.",
+    "show.panel.door.nobody.why.dock": "Open the studio, and it goes on here.",
+    "show.panel.door.old.why.dock":
+      "There is a new link for your mods in the studio. Put it into OBS: menu “Docks”, “Custom Browser Docks”.",
+    "show.panel.door.over.why.dock": "This dock can stay where it is. Its link works next time, too.",
     // a helper who is in
     "show.panel.helper.window": "Quiz Night: for mods only",
     "show.panel.helper.panel": "Chats, guests and breaks",
@@ -438,6 +449,16 @@ export const PANEL = {
     "show.panel.door.back.why": "Bleib hier, es geht von allein weiter.",
     "show.panel.door.over": "Die Show ist vorbei",
     "show.panel.door.over.why": "Danke fürs Mithelfen! Du kannst die Seite jetzt schließen.",
+    "show.panel.door.hello.dock": "Dein Dock für die Show",
+    "show.panel.door.hello.why.dock":
+      "Auflösen, weiter, werten, Pause machen, Gäste reinlassen: alles, ohne OBS zu verlassen.",
+    "show.panel.door.waiting.dock": "Noch ein Klick im Studio",
+    "show.panel.door.waiting.why.dock":
+      "Dort klopft dein Dock bei „Mods“ an, mit denselben zwei Wörtern. Lass es rein.",
+    "show.panel.door.nobody.why.dock": "Öffne das Studio, dann geht es hier weiter.",
+    "show.panel.door.old.why.dock":
+      "Im Studio gibt es einen neuen Link für deine Mods. Trag ihn in OBS ein: Menü „Docks“, „Benutzerdefinierte Browser-Docks“.",
+    "show.panel.door.over.why.dock": "Das Dock kann hier bleiben. Sein Link gilt auch beim nächsten Mal.",
     "show.panel.helper.window": "Quiz Night: nur für Mods",
     "show.panel.helper.panel": "Chats, Gäste und Pausen",
     "show.panel.helper.lobby": "Gerade läuft kein Quiz. Sobald der Host eins startet, führst du von hier aus mit.",

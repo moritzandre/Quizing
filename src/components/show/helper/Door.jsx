@@ -3,7 +3,8 @@
    --------------------------------------------------------------------
    Who are you, please wait, not this time, it's over: always one thing to
    know, and at most one thing to do. In a tab, on a phone, and in OBS,
-   where there is hardly more room than for the card itself.
+   where there is hardly more room than for the card itself. It is mostly
+   the host who sits there, so some things are said in other words.
    ==================================================================== */
 
 import { useEffect, useState } from "react";
@@ -35,6 +36,16 @@ const HEADLINE = "text-balance text-2xl font-bold leading-tight tracking-tight";
 const WHY = "mt-2 text-pretty text-stone-700 dark:text-stone-200";
 const SMALL = "text-pretty text-xs leading-snug text-stone-600 dark:text-stone-300";
 
+/** The texts of the door: `say("over")`. A few of them have a version for a dock in OBS. */
+function useSay(dock) {
+  const { t } = useI18n();
+  return (key) => {
+    const inDock = `show.panel.door.${key}.dock`;
+    const says = dock ? t(inDock) : inDock;
+    return says === inDock ? t(`show.panel.door.${key}`) : says;
+  };
+}
+
 /** What the button says that knocks. (Mostly the host's page answers at once, so nothing flies away for that.) */
 function KnockButton({ busy, disabled, waits, children, ...props }) {
   const { t } = useI18n();
@@ -54,8 +65,7 @@ function KnockButton({ busy, disabled, waits, children, ...props }) {
   );
 }
 
-function Form({ name: before, busy, onKnock }) {
-  const { t } = useI18n();
+function Form({ say, name: before, busy, onKnock }) {
   const [name, setName] = useState(before);
   return (
     <form
@@ -66,11 +76,11 @@ function Form({ name: before, busy, onKnock }) {
       }}
     >
       <h2 className={HEADLINE}>
-        <Words text={t("show.panel.door.hello")} />
+        <Words text={say("hello")} />
       </h2>
-      <p className={WHY}>{t("show.panel.door.hello.why")}</p>
+      <p className={WHY}>{say("hello.why")}</p>
       <label className="mt-4 block text-left">
-        <span className="mb-1 block text-sm font-semibold">{t("show.panel.door.name")}</span>
+        <span className="mb-1 block text-sm font-semibold">{say("name")}</span>
         <input
           type="text"
           autoComplete="nickname"
@@ -81,20 +91,19 @@ function Form({ name: before, busy, onKnock }) {
         />
       </label>
       <KnockButton type="submit" busy={busy} disabled={!name.trim()}>
-        {t("show.panel.door.ask")}
+        {say("ask")}
       </KnockButton>
-      <p className={`mt-3 ${SMALL}`}>{t("show.panel.door.data")}</p>
+      <p className={`mt-3 ${SMALL}`}>{say("data")}</p>
     </form>
   );
 }
 
 /** Knock again, as soon as the host can hear it. */
-function AgainButton({ kind, since, busy, onKnock }) {
-  const { t } = useI18n();
+function AgainButton({ say, kind, since, busy, onKnock }) {
   const left = useUntil(kind === "left" ? null : since + PATIENCE, Date.now);
   return (
     <KnockButton type="button" busy={busy} waits={left > 0} onClick={onKnock}>
-      {t(`show.panel.door.${BACK_IN[kind]}`)}
+      {say(BACK_IN[kind])}
       {left > 0 && <span className="tabular-nums">({fmtClock(left)})</span>}
     </KnockButton>
   );
@@ -116,31 +125,29 @@ function useLinger(now) {
 }
 
 /** They have asked. Now both have the same two words in front of them, so nobody lets in the wrong one. */
-function Waiting({ word: now, onChange }) {
-  const { t } = useI18n();
+function Waiting({ say, word: now, onChange }) {
   const word = useLinger(now);
-  const text = `show.panel.door.${word ? "waiting" : "nobody"}`;
+  const text = word ? "waiting" : "nobody";
   return (
     <div className={CARD}>
       <h2 className={HEADLINE}>
-        <Words key={text} text={t(text)} />
+        <Words key={text} text={say(text)} />
       </h2>
       {word && <LetterTiles compact letters={word} className="mb-3 mt-5" />}
-      <p className={WHY}>{t(`${text}.why`)}</p>
+      <p className={WHY}>{say(`${text}.why`)}</p>
       <button
         type="button"
         onClick={onChange}
         className={`mt-3 rounded-md px-2 py-1.5 text-sm font-semibold text-stone-600 underline decoration-current/40 underline-offset-2 hover:decoration-current dark:text-stone-300 ${FOCUS}`}
       >
-        {t("show.panel.door.change")}
+        {say("change")}
       </button>
     </div>
   );
 }
 
 /** One thing to know, and perhaps the way back in. */
-function Notice({ kind, since, busy, onKnock }) {
-  const { t } = useI18n();
+function Notice({ say, kind, ...again }) {
   const Icon = ICONS[kind];
   return (
     <div className="flex w-full flex-col items-center gap-3">
@@ -149,10 +156,10 @@ function Notice({ kind, since, busy, onKnock }) {
       </span>
       <div className={CARD}>
         <h2 className={HEADLINE}>
-          <Words text={t(`show.panel.door.${kind}`)} />
+          <Words text={say(kind)} />
         </h2>
-        <p className={WHY}>{t(`show.panel.door.${kind}.why`)}</p>
-        {BACK_IN[kind] && <AgainButton kind={kind} since={since} busy={busy} onKnock={onKnock} />}
+        <p className={WHY}>{say(`${kind}.why`)}</p>
+        {BACK_IN[kind] && <AgainButton say={say} kind={kind} {...again} />}
       </div>
     </div>
   );
@@ -162,9 +169,10 @@ function Notice({ kind, since, busy, onKnock }) {
  * @param {object} props
  * @param {ReturnType<import("./useSteps.js").useSteps>} props.steps
  * @param {?string} props.word Two words that the host sees as well; null = the host hasn't heard us yet, or is gone.
+ * @param {boolean} props.dock It is a dock in OBS.
  */
-export default function Door({ steps, word }) {
-  const { t } = useI18n();
+export default function Door({ steps, word, dock }) {
+  const say = useSay(dock);
   const { page, name, since, busy, long, knock } = steps;
   const [changing, setChanging] = useState(false); // (they have asked, and want to give another name)
   const shown = page === "back" && !long ? "connecting" : page === "waiting" && changing ? "form" : page;
@@ -175,10 +183,11 @@ export default function Door({ steps, word }) {
           className={`qn-arrive flex items-center gap-2.5 text-lg font-semibold ${ON_SCENE}`}
           style={{ "--after": "0.4s" }}
         >
-          <LoaderCircle size={22} className="motion-safe:animate-spin" /> {t("show.panel.door.moment")}
+          <LoaderCircle size={22} className="motion-safe:animate-spin" /> {say("moment")}
         </p>
       ) : shown === "form" ? (
         <Form
+          say={say}
           name={name}
           busy={busy}
           onKnock={(next) => {
@@ -187,9 +196,9 @@ export default function Door({ steps, word }) {
           }}
         />
       ) : shown === "waiting" ? (
-        <Waiting word={word} onChange={() => setChanging(true)} />
+        <Waiting say={say} word={word} onChange={() => setChanging(true)} />
       ) : (
-        <Notice kind={shown} since={since} busy={busy} onKnock={() => knock(name)} />
+        <Notice say={say} kind={shown} since={since} busy={busy} onKnock={() => knock(name)} />
       )}
     </Swap>
   );
