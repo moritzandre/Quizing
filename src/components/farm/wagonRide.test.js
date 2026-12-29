@@ -56,6 +56,10 @@ describe("the timetable", () => {
     expect(seen).toHaveLength(heard.length);
     heard.sort((a, b) => a - b).forEach((at, i) => expect(seen[i]).toBeCloseTo(at, 5));
   });
+
+  it("lets the hay rustle when somebody lands in it (if there are five of them; others come in between)", () => {
+    RIDE.hay.forEach((at, i) => expect(leapAt(i, RIDE.hay.length) + LEAP).toBeCloseTo(at, 5));
+  });
 });
 
 describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
@@ -151,6 +155,12 @@ describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
       }
       expect(drive.stateAt(TIMES.summer, vehicle, goal).dog.behind).toBe(0);
     }
+  });
+
+  it("shows the dog barking when it is to be heard", () => {
+    const vehicle = { long: 84, length: 84 + GAP + NOSE };
+    for (const at of RIDE.barks)
+      expect(drive.stateAt(at, vehicle, { x: 20, y: H * 0.91 }).dog.pose, `at ${at} s`).toBe("bark");
   });
 
   it("knows where the road is white, so that the shadow is blue there and nowhere else", () => {

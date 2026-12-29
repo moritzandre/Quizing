@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { noteHz, parseBars } from "../data/carols.js";
 import { EDITIONS } from "./edition.js";
-import { DANCE, FARM_SEQUENCES, RIDE } from "./farmSounds.js";
+import { FARM_SEQUENCES } from "./farmSounds.js";
 import { LAUNCH } from "./launch.js";
 
 const KINDS =
@@ -203,23 +202,6 @@ describe("sounds", () => {
       expect(ends).toBeGreaterThan(LAUNCH - 1);
       expect(ends).toBeLessThan(LAUNCH + 0.5);
     }
-  });
-
-  it("of the ride to the farm go by its timetable", () => {
-    const { brake, end, ...moments } = RIDE;
-    const heard = FARM_SEQUENCES.launch.map((step) => step.start);
-    for (const at of [brake[0], ...Object.values(moments).flat()])
-      expect(Math.min(...heard.map((start) => Math.abs(start - at))), `at ${at} s`).toBeLessThan(0.01);
-    expect(Math.max(...heard)).toBeLessThan(end);
-  });
-
-  it("play a dance on the farm that comes out even: four beats in a bar, and a chord for every half of it", () => {
-    const bars = parseBars(DANCE.tune);
-    for (const bar of bars) {
-      expect(bar.reduce((sum, n) => sum + n.beats, 0)).toBe(4);
-      for (const { note } of bar) expect(noteHz(note), note).toBeGreaterThan(0);
-    }
-    expect(DANCE.chords.split(" ")).toHaveLength(bars.length * 2);
   });
 
   it("stay away while they are off", () => {

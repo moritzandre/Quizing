@@ -233,8 +233,9 @@ function tremble(ac, osc, { hz, cents, at, dur }) {
 }
 
 /** A wooden flute: every note begins with a breath, and a long one trembles once it is there. */
-function flute(ac, out, { freq, to, at, dur = 0.3, gain = 0.1 }) {
-  const osc = tone(ac, out, { freq, to, at, dur, type: "triangle", gain, swell: 0.03, hold: Math.max(0, dur - 0.1) });
+function flute(ac, out, { freq, to, at, dur = 0.3, gain = 0.1, shape }) {
+  const hold = shape ? 0 : Math.max(0, dur - 0.1);
+  const osc = tone(ac, out, { freq, to, at, dur, type: "triangle", gain, swell: 0.03, hold, shape });
   if (dur > 0.35) tremble(ac, osc, { hz: 5.2, cents: 14, at: at + 0.18, dur: dur - 0.18 });
   noise(ac, out, { at, dur: 0.08, gain: gain * 0.4, filter: "bandpass", freq: freq * 2, q: 2 });
 }
