@@ -81,6 +81,8 @@ const PIECE = 256;
 /** When the sky turns into the one behind the hilltop, and when the winter's sun goes down before that. */
 const TURN = [8.55, 9.55];
 const SUNSET = [8.1, 8.95];
+/** So many seconds before something comes into the picture it is time to get it painted (`late`). */
+const SOON = 2.5;
 
 /**
  * @param {{W: number, H: number, u: number, night: boolean}} home What a scene hands to its painters.
@@ -109,6 +111,13 @@ export function createCountry(home, { long = VEHICLE } = {}) {
       : x;
   };
   const turn = (t) => W + veil.zone * 0.6 - (W + veil.zone * 1.2) * clamp((t - TURN[0]) / (TURN[1] - TURN[0]), 0, 1);
+
+  /** When a season comes into the picture. */
+  const comes = (season) => {
+    let t = 0;
+    while (t < TIMES.jump && frontOf(season, t, road.cameraAt(t)) - veil.zone / 2 > W) t += 0.05;
+    return t;
+  };
 
   /** Which part of a layer can be seen in the dress of a season, over the whole ride. */
   const reach = (season, pace) => {
@@ -182,6 +191,8 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     puffs: () => inSteps(paintPuffs(home)),
     geese: () => paintGeese(night),
   });
+  /** By when everything up to a picture has to be there. */
+  const due = [...YEAR.slice(1).map((season) => [`middle ${season}`, comes(season)]), ["geese", TIMES.slips[0]]];
   const stars = twinkles(home, "spring");
 
   /* ---- drawing ---- */
@@ -197,7 +208,7 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     draw(ctx, names[first]);
     for (const name of names.slice(first + 1)) {
       const x = place(name);
-      if (x - veil.zone / 2 < W) veil.sweep(ctx, x, (c) => draw(c, name), kind);
+      if (x - veil.zone / 2 < W) veil.sweep(ctx, x, (c) => draw(c, name), kind, name);
     }
   };
 
@@ -350,6 +361,8 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     get ready() {
       return art.has("life");
     },
+    /** Something that will soon come into the picture isn't painted yet. @param {number} t As in `drawBehind`. */
+    late: (t) => due.some(([name, at]) => t > at - SOON && !art.has(name)),
     /** One of the pictures; whatever isn't finished yet is painted on the spot. */
     get: art.get,
     /** The road on the screen at second t: a function that says for every x how far down it is. */

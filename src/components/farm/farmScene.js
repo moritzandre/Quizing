@@ -226,6 +226,10 @@ const farm = {
     if (coming) paintAhead(true);
     return valley;
   },
+  /** Nothing is missing. */
+  get painted() {
+    return !coming;
+  },
   /** What everything in it goes by, see Now in farmLife.js. */
   now,
   /** Where sun or moon stand over it, on the screen, and how big they are: {x, y, r}. */

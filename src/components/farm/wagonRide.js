@@ -39,9 +39,13 @@ const DAWN = 10;
 /** From now on nothing but the valley is to be seen. */
 const HOME = LAND + 0.4;
 
-/** How long painting in advance may hold up a frame (ms): while everybody waits, and when it is needed soon. */
+/**
+ * How long painting in advance may hold up a frame (ms): while everybody waits, when they are on their way already, and
+ * when a slow device gets into difficulties. (Many frames that take a bit longer are better than one that stands still.)
+ */
 const ASIDE = 4;
 const SOON = 8;
+const LATE = 24;
 /** How much of it is done in one go (ms). */
 const PORTION = 2;
 
@@ -121,10 +125,25 @@ export function createFlight(fx, wagon) {
     }
   }
 
+  /**
+   * The landing has to be rehearsed as well: a graphics card takes up to 50 ms for a way of drawing that is new to it.
+   * That needs a valley to land in, and on a screen that begins at the station it is painted last.
+   */
+  const tryLanding = (own, farm) => {
+    if (own.tried || own.jobs.length || !farm.painted) return;
+    own.tried = true;
+    drawArrival(makeCanvas(own.home.W, own.home.H).getContext("2d"), (LAND + HOME) / 2, own, farm);
+  };
+
   /** Goes on with it. @param {number} until performance.now() */
   const work = (until) => {
     const { jobs } = trip;
     while (jobs.length && performance.now() < until) if (jobs[0].next().done) jobs.shift();
+  };
+
+  const patience = ({ country }, t) => {
+    if (since === null) return ASIDE;
+    return country.late(t) ? LATE : SOON;
   };
 
   /** The country, the way through it, and what still has to be painted: for this size and theme. */
@@ -205,10 +224,10 @@ export function createFlight(fx, wagon) {
       drawDawn(ctx, farm);
       country.drawSun(ctx, country.sunHome(1, farm.disc), now.snap);
     }
-    country.veil.fade(ctx, f, (sheet) => farm.sky(sheet));
+    country.veil.fade(ctx, f, (sheet) => farm.sky(sheet), "sky");
     farm.land(ctx, risen(t, home.H), (layer) => wagon.draw(layer, valley, now));
     farm.sparks(ctx);
-    country.veil.fade(ctx, f, (sheet) => farm.air(sheet));
+    country.veil.fade(ctx, f, (sheet) => farm.air(sheet), "air");
   };
 
   /** Whoever joins gets a longer wagon. The tractor stays where it is at first, and then pulls it on by that much. */
@@ -292,7 +311,8 @@ export function createFlight(fx, wagon) {
       crowd.step(dt, now.t, since === null ? null : t);
       if (t < LAND) wagon.stir(fx, stateAt(t, own, now), dt, scenery);
       else wagon.emit(fx, farm.valley, now, dt);
-      if (t < IN_SIGHT) work(performance.now() + (since === null ? ASIDE : SOON));
+      if (since === null) tryLanding(own, farm);
+      if (t < IN_SIGHT) work(performance.now() + patience(own, t));
     },
 
     /**

@@ -189,6 +189,8 @@ describe("everybody", () => {
 // (it takes a second or two to paint what a game needs, and on a busy machine more than that)
 describe("an evening on the farm", { timeout: 40000 }, () => {
   let now = 0; // ms on the simulated clock
+  let effort = 0; // how much later it is after each look at it (painters take one after every few strokes) …
+  let spent = 0; // … and how much that has been in this picture
   let next = null; // what wants to be drawn next
   let night = false;
   let still = false;
@@ -269,9 +271,9 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
   /** Lets the clock run on for some seconds, with so many pictures in each of them. @returns {object} See `faces`. */
   const play = (seconds, fps = 10, look = () => {}) => {
     for (let k = 1; k <= seconds * fps; k++) {
-      now += 1000 / fps;
+      now += Math.max(1000 / fps, spent);
       const draw = next;
-      [next, seen] = [null, []];
+      [next, seen, spent] = [null, [], 0];
       draw?.(now);
       look(k / fps);
     }
@@ -310,7 +312,7 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
       documentElement: { dataset: {}, classList: { contains: (name) => name === "dark" && night } },
     });
     vi.stubGlobal("window", { matchMedia: () => ({ matches: still }) });
-    vi.stubGlobal("performance", { now: () => now });
+    vi.stubGlobal("performance", { now: () => now + (spent += effort) });
     vi.stubGlobal("requestAnimationFrame", (draw) => ((next = draw), 1));
     vi.stubGlobal("cancelAnimationFrame", () => (next = null));
     vi.resetModules();
@@ -323,6 +325,7 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
     show(UPRIGHT, { anew: true });
   });
   afterEach(() => {
+    effort = 0;
     expect(odd.splice(0).slice(0, 3)).toEqual([]);
   });
   afterAll(() => {
@@ -362,6 +365,18 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
     gather(4);
     cue("launch");
     for (const there of often) expect(far(play(1, 1), there)).toBeLessThan(7);
+  });
+
+  it("a slow device that has only just come gets everything painted in time", () => {
+    goHome();
+    effort = 1; // about five times slower than the laptop on which this has been written
+    show(SCREENS.phone, { dark: true });
+    gather(8);
+    cue("launch");
+    play(0.1, 30); // (the station can't wait any longer)
+    let worst = 0;
+    play(9.2, 30, () => (worst = Math.max(worst, spent)));
+    expect(worst).toBeLessThan(45);
   });
 
   it("the ride begins again if the host comes back, and can be cut short", () => {
