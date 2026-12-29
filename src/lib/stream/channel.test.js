@@ -102,7 +102,8 @@ describe("how a chat is doing", () => {
   it("only claims to know how far it is behind when enough people have said so", () => {
     const at = (measured, delays = {}) =>
       behindOf("mara", { settings: { delays }, channels: { mara: { delay: 8.4, measured } } });
-    expect(at(2)).toEqual({ how: "unknown", seconds: null });
+    expect(at(0)).toEqual({ how: "unknown", seconds: null });
+    expect(at(2)).toEqual({ how: "few", seconds: null, many: 2 });
     expect(at(3)).toEqual({ how: "measured", seconds: 8 });
     expect(at(3, { mara: 0 })).toEqual({ how: "hand", seconds: 0 });
     for (const nobody of ["ben", "constructor", "__proto__"])

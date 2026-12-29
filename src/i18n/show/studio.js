@@ -41,7 +41,7 @@ export const STUDIO = {
     "show.studio.way.chat": "Me against my chat",
     "show.studio.way.chat.how": "You play along, and your whole chat plays against you.",
     "show.studio.way.guests": "Guests, each with their chat",
-    "show.studio.way.guests.how": "Several streamers at one table, and their chats play, too.",
+    "show.studio.way.guests.how": "Several people at one table. Whoever streams brings their chat.",
     "show.studio.way.host": "I ask, the chat plays",
     "show.studio.way.host.how": "You read the questions out and see the answers. Your chat does the guessing.",
     "show.studio.me": "You",
@@ -95,6 +95,10 @@ export const STUDIO = {
     "show.studio.behind.hand": "Your viewers see everything {n} s late, as you have set it.",
     "show.studio.behind.unknown":
       "How late your viewers see everything is measured before the start: they type a number they see in the picture.",
+    "show.studio.behind.few":
+      "{n} people have typed the number they see in the picture. It takes three to know how late your viewers see everything.",
+    "show.studio.behind.few.one":
+      "One person has typed the number they see in the picture. It takes three to know how late your viewers see everything.",
     "show.studio.behind.far":
       "That is a lot, and it makes every question longer. Low latency in your channel's stream settings helps.",
     "show.studio.rule.emotes": "Your chat only allows emotes. Nobody can type A or B.",
@@ -115,10 +119,10 @@ export const STUDIO = {
     "show.studio.short.slow": "slow mode, {n} s",
     "show.studio.short.verySlow": "slow mode, {n} s",
     "show.studio.short.unique": "nothing twice",
-    "show.studio.few":
-      "Only {n} people answered the last question. A chat that small loses to you nearly every time. If they are friends, let them play as guests next time: then everybody answers for themselves.",
-    "show.studio.few.one":
-      "Only one person answered the last question. A chat that small loses to you nearly every time. If it is a friend, let them play as a guest next time.",
+    "show.studio.hideChat":
+      "Hide your chat while a question is open, and switch off whatever reads it aloud: your viewers' answers are in there. Whatever else they write is beside the game, under “Messages”.",
+    "show.studio.alone":
+      "Only one person answered the last question, and one alone loses to you nearly every time. If it is a friend, let them play as a guest next time.",
     "show.studio.name": "Your name in the picture",
     "show.studio.name.hint": "same as your channel",
     "show.studio.look": "Change your character",
@@ -579,7 +583,7 @@ export const STUDIO = {
     "show.studio.way.chat": "Ich gegen meinen Chat",
     "show.studio.way.chat.how": "Du rätst mit, und dein ganzer Chat spielt gegen dich.",
     "show.studio.way.guests": "Gäste, jeder mit seinem Chat",
-    "show.studio.way.guests.how": "Mehrere Streamer an einem Tisch, und ihre Chats spielen mit.",
+    "show.studio.way.guests.how": "Mehrere Leute an einem Tisch. Wer streamt, bringt seinen Chat mit.",
     "show.studio.way.host": "Ich frage, der Chat spielt",
     "show.studio.way.host.how": "Du liest vor und siehst die Antworten. Geraten wird im Chat.",
     "show.studio.me": "Du",
@@ -633,6 +637,10 @@ export const STUDIO = {
     "show.studio.behind.hand": "Deine Zuschauer sehen alles {n} s später, so hast du es eingestellt.",
     "show.studio.behind.unknown":
       "Wie viel später deine Zuschauer alles sehen, wird vor dem Start gemessen: Sie tippen eine Zahl aus dem Bild ab.",
+    "show.studio.behind.few":
+      "Erst {n} Leute haben die Zahl aus dem Bild abgetippt. Ab drei steht fest, wie viel später deine Zuschauer alles sehen.",
+    "show.studio.behind.few.one":
+      "Erst eine Person hat die Zahl aus dem Bild abgetippt. Ab drei steht fest, wie viel später deine Zuschauer alles sehen.",
     "show.studio.behind.far":
       "Das ist viel und macht jede Frage länger. Es hilft die niedrige Latenz in den Stream-Einstellungen deines Kanals.",
     "show.studio.rule.emotes": "In deinem Chat sind nur Emotes erlaubt. So kann niemand A oder B schreiben.",
@@ -655,10 +663,10 @@ export const STUDIO = {
     "show.studio.short.slow": "langsamer Modus, {n} s",
     "show.studio.short.verySlow": "langsamer Modus, {n} s",
     "show.studio.short.unique": "nichts doppelt",
-    "show.studio.few":
-      "Auf die letzte Frage haben nur {n} Leute geantwortet. Ein so kleiner Chat verliert fast jedes Mal gegen dich. Sind es Freunde, lass sie nächstes Mal als Gäste mitspielen: Dann antwortet jeder für sich.",
-    "show.studio.few.one":
-      "Auf die letzte Frage hat nur eine Person geantwortet. Ein so kleiner Chat verliert fast jedes Mal gegen dich. Unter Freunden spielt es sich als Gast besser.",
+    "show.studio.hideChat":
+      "Blende deinen Chat aus, solange eine Frage läuft, und schalt ab, was ihn vorliest: Da stehen die Antworten deiner Zuschauer. Was sie sonst schreiben, liest du neben dem Spiel unter „Nachrichten“.",
+    "show.studio.alone":
+      "Auf die letzte Frage hat nur eine Person geantwortet, und eine allein verliert fast jedes Mal gegen dich. Unter Freunden spielt es sich als Gast besser.",
     "show.studio.name": "Dein Name im Bild",
     "show.studio.name.hint": "wie dein Kanal",
     "show.studio.look": "Figur ändern",

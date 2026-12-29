@@ -30,6 +30,14 @@ describe("one of several options", () => {
     expect(ballot.tally("c")).toMatchObject({ value: 2, counts: [0, 1, 3] });
   });
 
+  it("goes to the right one when there are as many votes for it, but never against more votes", () => {
+    const ballot = openBallot(cities);
+    cast(ballot, "a:A b:B");
+    expect(ballot.tally("c").value).toBe(1);
+    cast(ballot, "c:A");
+    expect(ballot.tally("c").value).toBe(0);
+  });
+
   it("is nothing without a vote", () => {
     const ballot = openBallot(cities);
     expect(ballot.tally("c")).toMatchObject({ voters: 0, value: null, counts: [0, 0, 0], share: null });
@@ -65,6 +73,18 @@ describe("guesses", () => {
     expect(ballot.tally("c").value).toBe(1964);
   });
 
+  it("are the one of two that was there first, or two people would always guess too low", () => {
+    for (const [said, value] of [
+      ["a:88 b:52", 88],
+      ["a:52 b:88", 52],
+      ["a:10 b:88 c:52 d:90", 88],
+    ]) {
+      const ballot = openBallot({ phase: "number", unit: "" });
+      cast(ballot, said);
+      expect(ballot.tally("c").value).toBe(value);
+    }
+  });
+
   it("on the map are where the fingers are close together", () => {
     const ballot = openBallot({ phase: "map" });
     cast(ballot, "a:N2 b:M2 c:M3 d:N3 e:X9 f:A1");
@@ -75,6 +95,15 @@ describe("guesses", () => {
 
 describe("words", () => {
   const paris = { phase: "text", answers: ["Paris"] };
+
+  it("are the right one if as many have said something else", () => {
+    const ballot = openBallot(paris);
+    cast(ballot, "a:Rome b:Madrid c:Paris d:Vienna");
+    expect(ballot.tally("c")).toMatchObject({ value: "Paris", share: 1 / 4 });
+    expect(ballot.tally("c").top[0]).toMatchObject({ said: "Paris", right: true });
+    cast(ballot, "e:Rome");
+    expect(ballot.tally("c").value).toBe("Rome");
+  });
 
   it("are what most have said, however they have written it", () => {
     const ballot = openBallot(paris);

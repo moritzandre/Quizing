@@ -106,8 +106,6 @@ export const timeSpan = (minutes) =>
     .filter(([, long]) => minutes % long === 0)
     .map(([unit, long]) => ({ unit, n: minutes / long }))[0];
 
-/** Fewer people than this who write are a chat that comes last nearly every time (tried with 5 against 1 to 4 players). */
-export const FEW = 8;
 /** Further behind than this (seconds), and every question drags on. */
 export const FAR_BEHIND = 15;
 
@@ -115,11 +113,13 @@ export const FAR_BEHIND = 15;
  * How far a chat is behind.
  * @param {string} login
  * @param {{settings: {delays: Record<string, number>}, channels: Record<string, {delay: number, measured: number}>}} now
- * @returns {{how: "hand"|"measured"|"unknown", seconds: ?number}}
+ * @returns {{how: "hand"|"measured"|"few"|"unknown", seconds: ?number, many?: number}} few = `many` people have said
+ *   something, but it takes some more
  */
 export function behindOf(login, { settings, channels }) {
   // (somebody may well be called "constructor")
   if (Object.hasOwn(settings.delays, login)) return { how: "hand", seconds: Math.round(settings.delays[login]) };
   const { delay, measured = 0 } = channels[login] ?? {};
-  return measured >= ENOUGH ? { how: "measured", seconds: Math.round(delay) } : { how: "unknown", seconds: null };
+  if (measured >= ENOUGH) return { how: "measured", seconds: Math.round(delay) };
+  return measured > 0 ? { how: "few", seconds: null, many: measured } : { how: "unknown", seconds: null };
 }

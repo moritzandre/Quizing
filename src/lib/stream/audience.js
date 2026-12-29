@@ -45,6 +45,7 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
   const questions = new Map(); // key → question, in the order they were put
   const here = new Map(); // login → how many have written something lately
   const usual = new Map(saved?.usual); // login → how many would have typed an answer, at each of the last questions
+  const wasAsked = new Set(saved?.wasAsked); // logins of the chats that have had a question before, in this game
   let front = saved?.front ?? null; // the key of the question that everything on the screens is about
   let last = saved?.last ?? null; // … and of the one that was answered last
 
@@ -82,6 +83,7 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
     begin() {
       viewers.begin();
       questions.clear();
+      wasAsked.clear();
       front = last = null;
     },
 
@@ -103,7 +105,8 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
       // (who is only chatting doesn't belong to a chat yet)
       if (!one?.isVote(login, value)) return "talk";
       if (!viewers.mayVote(message, login, only)) return "hush";
-      one.take(message, login, { value, newcomer: viewers.isNew(message.user, one.since) });
+      // (hardly anybody writes before the start: at a chat's first question, all of them may be new)
+      one.take(message, login, { value, newcomer: wasAsked.has(login) && viewers.isNew(message.user, one.since) });
       return "vote";
     },
     /** That was no vote: something for the host to read, see talk.js. */
@@ -188,6 +191,7 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
       if (!one || (one.over && counts)) return;
       const isNews = !one.over;
       one.end(counts);
+      logins.forEach((login) => wasAsked.add(login));
       if (isNews && one.inWords) logins.forEach((login) => learn(login, one));
       one.pay(viewers);
       front = last = key;
@@ -217,6 +221,7 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
     dump: () => ({
       ...{ front, last },
       usual: [...usual],
+      wasAsked: [...wasAsked],
       viewers: viewers.dump(),
       questions: [...questions.values()].map((one) => one.dump()),
     }),

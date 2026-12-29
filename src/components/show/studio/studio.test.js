@@ -403,14 +403,20 @@ describe("the studio", { timeout: 60_000 }, () => {
     expect(says("after I have written something myself")).toContain("Deine Nachricht ist angekommen.");
   });
 
-  it("only says that a chat is small once it is known how many answer, and only if it plays against the host", () => {
+  it("only says that a chat of one has a hard time once it has answered, and only if it plays against the host", () => {
     const says = (state, way) => textOf(render(StudioView, setUp(state, way)));
-    const small = "Ein so kleiner Chat verliert fast jedes Mal gegen dich.";
-    const few = STATES["after a question that hardly anybody has answered"];
-    expect(says(few, "chat")).toContain(`haben nur 3 Leute geantwortet. ${small}`);
-    expect(says(few, "host")).not.toContain(small);
-    expect(says(answered(8), "chat")).not.toContain(small);
-    expect(says(STATES["with one viewer"], "chat")).not.toContain(small);
+    const alone = "eine allein verliert fast jedes Mal gegen dich";
+    expect(says(answered(1), "chat")).toContain(alone);
+    expect(says(answered(1), "host")).not.toContain(alone);
+    expect(says(answered(2), "chat")).not.toContain(alone);
+    expect(says(STATES["with one viewer"], "chat")).not.toContain(alone);
+  });
+
+  it("asks a host who plays along to hide the chat, in which the answers are", () => {
+    const says = (state, way) => textOf(render(StudioView, setUp(state, way)));
+    const hide = "Blende deinen Chat aus, solange eine Frage läuft";
+    expect(says(answered(8), "chat")).toContain(hide);
+    expect(says(answered(8), "host")).not.toContain(hide);
   });
 
   it("never says of YouTube or Spotify that they may be shown", () => {

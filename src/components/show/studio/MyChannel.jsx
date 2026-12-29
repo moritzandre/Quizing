@@ -10,7 +10,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Palette, Plug, ShieldCheck } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
-import { FAR_BEHIND, FEW, behindOf, chatNews, chatRules, readChannel, timeSpan } from "../../../lib/stream/channel.js";
+import { FAR_BEHIND, behindOf, chatNews, chatRules, readChannel, timeSpan } from "../../../lib/stream/channel.js";
+import { hostSits, ownChat } from "../../../lib/stream/studio.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import Modal from "../../Modal.jsx";
 import { Avatar, Button, FOCUS, PLAYER_COLORS, inputCls, spritesFor } from "../../ui.jsx";
@@ -162,7 +163,7 @@ export default function MyChannel({ studio, i, hasAccount }) {
   const behind = behindOf(channel, snapshot);
   // How many there really are is only known once they have answered something.
   const voters = snapshot.aux?.chats.find(({ login }) => login === channel)?.voters;
-  const few = way === "chat" && voters > 0 && voters < FEW;
+  const alone = way === "chat" && voters === 1; // (from two on they win about half of the evenings, see ballot.js)
   // (whoever wants to know whether their chat is read writes something themselves)
   const quiet = chat.tried ? "quiet.tried" : "quiet";
   const number = (n) => (n === undefined ? {} : { n, time: spanOf(lang, timeSpan(n)) });
@@ -195,7 +196,7 @@ export default function MyChannel({ studio, i, hasAccount }) {
       <Fold open={reads} className="flex flex-col gap-2.5 pt-3">
         <p className="text-sm leading-snug text-stone-700 dark:text-stone-300">
           {chat.here ? counted(t, "show.studio.here", chat.here) : t(`show.studio.${quiet}`)}{" "}
-          {t(`show.studio.behind.${behind.how}`, { n: behind.seconds })}{" "}
+          {counted(t, `show.studio.behind.${behind.how}`, behind.many, { n: behind.many ?? behind.seconds })}{" "}
           {behind.seconds > FAR_BEHIND && t("show.studio.behind.far")}
         </p>
         {rules.map(({ key, n, command }) => (
@@ -217,7 +218,8 @@ export default function MyChannel({ studio, i, hasAccount }) {
             {t(`show.studio.rule.${key}`, number(n))}
           </Notice>
         ))}
-        {few && <p className={HOW}>{counted(t, "show.studio.few", voters)}</p>}
+        {hostSits(settings) && ownChat(settings) && <p className={HOW}>{t("show.studio.hideChat")}</p>}
+        {alone && <p className={HOW}>{t("show.studio.alone")}</p>}
       </Fold>
 
       <div className="mt-4 flex items-end gap-3">

@@ -125,6 +125,14 @@ describe("chatMessage", () => {
     expect(said("id=1;badges=broadcaster/1", "Quiz-Bot is typing").bot).toBe(false);
     expect(chatMessage(readLine("PRIVMSG"))).toMatchObject({ id: "", key: "", user: "", name: "", text: "" });
   });
+
+  it("knows the usual bots, which hardly ever say that they are one", () => {
+    const from = (login) => chatMessage(readLine(`@id=1;user-id=9 :${login}!${login}@x PRIVMSG #mira_plays :5`)).bot;
+    expect(
+      ["nightbot", "streamelements", "streamlabs", "wizebot", "tipeeebot"].filter((login) => !from(login)),
+    ).toEqual([]);
+    expect(["anna", "nightbot_fan", "bot"].filter(from)).toEqual([]);
+  });
 });
 
 describe("chatModes", () => {

@@ -26,6 +26,8 @@ import { readVote, tidy } from "./votes.js";
 const BEHIND = 6;
 /** … and what is further behind than this isn't live. */
 const FURTHEST = 60;
+/** One or two alone may be wrong, or joking. But if they say that it is more, it is so much at the most. */
+const HARDLY = 20;
 /** A connection that is back within this time (ms) was never gone. */
 const HICCUP = 5000;
 /** Two digits, and no word or unit beside them. */
@@ -139,7 +141,10 @@ export function openChannels(
      * How far a stream is behind.
      * @returns {{delay: number, many: number}} in seconds, and how many of its viewers say so
      */
-    behind: (login) => knownOf(login) ?? { delay: BEHIND, many: meters.get(login)?.meter.many ?? 0 },
+    behind(login) {
+      const { hint, many } = meters.get(login)?.meter ?? { hint: null, many: 0 };
+      return knownOf(login) ?? { delay: Math.max(BEHIND, Math.min(HARDLY, hint ?? 0)), many };
+    },
     /** @param {Array<[string, {delay: number, many: number}]>} all what `behind` has said before a reload */
     remember(all) {
       for (const [login, { delay, many }] of all)

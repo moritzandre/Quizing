@@ -74,6 +74,19 @@ function withoutEmotes(text, emotes) {
  * under the host's name, and must never be taken for an answer.
  */
 export const MARK = "[Quiz-Bot]";
+/**
+ * Accounts of services that write into many chats, and hardly any of them wears the badge for it. Whatever they say is
+ * no answer: with five people in a chat, a bot's reminder to drink something would be the sixth. (The names are those of
+ * the public directory twitchbots.info, 12/2026, and of the services' own help pages. A bot that isn't in here can be
+ * kept from voting by hand.)
+ */
+const BOTS = new Set(
+  (
+    "botisimo botrixoficial buttsbot coebot creatisbot fossabot kofistreambot lolrankbot moobot nightbot ohbot " +
+    "overlayexpert own3d playwithviewersbot pokemoncommunitygame sery_bot songlistbot soundalerts stay_hydrated_bot " +
+    "streamelements streamlabs supibot tangiabot thepositivebot tipeeebot vivbot wizebot wzbot"
+  ).split(" "),
+);
 /** What is written with "/me" comes wrapped up like this. */
 const ME = "\u0001ACTION ";
 /** An answer to somebody begins with their name: "@Anna B". */
@@ -104,7 +117,7 @@ export function chatMessage({ tags, from, params }) {
     home: tags["source-room-id"] || tags["room-id"] || "",
     text: toNobody(line),
     words: toNobody(withoutEmotes(line, tags.emotes)),
-    bot: wears("bot-badge") || line.startsWith(MARK),
+    bot: wears("bot-badge") || BOTS.has(from) || line.startsWith(MARK),
     mod: ["broadcaster", "moderator", "lead_moderator"].some(wears),
     known: ["broadcaster", "moderator", "lead_moderator", "vip", "subscriber", "founder"].some(wears),
   };

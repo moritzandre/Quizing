@@ -56,6 +56,10 @@ export function createMeter() {
     get many() {
       return seen.size;
     },
+    /** What the first ones say, as long as there are too few to believe them: the smaller one. null = nobody has said anything. */
+    get hint() {
+      return seen.size ? Math.round(Math.min(...seen.values()) * 10) / 10 : null;
+    },
     /** The middle of the channel, in seconds; null as long as there are too few. */
     get delay() {
       if (seen.size < ENOUGH) return null;

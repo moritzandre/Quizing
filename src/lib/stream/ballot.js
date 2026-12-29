@@ -11,7 +11,10 @@
    - the map: where most fingers point close together,
    - words: what most people have said.
 
-   Of two answers with as many votes, the one that had them first counts.
+   Of two answers with as many votes, the right one counts. In a chat where
+   five people answer, nearly every answer has one vote: the right one would
+   lose to any nonsense that was typed faster, and the chat most evenings.
+   If both are wrong, it is the one that had its votes first.
    Where one thing is chosen, only the last word of a person counts; where
    words are typed, everybody has three tries. When votes count is not
    decided here (question.js), nor who may vote (viewers.js).
@@ -43,10 +46,11 @@ export const SMALL_CHAT = 8;
 const RIGHT = "✓";
 
 /**
- * How many votes everything has, the most first. Of two with as many, the one that had them first.
+ * How many votes everything has, the most first. Of two with as many, the right one, else the one that had them first.
  * @param {Array<{key: string|number, value: any, at: number}>} votes
+ * @param {(one: {key: string|number}) => boolean} [isBetter] is this the right one?
  */
-function count(votes) {
+function count(votes, isBetter = () => false) {
   const found = new Map();
   for (const { key, value, at } of votes) {
     const one = found.get(key);
@@ -58,11 +62,18 @@ function count(votes) {
     one.full = Math.max(one.full, at); // when it got its last vote
     if (at < one.first) Object.assign(one, { first: at, value });
   }
-  return [...found.values()].sort((a, b) => b.votes - a.votes || a.full - b.full);
+  return [...found.values()].sort((a, b) => b.votes - a.votes || isBetter(b) - isBetter(a) || a.full - b.full);
 }
 
-/** The middle one. (Of an even number the lower one: nobody said what lies between two years.) */
-const middle = (values) => [...values].sort((a, b) => a - b)[(values.length - 1) >> 1];
+/**
+ * The guess in the middle. Of an even number there are two, and nobody has said what lies between two years: it is the one
+ * that was there first. (If it was always the lower one, two people would always guess too low.)
+ */
+function middle(votes) {
+  const all = [...votes].sort((a, b) => a.value - b.value);
+  const [lower, upper] = [all[(all.length - 1) >> 1], all[all.length >> 1]];
+  return (upper.at < lower.at ? upper : lower).value;
+}
 
 /** Nobody has the same answer twice. (Two spellings may turn out to be one.) */
 const different = (votes) => votes.filter(({ key }, i) => votes.findIndex((v) => v.key === key) === i);
@@ -163,7 +174,7 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
       const all = votersOf(chat);
       const voters = all.length;
       const votes = votesOf(all);
-      const found = count(votes);
+      const found = count(votes, right);
       const nothing = { voters, value: null, counts: null, share: null, top: [] };
       if (asked.phase === "choice") {
         const counts = (asked.options ?? []).map((_, i) => found.find((f) => f.key === i)?.votes ?? 0);
@@ -185,7 +196,7 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
         const spot = crowdSpot(Object.fromEntries(found.map((f) => [f.key, f.votes])));
         return { ...nothing, value: { lat: spot.lat, lng: spot.lng } };
       }
-      return { ...nothing, value: middle(votes.map((v) => v.value)) };
+      return { ...nothing, value: middle(votes) };
     },
 
     /**
