@@ -96,7 +96,6 @@ export const PICTURE = {
     "show.picture.linkOld": "This picture has a new link. Drag it into OBS, out of the studio.",
     "show.picture.waiting": "This is the picture for OBS. You'll see the show here as soon as it's open.",
     "show.picture.toStudio": "To the studio",
-    "show.picture.oldObs": "Please update OBS",
   },
   de: {
     "show.picture.toChat": "Chat",
@@ -184,7 +183,6 @@ export const PICTURE = {
     "show.picture.linkOld": "Für dieses Bild gibt es einen neuen Link. Zieh ihn aus dem Studio in OBS.",
     "show.picture.waiting": "Das ist das Bild für OBS. Sobald die Show offen ist, siehst du sie hier.",
     "show.picture.toStudio": "Zum Studio",
-    "show.picture.oldObs": "Bitte OBS aktualisieren",
   },
 };
 

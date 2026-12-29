@@ -21,8 +21,6 @@
    Framework-free.
    ==================================================================== */
 
-/** An older Chromium doesn't know the CSS this app is made with (OBS 30 has 103, 31 has 127, 33 has 150). */
-const OLDEST = 111;
 /** "Advanced access to OBS": what it takes to change the scene. Nobody is asked for more, that could end a stream. */
 const MAY_SWITCH = 4;
 /** How long (ms) an answer may take. */
@@ -31,20 +29,9 @@ const PATIENCE = 1500;
 const LOOK = 5000;
 
 /**
- * Which browser this is.
- * @param {string} agent `navigator.userAgent`
- * @returns {{version: ?string, old: boolean}} `version` = OBS's, null outside of it; `old` = the picture can't be
- *   shown in here
- */
-export function aboutBrowser(agent) {
-  const chromium = Number(/Chrome\/(\d+)/.exec(agent)?.[1] ?? OLDEST);
-  return { version: /\bOBS\/([\d.]+)/.exec(agent)?.[1] ?? null, old: chromium < OLDEST };
-}
-
-/**
  * How OBS is doing, for `useStore`. It is only listened to as long as somebody is subscribed.
  * @param {Window} [win]
- * @returns {{get: () => {inside: boolean, version: ?string, old: boolean, hidden: boolean, onAir: boolean},
+ * @returns {{get: () => {inside: boolean, hidden: boolean, onAir: boolean},
  *   subscribe: (changed: () => void) => () => void, showScene: (name: string) => Promise<boolean>,
  *   watchScenes: (names: string[], tell: (lacks: ?string) => void) => () => void}}
  *   `inside` = this page is in OBS, `hidden` = nobody can see it, not even in the preview, `onAir` = a stream is running,
@@ -54,7 +41,6 @@ export function watchObs(win = window) {
   const { obsstudio: obs, document: doc } = win;
   let now = {
     inside: !!obs,
-    ...aboutBrowser(win.navigator.userAgent),
     hidden: doc.hidden,
     onAir: false,
   };

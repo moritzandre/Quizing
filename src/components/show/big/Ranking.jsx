@@ -6,10 +6,11 @@
    allows, and in two columns when there are many.
    ==================================================================== */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ChevronsDown, ChevronsUp, Star } from "lucide-react";
 import { leadersOf, rankStandings } from "../../../lib/model.js";
 import { AnimatedNumber, Avatar, Rank, ScoreGain } from "../../ui.jsx";
+import { useSteadyRows } from "../../useSteadyRows.js";
 import Name from "./Name.jsx";
 import { rowsFor } from "./rows.js";
 
@@ -25,6 +26,7 @@ const LOOKS = [
 const UP = "text-emerald-700 dark:text-emerald-400";
 const DOWN = "text-red-700 dark:text-red-400";
 const signed = (n) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
+const idOf = (one) => one.id;
 
 /** What the round has brought: beside the score where there is room, and otherwise below it. */
 function Gain({ gain, climbed }) {
@@ -63,7 +65,7 @@ export default function Ranking({ standings, space, skip = 0 }) {
   const most = Math.max(1, ...ranked.map((one) => one.score));
   const digits = Math.max(...ranked.map((one) => String(Math.round(one.score)).length));
   const shown = ranked.slice(skip);
-  const [turns] = useState(() => new Map(shown.map((one, i) => [one.id, shown.length - 1 - i]))); // the leader comes last
+  const rows = useSteadyRows(shown, idOf);
   const before = useRef({}); // id → the last score: whoever gets more hops
   useEffect(() => {
     before.current = Object.fromEntries(shown.map((one) => [one.id, one.score]));
@@ -76,12 +78,10 @@ export default function Ranking({ standings, space, skip = 0 }) {
   );
   const brief = shown.some((one) => one.streamer && one.name.length > letters);
   const small = rem(Math.min(32, score - 8)); // the pixel type of what stands beside a score, or below it
-  // Always in the same order, and each with the turn it has had: a row that is put somewhere else in the document would come in
-  // all over again, and so would one that has another delay. Until then it couldn't be seen.
-  const rows = shown.map((one, i) => ({ one, i })).sort((a, b) => (a.one.id < b.one.id ? -1 : 1));
+
   return (
     <div className="relative mx-auto shrink-0" style={{ width: rem(w), height: rem(h) }}>
-      {rows.map(({ one, i }) => {
+      {rows.map(({ one, at: i, turn }) => {
         const { x, y } = at(i);
         const gained = (before.current[one.id] ?? one.score) < one.score;
         const gold = Math.min(level ? 3 : one.place, 3);
@@ -99,7 +99,7 @@ export default function Ranking({ standings, space, skip = 0 }) {
           >
             <div
               className={`qn-arrive relative flex h-full items-center gap-4 rounded-[1.5rem] border-4 px-4 transition-colors duration-500 ${LOOKS[gold]}`}
-              style={{ "--i": (turns.get(one.id) ?? 0) * 1.6 }}
+              style={{ "--i": turn * 1.6 }}
             >
               <span className="flex shrink-0" style={{ "--medal": rem(medal), fontSize: rem(place) }}>
                 <Rank i={one.place} plain={level} className="h-(--medal) min-w-(--medal) pt-[0.1em] leading-none" />

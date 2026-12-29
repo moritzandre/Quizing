@@ -15,7 +15,7 @@ import { MOMENTS, NUMBER, SECRET, WAYS, isOut, roomAt } from "./testRoom.js";
 
 const page = vi.hoisted(() => ({
   size: { w: 1920, h: 1080 },
-  obs: { inside: true, old: false, hidden: false, onAir: true, scene: null },
+  obs: { inside: true, hidden: false, onAir: true, scene: null },
   room: null,
   stage: null,
 }));
@@ -67,7 +67,7 @@ const KEY = `P${"k3Y".repeat(21)}`;
 
 beforeEach(() => {
   page.size = SIZES.wide;
-  page.obs = { inside: true, old: false, hidden: false, onAir: true, scene: null };
+  page.obs = { inside: true, hidden: false, onAir: true, scene: null };
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -320,10 +320,5 @@ describe("the page that OBS shows", () => {
     };
     expect(words(theirs("in"))).toContain("Jonas");
     for (const standing of ["refused", "out", "old"]) expect(words(theirs(standing)).trim()).toBe("");
-  });
-
-  it("asks for a newer OBS, and nothing else", () => {
-    page.obs = { ...page.obs, old: true };
-    expect(words(open(roomAt("ask:choice"))).trim()).toBe("Please update OBS");
   });
 });

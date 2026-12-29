@@ -9,8 +9,8 @@
    there is only the scenery. When the host is cut off, the last question
    stays for a while, and then it looks like any other break. What the
    streamer has to know is said in plain words, but only where it can't be
-   on air: this OBS is too old, the link leads nowhere (any more), or this
-   isn't OBS at all.
+   on air: the link leads nowhere (any more), or this isn't OBS at all. (An
+   OBS that is too old for this app is told so by index.html.)
    ==================================================================== */
 
 import { useEffect, useRef, useState } from "react";
@@ -151,7 +151,8 @@ function Note({ id, way, leaving }) {
   );
 }
 
-function OnAir({ code }) {
+/** @param {{code: ?string}} props the key out of the address; null = the link has lost it */
+export default function BroadcastView({ code }) {
   const room = usePresenterRoom(code);
   const { show, present, live, alive, status, mine, me, tellHost } = room;
   const { inside, onAir } = useObs();
@@ -208,32 +209,4 @@ function OnAir({ code }) {
       ))}
     </HostLook>
   );
-}
-
-/** For a browser that knows little of what this app is made with. */
-function OldObs() {
-  const { t } = useI18n();
-  return (
-    <p
-      style={{
-        position: "absolute",
-        left: 0,
-        top: "42%",
-        width: "100%",
-        margin: 0,
-        textAlign: "center",
-        font: "bold 48px sans-serif",
-        color: "#fff",
-        background: "#1c1917",
-        lineHeight: "120px",
-      }}
-    >
-      {t("show.picture.oldObs")}
-    </p>
-  );
-}
-
-/** @param {{code: ?string}} props the key out of the address; null = the link has lost it */
-export default function BroadcastView({ code }) {
-  return useObs().old ? <OldObs /> : <OnAir code={code} />;
 }

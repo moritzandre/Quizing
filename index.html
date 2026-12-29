@@ -51,7 +51,8 @@
     <div id="root"></div>
     <script>
       // The picture of a stream is shown by the browser that comes with OBS, and an old one can't do what this app is
-      // made with: it wouldn't even get as far as saying so. So it is said here, and nothing else is loaded.
+      // made with: it wouldn't even get as far as saying so. So it is said here, and nothing else is loaded. (OBS 30 has
+      // Chrome 103, 31 has 127, 33 has 150.)
       (function () {
         var version = /Chrome\/(\d+)/.exec(navigator.userAgent);
         if (!version || version[1] >= 111 || !/^#\/?live(\/|$)/.test(location.hash)) return;

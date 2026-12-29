@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { aboutBrowser, watchObs } from "./obs.js";
+import { watchObs } from "./obs.js";
 
 const OBS_33 =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 OBS/33.0.3";
@@ -53,16 +54,33 @@ const listen = (obs) => {
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-describe("which browser this is", () => {
-  it("OBS says so itself", () => {
-    expect(aboutBrowser(OBS_33)).toEqual({ version: "33.0.3", old: false });
-    expect(aboutBrowser(CHROME)).toEqual({ version: null, old: false });
+describe("an OBS that is too old for this app", () => {
+  const html = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
+  const script = [...html.matchAll(/<script>([^]*?)<\/script>/g)].at(-1)[1];
+  const OBS_30 = OBS_33.replace("Chrome/150", "Chrome/103");
+  /** Opens a page in this browser: what does index.html say, and does it go on after that? */
+  const open = (userAgent, { hash = "#/live", language = "en-US" } = {}) => {
+    const page = { says: [], stops: false };
+    const body = { appendChild: ({ textContent }) => page.says.push(textContent) };
+    new Function("window", "document", "navigator", "location", script)(
+      { stop: () => (page.stops = true) },
+      { body, createElement: () => ({ style: {} }) },
+      { userAgent, language },
+      { hash },
+    );
+    return page;
+  };
+
+  it("says so in the picture, and nothing else is loaded", () => {
+    expect(open(OBS_30)).toEqual({ says: ["Please update OBS"], stops: true });
+    expect(open(OBS_30, { language: "de-DE" }).says).toEqual(["Bitte OBS aktualisieren"]);
   });
 
-  it("one that is too old to show the picture", () => {
-    expect(aboutBrowser(OBS_33.replace("Chrome/150", "Chrome/103")).old).toBe(true);
-    expect(aboutBrowser(OBS_33.replace("Chrome/150", "Chrome/111")).old).toBe(false);
-    expect(aboutBrowser(FIREFOX).old).toBe(false);
+  it("is the only one that is held up, and only there", () => {
+    const goesOn = { says: [], stops: false };
+    for (const browser of [OBS_33, OBS_33.replace("Chrome/150", "Chrome/111"), CHROME, FIREFOX])
+      expect(open(browser)).toEqual(goesOn);
+    expect(open(OBS_30, { hash: "#/join/ABCD" })).toEqual(goesOn);
   });
 });
 
@@ -71,7 +89,7 @@ describe("a page in OBS", () => {
     const win = windowOf({ streaming: true });
     const obs = watchObs(win);
     const { seen } = listen(obs);
-    expect(obs.get()).toMatchObject({ inside: true, onAir: false, hidden: false, version: "33.0.3" });
+    expect(obs.get()).toMatchObject({ inside: true, onAir: false, hidden: false });
     await pass(50);
     expect(obs.get().onAir).toBe(true); // (it isn't hidden, and nobody has said that it is only in the preview)
     win.say("obsSourceActiveChanged", { active: false });
@@ -199,7 +217,7 @@ describe("a page in an ordinary browser", () => {
     const obs = watchObs(win);
     listen(obs);
     await pass(2000);
-    expect(obs.get()).toEqual({ inside: false, version: null, old: false, hidden: false, onAir: false });
+    expect(obs.get()).toEqual({ inside: false, hidden: false, onAir: false });
     win.hide(true);
     expect(obs.get().hidden).toBe(true);
     const scene = obs.showScene("Break");
