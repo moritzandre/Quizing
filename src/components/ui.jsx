@@ -419,7 +419,7 @@ export const inputCls =
     up further: corner brackets in space, a cap of snow at Christmas. */
 export const cardCls = "qn-panel rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900";
 
-const PLATE_BG = "w-fit rounded-2xl bg-white/80 px-3 py-1 dark:bg-stone-950/70";
+const PLATE_BG = "qn-plate w-fit rounded-2xl bg-white/80 px-3 py-1 dark:bg-stone-950/70";
 /** Small print that lies directly on the scenery gets a plate, so it stays readable. Comes with its text color. */
 export const PLATE = `${PLATE_BG} text-stone-600 dark:text-stone-200`;
 /** The same, centered. */
@@ -427,7 +427,8 @@ export const ON_SCENE = `mx-auto ${PLATE}`;
 /** A centered plate under text that has its own color. */
 export const SCENE_PLATE = `mx-auto ${PLATE_BG}`;
 /** A pane of glass under controls that lie directly on the scenery. */
-export const PANE = "rounded-xl border border-stone-900/10 bg-white/80 dark:border-white/10 dark:bg-stone-950/75";
+export const PANE =
+  "qn-plate rounded-xl border border-stone-900/10 bg-white/80 dark:border-white/10 dark:bg-stone-950/75";
 /** The bar along the top of a screen: one pane under everything in it. */
 export const BAR = `flex items-center justify-between gap-2 px-1 py-0.5 sm:px-2 ${PANE}`;
 /** A question that mustn't be seen yet, in a show with people at home: it is all there already, and flies in as soon as
@@ -443,9 +444,9 @@ export function Button({ variant = "dark", className = "", children, ...props })
   const off =
     "disabled:bg-stone-200 disabled:bg-none disabled:text-stone-400 disabled:shadow-none dark:disabled:bg-stone-800 dark:disabled:text-stone-500";
   const variants = {
-    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d] farm:bg-linear-to-b farm:from-[#c9592f] farm:to-[#a03f1f] farm:shadow-[0_4px_0_0_#6d2814]",
+    dark: "qn-key text-white hover:brightness-115 space:bg-linear-to-b space:from-violet-500 space:to-violet-700 space:shadow-[0_4px_0_0_#3b1a91] xmas:bg-red-700 xmas:shadow-[0_4px_0_0_#7f1d1d] farm:bg-linear-to-b farm:from-[#c9592f] farm:via-[#b04a26] farm:via-30% farm:to-[#963a1c] farm:shadow-[0_4px_0_0_#6d2814] farm:hover:brightness-106",
     accent:
-      "qn-key text-white hover:brightness-115 bg-linear-to-b from-sky-500 to-blue-700 shadow-[0_4px_0_0_#173a8f] xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_4px_0_0_#14532d] farm:from-[#5f9d26] farm:to-[#477d19] farm:shadow-[0_4px_0_0_#2f5311]",
+      "qn-key text-white hover:brightness-115 bg-linear-to-b from-sky-500 to-blue-700 shadow-[0_4px_0_0_#173a8f] xmas:from-green-600 xmas:to-green-800 xmas:shadow-[0_4px_0_0_#14532d] farm:from-[#4b801d] farm:to-[#3b6914] farm:shadow-[0_4px_0_0_#2f5311] farm:hover:brightness-106",
     outline:
       "border border-stone-300 bg-white/90 text-stone-900 hover:bg-white dark:border-stone-600 dark:bg-stone-900/90 dark:text-stone-100 dark:hover:bg-stone-800",
     ghost: "text-stone-500 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200",
@@ -511,7 +512,7 @@ export function Segments({ options, value, onChange, label, className = "" }) {
     >
       <span
         aria-hidden
-        className="absolute inset-y-1 left-1 rounded-lg bg-violet-600 transition-transform duration-500 ease-spring xmas:bg-red-700 farm:bg-[#a8451f]"
+        className="absolute inset-y-1 left-1 rounded-lg bg-violet-600 transition-transform duration-500 ease-spring xmas:bg-red-700 farm:bg-linear-to-b farm:from-[#c04f28] farm:via-[#ad4824] farm:via-30% farm:to-[#963a1c] farm:shadow-[inset_0_2px_0_rgb(255_240_205/0.35),inset_0_-2px_0_#6d2814]"
         style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }}
       />
       {options.map(({ key, label: text, icon: Icon }) => (

@@ -45,7 +45,7 @@ export default function GuessTrack({ rows, players, answer, className = "" }) {
       <div className="pb-1.5">
         <ScaleMarks marks={marks} after="0.7s" />
         <div className="qn-widen relative" style={{ "--after": "0.2s" }}>
-          <div className={`h-4 rounded-full ring-2 ring-white/70 dark:ring-stone-950/60 md:h-5 ${HEAT}`} />
+          <div className={`qn-trough h-4 rounded-full ring-2 ring-white/70 dark:ring-stone-950/60 md:h-5 ${HEAT}`} />
           <span className="absolute -inset-y-1.5 left-1/2 w-2 -translate-x-1/2 rounded-full bg-stone-950 ring-2 ring-white" />
         </div>
       </div>

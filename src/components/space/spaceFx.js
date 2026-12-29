@@ -5,7 +5,7 @@
      reveal            plasma sparks fly off the answer
      correct           two rings of plasma, and shooting stars climb both sides
      points            stars fly from the answer to whoever scored
-     wrong             meteors crack the glass at the sides
+     wrong             meteors burst at the sides
      timeup            red alert, three times
      warp              the gate bursts open and speed lines rush past
      first/buzz …      a burst from the thing that caused it
@@ -20,7 +20,6 @@ const GOLD = ["#ffd75e", "#fff3c4", "#6fe9ff"];
 const PARTY = ["#6fe9ff", "#ff7ad9", "#ffd75e", "#5dff9b", "#ffffff"];
 const FIRE = ["#ffffff", "#ffd75e", "#ff9a3d", "#ff5468"];
 const FLIGHT = 0.16; // seconds until a meteor hits
-const CRACKED = 2.4; // … and until the glass is whole again
 
 const SOURCES = {
   reveal: [ANSWER, 46, PLASMA],
@@ -29,7 +28,6 @@ const SOURCES = {
   buzz: [".qn-planet", 44, PLASMA],
   coin: [".qn-float-up", 16, GOLD],
   levelup: [".qn-float-up", 30, PARTY],
-  sparkle: [".qn-crown", 34, GOLD, 320], // (it has to land first)
 };
 
 /** A line of light behind something fast; `dx`/`dy` is where it is going. */
@@ -94,75 +92,6 @@ function salute(fx) {
   }
 }
 
-/** Glass that was hit: jagged lines away from the point, joined by a few arcs. */
-function paintCrack(r) {
-  const size = r * 2 + 4;
-  const picture = makeCanvas(size, size);
-  const ctx = picture.getContext("2d");
-  const mid = size / 2;
-  const rays = 9 + Math.floor(Math.random() * 3);
-  const paths = Array.from({ length: rays }, (_, i) => {
-    let a = ((i + between(-0.25, 0.25)) / rays) * TAU;
-    const long = r * between(0.55, 1);
-    const points = [[mid, mid]];
-    for (let d = 0; d < long; d += r * 0.16) {
-      a += between(-0.28, 0.28);
-      const [x, y] = points[points.length - 1];
-      points.push([x + Math.cos(a) * r * 0.16, y + Math.sin(a) * r * 0.16]);
-    }
-    return points;
-  });
-  const line = (from, to, color, dx = 0) => {
-    const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]));
-    ctx.fillStyle = color;
-    for (let i = 0; i <= n; i++)
-      ctx.fillRect(
-        Math.round(from[0] + ((to[0] - from[0]) * i) / n + dx),
-        Math.round(from[1] + ((to[1] - from[1]) * i) / n + dx),
-        1,
-        1,
-      );
-  };
-  for (const [color, dx] of [
-    ["rgb(10 6 32 / 0.55)", 1],
-    ["#e9fbff", 0],
-  ])
-    paths.forEach((points, i) => {
-      for (let k = 1; k < points.length; k++) line(points[k - 1], points[k], color, dx);
-      const next = paths[(i + 1) % rays];
-      for (const ring of [1, 3])
-        if (Math.random() < 0.75 && points[ring] && next[ring]) line(points[ring], next[ring], color, dx);
-    });
-  // splinters in the middle
-  for (let i = 0; i < 26; i++) {
-    const a = Math.random() * TAU;
-    const d = Math.random() ** 2 * r * 0.24;
-    ctx.fillStyle = i % 3 ? "#ffffff" : "#a8ecff";
-    ctx.fillRect(Math.round(mid + Math.cos(a) * d), Math.round(mid + Math.sin(a) * d), 2, 1);
-  }
-  return picture;
-}
-
-function impact(fx, { x, y, r }) {
-  const crack = paintCrack(r);
-  let age = 0;
-  fx.add((ctx, dt) => {
-    age += dt;
-    const flash = 1 - age / 0.16;
-    if (flash > 0) {
-      ctx.globalAlpha = flash;
-      ctx.fillStyle = "#fff3d0";
-      ctx.beginPath();
-      ctx.arc(x, y, r * (0.5 + (1 - flash) * 0.7), 0, TAU);
-      ctx.fill();
-    }
-    ctx.globalAlpha = clamp((CRACKED - age) / 0.7, 0, 0.95);
-    ctx.drawImage(crack, Math.round(x - crack.width / 2), Math.round(y - crack.height / 2));
-    return age < CRACKED;
-  });
-  for (let i = 0; i < 30; i++) fx.spark(x, y, Math.random() * TAU, between(40, 190), FIRE, { g: 150 });
-}
-
 function meteors(fx) {
   fx.wake();
   const { W, H } = fx;
@@ -173,7 +102,6 @@ function meteors(fx) {
     const hit = {
       x: W * (side + between(-0.03, 0.03)),
       y: H * between(0.24, 0.62),
-      r: Math.round(Math.min(W, H) * between(0.13, 0.19)),
     };
     const from = { x: hit.x + (side < 0.5 ? 1 : -1) * W * 0.3, y: -H * 0.12 };
     const long = Math.hypot(hit.x - from.x, hit.y - from.y);
@@ -181,7 +109,7 @@ function meteors(fx) {
       age += dt;
       if (age < 0) return true;
       if (age >= FLIGHT) {
-        impact(fx, hit);
+        for (let k = 0; k < 30; k++) fx.spark(hit.x, hit.y, Math.random() * TAU, between(40, 190), FIRE, { g: 150 });
         return false;
       }
       const f = age / FLIGHT;

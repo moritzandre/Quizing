@@ -144,7 +144,9 @@ export const RoundTrail = piece("RoundTrail");
 /** The question timer as a thing: `{left, hurry}`, `left` = 1 → 0. */
 export const TimerGauge = piece("TimerGauge");
 /** A tile of the jeopardy board; it fills its (positioned) parent:
-    `{points, used, opening, ci, qi, size}`, `opening` = this one was just played. */
+    `{points, used, opening, ci, qi, turn, rows, digits, size}`, `opening` = this one was just played, `turn` = when it is
+    this one's turn to pop up (0, 1, …), `rows` = how many there are below each other, `digits` = how long the longest
+    number on the board is. */
 export const BoardTile = piece("BoardTile", PlainTile);
 /** The phone's big button: `{color, label, onClick}`. */
 export const BigBuzzer = piece("BigBuzzer", PlainBuzzer);

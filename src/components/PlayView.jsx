@@ -203,7 +203,7 @@ const WAY_ON = "sticky bottom-2 z-10";
     rather gets wider than higher.) */
 const Question = ({ big = false, children }) => (
   <h2
-    className={`mx-auto w-full max-w-[18em] shrink-0 text-balance font-bold leading-snug tracking-tight [.qn-present_&]:max-w-[12.8em] short:[.qn-onair_&]:max-w-[25em] ${
+    className={`qn-headline mx-auto w-full max-w-[18em] shrink-0 text-balance font-bold leading-snug tracking-tight farm:short:max-w-[26em] farm:short:leading-tight [.qn-present_&]:max-w-[12.8em] short:[.qn-onair_&]:max-w-[25em] ${
       big ? "text-3xl md:text-5xl short:md:text-4xl" : "text-2xl md:text-4xl short:md:text-3xl"
     }`}
   >
@@ -1824,7 +1824,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         <Overlay className={`qn-app-bg qn-veil z-50 flex flex-col overflow-y-auto px-6 py-10 ${BESIDE}`}>
           <Backdrop />
           <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col">
-            <h2 className="mb-1 text-center text-3xl font-bold tracking-tight">
+            <h2 className="qn-headline mb-1 text-center text-3xl font-bold tracking-tight farm:mb-3.5">
               <Words text={t("play.roundRecap")} />
             </h2>
             <p className={`mb-6 text-center text-sm font-medium ${ON_SCENE}`}>
@@ -1861,7 +1861,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
      the screen exactly, from phone to projector. A function and not a component, so that the
      parts really stay. (Before the first round there are no scores, and nothing hides the flight.) */
   const stageW = pres ? "max-w-7xl" : "max-w-6xl";
-  const frame = (id, content, { width = stageW, hud = null, foot = null, scoring = {} } = {}) => (
+  const BELOW_HEADER = "farm:pt-[calc(var(--art)*9)] farm:short:pt-[calc(var(--art)*7)]"; // (its boards have frames)
+  const frame = (id, content, { width = stageW, top = BELOW_HEADER, hud = null, foot = null, scoring = {} } = {}) => (
     <div
       onClickCapture={guard}
       className={`flex h-[100dvh] flex-col overflow-hidden ${pres ? "qn-present" : ""} ${onAir.on ? "qn-onair" : ""}`}
@@ -1882,7 +1883,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       <Swap
         id={id}
         still={launching}
-        className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 ${width}`}
+        className={`mx-auto flex min-h-0 w-full flex-1 flex-col overflow-y-auto px-4 ${top} ${width}`}
       >
         {content}
       </Swap>
@@ -1973,7 +1974,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           <p className={`text-sm font-medium uppercase tracking-widest ${ON_SCENE}`}>
             {t("play.round", { n: game.ri + 1 })}
           </p>
-          <h2 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl short:[.qn-onair_&]:text-4xl">
+          <h2 className="qn-headline mt-2 text-4xl font-bold tracking-tight md:text-5xl short:[.qn-onair_&]:text-4xl">
             <Words text={round.title || t(`round.${round.type}.label`)} />
           </h2>
           {parts ? (
@@ -1995,7 +1996,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         </div>
       </div>,
       // reaches up behind the header, so that nothing is cut off when it jumps out of its present
-      { width: `-mt-20 pt-20 ${pres ? "max-w-5xl" : "max-w-3xl"}` },
+      { width: pres ? "max-w-5xl" : "max-w-3xl", top: "-mt-20 pt-20" },
     );
 
   /* ---- jeopardy board ---- */
@@ -2004,7 +2005,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     return frame(
       `board-${game.ri}`,
       <div className="my-auto py-3 text-center">
-        <h2 className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">
+        <h2 className="qn-headline mb-6 text-2xl font-bold tracking-tight md:text-3xl">
           <Words text={round.title || t("play.pickTile")} />
         </h2>
         <JeopardyBoard board={board} onPick={openTile} />
@@ -2123,7 +2124,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       <button
         onClick={() => setPaused((p) => !p)}
         aria-label={paused ? t("play.resumeTimer") : t("play.pauseTimer")}
-        className={`rounded-md p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 ${FOCUS}`}
+        className={`qn-plate rounded-md p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 ${FOCUS}`}
       >
         {paused ? <Play size={14} /> : <Pause size={14} />}
       </button>
@@ -2135,7 +2136,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           setPaused(false);
         }}
         aria-label={t("play.resetTimer")}
-        className={`rounded-md p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 ${FOCUS}`}
+        className={`qn-plate rounded-md p-1 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 ${FOCUS}`}
       >
         <RotateCcw size={14} />
       </button>
@@ -2215,7 +2216,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   const Hud = (
     <Glide
-      className={`qn-arrive mb-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 short:[.qn-onair_&]:mb-1 ${timerSecs > 0 ? "min-h-20" : "min-h-11"}`}
+      className={`qn-arrive mb-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 farm:mb-0 short:[.qn-onair_&]:mb-1 ${timerSecs > 0 ? "min-h-20" : "min-h-11"}`}
     >
       {Progress}
       {Timer}
@@ -2240,7 +2241,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     </p>
   ) : (
     <p
-      className={`mb-2 mt-1 hidden shrink-0 text-center text-xs md:block ${ON_SCENE} ${auction && !over ? "invisible" : ""}`}
+      className={`mb-2 mt-1 hidden shrink-0 text-center text-xs farm:mb-4 farm:short:mb-3 md:block ${ON_SCENE} ${auction && !over ? "invisible" : ""}`}
     >
       {t("play.shortcuts", {
         keys: [
@@ -2355,7 +2356,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       return (
         <>
           {text != null && (
-            <InSight as="p" lead className={`${answerText} mt-8 ${size}`}>
+            <InSight as="p" lead className={`${answerText} mt-8 farm:short:mt-5 ${size}`}>
               {text}
             </InSight>
           )}
@@ -2497,7 +2498,9 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           ))}
         </div>
         {game.revealed && (
-          <p className={`mb-[-1.25rem] mt-8 font-pixel text-[10px] uppercase tracking-widest ${ON_SCENE}`}>
+          <p
+            className={`mb-[-1.25rem] mt-8 font-pixel text-[10px] uppercase tracking-widest farm:short:mb-[-0.5rem] farm:short:mt-5 ${ON_SCENE}`}
+          >
             {t("play.theConnection")}
           </p>
         )}
@@ -2536,7 +2539,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
             controls={false}
           />
         </div>
-        <h2 className="mt-3 shrink-0 text-xl font-bold tracking-tight md:text-2xl">
+        <h2 className="qn-headline mt-3 shrink-0 text-xl font-bold tracking-tight farm:mt-6 md:text-2xl">
           <Words text={q.q} />
         </h2>
         <div className="mt-3 flex shrink-0 flex-wrap items-center justify-center gap-2">
@@ -2584,7 +2587,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
             <QuizPicture key={qKey} url={q.url} revealed={game.revealed} />
           </div>
         </div>
-        <h2 className="mt-3 shrink-0 text-xl font-bold tracking-tight md:text-2xl">
+        <h2 className="qn-headline mt-3 shrink-0 text-xl font-bold tracking-tight farm:mt-6 md:text-2xl">
           <Words text={q.q} />
         </h2>
         {footer(q.a)}
@@ -2597,7 +2600,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     body = (
       <Glide className={FILLING}>
         <div className="mb-2 flex shrink-0 flex-wrap items-center justify-center gap-3">
-          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
+          <h2 className="qn-headline text-2xl font-bold tracking-tight md:text-3xl">
             <Words text={t("play.whatIsThis")} />
           </h2>
           {batched && Worth}
@@ -2638,7 +2641,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     body = (
       <Glide className={FILLING}>
         <div className="mb-2 flex shrink-0 flex-wrap items-center justify-center gap-3">
-          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
+          <h2 className="qn-headline text-2xl font-bold tracking-tight md:text-3xl">
             <Words text={t("play.whoOrWhat")} />
           </h2>
           {batched && Worth}
@@ -3282,7 +3285,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
                   <span
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-pixel text-[10px] ${
                       isFound
-                        ? "bg-yellow-500 text-white"
+                        ? "bg-yellow-500 text-white farm:text-stone-900 farm:dark:text-stone-950"
                         : "bg-stone-100 text-stone-500 dark:bg-stone-700 dark:text-stone-200"
                     }`}
                   >
@@ -3380,7 +3383,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
                   onClick={() => setStreetOn(k)}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${FOCUS} ${
                     streetOn === k
-                      ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
+                      ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 farm:bg-[#ad4824] farm:dark:bg-[#ad4824] farm:dark:text-white"
                       : "text-stone-500 hover:text-stone-700 dark:hover:text-stone-300"
                   }`}
                 >

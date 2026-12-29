@@ -20,7 +20,7 @@ export default function Ready({ quiz, players, onStart }) {
   return (
     <div className="my-auto flex flex-col items-center pb-[25vh] pt-3 text-center">
       <p className={`text-sm font-medium uppercase tracking-widest ${ON_SCENE}`}>{t("show.game.ready")}</p>
-      <h2 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl short:md:text-4xl">
+      <h2 className="qn-headline mt-2 text-4xl font-bold tracking-tight md:text-5xl short:md:text-4xl">
         <Words text={quiz.title} />
       </h2>
       <div className="qn-stagger mt-5 flex max-w-3xl flex-wrap justify-center gap-2" style={{ "--after": "0.2s" }}>

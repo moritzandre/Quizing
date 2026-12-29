@@ -9,8 +9,9 @@ import { COUNT } from "../lib/launch.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
 
-/** The size of the last word; in space it has a tall rocket next to it. */
-const GO = "text-[clamp(1.6rem,min(7.5vw,13vh),7rem)] space:landscape:text-[clamp(1.6rem,min(4.5vw,13vh),7rem)]";
+/** The size of the last word; in space it has a tall rocket next to it, on the farm it is a longer one. */
+const GO =
+  "text-[clamp(1.6rem,min(7.5vw,13vh),7rem)] space:landscape:text-[clamp(1.6rem,min(4.5vw,13vh),7rem)] farm:text-[clamp(1.6rem,min(7.5vw,13vh),6.2rem)]";
 
 export default function Countdown() {
   const { t } = useI18n();

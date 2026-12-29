@@ -63,7 +63,7 @@ export default function SliceBar({ parts, step, values = null, at, playing, reve
                 aria-hidden={!now}
                 className={`rounded-full px-[0.7em] py-[0.15em] font-pixel leading-tight tabular-nums ${
                   now
-                    ? `qn-beat text-[0.95em] ${accentFor("clip").solid} text-white`
+                    ? `qn-beat text-[0.95em] ${accentFor("clip").solid} text-white farm:bg-red-600`
                     : `text-[0.7em] text-stone-500 dark:text-stone-400 ${i < step ? "line-through opacity-60" : ""}`
                 }`}
               >

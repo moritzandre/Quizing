@@ -5,7 +5,7 @@
    only shows it. The first time it appears, its tiles pop up one after
    the other. What a tile looks like, and how it opens, is up to the
    edition (kit.jsx): holograms in space, a wall of Advent doors at
-   Christmas.
+   Christmas, a garden on the farm.
    ==================================================================== */
 
 import { BoardTile } from "./kit.jsx";
@@ -21,7 +21,28 @@ const SIZES = {
   },
 };
 
+/** What a line is measured with, or null where there is no canvas to be had. */
+function takeRuler() {
+  const ctx = globalThis.document?.createElement("canvas").getContext?.("2d") ?? null;
+  if (ctx) ctx.font = `600 100px ${getComputedStyle(document.body).fontFamily}`;
+  return ctx;
+}
+let ruler;
+/** How wide a line is in capital letters, as a multiple of their size (without a ruler as wide as most of them are). */
+function widthOf(line) {
+  if (ruler === undefined) ruler = takeRuler();
+  return ruler ? ruler.measureText(line.toUpperCase()).width / 100 : line.length * 0.7;
+}
+/** The same for a name that may take up two lines, but none of its words is to be cut in half. */
+function widthOfName(name) {
+  const words = name.trim().split(/\s+/);
+  const inTwo = (i) => [words.slice(0, i), words.slice(i)].map((line) => widthOf(line.join(" ")));
+  return Math.max(1, Math.min(...words.map((_, i) => Math.max(...inTwo(i)))));
+}
+
 /**
+ * The stylesheet of an edition gets to know how much room the names of the categories need: `--cats` = how many there
+ * are, `--wide` = how wide a name is (see `widthOfName`), `--widest` = the same for the one that needs the most room.
  * @param {object} props
  * @param {{cats: Array<{name: string, tiles: Array<{points: number, used: boolean}>}>, last: (string|null)}} props.board
  *   From `jeopardyBoard` (lib/model.js).
@@ -32,10 +53,14 @@ export default function JeopardyBoard({ board, onPick, size = "host" }) {
   const s = SIZES[size];
   const { cats, last } = board;
   const rows = Math.max(0, ...cats.map((c) => c.tiles.length));
+  const digits = Math.max(1, ...cats.flatMap((c) => c.tiles.map((q) => String(q.points).length)));
+  const names = cats.map((c) => c.name || "—");
+  const widths = names.map(widthOfName);
   const fresh = !last; // nothing played yet
 
   const tile = ({ points, used }, ci, qi) => {
     const key = `${ci}-${qi}`;
+    const turn = (ci * 7 + qi * 5) % 13; // when it pops up
     const Tag = onPick ? "button" : "div";
     return (
       <Tag
@@ -44,9 +69,9 @@ export default function JeopardyBoard({ board, onPick, size = "host" }) {
         className={`relative rounded-xl transition duration-200 ${s.tile} ${fresh ? "qn-pop" : ""} ${
           onPick ? `active:scale-95 ${FOCUS}` : ""
         } ${onPick && !used ? "hover:-translate-y-1 hover:brightness-110" : ""}`}
-        style={fresh ? { animationDelay: `${((ci * 7 + qi * 5) % 13) * 60}ms` } : undefined}
+        style={fresh ? { animationDelay: `${turn * 60}ms` } : undefined}
       >
-        <BoardTile points={points} used={used} opening={key === last} ci={ci} qi={qi} size={size} />
+        <BoardTile {...{ points, used, ci, qi, turn, rows, digits, size }} opening={key === last} />
       </Tag>
     );
   };
@@ -54,18 +79,22 @@ export default function JeopardyBoard({ board, onPick, size = "host" }) {
   return (
     <div
       className={`grid ${s.grid}`}
+      data-size={size}
       style={{
+        "--cats": cats.length,
+        "--widest": Math.max(...widths),
         gridTemplateColumns: `repeat(${cats.length}, minmax(0, 1fr))`,
         // on the TV everything has to fit, so its rows give way when there are many
         ...(size === "tv" ? { gridTemplateRows: `auto repeat(${rows}, minmax(0, 9rem))` } : {}),
       }}
     >
-      {cats.map((c, ci) => (
+      {names.map((name, ci) => (
         <div
           key={ci}
-          className={`flex items-center justify-center rounded-xl bg-stone-900 text-center font-semibold uppercase tracking-wide text-white dark:bg-stone-700 ${s.head}`}
+          className={`qn-board-head flex items-center justify-center rounded-xl bg-stone-900 text-center font-semibold uppercase tracking-wide text-white dark:bg-stone-700 ${s.head}`}
+          style={{ "--wide": widths[ci] }}
         >
-          {c.name || "—"}
+          {name}
         </div>
       ))}
       {Array.from({ length: rows }, (_, qi) =>

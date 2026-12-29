@@ -97,7 +97,7 @@ export default function PresenterView({ code }) {
           <div className="qn-float mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
             <Tv size={36} className="text-stone-400" />
           </div>
-          <h2 className="text-3xl font-bold">
+          <h2 className="qn-headline text-3xl font-bold">
             <Words text={online ? t("present.waiting") : t("present.connecting")} />
           </h2>
           <p className={`mt-2 ${ON_SCENE}`}>{t("present.roomCode", { code })}</p>

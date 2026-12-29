@@ -57,7 +57,7 @@ const centeredCls = "flex h-full min-h-0 flex-col items-center justify-center-sa
 /** Question heading (module-scope so it reconciles by type, not remounts per live update).
     Its width follows the font size, so a line never runs into the Christmas moon. */
 const Q = ({ children }) => (
-  <h2 className="mx-auto max-w-3xl text-balance text-2xl font-bold leading-snug tracking-tight md:max-w-[12.8em] md:text-4xl">
+  <h2 className="qn-headline mx-auto max-w-3xl text-balance text-2xl font-bold leading-snug tracking-tight md:max-w-[12.8em] md:text-4xl">
     <Words text={children} />
   </h2>
 );
@@ -595,7 +595,7 @@ export default function RoundBody({
                   <span
                     className={`qn-read flex h-[1.5em] w-[1.5em] shrink-0 items-center justify-center rounded-full font-pixel text-xl ${
                       f
-                        ? "bg-yellow-500 text-white"
+                        ? "bg-yellow-500 text-white farm:text-stone-900 farm:dark:text-stone-950"
                         : "bg-stone-100 text-stone-500 dark:bg-stone-700 dark:text-stone-200"
                     }`}
                   >

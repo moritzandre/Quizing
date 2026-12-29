@@ -31,12 +31,12 @@ export default function Departure({ code, lobby, title, rounds, crew }) {
       <p className={`qn-read font-medium uppercase tracking-widest ${ON_SCENE}`}>
         {t(`start.${lobby ? "board" : "headline"}.${edition}`)}
       </p>
-      <h2 className="mt-[1.5vh] font-bold tracking-tight">
+      <h2 className="qn-headline mt-[1.5vh] font-bold tracking-tight">
         <Words text={title} />
       </h2>
       <div className="mt-[3vh] flex min-h-0 w-full flex-1 items-center justify-center gap-[3vw] space:pr-[31vw]">
         <div className="flex shrink-0 flex-col items-center">
-          <div className="size-[27vh] overflow-hidden rounded-[2.4vh] bg-white p-[0.6vh] shadow-xl ring-1 ring-stone-900/10">
+          <div className="qn-frame size-[27vh] overflow-hidden rounded-[2.4vh] bg-white p-[0.6vh] shadow-xl ring-1 ring-stone-900/10 farm:size-[31vh] farm:rounded-none farm:p-[calc(var(--art)*8)] farm:shadow-none farm:ring-0">
             {qr && <img src={qr} alt="" className="qn-pop size-full" />}
           </div>
           <p className={`qn-read mt-[1.4vh] font-semibold ${ON_SCENE}`}>

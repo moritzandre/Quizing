@@ -160,7 +160,7 @@ export function TraitForm({ value, onChange, franchises = [], compact = false })
                     onClick={() => toggleMulti(tr.key, opt, tr.max, noneToken)}
                     className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${FOCUS} ${
                       on
-                        ? "border-pink-500 bg-pink-500 text-white"
+                        ? "border-pink-500 bg-pink-500 text-white farm:border-pink-600 farm:bg-pink-600"
                         : "border-stone-300 text-stone-600 hover:border-stone-400 dark:border-stone-600 dark:text-stone-300"
                     }`}
                   >

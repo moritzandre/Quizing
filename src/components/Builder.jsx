@@ -2577,7 +2577,7 @@ export default function Builder({ initial, note, onSave, onCancel }) {
                                         onClick={() => qRow(r, item, { [field]: k })}
                                         className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${FOCUS} ${
                                           (item[field] || "map") === k
-                                            ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
+                                            ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 farm:bg-[#ad4824] farm:dark:bg-[#ad4824] farm:dark:text-white"
                                             : "text-stone-500 hover:text-stone-700 dark:hover:text-stone-300"
                                         }`}
                                       >

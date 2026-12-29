@@ -6,14 +6,14 @@
      reveal       gold sparks fly off the answer
      correct      two cannons of stars from the bottom corners
      points       stars fly from the answer to whoever scored
-     wrong        snowballs hit the screen and slide down
+     wrong        snowballs hit the screen and burst
      timeup       frost creeps in from the edges, then melts
      first/buzz … a burst from the thing that caused it
    ==================================================================== */
 
 import { bayer } from "../pixelArt.js";
 import { ANSWER, flyPoints, startFx } from "../scene/fxStage.js";
-import { TAU, between, box, clamp, makeCanvas, oneOf, valueNoise } from "../scene/pixelTools.js";
+import { TAU, between, clamp, makeCanvas, oneOf, valueNoise } from "../scene/pixelTools.js";
 import { lidOf } from "./giftArt.js";
 import { GIFT, OPENING } from "./giftEngine.js";
 import { themeOf } from "./giftThemes.js";
@@ -21,7 +21,7 @@ import { themeOf } from "./giftThemes.js";
 const GOLD = ["#ffe28a", "#fbbf24", "#ffffff"];
 const SNOW = ["#ffffff", "#dcebff", "#a9cbf2"];
 const PARTY = ["#ff5d5d", "#ffd34d", "#4fe08a", "#6cc8ff", "#ffffff"];
-const FLIGHT = 0.15; // seconds a snowball is in the air; the sound splats then, too
+const FLIGHT = 0.15; // seconds a snowball is in the air; the sound splats then
 const FROST = { grow: 0.8, hold: 1.7, melt: 2.7 }; // seconds
 
 const SOURCES = {
@@ -31,7 +31,6 @@ const SOURCES = {
   buzz: [".qn-bauble", 40, SNOW],
   coin: [".qn-float-up", 16, GOLD],
   levelup: [".qn-float-up", 30, PARTY],
-  sparkle: [".qn-crown", 34, GOLD, 320], // (it has to land first)
 };
 
 /** The present of round `n` bursts open (giftEngine.js draws the rest of it). */
@@ -117,42 +116,6 @@ function cannons(fx) {
   }
 }
 
-/** Where a ball hit: a ragged white blob with drips that slides down and fades. */
-function splat(fx, { x, y, r }) {
-  const size = r * 2 + 4;
-  const blob = makeCanvas(size, size);
-  const bctx = blob.getContext("2d");
-  const lobes = Array.from({ length: 11 }, () => between(0.6, 1));
-  for (let j = 0; j < size; j++)
-    for (let i = 0; i < size; i++) {
-      const dx = i - size / 2;
-      const dy = j - size / 2;
-      const turn = (Math.atan2(dy, dx) / TAU + 1) * lobes.length;
-      const k = Math.floor(turn);
-      const f = turn - k;
-      const reach = r * (lobes[k % 11] * (1 - f) + lobes[(k + 1) % 11] * f);
-      const depth = Math.hypot(dx, dy) / reach;
-      if (depth > 1) continue;
-      const shadow = depth + (dx + dy) / (r * 5) + (bayer(i, j) - 0.5) * 0.35;
-      box(bctx, i, j, 1, 1, SNOW[shadow > 0.95 ? 2 : shadow > 0.7 ? 1 : 0]);
-    }
-  const drips = Array.from({ length: 5 }, (_, i) => ({ dx: (i - 2) * r * 0.24, len: between(0.2, 1) * r }));
-  let age = 0;
-  fx.add((ctx, dt) => {
-    age += dt;
-    const slide = age * age * 2.2;
-    ctx.globalAlpha = clamp((2.6 - age) / 0.8, 0, 0.96);
-    for (const d of drips) {
-      const len = r * 0.25 + d.len * Math.min(1, age / 1.5);
-      box(ctx, x + d.dx, y + r * 0.5 + slide, 2, len, SNOW[0]);
-      box(ctx, x + d.dx + 1, y + r * 0.5 + slide, 1, len, SNOW[1]);
-    }
-    ctx.drawImage(blob, Math.round(x - size / 2), Math.round(y - size / 2 + slide));
-    return age < 2.6;
-  });
-  for (let i = 0; i < 26; i++) fx.spark(x, y, Math.random() * TAU, between(40, 170), SNOW, { star: false, g: 170 });
-}
-
 function throwSnowballs(fx) {
   fx.wake();
   // at the sides, so the question stays readable
@@ -168,7 +131,8 @@ function throwSnowballs(fx) {
       age += dt;
       if (age < 0) return true;
       if (age >= FLIGHT) {
-        splat(fx, ball);
+        for (let k = 0; k < 26; k++)
+          fx.spark(ball.x, ball.y, Math.random() * TAU, between(40, 170), SNOW, { star: false, g: 170 });
         return false;
       }
       const f = age / FLIGHT; // it comes from the middle and gets bigger

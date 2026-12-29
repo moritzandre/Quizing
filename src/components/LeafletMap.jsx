@@ -40,7 +40,7 @@ const isDark = () => typeof document !== "undefined" && document.documentElement
 const answerIcon = () =>
   L.divIcon({
     className: "",
-    html: '<div style="width:18px;height:18px;border-radius:9999px;background:#4f46e5;border:3px solid #fff;box-shadow:0 0 0 3px rgba(79,70,229,.35)"></div>',
+    html: '<div style="width:18px;height:18px;border-radius:9999px;background:var(--qn-pin,#4f46e5);border:3px solid #fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--qn-pin,#4f46e5) 35%,transparent)"></div>',
     iconSize: [18, 18],
     iconAnchor: [9, 9],
   });
@@ -346,7 +346,8 @@ export default function LeafletMap({
   // that's fine, but on the page they would lie on top of every dialog.
   return (
     <div
-      className={`relative isolate w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${
+      data-tiles={tileLayer}
+      className={`qn-map qn-frame relative isolate w-full overflow-hidden rounded-2xl border border-stone-200 dark:border-stone-800 ${
         tileLayer === "satellite" ? "qn-map-photo" : ""
       } ${className}`}
     >
@@ -394,7 +395,7 @@ export default function LeafletMap({
         <button
           type="button"
           onClick={openMapillary}
-          className="absolute right-2 top-2 z-[1000] inline-flex items-center gap-1 rounded-xl bg-white/95 px-2.5 py-1.5 text-xs font-medium text-stone-700 shadow-sm backdrop-blur hover:bg-white dark:bg-stone-900/95 dark:text-stone-200"
+          className="absolute right-2 top-2 z-[1000] inline-flex items-center gap-1 rounded-xl bg-white/95 px-2.5 py-1.5 text-xs font-medium text-stone-700 shadow-sm backdrop-blur hover:bg-white dark:bg-stone-900/95 dark:text-stone-200 farm:dark:hover:bg-stone-800"
         >
           <ExternalLink size={13} /> {t("map.streetView")}
         </button>

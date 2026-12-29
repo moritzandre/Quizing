@@ -115,7 +115,7 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
       turn === "mine" ? (
         <div className="m-auto py-2 text-center">
           <FirstBadge />
-          <h2 className="text-3xl font-bold">
+          <h2 className="qn-headline text-3xl font-bold">
             <Words text={t("join.youreInFirst")} />
           </h2>
           <p className={`mt-2 ${ON_SCENE}`}>{t("join.answerOutLoud")}</p>
@@ -127,7 +127,7 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
               <Avatar color={faster.color} emoji={faster.emoji} name={faster.name} size={104} className="qn-hop" />
             </div>
           )}
-          <h2 className="text-2xl font-bold">
+          <h2 className="qn-headline text-2xl font-bold">
             <Words
               text={
                 ours
@@ -148,7 +148,7 @@ export default function Pad({ state, deviceId, me, on, late = false, open = true
               <X size={26} strokeWidth={4} />
             </span>
           </div>
-          <h2 className="text-2xl font-bold">
+          <h2 className="qn-headline text-2xl font-bold">
             <Words text={t("join.wasWrong")} />
           </h2>
           <p className={`mt-2 text-sm ${ON_SCENE}`}>

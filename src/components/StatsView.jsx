@@ -76,7 +76,7 @@ export default function StatsView() {
             {/* personal stats */}
             {me ? (
               <div className={`${cardCls} qn-arrive mb-6 p-4`}>
-                <div className="mb-4 flex items-center gap-3">
+                <div className="mb-4 flex items-center gap-3 farm:mt-2.5">
                   <Avatar color={me.color} emoji={me.emoji} name={me.name} size={48} />
                   <div className="min-w-0">
                     <p className="truncate text-lg font-bold">{me.name}</p>

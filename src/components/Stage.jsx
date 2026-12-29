@@ -77,7 +77,9 @@ export default function Stage(props) {
           flying ? "-translate-y-full opacity-0" : ""
         }`}
       >
-        <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight">
+        <h1
+          className={`flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight ${show ? "" : "qn-plate farm:w-fit farm:rounded-lg farm:px-3 farm:py-1.5"}`}
+        >
           {show ? (
             show.head
           ) : (
@@ -98,7 +100,11 @@ export default function Stage(props) {
               />
             ))}
         </Glide>
-        <div className="flex items-center justify-end gap-2">{corner}</div>
+        <div
+          className={`flex items-center justify-end gap-2 ${corner ? "qn-plate farm:justify-self-end farm:rounded-lg farm:px-2 farm:py-0.5" : ""}`}
+        >
+          {corner}
+        </div>
       </div>
       <Swap id={id} still={flying} className={`flex min-h-0 flex-1 flex-col justify-center ${hidden ? COVERED : ""}`}>
         {children}
@@ -175,7 +181,7 @@ export default function Stage(props) {
     return shell(
       `recap-${live.recapRound}`,
       <>
-        <h2 className="mb-6 text-center text-3xl font-bold">
+        <h2 className="qn-headline mb-6 text-center text-3xl font-bold">
           <Words text={t("play.roundRecap")} />
         </h2>
         <RoundRecap
@@ -201,7 +207,7 @@ export default function Stage(props) {
     return shell(
       "standings",
       <>
-        <h2 className="mb-6 text-center text-3xl font-bold">
+        <h2 className="qn-headline mb-6 text-center text-3xl font-bold">
           <Words text={t("present.standings")} />
         </h2>
         <PodiumClimb standings={standings} present />
@@ -216,7 +222,7 @@ export default function Stage(props) {
     return shell(
       `board-${present.ri}`,
       <>
-        <h2 className="mb-6 shrink-0 text-center text-3xl font-bold tracking-tight">
+        <h2 className="qn-headline mb-6 shrink-0 text-center text-3xl font-bold tracking-tight">
           <Words text={present.roundTitle || t("play.pickTile")} />
         </h2>
         <JeopardyBoard board={present.board} size="tv" />
@@ -235,7 +241,7 @@ export default function Stage(props) {
           <p className={`text-sm font-medium uppercase tracking-widest ${ON_SCENE}`}>
             {t("play.round", { n: present.ri + 1 })}
           </p>
-          <h2 className="mt-2 text-5xl font-bold tracking-tight">
+          <h2 className="qn-headline mt-2 text-5xl font-bold tracking-tight">
             <Words text={present.roundTitle || (type ? t(`round.${type}.label`) : "")} />
           </h2>
           {type && (
