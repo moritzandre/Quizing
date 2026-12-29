@@ -183,7 +183,9 @@ export function createCues(w, teller) {
 
   /** From now on one can't see any more (or can see again) who is behind the crates. */
   const bringCrates = (there) => {
-    if (w.places.isHarvest !== there) w.places.lookAgain(there);
+    if (w.places.isHarvest === there) return;
+    w.places.lookAgain(there);
+    w.everybody.forEach(w.light);
   };
   /** A way to a place around there that nothing hides. */
   const wayTo = (me, x, y, wide, deep) => {

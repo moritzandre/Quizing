@@ -76,6 +76,9 @@ export function measureRow(ok, w, out = new Uint8Array(w), at = 0) {
 /** How much ground something needs from front to back that is as wide as `wide`. */
 const depthOf = (wide) => clamp(Math.round(wide * 0.14), 2, 6);
 
+/** What comes down at harvest time: two crates, and by night a lantern between them. */
+const cratesOf = ({ crates, crateLantern }) => (crateLantern ? [...crates, crateLantern] : crates);
+
 /** `room` and `pond` say for every pixel from row y0 on how much ground or water there is to both sides of it. */
 function* measureGround(v) {
   const { floor, w, H, meadowTop, things, front, fence, washing } = v;
@@ -108,7 +111,7 @@ function* measureGround(v) {
   for (const t of things) if (!t.spot && !t.front) take(t.x, t.y, t.wide);
   // the hay wagon and the crates of the harvest, also as long as they aren't there: nobody wants to be in their way
   take(v.parking.x, v.parking.y, v.parking.w);
-  for (const { x, y, picture } of v.crates) take(x, y, picture.width);
+  for (const { x, y, picture } of cratesOf(v)) take(x, y, picture.width);
   for (let y = y0; y < H; y++) {
     const at = (y - y0) * w;
     const free = (x) => y >= since[x] && y <= until[x] && !taken[at + x];
@@ -233,7 +236,7 @@ const crateOf = ({ x, y, picture: { width, height }, heap = [] }) => {
 function screensOf(v, wagon, parked, isHarvest) {
   const list = v.things.filter((t) => !t.spot && !t.front);
   if (parked) list.push(wagon);
-  if (isHarvest) list.push(...v.crates.map(crateOf));
+  if (isHarvest) list.push(...cratesOf(v).map(crateOf));
   return list.sort((a, b) => a.y - b.y);
 }
 

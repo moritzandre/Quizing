@@ -308,6 +308,7 @@ export function arrange(w) {
       const [spot = [me.x, me.y]] = w.clearings(me);
       [me.x, me.y] = spot;
     }
+    w.light(me);
     if (me.kind === "mole") {
       poseMole(w, me);
       continue;

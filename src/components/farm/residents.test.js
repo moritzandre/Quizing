@@ -769,6 +769,22 @@ describe("what happens in the game", () => {
     }
   });
 
+  it("has a lantern at the harvest by night, and whoever stands beside it stands in its light", () => {
+    const { live } = observe(TELEVISION, sunflower, true);
+    const { v, places, pig } = live(2);
+    const [x, y] = [Math.round(pig.x) - 14, Math.round(pig.y)];
+    const picture = { width: 9, height: 14 };
+    v.crateLantern = { x, y, picture, heap: [], lamps: [...v.lamps, { x, y, r: 60, power: 0.9 }] };
+    const before = pig.glow;
+    v.garden = { harvest: 1 };
+    live(0.1);
+    expect(pig.glow).toBeGreaterThan(before + 0.2);
+    expect(places.hidden(x, y - 2, 4, 10)).toBeGreaterThan(0.5); // and it hides whoever stands behind it
+    v.garden = { harvest: 0 };
+    live(0.1);
+    expect(pig.glow).toBeCloseTo(before);
+  });
+
   it("lets those who were there stay where they are when a gust brings another season", () => {
     const { live, residents, wrong } = observe(TELEVISION, blossom);
     const before = live(8);

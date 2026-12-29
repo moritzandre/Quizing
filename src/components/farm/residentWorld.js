@@ -433,7 +433,10 @@ export function createWorld(v, places) {
   /* ---- lamplight ---- */
 
   w.light = (me) => {
-    if (night) me.glow = Math.min(0.82, lampAt(v.lamps, me.x, me.y - me.high / 2) * 0.95);
+    if (!night) return;
+    // (there is one more lamp while the harvest is being brought in)
+    const { lamps } = (places.isHarvest && v.crateLantern) || v;
+    me.glow = Math.min(0.82, lampAt(lamps, me.x, me.y - me.high / 2) * 0.95);
   };
 
   /* ---- later ---- */
