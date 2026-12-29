@@ -259,6 +259,18 @@ describe("a chat that sits out", () => {
     await e.it.leave();
   });
 
+  it("is in the panel's list once at every moment, also before the conductor has heard of it", async () => {
+    const e = await evening({ game: true });
+    const chat = (login) => ({ id: `chat:${login}`, login, name: login, color: "#10b981", state: "on" });
+    await e.tell({ aux: { link: "on", chats: [chat("mira"), chat("tom")] } });
+    e.heard();
+    await e.press("chatOff", { id: "tom", off: true });
+    const lists = e.heard("pushHostShow").map(([, { chats }]) => chats.map(({ login, state }) => `${login} ${state}`));
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) expect(list).toEqual(["mira on", "tom off"]);
+    await e.it.leave();
+  });
+
   it("comes back as soon as the host says so: between two games, and in one that began without it", async () => {
     const e = await evening();
     const playing = () =>

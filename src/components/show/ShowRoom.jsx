@@ -222,7 +222,11 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
   const news = useSame(
     showHost({
       ...aux,
-      chats: [...aux.chats, ...sitting.map((chat) => ({ ...chat, state: "off" }))],
+      // (the conductor hears a moment later that a chat sits out, and nobody may be in the list twice)
+      chats: [
+        ...aux.chats.filter(({ login }) => !off.includes(login)),
+        ...sitting.map((chat) => ({ ...chat, state: "off" })),
+      ],
       answer,
       plays: hostSits(rules),
       guests: guests.map((one) => ({
