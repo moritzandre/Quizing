@@ -52,7 +52,7 @@ function Chip({ n = null, text = "", hit = false }) {
       {hit && (
         <Check className="-mt-[0.1em] size-[0.8em] shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={4} />
       )}
-      <span className="min-w-0 [overflow-wrap:anywhere]">
+      <span className="min-w-0">
         {n != null && `${n}. `}
         {text}
       </span>

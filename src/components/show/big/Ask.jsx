@@ -98,7 +98,7 @@ export default function Ask({ text, labels = [], answer = null, className = "", 
   // where a question had room, there is room for more than a whisper (beside something else only for a word)
   const larger = solved && answer.length * 1.5 < text.length;
   const scale = !larger ? "" : answer.length < 9 ? "scale-140" : "scale-140 group-data-side/fit:scale-100";
-  const line = "text-balance leading-[1.08] tracking-[-0.01em] [grid-area:1/1] [overflow-wrap:anywhere]"; // (as every headline has it)
+  const line = "text-balance leading-[1.08] tracking-[-0.01em] [grid-area:1/1]"; // (as every headline has it)
   const asked = `text-(length:--ask) group-data-settled/fit:transition-[font-size] ${SHRINKS}`;
   return (
     <div

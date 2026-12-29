@@ -47,7 +47,7 @@ export default function Clues({ q, qKey, now, cards, revealed, reveal, labels, w
                     <div className="max-w-full px-6">
                       <p
                         data-lines="say"
-                        className="pt-[0.08em] text-center text-balance text-(length:--say) leading-[1.1] [overflow-wrap:anywhere]"
+                        className="pt-[0.08em] text-center text-balance text-(length:--say) leading-[1.1]"
                       >
                         {card}
                       </p>

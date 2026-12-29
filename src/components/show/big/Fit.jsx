@@ -102,13 +102,14 @@ export default function Fit({ sizes, again, className = "", children }) {
   // (nothing on the stage asks for the edition's pieces before the first round begins, so they come when it has been measured)
   const complete = useKitHere();
   const { ref, size, settled } = useFit(sizes, dress, `${again} ${complete}`);
+  const last = size === sizes.at(-1); // (whatever is still too long for it is broken, which is better than cut off)
   return (
     <div
       ref={ref}
       className={`group/fit flex min-h-0 flex-1 flex-col justify-center ${className}`}
       style={lengths(size)}
       data-settled={settled ? "" : undefined}
-      {...marks(size)}
+      {...marks(last ? { ...size, broken: true } : size)}
     >
       {children}
     </div>

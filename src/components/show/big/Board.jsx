@@ -32,7 +32,7 @@ export default function Board({ board: { cats, last } }) {
             key={ci}
             className="qn-board-head flex items-center justify-center rounded-2xl bg-stone-900 px-1.5 pb-2 pt-3 text-center text-(length:--say) leading-[1.05] text-white dark:bg-stone-700"
           >
-            <span data-lines="say" className="min-w-0 text-balance [overflow-wrap:anywhere]">
+            <span data-lines="say" className="min-w-0 text-balance">
               {withBreaks(one.name) || "—"}
             </span>
           </div>

@@ -28,6 +28,7 @@ import Stage from "../Stage.jsx";
 import SeatStage from "./SeatStage.jsx";
 import StagePage from "./StagePage.jsx";
 import BigStage from "./big/BigStage.jsx";
+import Fit from "./big/Fit.jsx";
 import Monitor from "./big/Monitor.jsx";
 import Plates from "./big/Plates.jsx";
 import { createFeed, feedFrame } from "./stageFeed.js";
@@ -271,6 +272,13 @@ describe("the stage in the picture of a stream", () => {
     };
     expect(intro("host")).toContain("Thechattypes");
     expect(intro("jonas")).not.toContain("Thechattypes");
+  });
+
+  it("breaks a word only when there is no smaller type left", () => {
+    const [large, small] = [64, 24].map((px) => ({ ask: px, say: px }));
+    const fit = (...sizes) => renderToStaticMarkup(within(<Fit sizes={sizes} again="" />));
+    expect(fit(large, small)).not.toContain("data-broken");
+    expect(fit(small)).toContain("data-broken");
   });
 
   it("puts in front of an option what a viewer types for it", () => {

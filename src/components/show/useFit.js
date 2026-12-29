@@ -37,8 +37,9 @@ function copyOf(root) {
   copy.classList.add("qn-double");
   copy.setAttribute("aria-hidden", "true");
   copy.inert = true;
-  copy.style.width = `${root.offsetWidth}px`;
-  copy.style.height = `${root.offsetHeight}px`;
+  // (to a fraction of a pixel, or a line that just fits in one of them doesn't in the other)
+  const { width, height } = getComputedStyle(root);
+  Object.assign(copy.style, { width, height });
   return copy;
 }
 

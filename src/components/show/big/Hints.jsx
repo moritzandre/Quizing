@@ -35,10 +35,7 @@ export default function Hints({ qKey, now, cards, revealed, reveal, labels, wide
                 <div className={`flex items-center gap-5 px-4 py-2.5 ${cardLook(newest)}`}>
                   <CardNumber n={i} newest={newest} />
                   {typeof card === "string" ? (
-                    <p
-                      data-lines="say"
-                      className="min-w-0 flex-1 pt-[0.08em] text-(length:--say) leading-[1.1] [overflow-wrap:anywhere]"
-                    >
+                    <p data-lines="say" className="min-w-0 flex-1 pt-[0.08em] text-(length:--say) leading-[1.1]">
                       {card}
                     </p>
                   ) : (

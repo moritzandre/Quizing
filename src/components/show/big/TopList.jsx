@@ -32,7 +32,7 @@ function Place({ n, entry, hit, newest }) {
       {entry ? (
         <span
           data-lines="reply"
-          className={`min-w-0 flex-1 text-balance text-(length:--reply,var(--say)) leading-none transition-[font-size] duration-300 [overflow-wrap:anywhere] ${hit ? "" : "qn-arrive text-stone-700 dark:text-stone-200"}`}
+          className={`min-w-0 flex-1 text-balance text-(length:--reply,var(--say)) leading-none transition-[font-size] duration-300 ${hit ? "" : "qn-arrive text-stone-700 dark:text-stone-200"}`}
         >
           {/* (letters stand a little above the middle of their line) */}
           <span className="relative top-[0.05em]">

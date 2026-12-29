@@ -34,9 +34,13 @@
 .qn-double .qn-spare {
   display: block;
 }
-/* A long word is only broken when even the smallest size is too large for it, or when a size says so. */
-.qn-double:not([data-broken]) [data-lines] {
-  overflow-wrap: normal !important;
+/* Words stay in one piece, on the copy where sizes are tried out as well as on the stage: one that is longer than its line
+   means that this size is too large. It is only broken where a size says so, or where no smaller one is left (Fit.jsx). */
+.qn-picture [data-fit] {
+  overflow-wrap: normal;
+}
+.qn-picture [data-broken] {
+  overflow-wrap: anywhere;
 }
 /* A category has a hyphen then (syllables.js). Names don't: it would look like a part of them. */
 .qn-board [data-lines] {

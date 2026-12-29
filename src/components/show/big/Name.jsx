@@ -16,10 +16,7 @@ import { lineSizes } from "./sizes.js";
 export default function Name({ text, most, className = "", chat = false, after }) {
   return (
     <Fit sizes={lineSizes(most)} again={`${text} ${chat} ${!!after}`} className="min-w-0">
-      <p
-        data-lines="say"
-        className={`text-balance pt-[0.1em] text-(length:--say) leading-[1.05] [overflow-wrap:anywhere] ${className}`}
-      >
+      <p data-lines="say" className={`text-balance pt-[0.1em] text-(length:--say) leading-[1.05] ${className}`}>
         {/* (as a part of the line, the sign would have one to itself as soon as a name is long) */}
         <span data-loose className={chat ? "relative pl-[1.2em]" : ""}>
           {chat && <MessagesSquare className="absolute left-0 top-[0.3em] size-[0.95em]" strokeWidth={2.75} />}

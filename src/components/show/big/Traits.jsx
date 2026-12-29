@@ -53,10 +53,7 @@ function Newest({ guess }) {
                 {t(`any.trait.${key}`)}
                 <Mark cell={cell} className="size-8" />
               </span>
-              <span
-                data-lines="say"
-                className="flex min-w-0 items-center gap-1.5 text-(length:--say) [overflow-wrap:anywhere]"
-              >
+              <span data-lines="say" className="flex min-w-0 items-center gap-1.5 text-(length:--say)">
                 {cell?.val || "?"}
                 {Way && <Way className="size-[0.9em] shrink-0" strokeWidth={3.5} />}
               </span>

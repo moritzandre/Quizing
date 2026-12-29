@@ -73,7 +73,7 @@ function Option({ n, sign, text, look, percent, reserved, faces, counting }) {
         <span
           data-type="option"
           data-lines="say"
-          className="min-w-0 flex-1 pt-[0.08em] text-(length:--say) leading-[1.08] [overflow-wrap:anywhere]"
+          className="min-w-0 flex-1 pt-[0.08em] text-(length:--say) leading-[1.08]"
         >
           {text}
         </span>

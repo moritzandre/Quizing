@@ -17,11 +17,7 @@ export default function Solution({ text, className = "" }) {
         <span className="flex size-[1.05em] shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
           <Check className="size-[0.72em]" strokeWidth={4} />
         </span>
-        <span
-          data-type="answer"
-          data-lines="reply"
-          className="min-w-0 pt-[0.08em] leading-[1.08] text-pretty [overflow-wrap:anywhere]"
-        >
+        <span data-type="answer" data-lines="reply" className="min-w-0 pt-[0.08em] leading-[1.08] text-pretty">
           <Words text={text} />
         </span>
       </div>
