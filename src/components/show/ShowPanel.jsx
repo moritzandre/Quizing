@@ -43,7 +43,7 @@ const NOTES = 2;
 
 const NOBODY = { mine: [], first: [], picture: null, talk: [] };
 
-function Panel({ data, names, act, where, live, status, now, question, answer, controls, points }) {
+function Panel({ data, names, find, act, where, live, status, now, question, answer, controls, points }) {
   const { t, lang } = useI18n();
   const [root, guard] = useStill();
   const isHost = where === "host";
@@ -112,7 +112,9 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
           {points}
           {guests.length > 0 && <People key="guests" kind="guests" people={guests} act={door} />}
           {mods.length > 0 && <People key="mods" kind="mods" people={mods} act={door} />}
-          {viewers.mine.length > 0 && <Viewers key="viewers" viewers={viewers.mine} chats={data.chats} act={act} />}
+          {viewers.mine.length > 0 && (
+            <Viewers key="viewers" viewers={viewers.mine} find={find} chats={data.chats} act={act} />
+          )}
           {viewers.talk.length > 0 && <Talk key="talk" talk={viewers.talk} chats={data.chats} />}
           {isHost && beforeStart(asked.stage) && !data.rehearsal && data.chats.length > 0 && (
             <Careful key="rehearse" className={`self-center ${KEY}`} onClick={() => act("rehearse", { on: true })}>
@@ -129,7 +131,8 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
  * @param {object} props
  * @param {?object} props.data `host.show` (lib/stream/payload.js); null = the show is still being opened
  * @param {?{mine: object[], first: object[], picture: ?object, talk?: object[]}} [props.names] the conductor's, only on
- *   the host's page
+ *   the host's page …
+ * @param {?(text: string) => object[]} [props.find] … and to look for everybody else who plays along
  * @param {(action: string, args: object) => void} props.act does it, see the table in the design: "cover", "admit", …
  * @param {"host"|"helper"|"dock"} props.where beside the host's game, on a helper's page, or in the host's own OBS
  * @param {?{stage: string, revealed: boolean, show: ?object, qKey?: string, taken?: boolean, review?: boolean, type?:
@@ -146,6 +149,7 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
 export default function ShowPanel({
   data,
   names = null,
+  find = null,
   act,
   where,
   live = null,
@@ -163,5 +167,5 @@ export default function ShowPanel({
         <LoaderCircle size={16} className="motion-safe:animate-spin" /> {t("show.panel.room.connecting")}
       </p>
     );
-  return <Panel {...{ data, names, act, where, live, status, now, question, answer, controls, points }} />;
+  return <Panel {...{ data, names, find, act, where, live, status, now, question, answer, controls, points }} />;
 }

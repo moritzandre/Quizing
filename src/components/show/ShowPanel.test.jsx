@@ -394,6 +394,10 @@ describe("what a helper doesn't get to see", () => {
       "Top viewers",
     ])
       expect(seen(text), text).toEqual([true, false, false]);
+    // (the host can also look for those who aren't in any list)
+    const looks = (where, more) => draw(where, EVENINGS.good, at("board"), more).includes('type="search"');
+    expect(PLACES.map((where) => looks(where, { find: () => [] }))).toEqual([true, false, false]);
+    expect(looks("host")).toBe(false);
   });
 
   it("is who else helps, or would like to", () => {
