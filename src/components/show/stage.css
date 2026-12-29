@@ -25,6 +25,13 @@
   transition: none !important;
 }
 
+/* How large a guest's question is drawn (Fitted.jsx): as a number of its own, so that there is something between two of them. */
+@property --fitted {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 /* A guest sits right in front of it, and the frame is low: type may be smaller than on a TV, and a question wider.
    (It says `.qn-stage` because an edition may have a size of its own for the TV.) */
 .qn-stage .qn-present.qn-seat h2 {
