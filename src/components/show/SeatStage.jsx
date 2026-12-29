@@ -39,8 +39,10 @@ export default function SeatStage({ room, on, scale, ...more }) {
   const show = {
     head: present && (
       <>
-        {/* (a phone has no room for both) */}
-        <span className={`truncate ${ended ? "" : "max-md:hidden"}`}>{present.quizTitle}</span>
+        {/* (a phone has no room for both; and on the farm, bunting hangs behind it) */}
+        <span className={`qn-plate truncate farm:rounded-lg farm:px-3 farm:py-1.5 ${ended ? "" : "max-md:hidden"}`}>
+          {present.quizTitle}
+        </span>
         {present.total > 0 && !ended && (
           <span className={`shrink-0 text-sm font-semibold tracking-normal ${PLATE}`}>
             {t("play.roundProgress", { n: present.ri + 1, total: present.total })}
