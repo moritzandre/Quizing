@@ -10,6 +10,7 @@
 import { useEffect, useRef } from "react";
 
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
+import { emitCue } from "../../../lib/cues.js";
 import { playGame } from "../../recap/arcade/machine.js";
 import { rankRecap } from "../../recap/recapShared.js";
 import Name from "./Name.jsx";
@@ -87,23 +88,27 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
   const { ranked } = rankRecap(entities);
   const cast = JSON.stringify(ranked); // a new list on every render, but only what's in it counts
 
-  useEffect(
-    () =>
-      playGame(canvas.current, cabinet.games[game], JSON.parse(cast), {
-        cabinet,
-        clock,
-        round,
-        onScore(i, score) {
-          const el = numbers.current[i];
-          if (!el) return;
-          el.textContent = score;
-          // (not so large that it bumps into the name beside it)
-          el.animate([{ transform: "scale(1.25)" }, { transform: "none" }], { duration: 280, easing: "ease-out" });
-        },
-        onSound() {}, // (the host's page makes them)
-      }),
-    [cabinet, game, cast, clock, round],
-  );
+  useEffect(() => {
+    let last = 0;
+    return playGame(canvas.current, cabinet.games[game], JSON.parse(cast), {
+      cabinet,
+      clock,
+      round,
+      onScore(i, score) {
+        const el = numbers.current[i];
+        if (!el) return;
+        el.textContent = score;
+        // (not so large that it bumps into the name beside it)
+        el.animate([{ transform: "scale(1.25)" }, { transform: "none" }], { duration: 280, easing: "ease-out" });
+      },
+      onSound(kind) {
+        const now = performance.now();
+        if (now - last < 70) return; // (not all at once)
+        last = now;
+        emitCue(kind); // (whether anybody hears it is up to the page around)
+      },
+    });
+  }, [cabinet, game, cast, clock, round]);
 
   const { Case = Screen, voice = "text-amber-300" } = cabinet;
   const { line, edge, around, look } = Case === Screen ? SCREEN : space.h > HIGH ? HOUSED_HIGH : HOUSED;

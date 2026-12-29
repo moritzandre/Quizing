@@ -98,6 +98,7 @@ export default function Stage(props) {
                 key={present.qKey}
                 clock={live.clock}
                 gauge
+                rings={!show} // (see useAlarm)
                 className="qn-pop text-[clamp(1.25rem,3.6vh,2.75rem)]"
               />
             ))}

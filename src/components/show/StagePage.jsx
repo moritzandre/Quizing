@@ -15,7 +15,9 @@ import { useEdition } from "../EditionProvider.jsx";
 import { useLiveCues } from "../useLiveCues.js";
 import { useStore } from "../useStore.js";
 import HostLook from "./HostLook.jsx";
+import { nowOf } from "./onStage.js";
 import { ownFeed } from "./stageFeed.js";
+import { useAlarm } from "./useRunOut.js";
 import "../../i18n/show/stage.js";
 import "./stage.css";
 
@@ -52,9 +54,11 @@ function Shown({ feed, room, view, loud, scale, covered, edition }) {
   const dressed = useEdition().edition === edition; // (it takes a moment to change)
   const { present, live } = room;
 
-  // (first of all, or the page around would miss where the journey is)
-  useEffect(() => onCue(feed.cue), [feed]);
+  // First of all, or the page around would miss where the journey is. (useLiveCues knows of a winner as soon as the game is
+  // over. But who that is only turns out on the podium, which says so itself.)
+  useEffect(() => onCue((kind, detail) => (kind !== "win" || detail) && feed.cue(kind, detail)), [feed]);
   useLiveCues(room);
+  useAlarm(nowOf(room)?.clock ?? null);
 
   // Confetti falls over the whole page around, not only in here.
   useEffect(() => {

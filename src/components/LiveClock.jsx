@@ -18,9 +18,10 @@ import { TimerGauge } from "./kit.jsx";
  * @param {object} props
  * @param {{secs: number, left: number, run: boolean}} props.clock From the live payload.
  * @param {boolean} [props.gauge] With the edition's candle or rocket beside it.
+ * @param {boolean} [props.rings] When the time is up, it says so (lib/cues.js).
  * @param {string} [props.className]
  */
-export default function LiveClock({ clock, gauge = false, className = "" }) {
+export default function LiveClock({ clock, gauge = false, rings = true, className = "" }) {
   const { t } = useI18n();
   const { secs, run } = clock;
   const [left, setLeft] = useState(clock.left);
@@ -30,10 +31,10 @@ export default function LiveClock({ clock, gauge = false, className = "" }) {
     if (!run || left <= 0) return;
     const id = setTimeout(() => {
       setLeft(left - 1);
-      if (left <= 1) emitCue("timeup");
+      if (left <= 1 && rings) emitCue("timeup");
     }, 1000);
     return () => clearTimeout(id);
-  }, [left, run]);
+  }, [left, run, rings]);
 
   const late = left <= 10;
   return (

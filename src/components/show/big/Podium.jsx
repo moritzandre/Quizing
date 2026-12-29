@@ -2,18 +2,19 @@
    WHO HAS WON (for viewers)
    --------------------------------------------------------------------
    The podium of the TV (FinalScores.jsx), and everything on it happens at the
-   same moment, because the host's page makes the sounds: third place, second
-   place, and the winner in a little world of their own. But here the names
-   stand on the steps, in type for a phone, and the steps only grow until
-   there is room left for everybody else.
+   same moment, because it may be the host's page that makes the sounds: third
+   place, second place, and the winner in a little world of their own. But here
+   the names stand on the steps, in type for a phone, and the steps only grow
+   until there is room left for everybody else.
    ==================================================================== */
 
 import { useEffect, useState } from "react";
 import { Trophy } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
+import { emitCue } from "../../../lib/cues.js";
 import { leadersOf, rankStandings } from "../../../lib/model.js";
 import { AvatarGlobe, Confetti } from "../../kit.jsx";
-import { AnimatedNumber, Avatar } from "../../ui.jsx";
+import { AnimatedNumber, Avatar, prefersReducedMotion } from "../../ui.jsx";
 import { standingsOf } from "../onStage.js";
 import Name from "./Name.jsx";
 import Ranking from "./Ranking.jsx";
@@ -136,8 +137,14 @@ export default function Podium({ room, space, own = 1, fine = 1 }) {
   const turn = (place) => 0.35 + order.indexOf(place) * 0.65;
   const top = order.length ? turn(0) : 0.35;
   useEffect(() => {
-    const timer = setTimeout(() => setCheering(true), (top + 0.5) * 1000);
-    return () => clearTimeout(timer);
+    const still = prefersReducedMotion(); // (then all of them stand there already)
+    const at = (s, act) => setTimeout(act, still ? 0 : s * 1000);
+    const timers = [
+      ...(still ? [] : order.slice(0, -1).map((place) => at(turn(place) + 0.25, () => emitCue("thud")))),
+      at(top + 0.1, () => emitCue("win", { podium: true })), // (see StagePage.jsx)
+      at(top + 0.5, () => setCheering(true)),
+    ];
+    return () => timers.forEach(clearTimeout);
     // once, when the scene appears
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
