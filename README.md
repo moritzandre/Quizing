@@ -29,7 +29,7 @@ A host-led party quiz app. One host screen runs the show; players can buzz in, d
 
 Other features:
 
-- **Three editions** — the standard one is a journey through space, the **Christmas Edition** is set in a winter village, and in the **Farm Edition** the quiz is a year on an old farm: every round is another season and grows out of the ground as a plant, whose bud pops open with what the round is about. Each edition brings its own living pixel-art scenery, round intros, timers, buzzers, minigames and sounds; the host switches on the home screen, and phones and TV follow. The Christmas Edition comes with a ready-made Christmas quiz in twelve rounds (English and German).
+- **Three editions** — the standard one is a journey through space, the **Christmas Edition** is set in a winter village, and in the **Farm Edition** the quiz is a year on an old farm: every round is another season and grows out of the ground as a plant, whose bud pops open with what the round is about. Each edition brings its own living pixel-art scenery, round intros, timers, buzzers, minigames and sounds; the host switches on the home screen, and phones and TV follow. The Christmas Edition and the Farm Edition each come with a ready-made quiz of their own, in twelve rounds, with songs and drawings (English and German).
 - **Everybody takes off together** — after the lobby comes a start screen. Phones, TV, remote and the host's computer each have a lamp that says whether they are ready, and in the scenery below everybody climbs aboard. One press (on the computer or the remote), a countdown on every screen, and all of them are on their way to the first round: with a rocket from Earth through a warp gate to the moon base, with Santa's sleigh from the North Pole over a small town to the village, or on a hay wagon through all four seasons to the farm. That takes nine seconds and can be skipped.
 - **Shows on Twitch** — a studio to prepare them in, a picture for OBS, pages for guests who play from home, a remote for the mods, and chats that play along by typing. See _Shows on Twitch_ below.
 - **Scoring that stays exciting** — where everybody answers at once, a quick right answer earns up to 50 % extra; the closest guesses are paid by place (100 / 50 / 25 %); at the buzzer a wrong answer gives the others a chance. Every round says in its intro what counts, and a switch in the builder turns the extras off. Nobody gets points for being behind.
@@ -209,6 +209,7 @@ src/
     sampleQuiz.js           "Friday Night Sampler" built-in
     nerdQuiz.js             "Nexus Nights" built-in (LoL / nerdy; demos morph, fusion, media hints, picture, map)
     xmasQuiz.js             The Christmas quiz, in German and English
+    farmQuiz.js             The quiz of the Farm Edition: a year on the farm, in German and English
     streamQuiz.js           A quiz for a first show, offered in the studio
     legal/, operator.js     Privacy page and imprint, and who runs the page
     templates.js            Round + quiz starter templates and the AI-authoring schema prompt

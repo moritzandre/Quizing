@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { foreignMedia, withoutMedia } from "./rights.js";
 import { normalizeQuiz, deepClone } from "../model.js";
+import { FARM_QUIZZES } from "../../data/farmQuiz.js";
 import { SAMPLE_QUIZ } from "../../data/sampleQuiz.js";
 import { XMAS_QUIZZES } from "../../data/xmasQuiz.js";
 
@@ -65,8 +66,8 @@ describe("foreignMedia", () => {
     expect(found(upload)).toEqual([["0//0/url", "sound", "", false]]);
   });
 
-  it("finds nothing risky in the Christmas quiz, which plays its own carols", () => {
-    for (const q of Object.values(XMAS_QUIZZES))
+  it("finds nothing risky in the editions' own quizzes, which play their own songs", () => {
+    for (const q of [XMAS_QUIZZES, FARM_QUIZZES].flatMap(Object.values))
       expect(foreignMedia(normalizeQuiz(q), HOME).filter((m) => m.risky)).toEqual([]);
   });
 });

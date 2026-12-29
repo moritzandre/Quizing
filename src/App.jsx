@@ -26,6 +26,7 @@ import { NERD_QUIZ } from "./data/nerdQuiz.js";
 import { NFL_QUIZ } from "./data/nflQuiz.js";
 import { OPEN_STUDIO } from "./data/operator.js";
 import { XMAS_QUIZZES } from "./data/xmasQuiz.js";
+import { FARM_QUIZZES } from "./data/farmQuiz.js";
 import { ON_SCENE, colorAt, emojiAt } from "./components/ui.jsx";
 import { Backdrop, Fx } from "./components/kit.jsx";
 import { useEdition } from "./components/EditionProvider.jsx";
@@ -146,7 +147,10 @@ function App() {
     })();
   }, []);
 
-  const allQuizzes = [...(xmas ? [XMAS_QUIZZES[lang]] : []), SAMPLE, NERD_QUIZ, NFL_QUIZ, ...quizzes];
+  const allQuizzes = [
+    ...(xmas ? [XMAS_QUIZZES[lang]] : edition === "farm" ? [FARM_QUIZZES[lang]] : []),
+    ...[SAMPLE, NERD_QUIZ, NFL_QUIZ, ...quizzes],
+  ];
 
   /* refs so the hash resolver reads the latest data without re-subscribing */
   const gameRef = useRef(game);
@@ -231,7 +235,7 @@ function App() {
         // longer "in progress" — match the home screen's resume gating.
         setView(isOn(gameRef.current) ? { name: "play" } : { name: "home" });
       } else if (seg === "setup") {
-        const builtIn = [...Object.values(XMAS_QUIZZES), SAMPLE, NERD_QUIZ, NFL_QUIZ];
+        const builtIn = [...[XMAS_QUIZZES, FARM_QUIZZES].flatMap(Object.values), SAMPLE, NERD_QUIZ, NFL_QUIZ];
         const quiz = [...builtIn, ...quizzesRef.current].find((q) => q.id === arg);
         setView(quiz ? { name: "setup", quiz } : { name: "home" });
       } else if (["studio", "leaderboard", "admin"].includes(seg)) {

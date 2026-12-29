@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FARM_QUIZZES } from "../../data/farmQuiz.js";
 import { NERD_QUIZ } from "../../data/nerdQuiz.js";
 import { NFL_QUIZ } from "../../data/nflQuiz.js";
 import { SAMPLE } from "../../data/sampleQuiz.js";
@@ -138,7 +139,7 @@ describe("what a quiz becomes on a stream", () => {
   });
 
   it("knows where the quizzes that come with the app have their pictures from", () => {
-    for (const one of [SAMPLE, NERD_QUIZ, NFL_QUIZ, XMAS_QUIZZES.de, XMAS_QUIZZES.en]) {
+    for (const one of [SAMPLE, NERD_QUIZ, NFL_QUIZ, ...[XMAS_QUIZZES, FARM_QUIZZES].flatMap(Object.values)]) {
       const { servers, lost } = rundownOf(normalizeQuiz(deepClone(one)), { way: "guests", seconds: 30, rights: [] });
       expect([one.title, servers, lost.pictures]).toEqual([one.title, [], 0]);
     }
@@ -172,7 +173,9 @@ describe("what a quiz becomes on a stream", () => {
     const six = normalizeQuiz({ id: "s", title: "S", rounds: Array.from({ length: 6 }, () => together(5)) });
     expect(minutesOf(six)).toBe(25);
     expect(minutesOf({ rounds: [] })).toBe(5);
-    expect(minutesOf(XMAS_QUIZZES.de)).toBeGreaterThanOrEqual(45);
-    expect(minutesOf(XMAS_QUIZZES.de)).toBeLessThanOrEqual(90);
+    for (const evening of [XMAS_QUIZZES.de, FARM_QUIZZES.de]) {
+      expect(minutesOf(evening), evening.title).toBeGreaterThanOrEqual(45);
+      expect(minutesOf(evening), evening.title).toBeLessThanOrEqual(90);
+    }
   });
 });
