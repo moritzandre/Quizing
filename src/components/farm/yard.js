@@ -1146,6 +1146,13 @@ export const YARD = {
         pale: ["#fff5dc", "#f4dfb4", "#d3b581", "#75532c"],
         face: { N: "#2b180e" },
       },
+      // (chestnut: to be seen on sand as well as on grass, stone and snow)
+      {
+        coat: ["#c9743f", "#9f5029", "#76371d", "#562514", "#39180c"],
+        mark: ["#dd9355", "#b56a38", "#834520", "#39180c"],
+        pale: ["#ffffff", "#f3e8d6", "#cfb99c", "#6b4f3c"],
+        face: { N: "#2b180e" },
+      },
     ],
   },
   cat: {

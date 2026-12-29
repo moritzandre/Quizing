@@ -38,7 +38,7 @@ const PROMISED = {
 };
 // prettier-ignore
 const COATS = {
-  cow: 3, sheep: 3, pig: 2, hen: 3, chick: 2, duck: 2, dog: 2, cat: 3, butterfly: 4,
+  cow: 3, sheep: 3, pig: 2, hen: 3, chick: 2, duck: 2, dog: 3, cat: 3, butterfly: 4,
   sheepInFleece: 3, cowAfar: 3, sheepAfar: 3, sheepInWool: 3,
 };
 

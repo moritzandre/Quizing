@@ -226,7 +226,8 @@ export function gather(w, visit) {
   if (white && wide && !night) inDoor("cow", { coat: 0, habit: habitOf("cowInside", w) });
 
   w.cat = upOn("cat", [...(night ? [] : out.cat), "roof"], 0.8, { habit: habitOf("cat", w) });
-  w.dog = add("dog", w.doorstep, { habit: habitOf(night ? "dogAtNight" : "dog", w) });
+  // (the black and white one rides on the hay wagon)
+  w.dog = add("dog", w.doorstep, { coat: 2, habit: habitOf(night ? "dogAtNight" : "dog", w) });
 
   /* whoever flies */
   const air = { layer: "air", tiny: true, guest: true };
