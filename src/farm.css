@@ -280,7 +280,7 @@
   margin-block: 0;
   padding: 0;
   background: none;
-  border-image: none;
+  border-image-source: none; /* (of the short form with "none", the build leaves nothing) */
 }
 
 /* ---- what grows on the upper beam ----
@@ -650,7 +650,7 @@
   text-shadow: 0 0 22px rgb(255 190 80 / 0.4);
 }
 .farm .qn-answer:empty {
-  border-image: none;
+  border-image-source: none;
 }
 /* The right one jumps for joy. */
 .farm .qn-win {
