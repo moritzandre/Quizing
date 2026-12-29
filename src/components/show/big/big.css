@@ -31,7 +31,7 @@
 .qn-spare {
   display: none;
 }
-.qn-double .qn-spare {
+.qn-double:not([data-open]) .qn-spare {
   display: block;
 }
 /* Words stay in one piece, on the copy where sizes are tried out as well as on the stage: one that is longer than its line

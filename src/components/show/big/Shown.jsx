@@ -14,7 +14,7 @@ import MediaPlayer from "../../MediaPlayer.jsx";
 import MorphImage from "../../MorphImage.jsx";
 import QuizPicture from "../../QuizPicture.jsx";
 import Ask from "./Ask.jsx";
-import Fit from "./Fit.jsx";
+import Fit, { SHRINKS } from "./Fit.jsx";
 import Medium from "./Medium.jsx";
 import Solution from "./Solution.jsx";
 import { shownSizes } from "./sizes.js";
@@ -64,7 +64,10 @@ export default function Shown({ type, q, qKey, now, cards, revealed, reveal, lab
   return (
     <Fit sizes={shownSizes(wide, !!asked)} again={again}>
       <Glide className={`flex min-h-0 flex-1 ${wide ? "items-center gap-8" : "flex-col gap-6"}`}>
-        <Glide key="words" className={`flex shrink-0 flex-col gap-6 ${wide ? "order-2 w-(--share)" : ""}`}>
+        <Glide
+          key="words"
+          className={`flex shrink-0 flex-col gap-6 ${wide ? `order-2 w-(--share) group-data-settled/fit:transition-[width] ${SHRINKS}` : ""}`}
+        >
           <Ask key="ask" text={asked || t(what)} labels={labels} answer={asked ? null : answer} />
           {wide &&
             asked &&

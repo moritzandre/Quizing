@@ -14,6 +14,9 @@ import { useFit } from "../useFit.js";
 
 /** One thing below the other, in the middle of the stage. For the Glide in it. */
 export const SCENE = "flex min-h-0 flex-1 flex-col justify-center";
+/** Once it has been seen, a thing shrinks when something else needs the room, instead of being another one all of a sudden.
+    (Together with what is to change, for example `group-data-settled/fit:transition-[width]`.) */
+export const SHRINKS = "group-data-settled/fit:duration-500 group-data-settled/fit:ease-glide";
 
 const rem = (px) => `${px / 16}rem`;
 
@@ -27,6 +30,7 @@ const lengths = ({
   tile = 112,
   pic = 200,
   share = 39,
+  was = share,
   field = 32,
   names = 2,
 }) => ({
@@ -39,6 +43,7 @@ const lengths = ({
   "--tiles": rem(tile),
   "--pic": rem(pic),
   "--share": `${share}%`,
+  "--was": was / share,
   "--least": rem(field),
   "--names": names,
 });
@@ -55,12 +60,14 @@ const marks = ({
   plain = false,
   broken = false,
   silent = false,
+  open = false,
 }) => ({
   "data-side": side ? "" : undefined,
   "data-bare": bare ? "" : undefined,
   "data-plain": plain ? "" : undefined,
   "data-broken": broken ? "" : undefined,
   "data-silent": silent ? "" : undefined,
+  "data-open": open ? "" : undefined,
   "data-cols": cols,
   "data-keep": keep,
   "data-names": names,
@@ -74,6 +81,7 @@ const marks = ({
     bare && "bare",
     plain && "plain",
     broken && "broken",
+    open && "open",
     reply && `reply ${reply}`,
     note && `note ${note}`,
     silent && "silent",

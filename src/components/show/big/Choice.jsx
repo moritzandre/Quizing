@@ -132,7 +132,7 @@ export default function Choice({ type, q, now, revealed, counting, reveal, voice
       <Glide
         className={`${SCENE} gap-11 group-data-side/fit:flex-row group-data-side/fit:items-center group-data-[cols=1]/fit:gap-7`}
       >
-        <Ask key="ask" text={q.q} labels={verdict || labels} className="group-data-side/fit:w-[40%]" />
+        <Ask key="ask" text={q.q} labels={verdict || labels} className="group-data-side/fit:w-(--share)" />
         <Glide key="rest" className="flex min-w-0 flex-col gap-7 group-data-side/fit:flex-1 group-data-side/fit:pt-8">
           <div
             key="options"

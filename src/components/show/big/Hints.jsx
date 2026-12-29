@@ -10,7 +10,7 @@ import Glide from "../../Glide.jsx";
 import Ask from "./Ask.jsx";
 import CardNumber from "./CardNumber.jsx";
 import { cardLook } from "./cardLook.js";
-import Fit from "./Fit.jsx";
+import Fit, { SHRINKS } from "./Fit.jsx";
 import Medium from "./Medium.jsx";
 import { hintSizes } from "./sizes.js";
 
@@ -20,13 +20,12 @@ export default function Hints({ qKey, now, cards, revealed, reveal, labels, wide
   return (
     <Fit sizes={hintSizes(wide)} again={again}>
       <Glide className={`flex min-h-0 flex-1 ${wide ? "items-center gap-8" : "flex-col gap-6"}`}>
-        <Ask
+        <div
           key="ask"
-          text={t("play.whoOrWhat")}
-          answer={reveal?.answer || null}
-          labels={labels}
-          className={wide ? "w-[37%]" : ""}
-        />
+          className={`shrink-0 ${wide ? `w-(--share) group-data-settled/fit:transition-[width] ${SHRINKS}` : ""}`}
+        >
+          <Ask text={t("play.whoOrWhat")} answer={reveal?.answer || null} labels={labels} />
+        </div>
         <Glide key="hints" className="qn-newest flex min-w-0 flex-1 flex-col justify-center gap-4">
           {cards.map((card, i) => {
             const newest = i === cards.length - 1 && !revealed;

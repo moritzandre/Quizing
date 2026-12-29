@@ -7,6 +7,7 @@
    ==================================================================== */
 
 import { Avatar, Words } from "../../ui.jsx";
+import { SHRINKS } from "./Fit.jsx";
 import InnerGlide from "./InnerGlide.jsx";
 
 const LOOKS = {
@@ -59,6 +60,7 @@ function Labels({ labels, className = "" }) {
           <span
             key={id}
             className={`qn-pop flex h-14 min-w-0 items-center gap-3 rounded-full border-[5px] border-white pt-1 text-[2.25rem] leading-[1.2] dark:border-stone-900 @max-[24rem]:text-[2rem] ${who ? "pl-1 pr-6" : "px-6 @max-[24rem]:px-5"} ${spare ? "@max-[34rem]:hidden" : ""} ${LOOKS[look]}`}
+            style={{ animationDelay: "0.2s" }} // (by then the one that was in its place has gone)
           >
             {Icon && <Icon className="-mt-1 size-9 shrink-0 @max-[24rem]:hidden" strokeWidth={2.75} />}
             {who && (
@@ -81,9 +83,6 @@ function Labels({ labels, className = "" }) {
     </InnerGlide>
   );
 }
-
-/** Once it has been seen, it shrinks when something else needs the room (instead of being another one all of a sudden). */
-const SHRINKS = "group-data-settled/fit:duration-500 group-data-settled/fit:ease-glide";
 
 /**
  * @param {object} props
@@ -114,9 +113,9 @@ export default function Ask({ text, labels = [], answer = null, className = "", 
         >
           {/* (not wider than the board, or useFit would never notice a word that is) */}
           <InnerGlide className="grid grid-cols-[minmax(0,1fr)] items-center">
-            {/* (it still takes up its room, line by line, so that nothing below it moves) */}
+            {/* (it still takes up its room, line by line, so that nothing moves; also when the board has got wider for the answer) */}
             {solved && (
-              <p aria-hidden className={`invisible ${asked} ${line}`}>
+              <p aria-hidden className={`invisible max-w-[calc((100%+5.5rem)*var(--was)-5.5rem)] ${asked} ${line}`}>
                 <Words text={text} />
               </p>
             )}
@@ -125,6 +124,7 @@ export default function Ask({ text, labels = [], answer = null, className = "", 
               data-type={solved ? "answer" : "question"}
               data-lines={solved ? "reply" : "ask"}
               className={`${solved ? "text-(length:--reply,var(--ask))" : asked} ${line}`}
+              style={solved ? { "--after": "0.2s" } : undefined} // (by then the question has gone, and the board is wide enough)
             >
               <span className={larger ? `inline-block ${scale}` : ""}>
                 <Words text={solved ? answer : text} />

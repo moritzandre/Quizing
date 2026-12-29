@@ -39,7 +39,7 @@ const LISTS = Object.entries({
   traits: both(traitSizes),
 }).flatMap(([name, ways]) => Object.entries(ways).map(([way, list]) => [`${name}, ${way}`, list]));
 
-/** Everything about a size that is there before the answer is. */
+/** Everything about a size that isn't there before the answer is … */
 const LATER = {
   reply: undefined,
   note: undefined,
@@ -47,8 +47,11 @@ const LATER = {
   later: undefined,
   names: undefined,
   lines: undefined,
+  bare: undefined,
+  was: undefined,
 };
-const before = (size) => JSON.stringify({ ...size, ...LATER, bare: undefined });
+/** … and the rest of it. (A long answer may get more of the width.) */
+const before = (size) => JSON.stringify({ ...size, ...LATER, share: size.was ?? size.share });
 
 describe("the sizes of a scene", () => {
   it("start with what a phone needs, and only what would be cut off otherwise gets too small", () => {
@@ -66,6 +69,16 @@ describe("the sizes of a scene", () => {
       const asks = list.map((size) => size.ask);
       expect(asks, name).toEqual(asks.toSorted((a, b) => b - a));
     }
+  });
+
+  it("ask in 64 pixels whatever is still to come, if there is any way to do it", () => {
+    for (const sizes of [guessSizes, scaleSizes, typedSizes])
+      for (const list of Object.values(both(sizes))) {
+        const first = list.findIndex((size) => size.open);
+        expect(list[first - 1].ask).toBe(64);
+        expect(list.filter((size) => size.open).every((size) => size.ask === 64 && !size.reply)).toBe(true);
+        expect(list.slice(first).find((size) => !size.open).ask).toBeLessThan(64);
+      }
   });
 
   it("make a long answer smaller, not what was there before it, and never too small to be read", () => {
@@ -86,11 +99,11 @@ describe("the sizes of a scene", () => {
     scale: scaleSizes,
     typed: typedSizes,
   };
-  const both = (sizes, noted) => [true, false].map((wide) => sizes(wide, noted));
+  const wideOrNot = (sizes, noted) => [true, false].map((wide) => sizes(wide, noted));
 
   it("have room for what is behind an answer, or leave it to the host: nothing gets smaller once it is out", () => {
     for (const [name, sizes] of Object.entries(NOTED))
-      for (const list of [...both(sizes, false), ...both(sizes, true)])
+      for (const list of [...wideOrNot(sizes, false), ...wideOrNot(sizes, true)])
         for (const [i, size] of list.entries()) {
           if (!size.later) continue;
           expect(before(size), name).toBe(before(list[i - 1]));
@@ -104,21 +117,40 @@ describe("the sizes of a scene", () => {
 
   it("leave room for it from the start where it is known, but only while a question has its 64 pixels", () => {
     for (const [name, sizes] of Object.entries(NOTED))
-      for (const [n, list] of both(sizes, true).entries()) {
+      for (const [n, list] of wideOrNot(sizes, true).entries()) {
         const from = list.findIndex((size) => size.silent && !size.later);
         const [first, rest] = [list.slice(0, from), list.slice(from)];
         expect(Math.min(...first.map((size) => size.ask)), name).toBe(64);
+        // (a question without room for what will come has none for that either: rather a large one without the note)
+        expect(
+          first.some((size) => size.open),
+          name,
+        ).toBe(false);
         expect(
           rest.every((size) => size.silent && !size.later),
           name,
         ).toBe(true);
         // where there is no way to do both, the question is as large as if there was no note
-        const plain = both(sizes, false)[n].filter((size) => !size.later);
+        const plain = wideOrNot(sizes, false)[n].filter((size) => !size.later);
         expect(
           rest.map((size) => ({ ...size, silent: undefined })),
           name,
         ).toEqual(plain.map((size) => ({ ...size, silent: undefined })));
       }
+  });
+
+  it("rather give a long answer more of the width than make it small", () => {
+    for (const [list, most] of [
+      [hintSizes(true), 72],
+      [shownSizes(true, false), 80],
+      [shownSizes(true, true), 72],
+    ]) {
+      const ways = list.filter((size) => before(size) === before(list[0]));
+      const wider = ways.findIndex((size) => size.share > list[0].share);
+      expect(Math.min(...ways.slice(0, wider).map((size) => size.reply ?? most))).toBeGreaterThan(50);
+      expect(ways[wider].reply).toBe(most);
+      expect(new Set(ways.slice(wider).map((size) => size.share)).size).toBe(1);
+    }
   });
 
   it("rather make an answer a little smaller than leave a single word of it in a second line", () => {
