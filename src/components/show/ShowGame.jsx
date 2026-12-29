@@ -25,11 +25,12 @@ import HostPad from "./HostPad.jsx";
 import HowTo from "./HowTo.jsx";
 import Ready from "./Ready.jsx";
 import ShowPanel from "./ShowPanel.jsx";
+import ToTheEnd from "./ToTheEnd.jsx";
 import TwitchNow from "./TwitchNow.jsx";
 import { useAbout } from "./useAbout.js";
 import { useTwitchAccount } from "./useTwitchAccount.js";
 
-const PARTS = { AirLine, HostDeck, HostJudge, HostPad, HowTo, Ready, createClips };
+const PARTS = { AirLine, HostDeck, HostJudge, HostPad, HowTo, Ready, ToTheEnd, createClips };
 
 /** From this width (px) on, the panel stands beside the game. */
 const ROOM_FOR_BOTH = 1240;

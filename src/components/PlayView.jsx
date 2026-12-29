@@ -1267,6 +1267,13 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     setRecap(false);
     goNextRound();
   };
+  // An evening may be over before the quiz is: straight to the winners.
+  const endNow = () => {
+    sendTransport("pause");
+    setNav(false);
+    setRecap(false);
+    upd({ stage: "end" });
+  };
 
   const nextQuestion = () => {
     if (game.qi + 1 < round.questions.length) upd({ ...FRESH_QUESTION, qi: game.qi + 1 });
@@ -1811,6 +1818,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
               </button>
             ))}
           </div>
+          {onAir.on && !atStart && game.stage !== "end" && <parts.ToTheEnd onEnd={endNow} />}
         </Modal>
       )}
 

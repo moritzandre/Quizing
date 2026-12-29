@@ -401,6 +401,8 @@ function App() {
   const saveQuiz = (q) => {
     const exists = quizzes.some((x) => x.id === q.id);
     persistQuizzes(exists ? quizzes.map((x) => (x.id === q.id ? q : x)) : [...quizzes, q]);
+    // A typing mistake in the title would stand in the picture all evening. (The questions of a running game stay as they are.)
+    if (game?.show && game.quiz.id === q.id) persistGame((g) => ({ ...g, quiz: { ...g.quiz, title: q.title } }));
     backupQuiz(q); // mirror every create/edit to the DB backup
     go({ name: "home" });
   };

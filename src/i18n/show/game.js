@@ -5,6 +5,8 @@ import { addStrings } from "../strings.js";
 export const GAME = {
   en: {
     "show.game.studio": "Studio",
+    "show.game.toEnd": "To the final result",
+    "show.game.toEnd.sure": "Sure? The other rounds are left out.",
     "show.game.backToStudio": "Back to the studio",
     "show.game.panel": "Chats, guests and breaks",
     "show.game.break": "Take a break (F9)",
@@ -60,6 +62,8 @@ export const GAME = {
   },
   de: {
     "show.game.studio": "Studio",
+    "show.game.toEnd": "Zur Siegerehrung",
+    "show.game.toEnd.sure": "Sicher? Die übrigen Runden fallen weg.",
     "show.game.backToStudio": "Zurück ins Studio",
     "show.game.panel": "Chats, Gäste und Pausen",
     "show.game.break": "Pause machen (F9)",
