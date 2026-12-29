@@ -35,7 +35,11 @@ export default function Fitted({ again, scale, children }) {
   const steps = "transition-[--fitted] duration-650 ease-glide motion-reduce:transition-none";
   return (
     <div ref={ref} data-bare={size.bare ? "" : undefined} className="qn-fitted flex h-full min-h-0 flex-col">
-      <div className={`min-h-0 flex-1 [zoom:var(--fitted)] ${settled ? steps : ""}`} style={{ "--fitted": size.zoom }}>
+      <div
+        data-room
+        className={`min-h-0 flex-1 [zoom:var(--fitted)] ${settled ? steps : ""}`}
+        style={{ "--fitted": size.zoom }}
+      >
         {children}
       </div>
     </div>

@@ -49,7 +49,8 @@ const sticksOut = (box, room) =>
 /** Is there anything that sticks out or would have to be scrolled, a word that is longer than its line, a text with more lines
     than this size is meant for? */
 function overflows(copy, lines = {}) {
-  const room = copy.getBoundingClientRect();
+  // (Under a CSS zoom, older browsers and Safari say in other pixels where something is, but in the same ones for all of it.)
+  const room = (copy.querySelector("[data-room]") ?? copy).getBoundingClientRect();
   for (const el of copy.querySelectorAll("*")) {
     const box = el.getBoundingClientRect();
     if (!box.width || !box.height || el.closest("svg, .leaflet-container, [data-loose]")) continue;
@@ -80,7 +81,8 @@ function overflows(copy, lines = {}) {
  *   smaller: a text that grows while somebody is reading it would be odd.
  * @returns {{ref: import("react").RefObject<HTMLElement>, size: object, settled: boolean}} `ref` belongs on the element that
  *   is as large as the room there is. `data-tight` on something in it = nothing may reach its border either,
- *   `data-loose` = whatever is in there looks after itself. `settled` = it has been seen, so from now on a new size is a change.
+ *   `data-loose` = whatever is in there looks after itself, `data-room` = this has a zoom, and is as large as the room, too.
+ *   `settled` = it has been seen, so from now on a new size is a change.
  */
 export function useFit(sizes, dress, again) {
   const ref = useRef(null);
