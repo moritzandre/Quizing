@@ -7,40 +7,12 @@
    cleanly reverses it. `data-entity` is where the points fly to (scene/fxStage.js).
    ==================================================================== */
 
-import { useLayoutEffect, useRef } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { FOCUS, POINTS_FLIGHT, Avatar, AnimatedNumber, ScoreGain, colorAt } from "./ui.jsx";
+import { useFoot } from "./useFoot.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 
 const fmtDelta = (n) => `${n < 0 ? "−" : "+"}${Math.abs(n)}`;
-
-/**
- * Tells the page around it how many pixels of its lower edge the scores take, as `--qn-foot`: an edition may make room
- * for them (farm.css does). The line above them, which comes and goes with every question, doesn't count.
- * @returns {object} The ref for the row of the scores.
- */
-function useFoot() {
-  const rowRef = useRef(null);
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    const page = row.closest(".qn-app-bg");
-    if (!page) return undefined;
-    const box = row.parentElement;
-    const measure = () => {
-      const { paddingTop, paddingBottom } = getComputedStyle(box);
-      const foot = row.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom);
-      page.style.setProperty("--qn-foot", `${Math.ceil(foot)}px`);
-    };
-    const watch = new ResizeObserver(measure);
-    watch.observe(row);
-    measure();
-    return () => {
-      watch.disconnect();
-      page.style.removeProperty("--qn-foot");
-    };
-  }, []);
-  return rowRef;
-}
 
 /** Bottom score bar. `fixed` (default) pins it to the viewport; pass false to use it as a flex footer. */
 export default function ScoreBar({
