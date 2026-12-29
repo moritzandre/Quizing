@@ -24,7 +24,11 @@ import { gustAt } from "./farmWind.js";
 
 /** The wind rises, and there is no front to be seen yet. */
 const RISE = 0.35;
-/** How long the front takes from one edge of a television to the other one; on a phone it isn't that far. */
+/**
+ * How long the front takes from one edge of a television to the other one; on a phone it isn't that far. The sound,
+ * `warp` in lib/farmSounds.js, goes along with it: whoever changes something here changes it there as well (a test
+ * compares the two).
+ */
 const CROSS = [1.3, 1.75];
 /** How long it takes after that until everything has come down, and how long the last leaves lie there before they fade. */
 const CALM = 1.7;

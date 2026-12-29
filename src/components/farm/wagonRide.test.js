@@ -20,6 +20,7 @@ import {
 } from "./rideMoves.js";
 import { TIMES, isUpright, layRoad } from "./rideRoad.js";
 import { sunPlace } from "./rideSky.js";
+import { laySummer } from "./rideSummer.js";
 import { wagonPlan } from "./wagonArt.js";
 import { createDust } from "./wagonDust.js";
 import { GAP, LEAP, NOSE, complete, onto, place } from "./wagonPose.js";
@@ -55,6 +56,10 @@ describe("the timetable", () => {
     const seen = BEATS.filter((at) => Math.abs(at - bang) > 0.01 && !whirrs(at));
     expect(seen).toHaveLength(heard.length);
     heard.sort((a, b) => a - b).forEach((at, i) => expect(seen[i]).toBeCloseTo(at, 5));
+  });
+
+  it("lets the hay rustle when somebody lands in it (if there are five of them; others come in between)", () => {
+    RIDE.hay.forEach((at, i) => expect(leapAt(i, RIDE.hay.length) + LEAP).toBeCloseTo(at, 5));
   });
 });
 
@@ -153,6 +158,12 @@ describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
     }
   });
 
+  it("shows the dog barking when it is to be heard", () => {
+    const vehicle = { long: 84, length: 84 + GAP + NOSE };
+    for (const at of RIDE.barks)
+      expect(drive.stateAt(at, vehicle, { x: 20, y: H * 0.91 }).dog.pose, `at ${at} s`).toBe("bark");
+  });
+
   it("knows where the road is white, so that the shadow is blue there and nowhere else", () => {
     const { long } = planFor(8);
     const vehicle = { long, length: long + GAP + NOSE };
@@ -179,6 +190,25 @@ describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
     expect(last.seed.y).toBeLessThan(last.y); // that is what comes down again as the first round
     expect(bagAt(THROW, [0, 0], top)).toBeNull();
     expect(TIMES.seeds + THROW).toBeLessThan(TIMES.end);
+  });
+});
+
+// (phones don't play the sounds of the ride)
+describe.each(["tv", "low", "huge"])("what passes by on a %s", (screen) => {
+  const { W, H } = SCREENS[screen];
+  const road = layRoad({ W, H });
+  /** Where on the screen something beside the road is, and where a sound comes from: 0 = left, 1 = right. */
+  const seen = (x, t) => (x - road.cameraAt(t).x) / W;
+  const heard = ({ start, dur, pan: [from, to] }, t) => (1 + from + ((to - from) * (t - start)) / dur) / 2;
+
+  it("is to be heard where it is to be seen", () => {
+    const { hives } = laySummer({ u: Math.min(W, H) }, { road, line: () => 0 });
+    const places = { bees: hives.reduce((sum, { x }) => sum + x, 0) / hives.length, wind: road.at.autumn };
+    for (const [what, x] of Object.entries(places)) {
+      const sound = FARM_SEQUENCES.launch.find(({ start, pan }) => pan && start === RIDE[what]);
+      for (let t = sound.start; t <= sound.start + sound.dur; t += 0.05)
+        expect(Math.abs(heard(sound, t) - seen(x, t)), `the ${what} at ${t} s`).toBeLessThan(0.15);
+    }
   });
 });
 

@@ -233,8 +233,9 @@ function tremble(ac, osc, { hz, cents, at, dur }) {
 }
 
 /** A wooden flute: every note begins with a breath, and a long one trembles once it is there. */
-function flute(ac, out, { freq, to, at, dur = 0.3, gain = 0.1 }) {
-  const osc = tone(ac, out, { freq, to, at, dur, type: "triangle", gain, swell: 0.03, hold: Math.max(0, dur - 0.1) });
+function flute(ac, out, { freq, to, at, dur = 0.3, gain = 0.1, shape }) {
+  const hold = shape ? 0 : Math.max(0, dur - 0.1);
+  const osc = tone(ac, out, { freq, to, at, dur, type: "triangle", gain, swell: 0.03, hold, shape });
   if (dur > 0.35) tremble(ac, osc, { hz: 5.2, cents: 14, at: at + 0.18, dur: dur - 0.18 });
   noise(ac, out, { at, dur: 0.08, gain: gain * 0.4, filter: "bandpass", freq: freq * 2, q: 2 });
 }
@@ -567,9 +568,42 @@ function stepsOf(kind) {
   return found[turns[kind]];
 }
 
-let flight = null; // the sound of the last launch goes through here
+/** A piece of more steps than this is a long one … */
+const LONG = 150;
+/** … and is written down page by page. So long (s) is one of them: for that time the computer may be busy elsewhere. */
+const PAGE = 1;
+/**
+ * Write down the steps of a sound. In a long piece everybody would have to wait for their turn, and a note that waits
+ * costs a computer as much as one that is to be heard: hundreds of them are too much for a phone. So there are only
+ * this page of it and the next one.
+ * @param {object[]} steps
+ * @param {(step: object) => void} write
+ * @param {(from: number, to: number, act: () => void) => void} later Do something when that part of the piece is over.
+ */
+function writeDown(steps, write, later) {
+  if (steps.length <= LONG) return steps.forEach(write);
+  const rest = [...steps].sort((a, b) => (a.start || 0) - (b.start || 0));
+  const turn = (at) => {
+    while (rest.length && (rest[0].start || 0) < at + 2 * PAGE) write(rest.shift());
+    if (rest.length) later(at, at + PAGE, () => turn(at + PAGE));
+  };
+  turn(0);
+}
 
-/** Break off the flight to the first round, or let it end (it is the only sound that goes on for longer). */
+/** By the clock of the sounds, which never slows down: a note that nobody can hear is over, so it is time to `act`. */
+function after(ac, out, from, to, act) {
+  const osc = ac.createOscillator();
+  const silence = ac.createGain();
+  silence.gain.value = 0;
+  osc.connect(silence).connect(out);
+  osc.onended = act;
+  osc.start(from);
+  osc.stop(to);
+}
+
+let flight = null; // what goes on for longer goes through here: the last launch, or a long piece of music
+
+/** Break off the flight to the first round (or a long piece of music), or let it end: nothing else goes on for longer. */
 export function hushSound() {
   flight?.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
   flight = null;
@@ -599,8 +633,9 @@ export function onAudible(act) {
  * announced to the scenery. A round opens with "warp" (space), with "rattle"
  * and "unwrap" (Christmas), or with "sow" and "bloom" (farm); "first" = this phone
  * won the buzzer race; "toy" = somebody plays with what's on the waiting screen;
- * "launch" = the countdown and the flight to the first round.
- * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"sparkle"|"rattle"|"unwrap"|"jingle"|"sow"|"bloom"|"warp"|"toy"|"first"|"launch"} kind
+ * "launch" = the countdown and the flight to the first round; "cockcrow" = the end
+ * of a minigame (farm).
+ * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"cockcrow"|"sparkle"|"rattle"|"unwrap"|"jingle"|"sow"|"bloom"|"warp"|"toy"|"first"|"launch"} kind
  * @param {any} [detail] For the scenery only, see lib/cues.js.
  */
 export function playSound(kind, detail) {
@@ -612,7 +647,7 @@ export function playSound(kind, detail) {
     const ac = audioCtx();
     if (!ac) return;
     let out = speaker(ac);
-    if (kind === "launch") {
+    if (kind === "launch" || seq.length > LONG) {
       hushSound();
       flight = ac.createGain();
       flight.connect(out);
@@ -621,11 +656,13 @@ export function playSound(kind, detail) {
     // (this clock goes on while we are still writing things down, and an ensemble has to start together)
     const now = ac.currentTime;
     let faraway = null;
-    for (const s of seq) {
+    const write = (s) => {
       const step = { ...s, at: now + (s.start || 0) };
       const there = s.far ? (faraway ??= valley(ac, out, now)) : out;
       VOICES[s.voice || "tone"](ac, placed(ac, there, step), step);
-    }
+    };
+    // (once somebody has broken it off, no page turns any more)
+    writeDown(seq, write, (from, to, turn) => after(ac, out, now + from, now + to, () => flight === out && turn()));
   } catch {
     /* audio unavailable */
   }

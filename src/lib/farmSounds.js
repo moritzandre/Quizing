@@ -2,9 +2,10 @@
    FARM SOUNDS — what the Farm Edition sounds like
    --------------------------------------------------------------------
    Pure data: the sequences for playSound (sound.js), by kind. Plucked
-   strings, wood, a flute, a brass band on the other side of the valley, and
-   the animals. A kind can have several versions, which take turns: a list of
-   sequences instead of a list of steps.
+   strings, wood, a flute, the band of a village (two fiddles, a guitar, a
+   bass, a tuba, a washboard, and more brass on the other side of the valley),
+   and the animals. A kind can have several versions, which take turns: a list
+   of sequences instead of a list of steps.
 
    Everything is in G, so that whatever is to be heard at the same time goes
    together. One melody leads through the evening (the dance): on the ride to
@@ -34,15 +35,15 @@ export const RINGS = {
   guitar: { hz: 220, partials: string(12, 1.35, 0.6, 0.09), knock: [0.09, 0.003, 2500] },
   bass: { hz: 110, partials: string(10, 0.7, 0.3, 0.1), knock: [0.07, 0.004, 1500] },
   cowbell: {
-    hz: 540,
+    hz: 587,
     partials: [
       [1, 1, 0.09],
-      [1.48, 0.9, 0.08],
-      [3, 0.75, 0.05],
-      [4.44, 0.8, 0.045],
-      [5, 0.55, 0.036],
-      [7.4, 0.45, 0.024],
-      [9.1, 0.3, 0.014],
+      [1.48, 0.95, 0.085],
+      [3, 0.9, 0.07],
+      [4.44, 0.95, 0.06],
+      [5, 0.65, 0.05],
+      [7.4, 0.5, 0.032],
+      [9.1, 0.3, 0.018],
     ],
     knock: [0.2, 0.003, 7000],
   },
@@ -215,6 +216,30 @@ const THROATS = {
     swell: 0.2,
     shape: [0.5, 0.9, 0.7, 1, 0.8, 1, 0.6, 0.3],
   },
+  dog: {
+    formants: [
+      [640, 14, 2.5],
+      [1350, 13, 3],
+      [2700, 6, 3],
+    ],
+    band: [220, 4400],
+    hoarse: 900,
+    swell: 0.008,
+    shape: [0.8, 1, 0.55, 0.15],
+  },
+  // a fiddle has a voice as well: its belly is the mouth
+  fiddle: {
+    formants: [
+      [290, 4, 2.5],
+      [500, 3, 2],
+      [1150, 4, 2],
+      [2700, 11, 1.3],
+    ],
+    band: [300, 4000],
+    hoarse: 110,
+    swell: 0.025,
+    shape: [0.85, 1, 0.92, 0.85, 0.75, 0.45],
+  },
   // the tractor's engine at such a speed that its strokes become a growl, its horn, and its brakes
   engine: {
     formants: [
@@ -272,17 +297,27 @@ const oink = (start, gain) => [
   says("pig", start, 0.17, gain, [105, 150, 200, 165]),
   air(start + 0.01, 0.14, gain * 0.9, [700, 1700], { q: 1.6, swell: 0.03 }),
 ];
-/** A rooster crows: two short syllables, one that is held for as long as he can, and one that falls. */
-const cockcrow = (start) => [
-  says("rooster", start, 0.12, 0.034, [380, 560, 590, 540], { shape: [0.7, 1, 0.8] }),
-  says("rooster", start + 0.135, 0.11, 0.038, [480, 660, 680, 620], { shape: [0.8, 1, 0.8] }),
-  says("rooster", start + 0.265, 0.42, 0.052, [560, 860, 920, 935, 930, 915, 900], {
+const woof = (start, gain, high = 1, pan) =>
+  says("dog", start, 0.13, gain, raised([260, 430, 390, 230], high), { pan });
+/**
+ * A rooster crows: two short syllables, one that is `held` for as long as he can (s), and one that falls. The smaller
+ * he is, the higher his voice.
+ */
+const cockcrow = (start, gain, { held = 0.42, high = 1 } = {}) => [
+  says("rooster", start, 0.12, gain * 0.65, raised([380, 560, 590, 540], high), { shape: [0.7, 1, 0.8] }),
+  says("rooster", start + 0.135, 0.11, gain * 0.73, raised([480, 660, 680, 620], high), { shape: [0.8, 1, 0.8] }),
+  says("rooster", start + 0.265, held, gain, raised([560, 900, 975, 988, 985, 970, 950], high), {
     ...{ shape: [0.6, 0.9, 1, 1, 0.95, 0.8], shake: [6.5, 30] },
   }),
-  says("rooster", start + 0.675, 0.52, 0.047, [880, 850, 780, 690, 590, 500, 420], {
+  says("rooster", start + 0.255 + held, 0.36, gain * 0.9, raised([930, 890, 800, 690, 580, 480, 410], high), {
     shape: [0.9, 1, 0.85, 0.6, 0.35, 0.15],
   }),
 ];
+/** A fiddle: the finger slides into every note, and on a long one it trembles. */
+const bow = (freq, start, dur, gain, pan) =>
+  says("fiddle", start, dur, gain, raised([0.985, ...times(Math.max(2, Math.round(dur / 0.045)), () => 1)], freq), {
+    ...{ pan, ...(dur > 0.3 && { shake: [5.6, 16] }) },
+  });
 /** One syllable of a bird, from tone to tone. */
 const tweet = (start, freq, to, gain, pan, dur = 0.07) => ({
   ...{ freq, to, start, dur, gain, swell: 0.012, hold: dur * 0.4, pan },
@@ -306,13 +341,13 @@ const puff = (start, dur, gain, freq, more) =>
 /** A gust that comes and goes, and gets from here to there. */
 const gust = (start, dur, gain, freq, pan, q = 1.4) =>
   air(start, dur, gain, freq, { q, swell: 0.05, shape: [0.12, 0.35, 0.8, 1, 0.7, 0.3, 0.1], pan });
-/** Leaves whirl by from left to right, more than twenty rustles of them in a second. */
-const leaves = (start, dur, gain) =>
+/** Leaves whirl by, more than twenty rustles of them in a second. */
+const leaves = (start, dur, gain, pan) =>
   [3200, 5400].map((freq, k) => {
     const n = Math.round(dur * (20 + k * 5));
     const most = (i) => (0.25 + 0.75 * dice(i, k)) * (0.2 + 0.8 * Math.sin(((i + 0.5) / n) * Math.PI));
     return air(start, dur, gain * (1 - k * 0.3), [freq, freq * 1.2, freq * 0.9], {
-      ...{ q: 1.3, shape: times(n, (i) => [0.04, most(i)]).flat(), pan: [-0.9, 0.9] },
+      ...{ q: 1.3, shape: times(n, (i) => [0.04, most(i)]).flat(), pan },
     });
   });
 
@@ -323,6 +358,10 @@ const drop = (start, freq, gain, pan) => ({
 /** Something small bursts open. */
 const pop = (start, freq, gain, pan) => ({
   ...{ type: "triangle", freq, to: freq * 1.7, start, dur: 0.032, gain, swell: 0.002, hold: 0.006, pan },
+});
+/** A slide whistle: something flies up, or comes down. */
+const whistle = (start, dur, from, to, gain, shape) => ({
+  ...{ voice: "flute", freq: noteHz(from), to: noteHz(to), start, dur, gain, shape },
 });
 /** Something heavy lands. */
 const thump = (start, dur, gain, freq, to) => ({ type: "triangle", freq, to, start, dur, gain, swell: 0.004 });
@@ -339,118 +378,202 @@ function dice(i, k = 0) {
 /* ---- the dance ---- */
 
 /**
- * The melody of the evening, written like the carols in data/carols.js: a country dance with four beats in a bar, and
- * with a chord for every half of it.
+ * The melody of the evening, written like the carols in data/carols.js: a country dance with four beats in a bar. Below
+ * it goes a second voice in the same rhythm, and a bass that walks from one chord to the next. There is a chord for
+ * every half of a bar.
  */
 export const DANCE = {
   tune: `G4 D5 D5:.5 C5:.5 B4 | A4 C5 C5:.5 B4:.5 A4 | B4:.5 C5:.5 D5 G5 D5 | E5 C5 D5:2 |
          G5 D5 D5:.5 C5:.5 B4 | A4 F5 F5:.5 E5:.5 C5 | B4:.5 C5:.5 D5 E5:.5 D5:.5 A4 | G4 B4:.5 D5:.5 G5:2`,
+  second: `D4 B4 B4:.5 A4:.5 G4 | F4 A4 A4:.5 G4:.5 F4 | G4:.5 A4:.5 B4 D5 B4 | C5 G4 A4:2 |
+           D5 B4 B4:.5 A4:.5 G4 | F4 C5 C5:.5 C5:.5 A4 | G4:.5 A4:.5 B4 C5:.5 A4:.5 F#4 | D4 G4:.5 B4:.5 B4:2`,
+  bass: `G2:2 D3:2 | F2:2 C3 A2 | G2:2 B2:2 | C3:2 D3 F#2 |
+         G2:2 D3 G2 | F2 A2 C3 A2 | G2 B2 D3 F#2 | G2 D3 G2:2`,
   chords: "G G F F G G C D G G F F G D G G",
 };
 
-/** The bass takes turns between the first two notes, and the rest of the band plays the others. */
+/** So many ticks are in a beat; a note between two beats comes one of them late. */
+const FINE = 14;
+
+/** What the guitar strums. */
 const CHORDS = {
-  G: ["G2", "D3", "B3", "D4", "G4"],
-  F: ["F2", "C3", "A3", "C4", "F4"],
-  C: ["C3", "G2", "G3", "C4", "E4"],
-  D: ["D3", "A2", "A3", "C4", "F#4"],
+  G: ["B3", "D4", "G4"],
+  F: ["A3", "C4", "F4"],
+  C: ["G3", "C4", "E4"],
+  D: ["A3", "C4", "F#4"],
 };
 
 /**
  * `n` bars of the dance, from bar `from` on (0-based), played from the moment `start` to the moment `end`: the notes of
- * the melody, the chords, and how long a beat takes.
+ * every part, the chords, and how long a beat takes.
  */
 function bars(from, n, start, end) {
   const beat = (end - start) / (n * 4);
+  const part = (name) => {
+    let at = 0;
+    return parseBars(DANCE[name])
+      .slice(from, from + n)
+      .flat()
+      .map(({ note, beats }) => {
+        const on = at % 4;
+        // the short notes between the beats come a touch late: that's what makes people hop
+        const begins = start + (at + (on % 1 ? 1 / FINE : 0)) * beat;
+        at += beats;
+        return { freq: noteHz(note), start: begins, dur: start + at * beat - begins, on };
+      });
+  };
   const chords = DANCE.chords.split(" ").slice(from * 2, (from + n) * 2);
-  let at = 0;
-  const notes = parseBars(DANCE.tune)
-    .slice(from, from + n)
-    .flat()
-    .map(({ note, beats }) => {
-      const on = at % 4;
-      // the short notes between the beats come a touch late: that's what makes people hop
-      const begins = start + (at + (on % 1 ? 0.07 : 0)) * beat;
-      const chord = CHORDS[chords[Math.floor(at / 2)]];
-      at += beats;
-      return { freq: noteHz(note), start: begins, dur: start + at * beat - begins, on, chord };
-    });
-  return { beat, notes, halves: chords.map((name, i) => ({ chord: CHORDS[name], start: start + i * 2 * beat })) };
+  const halves = chords.map((name, i) => ({ chord: CHORDS[name], start: start + i * 2 * beat }));
+  return { beat, halves, tune: part("tune"), second: part("second"), bass: part("bass") };
 }
+/** The same without the last half of a bar, for an ending of its own. */
+const open = ({ beat, ...parts }) => ({
+  beat,
+  ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, part.slice(0, -1)])),
+});
 
 /** The first beat of a bar counts most, then the third; what lies between the beats is played in passing. */
 const accent = ({ on }) => (on === 0 ? 1 : on === 2 ? 0.88 : on % 1 ? 0.66 : 0.76);
-/** The next lower note of the chord that sounds good below this one. */
-const below = ({ freq, chord }) =>
-  Math.max(...chord.flatMap((n) => [1, 2, 4].map((octave) => noteHz(n) * octave)).filter((hz) => hz < freq * 0.85));
 
-/** The melody on strings … */
-const strings = ({ notes }, gain) =>
-  notes.map((n) => strike("string", n.freq, n.start, gain * accent(n), Math.max(0.2, n.dur * 1.5)));
+/** A string that trembles: it is plucked again and again, sixteen times a second, and may get louder meanwhile. */
+const tremolo = (freq, start, dur, gain, end = gain) => {
+  const n = Math.round(dur * 16);
+  return times(n, (i) => strike("string", freq, start + (i * dur) / n, gain + ((end - gain) * i) / n, 0.1));
+};
+
+/** The melody on strings, which tremble on a long note … */
+const strings = ({ tune }, gain) =>
+  tune.flatMap((n) => [
+    strike("string", n.freq, n.start, gain * accent(n), Math.max(0.2, n.dur * 1.5)),
+    ...(n.dur > 0.36 ? tremolo(n.freq, n.start + 0.12, n.dur - 0.12, gain * 0.4) : []),
+  ]);
+/**
+ * A fiddler plays a whole line without letting go: the bow turns round for every note, the finger slides, and what is
+ * long trembles. (This way it is one voice, and not one for each note: every voice costs the computer something.)
+ */
+function fiddler(notes, beat, gain, pan) {
+  const tick = beat / FINE;
+  const { start } = notes[0];
+  const dur = notes.at(-1).start + notes.at(-1).dur - start;
+  /** What is to be said about every tick, going by the note that is on then, and for how long it has been. */
+  const line = (say) =>
+    times(Math.round(dur / tick) + 1, (i) => {
+      const at = start + i * tick;
+      const note = notes.findLast((n) => n.start < at + tick / 2);
+      return say(note, at - note.start);
+    });
+  const trembles = (s) => 2 ** ((16 / 1200) * Math.sin(2 * Math.PI * 5.6 * Math.max(0, s - 0.1)));
+  const pitch = line((n, s) => n.freq * (s < tick / 2 ? 0.985 : n.dur > 0.3 ? trembles(s) : 1));
+  const loud = line((n, s) => accent(n) * (s < tick / 2 ? 0.3 : s > n.dur - tick * 1.5 ? 0.6 : 1 - (0.2 * s) / n.dur));
+  return says("fiddle", start, dur, gain, pitch, { swell: tick, shape: loud.slice(1, -1), pan });
+}
+/** … on two fiddles, one for each voice … */
+const fiddles = ({ tune, second, beat }, gain) => [
+  fiddler(tune, beat, gain, -0.3),
+  fiddler(second, beat, gain * 0.7, 0.3),
+];
 /** … on a flute, an octave higher … */
-const fluted = ({ notes }, gain) =>
-  notes.map((n) => ({
+const fluted = ({ tune }, gain) =>
+  tune.map((n) => ({
     ...{ voice: "flute", freq: n.freq * 2, start: n.start, dur: Math.max(0.1, n.dur * 0.9), gain: gain * accent(n) },
   }));
-/** … and by the brass band far away: in two parts, and only what is on the beat. */
-const brass = ({ notes }, gain) =>
-  notes
-    .filter((n) => n.on % 1 === 0)
-    .flatMap((n) => [
-      horn(n.freq, n.start, n.dur, gain * accent(n)),
-      horn(below(n), n.start, n.dur, gain * accent(n) * 0.8),
-    ]);
+/** … and by the brass far away: in two voices, and only what is on the beat. */
+const brass = ({ tune, second }, gain) =>
+  [tune, second].flatMap((part, i) =>
+    part.filter((n) => n.on % 1 === 0).map((n) => horn(n.freq, n.start, n.dur, gain * (1 - i * 0.2) * accent(n))),
+  );
 const horn = (freq, start, dur, gain) => ({
   ...{ voice: "horn", freq, start, dur: Math.max(0.15, dur * 0.85), gain, far: true },
 });
-/** The bass on one and three … */
-const basses = ({ halves, beat }, gain) =>
-  halves.map(({ chord, start }, i) =>
-    strike("bass", noteHz(chord[i % 2]), start, gain * (i % 2 ? 0.8 : 1), beat * 1.5),
-  );
-/** … the chords on two and four … */
+/** The bass is plucked … */
+const basses = ({ bass, beat }, gain) =>
+  bass.map((n) => strike("bass", n.freq, n.start, gain * accent(n), Math.min(n.dur, beat * 1.5)));
+/** … and blown, with round cheeks … */
+const tuba = (freq, start, dur, gain) => ({
+  ...{ voice: "horn", freq, start, dur: Math.max(0.15, dur * 0.85), gain, bright: 12 },
+});
+const tubas = ({ bass, beat }, gain) =>
+  bass.map((n) => tuba(n.freq, n.start, Math.min(n.dur, beat * 1.3), gain * accent(n)));
+/** … the chords come on two and four … */
 const guitars = ({ halves, beat }, gain) =>
   halves.flatMap(({ chord, start }) =>
-    chord.slice(2).map((n, i) => strike("guitar", noteHz(n), start + beat + i * 0.007, gain, beat * 0.85)),
+    chord.map((n, i) => strike("guitar", noteHz(n), start + beat + i * 0.007, gain, beat * 0.85)),
   );
-/** … where some people clap as well. */
-const claps = ({ halves, beat }, gain) =>
-  halves.map(({ start }, i) =>
-    air(start + beat, 0.09, gain, 1250, { swell: 0.002, shape: [1, 0.3, 0.7, 0.25, 0.1], pan: i % 2 ? 0.5 : -0.5 }),
+/** … where some people clap as well … */
+const claps = ({ halves, beat }, gain) => halves.map(({ start }, i) => clap(start + beat, gain, i % 2 ? 0.5 : -0.5));
+const clap = (start, gain, pan) => air(start, 0.09, gain, 1250, { swell: 0.002, shape: [1, 0.3, 0.7, 0.25, 0.1], pan });
+/** … thimbles run up and down the ribs of a washboard, all the time … */
+const washboard = ({ halves, beat }, gain) => {
+  const half = new Array(FINE * 2).fill(0.002);
+  [0.45, 0.6, 1, 0.6].forEach((loud, i) =>
+    [1, 0.25, 0.6, 0.1].forEach((rib, k) => (half[(i * FINE) / 2 + (i % 2) + k] = loud * rib)),
   );
-/** The last chord: everybody. */
-const tutti = (start, gain, dur) => [
-  strike("bass", noteHz("G2"), start, gain * 1.3, dur),
-  ...pluck(["G3", "D4", "G4", "B4", "D5", "G5"], 0.011, dur, gain, start),
-  ...["G4", "B4", "D5"].map((n) => horn(noteHz(n), start, dur * 0.8, gain * 0.25)),
+  return air(halves[0].start, halves.length * 2 * beat, gain, 3600, {
+    ...{ swell: 0.002, shape: halves.flatMap(() => half), pan: 0.4 },
+  });
+};
+/** … and two blocks of wood go clip-clop. */
+const blocks = ({ halves, beat }, gain) =>
+  halves.flatMap(({ start }) =>
+    ["G5", "D5"].map((n, i) => strike("wood", noteHz(n), start + i * beat, gain * (1 - i * 0.2), 0.12, { pan: -0.4 })),
+  );
+
+/** The chords of an ending, from the bass upwards. */
+const HOME = ["G2", "G3", "D4", "G4", "B4", "D5", "G5"];
+const LEADS_HOME = ["D3", "A3", "D4", "F#4", "A4", "C5", "F#5"];
+/** One chord for everybody. */
+const tutti = (start, gain, dur, [low, ...high] = HOME) => [
+  strike("bass", noteHz(low), start, gain * 1.1, dur),
+  tuba(noteHz(low), start, dur, gain * 0.38),
+  ...pluck(high, Math.min(0.011, dur * 0.03), dur, gain, start),
+  ...high.slice(2, 5).map((n) => horn(noteHz(n), start, dur * 0.8, gain * 0.25)),
+  bow(noteHz(high.at(-1)), start, dur * 0.95, gain * 0.35, -0.3),
+  bow(noteHz(high.at(-3)), start, dur * 0.95, gain * 0.25, 0.3),
+];
+/** How a village band ends: bum, bum, and on the next beat they all stamp their feet. */
+const ending = (start, beat, gain) => [
+  ...tutti(start, gain, beat * 0.95),
+  ...tutti(start + beat, gain * 0.9, beat * 0.95, LEADS_HOME),
+  ...tutti(start + beat * 2, gain * 1.15, 0.5),
+  thump(start + beat * 2, 0.14, gain * 2, 150, 58),
+  ...[0, 1, 2].map((i) => clap(start + beat * i, gain * 3.4, 0.5 - i * 0.5)),
 ];
 
 /* ---- the ride to the first round ---- */
 
 /**
  * The timetable of the ride, in seconds, with the same names as in `TIMES` (farm/rideRoad.js). Whoever moves something
- * there moves it here as well: the music and all noises go by these numbers.
+ * there moves it here as well: the music and all noises go by these numbers. And because we drive to the right, all that
+ * stands beside the road comes from the right, and is gone on the left.
  *
  *    0.1  1.1  2.1   the cowbell counts down
  *    0.5  1.4        the tractor coughs …
+ *    0.9 – 2.6       everybody jumps into the hay
  *    2.2             … and starts, and chugs faster and faster
  *    3.0             it blows its horn, and off we go: two bars of the dance for every season
+ *    3.1  3.3        the dog can't believe it
  *    3.0 – 4.7       spring, on strings; birds
- *    4.7 – 6.2       summer: a flute and a bass join in; bees
- *    6.2 – 7.7       autumn: the brass band; a gust of leaves
+ *    4.3 – 5.8       we pass the hives
+ *    4.7 – 6.2       summer: a flute and a bass join in
+ *    5.4 – 6.9       a wind, and behind it the leaves are coming down
+ *    6.2 – 7.7       autumn: the whole band
  *    7.7 – 9.3       winter: uphill, half as fast, and on bells; twice the wheels slip
  *    9.3 – 10.6      we jump: the dance holds its breath, and everything hangs in the air
  *   10.6             we land: a bump, the last bar of the dance, and the hens are beside themselves
  *   10.9 – 11.5      the brakes
- *   11.3             a bag of seeds whistles up into the air
+ *   11.3             a bag of seeds whistles up into the air, and the strings can hardly wait
  *   12.0             we are there. What comes down again is the first round (`sow`)
  */
 export const RIDE = {
   countdown: [0.1, 1.1, 2.1],
   coughs: [0.5, 1.4],
+  hay: [0.9, 1.325, 1.75, 2.175, 2.6],
   engine: 2.2,
   go: COUNT,
+  barks: [3.08, 3.3],
+  bees: 4.25,
   summer: 4.7,
+  wind: 5.35,
   autumn: 6.2,
   winter: 7.7,
   slips: [8.32, 8.82],
@@ -471,7 +594,8 @@ function strokes(from, to, a, b) {
 }
 
 function ride() {
-  const { countdown, coughs, engine, go, summer, autumn, winter, slips, jump, land, brake, seeds, end } = RIDE;
+  const { countdown, coughs, hay, engine, go, barks, bees, summer, wind, autumn, winter } = RIDE;
+  const { slips, jump, land, brake, seeds, end } = RIDE;
   const inSpring = bars(0, 2, go, summer);
   const inSummer = bars(2, 2, summer, autumn);
   const inAutumn = bars(4, 2, autumn, winter);
@@ -479,66 +603,75 @@ function ride() {
   const aloft = land - jump;
   const home = bars(7, 1, land, land + 0.8);
   return [
-    ...countdown.map((start, i) => strike("cowbell", 540, start, 0.22 + i * 0.03, 0.5)),
+    ...countdown.map((start, i) => strike("cowbell", noteHz("D5"), start, 0.2 + i * 0.03, 0.5)),
     // it doesn't want to: once it runs out of breath, and once there is a bang
     ...[0, 0.12, 0.27].map((at, i) => chug(coughs[0] + at, 0.19 - i * 0.04, 74 - i * 7)),
     air(coughs[0] + 0.3, 0.3, 0.13, [1300, 500], { swell: 0.05, shape: [0.6, 1, 0.5] }),
     ...[0, 0.1, 0.21, 0.35].map((at, i) => chug(coughs[1] + at, 0.19 - i * 0.025, 78 - i * 5)),
     puff(coughs[1] + 0.5, 0.12, 0.3, [2000, 300]),
     thump(coughs[1] + 0.5, 0.12, 0.1, 170, 62),
+    ...hay.flatMap((at, i) => [
+      puff(at, 0.1, 0.09, [520, 180], { pan: i * 0.12 - 0.5 }),
+      air(at, 0.2, 0.05, [2300 + dice(i, 14) * 900, 1500], {
+        ...{ q: 0.8, swell: 0.008, shape: [1, 0.35, 0.6, 0.2, 0.3], pan: i * 0.12 - 0.5 },
+      }),
+    ]),
     // it does, faster and faster, and then twice on every beat of the dance
     ...strokes(engine, go - 0.02, 0.2, 0.1).map((at, i) => chug(at, 0.17, 66 + i * 2)),
     ...[inSpring, inSummer, inAutumn].flatMap(({ beat, halves }, season) =>
-      times(16, (i) => chug(halves[0].start + (i * beat) / 2, i % 2 ? 0.05 : 0.095, 78 + season * 3)),
+      times(16, (i) => chug(halves[0].start + (i * beat) / 2, i % 2 ? 0.045 : 0.085, 78 + season * 3)),
     ),
     says("horn", go, 0.09, 0.052, raised([0.94, 1, 1, 0.95], noteHz("G4"))),
     says("horn", go + 0.13, 0.24, 0.052, raised([0.94, 1, 1, 0.99, 0.95], noteHz("G4"))),
+    ...barks.map((at, i) => woof(at, 0.045, 1 + i * 0.08, -0.8)),
+    ...tutti(go, 0.05, 0.4),
 
-    ...strings(inSpring, 0.145),
-    ...guitars(inSpring, 0.045),
+    ...strings(inSpring, 0.135),
+    ...guitars(inSpring, 0.042),
     ...[0.32, 0.4, 0.48, 0.98, 1.05, 1.12, 1.19].map((at, i) =>
       tweet(go + at, 3100 + (i % 3) * 420, 4300 - (i % 2) * 700, 0.024, i < 3 ? -0.6 : 0.5),
     ),
 
-    ...strings(inSummer, 0.145),
-    ...fluted(inSummer, 0.05),
-    ...basses(inSummer, 0.17),
-    ...guitars(inSummer, 0.062),
-    says("bees", summer + 0.05, autumn - summer - 0.1, 0.03, [205, 238, 222, 250, 226, 244, 215, 232, 205], {
-      pan: [-0.8, 0.8],
-    }),
+    ...strings(inSummer, 0.13),
+    ...fluted(inSummer, 0.045),
+    ...basses(inSummer, 0.15),
+    ...guitars(inSummer, 0.055),
+    says("bees", bees, 1.5, 0.03, [205, 238, 222, 250, 226, 244, 215, 232, 205], { pan: [0.9, -0.9] }),
 
-    ...brass(inAutumn, 0.06),
-    ...strings(inAutumn, 0.13),
-    ...basses(inAutumn, 0.18),
-    ...guitars(inAutumn, 0.05),
-    gust(autumn - 0.1, 1.6, 0.2, [300, 520, 900, 640], [-0.9, 0.9]),
-    ...leaves(autumn, 1.4, 0.07),
+    ...brass(inAutumn, 0.037),
+    ...fiddles(inAutumn, 0.039),
+    ...strings(inAutumn, 0.088),
+    ...basses(inAutumn, 0.115),
+    ...tubas(inAutumn, 0.032),
+    ...guitars(inAutumn, 0.044),
+    gust(wind, 1.55, 0.18, [300, 520, 900, 640], [0.9, -0.9]),
+    ...leaves(autumn - 0.5, 2.2, 0.063, [0.8, -0.6]),
 
-    ...inWinter.notes.flatMap((n) => [
-      strike("chime", n.freq * 2, n.start, 0.1 * accent(n), 0.9),
-      strike("cowbell", n.freq, n.start, 0.035 * accent(n), 0.4),
+    ...inWinter.tune.flatMap((n) => [
+      strike("chime", n.freq * 2, n.start, 0.092 * accent(n), Math.max(0.35, n.dur * 1.6)),
+      strike("cowbell", n.freq, n.start, 0.027 * accent(n), 0.4),
     ]),
-    ...basses(inWinter, 0.13),
-    gust(winter, 1.7, 0.1, [700, 900, 500], [0.6, -0.4]),
-    ...strokes(winter, jump - 0.05, 0.12, 0.21).map((at, i) => chug(at, 0.12, 80 - i * 1.6)),
+    ...inWinter.second.map((n) => strike("chime", n.freq * 2, n.start, 0.046 * accent(n), Math.max(0.35, n.dur * 1.6))),
+    ...basses(inWinter, 0.117),
+    gust(winter, 1.7, 0.09, [700, 900, 500], [0.6, -0.4]),
+    ...strokes(winter, jump - 0.05, 0.12, 0.21).map((at, i) => chug(at, 0.107, 80 - i * 1.6)),
     ...slips.flatMap((at) => [
-      says("engine", at, 0.36, 0.045, [28, 52, 60, 34], { shape: [0.6, 1, 0.8, 0.3] }),
-      air(at, 0.32, 0.06, [1800, 3800], { swell: 0.05, shape: [0.5, 1, 0.6] }),
+      says("engine", at, 0.36, 0.04, [28, 52, 60, 34], { shape: [0.6, 1, 0.8, 0.3] }),
+      air(at, 0.32, 0.053, [1800, 3800], { swell: 0.05, shape: [0.5, 1, 0.6] }),
     ]),
 
     // up in the air, where the engine has nothing to pull
-    air(jump - 0.1, 0.6, 0.18, [400, 2600], { swell: 0.2, shape: [1, 0.7, 0.3] }),
-    says("engine", jump, aloft - 0.2, 0.04, [16, 44, 58, 62, 56, 42, 28], { shape: [0.9, 1, 0.75, 0.55, 0.4, 0.25] }),
-    ...pluck(["D4", "F#4", "A4", "D5", "E5", "F#5", "A5", "D6"], 0.032, 1.1, 0.095, jump),
-    { voice: "flute", freq: noteHz("A5"), start: jump + 0.1, dur: aloft - 0.18, gain: 0.05 },
-    ...["D4", "A4", "E5"].map((n) => horn(noteHz(n), jump + 0.1, aloft, 0.026)),
+    air(jump - 0.1, 0.6, 0.155, [400, 2600], { swell: 0.2, shape: [1, 0.7, 0.3] }),
+    says("engine", jump, aloft - 0.2, 0.036, [16, 44, 58, 62, 56, 42, 28], { shape: [0.9, 1, 0.75, 0.55, 0.4, 0.25] }),
+    ...pluck(["D4", "F#4", "A4", "D5", "E5", "F#5", "A5", "D6"], 0.032, 1.1, 0.085, jump),
+    { voice: "flute", freq: noteHz("A5"), start: jump + 0.1, dur: aloft - 0.18, gain: 0.045 },
+    ...["D4", "A4", "E5"].map((n) => horn(noteHz(n), jump + 0.1, aloft, 0.023)),
     ...times(11, (i) =>
-      strike("chime", noteHz(["D6", "A6", "E6", "F#6", "D7", "B6"][(i * 5) % 6]), jump + 0.22 + i * 0.085, 0.05, 0.6, {
+      strike("chime", noteHz(["D6", "A6", "E6", "F#6", "D7", "B6"][(i * 5) % 6]), jump + 0.22 + i * 0.085, 0.046, 0.6, {
         pan: dice(i, 3) * 1.6 - 0.8,
       }),
     ),
-    { freq: 1500, to: 420, start: land - 0.3, dur: 0.3, gain: 0.03, swell: 0.06, shape: [0.6, 1] },
+    whistle(land - 0.3, 0.3, "G6", "G4", 0.03, [0.6, 1]),
 
     // and down: a bump and a smaller one, and all the boards rattle
     thump(land, 0.28, 0.24, 130, 46),
@@ -547,19 +680,22 @@ function ride() {
     ...[0.03, 0.07, 0.12, 0.16, 0.25, 0.29].map((at, i) =>
       strike("wood", 300 + dice(i, 1) * 420, land + at, 0.1 - i * 0.008, 0.12, { pan: dice(i, 2) * 1.6 - 0.8 }),
     ),
-    ...strings(home, 0.15),
-    ...basses(home, 0.17),
-    ...brass(home, 0.045),
-    cackle(land + 0.07, 0.034, 1.05, -0.7),
-    cluck(land + 0.13, 0.03, 1.2, 0.6),
-    cluck(land + 0.23, 0.03, 1.25, 0.6),
-    cackle(land + 0.33, 0.034, 1.22, 0.7),
-    cluck(land + 0.52, 0.03, 0.95, -0.5),
-    cluck(land + 0.62, 0.028, 1, -0.4),
+    ...strings(open(home), 0.13),
+    ...fiddles(open(home), 0.032),
+    ...basses(open(home), 0.14),
+    ...tubas(open(home), 0.032),
+    ...tutti(home.halves[1].start, 0.056, 0.75),
+    cackle(land + 0.07, 0.027, 1.05, -0.7),
+    cluck(land + 0.13, 0.025, 1.2, 0.6),
+    cluck(land + 0.23, 0.025, 1.25, 0.6),
+    cackle(land + 0.33, 0.026, 1.22, 0.7),
+    cluck(land + 0.52, 0.025, 0.95, -0.5),
+    cluck(land + 0.62, 0.024, 1, -0.4),
     cluck(land + 0.98, 0.022, 1.05, 0.1),
     says("brakes", brake[0], brake[1] - brake[0], 0.016, [1500, 1720, 1690, 1640, 1500, 1200]),
     ...strokes(brake[0], brake[1] + 0.2, 0.11, 0.2).map((at, i) => chug(at, 0.09 - i * 0.01, 78 - i * 3)),
-    { freq: 520, to: 1750, start: seeds, dur: end - seeds, gain: 0.045, swell: 0.04, shape: [0.8, 1, 1, 0.7, 0.35] },
+    whistle(seeds, end - seeds, "D5", "A6", 0.045, [0.8, 1, 1, 0.7, 0.35]),
+    ...["D5", "A5"].flatMap((n) => tremolo(noteHz(n), seeds + 0.1, end - seeds - 0.14, 0.015, 0.075)),
   ];
 }
 
@@ -569,38 +705,64 @@ function ride() {
 export const PRIZE = { flies: 0.1, lands: 0.56, crows: 0.74 };
 
 /** The beginning of the dance, for a round that is over: two quick bars and the last chord. */
-const refrain = bars(0, 2, 0, 1.48);
-/** All of it, for the end of the evening. */
-const LAST = 6.88;
-const festival = { all: bars(0, 8, 0, LAST), flute: bars(2, 6, LAST / 4, LAST), full: bars(4, 4, LAST / 2, LAST) };
+const REFRAIN = 1.48;
+const refrain = bars(0, 2, 0, REFRAIN);
+const overture = [
+  ...strings(refrain, 0.092),
+  ...fiddles(refrain, 0.028),
+  ...basses(refrain, 0.078),
+  ...tubas(refrain, 0.026),
+  ...guitars(refrain, 0.034),
+  washboard(refrain, 0.13),
+  ...tutti(REFRAIN, 0.046, 0.7),
+];
+/** All of it, for the end of the evening: how long a beat takes, and when the last one comes. */
+const BEAT = 0.2;
+const LAST = BEAT * 32;
+const festival = {
+  all: open(bars(0, 8, 0, LAST)),
+  small: bars(0, 4, 0, LAST / 2),
+  flute: open(bars(2, 6, LAST / 4, LAST)),
+  full: open(bars(4, 4, LAST / 2, LAST)),
+};
 
 export const FARM_SEQUENCES = {
   // Knock on wood.
-  select: [strike("wood", 860, 0, 0.16, 0.12)],
-  // A seed falls into a tin, and hops.
+  select: ["A5", "B5", "G5"].map((n) => [strike("wood", noteHz(n), 0, 0.16, 0.12)]),
+  // A seed falls into a tin, and hops. Several of them one after the other are a little tune.
   coin: [
-    strike("tin", 1480, 0, 0.08, 0.2),
-    strike("chime", noteHz("D6"), 0, 0.05, 0.2),
-    strike("tin", 1976, 0.085, 0.1, 0.3),
-    strike("chime", noteHz("G6"), 0.085, 0.1, 0.5),
-    strike("tin", 2200, 0.15, 0.035, 0.2),
-    strike("tin", 2350, 0.19, 0.018, 0.2),
-  ],
+    ["D6", "F#6", "G6", "B6"],
+    ["E6", "A6", "A6", "D7"],
+    ["G6", "B6", "B6", "D7"],
+  ].map(([first, itsTin, second, bigger]) => [
+    strike("tin", noteHz(itsTin), 0, 0.08, 0.2),
+    strike("chime", noteHz(first), 0, 0.05, 0.2),
+    strike("tin", noteHz(bigger), 0.085, 0.1, 0.3),
+    strike("chime", noteHz(second), 0.085, 0.1, 0.5),
+    strike("tin", noteHz("D7"), 0.15, 0.035, 0.2),
+    strike("tin", noteHz("E7"), 0.19, 0.018, 0.2),
+  ]),
   levelup: [
     ...pluck(["G4", "A4", "B4", "D5", "E5"], 0.06, 0.24, 0.095),
     ...pluck(["G5", "B5"], 0.012, 0.6, 0.107, 0.3),
   ],
   // Two shutters fly open, and in comes the light.
   reveal: [
-    strike("wood", 560, 0, 0.14, 0.12, { pan: -0.4 }),
-    strike("wood", 650, 0.06, 0.17, 0.12, { pan: 0.4 }),
+    strike("wood", noteHz("D5"), 0, 0.14, 0.12, { pan: -0.4 }),
+    strike("wood", noteHz("E5"), 0.06, 0.17, 0.12, { pan: 0.4 }),
     ...pluck(["G4", "D5", "G5", "B5"], 0.018, 0.65, 0.118, 0.1),
   ],
+  // There are three ways up there, but it always is the same place, and the same little bell.
   correct: [
-    ...pluck(["D5", "E5", "G5"], 0.075, 0.4, 0.14),
-    strike("string", noteHz("B5"), 0.225, 0.15, 0.7),
+    ["D5", "E5", "G5"],
+    ["B4", "D5", "G5"],
+    ["E5", "D5", "G5"],
+  ].map((way) => [
+    ...pluck(way, 0.075, 0.4, 0.135),
+    ...["G3", "D4", "G4"].map((n, i) => strike("guitar", noteHz(n), 0.225 + i * 0.007, 0.055, 0.6)),
+    strike("string", noteHz("B5"), 0.225, 0.145, 0.7),
     strike("chime", noteHz("D7"), 0.3, 0.06, 0.6),
-  ],
+  ]),
   // The crow has seen it. It doesn't always say the same about it.
   wrong: [
     [caw(0, 0.2, [430, 540, 560, 530, 460]), caw(0.25, 0.33, [420, 520, 510, 450, 360])],
@@ -608,13 +770,17 @@ export const FARM_SEQUENCES = {
     [caw(0, 0.13, [450, 560, 520]), caw(0.17, 0.13, [450, 560, 520]), caw(0.35, 0.3, [420, 510, 490, 430, 340])],
   ],
   // The bell on the barn, by hand.
-  timeup: times(4, (i) => strike("barnbell", 587, i * 0.27, i % 2 ? 0.17 : 0.21, i === 3 ? 1.5 : 0.6)),
-  // A cow turns its head.
+  timeup: times(4, (i) => strike("barnbell", noteHz("D5"), i * 0.27, i % 2 ? 0.17 : 0.21, i === 3 ? 1.5 : 0.6)),
+  // A cow turns its head. There are several of them, and each has a bell of its own.
   buzz: [
-    strike("cowbell", 540, 0, 0.36, 0.5),
-    strike("cowbell", 565, 0.13, 0.28, 0.6),
-    strike("cowbell", 540, 0.3, 0.09, 0.4),
-  ],
+    ["D5", 0.35],
+    ["G5", 0.39],
+    ["E5", 0.37],
+  ].map(([n, gain]) => [
+    strike("cowbell", noteHz(n), 0, gain, 0.5),
+    strike("cowbell", noteHz(n), 0.13, gain * 0.78, 0.5),
+    strike("cowbell", noteHz(n), 0.3, gain * 0.25, 0.5),
+  ]),
   // This phone was the first. That has to be heard at once, because now somebody has to say the answer. The rooster
   // still has to get up there before he can tell the whole valley.
   first: [
@@ -622,7 +788,7 @@ export const FARM_SEQUENCES = {
     strike("chime", noteHz("D7"), 0.07, 0.06, 0.5),
     ...times(5, (i) => puff(PRIZE.flies + i * 0.09, 0.07, 0.17 - i * 0.015, [1700, 500], { swell: 0.02 })),
     thump(PRIZE.lands, 0.06, 0.07, 210, 120),
-    ...cockcrow(PRIZE.crows),
+    ...cockcrow(PRIZE.crows, 0.052),
   ],
   // The animals on the meadow hop, and one of them says something.
   toy: [
@@ -652,39 +818,45 @@ export const FARM_SEQUENCES = {
     air(0.05, 0.09, 0.06, [500, 1500], { q: 3, swell: 0.02, shape: [0.5, 1, 0.5] }),
     { freq: 260 * high, to: 680 * high, start: 0.09, dur: 0.05, gain: 0.035, swell: 0.01 },
   ]),
-  moo: [[moo(0, 0.75, 0.023)], [moo(0, 0.62, 0.021, 1.18)]],
+  moo: [[moo(0, 0.75, 0.02)], [moo(0, 0.62, 0.021, 1.18)]],
+  // The game is over, and the small rooster behind the crate crows, for as long as his beak is open
+  // (farm/games/crateLife.js).
+  cockcrow: cockcrow(0, 0.028, { held: 0.315, high: 1.12 }),
   // A lark goes up.
   sparkle: [
     ...["D6", "G6", "B6", "D7"].map((n, i) => strike("chime", noteHz(n), i * 0.06, 0.065, 0.5)),
     ...times(6, (i) => tweet(0.2 + i * 0.075, 2700 + i * 130, 3700 + i * 180, 0.028, i % 2 ? 0.3 : -0.3, 0.06)),
   ],
-  fanfare: [
-    ...strings(refrain, 0.108),
-    ...basses(refrain, 0.09),
-    ...guitars(refrain, 0.033),
-    ...brass(refrain, 0.022),
-    ...tutti(1.48, 0.05, 0.7),
-  ],
-  // The strings begin, a flute joins in, and then everybody. And the last word …
+  // Somebody on the other side of the valley has heard it.
+  fanfare: [cockcrow(REFRAIN + 0.2, 0.016), [moo(REFRAIN + 0.25, 0.8, 0.025)], [baa(REFRAIN + 0.25, 0.021)]].map(
+    (answer) => [...overture, ...answer.map((step) => ({ ...step, far: true }))],
+  ),
+  // The strings begin, a flute joins in, and then the whole village. And the last word …
   win: [
-    ...strings(festival.all, 0.107),
-    ...basses(festival.all, 0.112),
+    ...strings(festival.small, 0.105),
+    ...strings(festival.full, 0.09),
+    ...basses(festival.all, 0.095),
     ...guitars(festival.all, 0.038),
-    ...fluted(festival.flute, 0.032),
-    ...brass(festival.full, 0.03),
-    ...claps(festival.full, 0.2),
-    ...tutti(LAST * (15 / 16), 0.045, 0.65),
-    moo(LAST + 0.15, 0.8, 0.027), // … is the cow's.
+    ...blocks(festival.small, 0.08),
+    ...fluted(festival.flute, 0.035),
+    ...fiddles(festival.full, 0.03),
+    ...tubas(festival.full, 0.027),
+    ...brass(festival.full, 0.022),
+    ...claps(festival.full, 0.16),
+    washboard(festival.full, 0.12),
+    ...ending(LAST - BEAT * 2, BEAT, 0.06),
+    moo(LAST + 0.45, 0.8, 0.027), // … is the cow's.
   ],
   launch: ride(),
 
-  // A gust of wind sweeps through the valley and takes the leaves along: another season.
+  // The wind rises, sweeps through the valley and takes the leaves along: another season. It is to be heard where its
+  // front is to be seen (farm/farmGust.js): that comes in from the left at 0.6 s, and is gone at 1.9 s.
   warp: [
-    gust(0, 1.05, 0.27, [230, 420, 800, 620], [-1, 0]),
-    gust(0.35, 1.1, 0.34, [300, 620, 1100, 700], [-0.6, 0.6]),
-    gust(0.8, 1.05, 0.25, [700, 900, 520, 260], [0, 1]),
-    gust(0.1, 1.6, 0.24, [330, 480, 760, 820, 600, 420, 300], [-0.8, 0.8], 9), // it howls a little
-    ...leaves(0.05, 1.75, 0.1),
+    { ...gust(0, 1.57, 0.27, [260, 420, 700, 800, 520], [-1, -0.15]), shape: [0.14, 0.32, 0.55, 0.8, 1, 0.5, 0.15] },
+    gust(0.73, 1.15, 0.34, [300, 620, 1100, 700], [-0.6, 0.7]),
+    gust(1.14, 1, 0.25, [700, 900, 520, 260], [0.05, 1]),
+    gust(0.4, 1.7, 0.24, [330, 480, 760, 820, 600, 420, 300], [-0.95, 0.95], 9), // it howls a little
+    ...leaves(0.35, 1.8, 0.1, [-0.95, 0.95]),
   ],
 
   /**
@@ -694,6 +866,7 @@ export const FARM_SEQUENCES = {
    *   0.5 – 0.7     something stirs down there, and the earth crumbles
    *   0.7           the shoot breaks through
    *   0.7 0.88 1.04 the bud gets a size bigger …
+   *   0.93          (the can is put down)
    *   1.2           … holds its breath …
    *   1.3           … and pops: `bloom`
    */
@@ -710,6 +883,8 @@ export const FARM_SEQUENCES = {
     strike("string", noteHz("G3"), 0.7, 0.1, 0.19, { to: noteHz("D4") }),
     strike("string", noteHz("C4"), 0.88, 0.115, 0.17, { to: noteHz("G4") }),
     strike("string", noteHz("F4"), 1.04, 0.13, 0.17, { to: noteHz("D5") }),
+    strike("tin", noteHz("D5"), 0.93, 0.035, 0.18, { pan: 0.5 }),
+    puff(0.93, 0.06, 0.05, [600, 200], { pan: 0.5 }),
   ],
   // Out jumps what the round is about, and lots of small things after it, like popcorn.
   bloom: [

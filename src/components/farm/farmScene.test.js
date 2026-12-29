@@ -2,6 +2,7 @@ import { setImmediate as breathe } from "node:timers/promises";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FARM_SEQUENCES } from "../../lib/farmSounds.js";
 import { DEPARTURE, LAUNCH } from "../../lib/launch.js";
 import { SEASONS, seasonAt } from "./seasons.js";
 
@@ -166,6 +167,30 @@ describe("another round", { timeout: 60000 }, () => {
     expect(storm).toBeGreaterThan(1);
     play(2.5);
     expect(play(0.5).storm).toBe(0);
+  });
+
+  it("comes with a gust that is to be heard where it is to be seen", async () => {
+    /** When each gust in the sound is at its strongest, and where it is then, from 0 (left) to 1 (right). */
+    const heard = FARM_SEQUENCES.warp
+      .filter(({ shape }) => shape.length < 10) // (the others are leaves)
+      .map(({ start, swell, dur, shape, pan: [from, to] }) => {
+        const since = swell + ((dur - swell) * shape.indexOf(1)) / shape.length;
+        return { at: start + since, place: (1 + from + ((to - from) * since) / dur) / 2 };
+      });
+    expect(Math.min(...heard.map(({ place }) => place))).toBeLessThan(0.3);
+    expect(Math.max(...heard.map(({ place }) => place))).toBeGreaterThan(0.7);
+    await open(TV);
+    emitCue("here", { n: 0 });
+    play(1);
+    emitCue("warp", { n: 1 });
+    const seen = heard.map(() => ({ blows: 0, at: 0 }));
+    for (let t = 0; t < 2.5; t += 1 / 30) {
+      play(1 / 30);
+      for (const [i, { place }] of heard.entries())
+        if (gustAcross(place) > seen[i].blows) seen[i] = { blows: gustAcross(place), at: t };
+    }
+    for (const [i, { at, place }] of heard.entries())
+      expect(Math.abs(seen[i].at - at), `at ${place} of the way`).toBeLessThan(0.12);
   });
 
   it("is simply there for somebody who tunes in", async () => {

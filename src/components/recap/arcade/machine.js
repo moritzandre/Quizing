@@ -45,7 +45,8 @@ const SMALLEST = 64;
  * @property {string} [hud] … and the colour of its edge, …
  * @property {React.ComponentType} [Case] … or a housing of its own instead: it gets the `cabinet`, a
  *   `className` for its size, `lanes`, `round`, `clock`, `won` (somebody has scored), the `title` and
- *   the `names`; its `children` (the game) fill the nearest element around them that is positioned.
+ *   the `names`, and `onSound(kind)` for what is to be heard of it, if the page it is on makes sounds;
+ *   its `children` (the game) fill the nearest element around them that is positioned.
  */
 
 export { FACE };
