@@ -7,6 +7,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { RoundGate } from "../../kit.jsx";
+import { gateNeeds } from "./sizes.js";
 
 /** So many pixels of art a present and a plant are high. (For a gate that isn't, some of its pixels get wider than others.) */
 const ART = 70;
@@ -27,7 +28,7 @@ export default function Gate({ type, n, whole, className }) {
       const high = piece.current.offsetHeight;
       if (!high) return; // it is still on its way
       const reach = piece.current.querySelector("canvas")?.offsetHeight ?? high;
-      const needs = whole ? Math.max(high / 0.78, reach / 1.05) : high / 0.95;
+      const needs = gateNeeds(high, reach, whole);
       const pixel = Math.max(1, Math.round(high / ART));
       setScale(Math.max(1, Math.floor((place.current.offsetHeight / needs) * pixel)) / pixel);
     };

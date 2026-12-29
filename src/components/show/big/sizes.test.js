@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PLANT } from "../../farm/plantEngine.js";
+import { GIFT } from "../../xmas/giftEngine.js";
 import { ROWS, SHAPE } from "./atlas.js";
 import { sideBySide } from "./spread.js";
 import {
@@ -6,6 +8,7 @@ import {
   SPOKEN,
   chipSizes,
   clueSizes,
+  gateNeeds,
   guessSizes,
   hintSizes,
   introSizes,
@@ -213,6 +216,24 @@ describe("the sizes of what is between the questions", () => {
       expect(Math.max(...lineSizes(most).map((size) => size.say))).toBe(most);
     }
     expect(lineSizes(48)).toBe(lineSizes(48));
+  });
+});
+
+describe("a round's gate", () => {
+  it("has room for what the round is about, however little there is", () => {
+    // Measured, in pixels of art: so far above the lower edge of the present or the plant is the top of the tallest one.
+    for (const [{ room, H }, top] of [
+      [GIFT, 74],
+      [PLANT, 78],
+    ])
+      for (const zoom of [1, 2, 3]) {
+        const inside = gateNeeds(room * zoom, H * zoom, false) * 0.94; // (both stand a little higher than that, see Gate.jsx)
+        expect(inside).toBeGreaterThanOrEqual(top * zoom);
+      }
+  });
+
+  it("fills its place if nothing sticks out of it", () => {
+    expect(gateNeeds(190, 190, false)).toBeCloseTo(200);
   });
 });
 

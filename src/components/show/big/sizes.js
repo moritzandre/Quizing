@@ -146,6 +146,16 @@ const BELOW_THE_GATE = [
   ...LAST.map((last) => ({ ...last, pic: 96, ...bare })),
 ];
 
+/**
+ * How high a place the gate itself needs. (It stands a little above the lower edge.)
+ * @param {number} high how high the edition says it is: a portal, a present, a plant
+ * @param {number} reach how high its canvas is, with everything that flies around in there
+ * @param {boolean} whole there is room for that as well. Otherwise there has to be room for what stays, and that is more
+ *   than the present itself: what the round is about hovers above it, at two thirds of the canvas.
+ */
+export const gateNeeds = (high, reach, whole) =>
+  whole ? Math.max(high / 0.78, reach / 1.05) : Math.max(high / 0.95, reach / 1.44);
+
 /** The names of the categories, above the tiles of a jeopardy board. */
 export const CATEGORIES = [
   [48, 1],
