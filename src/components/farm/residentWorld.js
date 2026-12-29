@@ -144,12 +144,12 @@ export function createWorld(v, places) {
     const way = w.way(me, x, y);
     if (way) yield go(way, gait, pace);
   };
-  /** Is that a good place to stand around? */
+  /** Is that a good place to stand around? (Behind a mailbox there isn't much left to be seen of a duck.) */
   const isGood = (me, x, y) =>
     x > left + 6 &&
     x < right - 6 &&
     places.fits(x, y, me.half) &&
-    places.hidden(x, y, me.half, me.high) < 0.35 &&
+    places.hidden(x, y, me.half, me.high) < (me.half < 7 ? 0.2 : 0.35) &&
     !taken(me, x, y);
   w.isGood = isGood;
   w.taken = taken;

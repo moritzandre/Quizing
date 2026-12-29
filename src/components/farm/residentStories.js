@@ -4,8 +4,8 @@
    Framework-free. Every now and then somebody has an idea: the dog goes on
    its round, a butterfly teases the cat, the whole flock moves to another
    corner of the yard, somebody small runs from one hiding place to the next.
-   One story at a time, with a pause after each, and never the same one twice
-   in a row.
+   One story at a time, with a pause after each, and the same one again only
+   when it has been forgotten a little.
 
    A story is a generator that hands out how long to wait: seconds, or
    `until(…)` something is the case. Whoever takes part is given a script of
@@ -30,7 +30,7 @@ const STORIES = {
   /** Somebody has to look after everything here, also when there was a noise at night. */
   round: {
     often: 4,
-    byNight: 1.8,
+    byNight: 0.9,
     can: (w) => isFree(w.dog),
     *tell(w) {
       const { dog, night } = w;
@@ -137,7 +137,7 @@ const STORIES = {
 
   /** There it was again! */
   tail: {
-    often: 1.6,
+    often: 1.2,
     can: (w) => !w.night && isFree(w.dog),
     *tell(w) {
       const { dog, places } = w;
@@ -273,7 +273,7 @@ const STORIES = {
 
   /** On the roof, to the moon, with feeling. The dog has to get up early. */
   serenade: {
-    often: 2.2,
+    often: 1.6,
     can: (w) => w.night && isFree(w.cat) && !!w.cat.perch && !isLow(w.cat.perch) && isFree(w.dog),
     *tell(w) {
       const { cat, dog } = w;
@@ -435,7 +435,7 @@ const STORIES = {
 
   /** Without a sound, from one end of the farm to the other. */
   gliding: {
-    often: 1.2,
+    often: 1.5,
     can: (w) => isFree(w.owl) && w.t > 20,
     *tell(w) {
       const { owl, places } = w;
@@ -459,7 +459,7 @@ const STORIES = {
 
   /** From one hiding place to the next, with something good on the way. */
   mouse: {
-    often: 3,
+    often: 2,
     can: (w) => w.night && hidingPlaces(w).length > 1,
     *tell(w) {
       let plan = null;
@@ -669,25 +669,28 @@ function scurrying(w) {
 
 /* ---- one after the other ---- */
 
+/** How long nobody wants to hear the same story again, and how long it isn't tried again if nothing has come of it. */
+const [FRESH, FAILED] = [45, 25];
+
 /**
  * Sees to it that something happens now and then.
  * @param {object} w The world the stories are set in.
  */
 export function createTeller(w) {
   let pause = between(5, 10);
-  let last = null;
   let tale = null;
   let wait = null;
   let t = 0;
+  const resting = {}; // until when which story isn't told
 
   const goOn = () => {
     const { value, done } = tale.next();
     t = 0;
     wait = typeof value === "number" ? { secs: value } : value;
     if (!done) return;
+    resting[w.telling] = w.t + (value === false ? FAILED : FRESH);
     // (if nothing has come of it, it won't be long until the next one)
-    if (value !== false) last = w.telling;
-    pause = value === false ? 3 : between(6, 14);
+    pause = value === false ? 2 : w.night ? between(8, 20) : between(6, 14);
     tale = w.telling = null;
   };
   const begin = (name) => {
@@ -696,12 +699,9 @@ export function createTeller(w) {
     goOn();
   };
   const pick = () => {
-    const able = Object.entries(STORIES).filter(([, { can }]) => can(w));
-    const fresh = able.filter(([name]) => name !== last);
-    const possible = (fresh.length ? fresh : able).map(([name, { often, byNight = often }]) => [
-      name,
-      w.night ? byNight : often,
-    ]);
+    const possible = Object.entries(STORIES)
+      .filter(([name, { can }]) => !(w.t < resting[name]) && can(w))
+      .map(([name, { often, byNight = often }]) => [name, w.night ? byNight : often]);
     let at = Math.random() * possible.reduce((sum, [, odds]) => sum + odds, 0);
     return possible.find(([, odds]) => (at -= odds) <= 0)?.[0];
   };
@@ -720,7 +720,7 @@ export function createTeller(w) {
     },
     /** Something more important has happened; whoever was in the middle of it goes on for themselves. */
     stop() {
-      if (w.telling) last = w.telling;
+      if (w.telling) resting[w.telling] = w.t + FRESH;
       tale = w.telling = null;
       pause = between(7, 12);
     },

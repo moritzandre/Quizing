@@ -577,6 +577,19 @@ describe("life in the valley", () => {
     expect(residents.teller().names).toContain("snout");
   });
 
+  it("doesn't fall silent when nothing comes of all the others", () => {
+    const { live } = observe(TELEVISION, sunflower);
+    const w = live(2);
+    w.cat.away = true;
+    Object.assign(w, { around: () => null, ashore: () => null, sights: () => [], way: () => null });
+    let told = 0;
+    for (let secs = 0; secs < 240; secs++) {
+      const was = w.telling;
+      if (live(1).telling === "nose" && was !== "nose") told++;
+    }
+    expect(told).toBeGreaterThan(2);
+  });
+
   it("has a frog that doesn't sit down in anybody's lap", () => {
     const { live, residents } = observe(TELEVISION, blossom, true, false);
     const w = live(3);
