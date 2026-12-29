@@ -59,16 +59,27 @@ function Keys({ said: { type, signs } }) {
 
 /** The viewers who were first, or are the best. */
 const Names = ({ said }) =>
-  said.names.slice(0, NAMES).map(({ name, points }, i, names) => (
-    <Fragment key={name}>
-      {" "}
-      <span className="whitespace-nowrap">
-        <span className="inline-block max-w-[9.5em] truncate align-bottom text-(--named)">{name}</span>
-        {points !== undefined && <span className="ml-[0.3em] opacity-75">{points}</span>}
-        {i < names.length - 1 && ","}
-      </span>
-    </Fragment>
-  ));
+  said.names.slice(0, NAMES).map(({ name, points }, i, names) => {
+    const comma = i < names.length - 1 && ",";
+    return (
+      <Fragment key={name}>
+        {" "}
+        <span className="whitespace-nowrap">
+          <span className="inline-block max-w-[9.5em] truncate align-bottom text-(--named)">
+            {name}
+            {/* (where a name is cut, it is cut as well: there would be a gap between the dots and the comma) */}
+            {points === undefined && comma}
+          </span>
+          {points !== undefined && (
+            <span className="ml-[0.3em] opacity-75">
+              {points}
+              {comma}
+            </span>
+          )}
+        </span>
+      </Fragment>
+    );
+  });
 
 /** One thing the line says, as large as it gets. `crowd` = whom it speaks to. */
 function Phrase({ said, crowd, tall, width, leaving }) {
