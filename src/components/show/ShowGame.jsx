@@ -26,6 +26,7 @@ import HowTo from "./HowTo.jsx";
 import Ready from "./Ready.jsx";
 import ShowPanel from "./ShowPanel.jsx";
 import TwitchNow from "./TwitchNow.jsx";
+import { useAbout } from "./useAbout.js";
 import { useTwitchAccount } from "./useTwitchAccount.js";
 
 const PARTS = { AirLine, HostDeck, HostJudge, HostPad, HowTo, Ready, createClips };
@@ -44,6 +45,7 @@ export default function ShowGame({ show, room, ...game }) {
   const { t } = useI18n();
   const { settings, rehearsal, names } = useStore(show);
   const twitch = useTwitchAccount();
+  const about = useAbout({ show, room, ...game });
   const invited = room.guests.filter(({ role, standing }) => role === "guest" && standing !== "waiting");
   const beside = useWindowSize().w >= ROOM_FOR_BOTH;
   const [wish, setWish] = useState(null); // {beside, open}: how the host wants it, as long as the window stays like this
@@ -72,7 +74,7 @@ export default function ShowGame({ show, room, ...game }) {
           rehearsal={rehearsal}
           guests={[...new Set(invited.map(({ channel }) => channel).filter(Boolean))]}
         />
-        <ShowPanel data={room.hostShow} names={names} act={room.panel} where="host" />
+        <ShowPanel data={room.hostShow} names={names} act={room.panel} where="host" live={about} />
       </div>
     </ErrorBoundary>
   );

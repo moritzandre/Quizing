@@ -196,6 +196,8 @@ const FOOT =
   "mt-3 flex min-h-32 shrink-0 flex-col items-center justify-center gap-3 short:mt-1.5 short:min-h-16 short:flex-row short:gap-6";
 /** What lies over this page leaves the panel of a show beside it alone. */
 const BESIDE = "right-[var(--side,0px)]";
+/** Where the way on is: below everything else, but never out of sight. */
+const WAY_ON = "sticky bottom-2 z-10";
 
 /** What is being asked. Its width goes with the size of the letters. (In a low window beside the panel of a show, it
     rather gets wider than higher.) */
@@ -1971,7 +1973,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
           <p className={`text-sm font-medium uppercase tracking-widest ${ON_SCENE}`}>
             {t("play.round", { n: game.ri + 1 })}
           </p>
-          <h2 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl">
+          <h2 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl short:[.qn-onair_&]:text-4xl">
             <Words text={round.title || t(`round.${round.type}.label`)} />
           </h2>
           {parts ? (
@@ -1983,9 +1985,11 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
             </>
           )}
         </div>
-        <Button className="mt-6 px-6 py-3.5 text-base short:mt-4" onClick={beginRound}>
-          {t("play.startRound")} <ArrowRight size={18} />
-        </Button>
+        <div className={`mt-6 short:mt-4 ${WAY_ON}`}>
+          <Button className="px-6 py-3.5 text-base" onClick={beginRound}>
+            {t("play.startRound")} <ArrowRight size={18} />
+          </Button>
+        </div>
         <div className="mt-7 short:hidden">
           <RoundTrail current={game.ri} total={quiz.rounds.length} />
         </div>
@@ -2332,8 +2336,6 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   );
   /* what the next step takes away */
   const Cost = ladder?.cost > 0 && <span className="text-sm text-stone-400">(−{ladder.cost})</span>;
-  /* where the way on is: below everything else, but never out of sight */
-  const WAY_ON = "sticky bottom-2 z-10";
   const Onwards = !decked && (
     <div className={`qn-arrive mt-8 short:mt-5 ${WAY_ON}`} style={{ "--after": "0.4s" }}>
       {NextBtn}

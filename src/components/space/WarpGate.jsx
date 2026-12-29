@@ -35,7 +35,10 @@ export default function WarpGate({ type, n, present = false }) {
   }, [n, present]);
 
   return (
-    <div key={n} className={`qn-gate relative mx-auto ${present ? "h-[36vh] w-[36vh]" : "h-56 w-56"}`}>
+    <div
+      key={n}
+      className={`qn-gate relative mx-auto ${present ? "h-[36vh] w-[36vh]" : "size-56 short:[.qn-onair_&]:size-48"}`}
+    >
       <canvas ref={canvas} className="h-full w-full [image-rendering:pixelated]" />
       <span
         className={`qn-gate-number absolute inset-0 flex items-center justify-center font-pixel text-white ${present ? "text-[9vh]" : "text-6xl"}`}
