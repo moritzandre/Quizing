@@ -135,15 +135,16 @@
   border-radius: 0;
 }
 /* A grey map is a good ground for coloured dots. But here one has to tell land from sea on a phone, so the greys (the
-   sea has 0.81 and the land 0.93, at night 0.13 and 0.2) move apart, and get the colour of water. */
-.qn-picture .qn-atlas-map .leaflet-container {
-  background: #7fa8d6;
+   sea has 0.81 and the land 0.93, at night 0.13 and 0.2) move apart, and get the colour of water. Beside the world, the map
+   goes on in what becomes of its sea. */
+.qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container {
+  background: #8eb6eb;
 }
 .qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
   filter: brightness(0.63) contrast(5.3) sepia(1) hue-rotate(175deg) saturate(1.5);
 }
-.dark .qn-picture .qn-atlas-map .leaflet-container {
-  background: #0c1626;
+.dark .qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container {
+  background: #2d394d;
 }
 .dark .qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
   filter: brightness(2.4) contrast(1.9) sepia(1) hue-rotate(178deg) saturate(1.7);
