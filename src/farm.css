@@ -1027,19 +1027,22 @@
   animation-delay: 1.9s;
 }
 
-/* ---- what falls at a win (HarvestRain.jsx says which of these movements it is, and how many times) ---- */
+/* ---- what falls at a win (HarvestRain.jsx says which of these movements it is, and how many times) ----
+   The way down is a `translate`, and the swaying is added to it. A `transform` would turn along with the piece: whatever
+   whirls would fly in circles as large as the screen, and a leaf at rest would hang in mid-air. */
 .farm .qn-confetti-piece {
   animation-name: qn-farm-falls, var(--sways), var(--turns);
+  animation-composition: replace, add, replace;
   animation-timing-function: var(--pull), ease-in-out, linear;
   animation-direction: normal, alternate, var(--around);
   animation-fill-mode: both;
 }
 @keyframes qn-farm-falls {
   from {
-    transform: translateY(-12vh);
+    translate: 0 -12vh;
   }
   to {
-    transform: translateY(112vh);
+    translate: 0 112vh;
   }
 }
 /* a petal: from side to side, and head over heels */

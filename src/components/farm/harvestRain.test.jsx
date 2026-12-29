@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HarvestRain from "./HarvestRain.jsx";
@@ -37,5 +38,14 @@ describe("the farm's confetti", () => {
         expect(end).toBeLessThan(down + seconds[k] + 0.1);
       }
     }
+  });
+
+  it("comes down straight, however much it turns on the way", () => {
+    const css = readFileSync(new URL("../../farm.css", import.meta.url), "utf8");
+    const rule = (start) => css.slice(css.indexOf(start), css.indexOf("\n}", css.indexOf(start)));
+    // (`rotate` turns whatever a `transform` does, but not a `translate`)
+    expect(rule("@keyframes qn-farm-falls")).toContain("translate: 0 112vh;");
+    expect(rule("@keyframes qn-farm-falls")).not.toContain("transform");
+    expect(rule(".farm .qn-confetti-piece")).toContain("animation-composition: replace, add, replace;");
   });
 });
