@@ -98,7 +98,9 @@ export function createWorld(v, places) {
         const behind = deep || Math.max(7, (y > oy ? me : o).high * 0.75);
         return ((ox - x) / apart) ** 2 + ((oy - y) / behind) ** 2 < 1;
       };
-      return isClose(o.x, o.y) || (!!goal && isClose(...goal));
+      // (whoever has a bed of their own will be back there sooner or later)
+      const isReserved = (o.kind === "pig" || o.kind === "dog") && isClose(...o.home);
+      return isReserved || isClose(o.x, o.y) || (!!goal && isClose(...goal));
     });
 
   /* ---- ways ---- */

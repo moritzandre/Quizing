@@ -421,7 +421,7 @@ export function* slipping(me, w) {
     const x = me.x + me.dir * v * dt;
     // (behind the greenhouse nobody would see how it gets up again)
     const isSeen = w.places.holds(me, x, me.y, 6) && w.places.hidden(x, me.y, me.half, me.high) < 0.4;
-    if (isSeen && !w.taken(me, x, me.y, 1)) me.x = x;
+    if (isSeen && !w.taken(me, x, me.y, 1.5)) me.x = x;
     else v = 0;
   };
   yield be("slide", between(1.2, 1.7), 0, { each: glide });

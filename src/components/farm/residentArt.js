@@ -28,7 +28,7 @@ const GLOOM = pens(["#dbe4ee", "#a9b8ca", "#7b8ca6"], "#3a4763");
 
 /**
  * Pictures by name. `hangs` = nothing stands on the ground, so there is a line all around it; `plain` = no line at all;
- * `shines` = the letters that keep their colour at night.
+ * `shines` = the letters that keep their colour at night; `byNight` = other colours at night, just as they are.
  */
 // prettier-ignore
 const ART = {
@@ -44,7 +44,7 @@ const ART = {
     ]],
   },
   shades: {
-    ink: inks("Kk", DARK.toReversed(), "W", GLINT),
+    ink: inks("kK", DARK, "W", GLINT),
     plain: true,
     art: [[
       "KKKKKKKKK",
@@ -136,9 +136,10 @@ const ART = {
       ],
     ],
   },
-  // dark with a light line, so that a stem of one pixel is still a stem
+  // dark with a light line, so that a stem of one pixel is still a stem; at night it is the other way round
   note: {
     ink: inks("a", pens(["#6b3a17"], "#fff3d0")),
+    byNight: inks("a", pens(["#ffefbe"], "#2c2a47")),
     hangs: true,
     art: [
       [
@@ -290,12 +291,13 @@ const once = remember();
  */
 export const bit = (name, i = 0, night = false) =>
   once(`${name}${i}${night}`, () => {
-    const { ink, art, hangs, plain, shines = "" } = ART[name];
-    const drawing = sketch(ink, art[i]);
+    const { ink, byNight, art, hangs, plain, shines = "" } = ART[name];
+    const drawing = sketch((night && byNight) || ink, art[i]);
     const picture = plain
       ? { w: drawing.w, h: drawing.h, px: drawing.px.map((pen) => pen?.color ?? "") }
       : lined(drawing, !hangs);
-    return toCanvas(night ? moonlit(picture, [...shines].map((letter) => ink[letter].color)) : picture); // prettier-ignore
+    if (!night || byNight) return toCanvas(picture);
+    return toCanvas(moonlit(picture, [...shines].map((letter) => ink[letter].color))); // prettier-ignore
   });
 /** How many pictures there are of each. */
 export const BITS = Object.fromEntries(Object.entries(ART).map(([name, { art }]) => [name, art.length]));

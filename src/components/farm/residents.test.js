@@ -125,6 +125,7 @@ function cardboard(plan, season, night = false, parked = true) {
     ...places,
     ...{ W, H, w, yard, pond, fence, night, season, white, floor, railing, hillside, farside, things, pickets, parked },
     margin: MARGIN,
+    discAt: [W * 0.17, H * 0.2],
     puddles: wet,
     crates: [0, 1].map((i) => {
       const [x, y] = plan.wide ? [253 + i * 28, 264 - i * 2] : [111 + i * 21, 413 - i * 4];
@@ -560,6 +561,69 @@ describe("life in the valley", () => {
     }
     expect([...told].sort()).toEqual([...names].sort());
   }, 20000);
+
+  it("goes on telling when there is only one story left", () => {
+    const { live, residents } = observe(TELEVISION, sunflower);
+    const w = live(2);
+    for (const me of w.everybody) me.away = me !== w.pig;
+    const told = [];
+    for (let secs = 0; secs < 240; secs++) {
+      const was = w.telling;
+      live(1);
+      if (w.telling && w.telling !== was) told.push(w.telling);
+    }
+    expect(told.length).toBeGreaterThan(2);
+    expect(new Set(told)).toEqual(new Set(["snout"]));
+    expect(residents.teller().names).toContain("snout");
+  });
+
+  it("has a frog that doesn't sit down in anybody's lap", () => {
+    const { live, residents } = observe(TELEVISION, blossom, true, false);
+    const w = live(3);
+    let sat = 0;
+    for (let tries = 0; tries < 60; tries++) {
+      residents.teller().stop();
+      live(0.5);
+      if (!residents.teller().tell("frog")) continue;
+      live(0.1);
+      const frog = w.everybody.find((me) => me.kind === "frog" && !me.over);
+      const [x, y] = frog.act.to;
+      for (const duck of w.ducks) expect(Math.hypot((duck.x - x) / 15, (duck.y - y) / 13)).toBeGreaterThan(1);
+      frog.over = true;
+      sat++;
+    }
+    expect(sat).toBeGreaterThan(20);
+  });
+
+  it("has nobody standing in somebody else, neither on the meadow nor on the ice", () => {
+    /** Two of them who both stand still, and yet one can't see both. */
+    const tooClose = ({ everybody }) => {
+      const still = everybody.filter(
+        (me) =>
+          me.layer === "yard" && !me.perch && !me.away && !isMoving(me) && ["hen", "duck", "frog"].includes(me.kind),
+      );
+      return still.flatMap((a, i) =>
+        still
+          .slice(i + 1)
+          .filter((b) => Math.abs(a.x - b.x) < 10 && Math.abs(a.y - b.y) < 6)
+          .map((b) => `${a.kind} and ${b.kind}`),
+      );
+    };
+    for (const season of [snow, sunflower]) {
+      const { live, residents } = observe(TELEVISION, season);
+      const w = live(3);
+      const since = {}; // how long they have been like that
+      for (let i = 0; i < 1600; i++) {
+        if (!w.telling) residents.teller().tell("parade");
+        live(0.25);
+        const now = tooClose(w);
+        for (const pair of Object.keys(since)) if (!now.includes(pair)) delete since[pair];
+        for (const pair of now) since[pair] = (since[pair] || 0) + 0.25;
+        // (whoever has run into somebody gets out of the way)
+        for (const [pair, secs] of Object.entries(since)) expect(secs, `${pair}, ${season.key}`).toBeLessThan(5);
+      }
+    }
+  });
 
   it("stands still for a picture, and goes on afterwards as if nothing had been the matter", () => {
     const props = new Set();

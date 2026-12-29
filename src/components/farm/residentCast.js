@@ -307,6 +307,8 @@ export function arrange(w) {
       poseMole(w, me);
       continue;
     }
+    // (whoever has only come by for a story stays as they are)
+    if (!STILL[me.kind]) continue;
     if (me.kind === "butterfly") {
       const { x, y } = w.flower(me) || w.sunny(me) || me;
       Object.assign(me, { x, y });

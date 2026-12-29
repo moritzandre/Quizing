@@ -9,38 +9,44 @@
 
    A story is a generator that hands out how long to wait: seconds, or
    `until(…)` something is the case. Whoever takes part is given a script of
-   their own (`cast`) and goes back to their habits afterwards.
+   their own (`cast`) and goes back to their habits afterwards. If nothing has
+   come of it (there was no way, or no room), it returns false.
    ==================================================================== */
 
 import { between, oneOf } from "../scene/pixelTools.js";
-import { be, cast, createBody, flight, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
+import { SIZE, be, cast, createBody, flight, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
 import { asleep, backIntoWater, chance, goUp, slipping } from "./residentHabits.js";
 
 /** Wait until that is the case, but no longer than so many seconds. */
 const until = (done, secs) => ({ done, secs });
 
-/** What can be told: how often compared with the others, when it is possible, and how it goes. */
+/**
+ * What can be told: how `often` compared with the others (and `byNight`, if that makes a difference), when it is
+ * possible, and how it goes.
+ */
 const STORIES = {
   /* ---- the dog ---- */
 
-  /** Somebody has to look after everything here. */
+  /** Somebody has to look after everything here, also when there was a noise at night. */
   round: {
     often: 4,
-    can: (w) => !w.night && isFree(w.dog),
+    byNight: 1.8,
+    can: (w) => isFree(w.dog),
     *tell(w) {
-      const { dog } = w;
+      const { dog, night } = w;
       // first something further away, or it wouldn't be worth getting up for
       const far = ({ x, y }) => (Math.hypot(x - dog.x, y - dog.y) > 70 * w.k ? 1 : 0);
       const stops = w.sights(dog).sort((a, b) => far(b) - far(a) || Math.random() - 0.5);
-      if (!stops.length) return;
-      stops.length = Math.min(stops.length, oneOf([1, 2, 3]));
+      if (!stops.length) return false;
+      stops.length = Math.min(stops.length, oneOf(night ? [1, 2] : [1, 2, 3]));
       cast(
         dog,
         (function* () {
           yield be("look", between(0.5, 1));
-          yield be("wag", 0.7, 7);
+          yield night ? be("sit", between(0.8, 1.8)) : be("wag", 0.7, 7);
           for (const { x, y, dir } of stops) {
-            const way = w.way(dog, x, y);
+            // (in the meantime somebody may have sat down there)
+            const way = w.isGood(dog, x, y) && w.way(dog, x, y);
             if (!way) continue;
             yield go(way, "walk");
             yield be("sniff", between(1, 2), 3, { dir });
@@ -76,7 +82,7 @@ const STORIES = {
       };
       const [from, beyond] = [beside(side), beside(-side)];
       const way = from && beyond && w.way(dog, ...from);
-      if (!way) return;
+      if (!way) return false;
       w.chased = w.t;
       let scene = "coming";
       cast(
@@ -126,15 +132,14 @@ const STORIES = {
         if (room && !places.fits(...room, 15)) room = null;
       }
       const way = room && w.way(dog, ...room);
-      if (!way) return;
+      if (!way) return false;
       cast(
         dog,
         (function* () {
           yield go(way, "walk");
           yield be("stand", 0.5, 0, { dir: -dog.dir });
-          yield be("bow", 0.6, 8);
-          const { x, y } = dog;
-          for (let i = 0; i < 8; i++) yield go([[x + (i % 2 ? -7 : 7), y]], "run", 0.75);
+          yield be("bow", 0.6, 8, { dir: 1 });
+          yield* roundAndRound(dog, w);
           yield be("sit", 2.6, 0, { each: (_, t, dt) => dizzy(w, dog, t, dt) });
           yield be("look", 1);
           yield* w.goHome(dog);
@@ -190,7 +195,8 @@ const STORIES = {
         (function* () {
           yield* flutterTo(guest, x, y - 6);
           scene = "here";
-          while (scene === "here")
+          // (the cat may have been called away)
+          for (let i = 0; i < 12 && scene === "here"; i++)
             yield fly(x + between(-4, 6) * side, y - between(-2, 9), 0.6, 0, { rate: 11, flutter: 1.5 });
           yield fly(x + side * 34, y - 40, 1.4, 0, { rate: 14, flutter: 2 });
         })(),
@@ -226,9 +232,9 @@ const STORIES = {
       const isUp = !!cat.perch;
       const down = isUp ? below(w, cat.perch, cat.x) : [cat.x, cat.y];
       const up = below(w, to, x);
-      if (!down || !up) return;
+      if (!down || !up) return false;
       const way = w.way({ ...cat, x: down[0], y: down[1] }, ...up);
-      if (!way) return;
+      if (!way) return false;
       cast(
         cat,
         (function* () {
@@ -250,6 +256,53 @@ const STORIES = {
     },
   },
 
+  /** On the roof, to the moon, with feeling. The dog has to get up early. */
+  serenade: {
+    often: 2.2,
+    can: (w) => w.night && isFree(w.cat) && !!w.cat.perch && !isLow(w.cat.perch) && isFree(w.dog),
+    *tell(w) {
+      const { cat, dog } = w;
+      const dir = w.toward(cat, w.v.discAt[0] + w.v.margin);
+      /** Breathe in, and out it comes. */
+      const line = function* (secs) {
+        yield be("sing", between(0.35, 0.6), 0, { dir });
+        w.notes(cat.x + dir * 8, cat.y - 15, dir, secs > 1 ? 2 : 1);
+        yield be("sing", secs, 0, { first: 1 });
+      };
+      let scene = "singing";
+      cast(
+        cat,
+        (function* () {
+          yield be("look", 1, 0, { dir });
+          for (const secs of [0.9, 0.9, 1.6]) yield* line(secs);
+          scene = "annoying";
+          yield be("sing", 0.5);
+          yield be("look", 6, 0, { dir: w.toward(cat, dog.x), until: () => scene === "quiet" });
+          yield be("look", 1.4);
+          // it can't have meant that
+          yield* line(0.4);
+          yield be("look", 1, 0, { dir: w.toward(cat, dog.x) });
+          yield be("wash", 2.6, 2.3);
+        })(),
+      );
+      cast(
+        dog,
+        (function* () {
+          yield asleep(9, { until: () => scene === "annoying" });
+          yield be("lie", 0.5);
+          yield be("bark", 0.38, 6, { dir: w.toward(dog, cat.x) });
+          yield be("look", 0.7);
+          scene = "quiet";
+          yield be("sit", 1.5);
+          yield be("lie", 1.2);
+          yield be("doze", 0.6);
+          yield be("lie", 1.6);
+        })(),
+      );
+      yield until(() => !cat.story, 20);
+    },
+  },
+
   /* ---- everybody else ---- */
 
   /** The grass is greener over there. */
@@ -258,9 +311,9 @@ const STORIES = {
     can: (w) => !w.night && w.season.air !== "rain" && w.haunts.length > 1 && w.hens.length > 0 && w.hens.every(isFree),
     *tell(w) {
       const next = oneOf(w.haunts.filter((h) => h !== w.haunt));
-      if (!w.way(w.hens[0], next.x, next.y)) return;
+      if (!w.way(w.hens[0], next.x, next.y)) return false;
       w.haunt = next;
-      for (const [i, hen] of w.hens.entries())
+      for (const [i, hen] of inFile(w.hens, next).entries())
         cast(
           hen,
           (function* () {
@@ -282,11 +335,12 @@ const STORIES = {
     *tell(w) {
       const [walker] = w.ducks;
       const bank = w.bank(-between(0.1, 0.5));
-      if (!bank) return;
+      if (!bank) return false;
       const [x, y] = bank.shore;
       const goal = w.around(walker, x + oneOf([-1, 1]) * 34, y + 8, 24, 8);
-      if (!goal || !w.way({ ...walker, x, y }, ...goal)) return;
-      for (const [i, duck] of w.ducks.entries()) cast(duck, wadingOut(duck, w, i, bank, goal));
+      if (!goal || !w.way({ ...walker, x, y }, ...goal)) return false;
+      const file = inFile(w.ducks, { x: bank.wade[0] });
+      for (const [i, duck] of file.entries()) cast(duck, wadingOut(duck, w, i, bank, goal));
       yield until(() => !w.ducks.some((duck) => duck.story), 60);
     },
   },
@@ -296,11 +350,11 @@ const STORIES = {
     often: 2.4,
     can: (w) => !w.night && w.ducks.length > 0 && w.ducks.every((duck) => duck.turf && isFree(duck)),
     *tell(w) {
-      const { shore } = w;
-      const [first] = w.ducks;
-      const goal = w.around(first, shore.x + oneOf([-1, 1]) * 54, shore.y, 14, 6);
-      if (!goal || !w.way(first, ...goal)) return;
-      for (const [i, duck] of w.ducks.entries()) cast(duck, parading(duck, w, i, goal));
+      const x = w.shore.x + oneOf([-1, 1]) * 54;
+      const file = inFile(w.ducks, { x });
+      const goal = w.around(file[0], x, w.shore.y, 14, 6);
+      if (!goal || !w.way(file[0], ...goal)) return false;
+      for (const [i, duck] of file.entries()) cast(duck, parading(duck, w, i, goal));
       yield until(() => !w.ducks.some((duck) => duck.story), 45);
     },
   },
@@ -315,7 +369,7 @@ const STORIES = {
       const goal =
         w.around(pig, pig.x + side * 40, pig.y + 3, 16, 9) || w.around(pig, pig.x - side * 40, pig.y + 3, 16, 9);
       const way = goal && w.way(pig, ...goal);
-      if (!way) return;
+      if (!way) return false;
       cast(
         pig,
         (function* () {
@@ -340,7 +394,7 @@ const STORIES = {
     *tell(w) {
       const { rooster, haunt } = w;
       const goal = w.around(rooster, haunt.x, haunt.y, 34, 8);
-      if (!goal) return;
+      if (!goal) return false;
       cast(
         rooster,
         (function* () {
@@ -371,7 +425,7 @@ const STORIES = {
     *tell(w) {
       const { owl, places } = w;
       const homes = places.perches.filter((p) => (p.on === "tree" || p.on === "barn") && p !== owl.perch && p.x < w.right - 8); // prettier-ignore
-      if (!homes.length) return;
+      if (!homes.length) return false;
       const to = oneOf(homes);
       cast(
         owl,
@@ -393,29 +447,31 @@ const STORIES = {
     often: 3,
     can: (w) => w.night && hidingPlaces(w).length > 1,
     *tell(w) {
-      const [from, to] = hidingPlaces(w).sort(() => Math.random() - 0.5);
-      const side = Math.sign(to.x - from.x) || 1;
-      const mouse = join(w, "mouse", { x: from.x, y: from.y - 3, dir: side });
-      const out = [Math.round(from.x + side * (from.wide / 2 + 6)), from.y + 1];
-      const there = [Math.round(to.x - side * (to.wide / 2 + 5)), to.y + 1];
-      const rest = w.around(mouse, (out[0] + there[0]) / 2, (out[1] + there[1]) / 2 + 4, 16, 6);
-      const first = rest && w.way({ ...mouse, x: out[0], y: out[1] }, ...rest);
-      const second = first && w.way({ ...mouse, x: rest[0], y: rest[1] }, ...there);
+      let plan = null;
+      for (let tries = 0; tries < 6 && !plan; tries++) {
+        plan = scurrying(w);
+        // (it thinks that over for a moment, and nobody has to wait for it)
+        if (!plan) yield 0.1;
+      }
+      if (!plan) return false;
+      const { from, to, out, first, second } = plan;
+      const mouse = join(w, "mouse", { x: from.x, y: from.y - 3, dir: w.toward(from, to.x) });
       cast(
         mouse,
         (function* () {
-          if (second) {
-            yield go([out], "run", 0.5);
-            yield be("sit", between(0.6, 1.4));
-            yield go(first, "run");
-            yield be("nibble", between(1.4, 2.6), 5);
-            yield be("blink", 0.15);
-            yield go([...second, [to.x, to.y - 3]], "run");
-          }
+          yield go([out], "run", 0.5);
+          yield be("sit", between(0.6, 1.4));
+          yield go(first, "run");
+          yield be("nibble", between(1.4, 2.6), 5);
+          yield be("blink", 0.15);
+          yield go([...second, [to.x, to.y - 3]], "run");
           mouse.over = true;
         })(),
       );
-      if (second && isFree(w.cat)) interrupt(w.cat, 1, be("look", 3.4, 0, { dir: w.toward(w.cat, mouse.x) }));
+      // two of them can't take their eyes off it
+      const [x] = first.at(-1);
+      if (isFree(w.cat)) interrupt(w.cat, 1, be("look", 3.4, 0, { dir: w.toward(w.cat, x) }));
+      if (isFree(w.owl)) interrupt(w.owl, 1.6, be("turn", 2.4, 0, { dir: w.toward(w.owl, x) }));
       yield until(() => mouse.over, 20);
     },
   },
@@ -425,8 +481,13 @@ const STORIES = {
     often: 1.8,
     can: (w) => !!w.pool && ["blossom", "sunflower", "rain"].includes(w.season.key),
     *tell(w) {
-      const bank = w.bank(between(-0.5, 0.6));
-      if (!bank) return;
+      // (not in anybody's lap)
+      let bank = null;
+      for (let tries = 0; tries < 14 && !bank; tries++) {
+        bank = w.bank(between(-0.95, 0.95));
+        if (bank && w.taken(someone("frog"), ...bank.shore, 1.6, 14)) bank = null;
+      }
+      if (!bank) return false;
       const [x, y] = bank.wade;
       const frog = join(w, "frog", { x, y, dir: oneOf([1, -1]), layer: "air" });
       w.splash(x, y, 5);
@@ -457,13 +518,17 @@ const STORIES = {
 /* ---- what several of them need ---- */
 
 const nearest = (list, x) => list.reduce((best, one) => (Math.abs(one.x - x) < Math.abs(best.x - x) ? one : best));
+/** One behind the other on the way over there: whoever is the nearest goes first, or they would walk side by side. */
+const inFile = (list, { x }) => [...list].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
 
 /** Can a cat get up there from the ground? */
-const LOW = ["bale", "bench", "sill2", "pickets", "deckchair"];
+const LOW = ["bale", "bench", "sill2", "pickets", "deckchair", "glasshouse", "well"];
 const isLow = (perch) => !!perch && LOW.includes(perch.on);
 /** The ground in front of such a place. */
 const below = (w, perch, x) => w.ashore(x, (perch.under?.y ?? w.v.yard + 5) + 2, 5);
 
+/** Whoever is still looking for a place where there is nobody yet. */
+const someone = (kind) => ({ half: SIZE[kind][0], high: SIZE[kind][1], layer: "yard" });
 /** Somebody who only comes by for this one story. */
 function join(w, kind, where) {
   const me = createBody(kind, { night: w.night, tiny: true, guest: true, ...where });
@@ -493,6 +558,29 @@ export function* panic(hen, w, isOver) {
   yield be("look", between(0.4, 1.1));
   yield be("flap", 0.5, 10);
   yield be("stand", between(0.3, 1));
+}
+
+/**
+ * After its own tail, faster and faster. It begins and ends where it stands: that is on the right of the circle and at
+ * the back, where it is about to come towards us.
+ */
+function* roundAndRound(me, w) {
+  const { x, y } = me;
+  const [rx, ry] = [6.5, 2.5];
+  const [cx, cy] = [x - rx * Math.SQRT1_2, y + ry * Math.SQRT1_2];
+  for (const rate of [6, 9, 12, 14, 14, 15]) {
+    const each = (_, t, dt) => {
+      const n = (t * rate) / 4; // which part of this round is over
+      const angle = (n - 0.125) * 2 * Math.PI;
+      me.x = cx + rx * Math.cos(angle);
+      me.y = cy + ry * Math.sin(angle);
+      // on this side it runs to the left, on the other one to the right
+      me.dir = n > 0.25 && n < 0.5 ? -1 : 1;
+      if (rate > 9 && n >= 0.5 && n - (dt * rate) / 4 < 0.5) w.puff(me.x, me.y, 2);
+    };
+    yield be("spin", 4 / rate, rate, { each });
+  }
+  [me.x, me.y, me.dir] = [x, y, 1];
 }
 
 /** Stars go round over somebody's head. */
@@ -527,11 +615,12 @@ function* parading(duck, w, i, goal) {
   const { x, y } = duck;
   const side = w.toward(duck, goal[0]);
   yield be("stand", 0.3 + i * 1.5);
-  const spot = w.ashore(goal[0] - side * i * 15, goal[1] + i, 4);
+  const spot = i ? w.around(duck, goal[0] - side * 16, goal[1] + 1, 8, 4) : goal;
   const there = spot && w.way(duck, ...spot);
   if (there) yield go(there, "waddle", 1.7);
   if (w.v.white && !i) yield* slipping(duck, w);
-  else yield be("stand", between(1.2, 2.2), 0, { dir: side });
+  // (whoever stands further away from home sets out later)
+  else yield be("stand", between(1.2, 2.2) + (i ? 0 : 1.6), 0, { dir: side });
   yield be("flap", 0.7, 10);
   yield be("stand", between(0.6, 1.6));
   // (there may be a hen where it has been standing)
@@ -540,11 +629,28 @@ function* parading(duck, w, i, goal) {
   if (back) yield go(back, "waddle", 1.5);
 }
 
+/** Where the wheels of the hay wagon and of the tractor are, seen from the middle of the parking place. */
+const WHEELS = [-65, -11, 31, 65];
 /** Things one can disappear behind, on the ground of the yard. */
-const hidingPlaces = (w) =>
-  w.v.things.filter(
-    (t) => !t.spot && !t.front && t.high > 11 && t.wide > 17 && t.wide < 50 && t.x > w.left + 14 && t.x < w.right - 14,
-  );
+const hidingPlaces = ({ v, parked, left, right }) => {
+  const { parking } = v;
+  const things = v.things.filter((t) => !t.spot && !t.front && t.high > 11 && t.wide > 17 && t.wide < 50);
+  const wheels = parked ? WHEELS.map((dx) => ({ x: parking.x + dx, y: parking.y - 1, wide: 16 })) : [];
+  return [...things, ...wheels].filter(({ x }) => x > left + 14 && x < right - 14);
+};
+/** From where to where a mouse could run so that one gets to see it: that takes a good place at both ends and in between. */
+function scurrying(w) {
+  const mouse = someone("mouse");
+  const [from, to] = hidingPlaces(w).sort(() => Math.random() - 0.5);
+  if (Math.abs(to.x - from.x) < 40) return null;
+  const side = w.toward(from, to.x);
+  const out = w.ashore(from.x + side * (from.wide / 2 + 6), from.y + 1, 2, 5);
+  const there = w.ashore(to.x - side * (to.wide / 2 + 5), to.y + 1, 2, 5);
+  const rest = out && there && w.around(mouse, (out[0] + there[0]) / 2, (out[1] + there[1]) / 2 + 4, 16, 6);
+  const first = rest && w.way({ ...mouse, x: out[0], y: out[1] }, ...rest);
+  const second = first && w.way({ ...mouse, x: rest[0], y: rest[1] }, ...there);
+  return second ? { from, to, out, first, second } : null;
+}
 
 /* ---- one after the other ---- */
 
@@ -564,18 +670,25 @@ export function createTeller(w) {
     t = 0;
     wait = typeof value === "number" ? { secs: value } : value;
     if (!done) return;
+    // (if nothing has come of it, it won't be long until the next one)
+    if (value !== false) last = w.telling;
+    pause = value === false ? 3 : between(6, 14);
     tale = w.telling = null;
-    pause = between(6, 14);
   };
   const begin = (name) => {
-    last = w.telling = name;
+    w.telling = name;
     tale = STORIES[name].tell(w);
     goOn();
   };
   const pick = () => {
-    const possible = Object.entries(STORIES).filter(([name, { can }]) => name !== last && can(w));
-    let at = Math.random() * possible.reduce((sum, [, { often }]) => sum + often, 0);
-    return possible.find(([, { often }]) => (at -= often) <= 0)?.[0];
+    const able = Object.entries(STORIES).filter(([, { can }]) => can(w));
+    const fresh = able.filter(([name]) => name !== last);
+    const possible = (fresh.length ? fresh : able).map(([name, { often, byNight = often }]) => [
+      name,
+      w.night ? byNight : often,
+    ]);
+    let at = Math.random() * possible.reduce((sum, [, odds]) => sum + odds, 0);
+    return possible.find(([, odds]) => (at -= odds) <= 0)?.[0];
   };
 
   return {
@@ -592,6 +705,7 @@ export function createTeller(w) {
     },
     /** Something more important has happened; whoever was in the middle of it goes on for themselves. */
     stop() {
+      if (w.telling) last = w.telling;
       tale = w.telling = null;
       pause = between(7, 12);
     },

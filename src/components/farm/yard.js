@@ -7,7 +7,7 @@
    ==================================================================== */
 
 import { SOIL, WATER } from "./palette.js";
-import { FAR, LINE, STEP, pictures, shut, swing, tilt, walk } from "./puppet.js";
+import { FAR, FLIP, LINE, STEP, pictures, shut, swing, tilt, walk } from "./puppet.js";
 
 /* ---- hen ---- */
 
@@ -494,6 +494,22 @@ const DOG_BODY = {
     "1222322288888",
     " 225588988888",
   ],
+  // it comes towards us, and it goes away
+  ahead: [
+    "  11811  ",
+    " 1188811 ",
+    " 1288821 ",
+    " 2288822 ",
+    "  28882  ",
+  ],
+  behind: [
+    "   111   ",
+    "  11111  ",
+    " 1111111 ",
+    " 1122211 ",
+    " 1222221 ",
+    " 2223222 ",
+  ],
 };
 // prettier-ignore
 const DOG_HEAD = {
@@ -548,6 +564,13 @@ const DOG_HEAD = {
     " 558N855 ",
     "  88N88  ",
     "   9k9   ",
+  ],
+  back: [
+    "1     1",
+    "11   11",
+    "2111112",
+    " 11111 ",
+    " 11111 ",
   ],
   // into the wind, eyes shut
   windy0: [
@@ -669,7 +692,36 @@ const DOG_RUN = [
   ["long", 3, [12, 5], [2, 5], ["frontAhead", 14, 3], ["frontAhead", 16, 3], ["hindBack", 3, 0], ["hindDown", 5, 0]],
 ];
 
-function dog({ head = "side", tail = "up", blink, sit, lie, run, step, bow, wind, nod = 0, x = 0 }) {
+/** After its own tail: coming towards us, bent round while it passes, going away. */
+const DOG_SPIN = {
+  ahead: [
+    [DOG_TAIL.up, 3, 5, FAR],
+    [DOG_LEG.hind, 9, 1, FAR],
+    [DOG_LEG.front, 8, 0],
+    [DOG_LEG.front, 13, 1],
+    [DOG_BODY.ahead, 7, 3],
+    [DOG_HEAD.front, 6, 4, LINE],
+  ],
+  across: [
+    [DOG_LEG.hindAhead, 8, 0, FAR],
+    [DOG_LEG.frontBack, 14, 1, FAR],
+    [DOG_TAIL.up, 3, 6],
+    [DOG_LEG.hindDown, 6, 0, LINE],
+    [DOG_LEG.frontAhead, 13, 0, LINE],
+    [DOG_BODY.round, 6, 3],
+    [DOG_HEAD.pant, 6, 6, LINE | FLIP],
+  ],
+  behind: [
+    [DOG_HEAD.back, 9, 8, FAR],
+    [DOG_LEG.hind, 13, 1, FLIP],
+    [DOG_LEG.hind, 7, 0],
+    [DOG_BODY.behind, 7, 3],
+    [DOG_TAIL.up, 9, 7, LINE],
+  ],
+};
+
+function dog({ head = "side", tail = "up", blink, sit, lie, run, step, bow, wind, spin, nod = 0, x = 0 }) {
+  if (spin) return DOG_SPIN[spin];
   const face = blink ? shut(DOG_HEAD[head]) : DOG_HEAD[head];
   // the invitation to play: chest on the ground, and the other end up in the air
   if (bow)
@@ -821,6 +873,25 @@ const CAT_HEAD = {
     "1kk1kk1",
     " 18p81 ",
     "  8t8  ",
+  ],
+  // to the moon, with feeling
+  up: [
+    "     88p",
+    " 1  188k",
+    " 11 1888",
+    "111kk18 ",
+    "115111  ",
+    " 11112  ",
+    "  122   ",
+  ],
+  sing: [
+    "    88p ",
+    " 1  18TT",
+    " 11 18t8",
+    "111kk88 ",
+    "115111  ",
+    " 11112  ",
+    "  122   ",
   ],
 };
 // prettier-ignore
@@ -1120,6 +1191,8 @@ export const YARD = {
         { bow: true, tail: "left" },
       ],
       wind: [{ wind: 0 }, { wind: 1 }],
+      // round and round: from the right end over the near side to the left end and back on the far side
+      spin: ["ahead", "across", "behind", "across"].map((spin) => ({ spin })),
       sniff: [
         { nod: -4, x: 1 },
         { nod: -5, x: 1 },
@@ -1173,6 +1246,10 @@ export const YARD = {
       ],
       lie: [{ hang: "middle" }, { hang: "left" }, { hang: "middle" }, { hang: "right" }],
       look: [{ sit: true, head: "side" }],
+      sing: [
+        { sit: true, head: "up" },
+        { sit: true, head: "sing" },
+      ],
       bat: [
         { sit: true, head: "side", bat: 0 },
         { sit: true, head: "side", bat: 1 },
