@@ -28,8 +28,14 @@ const BEHIND = 6;
 const FURTHEST = 60;
 /** A connection that is back within this time (ms) was never gone. */
 const HICCUP = 5000;
-/** A chat that hasn't said anything about itself yet, see `chatModes`. */
-const UNKNOWN = { state: "joining", emotesOnly: false, subsOnly: false, followers: -1, slow: 0, unique: false };
+/**
+ * A chat that hasn't said anything about itself yet, see `chatModes`. `tried` = its streamer has written something there,
+ * and it has arrived: that is how they find out whether their viewers can be heard.
+ */
+const UNKNOWN = {
+  ...{ state: "joining", tried: false },
+  ...{ emotesOnly: false, subsOnly: false, followers: -1, slow: 0, unique: false },
+};
 
 /**
  * @param {object} on
@@ -66,7 +72,10 @@ export function openChannels(
   const heard = {
     message(message) {
       const login = rooms.get(message.home);
-      if (lamps.has(login) && !rooms.has(message.user)) on.message(message, login); // (streamers have the quiz before them)
+      if (!lamps.has(login)) return;
+      // (streamers have the quiz before them, so they don't play. But they may want to see whether their own chat is read)
+      if (!rooms.has(message.user)) on.message(message, login);
+      else if (rooms.get(message.user) === login) heard.channel(login, { tried: true });
     },
     removed: on.removed,
     channel(login, { id, ...lamp }) {

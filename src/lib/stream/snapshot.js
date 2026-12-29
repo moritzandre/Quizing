@@ -31,16 +31,16 @@ const IDLE = { voters: 0, sits: false, left: 0, top: [] };
 export function lookAt({ settings, rehearsal, playing, delayOf, channels, audience }) {
   const { link } = channels;
   const one = audience.front;
-  const chats = playing.map((chat) => ({
-    chat,
-    lamp: {
-      ...channels.lampOf(chat.login),
+  const chats = playing.map((chat) => {
+    const { tried, ...modes } = channels.lampOf(chat.login);
+    const lamp = {
+      ...modes,
       here: audience.here(chat.login),
       delay: delayOf(chat.login),
       measured: channels.behind(chat.login).many,
-    },
-    ...(one?.look(chat.login) ?? IDLE),
-  }));
+    };
+    return { chat, tried, lamp, ...(one?.look(chat.login) ?? IDLE) };
+  });
   const live = one && {
     ask: one.ask,
     clock: one.clock,
@@ -55,7 +55,7 @@ export function lookAt({ settings, rehearsal, playing, delayOf, channels, audien
   return {
     ...{ settings, link, rehearsal },
     key: one?.key ?? null,
-    channels: Object.fromEntries(chats.map(({ chat, lamp }) => [chat.login, lamp])),
+    channels: Object.fromEntries(chats.map(({ chat, lamp, tried }) => [chat.login, { ...lamp, tried }])),
     ready: audience.ready,
     live: chats.length ? live : null,
     aux: {

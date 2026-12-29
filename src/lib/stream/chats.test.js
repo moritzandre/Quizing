@@ -119,6 +119,19 @@ describe("the chats of a show", () => {
     expect(show.get().live.chats[0].counts).toEqual([0, 0, 1]);
   });
 
+  it("show their streamer that they can be heard, without making a viewer of them", async () => {
+    const { show, pass, say } = await open({ chats: ["mia", "tom"] });
+    const heard = () => Object.values(show.get().channels).map(({ tried, here }) => `${tried} ${here}`);
+    say("room-tom:hello"); // (Tom has dropped in at Mia's)
+    pass(5);
+    expect(heard()).toEqual(["false 0", "false 0"]);
+    say("room-mia:testing,_testing");
+    pass(0.25);
+    expect(heard()).toEqual(["true 0", "false 0"]);
+    pass(5);
+    expect(heard()).toEqual(["true 0", "false 0"]);
+  });
+
   it("can be asked to leave the game to those who were there before the start", async () => {
     const { show, pass, say } = await open({ settings: { regulars: true } });
     say("anna:hi");
