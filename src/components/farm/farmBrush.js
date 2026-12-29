@@ -573,9 +573,9 @@ export function* develop(s, { day, own, look }, { far = 0, mist, glow, rows } = 
  * @param {Array<{x: number, y: number, r: number, flat?: number, power?: number}>} lamps `flat` = how much
  *   lower than wide the light falls (on the ground).
  * @param {number} [left] Where the corner of the picture is, seen from the same place as the lamps. @param {number} [top]
+ * @param {Float32Array} [glow] What there is already of other lamps: their light is added to it.
  */
-export function lampLight(w, h, lamps, left = 0, top = 0) {
-  const glow = new Float32Array(w * h);
+export function lampLight(w, h, lamps, left = 0, top = 0, glow = new Float32Array(w * h)) {
   for (const lamp of lamps) {
     const { r, flat: squash = 1, power = 1 } = lamp;
     const [x, y] = [lamp.x - left, lamp.y - top];
