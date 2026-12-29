@@ -8,7 +8,7 @@
    ==================================================================== */
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Palette, Plug, ShieldCheck, Users } from "lucide-react";
+import { Palette, Plug, ShieldCheck } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { FAR_BEHIND, FEW, behindOf, chatNews, chatRules, readChannel, timeSpan } from "../../../lib/stream/channel.js";
 import { useEdition } from "../../EditionProvider.jsx";
@@ -160,7 +160,11 @@ export default function MyChannel({ studio, i, hasAccount }) {
   const chat = snapshot.channels[channel] ?? {};
   const rules = reads ? chatRules(chat) : [];
   const behind = behindOf(channel, snapshot);
-  const few = reads && way !== "guests" && chat.here > 0 && chat.here < FEW;
+  // How many there really are is only known once they have answered something.
+  const voters = snapshot.aux?.chats.find(({ login }) => login === channel)?.voters;
+  const few = way === "chat" && voters > 0 && voters < FEW;
+  // (whoever wants to know whether their chat is read writes something themselves)
+  const quiet = chat.tried ? "quiet.tried" : "quiet";
   const number = (n) => (n === undefined ? {} : { n, time: spanOf(lang, timeSpan(n)) });
 
   return (
@@ -168,7 +172,7 @@ export default function MyChannel({ studio, i, hasAccount }) {
       id="channel"
       n={2}
       i={i}
-      done={news.mood === "good" || news.key === "off"}
+      done={news.key === "off" || (!!channel && news.mood === "good" && !rules.some(({ stops }) => stops))}
       title={t("show.studio.channel")}
       aside={<Light mood={news.mood}>{t(`show.studio.chat.${news.key}`)}</Light>}
     >
@@ -190,7 +194,7 @@ export default function MyChannel({ studio, i, hasAccount }) {
       </Fold>
       <Fold open={reads} className="flex flex-col gap-2.5 pt-3">
         <p className="text-sm leading-snug text-stone-700 dark:text-stone-300">
-          {chat.here ? counted(t, "show.studio.here", chat.here) : t("show.studio.quiet")}{" "}
+          {chat.here ? counted(t, "show.studio.here", chat.here) : t(`show.studio.${quiet}`)}{" "}
           {t(`show.studio.behind.${behind.how}`, { n: behind.seconds })}{" "}
           {behind.seconds > FAR_BEHIND && t("show.studio.behind.far")}
         </p>
@@ -213,22 +217,7 @@ export default function MyChannel({ studio, i, hasAccount }) {
             {t(`show.studio.rule.${key}`, number(n))}
           </Notice>
         ))}
-        {few && (
-          <Notice
-            action={
-              <Button
-                type="button"
-                variant="outline"
-                className="px-3 py-1.5 text-xs"
-                onClick={() => set({ way: "guests" })}
-              >
-                <Users size={14} /> {t("show.studio.few.do")}
-              </Button>
-            }
-          >
-            {counted(t, "show.studio.few", chat.here)}
-          </Notice>
-        )}
+        {few && <p className={HOW}>{counted(t, "show.studio.few", voters)}</p>}
       </Fold>
 
       <div className="mt-4 flex items-end gap-3">
@@ -253,7 +242,17 @@ export default function MyChannel({ studio, i, hasAccount }) {
 
       <p className={`mt-4 flex gap-2 ${SMALL}`}>
         <ShieldCheck size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-        {t("show.studio.data")}
+        <span>
+          {t("show.studio.data")}{" "}
+          <a
+            href="#/privacy/viewers"
+            target="_blank"
+            rel="noopener"
+            className={`rounded-sm font-semibold underline underline-offset-2 hover:text-stone-900 dark:hover:text-stone-100 ${FOCUS}`}
+          >
+            {t("show.studio.data.more")}
+          </a>
+        </span>
       </p>
       {looking && <LookDialog me={me} onChange={set} onClose={() => setLooking(false)} />}
     </Card>

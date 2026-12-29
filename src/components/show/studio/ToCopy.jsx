@@ -34,11 +34,6 @@ export default function ToCopy({ name, icon, title, how, text, whole = () => tex
   const [, setTaken] = useState(taken.get(name));
   const old = isOld(name, now);
   const word = t(old ? "show.studio.copyAgain" : "show.studio.copy");
-  const copy = () => {
-    taken.set(name, now);
-    setTaken(now);
-    return whole();
-  };
   return (
     <>
       <Row
@@ -46,7 +41,11 @@ export default function ToCopy({ name, icon, title, how, text, whole = () => tex
         title={title}
         aside={
           <CopyButton
-            text={copy}
+            text={whole}
+            onCopied={() => {
+              taken.set(name, now);
+              setTaken(now);
+            }}
             variant={old ? "accent" : "outline"}
             aria-label={`${title}: ${word}`}
             className="px-3 py-1.5 text-xs"

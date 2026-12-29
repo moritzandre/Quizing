@@ -2,7 +2,8 @@
    WHAT THE STUDIO HAS FROM OTHER PARTS OF A SHOW
    --------------------------------------------------------------------
    Where everything lies in the picture (lib/stream/layouts.js, made for the
-   page in OBS), texts to copy that say what happens to the viewers' data
+   page in OBS), which names the host's own words hide (lib/stream/names.js),
+   texts to copy that say what happens to the viewers' data
    (data/showTexts.js), and the quiz that is made for streams
    (show/quizzes.js). The parts of a show are built side by side, so the
    studio takes them if they are there, and makes do without them.
@@ -11,9 +12,10 @@
 const parts = Object.assign(
   {},
   ...Object.values(
-    import.meta.glob(["../../../lib/stream/layouts.js", "../../../data/showTexts.js", "../quizzes.js"], {
-      eager: true,
-    }),
+    import.meta.glob(
+      ["../../../lib/stream/layouts.js", "../../../lib/stream/names.js", "../../../data/showTexts.js", "../quizzes.js"],
+      { eager: true },
+    ),
   ),
 );
 
@@ -29,6 +31,9 @@ const plainLayout = ({ upright }) =>
 export const layoutOf = parts.layoutOf ?? plainLayout;
 /** Who shares a tile there. */
 export const partiesOf = parts.partiesOf ?? (() => []);
+
+/** The words to hide -> (name) => is it hidden? null = not there. */
+export const ownWords = parts.ownWords ?? null;
 
 /** The quizzes to choose from, with the one that is made for streams in front. */
 export const useQuizzes = parts.useShowQuizzes ?? ((quizzes) => quizzes);

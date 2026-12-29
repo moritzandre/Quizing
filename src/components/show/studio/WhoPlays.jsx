@@ -20,6 +20,8 @@ import { Card, Choice, Fold, Notice } from "./pieces.jsx";
 const CROWD = ["#a855f7", "#0ea5e9", "#f59e0b", "#ec4899", "#10b981", "#f97316", "#6366f1"];
 /** Whoever is alone on a stage is larger than those who share one. (With a hat, they have to fit under its top.) */
 const [LARGE, SMALLER] = ["var(--face)", "calc(var(--face) * 0.84)"];
+/** So large (px), but no more than this share (%) of the stage's width: there isn't always much of it. */
+const upTo = (px, share) => `min(${px}px, ${share}cqw)`;
 
 /** (Hundreds of small squares each, and the studio is drawn again whenever something is written in the chat.) */
 const Sprite = memo(PixelSprite);
@@ -51,16 +53,16 @@ const Duel = ({ me, on }) => (
     <span className={`absolute bottom-[17%] left-[11%] ${on ? "qn-float" : ""}`}>
       <Avatar {...me} size={LARGE} />
     </span>
-    <span className="absolute bottom-[34%] left-[42%] -translate-x-1/2 rounded-md bg-stone-950/80 py-1.5 pl-2 pr-1.5 font-pixel text-[12px] leading-none text-white">
+    <span className="absolute bottom-[34%] left-[42%] -translate-x-1/2 rounded-md bg-stone-950/80 py-[0.5em] pl-[0.65em] pr-[0.5em] font-pixel leading-none text-white [font-size:min(12px,5cqw)]">
       VS
     </span>
     {[
-      [58, 40, 24],
-      [70, 46, 24],
-      [82, 39, 24],
-      [52, 15, 30],
-      [65, 19, 30],
-      [78, 13, 30],
+      [58, 40, upTo(24, 11)],
+      [70, 46, upTo(24, 11)],
+      [82, 39, upTo(24, 11)],
+      [52, 15, upTo(30, 13)],
+      [65, 19, upTo(30, 13)],
+      [78, 13, upTo(30, 13)],
     ].map(([left, bottom, size], i) => (
       <Viewer
         key={left}
@@ -83,7 +85,7 @@ const Table = ({ people, on }) =>
       style={{ left: `${9 + i * 31}%`, "--i": i }}
     >
       <Avatar {...one} size={SMALLER} />
-      <Viewer i={i} size={26} className="-right-5 -top-3" />
+      <Viewer i={i} size={upTo(26, 10)} className="-right-[min(20px,8cqw)] -top-3" />
     </span>
   ));
 
@@ -102,7 +104,7 @@ const Asking = ({ me, on }) => (
       <Viewer
         key={left}
         i={i}
-        size={28}
+        size={upTo(28, 12)}
         className={on ? "qn-float" : ""}
         style={{ left: `${left}%`, bottom: `${i % 2 ? 6 : 12}%`, "--i": i }}
       />
@@ -157,7 +159,7 @@ export default function WhoPlays({ studio }) {
               />
               <span
                 aria-hidden
-                className={`qn-land relative block h-24 overflow-hidden transition-[filter] duration-500 [--face:50px] short:h-[74px] short:[--face:41px] ${on ? "" : "saturate-[0.55] group-hover:saturate-100"}`}
+                className={`qn-land relative block h-24 overflow-hidden transition-[filter] duration-500 [--face:min(50px,22cqw)] [container-type:size] short:h-[74px] short:[--face:min(41px,22cqw)] ${on ? "" : "saturate-[0.55] group-hover:saturate-100"}`}
               >
                 <Stage me={me} people={people} on={on} />
               </span>

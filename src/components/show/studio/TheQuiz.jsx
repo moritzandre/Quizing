@@ -70,11 +70,16 @@ const inPlay = (t, { n, total, lost }) =>
     .filter(Boolean)
     .join(", ");
 
+/** Whoever shows something from there can't say that they may: neither of them allows it. */
+const NOT_ALLOWED = ["youtube", "spotify"];
+const saysOf = ({ kind }) => `show.studio.clips.${NOT_ALLOWED.includes(kind) ? "risk" : "mine"}`;
+
 /** The clips of a round, each with a switch of its own. */
 function ClipsOfRound({ round, onClear }) {
   const { t } = useI18n();
   const { n, type, clips } = round;
   const all = clips.every(({ yes }) => yes);
+  const risk = clips.find(({ kind }) => NOT_ALLOWED.includes(kind));
   const where = ({ ci, qi }) =>
     ci === null ? t("show.studio.clip.question", { n: qi + 1 }) : t("show.studio.clip.tile", { c: ci + 1, n: qi + 1 });
   // (a hint ladder can have several in one question)
@@ -88,7 +93,7 @@ function ClipsOfRound({ round, onClear }) {
         <h4 className="text-sm font-semibold">{t("show.studio.round", { n })}</h4>
         <TypeBadge type={type} />
         <span aria-hidden className={`ml-auto ${SMALL}`}>
-          {t("show.studio.clips.mine")}
+          {t(saysOf(risk ?? clips[0]))}
         </span>
       </div>
       <div className="flex flex-col gap-2">
@@ -99,17 +104,18 @@ function ClipsOfRound({ round, onClear }) {
               <>
                 {where(clip)}
                 {nth(clip)}, {t(`show.studio.clip.${clip.kind}`, { from: clip.from })}
-                <span className="sr-only">: {t("show.studio.clips.mine")}</span>
+                <span className="sr-only">: {t(saysOf(clip))}</span>
               </>
             }
             on={clip.yes}
             onChange={(yes) => onClear([clip.key], yes)}
           />
         ))}
-        {clips.length > 1 && (
+        {/* (Spotify doesn't allow a single one of them, so nobody gets to say so of a whole round) */}
+        {clips.length > 1 && !clips.some(({ kind }) => kind === "spotify") && (
           <div className="border-t border-stone-300 pt-2 dark:border-stone-600">
             <Switch
-              title={t("show.studio.clips.all", { n })}
+              title={t(`show.studio.clips.all${risk ? ".risk" : ""}`, { n })}
               on={all}
               onChange={(yes) =>
                 onClear(
@@ -173,10 +179,7 @@ export default function TheQuiz({ studio, i }) {
           )}
           <div className="mt-2 flex flex-wrap gap-1.5">
             {rounds.map(({ id, type, gone }) => (
-              <span
-                key={id}
-                className={`relative transition-[filter,opacity] duration-500 ${gone ? "opacity-75 grayscale" : ""}`}
-              >
+              <span key={id} className={`relative flex transition-[filter] duration-500 ${gone ? "grayscale" : ""}`}>
                 <TypeBadge type={type} />
                 {gone && (
                   <>

@@ -116,7 +116,7 @@ export const FAR_BEHIND = 15;
  * @returns {{how: "hand"|"measured"|"unknown", seconds: ?number}}
  */
 export function behindOf(login, { settings, channels }) {
-  // (somebody may well be called "constructor")
+  // (somebody may be called "constructor", and every object has one)
   if (Object.hasOwn(settings.delays, login)) return { how: "hand", seconds: Math.round(settings.delays[login]) };
   const { delay, measured = 0 } = channels[login] ?? {};
   return measured >= ENOUGH ? { how: "measured", seconds: Math.round(delay) } : { how: "unknown", seconds: null };

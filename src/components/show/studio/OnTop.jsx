@@ -2,12 +2,13 @@
    WHAT THE STUDIO SAYS FIRST
    --------------------------------------------------------------------
    Above all cards, and only when there is something: the room is open in
-   another tab or can't be opened, the browser remembers nothing, this is a
-   rehearsal, a show is running. Each comes with what can be done about it.
+   another tab or can't be opened, the browser remembers nothing, everything
+   has just been forgotten, this is a rehearsal, a show is running. Each
+   comes with what can be done about it.
    ==================================================================== */
 
 import { useEffect, useState } from "react";
-import { FlaskConical, Play, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, FlaskConical, Play, RefreshCw, RotateCcw } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { Button } from "../../ui.jsx";
 import { goTo } from "./looks.js";
@@ -36,16 +37,17 @@ const Banner = ({ open, mood, icon: Icon, actions, children }) => (
 /**
  * @param {object} props
  * @param {object} props.studio as useStudio makes it
+ * @param {boolean} props.fresh everything has just been forgotten
  * @param {() => void} props.onPlay start with the made-up viewers
  * @param {() => void} props.onAnew start again, although a show is running
  * @param {() => void} props.onResume
  */
-export default function OnTop({ studio, onPlay, onAnew, onResume }) {
+export default function OnTop({ studio, fresh, onPlay, onAnew, onResume }) {
   const { t } = useI18n();
   const { door, elsewhere, offline, forgetful, room, show, snapshot, game } = studio;
   const { rehearsal } = snapshot;
   const where = game && { n: game.ri + 1, total: game.quiz.rounds.length };
-  const small = "px-3.5 py-2 text-sm";
+  const small = "px-4 py-2 text-sm";
   const problem = elsewhere || door === "failed" ? door : offline ? "offline" : null;
 
   // Only a try can tell whether the other tab is closed by now. If it isn't, these words shake their head.
@@ -76,6 +78,10 @@ export default function OnTop({ studio, onPlay, onAnew, onResume }) {
 
       <Banner open={forgetful && !elsewhere} mood="busy">
         {t("show.studio.top.forgetful")}
+      </Banner>
+
+      <Banner open={fresh && !elsewhere} mood="good" icon={Check}>
+        {t("show.studio.top.fresh")}
       </Banner>
 
       <Banner
@@ -111,7 +117,7 @@ export default function OnTop({ studio, onPlay, onAnew, onResume }) {
             <Button type="button" className={small} onClick={onResume}>
               {t("show.studio.top.back")}
             </Button>
-            <TwoTaps icon={RotateCcw} className={small} onConfirm={onAnew}>
+            <TwoTaps icon={RotateCcw} className={small} asks={t("show.studio.top.anew.sure")} onConfirm={onAnew}>
               {t("show.studio.top.anew")}
             </TwoTaps>
           </>

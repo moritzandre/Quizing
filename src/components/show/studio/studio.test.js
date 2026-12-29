@@ -3,7 +3,7 @@
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { EDITIONS } from "../../../lib/edition.js";
 import { normalizeQuiz } from "../../../lib/model.js";
 import { foreignMedia } from "../../../lib/stream/rights.js";
@@ -20,6 +20,8 @@ vi.hoisted(() => {
   const localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   globalThis.window = { innerWidth: 1280, innerHeight: 680, location, localStorage, addEventListener: () => {} };
 });
+const sound = vi.hoisted(() => ({ muted: false }));
+vi.mock("../../../lib/sound.js", async (original) => ({ ...(await original()), isMuted: () => sound.muted }));
 // (React wants to know what a store says on a server; here it says the same as anywhere)
 vi.mock("react", async (original) => ({ ...(await original()), useSyncExternalStore: (_, read) => read() }));
 // (thousands of pixels, and nothing in them that could be read)
@@ -86,11 +88,12 @@ const GAME = {
 };
 const VIEWERS = [{ id: "1", name: "Zuschauerin7", points: 900, place: 1, hidden: false }];
 
-const chat = (more) => ({
-  snapshot: { channels: { mara: { state: "on", here: 214, delay: 9.4, measured: 14, ...more } } },
+const chat = (more, others = {}) => ({
+  snapshot: { channels: { mara: { state: "on", here: 214, delay: 9.4, measured: 14, ...more }, ...others } },
 });
+const answered = (voters) => ({ snapshot: { aux: { chats: [{ login: "mara", voters }] } } });
 const picture = (more) => ({ room: { picture: { there: false, onAir: false, seen: null, ...more } } });
-const door = (state) => ({ room: { show: { state, links: null } } });
+const door = (state) => ({ room: { ...picture().room, show: { state, links: null } } }); // (nobody has come in yet)
 const resting = (...logins) => ({ room: { hostShow: { chats: logins.map((login) => ({ login, state: "off" })) } } });
 const now = Date.now();
 
@@ -115,29 +118,33 @@ const STATES = {
     unique: true,
   }),
   "with other rules": chat({ followers: 0, slow: 15 }),
-  "with three viewers": chat({ here: 3, measured: 0 }),
+  "with a chat where nobody writes": chat({ here: 0, measured: 0 }),
+  "after I have written something myself": chat({ here: 0, tried: true }),
+  "with one viewer": chat({ here: 1, measured: 0 }),
+  "after a question that hardly anybody has answered": answered(3),
+  "after a question that a single person has answered": answered(1),
   "with a slow chat": chat({ delay: 28 }),
   "in a rehearsal": { snapshot: { rehearsal: true } },
   "in the middle of a rehearsal": { snapshot: { rehearsal: true }, props: { game: GAME } },
   "while the show runs": { props: { game: GAME } },
   "in a break": { props: { game: GAME }, room: { cover: { card: "break" } } },
-  "after the show": { props: { last: { ...GAME, stage: "end" } } },
+  "after the show": { props: { last: { ...GAME, stage: "end" } }, room: { cover: { card: "thanks", auto: true } } },
+  "after a rehearsal": { props: { game: { ...GAME, show: { rehearsal: true } } } },
+  "with a countdown": { room: { cover: { card: "soon", until: now + 5 * 60_000 } } },
+  "when the time is up": { room: { cover: { card: "ads", until: now - 1000 } } },
   "while its room is being opened": door("opening"),
   "when another tab has it": door("elsewhere"),
   "when another tab plays it": { ...door("elsewhere"), props: { game: GAME } },
   "when its room can't be opened": door("failed"),
   "without a connection": { room: { status: "error" } },
   "with the picture on air": picture({ there: true, onAir: true, seen: now }),
-  "with two pictures": { ...picture({ there: true, seen: now, inObs: 2 }), settings: { sound: "picture" } },
-  "with the picture in a window": picture({ there: true, seen: now, inObs: 0 }),
-  "with an OBS that isn't allowed to change scenes": {
-    ...picture({ there: true, seen: now, inObs: 1, lacks: "rights" }),
-    settings: { scenes: { on: true, game: "Quiz", cover: "Pause" } },
+  "with two pictures": picture({ there: true, seen: now, inObs: 2 }),
+  "with two pictures that make a sound": {
+    ...picture({ there: true, seen: now, inObs: 2 }),
+    settings: { sound: "picture" },
   },
-  "with an OBS that has other scenes": {
-    ...picture({ there: true, seen: now, inObs: 1, lacks: "scenes" }),
-    settings: { scenes: { on: true, game: "Quiz", cover: "Pause" } },
-  },
+  "with the picture in a window": picture({ there: true, inObs: 0 }),
+  "with a picture that has never been anywhere": picture(),
   "just after the picture has gone": picture({ seen: now }),
   "a while after the picture has gone": picture({ seen: now - 5 * 60_000 }),
   "days after the picture has gone": picture({ seen: now - 3 * 86_400_000 }),
@@ -179,6 +186,22 @@ const STATES = {
     room: { guests: ["a", "b", "c", "d", "e", "f", "g"].map((id) => guest(`Gast_${id}`)) },
   },
   "with chats that sit out": resting("mara", "jonas"),
+  "with guests' chats that can't play": chat(
+    {},
+    {
+      jonas: { state: "missing" },
+      elif: { state: "suspended" },
+      gast: { state: "on", subsOnly: true, followers: 10, unique: true },
+    },
+  ),
+  "when all guests are away": { room: { guests: [guest("Jonas", { standing: "away" })] } },
+  "without a guest": { room: { guests: [] } },
+  "with a crowd at the door": {
+    room: { guests: ["a", "b", "c", "d"].map((id) => guest(`Gast_${id}`, KNOCKS)) },
+  },
+  "with a crowd in front of the mods' door": {
+    room: { guests: ["a", "b", "c"].map((id) => guest(`Mod_${id}`, { ...KNOCKS, role: "helper" })) },
+  },
   "with more people than places": { room: { guests: Array.from({ length: 12 }, (_, i) => guest(`Gast${i}`)) } },
   "with a card for the account": { props: { account: createElement("p", null, "Mein Konto") } },
 };
@@ -229,7 +252,8 @@ function render(part, props, { lang = "de", edition = "classic" } = {}) {
 }
 
 /** What must not be on the page. (An address that anybody may know is one without a key.) */
-function givesAway(html) {
+function givesAway(page) {
+  const html = page.replaceAll('href="#/privacy/viewers"', "");
   return [
     ...Object.values(LINKS).filter((key) => html.includes(key.slice(0, 20))),
     ...["#/live", "#/join", "#/host", "vdo.ninja/"].filter((part) => html.toLowerCase().includes(part)),
@@ -254,11 +278,18 @@ function buttonsOf(html) {
   const all = live(html).matchAll(/<button([^>]*)>(.*?)<\/button>/g);
   return [...all].map(([, how, inside]) => name(how, inside).trim());
 }
+const textOf = (html) => live(html).replace(/<.*?>/g, "");
 /** What nobody wants to read: the key of a text that is missing, or something that isn't there. */
 const nonsense = (html) => html.match(/\bshow\.\w+[\w.]*|\{\w+\}|\bundefined\b|\bNaN\b|\[object/g) ?? [];
 
 // (it is rendered hundreds of times, and a computer may be busy with something else)
 describe("the studio", { timeout: 60_000 }, () => {
+  beforeAll(() => {
+    vi.setSystemTime(now - 60_000); // (its room is open since then)
+    render(StudioView, setUp({}, "chat"));
+    vi.useRealTimers();
+  });
+
   it("is tried with a quiz that has something to give away", () => {
     expect(foreignMedia(MIXED).length).toBeGreaterThanOrEqual(3);
     expect(givesAway(JSON.stringify([MIXED, LINKS])).length).toBeGreaterThan(10);
@@ -275,8 +306,125 @@ describe("the studio", { timeout: 60_000 }, () => {
     }
   });
 
+  it("tells a screen reader which language it speaks", () => {
+    for (const lang of ["de", "en"]) {
+      expect(render(StudioView, setUp({}, "chat"), { lang })).toContain(`<div lang="${lang}"`);
+    }
+  });
+
   it("wears every edition", () => {
     for (const edition of EDITIONS) expect(render(StudioView, setUp({}, "guests"), { edition })).toContain("Jonas");
+  });
+
+  it("only says that everything is ready if there is nothing to be said against it", () => {
+    const calm = { guests: [], picture: { there: true, onAir: false, seen: now, inObs: 1 } };
+    const isReady = (state = {}, way = "chat") => {
+      const given = setUp({ ...state, room: { ...calm, ...state.room } }, way);
+      return textOf(render(StudioView, given)).includes("Alles bereit.");
+    };
+    for (const way of ["chat", "host"]) expect(isReady({}, way)).toBe(true);
+    expect(isReady({ room: { guests: [guest("Jonas", { channel: null })] } }, "guests")).toBe(true);
+    const wrong = [
+      "without such a channel",
+      "with a suspended channel",
+      "without a way to the chat",
+      "when the chat's service says no",
+      "while the chat is being joined",
+      "with every rule a chat can have",
+      "with other rules",
+      "without a connection",
+      "when its room can't be opened",
+      "with two pictures",
+      "with the picture in a window",
+      "with a picture that has never been anywhere",
+      "just after the picture has gone",
+      "days after the picture has gone",
+      "while its room is being opened",
+      "with a quiz of which nothing is left",
+      "with a crowd at the door",
+      "with a crowd in front of the mods' door",
+    ];
+    for (const state of wrong) expect([state, isReady(STATES[state])]).toEqual([state, false]);
+    const wrongWithGuests = ["with guests' chats that can't play", "when all guests are away", "without a guest"];
+    for (const state of wrongWithGuests) expect([state, isReady(STATES[state], "guests")]).toEqual([state, false]);
+    sound.muted = true;
+    expect(isReady()).toBe(false);
+    expect(isReady({ settings: { sound: "picture" } })).toBe(true);
+    sound.muted = false;
+  });
+
+  it("offers a stranger nobody's place without asking", () => {
+    const says = (jonas, knocks) => {
+      const guests = [guest("Jonas", jonas), guest("Jonas2", { ...KNOCKS, name: "jonas", ...knocks })];
+      return render(StudioView, setUp({ room: { guests } }, "guests"));
+    };
+    const doubt = "Jonas (jonas) ist schon drin.";
+    // the same channel, and the one they were is gone: the same person with another device
+    expect(says({ standing: "away" }, { channel: "jonas" })).not.toContain("Ist das jemand anderes?");
+    expect(says({ standing: "away" }, { channel: "fremd" })).toContain("Jonas (jonas) war vorhin schon da.");
+    // whoever is still here would be thrown out
+    for (const channel of ["fremd", "jonas"]) {
+      expect(says({}, { channel })).toContain(doubt);
+      expect(says({}, { channel })).toContain("Jonas rauswerfen?");
+    }
+  });
+
+  it("asks the host to write something, and says when it has come through", () => {
+    const says = (state) => textOf(render(StudioView, setUp(STATES[state], "chat")));
+    expect(says("with a chat where nobody writes")).toContain("Kommt es hier an?");
+    expect(says("after I have written something myself")).toContain("Deine Nachricht ist angekommen.");
+  });
+
+  it("only says that a chat is small once it is known how many answer, and only if it plays against the host", () => {
+    const says = (state, way) => textOf(render(StudioView, setUp(state, way)));
+    const small = "Ein so kleiner Chat verliert fast jedes Mal gegen dich.";
+    const few = STATES["after a question that hardly anybody has answered"];
+    expect(says(few, "chat")).toContain(`haben nur 3 Leute geantwortet. ${small}`);
+    expect(says(few, "host")).not.toContain(small);
+    expect(says(answered(8), "chat")).not.toContain(small);
+    expect(says(STATES["with one viewer"], "chat")).not.toContain(small);
+  });
+
+  it("never says of YouTube or Spotify that they may be shown", () => {
+    const html = render(StudioView, setUp({}, "guests"));
+    expect(html).toContain("Auf eigenes Risiko zeigen");
+    expect(html).not.toContain("Das darf ich zeigen");
+    expect(html).not.toContain("Alles aus Runde"); // (there is only one of them in each round)
+  });
+
+  it("calls a picture back that OBS already has, instead of asking for another one", () => {
+    const says = (state) => textOf(render(StudioView, setUp(STATES[state], "chat")));
+    expect(says("with a picture that has never been anywhere")).toContain("Zieh mich nach OBS");
+    expect(says("with the picture in a window")).toContain("Zieh mich nach OBS");
+    for (const state of ["a while after the picture has gone", "days after the picture has gone"]) {
+      expect(says(state)).not.toContain("Zieh mich nach OBS");
+      expect(says(state)).toContain("Öffne OBS");
+    }
+  });
+
+  it("gives the picture a moment to speak up, before it says that it isn't there", () => {
+    const says = (state) => textOf(render(StudioView, setUp(STATES[state], "chat")));
+    const looksForIt = "Bild: Wird gesucht …";
+    expect(says("while its room is being opened")).toContain(looksForIt);
+    vi.setSystemTime(now - 55_000); // (the page has just been loaded again)
+    expect(says("a while after the picture has gone")).toContain(looksForIt);
+    expect(says("with a picture that has never been anywhere")).toContain("Zieh mich nach OBS");
+    vi.useRealTimers();
+    expect(says("a while after the picture has gone")).not.toContain(looksForIt);
+  });
+
+  it("says who knocks while the show runs as well, but nothing about starting it", () => {
+    const says = (state, way) => textOf(render(StudioView, setUp({ ...STATES["while the show runs"], ...state }, way)));
+    expect(says({}, "guests")).toContain("Pia (pia) klopft an.");
+    const calm = says({ room: { ...picture().room, guests: [] } }, "guests");
+    for (const word of ["Starten geht trotzdem", "Alles bereit", "Noch ist kein Gast da"])
+      expect(calm).not.toContain(word);
+  });
+
+  it("takes a rehearsal's game for what it is", () => {
+    const says = (state) => textOf(render(StudioView, setUp(STATES[state], "chat")));
+    expect(says("in the middle of a rehearsal")).toContain("Zurück zur Probe");
+    expect(says("after a rehearsal")).not.toContain("Zurück zur");
   });
 
   it("says which chats sit out, and who hasn't got a place", () => {
@@ -309,7 +457,7 @@ describe("the studio", { timeout: 60_000 }, () => {
     const has = (list, names) => names.filter((name) => list.some((one) => one.startsWith(name)));
     const there = buttons("when another tab plays it");
     expect(there).toContain("Hier weitermachen");
-    expect(there).toContain("Show starten"); // (it only says why it can't)
+    expect(has(there, ["Show starten"])).toEqual(["Show starten"]); // (it only says why it can't)
     expect(there.length).toBeLessThan(8);
     const names = ["Zurück zur Show", "Von vorn anfangen", "Show beenden", "Link kopieren"];
     expect(has(there, names)).toEqual([]);
@@ -355,14 +503,18 @@ describe("the studio", { timeout: 60_000 }, () => {
     expect(says({})).not.toContain("Zum Konto");
   });
 
-  it("only names the best viewers at the end if the host asks for them", () => {
+  it("only names the top viewers at the end if the host asks for them", () => {
     const { show, room } = setUp({}, "guests");
-    const studio = { snapshot: show.get(), room, guests: room.guests };
-    for (const last of [null, GAME]) {
-      const html = render(EndShow, { studio, last, onClose: nothing, onEnd: nothing });
-      expect(html.includes("Maras Chat: 450")).toBe(!!last);
+    const says = (more, snapshot) => {
+      const studio = { snapshot: { ...show.get(), ...snapshot }, room, guests: room.guests, game: null, last: null };
+      const html = render(EndShow, { studio: { ...studio, ...more }, onClose: nothing, onEnd: nothing });
       expect(html).not.toContain(VIEWERS[0].name);
       expect([...givesAway(html), ...nonsense(html)]).toEqual([]);
-    }
+      return html;
+    };
+    for (const game of [{ game: GAME }, { last: GAME }]) expect(says(game)).toContain("Maras Chat: 450");
+    expect(says({})).toContain("Ergebnis kopieren"); // (there are viewers with points)
+    // of a rehearsal there is nothing to tell
+    expect(says({ game: GAME }, { rehearsal: true })).not.toContain("Ergebnis kopieren");
   });
 });

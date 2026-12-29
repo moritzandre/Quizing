@@ -7,7 +7,9 @@
    OBS has to know about cameras and sound.
 
    The link is only in the drag itself. An `href` would write it at the
-   bottom of the browser's window as soon as the mouse is over it.
+   bottom of the browser's window as soon as the mouse is over it. And no
+   page is told where a drag has ended. So if no picture turns up in OBS
+   afterwards, a new link is offered: the old one may stand in a chat.
    ==================================================================== */
 
 import { useEffect, useRef, useState } from "react";
@@ -17,6 +19,7 @@ import {
   CircleHelp,
   Grab,
   Loader2,
+  MonitorPlay,
   RectangleHorizontal,
   RectangleVertical,
   Unplug,
@@ -24,7 +27,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
-import { isMuted, playSound, setMuted } from "../../../lib/sound.js";
+import { playSound } from "../../../lib/sound.js";
 import { dragLink } from "../../../lib/stream/intoObs.js";
 import { openPicture } from "../../../lib/stream/pictureWindow.js";
 import { pictureNews } from "../../../lib/stream/ready.js";
@@ -32,8 +35,9 @@ import { ticking } from "../../../lib/ticker.js";
 import { Button, Segments } from "../../ui.jsx";
 import CameraNumbers from "./CameraNumbers.jsx";
 import MiniPicture from "./MiniPicture.jsx";
+import OldLink from "./OldLink.jsx";
 import { layoutOf } from "./later.js";
-import { HOW, SMALL, STACK } from "./looks.js";
+import { HOW, SMALL, STACK, pictureWords } from "./looks.js";
 import { Card, Choice, CopyButton, Fold, Light, Notice, Row } from "./pieces.jsx";
 
 /** Where everything lies, the way the picture will ask for it itself. */
@@ -58,36 +62,54 @@ function PictureLight({ picture }) {
   useEffect(() => {
     if (gone) return ticking(20_000, () => setBeat((n) => n + 1));
   }, [gone]);
-  const minutes = gone ? Math.floor((Date.now() - picture.seen) / 60_000) : 0;
-  return (
-    <Light mood={mood}>
-      {t(`show.studio.picture.${gone && !minutes ? "justGone" : gone && minutes > 90 ? "longGone" : key}`, {
-        n: minutes,
-      })}
-    </Light>
-  );
+  return <Light mood={mood}>{pictureWords(t, picture)}</Light>;
 }
 
-/** So long (ms) the studio reminds of OBS's question after something has been let go over it. */
+/** So long (ms) a picture that has been let go over OBS may take until it is there. (OBS asks first.) */
 const ASKS = 15_000;
 
-/** The drawing, which can be dragged onto OBS. */
-function DragMe({ studio, layout }) {
-  const { t } = useI18n();
-  const { linked, door, address, picture, parties } = studio;
-  const [drag, setDrag] = useState(null); // "drop" = under way, "asks" = let go somewhere
-  const pill = useRef(null);
-  useEffect(() => {
-    if (drag !== "asks") return;
-    const id = setTimeout(() => setDrag(null), ASKS);
-    return () => clearTimeout(id);
-  }, [drag]);
+/** Nothing in the studio takes the picture: in one of its fields, the link could be read. */
+function refuse(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "none";
+}
 
+/**
+ * On its way into OBS: the picture is being dragged ("drop"), has been let go somewhere ("asks"), hasn't turned up
+ * ("lost"), and has a new link since ("anew"); or its link has been copied ("pasted").
+ * @param {{there: boolean, inObs?: number}} picture of the room
+ * @returns {[?string, (step: ?string) => void]} null = nothing of that, or it has arrived
+ */
+function useWay({ there, inObs = there ? 1 : 0 }) {
+  const [way, setWay] = useState(null); // `had` = so many were there before
+  if (inObs > way?.had) setWay(null);
+  if (inObs < way?.had) setWay({ ...way, had: inObs });
+  const step = way?.step ?? null;
+  useEffect(() => {
+    if (step === "drop") {
+      document.addEventListener("dragover", refuse);
+      return () => document.removeEventListener("dragover", refuse);
+    }
+    if (step === "asks") {
+      const id = setTimeout(() => setWay((was) => was && { ...was, step: "lost" }), ASKS);
+      return () => clearTimeout(id);
+    }
+  }, [step]);
+  return [step, (next) => setWay((was) => next && { step: next, had: was?.had ?? inObs })];
+}
+
+const SIGNS = { off: Unplug, wait: Loader2, there: Check, before: MonitorPlay };
+
+/** The drawing, which can be dragged onto OBS. `says` = the words on it, `go` see `useWay`. */
+function DragMe({ studio, layout, says, go }) {
+  const { t } = useI18n();
+  const { linked, address, parties } = studio;
+  const pill = useRef(null);
   const { width, height } = layout;
-  const there = pictureNews(picture).mood === "good" && !drag;
-  const off = door === "elsewhere" || door === "failed";
-  const says = off ? "off" : !linked ? "wait" : (drag ?? (there ? "there" : "drag"));
-  const Icon = off ? Unplug : !linked ? Loader2 : there ? Check : Grab;
+  const there = says === "there";
+  // It is in OBS, or will be as soon as that is open. Then it can still be dragged, but nobody is asked to.
+  const quiet = there || says === "before" || says === "wait";
+  const Icon = SIGNS[says] ?? Grab;
   return (
     <div
       role="img"
@@ -97,9 +119,9 @@ function DragMe({ studio, layout }) {
         e.dataTransfer.setData("text/uri-list", dragLink(address("picture"), layout));
         e.dataTransfer.effectAllowed = "copyLink";
         e.dataTransfer.setDragImage(pill.current, pill.current.offsetWidth / 2, pill.current.offsetHeight / 2);
-        setTimeout(() => setDrag("drop")); // (a page that changes right now ends the drag in Chrome)
+        setTimeout(() => go("drop")); // (a page that changes right now ends the drag in Chrome)
       }}
-      onDragEnd={(e) => setDrag(e.dataTransfer.dropEffect === "none" ? null : "asks")}
+      onDragEnd={(e) => go(says === "drop" && e.dataTransfer.dropEffect !== "none" ? "asks" : null)}
       className={`group relative mx-auto overflow-hidden rounded-xl shadow-md transition-[max-width,box-shadow,translate] duration-700 ease-glide select-none ${
         height > width ? "w-full max-w-44" : "w-full max-w-full short:max-w-[420px]"
       } ${linked ? "cursor-grab hover:shadow-xl active:cursor-grabbing motion-safe:hover:-translate-y-0.5" : "cursor-wait"}`}
@@ -110,7 +132,7 @@ function DragMe({ studio, layout }) {
         <span
           className={`absolute inset-0 transition-colors duration-500 ${there ? "" : "bg-stone-950/25 group-hover:bg-stone-950/10"}`}
         />
-        {!there && (
+        {!quiet && (
           <svg className="absolute inset-0 size-full text-white drop-shadow-[0_1px_1px_rgb(0_0_0/0.6)]">
             <rect
               x="5"
@@ -124,17 +146,17 @@ function DragMe({ studio, layout }) {
             />
           </svg>
         )}
-        <span className={`absolute inset-0 flex justify-center p-2 ${there ? "items-end" : "items-center"}`}>
+        <span className={`absolute inset-0 flex justify-center p-2 ${quiet ? "items-end" : "items-center"}`}>
           <span ref={pill} key={says} className="qn-pop">
             <span
               className={`flex items-center gap-2 rounded-xl text-center font-semibold text-white shadow-lg ${
-                there
-                  ? "bg-emerald-700 px-2.5 py-1 text-xs"
+                quiet
+                  ? `px-2.5 py-1 text-xs ${there ? "bg-emerald-700" : "bg-stone-900/90"}`
                   : "bg-violet-700 px-4 py-2.5 text-base ring-2 ring-white/80 xmas:bg-red-700 farm:bg-[#a8451f]"
               } ${says === "drag" ? "qn-float" : ""}`}
             >
               <Icon
-                size={there ? 15 : 20}
+                size={quiet ? 15 : 20}
                 className={`shrink-0 ${says === "wait" ? "motion-safe:animate-spin" : ""}`}
               />
               {t(`show.studio.obs.${says}`)}
@@ -185,12 +207,11 @@ function Cameras({ studio, layout }) {
 /** Where music and sounds come from, and a sound to try it with. */
 function Sound({ studio }) {
   const { t } = useI18n();
-  const { settings, set, picture, room } = studio;
+  const { settings, set, picture, room, muted, unmute } = studio;
   const { sound } = settings;
-  const [muted, setMutedNow] = useState(isMuted);
   const [tried, setTried] = useState(false);
   const here = sound === "host";
-  const none = !here && !picture.there;
+  const none = !here && pictureNews(picture).mood !== "good";
   const test = () => {
     if (here) playSound("reveal");
     else room.testTv();
@@ -219,8 +240,7 @@ function Sound({ studio }) {
               variant="outline"
               className="px-3 py-2 text-sm"
               onClick={() => {
-                setMuted(false);
-                setMutedNow(false);
+                unmute();
                 test();
               }}
             >
@@ -282,24 +302,57 @@ const SHAPES = { wide: RectangleHorizontal, upright: RectangleVertical };
 /** @param {object} props the studio, as useStudio makes it */
 export default function IntoObs({ studio, i }) {
   const { t } = useI18n();
-  const { settings, picture, linked, address, room } = studio;
+  const { settings, picture, linked, door, address, room } = studio;
   const [upright, setUpright] = useState(false);
-  const [refused, setRefused] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [step, go] = useWay(picture);
   const layout = layoutFor(studio, upright);
-  const twice = picture.inObs > 1 && settings.sound === "picture";
+  const { key, mood } = pictureNews(picture);
+
+  const off = door === "elsewhere" || door === "failed";
+  const twice = picture.inObs > 1;
+  const carried = step === "drop" || step === "asks";
+  const known = key === "before" || key === "gone"; // (it is a source in OBS, but that isn't open)
+  const is = mood === "good" ? "there" : mood === "busy" ? "wait" : known ? "before" : "drag";
+  const says = off ? "off" : !linked ? "wait" : carried ? step : is;
+  // What is good to know right now. (All of it lies on one another, so nothing below it moves.)
+  const tip = { drop: "careful", pasted: "pasted" }[step] ?? (says === "before" ? "back" : "once");
+  const tips = {
+    once: ["once", "hidden"],
+    careful: ["careful"],
+    pasted: ["pasted"],
+    back: [key === "before" && "lastTime", "back"].filter(Boolean),
+  };
+
   return (
     <Card
       id="obs"
       n={4}
       i={i}
-      done={pictureNews(picture).mood === "good"}
+      done={mood === "good"}
       title={t("show.studio.obs")}
       aside={<PictureLight picture={picture} />}
     >
-      <DragMe studio={studio} layout={layout} />
-      <p className={`mt-2.5 ${SMALL}`}>{t("show.studio.obs.once")}</p>
+      <DragMe studio={studio} layout={layout} says={says} go={go} />
+      <Fold open={says !== "there" || step === "pasted"} className="grid pt-2.5">
+        {Object.entries(tips).map(([name, keys]) => (
+          <p
+            key={name}
+            className={`[grid-area:1/1] ${SMALL} ${name === tip ? "qn-arrive" : "invisible"} ${
+              name === "once" ? "" : "font-medium text-stone-800! dark:text-stone-100!"
+            }`}
+          >
+            {keys.map((one) => t(`show.studio.obs.${one}`, { w: layout.width, h: layout.height })).join(" ")}
+          </p>
+        ))}
+      </Fold>
       <div className="mt-3 mb-4 flex flex-wrap items-center gap-2">
-        <CopyButton text={() => address("picture")} disabled={!linked} className="px-3 py-2 text-sm">
+        <CopyButton
+          text={() => address("picture")}
+          onCopied={() => go("pasted")}
+          disabled={!linked}
+          className="px-3 py-2 text-sm"
+        >
           {t("show.studio.obs.copy")}
         </CopyButton>
         <Button
@@ -307,7 +360,7 @@ export default function IntoObs({ studio, i }) {
           variant="outline"
           className="px-3 py-2 text-sm"
           disabled={!linked}
-          onClick={() => setRefused(!openPicture(room.show.links.picture, layout))}
+          onClick={() => setBlocked(!openPicture(room.show.links.picture, layout))}
         >
           <AppWindow size={16} /> {t("show.studio.obs.window")}
         </Button>
@@ -323,12 +376,23 @@ export default function IntoObs({ studio, i }) {
           className="ml-auto [&>button]:gap-0 [&>button]:px-2.5 [&>button]:py-1.5"
         />
       </div>
+      <OldLink
+        kind="picture"
+        gone={{ lost: { says: "obs.lost" }, anew: { made: true } }[step]}
+        room={room}
+        onChange={(gone) => go(gone && "anew")}
+      />
       <div role="status">
-        <Fold open={refused} className="pb-4">
+        <Fold open={blocked} className="pb-4">
           <Notice>{t("show.studio.obs.blocked")}</Notice>
         </Fold>
         <Fold open={twice} className="pb-4">
-          {twice && <Notice>{t("show.studio.picture.twice", { n: picture.inObs })}</Notice>}
+          {twice && (
+            <Notice>
+              {t("show.studio.picture.twice", { n: picture.inObs })}{" "}
+              {settings.sound === "picture" && t("show.studio.picture.twice.sound")}
+            </Notice>
+          )}
         </Fold>
       </div>
       <Cameras studio={studio} layout={layout} />

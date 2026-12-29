@@ -3,8 +3,23 @@
    --------------------------------------------------------------------
    Only loaded with the studio. Little landscapes behind the drawings, one
    for each edition by day and by night, letters that rise out of a chat,
-   and the dashes that run around what wants to be dragged into OBS.
+   the dashes that run around what wants to be dragged into OBS, and room for
+   the bar that lies over the page.
    ==================================================================== */
+
+/* ---- the bar with the big button ----
+   Whatever gets the keyboard comes into view above it, not behind it. */
+html:has(#studio-start) {
+  scroll-padding-bottom: 6.5rem;
+}
+@media (max-width: 880px) {
+  html:has(#studio-start) {
+    scroll-padding-bottom: 9rem;
+  }
+}
+html:has(#studio-start [aria-expanded="true"]) {
+  scroll-padding-bottom: 16rem;
+}
 
 /* ---- a little landscape ----
    A sky, and a ground of blocks: --soil is as high as --ground, with two hills on it and a

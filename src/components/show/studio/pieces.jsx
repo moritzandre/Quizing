@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Copy, X } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { Button, FOCUS, Segments, cardCls } from "../../ui.jsx";
-import { HOW, NOTICE, STACK } from "./looks.js";
+import { ACCENT, HOW, NOTICE, STACK } from "./looks.js";
 import { useCopy } from "./useCopy.js";
 
 /** `done` = there is nothing left to do in it. */
@@ -57,18 +57,32 @@ export function Card({ id, n, done = false, title, aside, i = 0, className = "",
 }
 
 const MOODS = {
-  good: ["bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300", "bg-emerald-500"],
+  good: ["bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300", "text-emerald-600"],
   busy: [
     "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200",
-    "bg-amber-500 motion-safe:animate-pulse",
+    "text-amber-600 motion-safe:animate-pulse",
   ],
-  bad: ["bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-200", "bg-red-500"],
-  idle: ["bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300", "bg-stone-400 dark:bg-stone-500"],
+  bad: ["bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-200", "text-red-600"],
+  idle: ["bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300", "text-stone-500 dark:text-stone-400"],
 };
+/** Not everybody can tell green from red. So: a tick, three dots, an exclamation mark, and an empty ring. */
+const SIGNS = { good: "M4 7.2 6.2 9.4 10.1 4.9", busy: "M3.9 7h.01M7 7h.01M10.1 7h.01", bad: "M7 3.6v3.6M7 10.3h.01" };
 
-/** The dot of a lamp alone, where the words are beside it. */
+/** The lamp alone, where the words are beside it. */
 export const Dot = ({ mood }) => (
-  <span aria-hidden className={`size-2 shrink-0 rounded-full transition-colors duration-300 ${MOODS[mood][1]}`} />
+  <svg
+    aria-hidden
+    viewBox="0 0 14 14"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`size-3.5 shrink-0 ${MOODS[mood][1]}`}
+  >
+    <circle cx="7" cy="7" r="6" fill={mood === "idle" ? "none" : "currentColor"} />
+    <path d={SIGNS[mood]} stroke="#fff" />
+  </svg>
 );
 
 /** How something is doing. A screen reader says so when it changes. */
@@ -208,6 +222,21 @@ export function Choice({ title, options, value, onChange, tight = false, known =
   );
 }
 
+/**
+ * A button among others, or in a line of text (`tiny`: at Christmas its words then lie a little lower, below the snow).
+ * `main` = that's what the host will most likely want to press.
+ */
+export const Press = ({ main = false, tiny = false, ...props }) => (
+  <Button
+    type="button"
+    variant={main ? "accent" : "outline"}
+    className={`${tiny ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"} ${main ? ACCENT : ""} ${
+      main && tiny ? "xmas:pt-2 xmas:pb-1" : ""
+    }`}
+    {...props}
+  />
+);
+
 /** Something the streamer should know about, and what can be done. */
 export const Notice = ({ children, action }) => (
   <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${NOTICE}`}>
@@ -216,13 +245,17 @@ export const Notice = ({ children, action }) => (
   </div>
 );
 
+/** How large a button in a card is, if nobody says anything else. */
+const SIZE = "px-3.5 py-2.5 text-sm";
+
 /**
  * Copies `text`, and says that it has. It never shows the text: it may be a link that nobody should see.
  * @param {object} props of a Button, and
  * @param {string|(() => string)} props.text
+ * @param {() => void} [props.onCopied]
  * @param {React.ElementType} [props.icon]
  */
-export function CopyButton({ text, icon: Icon = Copy, className = "px-3.5 py-2.5 text-sm", children, ...props }) {
+export function CopyButton({ text, onCopied, icon: Icon = Copy, className = SIZE, children, ...props }) {
   const { t } = useI18n();
   const [went, copy] = useCopy();
   const place = "[grid-area:1/1]";
@@ -231,8 +264,8 @@ export function CopyButton({ text, icon: Icon = Copy, className = "px-3.5 py-2.5
       <Button
         type="button"
         variant="outline"
-        className={className}
-        onClick={() => copy(typeof text === "function" ? text() : text)}
+        className={`${className} ${props.variant === "accent" ? ACCENT : ""}`}
+        onClick={async () => (await copy(typeof text === "function" ? text() : text)) && onCopied?.()}
         {...props}
       >
         {went === "copied" && (
@@ -249,7 +282,7 @@ export function CopyButton({ text, icon: Icon = Copy, className = "px-3.5 py-2.5
         </span>
       </Button>
       <span role="status" className="sr-only">
-        {went && t(went === "copied" ? "show.studio.copied" : "show.studio.copyFailed")}
+        {went && t(went === "copied" ? "show.studio.copied" : "show.studio.copyFailed.how")}
       </span>
     </>
   );
@@ -257,11 +290,18 @@ export function CopyButton({ text, icon: Icon = Copy, className = "px-3.5 py-2.5
 
 /**
  * A button that asks back once: the first press arms it, the second one counts, unless it is only the other half of a
- * double click. Without a text of its own (then it needs an `aria-label`) it is only its icon until it asks.
+ * double click, or a key that is held down.
+ * @param {object} props of a Button, and
+ * @param {() => void} props.onConfirm
+ * @param {string} [props.asks] the question
+ * @param {React.ElementType} [props.icon]
+ * @param {React.ReactNode} [props.children] without a text (then it needs an `aria-label`) it is only its icon until it
+ *   asks
  */
-export function TwoTaps({ onConfirm, icon: Icon, className = "px-3.5 py-2.5 text-sm", children, ...props }) {
+export function TwoTaps({ onConfirm, asks, icon: Icon, className = SIZE, children, ...props }) {
   const { t } = useI18n();
   const [armed, setArmed] = useState(false);
+  const question = asks ?? t("show.studio.sure");
   useEffect(() => {
     if (!armed) return;
     const id = setTimeout(() => setArmed(false), 3000);
@@ -274,23 +314,29 @@ export function TwoTaps({ onConfirm, icon: Icon, className = "px-3.5 py-2.5 text
   };
   const place = "[grid-area:1/1]";
   return (
-    <Button
-      type="button"
-      variant={armed ? "danger" : "outline"}
-      className={className}
-      onClick={press}
-      onBlur={() => setArmed(false)}
-      {...props}
-    >
-      {Icon && <Icon size={16} />}
-      {children ? (
-        <span className="grid min-w-0">
-          <span className={`${place} ${armed ? "invisible" : ""}`}>{children}</span>
-          <span className={`${place} ${armed ? "" : "invisible"}`}>{t("show.studio.sure")}</span>
-        </span>
-      ) : (
-        armed && t("show.studio.sure")
-      )}
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant={armed ? "danger" : "outline"}
+        className={className}
+        onClick={press}
+        onKeyDown={(e) => e.repeat && e.preventDefault()}
+        onBlur={() => setArmed(false)}
+        {...props}
+      >
+        {Icon && <Icon size={16} />}
+        {children ? (
+          <span className="grid min-w-0">
+            <span className={`${place} ${armed ? "invisible" : ""}`}>{children}</span>
+            <span className={`${place} ${armed ? "" : "invisible"}`}>{question}</span>
+          </span>
+        ) : (
+          armed && question
+        )}
+      </Button>
+      <span role="status" className="sr-only">
+        {armed && question}
+      </span>
+    </>
   );
 }

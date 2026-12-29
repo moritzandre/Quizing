@@ -36,6 +36,7 @@ import StartBar from "./studio/StartBar.jsx";
 import TheQuiz from "./studio/TheQuiz.jsx";
 import WhoPlays from "./studio/WhoPlays.jsx";
 import { goTo } from "./studio/looks.js";
+import { withStandIns } from "./studio/madeUp.js";
 import { useStudio } from "./studio/useStudio.js";
 
 /** From this width (px) on there is room for three columns, and most of the studio is in sight at once. */
@@ -50,49 +51,66 @@ const COLUMN = "flex min-w-0 flex-col gap-5";
  * @param {?object} props.game a show that has been started already
  * @param {?object} [props.last] the show's last game if it is over: its result can be copied at the end
  * @param {React.ReactNode} [props.account] a card of its own below the others (the streamer's Twitch account)
- * @param {(show: {quiz: object, players: object[], show: object}) => void} props.onStart
+ * @param {(show: {quiz: object, players: object[], show: {way: string, hostPlays: boolean, rehearsal?: true}}) => void}
+ *   props.onStart `rehearsal` = this game is over as soon as the rehearsal is
  * @param {() => void} props.onResume
  * @param {() => void} props.onBack the studio stays open
  * @param {() => void} props.onEnd nobody is to come any more
  */
-export default function StudioView({
-  quizzes,
-  show,
-  room,
-  game,
-  last = null,
-  account = null,
-  onStart,
-  onResume,
-  onBack,
-  onEnd,
-}) {
-  const { t } = useI18n();
+export default function StudioView(props) {
+  const { account = null, onStart, onResume, onBack } = props;
+  const { lang, t } = useI18n();
   const wide = useWindowSize().w >= WIDE;
-  const studio = useStudio({ quizzes, show, room, game, onEnd });
-  const { settings, snapshot, guests, players, rundown, untouched, elsewhere, end } = studio;
+  const studio = useStudio(props);
+  const { settings, snapshot, show, guests, game, players, rundown, untouched, elsewhere, end } = studio;
   const { rehearsal } = snapshot;
   const [ending, setEnding] = useState(false);
+  const [fresh, setFresh] = useState(false); // everything has just been forgotten
 
-  const [missing] = studio.ready.missing;
+  const how = { way: settings.way, hostPlays: hostSits(settings) };
+  const { missing, doubt } = studio.ready;
+  const lead = ({ card }) => goTo(card, { shake: true });
   /** Off we go; or to the card where something is missing without which there is no show. */
-  const play = () => {
-    if (missing) goTo(missing.card, { shake: true });
-    else onStart({ quiz: rundown.quiz, players, show: { way: settings.way, hostPlays: hostSits(settings) } });
+  const begin = () => {
+    if (missing.length) return lead(missing[0]);
+    if (rehearsal) show.rehearse(false); // (nobody goes live with made-up viewers)
+    onStart({ quiz: rundown.quiz, players, show: how });
   };
-  // (nobody goes live with made-up viewers)
-  const start = () => {
-    if (rehearsal && !missing) show.rehearse(false);
-    play();
+  // As things stand nobody could play along, or see anything? Then the first press shows that, and the second one counts.
+  const [told, setTold] = useState(null);
+  if (told && told !== doubt?.key) setTold(null);
+  const start = ({ detail }) => {
+    if (detail > 1) return; // (the other half of a double click: nobody has read anything yet)
+    if (!doubt || told || missing.length) return begin();
+    setTold(doubt.key);
+    lead(doubt);
+  };
+  /** To rehearse, only a quiz is needed. Whoever isn't there yet is made up, too. */
+  const rehearse = () => {
+    const needed = missing.find(({ card }) => card === "quiz" || card === "top");
+    if (needed) return lead(needed);
+    onStart({ quiz: rundown.quiz, players: withStandIns(players, settings, t), show: { ...how, rehearsal: true } });
   };
   const invited = settings.way === "guests" || guests.some(({ role }) => role === "guest");
 
   const say = sentenceFor(settings) && <SayThis key="say" studio={studio} i={4} />;
   const mods = <Mods key="mods" studio={studio} i={4} />;
-  const more = <More key="more" studio={studio} i={5} slim={wide} />;
+  const more = (
+    <More
+      key="more"
+      studio={studio}
+      i={5}
+      slim={wide}
+      onFresh={() => {
+        setFresh(true);
+        goTo("channel"); // (the keyboard belongs there,
+        goTo("top"); // and what has happened is said up here)
+      }}
+    />
+  );
 
   return (
-    <div className={`mx-auto px-5 pb-[max(3rem,16vh)] pt-6 ${wide ? "max-w-[1680px]" : "max-w-6xl"}`}>
+    <div lang={lang} className={`mx-auto px-5 pb-[max(3rem,16vh)] pt-6 ${wide ? "max-w-[1680px]" : "max-w-6xl"}`}>
       <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* (whoever has only had a look leaves nothing open) */}
         <BackButton onClick={untouched && !elsewhere ? end : onBack} />
@@ -132,7 +150,7 @@ export default function StudioView({
         </Glide>
       </header>
 
-      <OnTop studio={studio} onPlay={play} onAnew={start} onResume={onResume} />
+      <OnTop studio={studio} fresh={fresh && !settings.channel} onPlay={rehearse} onAnew={begin} onResume={onResume} />
       <div inert={elsewhere} className={`transition-opacity duration-500 ${elsewhere ? "opacity-50" : ""}`}>
         <WhoPlays studio={studio} />
         <div className={`mt-5 grid items-start gap-5 ${wide ? "grid-cols-3" : "md:grid-cols-2"}`}>
@@ -166,8 +184,8 @@ export default function StudioView({
         </div>
         {!wide && <div className="mt-5">{more}</div>}
       </div>
-      <StartBar studio={studio} onStart={start} onResume={onResume} />
-      {ending && <EndShow studio={studio} last={game ?? last} onClose={() => setEnding(false)} onEnd={end} />}
+      <StartBar studio={studio} sure={!!told && !missing.length} onStart={start} onResume={onResume} />
+      {ending && <EndShow studio={studio} onClose={() => setEnding(false)} onEnd={end} />}
     </div>
   );
 }

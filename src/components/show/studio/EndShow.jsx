@@ -17,16 +17,17 @@ import { CopyButton, Switch } from "./pieces.jsx";
 /**
  * @param {object} props
  * @param {object} props.studio as useStudio makes it
- * @param {?object} props.last the show's last game, also one that is over
  * @param {() => void} props.onClose
  * @param {() => void} props.onEnd
  */
-export default function EndShow({ studio, last, onClose, onEnd }) {
+export default function EndShow({ studio, onClose, onEnd }) {
   const { t } = useI18n();
   const { snapshot, room, guests } = studio;
   const [best, setBest] = useState(false);
   const [renew, setRenew] = useState(false);
-  const viewers = snapshot.names.mine;
+  // (of a rehearsal there is nothing to tell)
+  const last = snapshot.rehearsal ? null : (studio.game ?? studio.last);
+  const viewers = snapshot.rehearsal ? [] : snapshot.names.mine;
   const words = { best: t("show.studio.over.bestTitle") };
   const table = resultText(last, [], words) !== "";
   const someone = resultText(null, viewers, words) !== "";

@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import {
+  Eye,
   EyeOff,
   Hourglass,
   KeyRound,
@@ -17,14 +18,18 @@ import {
   RefreshCw,
   RotateCcw,
   Timer,
+  Trash2,
   Trophy,
 } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { behindOf } from "../../../lib/stream/channel.js";
 import { PACES, normalizeStudio } from "../../../lib/stream/studio.js";
+import { fitting, wordsIn } from "../../../lib/stream/wordList.js";
 import { useEdition } from "../../EditionProvider.jsx";
+import Glide from "../../Glide.jsx";
 import Modal from "../../Modal.jsx";
-import { Button, EditionSwitch, IconButton, inputCls } from "../../ui.jsx";
+import { Button, EditionSwitch, IconButton, Rank, inputCls } from "../../ui.jsx";
+import { ownWords } from "./later.js";
 import { HOW, STACK, counted } from "./looks.js";
 import { Card, Choice, Fold, Notice, Row, Switch, TwoTaps } from "./pieces.jsx";
 import { useDraft } from "./useDraft.js";
@@ -71,16 +76,66 @@ function Pace({ settings, set }) {
   );
 }
 
-/** Whose names are seen, and whose votes count. */
-function Viewers({ settings, set }) {
+/** A dialog that is only there to look something up, or change it: what is done in it counts at once. */
+function Sheet({ onClose, ...props }) {
   const { t } = useI18n();
+  const foot = (
+    <Button className="px-5 py-2.5" onClick={onClose}>
+      {t("common.done")}
+    </Button>
+  );
+  return <Modal onClose={onClose} foot={foot} {...props} />;
+}
+
+/** The names that are in the picture, or would be. Strangers have made them up, so nobody sees them without asking. */
+function BestDialog({ mine, room, onClose }) {
+  const { t } = useI18n();
+  return (
+    <Sheet title={t("show.studio.best.title")} icon={Trophy} onClose={onClose}>
+      <p className={HOW}>{t("show.studio.best.how")}</p>
+      <Glide className="mt-2 flex flex-col">
+        {mine.map(({ user, name, points, place, hidden }) => (
+          <div key={user} className="flex min-h-11 items-center gap-2.5 text-sm">
+            <Rank i={place - 1} className="size-6 text-[9px]" />
+            <span className={`min-w-0 flex-1 truncate font-medium ${hidden ? "line-through opacity-60" : ""}`}>
+              {name}
+            </span>
+            <span className={`tabular-nums ${hidden ? "opacity-60" : ""}`}>{points}</span>
+            {hidden && (
+              <TwoTaps
+                icon={Trash2}
+                asks={t("show.studio.best.forget.sure")}
+                aria-label={t("show.studio.best.forget", { name })}
+                className="qn-pop px-2.5 py-1.5 text-xs"
+                onConfirm={() => room.panel("forgetName", { user })}
+              />
+            )}
+            <IconButton
+              label={t(hidden ? "show.studio.best.show" : "show.studio.best.hide", { name })}
+              onClick={() => room.panel("hideName", { user, yes: !hidden })}
+            >
+              {hidden ? <EyeOff size={17} className="text-red-600 dark:text-red-400" /> : <Eye size={17} />}
+            </IconButton>
+          </div>
+        ))}
+      </Glide>
+    </Sheet>
+  );
+}
+
+/** Whose names are seen, and whose votes count. */
+function Viewers({ studio }) {
+  const { t } = useI18n();
+  const { settings, set, snapshot, chats, room } = studio;
   const { names, top, regulars } = settings;
-  const shown = names !== "none" && top > 0;
+  const { mine } = snapshot.names;
+  const [looking, setLooking] = useState(false);
+  const here = chats.reduce((sum, { login }) => sum + (snapshot.channels[login]?.here ?? 0), 0);
   return (
     <Row
       icon={Trophy}
       title={t("show.studio.viewers")}
-      value={shown ? t("show.studio.viewers.value", { n: top }) : t("show.studio.viewers.off")}
+      value={t(`show.studio.viewers.${names === "none" ? "off" : top ? "value" : "first"}`, { n: top })}
     >
       <Choice
         title={t("show.studio.names")}
@@ -100,25 +155,61 @@ function Viewers({ settings, set }) {
           onChange={(key) => set({ top: Number(key) })}
         />
       </Fold>
+      <Fold open={mine.length > 0}>
+        <Button type="button" variant="outline" className="px-3.5 py-2.5 text-sm" onClick={() => setLooking(true)}>
+          <Eye size={16} /> {t("show.studio.best.look")}
+        </Button>
+      </Fold>
+      <p className={HOW}>{t("show.studio.viewers.again")}</p>
       <Switch
         title={t("show.studio.regulars")}
         how={t("show.studio.regulars.how")}
         on={regulars}
         onChange={(yes) => set({ regulars: yes })}
       />
-      <p className={HOW}>{t("show.studio.viewers.again")}</p>
+      <Fold open={regulars}>
+        <p className={HOW}>{counted(t, "show.studio.regulars.now", here)}</p>
+      </Fold>
+      {looking && <BestDialog mine={mine} room={room} onClose={() => setLooking(false)} />}
     </Row>
   );
 }
 
-const wordsIn = (text) => text.split(/[\n,;]+/).filter((word) => word.trim()).length;
+/** Which names do the words hide? Best tried with one's own. */
+function TryName({ words }) {
+  const { t } = useI18n();
+  const [name, setName] = useState("");
+  return (
+    <>
+      <label className="mt-4 block text-sm font-medium">
+        {t("show.studio.words.try")}
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("show.studio.words.try.hint")}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={60}
+          className={`mt-1 block font-normal ${inputCls}`}
+        />
+      </label>
+      <p role="status" className="mt-1.5 min-h-5 text-sm leading-5">
+        {name.trim() && t(`show.studio.words.try.${ownWords(words)(name) ? "yes" : "no"}`)}
+      </p>
+    </>
+  );
+}
 
 /** Words that never show up in the picture. They are private, so they are only shown when somebody asks for them. */
 function Words({ settings, set }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const { field } = useDraft(settings.words, (words) => set({ words }));
-  const many = wordsIn(settings.words);
+  const { text, rested, field } = useDraft(settings.words, (words) => {
+    const { kept, from } = fitting(words);
+    set({ words: kept });
+    return from === null; // (what there is no room for stays in the field, and the field says so)
+  });
+  const many = wordsIn(settings.words).length;
   return (
     <Row
       icon={EyeOff}
@@ -130,28 +221,25 @@ function Words({ settings, set }) {
         {t("show.studio.words.open")}
       </Button>
       {open && (
-        <Modal
-          title={t("show.studio.words")}
-          icon={EyeOff}
-          onClose={() => setOpen(false)}
-          foot={
-            <Button className="px-5 py-2.5" onClick={() => setOpen(false)}>
-              {t("common.done")}
-            </Button>
-          }
-        >
+        <Sheet title={t("show.studio.words")} icon={EyeOff} onClose={() => setOpen(false)}>
           <Notice>{t("show.studio.words.care")}</Notice>
           <textarea
             {...field}
             onKeyDown={undefined}
             aria-label={t("show.studio.words")}
-            rows={7}
+            rows={6}
             spellCheck={false}
             autoComplete="off"
             className={`mt-3 block resize-none leading-relaxed ${inputCls}`}
           />
+          <div role="status">
+            <Fold open={rested} className="pt-2">
+              <Notice>{rested && t("show.studio.words.most", { from: fitting(text).from })}</Notice>
+            </Fold>
+          </div>
           <p className={`mt-2 ${HOW}`}>{t("show.studio.words.how")}</p>
-        </Modal>
+          {ownWords && <TryName words={fitting(text).kept} />}
+        </Sheet>
       )}
     </Row>
   );
@@ -293,7 +381,7 @@ function Links({ room }) {
   );
 }
 
-function Reset({ set, room }) {
+function Reset({ set, room, onFresh }) {
   const { t } = useI18n();
   return (
     <Row icon={RotateCcw} title={t("show.studio.reset")}>
@@ -304,6 +392,7 @@ function Reset({ set, room }) {
         onConfirm={() => {
           set(normalizeStudio({}));
           KINDS.forEach((kind) => room.renew(kind));
+          onFresh();
         }}
       >
         {t("show.studio.reset.do")}
@@ -316,8 +405,9 @@ function Reset({ set, room }) {
  * @param {object} props
  * @param {object} props.studio as useStudio makes it
  * @param {boolean} [props.slim] there is only room for one column
+ * @param {() => void} props.onFresh everything has been forgotten
  */
-export default function More({ studio, i, slim = false }) {
+export default function More({ studio, i, slim = false, onFresh }) {
   const { t } = useI18n();
   const { settings, set, snapshot, show, room, chats, picture } = studio;
   return (
@@ -325,7 +415,7 @@ export default function More({ studio, i, slim = false }) {
       <div className={`grid gap-x-8 ${slim ? "" : "md:grid-cols-2"}`}>
         <div>
           <Pace settings={settings} set={set} />
-          <Viewers settings={settings} set={set} />
+          <Viewers studio={studio} />
           <Words settings={settings} set={set} />
           <Delays chats={chats} snapshot={snapshot} show={show} />
         </div>
@@ -333,7 +423,7 @@ export default function More({ studio, i, slim = false }) {
           <Scenes settings={settings} set={set} lacks={picture.lacks} />
           <Style />
           <Links room={room} />
-          <Reset set={set} room={room} />
+          <Reset set={set} room={room} onFresh={onFresh} />
         </div>
       </div>
     </Card>

@@ -40,7 +40,7 @@ function CopyNumber({ n }) {
         )}
       </button>
       <span role="status" className="sr-only">
-        {went && t(went === "copied" ? "show.studio.copied" : "show.studio.copyFailed")}
+        {went && t(went === "copied" ? "show.studio.copied" : "show.studio.copyFailed.how")}
       </span>
     </>
   );
