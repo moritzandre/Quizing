@@ -105,6 +105,19 @@ describe("sounds", () => {
     made.sources = [];
     made.wrong = [];
   });
+  /**
+   * Play a sound to its end. (A long piece is written down page by page, and a page turns when a silent note is over;
+   * `turned` hears when that is, and what has been written down then.)
+   */
+  const playThrough = (kind, turned) => {
+    sound.playSound(kind);
+    for (let i = 0; i < made.sources.length; i++) {
+      const { onended, to } = made.sources[i];
+      const before = made.sources.length;
+      onended?.();
+      if (onended) turned?.(to, made.sources.slice(before));
+    }
+  };
 
   it("can all be played, in every edition", () => {
     for (const edition of EDITIONS) {
@@ -122,7 +135,7 @@ describe("sounds", () => {
     sound.setSoundEdition("farm");
     for (const [kind, steps] of Object.entries(FARM_SEQUENCES)) {
       made.sources = [];
-      for (let i = 0; i < versions(kind); i++) sound.playSound(kind);
+      for (let i = 0; i < versions(kind); i++) playThrough(kind);
       expect(made.wrong, kind).toEqual([]);
       // (a step that goes wrong is skipped in silence, together with all that come after it)
       expect(made.sources.length, kind).toBeGreaterThanOrEqual(steps.flat().length);
@@ -169,11 +182,55 @@ describe("sounds", () => {
   it("start in silence: whatever begins a moment too early would be heard as a click", () => {
     for (const edition of EDITIONS) {
       sound.setSoundEdition(edition);
-      for (const kind of KINDS.filter((k) => k !== "launch"))
-        for (let i = 0; i < versions(kind); i++) sound.playSound(kind);
+      for (const kind of KINDS) for (let i = 0; i < versions(kind); i++) playThrough(kind);
     }
-    expect(made.gains.length).toBeGreaterThan(100);
-    for (const gain of made.gains) expect(gain.value).toBe(0);
+    const voices = made.gains.filter((gain) => gain.steps.length); // (the others are only on the way out)
+    expect(voices.length).toBeGreaterThan(100);
+    for (const gain of voices) expect(gain.value).toBe(0);
+  });
+
+  it("of a long piece are written down while it is played, a second before they are to be heard", () => {
+    clock.now = 0;
+    sound.setSoundEdition("farm");
+    for (const kind of ["launch", "win"]) {
+      made.sources = [];
+      let pages = 1;
+      playThrough(kind, (now, written) => {
+        pages++;
+        for (const { from, onended } of written)
+          if (!onended) expect(from, `${kind}, page ${pages}`).toBeGreaterThan(now + 0.999);
+      });
+      expect(pages, kind).toBeGreaterThan(5);
+    }
+  });
+
+  it("of Space and Christmas are written down at once, as ever", () => {
+    for (const edition of ["classic", "xmas"]) {
+      sound.setSoundEdition(edition);
+      for (const kind of [...KINDS, ...(OWN[edition] || [])]) sound.playSound(kind);
+    }
+    expect(made.sources.filter((s) => s.onended)).toEqual([]);
+  });
+
+  it("go no further once a long piece has been broken off", () => {
+    sound.setSoundEdition("farm");
+    const mute = () => {
+      sound.setMuted(true);
+      return () => sound.setMuted(false);
+    };
+    const again = () => sound.playSound("launch"); // (somebody can't wait: only the last one goes on)
+    for (const kind of ["launch", "win"])
+      for (const stop of [sound.hushSound, sound.soundElsewhere, mute, again]) {
+        made.sources = [];
+        sound.playSound(kind);
+        const pageTurns = made.sources.find((s) => s.onended);
+        const goOn = stop();
+        const written = made.sources.length;
+        pageTurns.onended();
+        expect(made.sources, kind).toHaveLength(written);
+        goOn?.();
+      }
+    sound.hushSound();
   });
 
   it("are as loud as somebody would like to have this page, also those that are still on", () => {
@@ -197,7 +254,7 @@ describe("sounds", () => {
     for (const edition of EDITIONS) {
       made.sources = [];
       sound.setSoundEdition(edition);
-      sound.playSound("launch");
+      playThrough("launch");
       const ends = Math.max(...made.sources.map((s) => s.to));
       expect(ends).toBeGreaterThan(LAUNCH - 1);
       expect(ends).toBeLessThan(LAUNCH + 0.5);
