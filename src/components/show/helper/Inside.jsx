@@ -44,6 +44,9 @@ const THREE = 1240;
 /** The bar at the bottom. (If there is nothing to press, it isn't there.) */
 const LEAD = `sticky bottom-0 z-30 border-t border-stone-200 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] has-[.grid:empty]:hidden has-[>:empty]:hidden dark:border-stone-700 ${GROUND}`;
 
+/** A room in which nothing ever happens. */
+const NOTHING = {};
+
 /** What can be pressed, as long as somebody hears it. */
 const Pressable = ({ cut, className = "", ...props }) => (
   <div inert={!!cut} className={`transition-opacity duration-500 ${cut ? "opacity-45" : ""} ${className}`} {...props} />
@@ -59,7 +62,9 @@ export default function Inside({ room, dock, onLeave }) {
   const { t } = useI18n();
   const { w } = useWindowSize();
   const remote = useRemote(room);
-  useLiveCues(room); // the scenery travels along
+  // The scenery travels along, and what happens in the game is to be seen in front of it. In a dock there is no scenery,
+  // and no raincloud or confetti between somebody and the answers they have to choose from.
+  useLiveCues(dock ? NOTHING : room);
   useEffect(() => () => emitCue("here", { n: 0 }), []);
 
   const { status, alive, present, live, launching, buzzer, hostAux, sendCtrl } = room;
