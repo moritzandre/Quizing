@@ -104,7 +104,7 @@ export default function HostRemoteView({ code }) {
   const { status, present, live, alive, hostAux, sendCtrl, buzzer, screens } = room;
   useFollowEdition(room.edition); // the host's screen decides
   const { edition } = useEdition();
-  useLiveCues(room); // the scenery travels along
+  useLiveCues(room, { gate: false }); // the scenery travels along
   const [anyGuess, setAnyGuess] = useState(""); // anythingle: the name the host is naming
   const online = status === "connected";
   const stage = live?.stage || present?.stage || "idle";

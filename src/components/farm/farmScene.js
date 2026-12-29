@@ -408,6 +408,8 @@ const stage = createStage({
       }
       hearInBeds(valley, kind, now.t);
     }
+    // somebody has just climbed up, and the wagon may have become longer
+    if (kind === "crew" && place === "quiz" && !gust) stage.dissolve(0.5);
   },
   settle(kind, detail) {
     if (kind === "crew") ride.setCrew(detail);

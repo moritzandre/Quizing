@@ -82,6 +82,10 @@ export function createWagon() {
         rig.draw(ctx, parked(v, { ...now, t }), Math.round);
         yield;
       }
+      for (const paint of rig.clouds(v.night)) {
+        paint();
+        yield;
+      }
     },
   };
 }
