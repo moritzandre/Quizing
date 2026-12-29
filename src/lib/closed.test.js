@@ -957,7 +957,7 @@ describe("when the host is suddenly gone", () => {
     ]) {
       show.ways.forEach((way) => way.cut()); // (the brokers say so, and she asks where it is)
       show.close();
-      kim.say({ type: "buzz" }); // (there is nobody to hear it yet)
+      kim.say({ type: "answer", value: step }); // (there is nobody to hear it yet)
       show = await openShow({ seats });
       show.say("state", { step });
       await settle(wait);

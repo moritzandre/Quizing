@@ -149,10 +149,11 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onM
      * @param {string | (() => ?Uint8Array)} words A text, or what seals one: that is done when it is its turn, because the
      *   keys may have changed by then. (null = it can't be said now.)
      * @param {string} [key]
+     * @param {boolean} [first] It overtakes whatever else is waiting.
      */
-    send(topic, words, key) {
+    send(topic, words, key, first) {
       const fits = typeof words === "function" || words.length <= most;
-      if (isUp && fits) outbox.add({ topic, words }, key);
+      if (isUp && fits) outbox.add({ topic, words }, key, first);
     },
     /** Call now, if it is only waiting to do so: something may have changed since the last failure. */
     hurry,

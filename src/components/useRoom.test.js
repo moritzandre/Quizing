@@ -5,7 +5,7 @@ import { useHostRoom } from "./useRoom.js";
 
 /* The host's room as the game uses it. Instead of brokers there is a list of what was said: like roomHost.js, it leaves
    out what is no news. */
-const wire = vi.hoisted(() => ({ said: [], last: {}, hear: null, referee: false }));
+const wire = vi.hoisted(() => ({ said: [], last: {}, first: new Set(), hear: null, referee: false }));
 vi.mock("../lib/stream/buzzer.js", async (original) => {
   wire.referee = true; // (somebody has loaded it)
   return original();
@@ -15,10 +15,12 @@ vi.mock("../lib/realtime.js", async (original) => ({
   openRoom({ onMessage, onStatus }) {
     wire.said = [];
     wire.last = {};
+    wire.first = new Set(); // what overtakes the others
     wire.hear = onMessage;
     onStatus("connected");
     return {
-      say(channel, content) {
+      say(channel, content, how) {
+        if (how?.first) wire.first.add(channel);
         const text = JSON.stringify(content);
         if (wire.last[channel] === text) return;
         wire.last[channel] = text;
@@ -151,7 +153,7 @@ describe("with nobody at home, everything is as it has always been", () => {
     await wait(page, 4000);
 
     expect(presses).toEqual([true, false, false]);
-    expect([wire.referee, page.now.fair, page.now.covered]).toEqual([false, false, false]);
+    expect([wire.referee, page.now.fair, page.now.covered, wire.first.size]).toEqual([false, false, false, 0]);
     const number = { ...always, qKey: "1-0", asked: "new", quick: false, options: null, signs: ["a"], teams: null };
     expect(news()).toEqual([
       { ...race, lockedBy: null },
@@ -186,7 +188,7 @@ describe("with people at home", () => {
         tell,
         has: (qKey) => tell(`${qKey}|${JSON.parse(wire.last.state).opened}`),
         press: (ms, more) =>
-          say({ type: "buzz", qKey: "0-0", opened: JSON.parse(wire.last.state).opened, step: 0, ms, ...more }),
+          say({ type: "buzz", qKey: "0-0", opened: JSON.parse(wire.last.state).opened, step: 1, ms, ...more }),
       };
     };
     const near = await guest("near", 0);
@@ -219,6 +221,7 @@ describe("with people at home", () => {
     await near.say({ type: "answer", value: 7, qKey: "1-0" });
     await far.has("1-0");
     expect(news()).toEqual([expect.objectContaining({ opened, opens: Date.now() + 400 })]);
+    expect([...wire.first]).toEqual(["state"]); // (it has to be there in time)
     await wait(page, 380);
     expect(page.now).toMatchObject({ covered: true, seen: null, has: ["near", "far"], answers: {} });
     await wait(page, 40);
@@ -283,6 +286,49 @@ describe("with people at home", () => {
     await wait(page, 420);
     await near.press(400);
     expect(page.now.racing).toBe(true);
+    await page.leave();
+  });
+
+  it("nobody at home can tell that somebody has pressed before it is known who was first", async () => {
+    const { page, room, near, far, ask } = await evening();
+    const live = (run) => page.act(() => room.pushLive({ clock: { left: 20, run } }));
+    const said = () => wire.said.splice(0).map(([channel, { clock }]) => (clock ? `${channel} ${clock.run}` : channel));
+    await ask(() => room.arm("0-0"));
+    await live(true);
+    expect(said()).toEqual(["live true"]);
+    await near.press(300);
+    await live(false); // (the clock stands still on this page)
+    await wait(page, 200);
+    expect(said()).toEqual([]);
+    await far.press(100);
+    expect(said()).toEqual(["state", "live false"]);
+
+    await page.act(() => room.resetBuzz());
+    await live(true);
+    await wait(page, 420);
+    said();
+    await near.press(10);
+    await live(false);
+    // (whoever is sent away in the meantime doesn't get the buzzer, and the game goes on)
+    await page.act(() => room.setKnownDevices(["far", "chat:kim"]));
+    await live(true);
+    await wait(page, 320);
+    expect(page.now).toMatchObject({ racing: false, covered: false, buzz: null });
+    expect(said()).toEqual([]);
+    await page.leave();
+  });
+
+  it("whoever has pressed before the next hint could get there is paid what it was worth", async () => {
+    const { page, room, near, far, ask } = await evening();
+    const hint = (hintsShown, worth) => page.act(() => page.now.news({ hintsShown }, 0, worth));
+    await ask(() => room.arm("0-0"));
+    await hint(1, 30);
+    await wait(page, 1000);
+    await hint(2, 20);
+    await wait(page, 150);
+    await far.press(900, { step: 2 });
+    await near.press(140, { step: 3 });
+    expect(page.now.buzz).toEqual({ deviceId: "far", name: "far", more: 10 });
     await page.leave();
   });
 

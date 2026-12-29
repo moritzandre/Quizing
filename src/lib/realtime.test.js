@@ -116,6 +116,23 @@ describe.each([
     ]);
   });
 
+  it(`confirms a press of the buzzer ${closed ? "when it can't give anything away any more" : "at once"}`, async () => {
+    const h = await host();
+    const [phone, other] = [await guest(), await guest()];
+    await settle(1000);
+    const from = Date.now();
+    let after = null;
+    phone.say({ type: "buzz" }, { onArrived: () => (after = Date.now() - from) });
+    await settle(50);
+    expect(h.got).toEqual([{ type: "buzz" }]);
+    other.say({ type: "answer", value: 1 }); // (another heartbeat follows)
+    await settle(1200);
+    expect(after).toBeGreaterThanOrEqual(closed ? 650 : 0);
+    expect(after).toBeLessThan(closed ? 950 : 300);
+    await settle(5000);
+    expect(h.got).toHaveLength(2);
+  });
+
   describe("when one of the brokers lets us down", () => {
     it("doesn't matter if it is unreachable", async () => {
       net.down.add(FIRST);

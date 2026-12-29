@@ -7,8 +7,10 @@ import { useOnAir } from "./useOnAir.js";
    down what it is told here, and the room says what a referee would (that one has its own test, buzzer.test.js). */
 vi.mock("../../lib/stream/moments.js", () => ({ momentAfter: () => null }));
 
-const KIM = { id: "kim", role: "guest", standing: "in" };
-const ROOM = { fair: false, covered: false, racing: false, seen: null, guests: [], buzz: null, out: [], cover: null };
+const KIM = { id: "kim", name: "Kim", role: "guest", standing: "in" };
+const ROOM = {
+  ...{ fair: false, covered: false, racing: false, seen: null, guests: [], has: [], buzz: null, out: [], cover: null },
+};
 const PLAYERS = [
   { id: "host", deviceIds: ["host"] },
   { id: "kim", deviceIds: ["kim"] },
@@ -57,12 +59,18 @@ describe("with people at home", () => {
     const { page, change, told, frames } = await evening({ stage: "intro", room: home });
     await change({ stage: "question" }); // (a moment later the referee knows of it)
     await change({ room: { covered: true } });
-    expect(page.now).toMatchObject({ unseen: true, dark: true, held: true, common: "way" });
+    expect(page.now).toMatchObject({ unseen: true, dark: true, held: true, common: "way", missing: ["Kim"] });
+    await change({ room: { has: ["kim"] } });
+    expect(page.now).toMatchObject({ common: "way", missing: [] });
     expect(new Set(frames)).toEqual(new Set(["0-0 covered"]));
     expect(told).toEqual([]);
     await change({ room: { covered: false, seen: "0-0" } });
-    expect(page.now).toMatchObject({ unseen: false, dark: false, held: false, common: "seen" });
+    expect(page.now).toMatchObject({ unseen: false, dark: false, held: false, common: "seen", missing: [] });
     expect(told).toEqual(["ask g/0-0", "buzzer g/0-0: free"]);
+    // (a click or a key that comes now was meant for something else)
+    expect(page.now.justOpened()).toBe(true);
+    await page.act(() => vi.advanceTimersByTimeAsync(400));
+    expect(page.now.justOpened()).toBe(false);
 
     frames.length = 0;
     await change({ qi: 1 });
@@ -93,10 +101,18 @@ describe("with people at home", () => {
     await page.act(() => expect(page.now.buzzer.press()).toBe(true));
     expect(act).toHaveBeenCalledTimes(1);
 
-    // It opens once more, and nothing else is new: a chat that wasn't let through hears of it all the same.
-    await change({ room: { covered: true } });
-    await change({ room: { covered: false } });
-    expect(told).toEqual(["buzzer g/0-0: free, not kim", "buzzer g/0-0: free, not kim"]);
+    // It opens once more, or somebody has pressed who is gone by now, and nothing else is new: a chat that wasn't let
+    // through hears of it all the same.
+    for (const [before, after] of [
+      [{ covered: true }, { covered: false }],
+      [{ racing: true }, { racing: false }],
+    ]) {
+      told.length = 0;
+      await change({ room: before });
+      expect(told).toEqual([]);
+      await change({ room: after });
+      expect(told).toEqual(["buzzer g/0-0: free, not kim"]);
+    }
     await page.leave();
   });
 
@@ -124,7 +140,8 @@ it("without anybody at home a question is there at once, and every press counts"
   const waits = { ...KIM, standing: "waiting" };
   const { page, change, told, act, frames } = await evening({ stage: "intro", room: { guests: [waits] } });
   await change({ stage: "question" });
-  expect(page.now).toMatchObject({ unseen: false, dark: false, held: false, common: null });
+  expect(page.now).toMatchObject({ unseen: false, dark: false, held: false, common: null, missing: [] });
+  expect(page.now.justOpened()).toBe(false);
   expect(new Set(frames)).toEqual(new Set(["0-0 there"]));
   expect(told).toEqual(["ask g/0-0", "buzzer g/0-0: free"]);
   await page.act(() => page.now.buzzer.press());

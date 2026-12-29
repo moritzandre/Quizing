@@ -18,9 +18,12 @@ import { ticking } from "../ticker.js";
 
 /** So long (ms) before it opens everybody is told when that will be: enough for the news to get there. */
 export const NOTICE = 400;
-/** Longer than this (ms) nobody is waited for who doesn't have the question yet … */
+/** Longer than this (ms) nobody is waited for who doesn't have the question yet. */
 export const PATIENCE = 3000;
-/** … and after so many questions in a row, not at all, until they have one in time again. */
+/** Whoever has it so much later (ms) than the first of them keeps all the others waiting … */
+const SLOW = 1000;
+/** … and after so many questions in a row nobody waits longer than that for them, until they have one in time again. (For
+    somebody who hasn't even said that they have the last one, nobody waits at all.) */
 const CHANCES = 2;
 /** So long (ms) the host waits for others after the first press. */
 export const RACE = 300;
@@ -35,10 +38,21 @@ const wayOf = (trip) => (trip == null ? LONGEST : Math.min(LONGEST, fine(trip) ?
 /** What a guest's page calls the question that it has: this one, in this opening. */
 export const readyFor = (qKey, opened) => `${qKey}|${opened}`;
 
+/**
+ * How much there is to go by: the question itself, its open hints or clues, how often a clip got longer or a picture
+ * easier, and how far one has cleared up (of which everybody hears in 50 parts).
+ * @param {?{hintsShown?: number, step?: number, morphProgress?: number}} live as in the message `live`
+ */
+export const toGoBy = (live) =>
+  1 + (live?.hintsShown || 0) + (live?.step || 0) + Math.round((live?.morphProgress || 0) * 50);
+
 /** How it stands with a question. (`isOpen` = whoever may, can answer now.) Without a `key` there is none. */
 const about = (question) => ({
   ...{ key: null, race: false, fresh: false, common: false, opened: "", put: 0, opens: null, from: 0, isOpen: true },
-  ...{ step: 0, marks: [], taps: [], until: 0, taken: false },
+  // who has it, and how long (ms) the first of them took for that
+  ...{ had: new Set(), first: null },
+  // how much there is to go by, what the question is worth, and since when that has been so, one after the other
+  ...{ step: 0, worth: 0, marks: [], taps: [], until: 0, taken: false },
   ...question,
 });
 
@@ -48,14 +62,17 @@ const about = (question) => ({
  *   them the host who plays along. Nobody, as long as nobody is at home. `ready` = what they have said last (true: always,
  *   the host), `trip` = how long (ms) a message to them and back usually takes, `out` = they have to let the others try
  * @param {() => {id: string}[]} room.away who plays from home as well, but isn't there at the moment
- * @param {(who: object) => void} room.onFirst somebody has the buzzer
+ * @param {(id: string) => boolean} room.plays Are they in the game? (Somebody may be sent away right after their press.)
+ * @param {(who: object) => void} room.onFirst somebody has the buzzer. `more` = by so much more was the question worth when
+ *   they pressed than it is now
  * @param {() => void} room.onChange `told`, `covered`, `racing` or `seen` is new
  */
-export function createBuzzer({ seats, away, onFirst, onChange }) {
+export function createBuzzer({ seats, away, plays, onFirst, onChange }) {
   const clock = () => performance.now();
   let on = about(); // the question that is on
   let seen = null; // … if everybody has it before their eyes: it isn't covered again
-  const late = new Map(); // id -> how many questions in a row they didn't have in time
+  let before = new Set(); // who had the last one, however late
+  const late = new Map(); // id -> how many questions in a row the others had to wait for them
 
   /* It ticks only while something is to come: a seat, the moment, or the end of a race. */
   let stop = null;
@@ -70,14 +87,15 @@ export function createBuzzer({ seats, away, onFirst, onChange }) {
     else if (clock() >= on.from) lift();
   };
 
+  // (A hint that comes from here on isn't there for everybody when it opens.)
   const announce = () => {
     on.opens = Date.now() + NOTICE;
     on.from = clock() + NOTICE;
+    on.marks = [{ step: on.step, worth: on.worth, at: on.from, arrives: false }];
   };
   const lift = () => {
     run(false);
     on.isOpen = true;
-    on.marks = [{ step: on.step, at: on.from, arrives: false }];
     seen = on.key;
     onChange();
   };
@@ -90,23 +108,34 @@ export function createBuzzer({ seats, away, onFirst, onChange }) {
     return true;
   };
   /* First is who had less to go by, among those who took less time, and if all else is the same, who was here first. */
-  const decide = () =>
-    giveTo(on.taps.reduce((a, b) => (b.step < a.step || (b.step === a.step && b.took < a.took) ? b : a)).who);
+  const decide = () => {
+    const taps = on.taps.filter(({ who }) => plays(who.deviceId));
+    if (taps.length) {
+      const { who, worth } = taps.reduce((a, b) => (b.nth < a.nth || (b.nth === a.nth && b.took < a.took) ? b : a));
+      return giveTo({ ...who, more: Math.max(0, worth - on.worth) });
+    }
+    on.taps = [];
+    run(false);
+    onChange();
+    return false;
+  };
 
-  /* A press: how much there was to go by, and how long it took. It is measured from the newest thing there was (`mark`).
+  /* A press: what was the newest thing there was to go by (`nth` = which of the marks), and how long it took from then on.
      Without a word of its own that can be true, it counts as it arrives. */
   const file = (who, saw) => {
     const at = clock();
-    const newest = on.marks.at(-1);
-    if (saw.opened !== on.opened || !fine(saw.step) || !fine(saw.ms))
-      return { who, step: newest.step, took: at - newest.at };
-    const trip = wayOf(seats().find(({ id }) => id === who.deviceId)?.trip);
-    // (somebody may not have had the newest hint yet, but only for as long as it takes there and back)
-    const early = saw.step < newest.step && at - newest.at < trip + 2 * LEEWAY;
-    const mark = (early && on.marks.findLast(({ step }) => step <= saw.step)) || newest;
-    // (a hint had to get there first, and only then it was drawn)
-    const way = mark.arrives ? trip + 2 * LEEWAY : trip / 2 + LEEWAY;
-    return { who, step: mark.step, took: Math.max(saw.ms, at - mark.at - way) };
+    const says = saw.opened === on.opened && fine(saw.step) && fine(saw.ms);
+    const way = says ? wayOf(seats().find(({ id }) => id === who.deviceId)?.trip) / 2 + LEEWAY : 0;
+    // (somebody may not have had the newest yet, but only for as long as it takes to get there, and their press back here)
+    const isBefore = ({ step, at: since, arrives }) =>
+      at < since || (says && saw.step < step && at - since < (arrives ? 2 * way : way));
+    let nth = on.marks.length - 1;
+    while (nth > 0 && isBefore(on.marks[nth])) nth--;
+    const { at: since, arrives, worth } = on.marks[nth];
+    // (a hint had to get there first; and if the buzzer or a clip was still about to begin by then, it counts from there)
+    const begun = on.marks.slice(0, nth).findLast((mark) => !mark.arrives);
+    const from = arrives ? Math.max(since + way, begun.at) : since;
+    return { who, nth, worth, took: Math.max(says ? saw.ms : 0, at - from - way) };
   };
 
   const open = (key, { race = false, again = false } = {}) => {
@@ -116,9 +145,11 @@ export function createBuzzer({ seats, away, onFirst, onChange }) {
     const returning = known && key !== seen && away().length > 0;
     // (where everybody answers, somebody may have done so already: they don't have to do it again)
     const common = key != null && (returning || seats().length > 0) && (race || !known);
+    if (on.common && on.fresh) before = on.had;
+    const { step, worth } = key === on.key ? on : about();
     on = about({
       ...{ key, race, common, fresh: !known, put: clock(), isOpen: !common },
-      ...{ opened: common ? uid() : "", step: key === on.key ? on.step : 0 },
+      ...{ opened: common ? uid() : "", step, worth },
     });
     seen = known || !common ? key : null;
     if (common && known && !returning) announce();
@@ -126,19 +157,32 @@ export function createBuzzer({ seats, away, onFirst, onChange }) {
     onChange();
   };
 
+  const isLate = ({ id }) => void late.set(id, (late.get(id) ?? 0) + 1);
+  /* So long (ms, since it was put) a question waits for somebody who doesn't have it. */
+  const patience = ({ id }) => {
+    if ((late.get(id) ?? 0) < CHANCES) return PATIENCE;
+    return before.has(id) ? Math.min(PATIENCE, (on.first ?? PATIENCE) + SLOW) : 0;
+  };
   /* Somebody has come or gone, or says what they have. */
   const look = () => {
     const home = seats();
     // (nobody was there when it was put, and now somebody is: from here on it is a fair race)
     if (on.race && !on.common && !on.taken && home.length) return open(on.key, { race: true, again: true });
     if (!on.common) return;
-    const inTime = clock() - on.put < PATIENCE;
+    const waited = clock() - on.put;
     const has = ({ ready }) => ready === true || ready === readyFor(on.key, on.opened);
-    if (inTime && on.fresh) for (const { id } of home.filter(has)) late.delete(id);
+    if (on.fresh && waited < PATIENCE)
+      for (const one of home) {
+        if (one.ready === true || !has(one) || on.had.has(one.id)) continue;
+        on.had.add(one.id);
+        on.first ??= waited;
+        if (waited - on.first > SLOW) isLate(one);
+        else late.delete(one.id);
+      }
     if (on.opens != null) return;
     const missing = on.fresh ? home.filter((one) => !has(one)) : away();
-    if (inTime && missing.some(({ id }) => (late.get(id) ?? 0) < CHANCES)) return;
-    if (!inTime) for (const { id } of missing) late.set(id, (late.get(id) ?? 0) + 1);
+    if (missing.some((one) => waited < patience(one))) return;
+    if (waited >= PATIENCE) missing.forEach(isLate);
     announce();
     onChange();
   };
@@ -180,26 +224,30 @@ export function createBuzzer({ seats, away, onFirst, onChange }) {
 
     /**
      * There is something new to go by.
-     * @param {?number} [step] How much there is now (open hints + steps). null: a clip begins
-     * @param {number} [ms] … in so many ms. It does so for everybody at once, a hint is there when it arrives.
+     * @param {?object} [now] How things stand, as `toGoBy` wants to know it: a hint, say, that is there when it arrives. null:
+     *   a clip begins
+     * @param {number} [ms] … in so many ms, for everybody at once
+     * @param {number} [worth] what the question is worth from now on
      */
-    news(step = null, ms = 0) {
-      const more = step == null || step > on.step;
-      on.step = step ?? on.step;
-      if (!on.marks.length || !more) return;
+    news(now = null, ms = 0, worth = on.worth) {
+      const step = now ? toGoBy(now) : on.step;
+      const isMore = !now || step > on.step;
+      Object.assign(on, { step, worth });
+      if (!on.marks.length) return;
       const at = clock() + ms;
       const last = on.marks.at(-1);
-      if (last.at > at)
-        last.step = on.step; // (a clip is about to begin, and that comes with it)
-      else on.marks.push({ step: on.step, at, arrives: step != null });
+      // (if the buzzer or a clip is only about to begin, and everybody has the hint by then, it comes with that)
+      const isWithThat = now && last.at - at > LONGEST / 2 + LEEWAY;
+      if (isMore && !isWithThat) on.marks.push({ step, worth, at, arrives: !!now });
+      else Object.assign(last, { step, worth });
     },
 
     /**
      * Somebody presses. (Whether they may at all has been looked at before.)
      * @param {{deviceId: string}} who
-     * @param {?{opened?: string, step?: number, ms?: number}} saw What they say about it (untrusted): in which opening,
-     *   how much there was to go by, and how long ago (ms) the newest of that had come. null = a chat, for which none of
-     *   this matters: it is seconds behind
+     * @param {?{opened?: string, step?: number, ms?: number}} saw What they say about it (untrusted): in which opening, how
+     *   much there was to go by (`toGoBy`; one less while they don't hear yet what has just begun), and how long ago (ms)
+     *   the newest of that had come. null = a chat, for which none of this matters: it is seconds behind
      * @returns {boolean} false = it isn't free, or that press was for another time
      */
     press(who, saw = null) {

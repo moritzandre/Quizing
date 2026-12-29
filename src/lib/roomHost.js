@@ -31,6 +31,9 @@ export const BEAT = 5000;
 const CONFIRM = 250;
 /** How long (ms) every heartbeat repeats a confirmation. */
 const REMEMBER = 4000;
+/** So much later (ms) a press of the buzzer is confirmed in a closed room. Everybody hears the heartbeat, and nobody else is
+    to know that somebody has pressed before it is known who was first (that takes 0.6 s at most, see stream/buzzer.js). */
+const HUSH = 650;
 /** Longer messages (uploaded pictures) only go one way by themselves, and the others when asked for. */
 const HEAVY = 100_000;
 /** So often (a second, and at once) we say something again because somebody asks for it: a heartbeat, … */
@@ -73,9 +76,10 @@ const isDevice = (raw) => typeof raw === "string" && raw.length > 0 && raw.lengt
  *   the lock says who it is `from`.
  */
 export function hostSide({ topics, links, lock, onMessage }) {
-  const latest = new Map(); // channel -> { n, raw }: how things stand
+  const latest = new Map(); // channel -> { n, raw, first }: how things stand
   const seen = new Set(); // ids of the messages that were passed on
   const arrived = new Map(); // id -> when: those to confirm
+  const hushed = new Map(); // id -> timer: … but not yet
   const again = new Map(); // way and channel, or picture -> how often we may still say it because somebody asks, …
   const due = new Map(); // … and { link, name } if somebody has asked in vain
   let number = 0;
@@ -86,14 +90,14 @@ export function hostSide({ topics, links, lock, onMessage }) {
   /** Rises, even from one visit of the page to the next (as long as nobody puts the clock back in between). */
   const next = () => (number = Math.max(number + 1, Date.now()));
   const onThis = (link, name) => `${links.indexOf(link)} ${name}`;
-  const send = (link, name, text) => {
+  const send = (link, name, text, first) => {
     due.delete(onThis(link, name)); // (whoever has asked for it gets it now)
-    link.send(topics[name], lock ? () => lock.seal(name, text) : text, name);
+    link.send(topics[name], lock ? () => lock.seal(name, text) : text, name, first);
   };
 
   const pulse = (to, more) => {
     const has = Object.fromEntries([...latest].map(([name, { n }]) => [name, n]));
-    const got = [...arrived.keys()].slice(-MOST_CONFIRMED);
+    const got = [...arrived.keys()].filter((id) => !hushed.has(id)).slice(-MOST_CONFIRMED);
     const n = next();
     const now = Date.now();
     // (Whoever wants to know how long the way is doesn't count the time that a tap has been lying here.)
@@ -115,11 +119,18 @@ export function hostSide({ topics, links, lock, onMessage }) {
     if (wait <= 0) beat();
     else soon ??= setTimeout(beat, wait);
   };
+  const confirmLater = (id) => {
+    const act = () => {
+      hushed.delete(id);
+      confirmSoon();
+    };
+    hushed.set(id, setTimeout(act, HUSH));
+  };
 
   const isHeavy = (name) => latest.get(name)?.raw.length > HEAVY;
   const give = (link, name) => {
-    const { n, raw } = latest.get(name);
-    send(link, name, raw === "{}" ? `{"_n":${n}}` : `{"_n":${n},${raw.slice(1)}`);
+    const { n, raw, first } = latest.get(name);
+    send(link, name, raw === "{}" ? `{"_n":${n}}` : `{"_n":${n},${raw.slice(1)}`, first);
   };
   const isFor = (link, name) => !isHeavy(name) || link === links.find((l) => l.up);
   const tell = (link, name) => isFor(link, name) && give(link, name);
@@ -145,11 +156,11 @@ export function hostSide({ topics, links, lock, onMessage }) {
       pulse([link]);
     },
 
-    /** How things stand on a channel from now on (null = nothing). */
-    say(name, content) {
+    /** How things stand on a channel from now on (null = nothing). `first` = everybody has to hear it in time. */
+    say(name, content, { first = false } = {}) {
       const raw = JSON.stringify(content ?? {});
       if (latest.get(name)?.raw === raw) return;
-      latest.set(name, { n: next(), raw });
+      latest.set(name, { n: next(), raw, first });
       links.forEach((link) => tell(link, name));
       if (isHeavy(name)) beat(); // those on the other ways learn that there is something to ask for
     },
@@ -177,8 +188,10 @@ export function hostSide({ topics, links, lock, onMessage }) {
         if (now - (arrived.get(id) ?? 0) < 1000) return; // the same one, over another way
         arrived.delete(id); // (the latest ones stand at the end)
         arrived.set(id, now);
-        confirmSoon();
-        if (seen.has(id)) return; // it was sent again, because the confirmation got lost
+        const isNew = !seen.has(id);
+        if (lock && isNew && message.type === "buzz") confirmLater(id);
+        else confirmSoon();
+        if (!isNew) return; // it was sent again, because the confirmation got lost
         seen.add(id);
         if (seen.size > MOST_IDS) seen.delete(seen.values().next().value);
       }
@@ -198,6 +211,7 @@ export function hostSide({ topics, links, lock, onMessage }) {
     /** The room closes: tell everybody. */
     close() {
       clearTimeout(soon);
+      hushed.forEach(clearTimeout);
       pulse(links, { bye: true });
       if (!lock) links.forEach((link) => link.send(topics.state, "", "state")); // (how older versions learn of it)
     },

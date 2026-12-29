@@ -63,6 +63,25 @@ describe("createOutbox", () => {
     expect(sent).toHaveLength(40);
   });
 
+  it("lets overtake what everybody has to hear in time, and keeps a place free for it", async () => {
+    const { box, sent, messages } = setup();
+    for (let i = 0; i < LIMIT + 4; i++) box.add(i);
+    await tick(100);
+    box.add("state 1", "state", true);
+    await tick(SPAN);
+    expect(messages().slice(LIMIT)).toEqual(["state 1", 8, 9, 10, 11]);
+    for (let i = 12; i < 40; i++) box.add(i);
+    for (const n of [2, 3, 4]) {
+      await tick(SPAN);
+      box.add(`state ${n}`, "state", true);
+      await tick();
+      expect(messages().at(-1)).toBe(`state ${n}`);
+    }
+    await tick(SPAN * 6);
+    expect(messages().filter(Number.isInteger)).toEqual([...Array(40).keys()]);
+    for (let i = LIMIT; i < sent.length; i++) expect(sent[i].at - sent[i - LIMIT].at).toBeGreaterThanOrEqual(SPAN);
+  });
+
   it("forgets what was waiting when the connection is lost", async () => {
     const { box, messages } = setup();
     for (let i = 0; i < LIMIT + 2; i++) box.add(i);

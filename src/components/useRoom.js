@@ -132,6 +132,7 @@ export function useHostRoom() {
   const showRef = useRef(null); // what a show adds to `state` (lib/stream/payload.js), null in a living room
   const [told, setTold] = useState(null); // what `state` said last, for a host who plays along like everybody else
   const auxRef = useRef({}); // what is for the host's remotes only: { game, show }
+  const liveRef = useRef(null); // what `live` is to say
   const refereeRef = useRef(null); // sees to a fair chance for people at home (lib/stream/buzzer.js); null while there are none
   const [moment, setMoment] = useState(null); // … and how it stands with the question that is on
   const participantsRef = useRef({});
@@ -165,7 +166,8 @@ export function useHostRoom() {
       // (just { reqId, id } — no PII; the PIN never travels through the broker).
       ...(Object.keys(createdRef.current).length ? { created: createdRef.current } : {}),
     };
-    connRef.current?.say("state", content);
+    // (people at home have to hear in time when a question opens)
+    connRef.current?.say("state", content, { first: !!refereeRef.current });
     if (showRef.current) setTold({ ...normalizeState(content), signs: content.signs ?? null });
   }, []);
   const pushStateRef = useRef(pushState);
@@ -304,7 +306,18 @@ export function useHostRoom() {
 
   // Stream the clean TV mirror: present = heavy/per-question, live = light/frequent.
   const pushPresent = useCallback((payload) => connRef.current?.say("present", payload), []);
-  const pushLive = useCallback((payload) => connRef.current?.say("live", payload), []);
+  /* While it is being found out who was first, the clock and the picture stand still on this page, but nobody at home hears
+     of that: whoever knows that somebody has pressed would have a moment to press as well. */
+  const sayLive = useCallback(() => {
+    if (liveRef.current && !refereeRef.current?.racing) connRef.current?.say("live", liveRef.current);
+  }, []);
+  const pushLive = useCallback(
+    (payload) => {
+      liveRef.current = payload;
+      sayLive();
+    },
+    [sayLive],
+  );
   // Host-only aux (e.g. the Who-Knows-More answer list): only the host remote
   // listens to this channel, never the TV, so present/live stay leak-free.
   const tellRemotes = useCallback((news) => {
@@ -555,6 +568,7 @@ export function useHostRoom() {
     knownDevicesRef.current = null;
     showRef.current = null;
     setTold(null);
+    liveRef.current = null;
     refereeRef.current?.close();
     refereeRef.current = null;
     setMoment(null);
@@ -762,15 +776,17 @@ export function useHostRoom() {
         const { covered, racing, seen } = refereeRef.current;
         setMoment({ covered, racing, seen });
         pushStateRef.current();
+        sayLive();
       };
+      const away = () => those("away");
       refereeRef.current?.close();
-      refereeRef.current = createBuzzer({ seats, away: () => those("away"), onFirst: giveTo, onChange });
+      refereeRef.current = createBuzzer({ seats, away, plays: isKnown, onFirst: giveTo, onChange });
       open(true); // (whatever is on has been seen already)
     },
-    [giveTo, open],
+    [giveTo, open, sayLive],
   );
   const lookAround = useCallback(() => refereeRef.current?.look(), []);
-  const news = useCallback((step, ms) => refereeRef.current?.news(step, ms), []);
+  const news = useCallback((...what) => refereeRef.current?.news(...what), []);
   const door = useDoor({
     ...{ begin, leave, farewell, command, setParticipants, tellShow, tellRemotes },
     ...{ callReferee, lookAround },
@@ -781,8 +797,9 @@ export function useHostRoom() {
     misses: missesRef.current, // (it never changes without `out`)
     // With people at home (`fair`) a question is `covered` until it opens for everybody at the same moment, or its buzzer
     // is, which opens once more; `seen` = the question that everybody has had before their eyes, `racing` = somebody has
-    // pressed, and it isn't known yet who was first; `has` = the ids of the guests who have the question. `news(step, ms)`
-    // says that there is something new to go by, see lib/stream/buzzer.js.
+    // pressed, and it isn't known yet who was first (then `buzz.more` says how much more it was worth when they pressed);
+    // `has` = the ids of the guests who have the question. `news(now, ms, worth)` says that there is something new to go
+    // by, see lib/stream/buzzer.js.
     fair: !!moment,
     covered: !!moment?.covered,
     racing: !!moment?.racing,

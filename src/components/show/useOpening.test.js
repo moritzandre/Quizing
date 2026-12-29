@@ -166,18 +166,25 @@ describe("a press", () => {
     const { page, change, wait, press, buzz } = await asked();
     await wait(700);
     expect(await press()).toBe(true);
-    expect(buzz).toHaveBeenLastCalledWith({ opened: "a", step: 1, ms: 700 });
+    expect(buzz).toHaveBeenLastCalledWith({ opened: "a", step: 2, ms: 700 });
     expect(await press()).toBe(false); // (a click after the same touch)
     await wait(1000);
     await change({ live: { qKey: "0-0", hintsShown: 2, step: 0 } });
     await wait(450);
     await press();
-    expect(buzz).toHaveBeenLastCalledWith({ opened: "a", step: 2, ms: 450 });
+    expect(buzz).toHaveBeenLastCalledWith({ opened: "a", step: 3, ms: 450 });
     await change({ opened: "b", opens: Date.now() + 400 });
     await wait(400);
     await wait(600);
     await press();
-    expect(buzz).toHaveBeenLastCalledWith({ opened: "b", step: 2, ms: 600 });
+    expect(buzz).toHaveBeenLastCalledWith({ opened: "b", step: 3, ms: 600 });
+    // (a picture that clears up by itself, bit by bit)
+    await change({ live: { qKey: "0-0", hintsShown: 2, step: 0, morphProgress: 0.02 } });
+    await wait(600);
+    await change({ live: { qKey: "0-0", hintsShown: 2, step: 0, morphProgress: 0.04 } });
+    await wait(120);
+    await press();
+    expect(buzz).toHaveBeenLastCalledWith({ opened: "b", step: 5, ms: 120 });
     await page.leave();
   });
 
@@ -191,7 +198,7 @@ describe("a press", () => {
     await page.act(() => page.now.heard());
     await wait(250);
     await press();
-    expect(buzz).toHaveBeenLastCalledWith({ opened: "a", step: 1, ms: 250 });
+    expect(buzz).toHaveBeenLastCalledWith({ opened: "a", step: 2, ms: 250 });
     await page.leave();
   });
 
@@ -209,7 +216,7 @@ describe("a press", () => {
     expect(page.now.buzzer).toMatchObject({ dark: false, early: false });
     expect(await press()).toBe(true);
     expect(buzz).toHaveBeenCalledTimes(1);
-    expect(buzz).toHaveBeenLastCalledWith({ opened: "b", step: 1, ms: 900 });
+    expect(buzz).toHaveBeenLastCalledWith({ opened: "b", step: 2, ms: 900 });
     await page.leave();
   });
 });

@@ -139,9 +139,10 @@ function connect({ code, lock, side, listen, onMessage, onStatus }) {
  *   onStatus?: (status: string) => void }} room `lock`: this is a closed room, and it goes by the name on the lock.
  *   onMessage gets what the guests send, every message once, and in a closed room who has really sent it (`from`, see
  *   seal.js; what they may send is decided in stream/gate.js). onStatus: "connecting", "connected" or "error".
- * @returns {{ say: (channel: string, content: object | null) => void, close: () => void }}
+ * @returns {{ say: (channel: string, content: object | null, how?: { first?: boolean }) => void, close: () => void }}
  *   `say` tells how things stand on a channel from now on. Contents in between may be skipped, but
- *   whoever is in the room or comes later ends up with the latest one.
+ *   whoever is in the room or comes later ends up with the latest one. `first`: everybody has to hear it in time, so it
+ *   overtakes what is still waiting (a broker only takes so much in a second).
  */
 export function openRoom({ code, lock, onMessage, onStatus }) {
   return connect({

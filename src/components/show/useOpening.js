@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HOST_RUN_TYPES } from "../../lib/model.js";
-import { NOTICE, readyFor } from "../../lib/stream/buzzer.js";
+import { NOTICE, readyFor, toGoBy } from "../../lib/stream/buzzer.js";
 import { usePress } from "./usePress.js";
 
 /**
@@ -64,7 +64,7 @@ export function useOpening({ state, present, live, qKey, opened, opens, hostNow,
 
   /* ---- since when we have had the newest thing there is to go by (null: a clip that we don't hear yet) ---- */
   const since = useRef(null);
-  const step = (now?.hintsShown || 0) + (now?.step || 0);
+  const step = toGoBy(now);
   useLayoutEffect(() => {
     if (isOpen) since.current = performance.now();
   }, [isOpen, opening, step]);
@@ -77,8 +77,9 @@ export function useOpening({ state, present, live, qKey, opened, opens, hostNow,
   }, []);
 
   const buzzer = usePress(!isOpen, () => {
-    const ms = since.current == null ? 0 : Math.round(performance.now() - since.current);
-    buzz?.({ opened, step, ms });
+    const hears = since.current != null;
+    // (whoever presses before a clip has begun here didn't go by it)
+    buzz?.({ opened, step: hears ? step : step - 1, ms: hears ? Math.round(performance.now() - since.current) : 0 });
   });
   const phase = state?.phase ?? "idle"; // (idle: nothing is asked, or a round that the host runs alone)
   const asked = isIt && phase !== "idle" && !now?.revealed && !now?.closing;

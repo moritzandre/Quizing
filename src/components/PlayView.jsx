@@ -630,8 +630,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   }, [buzzerOn, game.stage, open, reviewing, qKey, round?.type]); // eslint-disable-line react-hooks/exhaustive-deps
   // How much there is to go by. (With people at home: whoever had less of it when they pressed was quicker.)
   useEffect(() => {
-    if (buzzerOn && open) room.news(steps);
-  }, [buzzerOn, open, qKey, steps]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (buzzerOn && open) room.news({ hintsShown: game.hintsShown, step: morphStep, morphProgress: morphP }, 0, value);
+  }, [buzzerOn, open, qKey, steps, morphP, value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Whoever joins while the game is running plays along from then on (see admitPhones; in a show they are let in,
   // see show/ShowRoom.jsx).
@@ -955,10 +955,10 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     );
   };
 
-  // (with people at home: not all of them have the question yet, or somebody has just pressed)
-  const notNow = onAir.unseen || !!room?.racing;
+  // (with people at home: not all of them have the question yet, or have only just got it, or somebody has just pressed)
+  const notNow = () => onAir.unseen || onAir.justOpened() || !!room?.racing;
   const revealCurrent = () => {
-    if (round.type === "whoknows" || notNow) return; // (an auction shows its answers itself)
+    if (round.type === "whoknows" || notNow()) return; // (an auction shows its answers itself)
     if (onAir.waits && open)
       onAir.conclude(); // (the chats still have some seconds)
     else settle({});
@@ -970,7 +970,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     const p = open && room?.buzz && entityForDevice(room.buzz.deviceId);
     if (!p || (id && id !== p.id)) return; // (the remote meant somebody else)
     if (right) {
-      const worth = room.buzz.worth ?? value; // (a chat sees everything a little later)
+      // (a chat sees everything a little later, and so does somebody at home, whose press is on its way for a while)
+      const worth = room.buzz.worth ?? value + (room.buzz.more ?? 0);
       paid.current = { qKey, id: p.id, worth };
       return settle({ [p.id]: worth });
     }
@@ -1421,7 +1422,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   }, [shown, game.stage, morphStep, game.revealed, cards.length, transport, afar.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const nextStep = () => {
     if (open && round?.type === "morph" && !reviewing) setMorphRunning((r) => !r);
-    if (!ladder || onAir.unseen) return;
+    if (!ladder || notNow()) return;
     if (round.type === "hints" || round.type === "connect") {
       upd({ hintsShown: game.hintsShown + 1 });
       // (one that can be heard plays at once)
@@ -1458,7 +1459,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       }
       switch (cmd.action) {
         case "reveal":
-          if (open && collecting && !notNow)
+          if (open && collecting && !notNow())
             advance(); // pub-quiz collect: "reveal" locks & moves on instead
           else revealCurrent();
           break;
@@ -1584,7 +1585,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const changed = useRef(0);
   useLayoutEffect(() => {
     changed.current = performance.now();
-  }, [scene]);
+  }, [scene, onAir.unseen]);
 
   /* The keys in a show: whoever sits here may be typing answers, or talking to thousands. So there is one for the
      big button, one for the buzzer of a host who plays along, and one for the break, which nobody hits by accident. */
@@ -1608,7 +1609,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     if (atStart) return start();
     if (game.stage === "intro") return beginRound();
     if (game.stage === "board" && boardDone(jeopardyBoard(game))) return endRound();
-    if (game.stage !== "question" || !q || room?.buzz || notNow) return;
+    if (game.stage !== "question" || !q || room?.buzz || notNow()) return;
     if (over) advance();
     else revealCurrent();
   };
@@ -1881,6 +1882,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
             rehearsal={onAir.rehearsal}
             onGoOn={() => room.setCover(null)}
             common={onAir.common}
+            missing={onAir.missing}
             plays={onAir.plays}
           />
         )}
@@ -2041,7 +2043,12 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       </span>
     </Button>
   ) : batched && !reviewing ? (
-    <Button variant="accent" className="px-6 py-3.5 text-base" onClick={advance} disabled={onAir.unseen}>
+    <Button
+      variant="accent"
+      className="px-6 py-3.5 text-base"
+      onClick={() => notNow() || advance()}
+      disabled={onAir.unseen}
+    >
       <Check size={18} /> {isLastQ ? t("play.lockReview") : t("play.lockNext")}
     </Button>
   ) : (

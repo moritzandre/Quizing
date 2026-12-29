@@ -9,22 +9,26 @@
    So a room sends through this queue. It stays below the limit, and a
    message that is still waiting is replaced when a newer one with the same
    key arrives: for a screen that mirrors the game only the latest state
-   counts. Framework-free; knows nothing about MQTT.
+   counts. What everybody has to hear in time overtakes the others.
+   Framework-free; knows nothing about MQTT.
    ==================================================================== */
 
 /** At most this many messages (unless a broker is known to take more) … */
 export const LIMIT = 8;
 /** … in any stretch of this many milliseconds (a little over a second, for network jitter). */
 export const SPAN = 1250;
+/** So many of them are kept free as soon as there is something that goes first. */
+const KEPT = 2;
 
 /**
  * @param {(message: any) => void} send Hands one message to the connection.
  * @param {number} [limit] How many messages the broker takes per SPAN.
- * @returns {{ add: (message: any, key?: string) => void, open: () => void, shut: () => void,
+ * @returns {{ add: (message: any, key?: string, first?: boolean) => void, open: () => void, shut: () => void,
  *   drain: (done: () => void) => void }}
  */
 export function createOutbox(send, limit = LIMIT) {
   const waiting = new Map(); // key -> message; a Map keeps the order of arrival
+  const urgent = new Set(); // the keys of those that overtake the others
   const sentAt = []; // when the last `limit` messages left
   let isOpen = false; // nothing is taken before the connection is up
   let serial = 0;
@@ -35,9 +39,13 @@ export function createOutbox(send, limit = LIMIT) {
     clearTimeout(timer);
     timer = null;
     if (!isOpen) return;
-    for (const [key, message] of waiting) {
+    while (waiting.size) {
+      const pressing = [...urgent].find((key) => waiting.has(key));
+      const key = pressing ?? waiting.keys().next().value;
+      const message = waiting.get(key);
+      const places = pressing != null || !urgent.size ? limit : limit - KEPT;
       const now = performance.now();
-      const wait = sentAt.length < limit ? 0 : sentAt[0] + SPAN - now;
+      const wait = sentAt.length < places ? 0 : sentAt.at(-places) + SPAN - now;
       if (wait > 0) {
         timer = setTimeout(pump, Math.ceil(wait));
         return;
@@ -53,9 +61,11 @@ export function createOutbox(send, limit = LIMIT) {
   };
 
   return {
-    /** Queue a message. With a `key` it replaces a waiting one with the same key. */
-    add(message, key) {
+    /** Queue a message. With a `key` it replaces a waiting one with the same key, and it may go `first`. */
+    add(message, key, first = false) {
       if (!isOpen) return;
+      if (first) urgent.add(key);
+      else urgent.delete(key);
       waiting.set(key ?? `#${++serial}`, message);
       // Everything queued in the same tick leaves together, so a burst of updates to
       // one key costs a single message.
