@@ -6,7 +6,7 @@
    game. Without such a page around it, it is empty.
    ==================================================================== */
 
-import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState } from "react";
+import { Component, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { onCue } from "../../lib/cues.js";
 import { beforeStart } from "../../lib/model.js";
@@ -15,7 +15,7 @@ import { useEdition } from "../EditionProvider.jsx";
 import { useLiveCues } from "../useLiveCues.js";
 import { useStore } from "../useStore.js";
 import HostLook from "./HostLook.jsx";
-import { nowOf } from "./onStage.js";
+import { newsFor, nowOf } from "./onStage.js";
 import { ownFeed } from "./stageFeed.js";
 import { useAlarm } from "./useRunOut.js";
 import "../../i18n/show/stage.js";
@@ -78,6 +78,8 @@ function Shown({ feed, room, view, loud, scale, covered, edition }) {
   // round begins. (`live` may be the first to know that we are there.)
   const flying = present?.stage === "start" && (room.launching || (!!live && !beforeStart(live.stage)));
   const nothing = !present || beforeStart(present.stage);
+  const news = useRef(null);
+  news.current = newsFor(news.current, room);
   const Drawn = VIEWS[view];
   return (
     <div
@@ -88,7 +90,7 @@ function Shown({ feed, room, view, loud, scale, covered, edition }) {
       <Net at={`${present?.stage} ${present?.qKey} ${!!live?.revealed}`}>
         <Suspense fallback={null}>
           <Drawn
-            room={room}
+            room={{ ...room, live: news.current }}
             loud={loud}
             scale={scale}
             covered={covered}

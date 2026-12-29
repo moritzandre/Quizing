@@ -22,6 +22,14 @@ import { chatPart } from "../../lib/stream/chatRound.js";
 /** What `live` says about the question that is on. (It can be a moment behind `present`, or ahead of it.) */
 export const nowOf = ({ present, live }) => (!live?.qKey || live.qKey === present?.qKey ? live : null);
 
+/**
+ * What the stage goes by. If the next question brings a large picture along, there is news of it before it is there itself:
+ * until then, what was last said about the old one still holds.
+ * @param {?object} last what it has gone by so far
+ */
+export const newsFor = (last, { present, live }) =>
+  nowOf({ present, live }) ?? (last && last.qKey === present?.qKey ? last : live);
+
 /** The hints or clues that are open, or what a jeopardy tile has to show. (The next one may be open already, but still on
     its way.) */
 export const cardsOf = ({ roundType, q }, now) =>

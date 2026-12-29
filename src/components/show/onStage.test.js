@@ -9,6 +9,7 @@ import {
   howTo,
   isFilm,
   isInvited,
+  newsFor,
   nowOf,
   numbered,
   peoplePlay,
@@ -118,6 +119,19 @@ describe("what is on right now", () => {
     expect(nowOf({ present, live: { qKey: "0-0", revealed: true } })).toBe(null);
     expect(nowOf({ present, live: { qKey: "0-1" } })).toEqual({ qKey: "0-1" });
     expect(nowOf({ present, live: null })).toBe(null);
+  });
+
+  it("stays as it was until the next question is there", () => {
+    const [old, next] = [
+      { qKey: "0-0", revealed: true },
+      { qKey: "0-1", revealed: false },
+    ];
+    expect(newsFor(null, { present: { qKey: "0-0" }, live: old })).toBe(old);
+    expect(newsFor(old, { present: { qKey: "0-0" }, live: next })).toBe(old); // (it has a large picture)
+    expect(newsFor(old, { present: { qKey: "0-1" }, live: next })).toBe(next);
+    // the other way round, there is nothing to go by yet
+    expect(newsFor(old, { present: { qKey: "0-1" }, live: old })).toBe(old);
+    expect(newsFor(null, { present: { qKey: "0-0" }, live: next })).toBe(next);
   });
 
   const present = { roundType: "hints", q: { hints: ["red", "round", "…"] } };
