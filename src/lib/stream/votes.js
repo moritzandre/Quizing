@@ -190,7 +190,10 @@ export const isRight = (said, answers = []) =>
 /** Answers with the same key are the same answer, however they are written. */
 export const answerKey = (said) => foldTyped(core(said));
 
-/** Nobody types more than this for an answer. (A message may have 500 characters, and some are written to do harm.) */
+/**
+ * Nobody types more than this for an answer. (A message may have 500 characters, a single one of them may stand for
+ * eighteen, and some messages are written to do harm.)
+ */
 const TOO_LONG = 200;
 /** Longer than this, and it is a conversation. */
 const LONGEST = 60;
@@ -275,7 +278,7 @@ const READ = new Map([
  */
 export function readVote({ text, words = text }, asked) {
   const read = READ.get(asked.phase);
-  if (!read || text.length > TOO_LONG) return null;
+  if (!read || text.normalize("NFKC").length > TOO_LONG) return null;
   if (read === readWords) return read(words, asked, text);
   // as it is first: an option may be called like an emote
   return read(text, asked) ?? (words === text ? null : read(words, asked));

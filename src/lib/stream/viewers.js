@@ -28,6 +28,8 @@ const COMMANDS = [
   ["in", /^!(?:in|dabei)$/],
   ["info", /^!(?:quiz|privacy|datenschutz)$/],
 ];
+/** Whatever is longer than this is none of them, so nobody has to look at it. */
+const LONGEST = 30;
 
 /** Who has written something in the last five minutes is there. */
 const HERE = 5 * 60_000;
@@ -38,7 +40,7 @@ const FOUND = 20;
 
 /** What a message tells the game itself: "out", "in", "info", or nothing. */
 export function commandOf(text) {
-  const said = tidy(text);
+  const said = text.length > LONGEST ? "" : tidy(text);
   return COMMANDS.find(([, words]) => words.test(said))?.[0] ?? null;
 }
 

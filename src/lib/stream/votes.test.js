@@ -270,6 +270,12 @@ it("reads a line that was sent twice, although some programs have put a sign beh
   }
 });
 
+it("isn't kept busy by lines that are written to do that", () => {
+  // (the second one becomes eighteen times as long when it is read. A few thousand of those, and the page stood still)
+  for (const line of ["x".repeat(201), "\uFDFA".repeat(12)])
+    expect(vote({ phase: "text", answers: [line] }, line)).toBe(null);
+});
+
 it("reads nothing where nothing is asked", () => {
   for (const phase of ["idle", "lobby", undefined, "constructor"]) expect(vote({ phase }, "B")).toBe(null);
 });
