@@ -119,7 +119,7 @@ function Pages({ room, onHere, kept, keep, foot }) {
               <Wordmark className="text-3xl sm:text-4xl" />
             </div>
             <span className={`flex items-center p-1 ${PANE}`}>
-              <LanguageToggle />
+              <LanguageToggle className="text-stone-700! dark:text-stone-100!" />
               <ThemeToggle />
             </span>
           </header>

@@ -493,6 +493,7 @@ export default function ShowPad(props) {
           key={`${qKey}-${asked}`}
           answer={myPin && !hidden ? { lat: myPin.lat, lng: myPin.lng, label: me.name } : undefined}
           onPick={mine.placePin}
+          steady={hideMine} // (or after one look through the eye, the pin would be known by the middle of the map)
           tileLayer={mine.mapTile}
           className="h-full w-full"
         />

@@ -68,15 +68,15 @@ export default function SeatNotice({
           <Words key={says} text={t(text)} />
         </h2>
         {says === "waiting" && <LetterTiles letters={word} className="mb-4 mt-5" />}
-        <p className="mt-2 text-pretty text-stone-700 dark:text-stone-200">{t(`${text}.why`)}</p>
+        <p className="mt-2 text-balance text-stone-700 dark:text-stone-200">{t(`${text}.why`)}</p>
         {BACK_IN[kind] && (
           <KnockButton className="mt-5" busy={busy} deaf={deaf} onClick={onBack}>
             {t(`show.seat.notice.${BACK_IN[kind]}`)}
           </KnockButton>
         )}
         {onChange && (
-          <div className="mt-4 flex items-center justify-center gap-4 border-t border-stone-200 pt-4 text-left dark:border-stone-700">
-            <p className="min-w-0 flex-1 text-pretty text-sm leading-snug text-stone-600 wrap-anywhere dark:text-stone-300">
+          <div className="mt-4 flex items-center gap-x-4 gap-y-3 border-t border-stone-200 pt-4 text-left max-sm:flex-col max-sm:text-center dark:border-stone-700">
+            <p className="min-w-0 flex-1 text-balance text-sm leading-snug text-stone-600 wrap-anywhere dark:text-stone-300">
               {says === "waiting" ? t(`${text}.other`) : [name, channel].filter(Boolean).join(" · ")}
             </p>
             <Button variant="outline" className="shrink-0 px-3 py-2 text-sm" onClick={onChange}>

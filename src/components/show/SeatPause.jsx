@@ -53,10 +53,12 @@ export default function SeatPause({ card, until = null, hostNow, look, result = 
         {card === "thanks" && result && (
           <p className="mt-3 text-lg font-semibold">
             {t("show.seat.result", { place: result.place + 1, of: result.of })}{" "}
-            <span className="text-stone-600 dark:text-stone-300">({counted(t, "show.seat.points", result.score)})</span>
+            <span className="whitespace-nowrap text-stone-600 dark:text-stone-300">
+              ({counted(t, "show.seat.points", result.score)})
+            </span>
           </p>
         )}
-        <p className="mt-3 text-pretty text-stone-700 dark:text-stone-200">
+        <p className="mt-3 text-balance text-stone-700 dark:text-stone-200">
           {t(left === 0 ? "show.seat.pause.soon" : `show.seat.pause.${says}.why`)}
         </p>
       </div>

@@ -124,7 +124,8 @@ export default function SeatForm({ kept, busy, deaf, onLook, onAsk }) {
         </label>
       </div>
 
-      <fieldset aria-labelledby={`${id}-look`} className="min-w-0 md:row-span-2">
+      {/* (some of the characters wear tall hats) */}
+      <fieldset aria-labelledby={`${id}-look`} className="min-w-0 max-md:mt-3 md:row-span-2">
         <div className="mb-3 flex items-center gap-3">
           {/* it hops whenever it gets a new look */}
           <Avatar key={look.emoji + look.color} {...look} name={name} size={60} className="qn-hop shadow-sm" />
