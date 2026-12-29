@@ -198,6 +198,13 @@ describe("words", () => {
     all(paris, ["WWWWWW", "w w w", "FF", "AAAAAAAAH", "ooooo"], null);
     for (const text of ["X", "AA", "Zoo"]) expect(vote(paris, text)).toBe(text);
   });
+  it("are no faces and no hearts, also if the answer is what those are made of", () => {
+    const short = { phase: "buzz", answers: ["D", "Three"] };
+    all(short, ["D:", ":D", ":-D", "=D", ">:D", ":3", ">:3", "<3", "<333"], null);
+    expect(vote(short, ":D", "  ")).toBe(null); // (Twitch has a picture for this one)
+    for (const text of ["d", "D!", "(D)", "3", "#3", "three"]) expect(vote(short, text)).toBe(text);
+    expect(vote({ phase: "buzz", answers: ["C:"] }, "c:")).toBe("c:");
+  });
 
   it("are always an answer if they are the answer", () => {
     expect(vote({ phase: "text", answers: ["LOL"] }, "lol")).toBe("lol");

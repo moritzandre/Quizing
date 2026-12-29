@@ -224,6 +224,13 @@ const OPENING =
 const GREETING =
   /^(?:h+i+|he+y+o?|hello+|hallo+|hallöchen|huhu+|moin(?:sen)?|servus|gr[üu]ezi|gr(?:ü|ue)(?:ß|ss) (?:dich|euch|gott)|(?:(?:liebe|viele) )?gr(?:ü|ue)(?:ß|ss)e|greetings|yo+|hola|['’]?n?['’]?abend|guten? (?:morgen|tag|abend|nacht)|good (?:morning|evening|night)|gn8?|wb|welcome|willkommen|bye+|cya|ciao|tschüss?i?|o7)(?: (?:all|alle|an|to|chat|everyone|everybody|guys|there|back|leute|zusammen|zurück|hi|moin))*(?: (?:from|aus) .+)?$|(?:^| )raid(?: |$)/;
 
+/** ":D" is no D and ":3" no 3, whatever is asked, unless it is exactly that: "C:" may be a drive. */
+const FACE = /^(?:>?[:;=<]-?(?:[a-z]|3+)|[a-z][:;=])$/;
+const isFace = (text, answers) => {
+  const low = tidy(text);
+  return FACE.test(low) && !answers.some((answer) => tidy(answer) === low);
+};
+
 /** The text without invisible characters, in one line. */
 const inOneLine = (s) =>
   String(s ?? "")
@@ -234,8 +241,9 @@ const isChatter = (low) =>
   !low || /^[!/]/.test(low) || low.includes("@") || [LINK, NOISE, GREETING].some((kind) => kind.test(low));
 
 function readWords(text, { answers = [] }, whole) {
+  if (isFace(text, answers) || (whole !== text && isFace(whole, answers))) return null;
   const said = inOneLine(text);
-  // whatever it looks like: an answer may be "LOL", or the name of an emote, or ten words long
+  // whatever else it looks like: an answer may be "LOL", or the name of an emote, or ten words long
   if (isRight(said, answers)) return said;
   if (whole !== text && isRight(inOneLine(whole), answers)) return inOneLine(whole);
   const low = tidy(said).replace(/[.!?, ]+$/, "");
