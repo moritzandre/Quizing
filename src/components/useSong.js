@@ -55,18 +55,38 @@ export function useEars(url) {
   return ears;
 }
 
+/** How long a file is (s). Infinity = that isn't known (yet). @param {boolean} asked It is looked up only then. */
+function useLength(url, asked) {
+  const [got, setGot] = useState(null);
+  useEffect(() => {
+    if (!url || !asked) return;
+    const file = new Audio();
+    file.preload = "metadata";
+    file.onloadedmetadata = () => setGot({ url, long: file.duration });
+    file.src = url;
+    return () => {
+      file.onloadedmetadata = null;
+    };
+  }, [url, asked]);
+  return got && got.url === url ? got.long : Infinity;
+}
+
 /**
  * @param {object} clip
  * @param {{n: number, action: string}|null} clip.transport What the host's buttons did last.
  * @param {number|null} [clip.start] The clip's first and last second; without a last one it just goes on.
  * @param {number|null} [clip.end]
+ * @param {string|null} [clip.url] The file, for the page that operates the clip: while people play from home, it has to know
+ *   where that ends (lib/stream/clips.js).
  * @param {boolean} [clip.replays] The answer is out, and with it the clip plays once more by itself.
  * @param {object} clip.about `hostNow`, `onThere` and `onHeard`, see useClipTime.
  * @returns {{playing: boolean, clock: () => number}} `clock` = how many seconds of it have been heard.
  */
-export function useDistantClip({ transport, start, end, replays = false, ...about }) {
+export function useDistantClip({ transport, start, end, url = null, replays = false, ...about }) {
+  const timed = isTimed(transport);
   const lo = start || 0;
-  const long = end != null && end > lo ? end - lo : Infinity;
+  const all = useLength(url, timed) - lo;
+  const long = Math.min(end != null && end > lo ? end - lo : Infinity, all);
   const run = useRef({ from: 0, since: null }); // seconds heard before the moment `since`
   const limit = useRef(long);
   limit.current = long;
@@ -80,12 +100,11 @@ export function useDistantClip({ transport, start, end, replays = false, ...abou
     run.current = { from, since: null };
     setSince(null);
   }, []);
-  const timed = isTimed(transport);
-  const { there, heard } = useClipTime({
+  const { there, heard, moved } = useClipTime({
     ...about,
     transport,
     long: () => long,
-    whole: () => Infinity,
+    whole: () => all,
     at: clock,
     sounds: () => run.current.since != null,
     stand: hold,
@@ -100,6 +119,9 @@ export function useDistantClip({ transport, start, end, replays = false, ...abou
     [heard],
   );
   useEffect(() => there(), [there]); // (there is nothing to load)
+  useEffect(() => {
+    if (all < Infinity) moved(clock()); // (it plays already when that comes out)
+  }, [all, moved, clock]);
 
   useEffect(() => {
     if (timed) return;

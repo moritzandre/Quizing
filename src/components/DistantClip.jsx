@@ -13,8 +13,8 @@ import { useDistantClip } from "./useSong.js";
 /** Takes what every player takes (see MediaPlayer); `url` is null where there is no file. */
 export default function DistantClip({ url, start, end, transport, onTransport, controls, reverse = false, ...more }) {
   const { cover, hostNow, onThere, onHeard } = more;
-  const replays = reverse && cover.revealed;
-  const { playing, clock } = useDistantClip({ transport, start, end, replays, hostNow, onThere, onHeard });
+  const about = { url: onTransport ? url : null, replays: reverse && cover.revealed, hostNow, onThere, onHeard };
+  const { playing, clock } = useDistantClip({ transport, start, end, ...about });
   const lo = start || 0;
   return (
     <div className="flex h-full w-full flex-col">
