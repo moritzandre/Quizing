@@ -178,13 +178,16 @@ export function layRoad({ W, H }, long = VEHICLE) {
 
   // The vehicle runs ahead a little when it sets off, then the camera catches up.
   const ahead = Math.max(3, Math.min(W * 0.1, (W - VEHICLE) / 2 - 15));
+  // Uphill, all heads are farther back than the wheels. A phone has no room for that behind the wagon, but in front.
+  const lean = upright ? clamp(W - ROOM - VEHICLE / 2 - 2 - seat, 0, 20) : 0;
   const dip = upright ? Math.round(H * 0.12) : 0;
   const lift = Math.round(hill * 0.62);
   const cameraAt = (t) => {
     const place =
       rest +
       (seat - rest) * smooth(TIMES.go + 0.5, TIMES.summer + 0.6, t) +
-      ahead * smooth(TIMES.go, TIMES.go + 0.7, t) * (1 - smooth(TIMES.go + 0.8, TIMES.summer + 0.5, t));
+      ahead * smooth(TIMES.go, TIMES.go + 0.7, t) * (1 - smooth(TIMES.go + 0.8, TIMES.summer + 0.5, t)) +
+      lean * smooth(TIMES.winter, 8.6, t);
     // it doesn't notice that the wheels slip: that is what makes the wagon slide back on the screen
     const x = cruise(t) - lurch * smooth(TIMES.go, TIMES.go + 0.3, t) - 2 * slip * smooth(8.2, 9.2, t) - place;
     const down = dip * smooth(TIMES.go + 0.2, TIMES.summer, t);

@@ -147,9 +147,12 @@ const showAt = (t) => ({
 
 /* ---- the landing ---- */
 
-/** How far the wagon still rolls after the landing, and how fast: for a moment as fast as that, then it brakes. */
+/**
+ * How far the wagon still rolls after the landing, and how fast: for a moment as fast as that, then it brakes. (On a
+ * phone it is about as long as the screen is wide, and whoever sits at the back wants to be seen, too.)
+ */
 const rollOf = (W) => {
-  const far = clamp(W * 0.15, 34, 90);
+  const far = W < 230 ? W * 0.12 : clamp(W * 0.15, 34, 90);
   return { far, v: far / (BRAKE - LAND + (STOP - BRAKE) / 2) };
 };
 
@@ -220,7 +223,8 @@ export function layDrive({ W, H }, road, sun) {
     const [x0, x1] = [rearAt(JUMP, length), goal.x - far];
     const [v0, v1] = [rate((t) => rearAt(t, length), JUMP) * aloft, v * aloft];
     const curve = (f) => (1 - f) ** 2 * ((1 + 2 * f) * x0 + f * v0) + f * f * ((3 - 2 * f) * x1 - (1 - f) * v1);
-    const middle = W * (upright ? 0.5 : 0.47) - length / 2;
+    // (it leans back, so all faces are farther to the left than the wheels; and the tractor's nose has to stay in sight)
+    const middle = upright ? Math.min(W * 0.54 - length / 2, W - 3 - length * 0.95) : W * 0.47 - length / 2;
     return curve(u) + (middle - curve(0.5)) * 16 * (u * (1 - u)) ** 2;
   };
 

@@ -100,6 +100,23 @@ describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
     }
   });
 
+  it("loses nobody at the edge of the screen on the hill and in the air, if the wagon fits on it at all", () => {
+    for (const n of CREWS.slice(1)) {
+      const { long, seats } = wagonPlan(n);
+      if (long + GAP + NOSE + 8 > W) continue;
+      const at = during(n);
+      for (let t = TIMES.winter; t < TIMES.end; t += 0.05) {
+        const { cart, tractor } = at(t);
+        // (where it comes down it has to roll on a little, and on a phone that costs the last one half a second)
+        const out = t > 10.2 && t < TIMES.brake[0] ? 16 : 5;
+        const last = Math.min(...seats.map(({ x, y }) => onto(cart, x, y)[0]));
+        if (last < -out) expect.fail(`the last one of ${n} is at ${last} at ${t} s`);
+        const nose = onto(tractor, NOSE, 0)[0];
+        if (nose > W) expect.fail(`the nose is at ${nose} at ${t} s, ${n} players`);
+      }
+    }
+  });
+
   it("ends with a bag of seeds that leaves the picture at the top, in the middle", () => {
     const top = [W / 2, -0.2 * Math.min(W, H)];
     const last = bagAt(THROW - 0.001, [W * 0.6, H * 0.7], top);
