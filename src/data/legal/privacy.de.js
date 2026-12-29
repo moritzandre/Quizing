@@ -142,7 +142,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "guest",
                 name: "Als Gast oder Mod einer Show",
-                more: "dein Link, eine zufällige Nummer, Name, Kanal und Figur, wie weit du an der Tür gekommen bist und welche Kamera du eingeschaltet hast",
+                more: "dein Link, eine zufällige Nummer, Name, Kanal, Figur und Einstellungen, wie weit du an der Tür gekommen bist und welche Kamera du eingeschaltet hast",
                 cells: [
                   "damit der Host dich nach einem Neuladen wiedererkennt, deine Kamera dann von allein wieder angeht und du beim nächsten Mal nichts neu eintippst",
                   "der Link und die Kamera höchstens, bis du den Tab schließt, alles andere, bis du es löschst",
@@ -263,7 +263,7 @@ export function privacy({ operator, database, login }) {
             : ""
         } Ein Spitzname reicht. Von den Zuschauern siehst du nur Summen.`,
         "Die Räume von Shows sind verschlüsselt. Die beiden [öffentlichen Server](#/privacy/home) erfahren weiterhin die IP-Adresse deines Geräts, aber nicht, was gespielt wird. Lesen kann das nur, wer einen Link zur Show hat. Gib deinen also nicht weiter und zeig ihn nicht im Stream.",
-        "Auf dieser Seite geht deine Kamera erst an, wenn du auf den Knopf dafür drückst, und sie sendet nie Ton. Das Bild läuft über [VDO.Ninja](#/privacy/others). Nach einem Neuladen geht sie von allein wieder an. Aus ist sie, sobald du sie ausschaltest, den Tab schließt oder der Host die Show beendet.",
+        "Auf dieser Seite geht deine Kamera erst an, wenn du auf den Knopf dafür drückst, und sie sendet nie Ton. Dann ist sie in jedem Stream zu sehen, der das Bild der Show zeigt: beim Host und bei Gästen, die selbst streamen. Das Bild läuft über [VDO.Ninja](#/privacy/others). Nach einem Neuladen geht sie von allein wieder an. Aus ist sie, sobald du sie ausschaltest, den Tab schließt oder der Host die Show beendet.",
         "Deine Seite misst mit, wie lange Nachrichten unterwegs sind, damit der Buzzer für alle fair ist, und der Host sieht, ob bei dir alles läuft. Beendet er die Show, vergisst sein Browser dich.",
         { h: "Als Host" },
         "Für deine Show bist du verantwortlich, auch gegenüber den Leuten im Chat. Du entscheidest, welche Chats mitspielen und ob Namen im Bild stehen. Stell deshalb den Infotext aus dem Studio in ein Panel unter deinem Stream und pinn die Zeile zum Mitspielen an. Dann weiß jeder, was passiert und wie er rauskommt.",

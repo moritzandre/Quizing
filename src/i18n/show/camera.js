@@ -7,7 +7,7 @@ export const CAMERA = {
     // ---- a line in the lobby and in the settings ----
     "show.camera.line": "Show yourself in the show",
     "show.camera.yes":
-      "Then all the viewers see you. Your picture goes through the servers of VDO.Ninja, without sound. Only from the age of 16.",
+      "Then all the viewers see you, those of the other streamers as well. Your picture goes through the servers of VDO.Ninja, without sound. Only from the age of 16.",
     "show.camera.more": "More about that",
     "show.camera.switchOn": "Switch on the camera",
     "show.camera.starting": "Your camera is just starting",
@@ -88,7 +88,7 @@ export const CAMERA = {
     // ---- a line in the lobby and in the settings ----
     "show.camera.line": "Zeig dich in der Show",
     "show.camera.yes":
-      "Dann sehen dich alle Zuschauer. Dein Bild läuft über die Server von VDO.Ninja, ohne Ton. Erst ab 16 Jahren.",
+      "Dann sehen dich alle Zuschauer, auch die der anderen Streamer. Dein Bild läuft über die Server von VDO.Ninja, ohne Ton. Erst ab 16 Jahren.",
     "show.camera.more": "Mehr dazu",
     "show.camera.switchOn": "Kamera einschalten",
     "show.camera.starting": "Deine Kamera geht gerade an",

@@ -144,7 +144,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "guest",
                 name: "As a guest or mod of a show",
-                more: "your link, a random number, name, channel and character, how far you have got at the door, and which camera you have switched on",
+                more: "your link, a random number, name, channel, character and settings, how far you have got at the door, and which camera you have switched on",
                 cells: [
                   "so that the host recognises you after a reload, your camera then comes back on by itself, and next time you needn't type it all again",
                   "the link and the camera until you close the tab at the latest, everything else until you delete it",
@@ -262,7 +262,7 @@ export function privacy({ operator, database, login }) {
             : ""
         } A nickname will do. Of the viewers, you only see totals.`,
         "The rooms of shows are encrypted. The two [public servers](#/privacy/home) still learn your device's IP address, but not what is being played. Only people with a link to the show can read that. So don't pass yours on, and don't show it in the stream.",
-        "On this page, your camera only goes on when you press the button for it, and it never sends any sound. The picture goes through [VDO.Ninja](#/privacy/others). After a reload it comes back on by itself. It is off as soon as you switch it off, close the tab, or the host ends the show.",
+        "On this page, your camera only goes on when you press the button for it, and it never sends any sound. Then it can be seen in every stream that shows the show's picture: the host's, and those of guests who stream as well. The picture goes through [VDO.Ninja](#/privacy/others). After a reload it comes back on by itself. It is off as soon as you switch it off, close the tab, or the host ends the show.",
         "Your page also measures how long messages take, so that the buzzer is fair for everybody, and the host sees whether everything works for you. When they end the show, their browser forgets you.",
         { h: "As the host" },
         "You are responsible for your show, towards the people in the chat as well. You decide which chats play along and whether names are shown on screen. So put the info text from the studio into a panel below your stream, and pin the line on how to play. Then everybody knows what is going on and how to get out.",
