@@ -415,11 +415,14 @@
     --qn-wood-deep: #100a06;
     --qn-sunk: rgb(11 7 5 / 0.4);
   }
-  .farm button:hover {
-    --qn-wood: #d9a25c;
-  }
-  .farm.dark button:hover {
-    --qn-wood: #a9763f;
+  /* (a finger stays "over" what it has touched: on a guest's covered pad, that would tell the answer) */
+  @media (hover: hover) {
+    .farm button:hover {
+      --qn-wood: #d9a25c;
+    }
+    .farm.dark button:hover {
+      --qn-wood: #a9763f;
+    }
   }
   .farm :is(.border, .border-2):where(:not(.qn-panel, .qn-headline, .qn-frame, .border-dashed, .border-transparent)) {
     --qn-rim: var(--qn-wood);

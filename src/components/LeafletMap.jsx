@@ -117,6 +117,7 @@ const wrapLng = (lng) => round4(((((lng + 180) % 360) + 360) % 360) - 180);
  *   markers. `face` = what there is to see in this place, instead of a pin, or a dot with a name.
  * @param {boolean} [props.showLines] Draw guess→answer lines and fit all into view.
  * @param {(lat:number,lng:number)=>void} [props.onPick] Click handler to place a pin.
+ * @param {boolean} [props.steady] The map stays where somebody has moved it, whatever pin appears on it.
  * @param {"map"|"satellite"} [props.tileLayer] Base layer; satellite ignores the theme.
  * @param {boolean} [props.search] Show a place-search box (sets the pin via onPick).
  * @param {(name:string)=>void} [props.onSearchName] Receives a chosen place's short name.
@@ -132,6 +133,7 @@ export default function LeafletMap({
   guesses = [],
   showLines = false,
   onPick,
+  steady = false,
   tileLayer = "map",
   search = false,
   onSearchName,
@@ -323,11 +325,11 @@ export default function LeafletMap({
       if (room) map.invalidateSize({ pan: false }); // (names that have come below it have made it lower just now)
       map.fitBounds(L.latLngBounds(pts).pad(room ? 0 : 0.3), { maxZoom: 6, ...(room && clearOf(room)), ...move });
       didCenterRef.current = true;
-    } else if (!didCenterRef.current && pts.length) {
+    } else if (!steady && !didCenterRef.current && pts.length) {
       map.setView(pts[0], Math.max(map.getZoom(), 4), move);
       didCenterRef.current = true;
     }
-  }, [answer, guesses, showLines]);
+  }, [answer, guesses, showLines, steady]);
 
   // Place search via the free OpenStreetMap Nominatim service (submit-driven to
   // respect the ~1 req/s usage policy; the browser sends a Referer for them).
