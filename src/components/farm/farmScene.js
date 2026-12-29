@@ -181,11 +181,13 @@ function settle(v, garden, goesOn) {
 /** The wind brings a valley, and the first leaves come out of the ground behind it. */
 function blow(from, to) {
   const { t } = now;
-  const own = startGust(from, to, t, round * 7);
-  gust = own;
+  gust = startGust(from, to, t, round * 7);
+  // (this is all that the garden may know of the gust: that knows the valley before, whose garden would know its own gust,
+  // and so on, and no valley would ever be forgotten)
+  const { arrival } = gust;
   settle(
     to,
-    newGarden("sown", t, (x) => own.arrival(x) + 0.3),
+    newGarden("sown", t, (x) => arrival(x) + 0.3),
     true,
   );
 }

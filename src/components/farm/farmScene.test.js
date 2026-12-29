@@ -1,3 +1,6 @@
+import { setImmediate as breathe } from "node:timers/promises";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEPARTURE, LAUNCH } from "../../lib/launch.js";
 import { SEASONS, seasonAt } from "./seasons.js";
@@ -200,6 +203,33 @@ describe("another round", { timeout: 60000 }, () => {
     expect(worn).toEqual(times(0, 1, 3));
     expect(since[2] - since[1]).toBeGreaterThan(2); // there is time to see the one in between
     expect(odd).toEqual([]);
+  });
+
+  it("lets go of the valley before it: a long evening doesn't need more and more memory", async () => {
+    setFlagsFromString("--expose-gc");
+    const collectGarbage = runInNewContext("gc");
+    const valleys = [];
+    vi.doMock("./farmPainter.js", async (load) => {
+      const real = await load();
+      const startValley = (...args) => {
+        const job = real.startValley(...args);
+        valleys.push(new WeakRef(job.valley));
+        return job;
+      };
+      return { ...real, startValley };
+    });
+    await open(TV);
+    emitCue("here", { n: 0 });
+    play(1);
+    for (const n of [1, 2, 3]) {
+      emitCue("warp", { n });
+      play(5, 12);
+    }
+    await breathe();
+    collectGarbage();
+    // what is left is where everybody is, and what is painted already for the round after it
+    expect(valleys.map((one) => !!one.deref())).toEqual([false, false, false, true, true]);
+    vi.doUnmock("./farmPainter.js");
   });
 
   it("comes in spite of nightfall, and night in spite of a gust", async () => {
