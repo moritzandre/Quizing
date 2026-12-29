@@ -90,8 +90,14 @@ export function useFit(sizes, dress, again) {
   const seen = useRef(false);
   const tell = useContext(Resized);
   useEffect(() => {
-    seen.current = true;
-    setSettled(true);
+    // (React runs this as soon as the first size is found: that is before anybody has seen anything)
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        seen.current = true;
+        setSettled(true);
+      });
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
   useLayoutEffect(() => {
     const root = ref.current;
