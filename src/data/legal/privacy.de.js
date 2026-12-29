@@ -142,17 +142,17 @@ export function privacy({ operator, database, login }) {
               {
                 group: "guest",
                 name: "Als Gast oder Mod einer Show",
-                more: "dein Link, eine zufällige Nummer, Name, Kanal und Figur, und wie weit du an der Tür gekommen bist",
+                more: "dein Link, eine zufällige Nummer, Name, Kanal und Figur, wie weit du an der Tür gekommen bist und welche Kamera du eingeschaltet hast",
                 cells: [
-                  "damit der Host dich nach einem Neuladen wiedererkennt und du beim nächsten Mal nichts neu eintippst",
-                  "der Link, bis du den Tab schließt, alles andere, bis du es löschst",
+                  "damit der Host dich nach einem Neuladen wiedererkennt, deine Kamera dann von allein wieder angeht und du beim nächsten Mal nichts neu eintippst",
+                  "der Link und die Kamera höchstens, bis du den Tab schließt, alles andere, bis du es löschst",
                 ],
               },
             ],
           },
         },
         { slot: "forget" },
-        "An die Cookies, die YouTube und Spotify setzen, kommt diese Seite nicht heran. Die löschst du in den Einstellungen deines Browsers.",
+        "An das, was YouTube, Spotify und VDO.Ninja in deinem Browser speichern, kommt diese Seite nicht heran. Das löschst du in den Einstellungen deines Browsers.",
       ],
     },
     {
@@ -263,6 +263,7 @@ export function privacy({ operator, database, login }) {
             : ""
         } Ein Spitzname reicht. Von den Zuschauern siehst du nur Summen.`,
         "Die Räume von Shows sind verschlüsselt. Die beiden [öffentlichen Server](#/privacy/home) erfahren weiterhin die IP-Adresse deines Geräts, aber nicht, was gespielt wird. Lesen kann das nur, wer einen Link zur Show hat. Gib deinen also nicht weiter und zeig ihn nicht im Stream.",
+        "Auf dieser Seite geht deine Kamera erst an, wenn du auf den Knopf dafür drückst, und sie sendet nie Ton. Das Bild läuft über [VDO.Ninja](#/privacy/others). Nach einem Neuladen geht sie von allein wieder an. Aus ist sie, sobald du sie ausschaltest, den Tab schließt oder der Host die Show beendet.",
         "Deine Seite misst mit, wie lange Nachrichten unterwegs sind, damit der Buzzer für alle fair ist, und der Host sieht, ob bei dir alles läuft. Beendet er die Show, vergisst sein Browser dich.",
         { h: "Als Host" },
         "Für deine Show bist du verantwortlich, auch gegenüber den Leuten im Chat. Du entscheidest, welche Chats mitspielen und ob Namen im Bild stehen. Stell deshalb den Infotext aus dem Studio in ein Panel unter deinem Stream und pinn die Zeile zum Mitspielen an. Dann weiß jeder, was passiert und wie er rauskommt.",
@@ -340,7 +341,7 @@ export function privacy({ operator, database, login }) {
       id: "others",
       title: "Welche anderen Firmen bekommen etwas mit?",
       body: [
-        "Manches, was auf dem Bildschirm steht, liegt auf fremden Servern. Wer dort etwas lädt, verrät ihnen immer seine IP-Adresse, seinen Browser, die Uhrzeit und dass die Anfrage von dieser Seite kommt, aber nie den Code eures Raums. Gefragt wirst du vorher nicht. Wer das nicht möchte, spielt Quizze ohne Clips, Karten und verlinkte Bilder.",
+        "Manches, was auf dem Bildschirm steht, liegt auf fremden Servern. Wer dort etwas lädt, verrät ihnen immer seine IP-Adresse, seinen Browser, die Uhrzeit und dass die Anfrage von dieser Seite kommt, aber nie den Code eures Raums. Gefragt wirst du vorher nicht, außer bei deiner Kamera. Wer das nicht möchte, spielt Quizze ohne Clips, Karten und verlinkte Bilder.",
         {
           table: {
             head: ["Wer", "Wann", "Gut zu wissen"],
@@ -407,8 +408,8 @@ export function privacy({ operator, database, login }) {
                 name: "VDO.Ninja",
                 more: "SKINDEEP.AI Inc., Kanada",
                 cells: [
-                  "Nur in Shows, für die der Host die Kameras der Gäste darüber holt",
-                  "Die Bilder laufen über einen Server von VDO.Ninja, damit niemand sonst in der Show deine IP-Adresse erfährt. Erst ab 16 Jahren. [Datenschutzerklärung](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
+                  "Nur in Shows, für die der Host die Kameras der Gäste darüber holt: im Sendebild, sobald ein Gast drin ist, auf deiner Seite als Gast erst, wenn du deine Kamera einschaltest",
+                  "Dein Bild geht verschlüsselt und ohne Ton über einen Server von VDO.Ninja, damit niemand sonst in der Show deine IP-Adresse erfährt. VDO.Ninja hebt das Bild nicht auf, deine IP-Adresse aber meist 7 bis 30 Tage. In deinem Browser merkt es sich gut ein Jahr lang, welche Kamera du genommen hast, und eine Stunde lang, welche Server es dafür gibt. Erst ab 16 Jahren. [Datenschutzerklärung](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
                 ],
               },
             ],
@@ -464,6 +465,12 @@ export function privacy({ operator, database, login }) {
                 more: "und Namen im Bild",
                 cells: [
                   "das berechtigte Interesse des Streamers, mit seinem Publikum zu spielen (Art. 6 Abs. 1 Buchst. f DSGVO)",
+                ],
+              },
+              {
+                name: "Deine Kamera in einer Show",
+                cells: [
+                  "deine Einwilligung: Du schaltest sie selbst ein, und ausschalten kannst du sie jederzeit (Art. 6 Abs. 1 Buchst. a DSGVO)",
                 ],
               },
               ...(login

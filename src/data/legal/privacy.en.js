@@ -144,17 +144,17 @@ export function privacy({ operator, database, login }) {
               {
                 group: "guest",
                 name: "As a guest or mod of a show",
-                more: "your link, a random number, name, channel and character, and how far you have got at the door",
+                more: "your link, a random number, name, channel and character, how far you have got at the door, and which camera you have switched on",
                 cells: [
-                  "so that the host recognises you after a reload, and next time you needn't type it all again",
-                  "the link until you close the tab, everything else until you delete it",
+                  "so that the host recognises you after a reload, your camera then comes back on by itself, and next time you needn't type it all again",
+                  "the link and the camera until you close the tab at the latest, everything else until you delete it",
                 ],
               },
             ],
           },
         },
         { slot: "forget" },
-        "This page can't get at the cookies that YouTube and Spotify set. You delete those in your browser's settings.",
+        "This page can't get at what YouTube, Spotify and VDO.Ninja store in your browser. You delete that in your browser's settings.",
       ],
     },
     {
@@ -262,6 +262,7 @@ export function privacy({ operator, database, login }) {
             : ""
         } A nickname will do. Of the viewers, you only see totals.`,
         "The rooms of shows are encrypted. The two [public servers](#/privacy/home) still learn your device's IP address, but not what is being played. Only people with a link to the show can read that. So don't pass yours on, and don't show it in the stream.",
+        "On this page, your camera only goes on when you press the button for it, and it never sends any sound. The picture goes through [VDO.Ninja](#/privacy/others). After a reload it comes back on by itself. It is off as soon as you switch it off, close the tab, or the host ends the show.",
         "Your page also measures how long messages take, so that the buzzer is fair for everybody, and the host sees whether everything works for you. When they end the show, their browser forgets you.",
         { h: "As the host" },
         "You are responsible for your show, towards the people in the chat as well. You decide which chats play along and whether names are shown on screen. So put the info text from the studio into a panel below your stream, and pin the line on how to play. Then everybody knows what is going on and how to get out.",
@@ -337,7 +338,7 @@ export function privacy({ operator, database, login }) {
       id: "others",
       title: "Which other companies learn something about me?",
       body: [
-        "Some of what you see on the screen is kept on other people's servers. Loading something from there always tells them your IP address, your browser, the time and that the request comes from this page, but never the code of your room. You aren't asked beforehand. If you don't want that, play quizzes without clips, maps and linked pictures.",
+        "Some of what you see on the screen is kept on other people's servers. Loading something from there always tells them your IP address, your browser, the time and that the request comes from this page, but never the code of your room. You aren't asked beforehand, except about your camera. If you don't want that, play quizzes without clips, maps and linked pictures.",
         {
           table: {
             head: ["Who", "When", "Good to know"],
@@ -404,8 +405,8 @@ export function privacy({ operator, database, login }) {
                 name: "VDO.Ninja",
                 more: "SKINDEEP.AI Inc., Canada",
                 cells: [
-                  "Only in shows for which the host gets the guests' cameras from there",
-                  "The pictures go through a server of VDO.Ninja, so that nobody else in the show learns your IP address. Only from the age of 16. [Privacy policy](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
+                  "Only in shows for which the host gets the guests' cameras from there: in the broadcast picture as soon as there is a guest, on your own page as a guest only once you switch on your camera",
+                  "Your picture goes through a server of VDO.Ninja, encrypted and without sound, so that nobody else in the show learns your IP address. VDO.Ninja doesn't keep the picture, but it does keep your IP address, usually for 7 to 30 days. In your browser it remembers for a good year which camera you have used, and for an hour which servers there are for it. Only from the age of 16. [Privacy policy](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
                 ],
               },
             ],
@@ -458,6 +459,12 @@ export function privacy({ operator, database, login }) {
                 name: "A chat that plays along",
                 more: "and names on screen",
                 cells: ["the streamer's legitimate interest in playing with their audience (Art. 6(1)(f) GDPR)"],
+              },
+              {
+                name: "Your camera in a show",
+                cells: [
+                  "your consent: you switch it on yourself, and you can switch it off at any time (Art. 6(1)(a) GDPR)",
+                ],
               },
               ...(login
                 ? [
