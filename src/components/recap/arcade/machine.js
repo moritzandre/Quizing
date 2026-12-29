@@ -27,8 +27,11 @@ import { FACE, colorOf, faceOf } from "../../pixelFace.js";
 import { shade } from "../../pixelSprites.js";
 import { createParticles } from "../../scene/particles.js";
 import { between, clamp, rasterise } from "../../scene/pixelTools.js";
-import { MIN_FRAME } from "../../scene/stage.js";
+import { MIN_FRAME, hasRoom } from "../../scene/stage.js";
 import { phaseFor } from "../recapShared.js";
+
+/** With less than that (pixels on the screen) there is no game: not even the pond of the fishing game would have any water. */
+const SMALLEST = 64;
 
 /**
  * @typedef {object} Cabinet The machine as it stands in one edition.
@@ -129,7 +132,7 @@ export function playGame(canvas, game, players, { cabinet, clock, round, onScore
   const fit = () => {
     const cw = holder.clientWidth;
     const ch = holder.clientHeight;
-    if (!cw || !ch) return;
+    if (!hasRoom(cw, ch, SMALLEST)) return;
     const need = game.needs(n, cw / ch);
     const half = devicePixelRatio >= 2 ? 2 : 1; // a phone shows half pixels just as sharply
     const px = clamp(Math.floor(Math.min(cw / need.w, ch / need.h) * half) / half, 1, 8);

@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { clamp } from "./pixelTools.js";
 import { createMusic } from "./music.js";
 import { playCanvas } from "./playCanvas.js";
-import { wantsStill } from "./stage.js";
+import { hasRoom, wantsStill } from "./stage.js";
 
 /**
  * @param {object} props
@@ -40,7 +40,7 @@ export default function SongCanvas({ stage, read, playing, backwards = false, re
   }, []);
 
   const { w = 0, h = 0 } = size || {};
-  const zoom = Math.min(h / stage.H, w / stage.MIN); // screen pixels per art pixel
+  const zoom = hasRoom(w, h) ? Math.min(h / stage.H, w / stage.MIN) : 0; // screen pixels per art pixel
   const W = zoom > 0 ? Math.round(w / zoom) : 0;
   // a still picture has to be painted again when something is different
   const moment = wantsStill() ? `${playing}-${revealed}` : "";

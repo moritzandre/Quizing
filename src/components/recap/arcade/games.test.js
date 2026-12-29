@@ -127,4 +127,13 @@ describe.each(GAMES)("%s: %s", { timeout: 60_000 }, (...game) => {
     expect(play(game, players, PHONE, TV)).toEqual(players.map((one) => one.to));
     expect(odd.slice(0, 3)).toEqual([]);
   });
+
+  it("waits until its window has any size to speak of, and goes well in the smallest one", () => {
+    const players = CROWDS["two players, one of whom has lost points"];
+    const [no, hardly] = [2, 64].map((px) => ({ clientWidth: px, clientHeight: px }));
+    expect(play(game, players, no)).toEqual(players.map((one) => one.from));
+    expect(play(game, players, no, PHONE)).toEqual(players.map((one) => one.to));
+    expect(play(game, players, hardly)).toEqual(players.map((one) => one.to));
+    expect(odd.slice(0, 3)).toEqual([]);
+  });
 });

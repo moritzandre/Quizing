@@ -147,6 +147,27 @@ describe("how fine the canvas is", () => {
   });
 });
 
+describe("a window that is hardly there", () => {
+  it("gets its landscape once it is open, and keeps it when it is pushed together for a moment", () => {
+    const painted = [];
+    const canvas = canvasIn(1280, 2);
+    const paint = (W, H, night) => (painted.push(`${W}x${H}`), { W, H, night });
+    const stop = createStage({ paint, step() {}, draw() {} }).attach(canvas);
+    const frame = (width, height) => {
+      Object.assign(canvas.parentElement, { clientWidth: width, clientHeight: height });
+      now += 20;
+      next(now);
+      return painted.splice(0).join();
+    };
+    expect(frame(1280, 2)).toBe("");
+    expect(frame(1280, 720)).toBe("427x240");
+    expect(frame(1280, 0)).toBe("");
+    expect(frame(1280, 720)).toBe("");
+    expect(canvas.style).toEqual({ width: "1281px", height: "720px" });
+    stop();
+  });
+});
+
 describe("a scenery behind another scene of OBS", () => {
   let stop;
   let news; // what the show was told, and when it was painted anew

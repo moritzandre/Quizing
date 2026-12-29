@@ -40,6 +40,9 @@ export const wantsStill = isStill;
 /** How many screen pixels an art pixel covers on a box of this size. */
 export const artPixel = (w, h) => clamp(Math.round(Math.min(w, h) / 270), 2, 5);
 
+/** Whether there is any room to paint in. A window that is just being laid out may be next to nothing for a moment. */
+export const hasRoom = (w, h, least = 40) => Math.min(w, h) >= least;
+
 /**
  * @param {object} show What is played on this stage. `W`×`H` is the size in art pixels.
  * @param {(W: number, H: number, night: boolean) => object} show.paint Paints the still
@@ -100,7 +103,7 @@ export function createStage(show) {
     const holder = layer.canvas.parentElement;
     const cw = holder?.clientWidth;
     const ch = holder?.clientHeight;
-    if (!cw || !ch) return false;
+    if (!hasRoom(cw, ch)) return false;
     const px = artPixel(cw, ch);
     const sub = subFor(px);
     const W = Math.ceil(cw / px);
