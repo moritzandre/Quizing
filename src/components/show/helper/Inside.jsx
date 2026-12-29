@@ -172,7 +172,7 @@ export default function Inside({ room, dock, onLeave }) {
   if (!isBeside)
     return (
       <div className="flex min-h-full flex-col">
-        <Glide className={`mx-auto w-full max-w-lg flex-1 ${dock ? "p-2" : "px-3 pb-3 pt-9"}`}>
+        <Glide className={`mx-auto w-full max-w-lg flex-1 ${dock ? "p-2 farm:pt-4" : "px-3 pb-3 pt-9"}`}>
           {head}
           <CutOff kind={cut} />
           {isAway ? (
@@ -203,7 +203,7 @@ export default function Inside({ room, dock, onLeave }) {
   const isWide = w >= THREE && !!scores;
   return (
     <div className="flex h-full">
-      <Glide className={`qn-scroll min-w-0 flex-1 overflow-y-auto ${dock ? "p-2.5" : "px-5 pb-6 pt-9"}`}>
+      <Glide className={`qn-scroll min-w-0 flex-1 overflow-y-auto ${dock ? "p-2.5 farm:pt-4" : "px-5 pb-6 pt-9"}`}>
         {head}
         <CutOff kind={cut} />
         {flies && !dock ? (
@@ -215,7 +215,7 @@ export default function Inside({ room, dock, onLeave }) {
             className={`mx-auto grid max-w-260 items-start gap-x-6 ${dock ? "" : "mt-3"} ${isWide ? "grid-cols-[minmax(0,1fr)_clamp(22rem,40%,26rem)]" : ""}`}
             onClickCapture={guard}
           >
-            <Glide className="mx-auto flex w-full max-w-xl flex-col gap-3">
+            <Glide className="mx-auto flex w-full max-w-xl flex-col gap-3 farm:gap-4">
               {question}
               {data && hasAnswer && <Answer key="answer" data={data} where={where} asked={askedOf(about)} />}
               {buttons(["round", "rest"])}
@@ -228,7 +228,7 @@ export default function Inside({ room, dock, onLeave }) {
         aria-label={t("show.panel.helper.panel")}
         className={`flex w-88 shrink-0 flex-col border-l border-stone-200 dark:border-stone-700 ${GROUND}`}
       >
-        <Glide className="qn-scroll min-h-0 flex-1 overflow-y-auto p-3">
+        <Glide className="qn-scroll min-h-0 flex-1 overflow-y-auto p-3 farm:pt-4">
           <Pressable cut={cut}>{panel({ answer: false })}</Pressable>
           {foot}
         </Glide>

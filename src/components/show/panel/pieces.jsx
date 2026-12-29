@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { Avatar, Button, FOCUS, cardCls } from "../../ui.jsx";
-import { KEY, TONES } from "./looks.js";
+import { KEY, SIDES, TONES } from "./looks.js";
 import { useKept } from "./useKept.js";
 
 /** How something is doing, at a glance. There are always words beside it. */
@@ -67,7 +67,7 @@ const Title = ({ icon: Icon, children, aside }) => (
 export function Part({ icon, title, aside, className = "", children }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={`${CARD} px-3 py-2.5 ${className}`}>
+    <section aria-labelledby={id} className={`${CARD} ${SIDES} py-2.5 ${className}`}>
       <h2 id={id} className="flex min-h-6 items-center gap-1.5">
         <Title icon={icon} aside={aside}>
           {title}
@@ -91,7 +91,7 @@ export function FoldPart({ name, closed = false, icon, title, aside, className =
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
-          className={`group flex min-h-11 w-full items-center gap-1.5 rounded-2xl px-3 text-left ${FOCUS}`}
+          className={`group flex min-h-11 w-full items-center gap-1.5 rounded-2xl text-left ${SIDES} ${FOCUS}`}
         >
           <Title
             icon={icon}
@@ -111,7 +111,7 @@ export function FoldPart({ name, closed = false, icon, title, aside, className =
           </Title>
         </button>
       </h2>
-      <div id={id} className="-mt-1 px-3">
+      <div id={id} className={`-mt-1 ${SIDES}`}>
         <Fold open={open} className={`pb-2.5 ${className}`}>
           {children}
         </Fold>

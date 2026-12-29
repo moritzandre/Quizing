@@ -8,7 +8,7 @@
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import LiveClock from "../../LiveClock.jsx";
 import { FOCUS, TYPES, cardCls } from "../../ui.jsx";
-import { SMALL } from "../panel/looks.js";
+import { SIDES, SMALL } from "../panel/looks.js";
 
 /** Where it is, and what is being asked, or comes next. */
 function linesOf({ present, stage, type, asking, waiting, standings }, t) {
@@ -28,7 +28,7 @@ export default function Asked({ remote }) {
   const Icon = TYPES[type]?.icon;
   const [place, words] = linesOf(remote, t);
   return (
-    <section className={`${cardCls} qn-arrive min-w-0 px-3 py-2.5`}>
+    <section className={`${cardCls} qn-arrive min-w-0 py-2.5 ${SIDES}`}>
       <p className={`flex min-h-6 items-center gap-1.5 ${SMALL}`}>
         {!waiting && stage !== "end" && Icon && <Icon size={14} className="shrink-0" />}
         <span className="min-w-0 truncate">{place}</span>

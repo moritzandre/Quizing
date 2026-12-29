@@ -9,6 +9,10 @@ export const STRUCK = "text-stone-500 line-through dark:text-stone-400";
 export const FADES_IN = "motion-safe:transition-opacity delay-200 duration-300 starting:opacity-0";
 /** For a Button of the panel. */
 export const KEY = "px-2.5 py-2 text-[13px] leading-tight";
+/** The parts of the panel below each other. (The wooden frames of the farm lie a little outside of their cards.) */
+export const STACK = "flex flex-col gap-2.5 farm:gap-4";
+/** The sides of a card. (And a little inside of them.) */
+export const SIDES = "px-3 farm:px-3.5";
 /** What the panel stands on, where it isn't the scenery. */
 export const GROUND = "bg-stone-50 dark:bg-stone-950";
 

@@ -127,7 +127,7 @@ export default function Air({ data, stage, status, act, now }) {
   const sets = stage && beforeStart(stage) && !cover;
   return (
     <section
-      className={`${cardCls} sticky top-0 z-20 min-w-0 p-2.5 shadow-md transition-colors duration-500 ${
+      className={`${cardCls} sticky top-0 z-20 min-w-0 p-2.5 shadow-md transition-colors duration-500 farm:px-3.5 ${
         cover
           ? "border-amber-400! bg-amber-50! text-amber-950 dark:border-amber-500/60! dark:bg-amber-950! dark:text-amber-50"
           : ""

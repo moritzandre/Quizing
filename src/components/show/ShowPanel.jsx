@@ -29,7 +29,7 @@ import People from "./panel/People.jsx";
 import Talk from "./panel/Talk.jsx";
 import Troubles from "./panel/Troubles.jsx";
 import Viewers from "./panel/Viewers.jsx";
-import { BOXES, KEY } from "./panel/looks.js";
+import { BOXES, KEY, STACK } from "./panel/looks.js";
 import { Careful } from "./panel/pieces.jsx";
 import { useAsked } from "./panel/useAsked.js";
 import { useTroubles } from "./panel/useTroubles.js";
@@ -55,10 +55,10 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
   );
 
   return (
-    <div className="flex flex-col gap-2.5 text-left text-stone-900 dark:text-stone-100">
+    <div className={`${STACK} text-left text-stone-900 dark:text-stone-100`}>
       <Air data={data} stage={asked.stage} status={status} act={act} now={now} />
       <div onClickCapture={guard}>
-        <Glide className="flex flex-col gap-2.5">
+        <Glide className={STACK}>
           <Troubles key="bad" list={bad} putAway={putAway} />
           {data.rehearsal && (
             <div key="rehearsal" className={`qn-arrive ${BOXES.made}`}>
