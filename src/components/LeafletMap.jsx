@@ -83,6 +83,7 @@ function chessboard() {
     the sources of the map as well). */
 const BOARD = L.latLngBounds([GRID.south, GRID.west], [GRID.north, GRID.east]);
 const MARGIN = { top: 32, right: 32, bottom: 50, left: 32 };
+const LETTER = 15; // how high the letters are at least, with some air around them
 const clearOf = ({ top, right, bottom, left }) => ({
   paddingTopLeft: [left, top],
   paddingBottomRight: [right, bottom],
@@ -165,11 +166,18 @@ export default function LeafletMap({
     tileRef.current = layer;
   };
 
-  // The whole board, as large as the map allows, and its writing as large as a field allows.
+  // The whole board, as large as the map allows, and its writing as large as a field allows. (The world has a smallest size.
+  // On a guest's phone even that is too high for the letters: then it is a map like any other.)
   const fitBoard = () => {
-    const map = mapRef.current;
-    if (!map || !boardRef.current) return;
+    const [map, board] = [mapRef.current, boardRef.current];
+    if (!map || !board) return;
     map.fitBounds(BOARD, { ...clearOf(marginRef.current ?? MARGIN), animate: false });
+    if (map.latLngToContainerPoint(BOARD.getNorthWest()).y < LETTER) {
+      board.remove();
+      map.setView([25, 0], 1, { animate: false });
+      return;
+    }
+    board.addTo(map);
     const field = (256 * 2 ** map.getZoom()) / GRID.columns.length;
     elRef.current.style.setProperty("--field", `${field.toFixed(1)}px`);
   };
@@ -298,6 +306,7 @@ export default function LeafletMap({
     if (showLines && pts.length) {
       const room = marginRef.current;
       map.options.zoomSnap = room ? 0 : 1; // (with a margin of its own, it can be exact)
+      if (room) map.invalidateSize({ pan: false }); // (names that have come below it have made it lower just now)
       map.fitBounds(L.latLngBounds(pts).pad(room ? 0 : 0.3), { maxZoom: 6, ...(room && clearOf(room)), ...move });
       didCenterRef.current = true;
     } else if (!didCenterRef.current && pts.length) {
