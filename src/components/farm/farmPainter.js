@@ -11,43 +11,57 @@
    camera sways. All places are given on the layer they belong to, i.e. MARGIN
    further to the right than on the screen.
 
-   What is made where: farmSky.js (sky, clouds), farmLand.js (hills, meadow),
-   farmHouse.js, farmBarn.js, farmTree.js (the landmarks), farmYard.js (paths,
-   pond, beds, and the stories of each season), farmBits.js (what moves).
+   What is made where: farmSky.js and farmClouds.js, farmLand.js (hills,
+   meadow), farmHouse.js, farmBarn.js, farmTree.js (the landmarks),
+   farmYard.js (paths, pond, beds, and the stories of each season),
+   farmProps.js (things that only the valley needs), farmCrops.js (what grows
+   in the beds), farmBits.js (what moves), farmStorm.js (what the wind carries
+   when the season changes). farmLooks.js has the colours.
    ==================================================================== */
 
 import { clamp, makeCanvas, seeded, valueNoise } from "../scene/pixelTools.js";
 import { barn, mill, sails } from "./farmBarn.js";
+import { cropPicture } from "./crops.js";
 import {
-  bends,
   cloudShadows,
   flakes,
   fogBanks,
   grassTufts,
   halo,
   hotAirBalloon,
-  pinwheel,
   smokePuffs,
   swingFor,
   washingLine,
 } from "./farmBits.js";
-import { M, SHADE, at as toneAt, cast, develop, lampLight, mixColours, put, shadow, sheet } from "./farmBrush.js";
+import {
+  M,
+  SHADE,
+  at as toneAt,
+  cast,
+  develop,
+  lampLight,
+  mixColours,
+  print2canvas,
+  put,
+  shadow,
+  sheet,
+} from "./farmBrush.js";
+import { dressCloud, shapeCloud } from "./farmClouds.js";
+import { byLantern, plantBeds } from "./farmCrops.js";
 import { farmhouse } from "./farmHouse.js";
 import { blades, hamlet, hill, hump, meadow, mountains, river, skyline, wood } from "./farmLand.js";
 import { lookOf } from "./farmLooks.js";
-import { paintCloud, paintSky, scatterStars } from "./farmSky.js";
-import { crop, thing } from "./farmStandIns.js";
+import { portrait } from "./farmProps.js";
+import { bathe, paintSky, scatterStars } from "./farmSky.js";
+import { gatherStorm } from "./farmStorm.js";
 import { appleTree } from "./farmTree.js";
-import { furnish, lampsOf, paintGround, ruler, shines, washingDay, yardFence } from "./farmYard.js";
+import { furnish, lampsOf, paintGround, parkingOf, ruler, sizeOf, washingDay, yardFence } from "./farmYard.js";
 
 const MARGIN = 16;
 
 /** Sizes and lines everything else goes by. */
 function plan(W, H, season, night) {
-  const u = Math.min(W, H);
-  const wide = W > u * 1.25;
-  // on a wide screen the buildings leave the middle free, however high the window is
-  const k = clamp(wide ? Math.min(u / 270, W / 480) : u / 270, 0.72, 1.6);
+  const { u, wide, k } = sizeOf(W, H);
   const w = W + MARGIN * 2;
   const noise = valueNoise(seeded(12), 64);
   const part = (x) => (x - MARGIN) / W;
@@ -68,8 +82,8 @@ function plan(W, H, season, night) {
     weather,
     white: weather.snow || weather.frost, // the ground
     look,
-    // Sun or moon, on the screen. On a phone the player's score lies over the top, so they stand below it.
-    disc: [W * look.disc.x, wide ? H * look.disc.y : Math.min(130, H * 0.4) + u * (look.disc.y - 0.2)],
+    // Sun or moon, on the screen. On a phone they peep out below the player's score, so far left that no headline is on them.
+    discAt: wide ? [W * look.disc.x, H * look.disc.y] : [W * 0.045 + look.disc.r * u, H * 0.25],
     noise,
     part,
     edge,
@@ -149,6 +163,7 @@ function* paintHills(scene) {
   const at = (list) => (x) => list[clamp(Math.round(x), 0, w - 1)];
   const left = skyline(w, (x) => edge + 5 - u * (0.262 * hump(part(x), -0.02, 0.5) + 0.02 * noise(x / 34, 2)));
   const right = skyline(w, (x) => edge + 5 - u * (0.29 * hump(part(x), 1.02, 0.52) + 0.02 * noise(x / 30, 5)));
+  scene.slopes = [left, right];
   const foot = Math.ceil(edge + u * 0.05);
   const firs = white ? 0.8 : 0.22;
   yield* hill(s, { top: left, foot, cx: w * 0.04, u, seed: 21, kinds });
@@ -208,7 +223,7 @@ function* paintHills(scene) {
 
 /**
  * The windmill on the hill behind the barn: its tower, and the sails in every position. It looks over the roof, so that
- * the middle stays calm; on a phone it stands between the two houses.
+ * the middle stays calm. On a phone it stands behind the barn: between the two houses would be the player's buttons.
  */
 function* paintMill(scene) {
   const { look, colours, night, wide } = scene;
@@ -216,8 +231,8 @@ function* paintMill(scene) {
   const tower = mill({ ...scene, k });
   const to = ruler(scene);
   const [left, top] = wide
-    ? [to.x("r434") - tower.ox, to.v(167) - tower.oy]
-    : [to.x("r352") - tower.ox, to.v(207) - tower.oy];
+    ? [to.x("r442") - tower.ox, to.v(170) - tower.oy] // (with the sky behind the weathercock on the barn)
+    : [to.x("r438") - tower.ox, to.v(214) - tower.oy];
   const far = (look.air.hills || 0) * (wide ? 0.75 : 0.55);
   const lamps = tower.places.windows.map((p) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2, r: 12 * k, power: 0.6 }));
   const { w, h } = tower.sheet;
@@ -252,36 +267,6 @@ function place(s, { sheet: piece, ox, oy, places }, x, y) {
   return Object.fromEntries(Object.entries(places).map(([name, p]) => [name, move(p)]));
 }
 
-/** How much lamplight there is at a place, 0 … 1. */
-const lampAt = (lamps, x, y) =>
-  lamps.reduce(
-    (all, l) =>
-      Math.max(all, l.power * Math.max(0, 1 - Math.hypot((x - l.x) / l.r, (y - l.y) / (l.r * (l.flat || 1))))),
-    0,
-  );
-
-/**
- * A picture of the library as it looks at a place. At night the lamps near it shine on it: then it has the colours of
- * the day again, only warmer. (Lamps themselves have to go on shining.)
- */
-function relit(scene, of, name, x, y) {
-  const { night, colours, warm, weather, lamps } = scene;
-  const own = of(name, { ...weather, night, colours });
-  const level = night ? Math.ceil(Math.min(1, lampAt(lamps, x, y) * 1.15) * 5) / 5 : 0;
-  if (level < 0.25) return own;
-  const key = `${name} ${level}`;
-  scene.relit ??= new Map();
-  if (!scene.relit.has(key)) {
-    const c = makeCanvas(own.width, own.height);
-    const ctx = c.getContext("2d");
-    ctx.drawImage(own, 0, 0);
-    ctx.globalAlpha = level * 0.85;
-    ctx.drawImage(of(name, { ...weather, night: shines(name), colours: warm }), 0, 0);
-    scene.relit.set(key, c);
-  }
-  return scene.relit.get(key);
-}
-
 /** The shade of a thing that is set down: right under it, and its own shape lying beside it. */
 function shade(ctx, picture, x, y, color) {
   const { width: w, height: h } = picture;
@@ -297,40 +282,6 @@ function shade(ctx, picture, x, y, color) {
   ctx.transform(1, 0, -long, -low, Math.round(x - w / 2) + h * long, y + h * low);
   ctx.drawImage(c, 0, 0);
   ctx.restore();
-}
-
-/** What stands in the beds: every plant with its pictures in the wind. */
-function* plantBeds(scene) {
-  const { beds, k } = scene;
-  const rnd = seeded(97);
-  const pictures = new Map(); // the same plant in the same light is only bent once
-  const plants = [];
-  for (const bed of beds) {
-    for (
-      let x = bed.x + bed.apart * (0.4 + rnd() * 0.3);
-      x < bed.x + bed.w - bed.apart * 0.2;
-      x += bed.apart * (0.94 + rnd() * 0.12)
-    ) {
-      const stage = rnd() < 0.36 ? 3 : 4;
-      const y = bed.y + Math.floor(rnd() * 2.6);
-      const own = relit(scene, (name, how) => crop(bed.crop, stage, how), `${bed.crop} ${stage}`, x, y - 10 * k);
-      if (!pictures.has(own)) {
-        const sheen = bed.crop === "wheat" ? 0.3 : 0;
-        pictures.set(own, bends(own, own.height > 24 * k ? [-2, -1, 0, 1, 2] : [-1.2, 0, 1.2], true, sheen));
-        yield;
-      }
-      const sway = pictures.get(own);
-      plants.push({
-        x: Math.round(x),
-        y,
-        left: Math.round(x - sway[0].width / 2),
-        top: y - own.height + 2,
-        sway,
-        phase: x * 0.045,
-      });
-    }
-  }
-  return plants;
 }
 
 /** Of all the places where the water glitters, those that nothing stands in front of. */
@@ -383,23 +334,23 @@ function plantTufts(scene, s, things) {
  * front of it. So animals can graze between the two.
  */
 function* paintNear(scene) {
-  const { H, h, u, w, k, z, look, colours, meadowTop: top, white, night, wide } = scene;
+  const { H, h, u, w, z, look, colours, meadowTop: top, white, night, wide } = scene;
   const s = sheet(w, h);
   const rail = sheet(w, h);
   const to = ruler(scene);
   yield* meadow(s, { top, u, seed: 44, white, drifts: scene.season.key === "snow" });
   blades(s, { top, n: Math.round((w * u) / 90), seed: 45, white });
   yield;
-  scene.widthOf = (key) => crop(key, 4, { ...scene.weather, night, colours }).width;
+  scene.widthOf = (key) => cropPicture(key, 4, scene.weather).w;
   yield* paintGround(s, rail, scene);
   yield;
 
   /* the three landmarks: farmhouse, barn, tree */
-  const yard = to.v(230);
+  const yard = to.v(wide ? 230 : 236);
   const spots = {
     house: [to.x(wide ? "l58" : "l26"), yard],
     barn: [to.x("r384"), yard + z(2)],
-    tree: [to.x(wide ? "l28" : "l4"), yard + z(6)],
+    tree: [to.x(wide ? "l28" : "l-14"), yard + z(6)],
   };
   const cottage = yield* farmhouse(scene);
   yield;
@@ -407,7 +358,7 @@ function* paintNear(scene) {
   yield;
   const oak = yield* appleTree(scene);
   yield;
-  const fence = wide && yardFence(scene);
+  const pickets = wide && yardFence(scene);
   // first the shade they throw: onto the ground, but not onto each other
   const dark = new Uint8Array(w * h);
   const by = white ? 2 : 1;
@@ -430,13 +381,19 @@ function* paintNear(scene) {
   scene.house = place(s, cottage, ...spots.house);
   scene.barn = place(s, shed, ...spots.barn);
   scene.tree = place(s, oak, ...spots.tree);
+  if (scene.weather.snow)
+    scene.roofs = [
+      [cottage, spots.house],
+      [shed, spots.barn],
+    ].map(([piece, [x, y]]) => ({ piece, x, y }));
   scene.yard = yard;
+  scene.parking = parkingOf(scene);
   yield;
-  if (fence) {
-    const [fx, fy] = [to.x("l133") + fence.x, to.v(253) + fence.y];
-    cast(s, fence.sheet, fx, fy, to.v(253), dark, by);
-    put(s, fence.sheet, fx, fy);
-    scene.pickets = fence.heads.map(([x, y]) => [x + fx, y + fy]);
+  if (pickets) {
+    const y = to.v(253);
+    Object.assign(pickets, { left: to.x("l133") + pickets.x, top: y + pickets.y, y });
+    cast(s, pickets.sheet, pickets.left, pickets.top, y, dark, by);
+    scene.pickets = pickets.heads.map(([hx, hy]) => [hx + pickets.left, hy + pickets.top]);
   }
   const line = washingDay(rail, scene);
 
@@ -444,14 +401,25 @@ function* paintNear(scene) {
   const things = furnish(scene);
   const hang = swingFor(scene, scene.tree.swing);
   scene.lamps = night ? lampsOf(scene, things, hang) : [];
-  const light = { far: look.air.near || 0, glow: night ? lampLight(w, h, scene.lamps) : undefined };
   yield;
+  const light = { far: look.air.near || 0 };
+  for (let i = 0; i < scene.lamps.length; i += 6) {
+    light.glow = lampLight(w, h, scene.lamps.slice(i, i + 6), 0, 0, light.glow);
+    yield;
+  }
   const near = yield* layer(s, colours, light);
   const behind = { picture: yield* develop(rail, colours, { ...light, rows: [to.v(190), to.v(262)] }), y: to.v(190) };
   yield;
 
-  /* what lies around in the yard, and what stands in the beds */
-  const front = yield* plantBeds(scene);
+  /* what stands in the beds, and what lies around in the yard */
+  scene.floor = s;
+  scene.railing = rail;
+  const front = [...(yield* plantBeds(scene))];
+  if (pickets) {
+    const { sheet: piece, left, top: head, y } = pickets;
+    const glow = night ? lampLight(piece.w, piece.h, scene.lamps, left, head) : undefined;
+    front.push({ x: left + piece.w / 2, y, left, top: head, picture: print2canvas(piece, colours, { glow }) });
+  }
   const [ground, standing] = [near, behind].map(({ picture, y }) => {
     const ctx = picture.getContext("2d");
     ctx.translate(0, -y);
@@ -461,26 +429,24 @@ function* paintNear(scene) {
   scene.hot = [];
   scene.stoves = [];
   for (const [i, t] of things.entries()) {
-    const turns =
-      t.name === "pinwheel" &&
-      pinwheel((paint, n) => relit(scene, (_, how) => paint(how.colours), `pinwheel ${n}`, t.x, t.y - 30));
-    const picture = turns ? turns[0] : relit(scene, thing, t.name, t.x, t.y - (t.scarecrow ? 26 : 6) * k);
-    Object.assign(t, { picture, wide: picture.width, high: picture.height });
-    const [left, head] = [Math.round(t.x - picture.width / 2), t.spot === "hoist" ? t.y : t.y - picture.height + 2];
+    const { picture, left, top: head, turns } = portrait(scene, t.name, t.x, t.y, t.hangs);
+    Object.assign(t, { picture, left, top: head, wide: picture.width, high: picture.height });
     if (t.hot) scene.hot.push([t.x - 3, head]);
     if (t.stove) scene.stoves.push([t.x + t.stove[0], t.y - t.stove[1]]);
     if (!t.spot) shade(ground, picture, t.x, t.y, shadeColor);
     if (t.spot === "crown") scene.stuck = { picture, x: left, y: head };
     else if (t.spot === "swing") hang.picture = picture;
-    else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture, turns });
+    else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture, turns, lit: byLantern(scene, t) });
     else {
       const { fence } = scene;
-      const over = fence && !t.spot && head < fence.y && t.x > fence.x && t.x < fence.x + fence.w && t.y > fence.y;
+      const inside = fence && t.x > fence.x && t.x < fence.x + fence.w; // here the pasture is behind it
+      const over = inside && (t.spot ? t.spot === "well" : head < fence.y && t.y > fence.y);
       (over ? standing : ground).drawImage(picture, left, head);
     }
-    if (i % 4 === 3) yield;
+    if (i % 2) yield;
   }
   scene.front = front.sort((a, b) => a.y - b.y);
+  scene.things = things;
   const doll = things.find((t) => t.scarecrow);
   if (doll) {
     // both arms and the hat: no bird has ever been afraid of it
@@ -501,7 +467,13 @@ function* paintNear(scene) {
   scene.tufts = plantTufts(scene, s, things);
   yield;
   scene.swing = hang;
-  scene.washing = line && washingLine(scene, ...line);
+  if (line) {
+    scene.washing = washingLine(scene, ...line);
+    const { from, to: end, lineAt, color } = scene.washing;
+    standing.fillStyle = color;
+    for (let x = from[0]; x <= end[0]; x++)
+      standing.fillRect(x, Math.round(lineAt((x - from[0]) / (end[0] - from[0]))), 1, 1);
+  }
   scene.rail = behind;
   scene.near = near;
   yield;
@@ -510,11 +482,11 @@ function* paintNear(scene) {
   scene.crown = [];
   for (const [i, c] of oak.clumps.entries()) {
     const [x, y] = [Math.round(ox + c.x - c.mid), Math.round(oy + c.y - c.mid)];
-    const nearby = scene.lamps.map((l) => ({ ...l, x: l.x - x, y: l.y - y }));
+    const glow = night ? lampLight(c.front.w, c.front.h, scene.lamps, x, y) : undefined;
     scene.crown.push({
       x,
       y,
-      front: yield* develop(c.front, colours, { glow: night ? lampLight(c.front.w, c.front.h, nearby) : undefined }),
+      front: yield* develop(c.front, colours, { glow }),
       back: yield* develop(c.back, colours),
       phase: i * 1.7,
       loose: 0.6 + (1 - c.lower) * 0.25,
@@ -526,25 +498,28 @@ function* paintNear(scene) {
 
 /* ---- everything together ---- */
 
+/** What `valley.places` has; see startValley below for what each of them is. */
+const PLACES = [
+  ...["beds", "front", "plants", "crates", "things", "parking", "path", "yard", "lamps"],
+  ...["pasture", "fence", "gate", "pond", "jetty", "house", "barn", "tree", "swing", "washing", "pickets", "scarecrow"],
+  ...["mill", "hamletLights", "slopes", "floor", "railing"],
+];
+
 /** Clouds that are lit up from inside, for a thunderstorm far away. */
 const FLASH = ["#ffffff", "#f3e6ff", "#cdb4ee", "#9a83cf", "#6f5fae"];
 
 function* paint(scene) {
   const { look, night, season, k, z } = scene;
   scene.colours = mixColours(look, night);
-  // how things look by lamplight
-  if (night)
-    scene.warm = mixColours({ ...look, light: { tint: "#ffcb80", bright: 0.8, shade: "#3a1f2c", dim: 0.3 } }, false);
   yield;
-  scene.sky = yield* paintSky(scene, hiddenBy(scene.backTop));
+  Object.assign(scene, yield* paintSky(scene, hiddenBy(scene.backTop)));
   scene.stars = night ? scatterStars(scene, look.stars || 0) : [];
   scene.clouds = [];
-  scene.lit = night && season.key === "wheat" ? [] : null;
-  for (const [i, [cw, ch]] of (look.clouds?.shapes || []).entries()) {
-    const seed = 60 + i * 7 + season.key.length;
-    scene.clouds.push(paintCloud(cw * k, ch * k, look.clouds.tones, seed));
-    yield;
-    scene.lit?.push(paintCloud(cw * k, ch * k, FLASH, seed));
+  const thunder = night && season.key === "wheat";
+  for (const [i, [cw, ch, kind, seed = 60 + i * 7 + season.key.length]] of (look.clouds?.shapes || []).entries()) {
+    const shape = yield* shapeCloud(cw * k, ch * k, kind, seed);
+    const { tones, dim } = look.clouds;
+    scene.clouds.push({ picture: dressCloud(shape, tones, dim), lit: thunder && dressCloud(shape, FLASH) });
     yield;
   }
   scene.alps = yield* paintAlps(scene);
@@ -552,6 +527,11 @@ function* paint(scene) {
   scene.back = yield* paintBack(scene);
   yield;
   scene.hills = yield* paintHills(scene);
+  yield;
+  const shine = night ? 0.5 : 1;
+  bathe(scene, scene.alps.picture, 0.5 * shine);
+  bathe(scene, scene.back.picture, 0.36 * shine);
+  bathe(scene, scene.hills.picture, 0.18 * shine);
   yield;
   scene.mill = yield* paintMill(scene);
   yield;
@@ -571,22 +551,32 @@ function* paint(scene) {
   yield;
   if (season.air === "mist") scene.fog = yield* fogBanks(scene);
   else if (!night) scene.shadows = yield* cloudShadows(scene);
+  yield;
+  scene.storm = yield* gatherStorm(scene);
+  scene.places = Object.fromEntries(PLACES.map((name) => [name, scene[name]]));
 }
 
 /**
  * Begin to paint the valley for a screen of W × H art pixels.
  *
- * Once it is finished, `valley` has everything farmLife.js needs, and the places others may want. They are given on the
- * near layer, i.e. `valley.margin` further to the right than on the screen; `y` is always where something stands.
- * - `beds` [{x, y, w, tall, crop, apart}], from back to front; `front`: every plant in them {x, y, left, top, sway}
+ * Once it is finished, `valley` has everything farmLife.js needs, and in `valley.places` (as well as directly) those
+ * places that others may want. They are given on the near layer, i.e. `valley.margin` further to the right than on the
+ * screen; `y` is always where something stands. What isn't there, on a phone or in this season, is undefined or null.
+ * - `parking` {x, y, w, high}: where the hay wagon stands during a quiz: x = its middle, y = the row of its wheels
+ * - `beds` [{x, y, w, tall, crop, apart}], from back to front; `plants`: whatever grows in them; `front`: these and all
+ *   that stands between them, in front of the wagon {x, y, left, top, sway or picture}; `crates` [{x, y}] for the harvest
+ * - `things` {name, x, y, left, top, wide, high, picture, front?, spot?}: all that stands or lies around; a `spot` isn't
+ *   on the ground
+ * - `yard`: the row house and barn stand on; `path` [[x, y] …] from the lower edge to the gate
  * - `pasture` {x, y, w, deep}: free ground for grazing, behind `fence` {x, y, w, high} with its `gate` [x, y] (there is
  *   no fence on a phone, where the pasture is in front of the barn)
- * - `pond` {x, y, rx, ry} and `jetty` [x, y]; `path` [[x, y] …] from the lower edge to the gate
+ * - `pond` {x, y, rx, ry} and `jetty` [x, y] (on a phone there is no water: rx and ry are 0)
  * - `house` {windows, lanterns, chimneys, roof, sill, sill2, door, steps, nest, post}, `barn` {door, windows, lanterns,
  *   hoist, vane, bell, silo, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
- * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches} (neither is there on a phone),
- *   `swing`, `washing`, `lamps`
- * - on the hills: `mill` {hub, long, top, windows}, `hamletLights`
+ * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches}, `swing`, `washing`, `lamps`
+ * - on the hills (whose layer moves less, see DEPTH in farmLife.js): `mill` {hub, long, top, windows}, `hamletLights`,
+ *   `slopes` [left, right]: where the two nearest hills end, y for every x
+ * - `floor` and `railing`: the ground and the fence as sheets of palette numbers (farmBrush.js), to see what is where
  * @param {number} W
  * @param {number} H
  * @param {import("./seasons.js").Season} season

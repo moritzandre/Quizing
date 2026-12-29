@@ -368,7 +368,7 @@ export default function RoundBody({
                 className={`flex items-center gap-3 rounded-2xl border text-left transition duration-500 ${row} ${
                   correct
                     ? "qn-win border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
-                    : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${revealed ? "scale-95 opacity-60" : ""}`
+                    : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${revealed ? "qn-lost scale-95 opacity-60" : ""}`
                 }`}
               >
                 {!binary && <Letter on={correct}>{LETTERS[oi]}</Letter>}
@@ -409,7 +409,7 @@ export default function RoundBody({
                 className={`relative overflow-hidden rounded-2xl border text-left transition duration-500 ${row} ${
                   won
                     ? "qn-win border-rose-400 bg-rose-50 dark:border-rose-500/50 dark:bg-rose-500/10"
-                    : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${revealed ? "scale-[0.97] opacity-60" : ""}`
+                    : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${revealed ? "qn-lost scale-[0.97] opacity-60" : ""}`
                 }`}
               >
                 <div

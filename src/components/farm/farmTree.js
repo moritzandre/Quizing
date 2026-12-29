@@ -118,10 +118,10 @@ function blossoms(s, mid, r, rnd) {
   }
 }
 
-/** The same shape a pixel larger all around, in the darkest tone: what the line of the crown is made of. */
+/** The same shape a pixel larger all around: what the line of the crown is made of, dark except where the light is. */
 function backOf(s) {
-  const back = outline({ w: s.w, h: s.h, px: s.px.slice() });
-  for (let i = 0; i < back.px.length; i++) if (back.px[i]) back.px[i] += LINE - ((back.px[i] - 1) % 6);
+  const back = outline({ w: s.w, h: s.h, px: s.px.slice() }, true);
+  for (let i = 0; i < back.px.length; i++) if (s.px[i]) back.px[i] = s.px[i] + LINE - ((s.px[i] - 1) % 6);
   return back;
 }
 

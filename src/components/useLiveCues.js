@@ -18,13 +18,14 @@ import { hushSound, playSound } from "../lib/sound.js";
  * @param {object} room What usePresenterRoom returns: the validated `present` and `live` payloads,
  *   whether everybody is on the way to the first round (`launching`), who holds the buzzer
  *   (`lockedBy`, a deviceId) and how many `misses` there were so far.
- * @param {{loud?: boolean}} [opts] `loud` = this screen makes the sound of that flight (the host's leaves it to us).
+ * @param {{loud?: boolean, gate?: boolean}} [opts] `loud` = this screen makes the sound of that flight (the host's
+ *   leaves it to us). `gate` = in an intro, <RoundGate/> takes the scenery to the round; without one, we do.
  */
-export function useLiveCues({ present, live, launching, lockedBy, misses }, { loud = false } = {}) {
+export function useLiveCues({ present, live, launching, lockedBy, misses }, { loud = false, gate = true } = {}) {
   const before = useRef(null);
   const waiting = !!present && beforeStart(present.stage);
 
-  const crew = waiting && live ? crewOf(live.standings) : null;
+  const crew = present && live ? crewOf(live.standings) : null;
   const crewSig = JSON.stringify(crew);
   useEffect(() => {
     if (crew) emitCue("crew", crew);
@@ -62,7 +63,8 @@ export function useLiveCues({ present, live, launching, lockedBy, misses }, { lo
     before.current = now;
     // (An intro flies there itself, but it can be cut short; and to the first one, everybody has just flown.)
     if (now.at !== was?.at && (now.stage !== "intro" || (was && beforeStart(was.stage))))
-      emitCue("here", { n: waiting ? DEPARTURE : now.ri });
+      emitCue("here", { n: waiting ? DEPARTURE : now.ri, over: now.stage === "end" });
+    else if (!gate && now.stage === "intro" && now.at !== was?.at) emitCue(was ? "warp" : "here", { n: now.ri });
     if (!was) return; // tuning in is not an event
 
     if (now.recap && !was.recap) emitCue("fanfare");
@@ -78,5 +80,5 @@ export function useLiveCues({ present, live, launching, lockedBy, misses }, { lo
     else if (changes.some((c) => c.delta < 0)) emitCue("wrong");
     else if (now.revealed && !was.revealed) emitCue("reveal");
     for (const c of changes) if (c.delta) emitCue(c.delta > 0 ? "points" : "lost", c);
-  }, [present, live, waiting, lockedBy, misses]);
+  }, [present, live, waiting, lockedBy, misses, gate]);
 }
