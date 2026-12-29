@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLACE, crewOf } from "./cards.js";
+import { APART, LABEL, PLACE, WORLD, crewOf, gather } from "./cards.js";
 
 const crew = (...names) => names.map((name) => ({ id: name, person: { name }, chat: null }));
 /** As long as a name may be there. */
@@ -36,5 +36,31 @@ describe("who comes along, below the first card", () => {
   it("goes by the name of the chat where its streamer isn't there", () => {
     const own = { id: "chat:mara", person: null, chat: { name: "Der Chat von Mara" } };
     expect(crewOf([own], beside).rows).toEqual([[own]]);
+  });
+});
+
+describe("who waits for the end of a break", () => {
+  const wide = { width: 1728, height: 566 };
+  const tall = { width: 1000, height: 756 };
+  /** What is left for a name, next to a streamer's points and their chat's. */
+  const forName = ({ each, lines }) => each - 30 - (lines === 1 ? 180 : 0);
+  const pairs = (n) => long(n).map((one) => ({ ...one, chat: { name: "chat" } }));
+
+  it("has room for a world and a name, however many there are", () => {
+    for (const room of [wide, tall])
+      for (let n = 1; n <= 9; n++) {
+        const { across, each, lines, zoom } = gather(pairs(n), room, true);
+        const rows = Math.ceil(n / across);
+        expect(across * (each + APART) - APART).toBeLessThanOrEqual(room.width);
+        expect(zoom * 2 * WORLD.two).toBeLessThanOrEqual(each);
+        expect(rows * (zoom * WORLD.high + LABEL[lines - 1] + APART) - APART).toBeLessThanOrEqual(room.height);
+        expect(forName({ each, lines }), `${n} in ${room.width}`).toBeGreaterThan(110); // (six letters)
+      }
+  });
+
+  it("takes a second line for the points only where one is too short", () => {
+    expect(gather(pairs(2), wide, true)).toMatchObject({ across: 2, lines: 1, zoom: 4 });
+    expect(gather(pairs(9), tall, true)).toMatchObject({ across: 3, lines: 2 });
+    expect(gather(pairs(9), tall, false).lines).toBe(1); // (nobody has points yet)
   });
 });
