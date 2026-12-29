@@ -245,6 +245,14 @@ describe("the picture", () => {
     expect(key({ ...early, there: true, inObs: 1 })).toBe("there");
     expect(keys(all({ picture: early }).look)).toEqual(["search"]);
   });
+
+  it("may not be able to change the scenes of OBS, which only matters if it is to", () => {
+    const picture = { there: true, onAir: false, seen: 1, inObs: 1, lacks: "rights" };
+    const scenes = { on: true, game: "Quiz", cover: "Pause" };
+    expect(all({ picture }, { scenes }).look).toEqual([{ key: "scenes", card: "more" }]);
+    expect(all({ picture: { ...picture, lacks: null } }, { scenes }).look).toEqual([]);
+    expect(all({ picture }).look).toEqual([]);
+  });
 });
 
 describe("somebody who only has a look at the studio", () => {

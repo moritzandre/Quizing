@@ -144,6 +144,14 @@ const STATES = {
     settings: { sound: "picture" },
   },
   "with the picture in a window": picture({ there: true, inObs: 0 }),
+  "with an OBS that isn't allowed to change scenes": {
+    ...picture({ there: true, seen: now, inObs: 1, lacks: "rights" }),
+    settings: { scenes: { on: true, game: "Quiz", cover: "Pause" } },
+  },
+  "with an OBS that has other scenes": {
+    ...picture({ there: true, seen: now, inObs: 1, lacks: "scenes" }),
+    settings: { scenes: { on: true, game: "Quiz", cover: "Pause" } },
+  },
   "with a picture that has never been anywhere": picture(),
   "just after the picture has gone": picture({ seen: now }),
   "a while after the picture has gone": picture({ seen: now - 5 * 60_000 }),
@@ -337,6 +345,7 @@ describe("the studio", { timeout: 60_000 }, () => {
       "with two pictures",
       "with the picture in a window",
       "with a picture that has never been anywhere",
+      "with an OBS that isn't allowed to change scenes",
       "just after the picture has gone",
       "days after the picture has gone",
       "while its room is being opened",
@@ -439,16 +448,18 @@ describe("the studio", { timeout: 60_000 }, () => {
   });
 
   it("says why OBS doesn't change its scenes, where nobody would find out otherwise", () => {
-    const text = (state) => live(render(StudioView, setUp(STATES[state], "chat")));
-    const [forbidden, others] = [
-      "with an OBS that isn't allowed to change scenes",
-      "with an OBS that has other scenes",
-    ];
-    for (const state of [forbidden, others]) {
-      expect(text(state)).toContain("wechseln noch nicht");
-      expect(text(state)).toContain("OBS wechselt die Szenen noch nicht von allein.");
+    // (whoever knocks comes first)
+    const page = ({ room, ...state }) => render(StudioView, setUp({ ...state, room: { ...room, guests: [] } }, "chat"));
+    for (const [state, why] of [
+      ["with an OBS that isn't allowed to change scenes", "OBS lässt das Bild noch keine Szenen wechseln"],
+      ["with an OBS that has other scenes", "gibt es in OBS nicht"],
+    ]) {
+      const html = page(STATES[state]);
+      expect(textOf(html)).toContain("wechseln noch nicht");
+      expect(textOf(html)).toContain("OBS wechselt die Szenen noch nicht von allein.");
+      expect(html).toContain(why);
     }
-    expect(text("with everything set differently")).toContain("wechseln von allein");
+    expect(textOf(page(STATES["with everything set differently"]))).toContain("wechseln von allein");
   });
 
   it("leaves a show alone that another tab has", () => {

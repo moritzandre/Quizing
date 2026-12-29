@@ -226,6 +226,7 @@ export function beforeShow(now) {
     ...said([...new Set(rules.filter(({ stops }) => !stops).map(({ key }) => IN_SHORT[key] ?? key))], "channel"),
     ...said([own.mood === "busy" && own.key], "channel"),
     ...said([!cut && notThere], "obs"),
+    ...said([settings.scenes.on && picture.lacks && "scenes"], "more"),
   ];
 
   const canPlay = ({ login }) =>
