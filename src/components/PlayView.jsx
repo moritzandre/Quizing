@@ -1952,9 +1952,12 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       <div onClickCapture={guard} className="flex min-h-[100dvh] flex-col justify-center px-3 py-10 sm:px-8">
         <FinalScores standings={game.players} subtitle={quiz.title}>
           {onAir.on ? (
-            <Button onClick={onExit}>
-              <ChevronLeft size={16} /> {t("show.game.backToStudio")}
-            </Button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button onClick={onExit}>
+                <ChevronLeft size={16} /> {t("show.game.backToStudio")}
+              </Button>
+              <parts.CopyResult show={show} game={game} />
+            </div>
           ) : (
             <div className="flex justify-center gap-3">
               <Button onClick={playAgain}>

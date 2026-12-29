@@ -56,15 +56,16 @@ const extraRounds = (raw) =>
  *   ended: string, skip: Record<string, string[]>, rights: string[], seconds: number, auto: boolean, pay:
  *   "auto"|"full"|"share", names: "asked"|"none"|"all", top: number, words: string, regulars: boolean, cameras:
  *   "none"|"mine"|"all", cams: "obs"|"ninja", scenes: {on: boolean, game: string, cover: string}, sound:
- *   "host"|"picture", delays: Record<string, number>, open: boolean, extra: object[], twitch: {on: string[], texts:
- *   Record<string, string>}}}
+ *   "host"|"picture", delays: Record<string, number>, open: boolean, renew: {guest: boolean, helper: boolean}, extra:
+ *   object[], twitch: {on: string[], texts: Record<string, string>}}}
  *   `hostPlays` and `myChat` are only asked when there are guests, see `hostSits` and `ownChat`; a guest's chat is a row
  *   of its own, one with its streamer (`team`), or stays out; `played` = on which day this chat has played a quiz last, by
  *   its id (days.js); `ended` = the game that has reached its podium last, so that this counts only once; `skip` = the
  *   rounds of a quiz that are left out next time (`leaveOut` in rundown.js); `rights` = the clips the streamer may play,
  *   as keys of `foreignMedia`; `auto` = the answer comes by itself once everybody is done; `open` = whoever has the link
- *   is in; `extra` = what the chat was asked tonight, as rounds that come after the quiz (`madeUp` = in a rehearsal, so
- *   that is where they stay); `twitch` = what happens in the host's own channel by itself, see herald.js
+ *   is in; `renew` = who gets a new link when a show is ended, if somebody of them was there; `extra` = what the chat was
+ *   asked tonight, as rounds that come after the quiz (`madeUp` = in a rehearsal, so that is where they stay); `twitch` =
+ *   what happens in the host's own channel by itself, see herald.js
  */
 export function normalizeStudio(raw) {
   const s = raw && typeof raw === "object" ? raw : {};
@@ -107,6 +108,7 @@ export function normalizeStudio(raw) {
         .slice(0, 30),
     ),
     open: s.open === true,
+    renew: { guest: s.renew?.guest !== false, helper: s.renew?.helper === true },
     extra: extraRounds(s.extra),
     twitch: normalizeExtras(s.twitch),
   };

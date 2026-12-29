@@ -19,6 +19,7 @@ import { Button, IconButton, cardCls } from "../ui.jsx";
 import { useStore } from "../useStore.js";
 import { useWindowSize } from "../useWindowSize.js";
 import AirLine from "./AirLine.jsx";
+import CopyResult from "./CopyResult.jsx";
 import HostDeck from "./HostDeck.jsx";
 import HostJudge from "./HostJudge.jsx";
 import HostPad from "./HostPad.jsx";
@@ -30,7 +31,7 @@ import TwitchNow from "./TwitchNow.jsx";
 import { useAbout } from "./useAbout.js";
 import { useTwitchAccount } from "./useTwitchAccount.js";
 
-const PARTS = { AirLine, HostDeck, HostJudge, HostPad, HowTo, Ready, ToTheEnd, createClips };
+const PARTS = { AirLine, CopyResult, HostDeck, HostJudge, HostPad, HowTo, Ready, ToTheEnd, createClips };
 
 /** From this width (px) on, the panel stands beside the game. */
 const ROOM_FOR_BOTH = 1240;

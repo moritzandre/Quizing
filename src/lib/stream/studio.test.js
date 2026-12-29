@@ -52,6 +52,8 @@ describe("the studio", () => {
       { played: "2026-12-22" },
       { skip: { a: [], b: "r1", c: [5, null, ""] }, ended: 5 },
       { skip: ["r1"] },
+      { renew: "never" },
+      { renew: { guest: 0, helper: 1 } },
     ])
       expect(normalizeStudio(rubbish)).toEqual(fresh);
     const own = {
@@ -70,6 +72,7 @@ describe("the studio", () => {
       scenes: { on: true, game: "Quiz", cover: "Pause" },
       delays: { mira_plays: 4.5 },
       open: true,
+      renew: { guest: false, helper: true },
       played: { st1: "2026-12-22", q7f: "2026-12-29" },
       ended: "g1",
       skip: { st1: ["r1", "r4"] },

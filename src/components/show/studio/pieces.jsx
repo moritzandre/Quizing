@@ -9,6 +9,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Copy, X } from "lucide-react";
+import "../../../i18n/show/copy.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { Button, FOCUS, Segments, cardCls } from "../../ui.jsx";
 import { ACCENT, HOW, NOTICE, STACK } from "./looks.js";
@@ -277,12 +278,12 @@ export function CopyButton({ text, onCopied, icon: Icon = Copy, className = SIZE
         <span className="grid min-w-0">
           <span className={`${place} ${went ? "invisible" : ""}`}>{children}</span>
           <span className={`${place} ${went ? "" : "invisible"}`}>
-            {t(went === "failed" ? "show.studio.copyFailed" : "show.studio.copied")}
+            {t(went === "failed" ? "show.copy.failed" : "show.copy.done")}
           </span>
         </span>
       </Button>
       <span role="status" className="sr-only">
-        {went && t(went === "copied" ? "show.studio.copied" : "show.studio.copyFailed.how")}
+        {went && t(went === "copied" ? "show.copy.done" : "show.copy.failed.how")}
       </span>
     </>
   );

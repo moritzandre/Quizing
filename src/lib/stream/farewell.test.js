@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { resultText } from "./farewell.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dayOf, resultOf, resultText } from "./farewell.js";
 import { dragLink, onCanvas } from "./intoObs.js";
 
 describe("the end of a show", () => {
@@ -20,12 +20,55 @@ describe("the end of a show", () => {
 
   it("can be copied, with the viewers only if somebody asks for them", () => {
     expect(resultText(game, [], { best: "Best" })).toBe("Friday Night\n1. Chat: 75\n2. Mara: 40\n2. Jonas: 40");
+    expect(resultText(game, viewers, { head: "Tuesday at Mara's", best: "Best" })).toBe(
+      "Tuesday at Mara's\nFriday Night\n1. Chat: 75\n2. Mara: 40\n2. Jonas: 40\n\nBest\n1. owl_77: 120\n3. zugvogel: 90",
+    );
     // whoever was hidden stays hidden, and whoever has no points isn't among the best
     expect(resultText(game, viewers, { best: "Best in the chat" })).toMatch(
       /Jonas: 40\n\nBest in the chat\n1\. owl_77: 120\n3\. zugvogel: 90$/,
     );
     expect(resultText(null, viewers, { best: "Best" })).toBe("Best\n1. owl_77: 120\n3. zugvogel: 90");
-    expect(resultText(null, [], { best: "Best" })).toBe("");
+    expect(resultText(null, [], { head: "Tuesday at Mara's", best: "Best" })).toBe("");
+  });
+
+  it("names the best viewers by itself where there is hardly anything else to tell", () => {
+    const words = { best: "Best" };
+    const alone = { ...game, players: [{ name: "Chat", score: 30 }] };
+    for (const [one, usual] of [
+      [game, "plain"], // (a table is something to post)
+      [alone, "named"],
+      [null, "named"],
+      [{ ...game, players: game.players.map((player) => ({ ...player, score: 0 })) }, "named"],
+    ]) {
+      const texts = resultOf(one, viewers, words);
+      expect([texts.plain, texts.named]).toEqual([resultText(one, [], words), resultText(one, viewers, words)]);
+      expect(texts.usual).toBe(texts[usual]);
+    }
+    expect(resultOf(alone, [], words).usual).toBe("Friday Night\n1. Chat: 30"); // (nobody wants to be named)
+    expect(resultOf(null, [], words).usual).toBe("");
+  });
+
+  describe("has a date", () => {
+    afterEach(() => vi.useRealTimers());
+    const rounds = [
+      { type: "choice", questions: [{ q: "?" }] },
+      { type: "choice", questions: [{ q: "?" }] },
+    ];
+    const at = (stage, ri) => ({ quiz: { id: "q1", rounds }, stage, ri });
+    const played = { q1: "2026-12-29" };
+
+    it("that stays the same after midnight, and the morning after", () => {
+      vi.setSystemTime(new Date(2026, 11, 30, 0, 20));
+      expect([dayOf(at("question", 1), played), dayOf(at("end", 1), played)]).toEqual(["2026-12-29", "2026-12-29"]);
+      vi.setSystemTime(new Date(2026, 11, 30, 11, 0));
+      expect(dayOf(at("end", 1), played)).toBe("2026-12-29");
+    });
+
+    it("that isn't the one of the last evening with this quiz", () => {
+      vi.setSystemTime(new Date(2027, 0, 5, 20, 0));
+      expect(dayOf(at("question", 0), played)).toBe("2027-01-05"); // (the first round isn't over yet)
+      expect([dayOf(null, played), dayOf(at("end", 1), {})]).toEqual(["2027-01-05", "2027-01-05"]);
+    });
   });
 
   it("calls for nobody when it is posted somewhere", () => {

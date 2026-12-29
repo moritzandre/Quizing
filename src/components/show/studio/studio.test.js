@@ -13,6 +13,7 @@ import { MOST_EXTRA, WAYS, normalizeStudio } from "../../../lib/stream/studio.js
 import { storage } from "../../../lib/storage.js";
 import { I18nProvider } from "../../../i18n/I18nProvider.jsx";
 import { EditionContext } from "../../EditionProvider.jsx";
+import CopyResult from "../CopyResult.jsx";
 import StudioView from "../StudioView.jsx";
 import AiQuiz from "./AiQuiz.jsx";
 import EndShow from "./EndShow.jsx";
@@ -660,29 +661,80 @@ describe("the studio", { timeout: 60_000 }, () => {
     expect(says({}, "en")).toContain("Write a quiz that a streamer plays live with their chat.");
   });
 
-  it("only names the top viewers at the end if the host asks for them", () => {
-    const { show, room } = setUp({}, "guests");
-    const says = (more, snapshot) => {
-      const studio = { snapshot: { ...show.get(), ...snapshot }, room, guests: room.guests, game: null, last: null };
-      const html = render(EndShow, { studio: { ...studio, ...more }, onClose: nothing, onEnd: nothing });
-      expect(html).not.toContain(VIEWERS[0].name);
+  describe("at its end", () => {
+    /** The dialog: after this game, with these guests, and in the state of `setUp`. */
+    const dialog = ({ guests = [], ...more }, state, lang) => {
+      const { show, room } = setUp(state ?? {}, "guests");
+      const studio = { snapshot: show.get(), set: nothing, room, guests, game: null, last: null, ...more };
+      const html = render(EndShow, { studio, onClose: nothing, onEnd: nothing }, { lang });
       expect([...givesAway(html), ...nonsense(html)]).toEqual([]);
-      return html;
+      return textOf(html);
     };
-    for (const game of [{ game: GAME }, { last: GAME }]) expect(says(game)).toContain("Maras Chat: 450");
-    expect(says({})).toContain("Ergebnis kopieren"); // (there are viewers with points)
-    // of a rehearsal there is nothing to tell
-    expect(says({ game: GAME }, { rehearsal: true })).not.toContain("Ergebnis kopieren");
-  });
+    const copies = "Ergebnis kopieren";
+    const withNames = "Mit den Top-Zuschauern";
+    const alone = { ...GAME, players: [GAME.players[1]] };
+    const rehearsed = { snapshot: { rehearsal: true } };
 
-  it("offers new links at the end: on for guests, off for mods, and only for those who were there", () => {
-    const { show, room } = setUp({}, "guests");
-    const switches = (...roles) => {
-      const studio = { snapshot: show.get(), room, guests: roles.map((role) => ({ role })), game: null, last: null };
-      const html = render(EndShow, { studio, onClose: nothing, onEnd: nothing });
+    it("names the top viewers if the host asks for them, or if there is hardly anything else to tell", () => {
+      for (const game of [{ game: GAME }, { last: GAME }]) {
+        const text = dialog(game);
+        for (const part of ["1. Maras Chat: 450\n2. Mara: 300", copies, withNames]) expect(text).toContain(part);
+        expect(text).not.toContain(VIEWERS[0].name);
+      }
+      expect(dialog({ game: alone })).toContain("1. Maras Chat: 450Top-Zuschauer\n1. Zuschauerin7: 900");
+      expect(dialog({ game: alone })).toContain(withNames);
+      const [only, nobody] = [dialog({}), dialog({}, { snapshot: { names: { mine: [] } } })];
+      for (const part of ["1. Zuschauerin7: 900", copies]) expect(only).toContain(part);
+      expect(only).not.toContain(withNames); // (without them there would be nothing left)
+      for (const text of [nobody, dialog({ game: GAME }, rehearsed)]) expect(text).not.toContain(copies);
+    });
+
+    it("says when and where it was, in the language of the page", () => {
+      const over = { last: { ...GAME, stage: "end" } };
+      const settings = { played: { mixed: "2026-12-29" } };
+      expect(dialog(over, { settings })).toContain("Quizabend am 29.12.2026 auf twitch.tv/mara\nQuer durch den Garten");
+      expect(dialog(over, { settings }, "en")).toContain("Quiz night on 29 December 2026 at twitch.tv/mara\nQuer");
+      expect(dialog(over, { settings: { ...settings, channel: "" } })).toContain("Quizabend am 29.12.2026\nQuer");
+    });
+
+    it("has a line to raid each guest who was at the table", () => {
+      const raids = (more, state) => dialog({ guests: GUESTS, ...more }, state).match(/\/raid \w+?(?=Kopiert)/g) ?? [];
+      const theirs = ["jonas", "elif", "tim", "zoe", "kim", "tim2"].map((login) => `/raid ${login}`);
+      expect(raids()).toEqual(theirs); // (nobody who only knocks, no mod)
+      expect(raids({ guests: [guest("Jonas"), guest("Jon", { channel: "jonas" }), guest("Mara")] })).toEqual([
+        theirs[0],
+      ]);
+      expect(raids({ guests: [guest("Jonas", { channel: null })] })).toEqual([]);
+      expect(raids({}, rehearsed)).toEqual([]);
+    });
+
+    it("offers new links to those who were there, the way the host wanted it the last time", () => {
       const titles = { guest: "Nächstes Mal ein neuer Link für Gäste", helper: "Auch für Mods ein neuer" };
-      return Object.keys(titles).filter((kind) => html.includes(titles[kind]));
-    };
-    expect([switches(), switches("guest"), switches("helper", "guest")]).toEqual([[], ["guest"], ["guest", "helper"]]);
+      const switches = (roles, renew) => {
+        const { show, room } = setUp({ settings: { renew } }, "guests");
+        const studio = { snapshot: show.get(), room, guests: roles.map((role) => ({ role })), game: null, last: null };
+        const html = render(EndShow, { studio, onClose: nothing, onEnd: nothing });
+        const isOn = (title) =>
+          html
+            .split(title)[1]
+            .match(/<input[^>]*>/)[0]
+            .includes("checked");
+        return Object.keys(titles).flatMap((kind) => (html.includes(titles[kind]) ? [kind, isOn(titles[kind])] : []));
+      };
+      expect([switches([]), switches(["guest"])]).toEqual([[], ["guest", true]]);
+      expect(switches(["helper", "guest"])).toEqual(["guest", true, "helper", false]);
+      expect(switches(["helper", "guest"], { guest: false, helper: true })).toEqual(["guest", false, "helper", true]);
+    });
+
+    it("has the same to copy below the podium", () => {
+      const buttons = (game, state = {}, way = "chat") =>
+        buttonsOf(render(CopyResult, { show: setUp(state, way).show, game })).map((name) =>
+          name.replace(/Kopiert$/, ""),
+        );
+      expect(buttons(GAME)).toEqual([copies, "Mit Top-Zuschauern kopieren"]);
+      expect(buttons(alone)).toEqual([copies]); // (they are in there already)
+      expect(buttons(GAME, { snapshot: { names: { mine: [] } } })).toEqual([copies]);
+      expect(buttons(GAME, rehearsed)).toEqual([]);
+    });
   });
 });

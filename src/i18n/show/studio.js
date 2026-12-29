@@ -11,9 +11,6 @@ export const STUDIO = {
     "show.studio.end": "End the show",
     "show.studio.copy": "Copy",
     "show.studio.copyAgain": "Copy again",
-    "show.studio.copied": "Copied",
-    "show.studio.copyFailed": "Didn't work. Again?",
-    "show.studio.copyFailed.how": "Copying didn't work. Press the button once more.",
 
     "show.studio.top.elsewhere": "Your show is open in another tab. Close that one to go on here.",
     "show.studio.top.here": "Go on here",
@@ -548,12 +545,11 @@ export const STUDIO = {
 
     "show.studio.over": "End the show?",
     "show.studio.over.how":
-      "That deletes your viewers' names and points, sends your guests home, and the picture says thank you. Your settings and links stay.",
+      "That deletes your viewers' names and points, sends your guests home, and the picture says thank you. Your settings stay, and so does the link in OBS.",
     "show.studio.over.result": "How it went",
-    "show.studio.over.copy": "Copy the result",
     "show.studio.over.best": "Along with the top viewers",
     "show.studio.over.best.how": "In case somebody has won something. This is the last moment to look it up.",
-    "show.studio.over.bestTitle": "Top viewers",
+    "show.studio.over.raid": "Raid a guest: copy it and paste it into your chat",
     "show.studio.over.renew.guest": "A new link for guests next time",
     "show.studio.over.renew.guest.how": "Then nobody gets back in with the one you have sent out.",
     "show.studio.over.renew.helper": "A new one for mods as well",
@@ -567,9 +563,6 @@ export const STUDIO = {
     "show.studio.end": "Show beenden",
     "show.studio.copy": "Kopieren",
     "show.studio.copyAgain": "Neu kopieren",
-    "show.studio.copied": "Kopiert",
-    "show.studio.copyFailed": "Ging nicht. Nochmal?",
-    "show.studio.copyFailed.how": "Das Kopieren hat nicht geklappt. Drück nochmal auf den Knopf.",
 
     "show.studio.top.elsewhere": "Deine Show ist in einem anderen Tab offen. Schließ ihn, um hier weiterzumachen.",
     "show.studio.top.here": "Hier weitermachen",
@@ -1112,12 +1105,11 @@ export const STUDIO = {
 
     "show.studio.over": "Show beenden?",
     "show.studio.over.how":
-      "Dann sind Namen und Punkte deiner Zuschauer gelöscht, deine Gäste verabschiedet, und im Bild steht ein Dankeschön. Einstellungen und Links bleiben.",
+      "Dann sind Namen und Punkte deiner Zuschauer gelöscht, deine Gäste verabschiedet, und im Bild steht ein Dankeschön. Deine Einstellungen bleiben, und der Link in OBS auch.",
     "show.studio.over.result": "So ging es aus",
-    "show.studio.over.copy": "Ergebnis kopieren",
     "show.studio.over.best": "Mit den Top-Zuschauern",
     "show.studio.over.best.how": "Falls jemand etwas gewonnen hat. Danach kannst du es nicht mehr nachsehen.",
-    "show.studio.over.bestTitle": "Top-Zuschauer",
+    "show.studio.over.raid": "Einen Gast raiden: kopieren und in deinen Chat einfügen",
     "show.studio.over.renew.guest": "Nächstes Mal ein neuer Link für Gäste",
     "show.studio.over.renew.guest.how": "Mit dem, den du verschickt hast, kommt dann niemand mehr rein.",
     "show.studio.over.renew.helper": "Auch für Mods ein neuer",

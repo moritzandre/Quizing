@@ -19,11 +19,11 @@ import {
   buildPresentQ,
   currentQuestion,
   isChat,
-  nextNonEmpty,
   withoutPlayer,
 } from "../../lib/model.js";
 import { behindOf } from "../../lib/stream/channel.js";
 import { today } from "../../lib/stream/days.js";
+import { isPlayed } from "../../lib/stream/farewell.js";
 import { COVERS, showHost, showState, surveyCover } from "../../lib/stream/payload.js";
 import { bringsChat } from "../../lib/stream/ready.js";
 import { rundownOf } from "../../lib/stream/rundown.js";
@@ -200,19 +200,19 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
 
   // From its second round on the chat knows a quiz: from then on the studio says when it was played. (Not again only
   // because this page has been loaded again. It may be after midnight by now.)
-  const isPlayed = !!game && !isTrial && (game.stage === "end" || game.ri > nextNonEmpty(game.quiz, 0));
-  const knewIt = useRef(isPlayed);
+  const isKnown = !!game && !isTrial && isPlayed(game);
+  const wasKnown = useRef(isKnown);
   useEffect(() => {
-    if (isPlayed && !knewIt.current) {
+    if (isKnown && !wasKnown.current) {
       const { [game.quiz.id]: _, ...others } = show.get().settings.played;
       show.set({ played: { ...others, [game.quiz.id]: today() } });
     }
-    knewIt.current = isPlayed;
-  }, [show, isPlayed]); // eslint-disable-line react-hooks/exhaustive-deps
+    wasKnown.current = isKnown;
+  }, [show, isKnown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once it is over, the rounds that were left out this time are back in. That happens once for every game, however often
   // somebody comes back to its podium: they may have prepared the next one meanwhile.
-  const done = isPlayed && game.stage === "end" ? game.id : null;
+  const done = isKnown && game.stage === "end" ? game.id : null;
   useEffect(() => {
     const { ended, skip } = show.get().settings;
     if (!done || done === ended) return;
