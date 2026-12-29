@@ -23,6 +23,7 @@ import { emitCue } from "../../lib/cues.js";
 import { hushSound, ignoreMute, playSound } from "../../lib/sound.js";
 import { useEdition } from "../EditionProvider.jsx";
 import { Confetti } from "../kit.jsx";
+import { useElementWidth } from "../scene/useElementWidth.js";
 import { useNight } from "../useNight.js";
 import { createFeed, feedFrame, seenOf } from "./stageFeed.js";
 
@@ -39,6 +40,10 @@ const LANDMARKS = [
   ["qn-crown", ".qn-crown"],
 ];
 const CLOCK = ["qn-beat", ".qn-beat"];
+
+/** At least so wide (px) is the stage of a guest in its own window. Below 640, the TV's layout has only one column for options
+    and lists, and on a phone there is no room for one that is so long. */
+const LEAST = 648;
 
 /** Where something in the frame is on this page, however much that is scaled. */
 function placeIn(frame, selector) {
@@ -70,7 +75,7 @@ function StandIn({ frame, selector, canvas = false, ...look }) {
  *   Neither shows anything before the first round.
  * @param {string} props.className Its box on this page, with a size.
  * @param {number} [props.scale] It is drawn so much larger than its own window has it. (The sizes that view "picture"
- *   promises are those on the screen in any case.)
+ *   promises are those on the screen in any case. And a seat gets smaller than that where there is little room.)
  * @param {boolean} [props.loud] Its clips can be heard, and in view "picture" the game's sounds as well. If left out:
  *   in the picture what the host has chosen (`room.show.sound`), in a seat always.
  * @param {boolean|((kind: string, detail: any) => void)} [props.cues] false = it is just there for a look (the studio's
@@ -88,14 +93,16 @@ export default function StageFrame(props) {
   const frame = useRef(null);
   const [ready, setReady] = useState(false);
   const [rain, setRain] = useState(0);
+  const [box, width] = useElementWidth();
 
   const picture = view === "picture";
+  const drawn = picture || !width ? scale : Math.min(scale, width / LEAST);
   const host = picture ? room.show : null; // (whose look counts)
   const heard = loud ?? (picture ? cues && host?.sound === "picture" : true);
   const shown = {
     room: seenOf(room),
     view,
-    scale: cues ? scale : 1, // (a small copy looks like the large one, only smaller)
+    scale: cues ? drawn : 1, // (a small copy looks like the large one, only smaller)
     loud: heard,
     covered,
     dark: host?.dark ?? dark,
@@ -134,7 +141,7 @@ export default function StageFrame(props) {
   const asked = present?.stage === "question" ? present.q?.q || present.q?.clue || "" : "";
   return (
     <div className={`pointer-events-none ${className}`}>
-      <div className="relative h-full w-full overflow-hidden">
+      <div ref={box} className="relative h-full w-full overflow-hidden">
         {/* (its ground is transparent as soon as it is ready, and also when it is sent off: see ghost.js) */}
         <iframe
           ref={frame}
@@ -145,9 +152,9 @@ export default function StageFrame(props) {
           allow="autoplay; encrypted-media"
           className={`absolute left-0 top-0 origin-top-left border-0 bg-transparent! ${ready ? "transition-opacity duration-500" : "opacity-0"}`}
           style={{
-            width: `${100 / scale}%`,
-            height: `${100 / scale}%`,
-            transform: scale === 1 ? undefined : `scale(${scale})`,
+            width: `${100 / drawn}%`,
+            height: `${100 / drawn}%`,
+            transform: drawn === 1 ? undefined : `scale(${drawn})`,
             colorScheme: "normal", // the same on both sides, or the browser puts a ground behind the page
           }}
         />

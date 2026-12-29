@@ -39,7 +39,7 @@ export default function SeatStage({ room, on, scale, ...more }) {
     head: present && (
       <>
         {/* (a phone has no room for both) */}
-        <span className={`truncate ${ended ? "" : "max-sm:hidden"}`}>{present.quizTitle}</span>
+        <span className={`truncate ${ended ? "" : "max-md:hidden"}`}>{present.quizTitle}</span>
         {present.total > 0 && !ended && (
           <span className={`shrink-0 text-sm font-semibold tracking-normal ${PLATE}`}>
             {t("play.roundProgress", { n: present.ri + 1, total: present.total })}
@@ -66,6 +66,7 @@ export default function SeatStage({ room, on, scale, ...more }) {
     body: {
       votes: now?.revealed && q ? votesFor(now.show, optionsFor(type, q, t).length) : null,
       grid: !now?.revealed && now?.show?.ask?.phase === "map",
+      fitted: true,
       note: t("show.stage.soundOff"),
       hostNow: room.hostNow,
       on, // (the page around wants to know how far the question has got, see useThere.js)

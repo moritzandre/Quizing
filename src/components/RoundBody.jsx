@@ -107,6 +107,8 @@ const Letter = ({ on = false, children }) => (
  * @param {number} [props.value] What the question is still worth, shown where that goes down.
  * @param {?number[]} [props.votes] What the chats of a show have voted for, in percent per option.
  * @param {boolean} [props.grid] The map is a chessboard: a chat can only write where something is.
+ * @param {boolean} [props.fitted] What doesn't fit gets smaller as a whole. So a map asks for some height, and isn't
+ *   just as high as what everything else has left of the room.
  * @param {string} [props.note] Why there is nothing to be heard, where clips don't play here.
  * @param {?{there: (qKey: string) => void, heard: () => void, failed?: (what: string) => void}} [props.on] Who wants to
  *   know how this page is doing (see useThere).
@@ -133,6 +135,7 @@ export default function RoundBody({
   value = 0,
   votes = null,
   grid = false,
+  fitted = false,
   note = null,
   hostNow = Date.now,
   on = null,
@@ -359,7 +362,7 @@ export default function RoundBody({
             <Q>{q.q}</Q>
           </div>
         )}
-        <div className="mt-4 min-h-0 flex-1">
+        <div className={`mt-4 flex-1 ${fitted ? "min-h-44" : "min-h-0"}`}>
           {showStreet ? (
             <MapillaryEmbed street={q.street} className="h-full w-full" />
           ) : (
