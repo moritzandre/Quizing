@@ -137,7 +137,7 @@ describe("the broadcast picture", () => {
     const line = (moment, regulars) => words(draw(<Picture room={roomAt(moment, { show: { regulars } })} />));
     for (const [moment, chat, regulars] of [
       ["ask:choice", "Chat: type A", "Regulars: type A"],
-      ["ask:number", "Chat: type your guess", "Regulars: type your guess"],
+      ["ask:number", "Chat: type a number", "Regulars: type a number"],
       ["intro:choice", "Chat, you're up", "Regulars, you're up"],
     ]) {
       expect(line(moment, false)).toContain(chat);
