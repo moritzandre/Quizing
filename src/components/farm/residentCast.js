@@ -9,7 +9,7 @@
    ==================================================================== */
 
 import { between, clamp, oneOf } from "../scene/pixelTools.js";
-import { be, cast, createBody, fly, go } from "./residentBody.js";
+import { be, cast, createBody, flight, fly, go } from "./residentBody.js";
 import { chickHabit, habitOf, nightOf, slipping } from "./residentHabits.js";
 import { batHabit, beeHabit, butterflyHabit, comingBack, sparrowHabit } from "./residentFliers.js";
 import { letIn, poseMole } from "./residentGuests.js";
@@ -361,17 +361,36 @@ function entrance(w, me) {
   return null;
 }
 
+/** A duck comes down where it is at home. Whoever flies does so in front of the hay wagon, not behind it. */
+function* landing(w, me, act) {
+  w.leave(me);
+  yield { ...act, pose: "flap", rate: 11 };
+  me.layer = "yard";
+  me.alpha = 1;
+  if (w.v.white) yield* slipping(me, w);
+  else if (me.wet) w.splash(me.x, me.y, 7);
+}
+/** Its patch of meadow is on the other side of the hay wagon now, and on foot it would never get there. */
+function* flyingOver(w, me, after) {
+  yield be("stand", after);
+  const [x, y] = me.home;
+  yield* landing(w, me, fly(x, y, flight(me, x, y, 80, 0.9, 2.4), 22 * w.k));
+}
+
 /** Comes out after a while, and then goes to where it belongs. */
 function* comingOut(w, me, after) {
   const { x, y } = me;
   const { mid, left, right } = w;
   const side = x < mid ? -1 : 1;
   yield be(me.pose, after);
-  let arrival;
   if (me.kind === "duck") {
     [me.x, me.y] = [side < 0 ? left - 20 : right + 20, y - 110];
-    arrival = fly(x, y, 1.9, -10, { pose: "flap", rate: 11 });
-  } else if (me.frame) {
+    me.away = false;
+    yield* landing(w, me, fly(x, y, 1.9, -10, { each: appear }));
+    return;
+  }
+  let arrival;
+  if (me.frame) {
     // out of the dark of the barn
     me.x = x + me.half * 2;
     arrival = go([[x, y]], "walk", 1.2);
@@ -393,9 +412,6 @@ function* comingOut(w, me, after) {
   me.away = false;
   yield { ...arrival, each: appear };
   me.alpha = 1;
-  if (me.kind !== "duck") return;
-  if (w.v.white) yield* slipping(me, w);
-  else if (me.wet) w.splash(me.x, me.y, 7);
 }
 
 /** A chick is there as soon as its mother is. */
@@ -470,6 +486,7 @@ const isNear = (me, [x, y], far = 3) => Math.abs(me.x - x) + Math.abs(me.y - y) 
 function stays(w, old, me) {
   // the pig's mud may be somewhere else now, and in the rain the hens want to get to somewhere dry
   const isBound = ["dog", "pig", "hen"].includes(me.kind) && !me.perch;
+  let isAstray = false;
   if (me.perch || old.perch) {
     if (me.perch?.on !== old.perch?.on) return false;
     me.x = clamp(old.x, me.perch.x, me.perch.to);
@@ -479,18 +496,23 @@ function stays(w, old, me) {
   } else if (me.layer === "back") {
     const { meadows, shows } = w.places;
     if (old.meadow !== me.meadow || !shows(meadows[me.meadow], old.x, old.dir, me.half)) return false;
+    if (w.taken(me, old.x, me.y, 1, 14)) return false;
     me.x = old.x;
   } else {
     const { x, y } = old;
     const isGood = w.places.holds(me, x, y, me.half - 2) && w.places.hidden(x, y, me.half, me.high) < 0.4;
-    if (!isGood || (isBound && !w.way({ ...me, x, y }, ...me.home))) return false;
+    if (!isGood || old.act?.to || (isBound && !w.way({ ...me, x, y }, ...me.home))) return false;
+    // Every other season the cow and the ducks change places. The ducks fly over, a cow would take too long.
+    isAstray = !!me.turf && (w.taken(me, x, y) || !isNear(old, me.home, 50 * w.k));
+    if (isAstray && me.kind !== "duck") return false;
     [me.x, me.y] = [x, y];
   }
   for (const key of ["dir", "lift", "up", "spin", "pose", "i"]) me[key] = old[key];
   // for a moment both of them are there, and each goes on for itself
   me.aside = old.aside && { ...old.aside };
   me.soon = old.soon && { ...old.soon };
-  if (isBound && !isNear(me, me.home))
+  if (isAstray) cast(me, flyingOver(w, me, between(1.8, 3)), true, me.home);
+  else if (isBound && !isNear(me, me.home))
     cast(
       me,
       (function* () {

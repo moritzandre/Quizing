@@ -178,11 +178,19 @@ export function createWorld(v, places) {
   /** Good places around somebody where hardly anything hides them, the nearest first. */
   w.clearings = function* (me) {
     // prettier-ignore
-    for (const [wide, deep, most] of [[46, 10, 0.12], [80, 14, 0.12], [130, 18, 0.12], [130, 18, 0.25]]) {
+    for (const [wide, deep, most] of [[30, 8, 0.12], [46, 10, 0.12], [80, 14, 0.12], [130, 18, 0.12], [130, 18, 0.25]]) {
       const isOpen = (x, y) => places.hidden(x, y, me.half, me.high) < most;
       const spot = w.around(me, me.x, me.y, wide * k, deep * k, isOpen);
       if (spot) yield spot;
     }
+  };
+  /** The way to the nearest of them that somebody can get to, or null. */
+  w.wayOut = (me) => {
+    for (const spot of w.clearings(me)) {
+      const way = w.way(me, ...spot);
+      if (way) return way;
+    }
+    return null;
   };
 
   /**
@@ -193,9 +201,8 @@ export function createWorld(v, places) {
   w.moveOver = (me) => {
     const isMovable = (me.kind === "hen" || me.kind === "duck") && me.layer === "yard" && !me.perch;
     if (!isMovable || me.wet || me.sheltered) return null;
-    if (!taken(me, me.x, me.y, 0.8, 6) && places.hidden(me.x, me.y, me.half, me.high) < 0.4) return null;
-    const goal = w.around(me, me.x, me.y, 30, 8);
-    return goal && w.way(me, ...goal);
+    const isFine = !taken(me, me.x, me.y, 0.8, 6) && places.hidden(me.x, me.y, me.half, me.high) < 0.4;
+    return isFine ? null : w.wayOut(me);
   };
   /** A few steps, just like that. */
   w.stroll = (me, least, most) => {

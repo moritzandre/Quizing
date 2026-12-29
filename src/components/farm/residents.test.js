@@ -711,6 +711,9 @@ describe("what happens in the game", () => {
     live(12);
     residents.react("buzz");
     expect(flock().length).toBeGreaterThan(8);
+    // not even a gust brings them back
+    live(6, true);
+    expect(flock()).toEqual([]);
     expect(wrong()).toEqual([]);
 
     const night = observe(TELEVISION, sunflower, true);
@@ -779,6 +782,36 @@ describe("what happens in the game", () => {
     live(15);
     expect(w.everybody.filter((me) => me.away && !me.guest)).toEqual([]);
     expect(wrong()).toEqual([]);
+  });
+
+  it("leaves nobody where somebody else is at home in the next season: the ducks fly over", () => {
+    let flights = 0;
+    for (const night of [false, true]) {
+      const { live, residents, wrong } = observe(TELEVISION, SEASONS.at(-1), night);
+      live(6);
+      for (const [n, season] of SEASONS.entries()) {
+        residents.react("warp", { n });
+        residents.settle(cardboard(TELEVISION, season, night), true);
+        const { everybody, ducks } = live(3, true);
+        const there = ducks.filter((duck) => !duck.away);
+        for (let t = 0; t < 12; t += 0.5) {
+          live(0.5);
+          flights += there.filter((duck) => duck.layer === "air").length;
+        }
+        for (const duck of ducks) {
+          expect(duck.layer).toBe("yard");
+          expect(Math.abs(duck.x - duck.home[0])).toBeLessThan(90);
+        }
+        const standing = everybody.filter((me) => me.layer !== "air" && !me.perch && !me.tiny && !isMoving(me));
+        for (const [i, a] of standing.entries())
+          for (const b of standing.slice(i + 1)) {
+            const isClose = Math.abs(a.x - b.x) < (a.half + b.half) * 0.6 && Math.abs(a.y - b.y) < 5;
+            expect(a.layer === b.layer && isClose, `${a.kind} and ${b.kind}, ${season.key}`).toBe(false);
+          }
+      }
+      expect(wrong()).toEqual([]);
+    }
+    expect(flights).toBeGreaterThan(10);
   });
 
   it("lets the gust get to one after the other, and carries away whatever is light", () => {

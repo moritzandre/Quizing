@@ -191,15 +191,12 @@ export function createCues(w, teller) {
     const spot = w.around(me, x, y, wide * w.k, deep * w.k, isOpen);
     return spot && w.way(me, ...spot);
   };
+  /** Is there ground under their feet right now? */
+  const isOnFoot = (me) => me.layer === "yard" && !me.perch && !me.wet && !me.act?.to;
   /** Out from behind the crates, however far that may be. Whoever stands in the open doesn't need a way. */
   const comeForward = (me) => {
-    const isOnFoot = me.layer === "yard" && !me.perch && !me.wet && !me.tiny;
-    if (!isOnFoot || w.places.hidden(me.x, me.y, me.half, me.high) < 0.25) return null;
-    for (const spot of w.clearings(me)) {
-      const way = w.way(me, ...spot);
-      if (way) return way;
-    }
-    return null;
+    const isBuried = isOnFoot(me) && !me.tiny && w.places.hidden(me.x, me.y, me.half, me.high) >= 0.25;
+    return isBuried ? w.wayOut(me) : null;
   };
 
   /** Somebody crosses the picture while the next question comes in. */
@@ -232,7 +229,7 @@ export function createCues(w, teller) {
       return cast(me, steps.values(), true, way.at(-1));
     };
     all((me) => {
-      if (COMING[me.kind] && !me.perch && !me.wet) coming.push(me);
+      if (COMING[me.kind] && isOnFoot(me)) coming.push(me);
       else rejoice(me);
     });
     coming.sort((a, b) => b.high - a.high || Math.abs(a.x - x) - Math.abs(b.x - x));
@@ -424,7 +421,8 @@ export function createCues(w, teller) {
     meet,
     /** The gust has got to somebody. */
     blow(me) {
-      if (isLight(me)) cast(me, blownAway(me, w));
+      // (the flock out of the tree is about to be gone anyway, and doesn't come back)
+      if (isLight(me)) me.habit && cast(me, blownAway(me, w));
       else if (!me.guest) interrupt(me, 0, ...blown(me));
     },
     step(dt) {
