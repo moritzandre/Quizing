@@ -22,7 +22,9 @@
    The season after the current one is painted while that is still to be seen,
    a few milliseconds per frame, so that a gust can start at once. If the quiz
    goes somewhere else, the wind rises and waits until the picture is
-   finished. A second gust waits for the end of the first one.
+   finished. A second gust waits for the end of the first one. The same way
+   it gets dark: the day goes on until the night has been painted, and then
+   dissolves.
 
    While the valley is there, <html data-season> tells stylesheets and small
    pieces what time of the year it is.
@@ -31,7 +33,7 @@
 import { DEPARTURE, LAUNCH } from "../../lib/launch.js";
 import { createParticles } from "../scene/particles.js";
 import { makeCanvas } from "../scene/pixelTools.js";
-import { createStage } from "../scene/stage.js";
+import { createStage, wantsStill } from "../scene/stage.js";
 import { hearInBeds, isHarvested, newGarden, skipAhead, sow, tend } from "./farmCrops.js";
 import { layFeast, openFeast } from "./farmFeast.js";
 import { startGust } from "./farmGust.js";
@@ -50,7 +52,9 @@ const FIREWORKS = 9;
 
 let place = "home"; // where the quiz is: "home", "road" or "quiz"
 let round = 0; // whose season the valley shows (during a gust: the one that comes)
-let coming = null; // the quiz has got somewhere else: {round, windy, how, now}, see travel()
+// The quiz has got somewhere else: {round, windy, how, now}, see travel(). Without `how` it is where it was, only day has
+// become night or night day.
+let coming = null;
 let scenery = null; // {W, H, u, night}: the same object for as long as size and theme stay
 let valley = null; // on the road it may be missing: it has time until they get there
 let next = null; // the valley that is being painted, see prepare()
@@ -149,7 +153,7 @@ function change(v) {
   else {
     gust = null;
     if (place !== "road" && !atOnce) stage.dissolve(0.9);
-    settle(v, gardenFor(how));
+    settle(v, how ? gardenFor(how) : valley.garden);
   }
   if (party) inviteAgain();
   wear();
@@ -193,7 +197,7 @@ function travel({ n = 0, home, over } = {}, opens = false) {
  * @param {boolean} [atOnce] There is no time for steps.
  */
 function paintAhead(atOnce) {
-  if (coming && valley && coming.round === round && !gust) return change(valley);
+  if (coming && valley?.night === scenery.night && coming.round === round && !gust) return change(valley);
   if (!coming && (gust || ride.flying)) return; // nothing may hold up the gust, or the ride
   if (!coming && party) return celebrate();
   prepare(coming ? coming.round : round + 1);
@@ -202,8 +206,8 @@ function paintAhead(atOnce) {
     const waited = coming && !gust && place !== "road"; // for the end of the ride there is time enough
     next.ready = next.work(performance.now() + (waited ? URGENT : ASIDE));
   }
-  // (a gust has to be over before the next one comes)
-  if (!coming || !next.ready || (coming.windy && gust)) return;
+  // (a gust has to be over before the next one comes, and before night falls)
+  if (!coming || !next.ready || (gust && (coming.windy || !coming.how))) return;
   const v = next.valley;
   next = null;
   change(v);
@@ -335,13 +339,20 @@ function live(dt) {
 const stage = createStage({
   paint(W, H, night) {
     if (scenery?.W !== W || scenery.H !== H || scenery.night !== night) scenery = { W, H, u: Math.min(W, H), night };
+    const sameSize = valley && valley.W === W && valley.H === H;
+    if (sameSize && place !== "road" && !wantsStill()) {
+      // Only day has become night, or the other way round (or back again). Painting that takes longer than anybody
+      // should have to hold their breath: until then the old valley goes on.
+      if (valley.night !== night) coming ??= { round };
+      else if (coming && !coming.how) coming = null;
+      return scenery;
+    }
     // where the quiz has got to, and with everything as far as it was
-    const garden = valley && !coming ? valley.garden : gardenFor(coming?.how ?? "home");
+    const garden = valley && !coming?.how ? valley.garden : gardenFor(coming?.how ?? "home");
     if (coming) ({ round } = coming);
     coming = next = gust = null;
     const season = seasonAt(round);
-    const fits =
-      valley && valley.W === W && valley.H === H && valley.night === night && valley.season.key === season.key;
+    const fits = sameSize && valley.night === night && valley.season.key === season.key;
     if (fits) settle(valley, garden);
     else if (place === "road") {
       // there is time for it until they arrive
