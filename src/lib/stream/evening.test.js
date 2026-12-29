@@ -125,6 +125,7 @@ async function play(delays) {
     show.over(key, { counts: true });
     viewers.ask(null);
     one.shown = show.get().live;
+    one.first = show.get().names.first;
   };
 
   await load();
@@ -265,9 +266,11 @@ describe.each([
     expect(secrets.filter(isLeak)).toEqual([]);
   });
 
-  it("knows in the end which viewers were best", () => {
+  it("knows which viewers were best, at every question and in the end", () => {
+    // (in the end they may all be from one chat: at the buzzer the one that is less far behind is mostly first)
+    const first = all("votes").flatMap((one) => one.first);
+    expect(new Set(first.map(({ chat }) => chat))).toEqual(new Set(logins.map(chatDevice)));
     expect(names.mine).toHaveLength(15);
     expect(names.picture.top.map(({ place }) => place)).toEqual([1, 2, 3, 4, 5]);
-    expect(new Set(names.mine.map(({ chat }) => chat))).toEqual(new Set(logins.map(chatDevice)));
   });
 });
