@@ -25,7 +25,7 @@ import { createTalk } from "./talk.js";
 import { createViewers } from "./viewers.js";
 
 /** So many of the last questions say how many of a chat usually type an answer. */
-const RECENT = 3;
+const RECENT = 5;
 
 /** A key is `<game>/<question>`. */
 const gameOf = (key) => key.slice(0, key.lastIndexOf("/"));
@@ -44,7 +44,7 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
   const talk = createTalk({ now });
   const questions = new Map(); // key → question, in the order they were put
   const here = new Map(); // login → how many have written something lately
-  const usual = new Map(saved?.usual); // login → how many have typed an answer, at each of the last questions
+  const usual = new Map(saved?.usual); // login → how many would have typed an answer, at each of the last questions
   let front = saved?.front ?? null; // the key of the question that everything on the screens is about
   let last = saved?.last ?? null; // … and of the one that was answered last
 
@@ -52,8 +52,19 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
   for (const one of saved?.questions ?? [])
     questions.set(one.put.key, openQuestion(one.put, [], { isGone, now, saved: one }));
 
-  /** How many of a chat usually type an answer. (Before anybody has: a third of those who write.) */
-  const usualOf = (login) => Math.max(...(usual.get(login) ?? [(here.get(login) ?? 0) / 3]));
+  /**
+   * How many of a chat usually type an answer: the second most of the last few times, because a crowd may have been there
+   * for only one of them. (Before anybody has typed any: a third of those who write.)
+   */
+  const usualOf = (login) => {
+    const all = [...(usual.get(login) ?? [audience.here(login) / 3])].sort((a, b) => b - a);
+    return all[all.length > 2 ? 1 : 0];
+  };
+  /** A question is over: how many was it this time? (At the first one, everybody may be a stranger.) */
+  function learn(login, one) {
+    const { many, sure } = one.turnout(login, !usual.has(login)) ?? {};
+    if (sure || many > usualOf(login)) usual.set(login, [...(usual.get(login) ?? []), many].slice(-RECENT));
+  }
   /** Has the answer to this question not come out yet? */
   const isSecret = (key) => questions.get(key)?.over === false;
 
@@ -175,9 +186,9 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
     over(key, counts, logins) {
       const one = questions.get(key);
       if (!one || (one.over && counts)) return;
-      if (!one.over && one.inWords)
-        for (const login of logins) usual.set(login, [...(usual.get(login) ?? []), one.voters(login)].slice(-RECENT));
+      const isNews = !one.over;
       one.end(counts);
+      if (isNews && one.inWords) logins.forEach((login) => learn(login, one));
       one.pay(viewers);
       front = last = key;
       tidyUp(key);

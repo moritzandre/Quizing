@@ -134,9 +134,14 @@ describe("the buzzer", () => {
     expect(ballot.agreement("c", 8)).toMatchObject({ need: 2, agreed: true }); // (one alone never speaks for so many)
     cast(ballot, "d:QUEEN e:queen");
     expect(ballot.agreement("c", 40)).toMatchObject({ agreed: true, since: 2000 }); // (that was the last one it took)
-    // … clearly: another answer with more than half as many friends is a quarrel
-    cast(ballot, "f:Abba g:abba");
-    expect(ballot.agreement("c", 40).agreed).toBe(false);
+  });
+
+  it("doesn't go to a chat that is only guessing: one of its answers is always right", () => {
+    const ballot = openBallot(asked);
+    cast(ballot, "a:Abba b:Queen c:Genesis d:Toto e:Queen f:Toto g:Abba h:Genesis i:Queen");
+    expect(ballot.agreement("c", 12)).toMatchObject({ said: "Queen", votes: 3, need: 2, agreed: false, right: true });
+    cast(ballot, "k:Queen"); // (twice as many as for anything else)
+    expect(ballot.agreement("c", 12).agreed).toBe(true);
   });
 
   it("may go to a wrong answer, but not twice", () => {

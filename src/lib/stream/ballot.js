@@ -29,8 +29,13 @@ import { crowdSpot } from "./mapGrid.js";
 const TRIES = 3;
 /** In a buzzer round a chat takes the buzzer when this share of its usual voters agrees, … */
 const AGREE = 0.1;
-/** … and at least so many people. */
+/** … at least so many people, … */
 const TOGETHER = 2;
+/**
+ * … and so many times as many as for any other answer. Wrong ones cost a chat nothing: if only the right one had to have
+ * enough votes, a big chat that is just guessing would win nearly every question with a handful of likely answers.
+ */
+const CLEARLY = 2;
 /** A chat with fewer voters than this never agrees in time: one right answer is enough there, and wrong ones don't hurt. */
 export const SMALL_CHAT = 8;
 
@@ -76,7 +81,9 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
   const nameOf = ({ key, value }) => (key === RIGHT ? asked.answers[0] : value);
   const right = ({ key }) => (words ? key === RIGHT : key === asked.correct);
   const isStruck = (chat, key) => struck.has(`${chat} ${key}`);
-  const votersOf = (chat) => [...people.values()].filter((who) => who.chat === chat);
+  /** @param {boolean} [strangers] also those who have dropped in only just now? */
+  const votersOf = (chat, strangers = true) =>
+    [...people.values()].filter((who) => who.chat === chat && (strangers || !who.newcomer));
   const votesOf = (voters) => voters.flatMap((who) => who.votes);
 
   for (const [user, chat, newcomer, votes] of saved.votes)
@@ -141,8 +148,8 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
       struck.add(`${chat} ${keyOf(said)}`);
     },
 
-    /** How many people of a chat have said something. */
-    voters: (chat) => votersOf(chat).length,
+    /** How many people of a chat have said something. @param {boolean} [strangers] false = newcomers don't count */
+    voters: (chat, strangers) => votersOf(chat, strangers).length,
 
     /**
      * What a chat says.
@@ -182,26 +189,28 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
     },
 
     /**
-     * How far a chat is from taking the buzzer. What is struck counts for nothing, and neither do newcomers: a whole
-     * channel may have dropped in just now.
+     * How far a chat is from taking the buzzer. What is struck counts for nothing. Neither do newcomers, who can't help,
+     * and don't make more voices necessary: a whole channel may have dropped in just now.
      * @param {string} chat
-     * @param {number} usual how many of its viewers usually answer
+     * @param {number} usual how many of its viewers usually answer (more of them have? Then it is so many)
      * @returns {{said: ?string, votes: number, need: number, agreed: boolean, right: boolean, since: ?number}} `since` =
      *   when there were enough of them
      */
     agreement(chat, usual) {
-      const small = usual < SMALL_CHAT;
-      const votes = votesOf(votersOf(chat).filter((who) => !who.newcomer));
+      const voters = votersOf(chat, false);
+      const many = Math.max(usual, voters.length);
+      const small = many < SMALL_CHAT;
+      const votes = votesOf(voters);
       const found = count(votes).filter(({ key }) => !isStruck(chat, key) && (!small || key === RIGHT));
       const [first, second] = found;
       const most = first?.votes ?? 0;
-      const need = small ? 1 : Math.max(TOGETHER, Math.ceil(usual * AGREE));
+      const need = small ? 1 : Math.max(TOGETHER, Math.ceil(many * AGREE));
       const times = votes.filter(({ key }) => key === first?.key).map(({ at }) => at);
       return {
         said: first ? nameOf(first) : null,
         votes: most,
         need,
-        agreed: most >= need && most >= 2 * (second?.votes ?? 0),
+        agreed: most >= need && most >= CLEARLY * (second?.votes ?? 0),
         right: first?.key === RIGHT,
         since: times.sort((a, b) => a - b)[need - 1] ?? null,
       };

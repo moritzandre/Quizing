@@ -25,7 +25,7 @@
 
 import { batchAnswerText, chatDevice, num, str } from "../model.js";
 import { openBallot } from "./ballot.js";
-import { beforeHearing, chatClock, closesAfter, seenAfter } from "./chatClock.js";
+import { CHAT_SECONDS, beforeHearing, chatClock, closesAfter, seenAfter } from "./chatClock.js";
 import { chatAsked, chatTruth, optionSigns } from "./chatRound.js";
 import { cellAt } from "./mapGrid.js";
 import { rateViewers } from "./ranking.js";
@@ -37,6 +37,8 @@ const AGAIN = 1000;
 /** So many typed answers are listed, and so much of each. */
 const LISTED = 8;
 const LONGEST = 60;
+/** A question that was over after this part of the time people need doesn't say how many of them usually answer. */
+const HARDLY = 0.5;
 
 /**
  * What `openQuestion` needs to know, from what the game says about a question.
@@ -105,6 +107,8 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
 
   const time = () => (coveredAt ?? now()) - askedAt;
   const endOf = ({ delay, endedAt }) => endedAt ?? (atBuzzer ? Infinity : closesAfter(seconds, delay));
+  /** Until when nobody of a chat can have heard it from the table: somebody there who has the buzzer says it aloud. */
+  const secretUntil = ({ delay }) => (table.by ? beforeHearing(buzzedAt, delay) : Infinity);
   const priceAt = (ms) => (prices.findLast(([since]) => since <= ms) ?? prices[0])[1];
 
   /** What the game needs to pay the chats (see `scoreAnswers`), and how many have voted and were right. */
@@ -219,12 +223,12 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
      * @param {{value: any, newcomer: boolean}} vote a value that `isVote`, see `take` in ballot.js
      */
     take(message, login, vote) {
-      const { delay } = voting.get(login);
+      const chat = voting.get(login);
       const at = time();
       if (!question.isOpen(login)) {
-        const told = question.over && at >= overAt + seenAfter(delay); // (now they only repeat the answer)
+        const told = question.over && at >= overAt + seenAfter(chat.delay); // (now they only repeat the answer)
         if (!told && !ballot.has(message.user)) late.add(message.user);
-      } else if (table.by && at > beforeHearing(buzzedAt, delay)) waiting.push({ message, login, at, vote });
+      } else if (at > secretUntil(chat)) waiting.push({ message, login, at, vote });
       else ballot.take(message, login, at, vote);
     },
     /**
@@ -300,6 +304,22 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
       waiting = [];
       question.close();
     },
+    /**
+     * Now that the answer is out: how many of a chat type something, if they have the time? Often it was over before that,
+     * because somebody at the table was quick: after half of the time, half of them had answered.
+     * @param {string} login
+     * @param {boolean} strangers also those who have dropped in only just now?
+     * @returns {?{many: number, sure: boolean}} not sure = it had hardly begun, so there are at least so many; null = the
+     *   chat couldn't be heard
+     */
+    turnout(login, strangers) {
+      const chat = voting.get(login);
+      if (!chat?.tally) return null;
+      const had = Math.min(chat.endedAt, secretUntil(chat)) / 1000 - chat.delay;
+      const part = Math.min(1, had / CHAT_SECONDS.text);
+      const many = Math.round(ballot.voters(login, strangers) / Math.max(HARDLY, part));
+      return { many, sure: part > HARDLY };
+    },
 
     /* ---- the buzzer ---- */
 
@@ -349,7 +369,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
       if (!atBuzzer || closed || coveredAt != null || !chat || isGone(login)) return null;
       if (table.by || table.out.includes(id)) return null;
       if (at < Math.max(freeAt + seenAfter(chat.delay), refusedAt + AGAIN)) return null;
-      const { said, agreed, right, since } = ballot.agreement(login, Math.max(usual, ballot.voters(login)));
+      const { said, agreed, right, since } = ballot.agreement(login, usual);
       const behind = chat.delay * 1000;
       return agreed && right
         ? { id, login, said, worth: priceAt(at - behind), delay: chat.delay, since: since - behind }

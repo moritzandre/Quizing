@@ -231,6 +231,7 @@ describe("a chat at the buzzer", () => {
     one.buzzer(by(null));
     time(5);
     vote("a:Queen");
+    vote("s:Abba t:Abba u:Abba v:Abba w:Blur x:Cher y:Dido z:Enya", "mia", true); // (strangers don't matter yet)
     expect(press(one)).toBe("Queen");
     vote("b:Abba c:Blur d:Cher e:Dido f:Enya g:Falco h:Genesis");
     expect(press(one)).toBeNull();

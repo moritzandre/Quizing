@@ -430,6 +430,27 @@ describe("a question in front of an audience", () => {
 
 describe("a chat at the buzzer", () => {
   const free = (out = [], fresh = 1) => ({ by: null, out, fresh });
+  /** So many of them write the same. */
+  const crowd = (many, text, name = "v") => Array.from({ length: many }, (_, i) => `${name}${i}:${text}`).join(" ");
+  /** A question that so many of a chat type something to. */
+  const typeIt = ({ show, pass, say }, key, many) => {
+    ask(show, key, typed);
+    pass(6);
+    if (many) say(crowd(many, "Rome"));
+    pass(30);
+    show.over(key, { counts: true });
+  };
+  /** A song that so many of them know. @returns {number} how often the chat has pressed */
+  const sing = ({ show, pass, say, table }, key, many) => {
+    table.buzzes = [];
+    ask(show, key, song);
+    show.buzzer(key, free());
+    pass(6);
+    say(crowd(many, "queen"));
+    pass(1);
+    show.over(key, { counts: true });
+    return table.buzzes.length;
+  };
 
   it("presses as soon as it has the answer, and again if that was too early", async () => {
     const { show, pass, say, table } = await open();
@@ -455,39 +476,71 @@ describe("a chat at the buzzer", () => {
 
   it("goes by how many usually answer", async () => {
     const before = await open();
-    const all = Array.from({ length: 40 }, (_, i) => `v${i}`);
     // before anybody has answered anything: a part of those who are there
-    before.say(all.join(":hi ") + ":hi");
+    before.say(crowd(60, "hi"));
     before.pass(5);
-    ask(before.show, "g/0-0", song);
-    before.show.buzzer("g/0-0", free());
-    before.pass(6);
-    before.say("v1:queen");
-    before.pass(1);
-    expect(before.table.buzzes).toEqual([]);
-    // (a question that hardly anybody has something to say to doesn't make it a small chat)
-    for (const [key, many] of [
-      ["g/0-1", 40],
-      ["g/0-2", 2],
-    ]) {
-      ask(before.show, key, typed);
-      before.pass(6);
-      before.say(all.slice(0, many).join(":Rome ") + ":Rome");
-      before.pass(30);
-      before.show.over(key, { counts: true });
-    }
+    expect([sing(before, "g/0-0", 1), sing(before, "g/0-1", 2)]).toEqual([0, 1]);
+    typeIt(before, "g/0-2", 40);
+    typeIt(before, "g/0-3", 2); // (that hardly anybody has something to say to one doesn't make it a small chat)
     before.show.close(); // (which is still known when the page has been loaded again)
-    const { show, pass, say, table } = await open({ ...before, chats: [] });
-    ask(show, "g/1-0", song);
-    show.buzzer("g/1-0", free());
-    pass(5);
-    say("v1:queen v2:queen v3:queen");
-    say("raider1:queen raider2:queen raider3:queen"); // (they have never written anything before)
-    pass(5);
+    const at = await open({ ...before, chats: [] });
+    expect([sing(at, "g/1-0", 3), sing(at, "g/1-1", 4)]).toEqual([0, 1]);
+  });
+
+  it("isn't taken for a small one because it had no time to answer, or couldn't be heard", async () => {
+    const at = await open();
+    const { show, pass, news } = at;
+    typeIt(at, "g/0-0", 40);
+    for (const i of [0, 1, 2, 3]) {
+      ask(show, `g/1-${i}`, song);
+      show.buzzer(`g/1-${i}`, free());
+      pass(5);
+      show.buzzer(`g/1-${i}`, { by: "tom", out: [], fresh: 1 }); // (somebody at the table is quick, and talks for long)
+      pass(30);
+      show.over(`g/1-${i}`, { counts: true });
+    }
+    news("link", "lost");
+    for (const i of [0, 1, 2, 3]) typeIt(at, `g/2-${i}`, 0);
+    news("link", "on");
+    pass(1);
+    expect([sing(at, "g/3-0", 3), sing(at, "g/3-1", 4)]).toEqual([0, 1]);
+  });
+
+  it("isn't a small one any more as soon as many have answered", async () => {
+    const at = await open();
+    typeIt(at, "g/0-0", 3);
+    at.say(crowd(40, "hi")); // (more and more people come)
+    at.pass(5);
+    ask(at.show, "g/0-1", song);
+    at.show.buzzer("g/0-1", free());
+    at.pass(6);
+    at.say("v1:queen");
+    at.pass(1);
+    expect(at.table.buzzes).toHaveLength(1); // (it had been three of them until now)
+    at.say(crowd(40, "Abba"));
+    at.pass(1);
+    at.show.over("g/0-1", { counts: true });
+    expect(sing(at, "g/0-2", 1)).toBe(0);
+  });
+
+  it("gets neither help nor harm from strangers who have only just dropped in", async () => {
+    const at = await open();
+    const { show, pass, say, table } = at;
+    typeIt(at, "g/0-0", 40);
+    ask(show, "g/0-1", song);
+    show.buzzer("g/0-1", free());
+    pass(6);
+    say(crowd(9, "queen", "stranger"));
+    say(crowd(3, "queen"));
+    pass(1);
     expect(table.buzzes).toEqual([]);
-    say("v4:QUEEN");
-    pass(0.5);
+    say(crowd(500, "ANNA_ARMY", "raider")); // (a whole channel, with its battle cry)
+    pass(20);
+    say(crowd(4, "queen"));
+    pass(1);
     expect(table.buzzes).toHaveLength(1);
+    show.over("g/0-1", { counts: true });
+    expect([sing(at, "g/0-2", 3), sing(at, "g/0-3", 4)]).toEqual([0, 1]); // … also when they have gone again
   });
 
   it("goes to the chat that had the answer first on its own screens, if several had to wait", async () => {
