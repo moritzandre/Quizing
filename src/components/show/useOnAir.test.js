@@ -9,7 +9,7 @@ vi.mock("../../lib/stream/moments.js", () => ({ momentAfter: () => null }));
 
 const KIM = { id: "kim", name: "Kim", role: "guest", standing: "in" };
 const ROOM = {
-  ...{ fair: false, covered: false, racing: false, seen: null, guests: [], has: [], buzz: null, out: [], cover: null },
+  ...{ fair: false, covered: false, racing: false, seen: null, guests: [], has: {}, buzz: null, out: [], cover: null },
 };
 const PLAYERS = [
   { id: "host", deviceIds: ["host"] },
@@ -60,8 +60,8 @@ describe("with people at home", () => {
     await change({ stage: "question" }); // (a moment later the referee knows of it)
     await change({ room: { covered: true } });
     expect(page.now).toMatchObject({ unseen: true, dark: true, held: true, common: "way", missing: ["Kim"] });
-    await change({ room: { has: ["kim"] } });
-    expect(page.now).toMatchObject({ common: "way", missing: [] });
+    await change({ room: { has: { kim: 0 } } });
+    expect(page.now).toMatchObject({ common: "way", missing: [], atHome: [KIM] });
     expect(new Set(frames)).toEqual(new Set(["0-0 covered"]));
     expect(told).toEqual([]);
     await change({ room: { covered: false, seen: "0-0" } });
@@ -138,9 +138,10 @@ describe("with people at home", () => {
 
 it("without anybody at home a question is there at once, and every press counts", async () => {
   const waits = { ...KIM, standing: "waiting" };
-  const { page, change, told, act, frames } = await evening({ stage: "intro", room: { guests: [waits] } });
+  const others = [waits, { ...KIM, standing: "away" }, { ...KIM, role: "helper" }, { ...KIM, id: "ben" }];
+  const { page, change, told, act, frames } = await evening({ stage: "intro", room: { guests: others } });
   await change({ stage: "question" });
-  expect(page.now).toMatchObject({ unseen: false, dark: false, held: false, common: null, missing: [] });
+  expect(page.now).toMatchObject({ unseen: false, dark: false, held: false, common: null, missing: [], atHome: [] });
   expect(page.now.justOpened()).toBe(false);
   expect(new Set(frames)).toEqual(new Set(["0-0 there"]));
   expect(told).toEqual(["ask g/0-0", "buzzer g/0-0: free"]);

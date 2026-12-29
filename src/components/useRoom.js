@@ -798,13 +798,18 @@ export function useHostRoom() {
     // With people at home (`fair`) a question is `covered` until it opens for everybody at the same moment, or its buzzer
     // is, which opens once more; `seen` = the question that everybody has had before their eyes, `racing` = somebody has
     // pressed, and it isn't known yet who was first (then `buzz.more` says how much more it was worth when they pressed);
-    // `has` = the ids of the guests who have the question. `news(now, ms, worth)` says that there is something new to go
-    // by, see lib/stream/buzzer.js.
+    // `has` = the guests who have the question, and how many of its hints or clues: { id: number }. `news(now, ms, worth)`
+    // says that there is something new to go by, see lib/stream/buzzer.js.
     fair: !!moment,
     covered: !!moment?.covered,
     racing: !!moment?.racing,
     seen: moment?.seen ?? null,
-    has: door.guests.filter(({ ready }) => ready.split("|")[0] === phaseRef.current.qKey).map(({ id }) => id),
+    has: Object.fromEntries(
+      door.guests
+        .map(({ id, ready }) => [id, ready.split("|")])
+        .filter(([, [qKey]]) => qKey === phaseRef.current.qKey)
+        .map(([id, [, , open]]) => [id, Number(open) || 0]),
+    ),
     news,
     pushNames,
     told,

@@ -55,7 +55,7 @@ describe("a question", () => {
     await change({ qKey: "0-0", opened: "a" });
     expect(tell).not.toHaveBeenCalled(); // (nothing of it is here yet)
     await change({ present: question("0-0") });
-    expect(tell.mock.calls).toEqual([[{ ready: "0-0|a" }]]);
+    expect(tell.mock.calls).toEqual([[{ ready: "0-0|a|0" }]]);
     expect(page.now).toMatchObject({ covered: true, open: true, buzzer: { dark: true, early: false } });
     await change({ opens: Date.now() + 250 });
     await wait(240);
@@ -83,24 +83,26 @@ describe("a question", () => {
   it("has arrived when the stage says so: its pictures and clips take a while", async () => {
     const { change, tell, page } = await seat({ quick: false });
     const said = () => tell.mock.calls.map(([{ ready }]) => ready);
-    const has = (qKey) => page.act(() => page.now.there(qKey));
+    const has = (...what) => page.act(() => page.now.there(...what));
     await change({ present: question("0-0") });
     await has("0-0");
     expect(said()).toEqual([]); // (which opening it is, we don't know yet)
     await change({ qKey: "0-0", opened: "a" });
-    await has("0-0"); // (once more after every hint)
+    await has("0-0");
+    await has("0-0", 2); // (once more after every hint: a clip among them begins when everybody has it)
+    await has("0-0", 2);
     await change({ opened: "b" });
-    expect(said()).toEqual(["0-0|a", "0-0|b"]);
+    expect(said()).toEqual(["0-0|a|0", "0-0|a|2", "0-0|b|2"]);
 
     const tile = { qKey: "1-0:0", present: question("1-0:0", { roundType: "jeopardy" }) };
     await change({ ...tile, opened: "c" });
-    expect(said()).toHaveLength(2);
+    expect(said()).toHaveLength(3);
     await has("1-0:0");
-    expect(said().at(-1)).toBe("1-0:0|c");
+    expect(said().at(-1)).toBe("1-0:0|c|0");
     // (the same tile once more, after they were back at the board: it has to be drawn anew)
     await change({ present: { stage: "board" } });
     await change({ ...tile, opened: "d" });
-    expect(said()).toHaveLength(3);
+    expect(said()).toHaveLength(4);
     await page.leave();
   });
 
@@ -112,7 +114,7 @@ describe("a question", () => {
     expect(page.now.covered).toBe(false);
     frames.length = 0;
     await change({ opened: "b", opens: Date.now() + 300 });
-    expect(tell).toHaveBeenLastCalledWith({ ready: "0-0|b" });
+    expect(tell).toHaveBeenLastCalledWith({ ready: "0-0|b|0" });
     expect(page.now).toMatchObject({ covered: false, open: true, buzzer: { dark: true } });
     await wait(300);
     expect(page.now.buzzer.dark).toBe(false);

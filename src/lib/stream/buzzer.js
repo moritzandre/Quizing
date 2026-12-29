@@ -35,8 +35,8 @@ const LONGEST = 500;
 const fine = (n) => Number.isFinite(n) && n >= 0;
 const wayOf = (trip) => (trip == null ? LONGEST : Math.min(LONGEST, fine(trip) ? trip : 0));
 
-/** What a guest's page calls the question that it has: this one, in this opening. */
-export const readyFor = (qKey, opened) => `${qKey}|${opened}`;
+/** What a guest's page calls the question that it has: this one, in this opening, with so many of its hints or clues. */
+export const readyFor = (qKey, opened, open = 0) => `${qKey}|${opened}|${open}`;
 
 /**
  * How much there is to go by: the question itself, its open hints or clues, how often a clip got longer or a picture
@@ -170,7 +170,7 @@ export function createBuzzer({ seats, away, plays, onFirst, onChange }) {
     if (on.race && !on.common && !on.taken && home.length) return open(on.key, { race: true, again: true });
     if (!on.common) return;
     const waited = clock() - on.put;
-    const has = ({ ready }) => ready === true || ready === readyFor(on.key, on.opened);
+    const has = ({ ready }) => ready === true || `${ready}|`.startsWith(`${on.key}|${on.opened}|`);
     if (on.fresh && waited < PATIENCE)
       for (const one of home) {
         if (one.ready === true || !has(one) || on.had.has(one.id)) continue;

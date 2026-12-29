@@ -186,7 +186,7 @@ describe("with people at home", () => {
       return {
         say,
         tell,
-        has: (qKey) => tell(`${qKey}|${JSON.parse(wire.last.state).opened}`),
+        has: (qKey, open = 0) => tell(`${qKey}|${JSON.parse(wire.last.state).opened}|${open}`),
         press: (ms, more) =>
           say({ type: "buzz", qKey: "0-0", opened: JSON.parse(wire.last.state).opened, step: 1, ms, ...more }),
       };
@@ -210,20 +210,23 @@ describe("with people at home", () => {
   it("a question is covered until all of them have it, and then opens for everybody at the same moment", async () => {
     const { page, room, near, far } = await evening();
     await page.act(() => room.collectAnswers("1-0", { phase: "number" }));
-    expect(page.now).toMatchObject({ fair: true, covered: true, seen: null, has: [] });
+    expect(page.now).toMatchObject({ fair: true, covered: true, seen: null });
+    expect(page.now.has).toEqual({});
     const [{ opened, opens }] = news();
     expect([opened, opens]).toEqual([expect.stringMatching(/./), null]);
 
     await near.tell("0-9|before");
     await near.has("1-0");
-    expect(page.now).toMatchObject({ covered: true, has: ["near"] });
+    expect(page.now.covered).toBe(true);
+    expect(page.now.has).toEqual({ near: 0 });
     expect(news()).toEqual([]);
     await near.say({ type: "answer", value: 7, qKey: "1-0" });
-    await far.has("1-0");
+    await far.has("1-0", 2);
+    expect(page.now.has).toEqual({ near: 0, far: 2 }); // (with so many of its hints)
     expect(news()).toEqual([expect.objectContaining({ opened, opens: Date.now() + 400 })]);
     expect([...wire.first]).toEqual(["state"]); // (it has to be there in time)
     await wait(page, 380);
-    expect(page.now).toMatchObject({ covered: true, seen: null, has: ["near", "far"], answers: {} });
+    expect(page.now).toMatchObject({ covered: true, seen: null, answers: {} });
     await wait(page, 40);
     expect(page.now).toMatchObject({ covered: false, seen: "1-0" });
     await far.say({ type: "answer", value: 8, qKey: "1-0" });

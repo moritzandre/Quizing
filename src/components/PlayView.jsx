@@ -326,16 +326,15 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   /* media transport for clips/video: the stage (this screen or the TV) plays/pauses/restarts from
      this. `at` = which of the open hints or clues it is for (null: whatever is playing). `soundOnTv`
-     moves the stage (audio) to the TV. While people play from home (`afar`) it says besides which second of
-     the clip is on when, so that all of them hear the same (lib/clipTime.js). */
+     moves the stage (audio) to the TV. While people play from home it says besides which second of the clip
+     is on when, so that all of them hear the same (lib/clipTime.js). */
   const [transport, setTransport] = useState({ n: 0, action: "idle", at: null });
   const [tvSound, setTvSound] = useState(false);
   const [volume, setVolume] = useState(100); // clip/audio playback volume (0-100), applied to the stage player
   const goOn = useRef(0); // the timer after which a song goes on
   const tooEarly = useRef(null); // what was pressed while the question was still on its way to everybody (in a show)
   const [clips] = useState(() => parts?.createClips()); // where every clip is (only in a show)
-  const plays = ({ id, role, standing }) => role === "guest" && standing === "in" && !!entityForDevice(id);
-  const afar = (room?.guests ?? []).filter(plays);
+
   const sendTransport = (action, at = null) => {
     if (onAir.unseen) return void (tooEarly.current = [action, at]);
     clearTimeout(goOn.current);
@@ -437,6 +436,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     ...{ show, room, game, round, q, qKey, options, open, reviewing, value, steps, lang },
     timer: timerSecs,
   });
+  const afar = onAir.atHome; // the guests
   const soundOnTv = onAir.on ? onAir.settings.sound === "picture" : tvSound;
   const setSoundOnTv = (on) => (onAir.on ? show.set({ sound: on ? "picture" : "host" }) : setTvSound(on));
   const held = paused || !!room?.buzz || onAir.held; // nobody has to answer against the clock once they have the buzzer
@@ -1419,7 +1419,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   /* The open hints or clues (in the review pass: all of them), or what comes with a jeopardy clue. */
   const cards = openCards(round?.type, q, reviewing ? Infinity : game.hintsShown);
   // Somebody comes home while a clip plays, or it is over: then there is something to say about it as well.
-  const everybody = afar.every(({ id }) => room.has?.includes(id)); // (they have what is open)
+  const hasIt = ({ id }) => room.has[id] >= cards.length; // (a guest: the question, and all that is open of it)
+  const everybody = afar.every(hasIt);
   useEffect(() => {
     const now = { key: `${shown}-${game.stage}`, q, step: morphStep, revealed: game.revealed, cards, transport };
     const news = clips?.look({ ...now, shared: afar.length > 0, everybody });
@@ -2429,7 +2430,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   const onThere = afar.length > 0 ? clips.there : undefined;
   const sound = { stage: !soundOnTv, transport, onTransport: sendTransport, onThere, onHeard, volume };
   /* how many of those at home have it (nobody waits for all of them: somebody's line may be down) */
-  const have = afar.length > 0 && { n: afar.filter(({ id }) => room.has?.includes(id)).length, all: afar.length };
+  const have = afar.length > 0 && { n: afar.filter(hasIt).length, all: afar.length };
 
   /* Pub-quiz extras for the buzz-style (free-text fallback) types, whose branch
      UIs have no phone-answer affordances of their own: who has answered during

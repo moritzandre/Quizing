@@ -82,8 +82,8 @@ function StandIn({ frame, selector, canvas = false, ...look }) {
  *   small one): nothing out here hears of it or reacts to it. A function = whoever has put it here announces what
  *   happens in the game (`emitCue` or `playSound`), because they have made some of its sounds already.
  * @param {boolean} [props.covered] The question is there, but nobody sees it yet (useOpening.js).
- * @param {?{there: (qKey: string) => void, heard: () => void, failed?: (what: string) => void}} [props.on] Wants to know
- *   how far the question has got, see useThere.js.
+ * @param {?{there: (qKey: string, open: number) => void, heard: () => void, failed?: (what: string) => void}} [props.on]
+ *   Wants to know how far the question has got, see useThere.js.
  */
 export default function StageFrame(props) {
   const { room, view, className = "", scale = 1, loud, cues = true, covered = false, on = null } = props;
@@ -121,7 +121,7 @@ export default function StageFrame(props) {
       cue: (kind, detail) => announce.current?.(kind, detail && structuredClone(detail)),
       ready: setReady,
       rain: setRain,
-      there: (qKey) => asks.current?.there(qKey),
+      there: (qKey, open) => asks.current?.there(qKey, open),
       heard: () => asks.current?.heard(),
       failed: (what) => asks.current?.failed?.(what),
     }),

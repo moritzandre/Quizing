@@ -43,7 +43,7 @@ const kept = (old, next) => (Object.keys(next).every((key) => Object.is(old[key]
  * The feed of one frame.
  * @param {Shown} first
  * @param {{cue: (kind: string, detail?: any) => void, ready: (yes: boolean) => void, rain: (pieces: number) => void,
- *   there: (qKey: string) => void, heard: () => void, failed: (what: string) => void}} hear
+ *   there: (qKey: string, open: number) => void, heard: () => void, failed: (what: string) => void}} hear
  *   What the page around is told: what happens in the game (lib/cues.js), whether there is something to see in there,
  *   how much confetti is falling, and what useThere.js says about the question.
  */

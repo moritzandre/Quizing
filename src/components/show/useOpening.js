@@ -21,11 +21,13 @@ import { usePress } from "./usePress.js";
 /**
  * @param {object} room what useSeat or usePresenterRoom returns
  * @returns {{covered: boolean, open: boolean, buzzer: {dark: boolean, early: boolean, press: () => boolean}, there: (qKey:
- *   string) => void, heard: () => void}} `covered` = nobody sees the question yet: it is to be there, but invisible.
+ *   string, open?: number) => void, heard: () => void}} `covered` = nobody sees the question yet: it is to be there, but
+ *   invisible.
  *   `open` = there is something to answer here (for the prop `open` of a pad). `buzzer` = ours, which is there while the
  *   question is still covered: `dark` = it takes nothing right now, `early` = because we were too early, `press` = what it
  *   does (true: it counts). The other two are for the stage to say: `there` = everything that this question shows is here,
- *   or will never be (the others wait for it), `heard` = a clip has begun to sound (only then there is something to go by)
+ *   with as many hints or clues as are `open`, or will never be (the others wait for it), `heard` = a clip has begun to
+ *   sound (only then there is something to go by)
  */
 export function useOpening({ state, present, live, qKey, opened, opens, hostNow, show, tell, buzz }) {
   const onStage = present?.stage === "question";
@@ -37,12 +39,14 @@ export function useOpening({ state, present, live, qKey, opened, opens, hostNow,
   const opening = isIt && opened ? readyFor(key, opened) : null;
 
   /* ---- we have it ---- */
-  const [has, setHas] = useState(null); // the question that is complete on our stage
-  if (has !== null && has !== key) setHas(null); // (that was another one)
-  const isThere = !!opening && has === key;
+  const [has, setHas] = useState(null); // the question that is complete on our stage, and what is open of it: { key, open }
+  if (has && has.key !== key) setHas(null); // (that was another one)
+  const there = useCallback((what, open = 0) => setHas({ key: what, open }), []);
+  // (a clip among the hints begins when everybody has that hint: so we say it again for every new one)
+  const ready = opening && has?.key === key ? readyFor(key, opened, has.open) : null;
   useEffect(() => {
-    if (isThere) tell?.({ ready: opening });
-  }, [isThere, opening, tell]);
+    if (ready) tell?.({ ready });
+  }, [ready, tell]);
 
   /* ---- it opens ---- */
   const [openFor, setOpenFor] = useState(null);
@@ -83,5 +87,5 @@ export function useOpening({ state, present, live, qKey, opened, opens, hostNow,
   });
   const phase = state?.phase ?? "idle"; // (idle: nothing is asked, or a round that the host runs alone)
   const asked = isIt && phase !== "idle" && !now?.revealed && !now?.closing;
-  return { covered, open: asked && (phase === "buzz" || !covered), buzzer, there: setHas, heard };
+  return { covered, open: asked && (phase === "buzz" || !covered), buzzer, there, heard };
 }

@@ -51,7 +51,7 @@ export const byChat = (buzz) => !!buzz && buzz.deviceId !== HOST_DEVICE && isRes
  *   voters: number, left: number, closing: boolean, concluding: boolean, stopped: boolean, held: boolean, signs: ?string[],
  *   live: ?object, settings: ?object, rehearsal: boolean, finish: {current: ?() => void}, conclude: () => void,
  *   closeTable: (reveal?: boolean) => void, accept: Function, strike: () => void, again: boolean, unseen: boolean,
- *   missing: string[], justOpened: () => boolean, dark: boolean, common: ?("way"|"seen"),
+ *   atHome: object[], missing: string[], justOpened: () => boolean, dark: boolean, common: ?("way"|"seen"),
  *   buzzer: {dark: boolean, early: boolean, press: () => boolean}}}
  *   `part` = what the chats do in this round (chatRound.js); `plays` = the host answers as well, so nothing on this page
  *   may give anything away; `waits` = the chats answer along with everybody else, and the answer waits for them; `said` =
@@ -61,10 +61,10 @@ export const byChat = (buzz) => !!buzz && buzz.deviceId !== HOST_DEVICE && isRes
  *   are cut off from it; `held` = the table's time stands still, for whatever reason; `live` = the show's part of the
  *   message `live`; `conclude` = the table is done: `finish` is called as soon as the chats are, or at once when it is
  *   asked again; `unseen` = people play from home, and not all of them have the question yet: a host who plays along
- *   mustn't see it either, and nothing runs; `missing` = the names of those who don't; `justOpened` = now everybody has it,
- *   but only for an instant, so it is too early for the answer; `dark` = nobody can answer yet, because it is `unseen` or
- *   the buzzer opens once more in a moment; `again` = it could be seen on this page before, so it isn't covered any more,
- *   whatever happens;
+ *   mustn't see it either, and nothing runs; `atHome` = those people, as long as they are there (`guests` of useDoor.js),
+ *   and `missing` = the names of those who don't have it yet; `justOpened` = now everybody has it, but only for an
+ *   instant, so it is too early for the answer; `dark` = nobody can answer yet, because it is `unseen` or the buzzer opens
+ *   once more in a moment; `again` = it could be seen on this page before, so it isn't covered any more, whatever happens;
  *   `common` = what the line above the game says about it: it is on its way, or everybody has it (null: nobody had to be
  *   waited for); `buzzer` = that of a host who plays along, see usePress.js
  */
@@ -86,10 +86,11 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
   // have seen the question for an instant, and the chats would have been asked.)
   const shown = useRef(open ? qKey : null); // the question that can be seen here
   const again = shown.current === qKey;
-  const playsAtHome = ({ id, role, standing }) =>
-    role === "guest" && standing === "in" && game.players.some(({ deviceIds }) => deviceIds?.includes(id));
+  const isPlayer = ({ id }) => game.players.some(({ deviceIds }) => deviceIds?.includes(id));
+  const guests = on ? room.guests : [];
+  const atHome = guests.filter((one) => one.role === "guest" && one.standing === "in" && isPlayer(one));
   const covered = !!room?.covered;
-  const fair = on && room.fair && (covered || room.guests.some(playsAtHome));
+  const fair = on && room.fair && (covered || atHome.length > 0);
   const isNew = open && !reviewing && !again && !HOST_RUN_TYPES.includes(round?.type);
   const unseen = fair && isNew && room.seen !== qKey;
   const dark = unseen || (open && covered);
@@ -100,7 +101,7 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
   useLayoutEffect(() => {
     if (unseen) return () => void (openedAt.current = performance.now());
   }, [unseen]);
-  const lacks = (one) => playsAtHome(one) && !room.has.includes(one.id);
+
   const sent = useRef(null); // the question that everybody has got covered at first
   if (unseen) sent.current = qKey;
   else if (game.stage !== "question") sent.current = null;
@@ -237,7 +238,8 @@ export function useOnAir({ show, room, game, round, q, qKey, options, open, revi
     held: stopped || !!closing || dark || !!racing,
     again,
     unseen,
-    missing: unseen ? room.guests.filter(lacks).map(({ name }) => name) : [],
+    atHome,
+    missing: unseen ? atHome.filter(({ id }) => !(id in room.has)).map(({ name }) => name) : [],
     justOpened: () => performance.now() - openedAt.current < JUST_NOW,
     dark,
     common: unseen ? "way" : sent.current === qKey && !reviewing ? "seen" : null,
