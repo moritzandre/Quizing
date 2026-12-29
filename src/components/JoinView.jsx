@@ -43,6 +43,9 @@ import { useEdition, useFollowEdition } from "./EditionProvider.jsx";
 import { useAwake } from "./useAwake.js";
 import { AvatarGlobe, Backdrop, Confetti } from "./kit.jsx";
 
+/** So long (ms) a phone remembers which game it was in, and with which name and passphrase. */
+const A_DAY = 24 * 60 * 60_000;
+
 /** Stable small hash → spread default avatars so unconfigured phones still differ. */
 const hashIdx = (s, n) => {
   let h = 0;
@@ -155,7 +158,10 @@ export default function JoinView({ code }) {
 
   // Remember the last successful join, so a reload can reconnect us silently.
   useEffect(() => {
-    loadJSON("lastJoin", null).then((v) => v && setLastJoin(v));
+    loadJSON("lastJoin", null).then((last) => {
+      if (Date.now() - last?.at > A_DAY) removeKey("lastJoin");
+      else if (last) setLastJoin(last);
+    });
   }, []);
 
   // Reconnect on reload: if we previously joined THIS room and it's still live,
@@ -345,7 +351,8 @@ export default function JoinView({ code }) {
   };
   /** Join as somebody, and remember it for the next time. */
   const enter = ({ name, emoji, color, id = null }) => {
-    saveJSON("lastJoin", { code, name, teamId: team, emoji, color, playerId: id || undefined, pass });
+    const at = Date.now();
+    saveJSON("lastJoin", { at, code, name, teamId: team, emoji, color, playerId: id || undefined, pass });
     room.join(name, team, needsTeam ? null : { emoji, color }, id, pass);
     setJoined(true);
   };
