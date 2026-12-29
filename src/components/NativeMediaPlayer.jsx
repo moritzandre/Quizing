@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { isTimed } from "../lib/clipTime.js";
+import { ticking } from "../lib/ticker.js";
 import ClipControls from "./ClipControls.jsx";
 import ClipProblem from "./ClipProblem.jsx";
 import ReversePlayer from "./ReversePlayer.jsx";
@@ -76,9 +77,9 @@ function FilePlayer({
   const moveTo = (place, close) => {
     if (Math.abs(ref.current.currentTime - lo - place) > close) ref.current.currentTime = lo + place;
   };
-  const { look, there, heard } = useClipTime({
+  const { look, there, heard, refused, moved } = useClipTime({
     ...about,
-    transport,
+    transport: failed ? null : transport,
     behind: BEHIND,
     long: () => Math.min(hi ?? Infinity, length()) - lo,
     whole: () => length() - lo,
@@ -93,7 +94,7 @@ function FilePlayer({
       const el = ref.current;
       if (!el) return false;
       moveTo(place, 0.04);
-      el.play()?.catch(() => {});
+      el.play()?.catch(({ name }) => name === "NotAllowedError" && refused());
       return el.readyState > 0 && place; // (some only load it when it has to play)
     },
   });
@@ -144,13 +145,15 @@ function FilePlayer({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Where a slice ends is a matter of milliseconds, and `timeupdate` comes only four times a
-  // second (it's all there is while the tab is in the background).
+  // second (it's all there is while the tab is in the background; but where people play from home, it ends for all of
+  // them at once, also on a host's page that is behind other windows).
   const stopAtEnd = useCallback(() => {
     const el = ref.current;
     if (el && !el.paused && trim.current.hi != null && el.currentTime >= trim.current.hi) el.pause();
   }, []);
   useEffect(() => {
     if (!playing) return;
+    if (timed) return ticking(20, stopAtEnd);
     let raf = 0;
     const look = () => {
       stopAtEnd();
@@ -158,7 +161,7 @@ function FilePlayer({
     };
     raf = requestAnimationFrame(look);
     return () => cancelAnimationFrame(raf);
-  }, [playing, stopAtEnd]);
+  }, [playing, timed, stopAtEnd]);
 
   if (failed)
     return (
@@ -186,6 +189,10 @@ function FilePlayer({
       className={className}
     />
   );
+  const seek = (s) => {
+    ref.current.currentTime = lo + s;
+    moved(s);
+  };
   const bar = controls && (
     <ClipControls
       playing={playing}
@@ -194,7 +201,7 @@ function FilePlayer({
       length={Math.max(0, (hi ?? dur) - lo)}
       onToggle={() => (onTransport ? onTransport(playing ? "pause" : "play") : playing ? ref.current.pause() : play())}
       onRestart={() => (onTransport ? onTransport("restart") : play(true))}
-      onSeek={timed ? undefined : (s) => (ref.current.currentTime = lo + s)} // (nobody else would jump along)
+      onSeek={timed ? undefined : seek} // (nobody else would jump along)
       muted={muted}
       onMute={() => setMuted((ref.current.muted = !ref.current.muted))}
     />

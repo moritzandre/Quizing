@@ -171,7 +171,8 @@ export default function ReversePlayer({
     long: () => (sound.current ? part().long : Infinity),
     whole: () => part().all - (start || 0),
     at: clock,
-    sounds: () => !!node.current,
+    sounds: () => !!node.current && audio.current.ctx.state === "running", // (a call halts all of it, and leaves it there)
+    untouched: () => true, // (nothing is left to load, so if it stays silent, a click is missing: in some browsers every time)
     stand(place) {
       pause();
       from.current = { heard: place, since: 0 };

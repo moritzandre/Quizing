@@ -14,31 +14,34 @@ const say = (action, pos = 0) => ({ n: 1, action, at: null, pos, t: Date.now() +
  * @param {{wrong?: number, long?: number, takes?: object, lag?: number, ready?: boolean, rests?: number}} [how] `wrong` =
  *   how far off it is about the host's clock (ms), `takes` = how long (ms) the player needs to begin, to go on, and to
  *   jump, `lag` = how long (ms) it says that it plays before anything moves, `rests` = so near (s) to where it has to be it
- *   stays where it has stopped
+ *   stays where it has stopped, or goes on
  */
 function page({ wrong = 0, long = 20, takes = {}, lag = 0, ready = true, rests = 0, ...more } = {}) {
   let [from, since, told, timer, begun] = [0, null, false, 0, false];
-  const at = () => Math.min(long, from + (since == null ? 0 : Math.max(0, performance.now() - since) / 1000));
+  const at = () => Math.min(one.long, from + (since == null ? 0 : Math.max(0, performance.now() - since) / 1000));
   const one = {
     wrong,
+    long,
     lag,
     ready,
     starts: [], // every place it was told to play from
     at: () => Math.round(at() * 1000) / 1000,
-    sounds: () => since != null && at() < long,
+    sounds: () => since != null && at() < one.long,
+    stops: () => void ([from, since, told] = [at(), null, false]), // … although nobody here has said so
   };
   const pilot = createPilot({
     hostNow: () => Date.now() + one.wrong,
-    long: () => long,
+    long: () => one.long,
     at,
-    sounds: () => told && at() < long,
+    sounds: () => told && at() < one.long,
     stand(place) {
       clearTimeout(timer);
       [from, since, told] = [Math.abs(at() - place) <= rests ? at() : place, null, false];
       return from;
     },
-    run(place) {
+    run(place, jump) {
       if (!one.ready) return false;
+      if (since != null && !jump && Math.abs(at() - place) <= rests) return at();
       clearTimeout(timer);
       one.starts.push(Math.round(place * 1000) / 1000);
       const ms = takes[since != null ? "jump" : begun ? "again" : "first"] ?? 0;
@@ -114,6 +117,18 @@ describe("a clip with a time", () => {
     expect(much.starts).toEqual([]);
   });
 
+  it("is where the others are for whoever was late for a short part, as soon as the whole song plays", () => {
+    const one = page({ long: 3 });
+    const order = say("play");
+    pass(LEAD + 900);
+    one.obey(order);
+    pass(1000);
+    expect([one.starts, one.at()]).toEqual([[0], 1]);
+    one.long = 30; // the answer is out
+    pass(500);
+    expect(Math.abs(one.at() - placeAt(order, Date.now()))).toBeLessThan(0.1);
+  });
+
   it("isn't touched when the host presses play while it runs", () => {
     const [near, short] = [page(), page({ long: 3, takes: { first: 400 } })];
     const order = say("play");
@@ -165,6 +180,17 @@ describe("a player that takes its time", () => {
     next.obey(order);
     pass(LEAD + 2000);
     expect([next.starts, off(next, order)]).toEqual([[0.1], 0]);
+  });
+
+  it("is put right as well when it was quicker than that, however near it is by then", () => {
+    const needs = { first: 500, again: 0, jump: 200 };
+    const one = page({ ...slow(), takes: { first: 150, jump: 200 }, needs, rests: 0.25 });
+    const order = say("play");
+    one.obey(order);
+    pass(LEAD + 200);
+    expect(one.at()).toBe(0.55); // (0.35 s too early)
+    pass(1800);
+    expect([one.starts.length, one.at()]).toEqual([2, placeAt(order, Date.now())]);
   });
 
   it("may stay where it has stopped, and goes on as much earlier or later as it is off", () => {
@@ -270,6 +296,43 @@ describe("a page", () => {
     one.mute = untouched = false;
     pass(500);
     expect([one.sounds(), Math.abs(one.at() - 3.5) < 0.1]).toEqual([true, true]);
+  });
+
+  it("sounds with the very next click when the browser has refused, or when nobody had clicked here before", () => {
+    let untouched = true;
+    const onRefused = vi.fn();
+    const [refused, first] = [page({ onRefused }), page({ onRefused, untouched: () => untouched })];
+    refused.mute = first.mute = true;
+    for (const one of [refused, first]) one.obey(say("play"));
+    pass(LEAD);
+    refused.refused();
+    refused.refused();
+    expect(onRefused).toHaveBeenCalledTimes(1);
+    pass(700);
+    refused.mute = first.mute = untouched = false;
+    for (const one of [refused, first]) one.touched();
+    pass(300);
+    for (const one of [refused, first]) one.touched(); // (all other clicks mean something else)
+    expect([refused, first].map((one) => [one.at(), one.starts])).toEqual(Array(2).fill([1, [0, 0.7]]));
+    pass(3000);
+    expect(onRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a click when something else has stopped the clip, and is with the others again after that", () => {
+    const onRefused = vi.fn();
+    const one = page({ onRefused });
+    one.obey(say("play"));
+    pass(LEAD + 3000);
+    one.stops(); // (a call, or the key of a headset)
+    pass(1500);
+    expect([one.at(), onRefused.mock.calls.length]).toEqual([3, 1]);
+    one.touched();
+    expect([one.at(), one.sounds()]).toEqual([4.5, true]);
+    one.obey(say("pause", 5));
+    pass(3000);
+    one.obey(say("play", 5));
+    pass(60_000); // (it has come to its end long ago)
+    expect(onRefused).toHaveBeenCalledTimes(1);
   });
 
   it("only stops what it plays when another clip begins", () => {
