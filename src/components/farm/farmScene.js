@@ -447,7 +447,7 @@ const stage = createStage({
     return () => (now.still = false);
   },
   // it paints the next season or the feast, or shows two seasons at once
-  isBusy: () => !!(gust || coming || late || (next && !next.ready) || party?.job),
+  isBusy: () => !!(gust || coming || (next && !next.ready) || party?.job),
 });
 
 let attached = 0;
