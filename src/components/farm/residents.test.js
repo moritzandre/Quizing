@@ -24,12 +24,13 @@ const TELEVISION = {
   ...{ W: 480, H: 270, k: 1, wide: true, yard: 230, top: 205 },
   walls: [
     [70, 160, 104, 71],
+    [114, 130, 20, 32],
     [380, 150, 100, 82],
   ],
   house: {
     steps: { x: 119, y: 232, w: 26 },
     door: { x: 125, y: 230, w: 14, h: 27 },
-    ...{ roof: [[97, 161], [118, 163], [137, 162], [161, 160]], chimneys: [[150, 128]] }, // prettier-ignore
+    ...{ roof: [[97, 161], [118, 163], [137, 162], [161, 160]], chimneys: [[117, 130]] }, // prettier-ignore
     sill: { x: 85, y: 220, w: 20 },
     sill2: { x: 147, y: 217, w: 15 },
   },
@@ -65,6 +66,7 @@ const PHONE = {
   ...{ W: 195, H: 422, k: 0.72, wide: false, yard: 369, top: 330 },
   walls: [
     [30, 318, 76, 51],
+    [63, 296, 19, 23],
     [126, 310, 84, 60],
   ],
   house: {
@@ -287,6 +289,19 @@ describe("the places of a valley", () => {
       expect(on, name).toContain(name);
     for (const { x, to, at } of places.perches)
       for (const col of [x, (x + to) / 2, to]) expect(Number.isFinite(at(col))).toBe(true);
+  });
+
+  it("leave the chimney alone, and take the ridge as high as it is", () => {
+    for (const [plan, chimney, top] of [
+      [TELEVISION, [114, 134], 160],
+      [PHONE, [63, 82], 318],
+    ]) {
+      const ridge = createPlaces(cardboard(plan, blossom)).perches.find((p) => p.on === "roof");
+      expect(ridge.x).toBeGreaterThan(chimney[1]);
+      expect(ridge.to - ridge.x).toBeGreaterThan(9);
+      expect(ridge.at(ridge.x)).toBe(top + 1);
+      expect(ridge.at(ridge.to)).toBe(top + 1);
+    }
   });
 });
 

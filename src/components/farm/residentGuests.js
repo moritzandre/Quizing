@@ -14,7 +14,7 @@ import { M } from "./farmBrush.js";
 import { DEPTH } from "./farmLife.js";
 import { bit } from "./residentArt.js";
 import { be, cast, createBody, fly, go, interrupt, isFree } from "./residentBody.js";
-import { chance } from "./residentHabits.js";
+import { alert, chance } from "./residentHabits.js";
 
 /* ---- the mole ---- */
 
@@ -145,7 +145,7 @@ function* comingUp(w, me, spot, trick) {
   // whoever stands beside him can't believe it
   for (const o of w.everybody)
     if (o !== me && !o.guest && isFree(o) && !o.perch && Math.hypot(o.x - me.x, (o.y - me.y) * 2) < 44)
-      interrupt(o, between(0.3, 0.8), be("look", between(1, 1.8), 0, { dir: w.toward(o, me.x) }));
+      interrupt(o, between(0.3, 0.8), alert(o, between(1, 1.8), w.toward(o, me.x)));
   yield* TRICKS[trick](me, w);
   yield be("duck", between(0.4, 0.9));
   yield* goingDown(w, me);
@@ -447,9 +447,9 @@ function createSaucer(w, visit) {
         yield be("look", 1.2);
       })(),
     );
-    for (const o of herd)
-      if (o !== cow && Math.abs(o.x - cow.x) < 70) interrupt(o, between(2.4, 3.4), be("look", 3, 0, { dir: w.toward(o, cow.x) })); // prettier-ignore
-    if (isFree(w.dog)) interrupt(w.dog, 3, be("look", 3));
+    const watch = (o) => interrupt(o, between(2.4, 3.4), alert(o, 3, w.toward(o, cow.x)));
+    for (const o of herd) if (o !== cow && Math.abs(o.x - cow.x) < 70) watch(o);
+    if (isFree(w.dog)) watch(w.dog);
   };
 
   return {

@@ -12,7 +12,7 @@
    ==================================================================== */
 
 import { between, clamp, oneOf } from "../scene/pixelTools.js";
-import { be, flight, fly, go } from "./residentBody.js";
+import { be, flight, fly, go, isLying } from "./residentBody.js";
 
 export const chance = (p) => Math.random() < p;
 /** A while: mostly about as long as it says, now and then much longer. */
@@ -32,6 +32,15 @@ function* idle(secs, pose = "stand", shut = "blink", drowsy = 0) {
 const BREATH = 3.2;
 /** Asleep, and breathing. */
 export const asleep = (secs, more, pose = "sleep") => be(pose, secs, 2 / BREATH, more);
+
+/** How somebody looks who has just been resting, and how somebody who was standing. */
+const AWAKE = { hen: "sit", pig: "sit", duck: "stand", rooster: "stand", chick: "stand", cat: "look" };
+const ALERT = { rooster: "stand", chick: "stand", duck: "stand", owl: "sit", crow: "stand", sparrow: "sit" };
+/** Up with the head, and maybe in a certain direction. Nobody who lies in the grass gets up only for that. */
+export function alert(me, secs, dir) {
+  if (me.wet) return be("swim", secs, 1.4, { dir });
+  return be((isLying(me) ? AWAKE[me.kind] : ALERT[me.kind]) || (isLying(me) ? "lie" : "look"), secs, 0, { dir });
+}
 
 /** Down in the grass: chewing the cud, swallowing, looking at nothing. Now and then the eyes fall shut. */
 function* resting(secs, rate) {

@@ -245,28 +245,45 @@ const TOPS = { bale: 0.8, bench: 0.9, well: 0.4, deckchair: 0.3, glasshouse: 0.5
  *   the thing it belongs to, if that stands in the yard; `under.y` is where
  */
 function perchesOf(v) {
-  const { house, barn, tree, fence, gate, pickets, scarecrow, railing, w, k } = v;
+  const { house, barn, tree, fence, gate, pickets, scarecrow, floor, railing, w, k, white } = v;
   const list = [];
   const edge = (on, x, to, y, more) => {
     const at = typeof y === "function" ? y : () => Math.round(y);
     if (to - x >= 0) list.push({ on, x: Math.round(x), to: Math.round(to), at, ...more });
   };
-  // the ridge of the farmhouse is a bit crooked, there is a chimney in the way, and one end of it is in the tree
+  /** How high a roof really is, with its crooked boards and with snow on it: the first painted row around there. */
+  const reach = Math.round(9 * k);
+  const topOf = (x, y) => {
+    let row = Math.round(y) - reach;
+    while (row < y + reach && !floor.px[row * w + x]) row++;
+    return row;
+  };
+  // whoever sits up there covers the edge with their feet, and in the snow they sink in a little
+  const deep = white ? 2 : 1;
+
+  // the ridge of the farmhouse is a bit crooked, there are chimneys in the way, and one end of it is in the tree
   const ridge = house.roof;
+  const [from, to] = [Math.round(ridge[0][0]), Math.round(ridge.at(-1)[0] + 4 * k)];
+  const heightOf = (x) => {
+    const i = clamp(ridge.findIndex(([rx]) => rx > x) - 1, 0, ridge.length - 2);
+    const [[ax, ay], [bx, by]] = [ridge[i], ridge[i + 1]];
+    return ay + ((by - ay) * clamp(x - ax, 0, bx - ax)) / (bx - ax);
+  };
   const { x: cx, y: cy, rx: crx, ry: cry } = tree.crown;
-  const leaves = [
-    ridge[0][0] - 1,
-    cx + crx * Math.sqrt(Math.max(0, 1 - ((ridge[0][1] - 8 * k - cy) / cry) ** 2)) + 16 * k,
-  ];
-  const shut = [leaves, ...house.chimneys.map(([x]) => [x - 8 * k, x + 8 * k])];
-  const [free] = openStretches(ridge[0][0], ridge.at(-1)[0], shut, 12 * k);
-  if (free)
-    edge("roof", ...free, (x) => {
-      const i = clamp(ridge.findIndex(([rx]) => rx > x) - 1, 0, ridge.length - 2);
-      const [[ax, ay], [bx, by]] = [ridge[i], ridge[i + 1]];
-      return Math.round(ay + ((by - ay) * clamp(x - ax, 0, bx - ax)) / (bx - ax));
-    });
-  for (const [x, y] of barn.perches) edge("barn", x, x, y);
+  const leaves = cx + crx * Math.sqrt(Math.max(0, 1 - ((ridge[0][1] - 8 * k - cy) / cry) ** 2)) + 16 * k;
+  const shut = [[from - 1, leaves]];
+  const tops = new Int16Array(w);
+  for (let x = from; x <= to; x++) {
+    tops[x] = topOf(x, heightOf(x));
+    if (Math.abs(tops[x] - heightOf(x)) > 5 * k) shut.push([x - 3, x + 4]);
+  }
+  const [free] = openStretches(from, to, shut, 12 * k);
+  if (free) edge("roof", ...free, (x) => tops[clamp(Math.round(x), from, to)] + deep);
+  for (const [i, [x, y]] of barn.perches.entries()) {
+    // (the third one is the very tip of the roof: a bit further up there is more room)
+    const col = Math.round(i === 2 ? x + 6 * k : x);
+    edge("barn", col, col, topOf(col, y) + deep);
+  }
   for (const [x, y] of tree.perches) edge("tree", x, x, y);
   edge("sill", house.sill.x, house.sill.x + house.sill.w, house.sill.y - 1);
   edge("sill2", house.sill2.x, house.sill2.x + house.sill2.w, house.sill2.y - 1);

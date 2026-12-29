@@ -15,7 +15,7 @@ import { between, clamp, oneOf } from "../scene/pixelTools.js";
 import { be, cast, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
 import { comingBack, startle } from "./residentFliers.js";
 import { cawing, hideMole, mock, moleParty, peek } from "./residentGuests.js";
-import { chance } from "./residentHabits.js";
+import { alert, chance } from "./residentHabits.js";
 import { panic } from "./residentStories.js";
 import { seasonAt } from "./seasons.js";
 
@@ -32,16 +32,6 @@ const once = (what) => {
     done = true;
   };
 };
-
-/** How somebody looks who has just been resting, and how somebody who was standing. */
-const AWAKE = { hen: "sit", pig: "sit", duck: "stand", rooster: "stand", chick: "stand", cat: "look" };
-const ALERT = { rooster: "stand", chick: "stand", duck: "stand", owl: "sit", crow: "stand", sparrow: "sit" };
-
-/** Up with the head, and maybe in a certain direction. */
-function alert(me, secs, dir) {
-  if (me.wet) return be("swim", secs, 1.4, { dir });
-  return be((isLying(me) ? AWAKE[me.kind] : ALERT[me.kind]) || (isLying(me) ? "lie" : "look"), secs, 0, { dir });
-}
 
 /** Everybody jumps for joy as well as they can. */
 const JOY = {

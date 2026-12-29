@@ -108,7 +108,8 @@ function hosts(w) {
         const edges = places.perches.filter((p) => p.on === name);
         edges.sort((a, b) => near(b) - near(a) || b.to - b.x - (a.to - a.x));
         const middle = (p) => Math.round(p.x + (p.to - p.x) * (name === "roof" ? onRidge : 0.5));
-        const p = edges.find((edge) => w.isShown(edge, middle(edge)));
+        const isFree = (p) => !w.everybody.some((o) => o.perch === p && Math.abs(o.x - middle(p)) < 14);
+        const p = edges.find((edge) => w.isShown(edge, middle(edge)) && isFree(edge));
         if (p) return w.mount(add(kind, { x: middle(p), y: p.at(middle(p)) }, more), p);
       }
       return null;
