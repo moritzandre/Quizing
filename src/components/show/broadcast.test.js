@@ -323,6 +323,20 @@ describe("what has come of a question", () => {
     expect(says({}).some((one) => one.id === "bestChat")).toBe(false); // (the only one is no news)
   });
 
+  it("names none if there is no best one, or if it is the first one that counts", () => {
+    const says = (moment, ...shares) =>
+      ids(roomAt(moment, { way: "guests", said: shares.map((share) => ({ share })) }));
+    expect(says("revealed:choice", 0.75, 0.5, 0.2)).toContain("bestChat");
+    expect(says("revealed:choice", 0.75, 0.75, 0.2)).not.toContain("bestChat");
+    expect(says("revealed:choice", 0.749, 0.751, 0.2)).not.toContain("bestChat"); // (both would be told 75 %)
+    expect(says("revealed:choice", 0, 0, 0)).not.toContain("bestChat");
+    // One chat has won the buzzer and got the points, and in another one a few more knew it.
+    expect(says("revealed:classic", 0.65, 0.67, 0.2)).not.toContain("bestChat");
+    expect(
+      ids(roomAt("revealed:classic", { way: "guests", mine: "ole", said: [{ share: 0.65 }, { share: 0.67 }] })),
+    ).toEqual(["more"]);
+  });
+
   it("repeats a guess, and doesn't call it right or wrong", () => {
     const said = [{ value: 12000, share: null, counts: null }];
     const line = (lang) => lineOf(roomAt("revealed:number", { said }), { lang }).says[0];

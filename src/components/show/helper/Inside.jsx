@@ -229,7 +229,17 @@ export default function Inside({ room, dock, onLeave }) {
       </div>
     ));
   const head = !dock && <Head title={room.show?.title || t("host.title")} onLeave={onLeave} />;
-  const foot = dock && <Foot plays={!!data?.plays} onLeave={onLeave} />;
+  // (Which viewers are to be seen in the picture is the host's business: here are no names. But mods can do something.)
+  const mayBeNamed = !!room.show && room.show.names !== "none" && data?.chats.length > 0;
+  const foot = dock ? (
+    <Foot key="foot" plays={!!data?.plays} onLeave={onLeave} />
+  ) : (
+    mayBeNamed && (
+      <p key="foot" className={isBeside ? `mt-4 ${SMALL}` : `mt-3 text-center text-xs ${ON_SCENE}`}>
+        {t("show.panel.helper.names")}
+      </p>
+    )
+  );
 
   if (!isBeside)
     return (

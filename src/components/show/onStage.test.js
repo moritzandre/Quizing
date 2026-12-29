@@ -177,6 +177,15 @@ describe("who said what", () => {
     expect(voices).toHaveLength(4);
   });
 
+  it("nor one in which only a few knew it, while another word came more often", () => {
+    const few = { id: "chat:jonas", name: "Chat von Jonas", color: "#4", value: null, share: 0.37 };
+    const none = { id: "chat:lea", name: "Chat von Lea", color: "#5", value: null, share: 0 };
+    const voices = voicesOf({ ...now, show: { chats: [mara, few, none] } });
+    expect(voices).toHaveLength(4);
+    // (and it isn't taken for a guess: nothing is no number)
+    expect(voices.at(-1)).toMatchObject({ name: "Chat von Jonas", said: "", pts: 0, chat: few });
+  });
+
   it("says nothing before the answer is out", () => {
     expect(voicesOf({ ...now, revealed: false })).toEqual([]);
     expect(voicesOf(null)).toEqual([]);

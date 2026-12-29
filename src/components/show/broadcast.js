@@ -143,11 +143,18 @@ function invitation({ phase, type, signs, unit }, question = "") {
   return say({ number: "typeNumber", slider: "typeScale", map: "typeField" }[phase] ?? "typeWords");
 }
 
-/** Which of several chats knew it best, if that can be measured. */
-function bestChat(chats) {
-  const [best, second] = chats.filter((chat) => chat.share !== null).sort((a, b) => b.share - a.share);
-  if (!second || !best.share) return [];
-  return [say("bestChat", { name: best.name, share: String(Math.round(best.share * 100)) }, { tone: "good" })];
+/**
+ * Which of several chats knew it best, if that can be measured and one of them did. (At the buzzer it is the first one that
+ * counts: whoever reads that another one was the best would think that the points have gone to the wrong chat.)
+ */
+function bestChat({ ask, chats }) {
+  if (ask?.phase === "buzz") return [];
+  const [best, second] = chats
+    .filter((chat) => chat.share !== null)
+    .map(({ name, share }) => ({ name, share: Math.round(share * 100) }))
+    .sort((a, b) => b.share - a.share);
+  if (!second || best.share === second.share) return [];
+  return [say("bestChat", { name: best.name, share: String(best.share) }, { tone: "good" })];
 }
 
 /** What has come of a question, one thing after the other. */
@@ -156,7 +163,7 @@ function results(room, lang) {
   const { ask, chats, late, voters } = live.show;
   if (!voters) return [];
   // (all the rest is said to those who have voted)
-  if (!chats.some(({ login }) => login === channelHere(room))) return bestChat(chats);
+  if (!chats.some(({ login }) => login === channelHere(room))) return bestChat(live.show);
   const write = (n) => writeNumber(n, lang);
   const guessed = GUESSES.includes(ask?.phase);
   const only = chats.length === 1 ? chats[0].value : null;
@@ -174,7 +181,7 @@ function results(room, lang) {
     if (!right) said.push(say("rightNone", {}, { tone: "bad" }));
     else if (right === 1) said.push(say("rightOne", {}, { tone: "good" }));
     else said.push(say(few ? "rightFew" : "right", { n: write(right) }, { tone: few ? "bad" : "good" }));
-    said.push(...bestChat(chats));
+    said.push(...bestChat(live.show));
   }
   if (names?.qKey === present.qKey && names.first.length)
     said.push(say(guessed ? "closest" : "first", {}, { names: names.first, tone: "good" }));

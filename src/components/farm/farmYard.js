@@ -415,7 +415,7 @@ function paintPond(s, rail, scene, place) {
   scene.glints = pond(s, { cx, cy, rx, ry, seed: 6, frozen: white });
   const rnd = seeded(66);
   if (scene.night) {
-    // the evening moon is so big that it colours the water
+    // the moon of autumn is so big that it colours the water
     const [stroke, shine] = key === "harvest" ? [6, M.lamp + 3] : [3.4, white ? M.water : M.lamp];
     mirrored(s, cx + rx * 0.06, Math.round(cy - ry * 0.7), stroke * k, Math.round(ry * 1.4), shine, rnd);
   }

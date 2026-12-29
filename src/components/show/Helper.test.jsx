@@ -209,6 +209,18 @@ describe("a helper who is in", () => {
     }
   });
 
+  it("is told how to get a viewer's name out of the picture, if there may be any", () => {
+    const says = (place, names, host) => {
+      const room = roomAt("ask:classic", { host });
+      return words(drawIn(place, { ...room, show: { ...room.show, names } })).includes("takes it out at once");
+    };
+    for (const place of ["a phone", "a second monitor"]) {
+      expect([says(place, "asked"), says(place, "all"), says(place, "none")], place).toEqual([true, true, false]);
+      expect(says(place, "all", { chats: [] }), place).toBe(false); // (guests aren't thrown out like that)
+    }
+    expect(says("a dock", "all")).toBe(false); // (that is the host's own: beside the game there is an eye for it)
+  });
+
   it("has the button that leads on, and it says what happens", () => {
     const lead = (moment) => letters(draw(roomAt(moment)));
     expect(lead("start")).toContain("Let'sgo!");

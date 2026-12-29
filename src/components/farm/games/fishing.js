@@ -820,8 +820,8 @@ export const fishing = {
             if (l.row === row)
               g.drawImage(sprite("lantern", night ? 1 : 0), Math.round(l.x) - 4, deck + PLANKS + BEAM - 1);
           for (const [i, name] of ["sign", "bait"].entries()) {
-            // where there is room between two of them
-            if (W / n < 60) break;
+            // where there is room between two of them (or beside the only one)
+            if (!cast[i] || W / n < 60) break;
             const picture = sprite(name, i && Math.sin(t * 1.3) > 0.2 ? 1 : 0);
             g.drawImage(picture, cast[i].fx + (i ? 5 : 6), deck + 2 - picture.height);
           }

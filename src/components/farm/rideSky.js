@@ -310,8 +310,8 @@ export const PHASES = 8;
 
 /**
  * The sun or the moon behind the seasons. There is only one of it, or two would be in the sky while a front goes by.
- * By night a year goes by: the full moon wanes to a sickle in summer, is gone for a moment, and comes back as the big
- * evening moon.
+ * By night a year goes by: the full moon wanes to a sickle in summer, is gone for a moment, and comes back as the big one
+ * of autumn.
  * @param {{W: number, H: number, u: number, night: boolean}} home
  * @param {number} n Which one: `PHASES * i` = the one of season i (0 = spring), and in between it changes.
  * @returns {{canvas: HTMLCanvasElement, x: number, y: number}} x/y = where its left upper corner belongs.
@@ -351,7 +351,7 @@ export function paintFace({ W, H, u, night }, n) {
       tones[Math.min(tones.length - 1, Math.floor(clamp(dark, 0, 0.999) * (tones.length - 1) + bayer(x, y)))];
     const c = [...toneOf(faceA)];
     over(c, toneOf(faceB), f);
-    // the evening moon rises behind bars of cloud
+    // the big moon of autumn rises behind bars of cloud
     if (bars && dy > -r * 0.5) over(c, bar, smooth(0.2, 0.62, wisp(x, y)) * 0.72 * bars);
     return pack(...c);
   });
