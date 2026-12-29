@@ -25,7 +25,7 @@
 
 import { batchAnswerText, chatDevice, num, str } from "../model.js";
 import { openBallot } from "./ballot.js";
-import { CHAT_SECONDS, beforeHearing, chatClock, closesAfter, seenAfter } from "./chatClock.js";
+import { CHAT_SECONDS, beforeHearing, chatClock, closesAfter, seenAfter, seenByMost } from "./chatClock.js";
 import { chatAsked, chatTruth, optionSigns } from "./chatRound.js";
 import { cellAt } from "./mapGrid.js";
 import { rateViewers } from "./ranking.js";
@@ -197,7 +197,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
     /** Who of a chat can have it on their screen by now? */
     reach(login) {
       const { delay } = voting.get(login) ?? { delay: 0 };
-      return time() < seenAfter(delay) ? "nobody" : time() < closesAfter(0, delay) ? "some" : "all";
+      return time() < seenAfter(delay) ? "nobody" : time() < seenByMost(delay) ? "some" : "most";
     },
     /** Does a vote of this chat count right now? (What has ended stays so, also if somebody puts the clock back.) */
     isOpen: (login) => voting.get(login)?.endedAt === null && time() < endOf(voting.get(login)),
@@ -433,19 +433,22 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
 
 /**
  * Which question somebody means. Some viewers still have the last one on their screens when the next one is put, and in
- * a pub-quiz round the last votes for one may come in while the next one is open.
+ * a pub-quiz round even the one after that may be there before the last votes for the first have come in.
  * @param {{text: string, words: string, user: string}} message
  * @param {string} login
  * @param {Iterable<ReturnType<typeof openQuestion>>} questions in the order they were put
  */
 export function questionFor(message, login, questions) {
-  const [last, before] = [...questions].slice(-2).reverse();
-  if (!before?.isFresh(login) || last.isRight(message)) return last;
-  const reach = last.reach(login);
-  if (reach === "nobody" || before.isRight(message)) return before;
-  if (!before.suits(message)) return last;
-  const isOpen = before.isOpen(login);
-  // (both would do: whoever has answered the older one has moved on)
-  if (last.suits(message)) return isOpen && !before.has(message.user) ? before : last;
-  return isOpen || reach === "some" ? before : last;
+  return [...questions].reduce((before, last) => {
+    if (!before?.isFresh(login)) return last;
+    const reach = last.reach(login);
+    if (reach === "nobody") return before;
+    const isRight = last.isRight(message);
+    if (isRight !== before.isRight(message)) return isRight ? last : before;
+    if (!before.suits(message)) return last;
+    const isOpen = before.isOpen(login);
+    if (!last.suits(message)) return isOpen || reach === "some" ? before : last;
+    // (both would do: whoever has answered the older one has moved on, and so has everybody once most see the new one)
+    return isOpen && reach === "some" && !before.has(message.user) ? before : last;
+  }, null);
 }

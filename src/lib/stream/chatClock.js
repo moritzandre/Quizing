@@ -26,9 +26,12 @@ const SLOWEST = 1.4;
 /** … and the quickest one can't have seen a question and answered it before this. */
 const QUICKEST = 0.5;
 const READING = 1;
+const TYPING = 2;
 
 /** From when on a viewer can have seen what has just happened (and have written something about it). */
 export const seenAfter = (delay) => (delay * QUICKEST + READING) * 1000;
+/** … and from when on most of them have, and are done with what they were still typing. */
+export const seenByMost = (delay) => (delay + TYPING) * 1000;
 /** Until when the last honest votes of a channel arrive, if the picture has counted down so many seconds. */
 export const closesAfter = (seconds, delay) => (seconds + delay * SLOWEST) * 1000;
 

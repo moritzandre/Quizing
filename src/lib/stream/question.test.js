@@ -425,7 +425,7 @@ describe("two questions at once", () => {
     // (in front of the first one's options are letters)
     const now = both(choice, rhine, 14, 6);
     expect(["B", "bbb!", "2", "Kiel"].map((text) => now.meant("a", text))).toEqual(["0", "0", "1", "1"]);
-    // … until everybody has the new one on their screens: then a letter is as good as a digit
+    // … until most of them have the new one on their screens: then a letter is as good as a digit
     const later = (secs) => both(choice, rhine, 25, secs, { close: true }).meant("a", "B");
     expect([later(5), later(10)]).toEqual(["0", "1"]);
   });
@@ -433,5 +433,25 @@ describe("two questions at once", () => {
   it("leave a question that nobody can have seen yet alone", () => {
     const { meant } = both(choice, rhine, 25, 3, { close: true });
     expect(meant("a", "2")).toBe("0");
+    expect(both(typed, typed, 14, 3).meant("a", "Paris")).toBe("0"); // (also if that would be right there as well)
+  });
+
+  it("don't leave whoever has skipped one behind for the rest of the round", () => {
+    const number = { type: "number", questions: [{ q: "How many?", answer: 42, points: 10 }] };
+    const after = (secs) => both(number, number, 12, secs).meant("a", "30");
+    expect([after(7.5), after(8)]).toEqual(["0", "1"]); // (now most of them have the second one on their screens)
+  });
+
+  it("may be three, if a chat is far behind", () => {
+    clock.now = 1_000_000;
+    const [one, two, three] = [choice, rhine, choice].map((round, qi) => {
+      const at = table(round, { clock, key: `g/0-${qi}`, qi, delays: { mia: 25 } });
+      at.time(15); // … then the next one is put
+      return at;
+    });
+    const meant = (text) => questionFor(says("a", text), "mia", [one.one, two.one, three.one]).key.at(-1);
+    expect([meant("B"), meant("2")]).toEqual(["0", "1"]);
+    one.vote("a:B");
+    expect(meant("C")).toBe("2");
   });
 });
