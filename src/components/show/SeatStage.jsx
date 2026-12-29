@@ -64,7 +64,7 @@ export default function SeatStage({ room, on, scale, ...more }) {
       </LikeViewers>
     ),
     body: {
-      votes: now?.revealed && q ? votesFor(now.show, optionsFor(type, q, t).length) : null,
+      votes: chats && q ? (now?.revealed && votesFor(now.show, optionsFor(type, q, t).length)) || [] : null,
       grid: !now?.revealed && now?.show?.ask?.phase === "map",
       fitted: true,
       note: t("show.stage.soundOff"),

@@ -105,10 +105,12 @@ const Letter = ({ on = false, children }) => (
  * @param {string} [props.qKey] Stable per-question key so the player remounts on a new question (even same URL).
  * @param {Array<object>} [props.players] The standings, to show who answered what.
  * @param {number} [props.value] What the question is still worth, shown where that goes down.
- * @param {?number[]} [props.votes] What the chats of a show have voted for, in percent per option.
+ * @param {?number[]} [props.votes] What the chats of a show have voted for, in percent per option. Empty as long as
+ *   nobody may know: there is room for it already, so that no words have to make way then.
  * @param {boolean} [props.grid] The map is a chessboard: a chat can only write where something is.
  * @param {boolean} [props.fitted] What doesn't fit gets smaller as a whole. So a map asks for some height, and isn't
- *   just as high as what everything else has left of the room.
+ *   just as high as what everything else has left of the room. And an option keeps its room for its words: who has
+ *   chosen it, and that it was right, sticks to its edge.
  * @param {string} [props.note] Why there is nothing to be heard, where clips don't play here.
  * @param {?{there: (qKey: string) => void, heard: () => void, failed?: (what: string) => void}} [props.on] Who wants to
  *   know how this page is doing (see useThere).
@@ -399,11 +401,12 @@ export default function RoundBody({
       <Glide className={centeredCls}>
         <Q>{q.q}</Q>
         <div
-          className="qn-stagger mx-auto mt-6 grid w-full max-w-2xl gap-3 sm:grid-cols-2 xl:max-w-5xl"
+          className={`qn-stagger mx-auto mt-6 grid w-full max-w-2xl gap-3 sm:grid-cols-2 xl:max-w-5xl${fitted ? " gap-y-5 lg:max-w-4xl" : ""}`}
           style={{ "--after": "0.3s" }}
         >
           {options.map((opt, oi) => {
             const correct = revealed && reveal?.correct === oi;
+            const faces = <Faces of={(p) => said[p.id] === oi} players={players} />;
             return (
               <div
                 key={oi}
@@ -411,25 +414,43 @@ export default function RoundBody({
                   correct
                     ? "qn-win border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
                     : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${revealed ? "scale-95 opacity-60" : ""}`
-                }${votes ? " relative isolate overflow-hidden" : ""}`}
+                }${fitted ? " relative isolate" : ""}`}
               >
-                {votes && (
-                  <span
-                    className={`qn-widen absolute inset-y-0 left-0 -z-10 origin-left ${
-                      correct ? "bg-emerald-200 dark:bg-emerald-500/30" : "bg-stone-200 dark:bg-stone-700"
-                    }`}
-                    style={{ width: `${votes[oi]}%`, "--after": "0.3s" }}
-                  />
+                {votes?.length > 0 && (
+                  <span className="absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+                    <span
+                      className={`qn-widen block h-full origin-left ${
+                        correct ? "bg-emerald-200 dark:bg-emerald-500/30" : "bg-stone-200 dark:bg-stone-700"
+                      }`}
+                      style={{ width: `${votes[oi]}%`, "--after": "0.3s" }}
+                    />
+                  </span>
                 )}
                 {(!binary || q.signs) && <Letter on={correct}>{q.signs?.[oi] ?? LETTERS[oi]}</Letter>}
                 <span className="qn-read min-w-0 flex-1 font-medium md:text-lg">{opt}</span>
-                <Faces of={(p) => said[p.id] === oi} players={players} />
-                {correct && (
+                {fitted ? (
+                  <span className="absolute right-[0.5em] top-0 flex -translate-y-[60%] gap-[0.25em]">
+                    {correct && (
+                      <Check
+                        strokeWidth={4}
+                        className="qn-pop size-[1.45em] shrink-0 rounded-full bg-emerald-600 p-[0.25em] text-white"
+                      />
+                    )}
+                    {faces}
+                  </span>
+                ) : (
+                  faces
+                )}
+                {correct && !fitted && (
                   <Check size={compact ? 18 : 26} className="qn-pop shrink-0 text-emerald-600 dark:text-emerald-400" />
                 )}
                 {votes && (
-                  <span className="qn-pop qn-read min-w-[2.6em] shrink-0 text-right font-bold tabular-nums">
-                    <AnimatedNumber value={votes[oi]} from={0} /> %
+                  <span className="qn-read min-w-[2.6em] shrink-0 text-right font-bold tabular-nums">
+                    {votes.length > 0 && (
+                      <span className="qn-pop inline-block">
+                        <AnimatedNumber value={votes[oi]} from={0} /> %
+                      </span>
+                    )}
                   </span>
                 )}
               </div>
