@@ -12,7 +12,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { emitCue } from "../../lib/cues.js";
 import { DEPARTURE, crewOf } from "../../lib/launch.js";
-import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat, withoutPlayer } from "../../lib/model.js";
+import {
+  HOST_DEVICE,
+  beforeStart,
+  buildLive,
+  buildPresentQ,
+  currentQuestion,
+  isChat,
+  withoutPlayer,
+} from "../../lib/model.js";
 import { behindOf } from "../../lib/stream/channel.js";
 import { COVERS, showHost, showState, surveyCover } from "../../lib/stream/payload.js";
 import { bringsChat } from "../../lib/stream/ready.js";
@@ -221,7 +229,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
   useEffect(() => {
     if (!theirs && lies !== byItself) setCover(byItself && { card: byItself, until: null, auto: true });
   }, [theirs, lies, byItself, setCover]);
-  const card = asks?.card ?? cover?.card ?? (game ? null : "soon");
+  const card = asks?.card ?? cover?.card ?? (game && !beforeStart(game.stage) ? null : "soon");
   useEffect(() => void show.cover(card), [show, card]);
 
   /* ---- the helpers, and the host's own panel ---- */

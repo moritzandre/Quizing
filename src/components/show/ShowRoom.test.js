@@ -468,6 +468,17 @@ describe("what the viewers see", () => {
     await e.it.leave();
   });
 
+  it("on the start screen, whoever writes still says how far behind they are, or that they want to be named", async () => {
+    const e = await evening();
+    const card = () => e.heard("covered").at(-1)?.[1];
+    expect(card()).toBe("soon");
+    await e.change({ page: "play", game: e.begin("one", { stage: "start" }) });
+    expect(card()).toBe(undefined); // (it is still the same one)
+    await e.change({ game: { ...e.it.now.game, stage: "intro" } });
+    expect(card()).toBe(null);
+    await e.it.leave();
+  });
+
   it("says whose names may be on screen, who counts, and what for", async () => {
     const e = await evening({ settings: { names: "none" } });
     const frame = () => e.heard("pushShow").at(-1)[1];
