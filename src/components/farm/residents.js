@@ -6,7 +6,8 @@
    in the game.
 
    residentPlaces.js   where somebody can be
-   residentWorld.js    what they know about that: homes, ways, neighbours
+   residentHomes.js    where everybody belongs
+   residentWorld.js    what they know about all that: ways, neighbours, flowers
    residentCast.js     who is out in which season, and how they get there
    residentBody.js     carries out what somebody does
    residentHabits.js   what everybody does all day
@@ -21,12 +22,15 @@
    which valley it is about; without that it is the newest one.
    ==================================================================== */
 
+import { makeCanvas } from "../scene/pixelTools.js";
 import { DEPTH, RISE, nearAt } from "./farmLife.js";
 import { bit, mud } from "./residentArt.js";
 import { drawBody, stepBody } from "./residentBody.js";
-import { arrange, gather, makeWay, welcome } from "./residentCast.js";
+import { arrange, gather, makeMoreWay, makeWay, welcome } from "./residentCast.js";
 import { SHOWER, createCues } from "./residentCues.js";
 import { firstVisit } from "./residentGuests.js";
+import { findHomes } from "./residentHomes.js";
+import { createPlaces, isWall, survey } from "./residentPlaces.js";
 import { createTeller } from "./residentStories.js";
 import { createWorld } from "./residentWorld.js";
 import { thing } from "./things.js";
@@ -45,12 +49,40 @@ const STAY = 3.5;
 /** Which row somebody stands on, as far as it is about who hides whom. */
 const rowOf = (me) => me.depth ?? me.y;
 
-/** Everybody who lives in the valley. See the description of each function below. */
-export function createResidents() {
+/** How far somebody who grazes behind the houses comes up, and how far their feet are below that. */
+const [HEAD, FEET] = [24, 3];
+/** Walls, eaves and the trunk, cut out of the picture of the valley: they hide whoever grazes behind them. */
+function frontOf(v) {
+  const { w, near, pasture } = v;
+  const top = Math.round(pasture.y) - HEAD * 2;
+  const canvas = makeCanvas(w, HEAD * 2 + FEET);
+  const ctx = canvas.getContext("2d");
+  const { width, height } = canvas;
+  const cut = ctx.createImageData(width, height);
+  for (let i = 0; i < width * height; i++)
+    if (isWall(v, i % width, top + Math.floor(i / width))) cut.data[i * 4 + 3] = 255;
+  ctx.putImageData(cut, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.drawImage(near.picture, 0, near.y - top);
+  return { canvas, top };
+}
+
+/**
+ * Everybody who lives in the valley. See the description of each function below.
+ * @param {{length: number}} [wagon] The hay wagon: how long it is with everybody who is on it right now.
+ * @param {() => {low: number}} [look] `low`: how many rows at the lower edge of the picture are behind something else.
+ */
+export function createResidents(wagon, look = () => ({ low: 0 })) {
   let now = null; // {w, teller, cues}: the valley as they know it
   let past = null; // the one before, for a few seconds
+  let inSight = true; // see `step`
   const visit = firstVisit(); // when somebody from very far away comes by
   const line = []; // who is being drawn, from back to front
+  const known = new WeakMap(); // for every valley what there is to know about it: {places, front}
+  const about = (v) => {
+    if (!known.has(v)) known.set(v, {});
+    return known.get(v);
+  };
 
   /** Whoever is further away is drawn first. Hardly anything changes from one frame to the next. */
   const lineUp = (w, layer) => {
@@ -106,6 +138,8 @@ export function createResidents() {
       const { x, y } = me;
       stepBody(me, dt);
       if (me.perch && !me.act?.to) me.y = me.perch.at(me.x);
+      // (whatever comes in between on the way out of the pond, or back: whoever is in the water swims)
+      if (me.swims && !me.act?.to) me.wet = w.places.swims(me.x, me.y, 2);
       if (me.x !== x || me.y !== y) w.light(me);
       over ||= me.over;
     }
@@ -132,7 +166,10 @@ export function createResidents() {
         return;
       }
       past = goesOn && now ? now : null;
-      const w = createWorld(valley);
+      const own = about(valley);
+      own.places ||= createPlaces(valley, wagon);
+      const w = createWorld(valley, own.places);
+      w.look = look;
       gather(w, visit);
       if (past) welcome(w, past.w, GUST);
       const teller = createTeller(w);
@@ -143,13 +180,37 @@ export function createResidents() {
      * A moment later.
      * @param {number} dt Seconds.
      * @param {{gust: ?(x: number) => number}} [at] How hard it blows at a place on the screen, see Now in farmLife.js.
+     * @param {boolean} [isSeen] Is the valley in the picture? On the way to the first round it isn't for a long time, and
+     *   then nobody has to be there. When it comes into sight, they hear the tractor.
      */
-    step(dt, at) {
-      if (!now) return;
+    step(dt, at, isSeen = true) {
+      const comes = isSeen && !inSight;
+      inSight = isSeen;
+      if (!now || !isSeen) return;
+      if (comes && now.w.v.awaited) now.cues.hail();
+      if (now.w.parked && !now.w.places.isUpToDate()) makeMoreWay(now.w);
       live(now, dt, at);
       now.teller.step(dt);
       if (past) live(past, dt, at);
       if (now.w.t > STAY) past = null;
+    },
+
+    /**
+     * Have a look around in a valley in which they are going to live. That takes a few milliseconds, so it is better done
+     * while nobody waits for it; otherwise `settle` does it.
+     * @param {object} valley Finished, but it needn't be sown yet.
+     * @yields after every millisecond or so
+     */
+    *explore(valley) {
+      const own = about(valley);
+      own.places ||= yield* survey(valley, wagon);
+      yield;
+      // (in a quiz the wagon is there, or everybody waits for it)
+      for (const when of ["parked", "awaited"]) {
+        own.places.lookAgain(false, when === "parked");
+        own.places.homes[when] ||= yield* findHomes(valley, own.places, when);
+      }
+      if (valley.wide) own.front ||= frontOf(valley);
     },
 
     /** How much more wind there is because of them, on top of whatever else blows. */
@@ -167,20 +228,25 @@ export function createResidents() {
       const { w } = of(v);
       const { snap, cam } = at;
       const [ox, oy] = nearAt(w.v, at);
-      const [x0, x1] = w.places.pasture.open;
       w.herds.draw(ctx, (on) => [
         snap(cam.x * DEPTH[on]) - w.v.margin,
         snap(cam.y * DEPTH[on] + rise * RISE[on]) - snap(rise),
       ]);
-      w.saucer.drawLight(ctx, ox, oy, snap);
+      const isHere = w.saucer.guest()?.layer === "back";
+      if (isHere) w.saucer.drawLight(ctx, ox, oy, snap);
       lineUp(w, "back");
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x0 + ox, 0, x1 - x0, w.v.H);
-      ctx.clip();
-      for (const me of line) drawBody(ctx, me, ox, oy, snap, shadeOf(w.v));
-      ctx.restore();
-      w.saucer.draw(ctx, ox, oy, snap);
+      if (line.length) {
+        for (const me of line) drawBody(ctx, me, ox, oy, snap, shadeOf(w.v));
+        // and whatever is in front of them
+        const { canvas, top } = (about(w.v).front ||= frontOf(w.v));
+        for (const { x } of line) {
+          const l = Math.max(0, Math.floor(x) - 20);
+          const wide = Math.min(canvas.width, l + 40) - l;
+          if (wide > 0) ctx.drawImage(canvas, l, 0, wide, canvas.height, l + ox, top + oy, wide, canvas.height);
+        }
+        for (const screen of w.places.screens) cover(ctx, screen, 0, line.length, ox, oy);
+      }
+      if (isHere) w.saucer.draw(ctx, ox, oy, snap);
     },
 
     /**
@@ -210,9 +276,11 @@ export function createResidents() {
       const first = line.findIndex((me) => rowOf(me) > from);
       if (first < 0) return;
       let i = first;
+      const lifted = w.saucer.guest();
       const drawUpTo = (row) => {
         for (; i < line.length && rowOf(line[i]) <= row; i++) {
           const me = line[i];
+          if (me === lifted) w.saucer.drawLight(ctx, ox, oy, at.snap);
           drawBody(ctx, me, ox, oy, at.snap, me.perch || me.wet || me.kind === "mole" ? null : shadeOf(w.v));
         }
       };
@@ -231,6 +299,7 @@ export function createResidents() {
       const { w, cues } = of(v);
       const { snap } = at;
       const [ox, oy] = nearAt(w.v, at);
+      if (w.saucer.guest()?.layer === "yard") w.saucer.draw(ctx, ox, oy, snap);
       lineUp(w, "air");
       for (const me of line) drawBody(ctx, me, ox, oy, snap);
       const cloud = cues.cloud();

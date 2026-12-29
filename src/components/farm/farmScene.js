@@ -72,7 +72,8 @@ const ride = createFlight(particles, wagon);
 const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, gust: null, turned: 0, still: false, wagon: wagon.draw };
 
 // and who lives here
-const residents = createResidents();
+const residents = createResidents(wagon.rig);
+let inSight = true; // could one see the valley in the last picture? On the road one can't until the end
 now.pasture = (ctx, ox, oy, v, rise) => residents.drawBack(ctx, now, v, rise);
 now.yard = (ctx, ox, oy, v, from, to) => residents.drawYard(ctx, now, v, from, to);
 now.front = (ctx, ox, oy, v) => residents.drawAir(ctx, now, v);
@@ -109,6 +110,7 @@ function* rehearse(v) {
     if (++n % 5 === 0) yield;
   }
   yield* wagon.rehearse(ctx, v);
+  yield* residents.explore(v);
 }
 
 /** Goes on with something that is done in portions until a moment (performance.now()). @returns {boolean} It is done. */
@@ -265,7 +267,10 @@ const farm = {
    * @param {(ctx: CanvasRenderingContext2D) => void} [drawWagon] Draws the wagon wherever it is on the screen: this is
    *   called when it is its turn, between those who live in the yard and in front of them the beds.
    */
-  land: (ctx, rise, drawWagon) => drawLand(ctx, farm.valley, now, rise, drawWagon),
+  land(ctx, rise, drawWagon) {
+    inSight = true;
+    drawLand(ctx, farm.valley, now, rise, drawWagon);
+  },
   /** The sparks that the ride has made. */
   sparks: (ctx) => particles.draw(ctx, now.snap),
   /** What the season has in the air, in front of everything. */
@@ -390,7 +395,8 @@ const stage = createStage({
     restless += ((coming?.windy ? 0.5 : 0) - restless) * (1 - Math.exp(-dt * 4));
     now.gust = gust || restless > 0.01 || residents.wind() ? blows : null;
     setGust(now.gust && ((part) => blows(part * scenery.W)));
-    residents.step(dt, now);
+    residents.step(dt, now, inSight || place !== "road");
+    inSight = false;
     if (place === "road") {
       ride.step(scenery, dt, farm);
       if (ride.landed) arrive();

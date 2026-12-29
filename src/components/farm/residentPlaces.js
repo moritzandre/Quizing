@@ -41,7 +41,13 @@ const isOf = (c, m) => c >= m && c < m + 6;
 const isGround = (c) => isOf(c, M.grass) || isOf(c, M.path) || isOf(c, M.snow);
 const isWater = (c) => isOf(c, M.water);
 /** What grows on the meadow hides nobody: one sees through it. */
-const isThin = (c) => !c || isGround(c) || [M.leaf, M.bloom, M.green, M.straw].some((m) => isOf(c, m));
+const isThin = (c) => isGround(c) || isOf(c, M.leaf) || isOf(c, M.bloom) || isOf(c, M.green) || isOf(c, M.straw);
+
+/** Does that pixel hide somebody who grazes behind the houses? Whatever is higher up than the meadow is a wall or a roof. */
+export const isWall = ({ floor, w, meadowTop }, x, y) => {
+  const c = floor.px[y * w + x];
+  return !!c && (y < meadowTop[x] - 4 || !isThin(c));
+};
 
 /** Petals, daisies and pebbles are nothing to walk around: gaps of so many pixels don't count. */
 const SPECK = 3;
@@ -71,7 +77,7 @@ export function measureRow(ok, w, out = new Uint8Array(w), at = 0) {
 const depthOf = (wide) => clamp(Math.round(wide * 0.14), 2, 6);
 
 /** `room` and `pond` say for every pixel from row y0 on how much ground or water there is to both sides of it. */
-function measureGround(v) {
+function* measureGround(v) {
   const { floor, w, H, meadowTop, things, front, fence, washing } = v;
   const y0 = Math.floor(Math.min(...meadowTop)) + 2;
   const rows = H - y0;
@@ -108,6 +114,7 @@ function measureGround(v) {
     const free = (x) => y >= since[x] && y <= until[x] && !taken[at + x];
     measureRow((x) => free(x) && isGround(floor.px[y * w + x]), w, room, at);
     measureRow((x) => free(x) && isWater(floor.px[y * w + x]), w, pond, at);
+    if (y % 16 === 0) yield;
   }
   return { y0, rows, room, pond };
 }
@@ -186,6 +193,8 @@ function pathfinder({ y0, rows, room }, w) {
       if (c !== goal) cells.push(place(c));
     }
     cells.push([x1, to]);
+    // (whoever begins or ends right beside something could step over it)
+    if (!straight(...cells[0], ...cells[1], 1) || !straight(...cells.at(-2), ...cells.at(-1), 1)) return null;
     // and now as straight as possible
     const way = [];
     for (let i = 0; i < cells.length - 1; ) {
@@ -200,10 +209,15 @@ function pathfinder({ y0, rows, room }, w) {
 
 /* ---- who is behind what ---- */
 
-/** So long is the hay wagon with its tractor and a crew of the usual size. (`parking` has room for a dozen of them.) */
-const WAGON = 184;
-/** What the hay wagon hides from us, or will hide when it is there: `{y, left, top, wide, high}`. */
-const wagonOf = ({ parking: { x, y, high } }) => ({ y, left: x - WAGON / 2, top: y - high, wide: WAGON, high });
+/** The hay wagon with its tractor and a crew of the usual size: so long is it. */
+const USUAL = { length: 184 };
+/**
+ * What the hay wagon hides from us, or will hide when it is there: `{y, left, top, wide, high}`. (Where it is wider than
+ * the yard, its rear end stands outside, see farmWagon.js.)
+ */
+const wagonOf = ({ parking: { x, y, high }, margin, W }, long) => {
+  return { y, left: Math.round(Math.min(x - long / 2, margin + W - long - 4)), top: y - high, wide: long, high };
+};
 
 /** The same for a crate of the harvest, with what is piled up in it. */
 const crateOf = ({ x, y, picture: { width, height }, heap = [] }) => {
@@ -216,9 +230,9 @@ const crateOf = ({ x, y, picture: { width, height }, heap = [] }) => {
  * Everything somebody can walk behind, from back to front: `{y, left, top, wide, high, picture}`. The hay wagon and the
  * crates have no picture here: they are drawn by somebody else.
  */
-function screensOf(v, isHarvest) {
+function screensOf(v, wagon, parked, isHarvest) {
   const list = v.things.filter((t) => !t.spot && !t.front);
-  if (v.parked) list.push(wagonOf(v));
+  if (parked) list.push(wagon);
   if (isHarvest) list.push(...v.crates.map(crateOf));
   return list.sort((a, b) => a.y - b.y);
 }
@@ -320,33 +334,76 @@ function perchesOf(v) {
   return list;
 }
 
+/* ---- the meadows ---- */
+
+/** Whatever comes up that far hides whoever stands behind it: they are a little higher (see `Afar` in animals.js). */
+const WAIST = 7;
+/** Somebody small and far away needs so much of a meadow. */
+const ONE = 17;
+
 /**
- * The meadow for whoever grazes. On a phone it is a part of the yard, everywhere else it lies behind the fence, and
- * most of the time the hay wagon stands in front of it.
+ * What the houses and the tree leave open of the meadow: the `pieces` of it, from left to right, and `hides(from, to)`: is
+ * there nothing but wall? (Under the eaves one can still see somebody's legs, and a trunk is too narrow for a cow.)
  */
-function pastureOf(v) {
-  const { floor, w, pasture, k, wide, margin } = v;
-  const { y, deep } = pasture;
-  const whole = [pasture.x, pasture.x + pasture.w];
-  if (!wide) return { x0: whole[0], x1: whole[1], y0: y - deep, y1: y, open: whole, free: [whole] };
-  // what the buildings leave open
+function openMeadow(v) {
+  const { w, pasture, k } = v;
+  const [top, bottom] = [Math.round(pasture.y - 17 * k), Math.round(pasture.y) + 2];
   const shut = [];
+  const built = new Uint8Array(w);
   for (let x = 0; x < w; x++) {
-    let built = 0; // a pebble is not a wall yet
-    for (let row = Math.round(y - 17 * k); row < y + 2; row++) if (!isThin(floor.px[row * w + x])) built++;
-    if (built > 4) shut.push([x, x + 1]);
+    for (let y = top; y < bottom; y++) if (isWall(v, x, y)) built[x]++;
+    if (built[x] > 4) shut.push([x, x + 1]); // a pebble is not a wall yet
   }
-  const [open = whole] = openStretches(margin, w - margin, shut, 20 * k);
-  const { left, wide: long } = wagonOf(v);
-  const free = openStretches(...open, v.parked ? [[left, left + long]] : [], 4);
-  const [[x0, x1] = [open[1], open[1]]] = free;
-  return { x0, x1, y0: y - Math.round(deep * 1.2), y1: y, open, free };
+  const pieces = openStretches(0, w, shut, 10).sort((a, b) => a[0] - b[0]);
+  return { pieces, hides: (from, to) => built.subarray(from, to + 1).every((n) => n > bottom - top - 2) };
 }
 
 /**
+ * Where the herd can be: `{pasture, grove}`, and of each `x0`, `x1`: from where to where, `y0`, `y1`: between which rows
+ * (y0 is further away), `seen`: the pieces of it that nothing hides, for how many of them there is `room`, and `ends`:
+ * behind those there is a wall, or the edge of the picture, and nobody can be seen any more.
+ *
+ * The pasture lies behind the fence. During a quiz the hay wagon stands in front of that; so some of them are on the other
+ * side of the farmhouse, under the tree. On a phone there is only a part of the yard.
+ */
+function meadowsOf(v, open, screens, hedge) {
+  const { pasture, tree, meadowTop, margin, W, k, wide } = v;
+  const { y, deep } = pasture;
+  const whole = [pasture.x, pasture.x + pasture.w];
+  if (!wide)
+    return { pasture: { x0: whole[0], x1: whole[1], y0: y - deep, y1: y, ends: whole, seen: [whole], room: 1 } };
+  const shut = screens.filter((s) => s.y > y && s.top < y - WAIST).map((s) => [s.left, s.left + s.wide]);
+  for (let x = 0; x < v.w; x++) if (hedge[x] < y - WAIST) shut.push([x, x + 1]);
+  const endOf = (x, step) => {
+    while (x > margin && x < margin + W && !open.hides(Math.min(x, x + step * ONE), Math.max(x, x + step * ONE))) x += step; // prettier-ignore
+    return clamp(x, margin, margin + W);
+  };
+  const meadow = (pieces) => {
+    const seen = pieces.flatMap(([l, r]) => openStretches(Math.max(l, margin), Math.min(r, margin + W), shut, 8));
+    seen.sort((a, b) => a[0] - b[0]);
+    const [x0, x1] = seen.length ? [seen[0][0], seen.at(-1)[1]] : [0, 0];
+    const top = seen.length ? Math.max(meadowTop[x0], meadowTop[x1 - 1]) + 1 : y;
+    const room = seen.reduce((sum, [l, r]) => sum + Math.floor((r - l + 3) / ONE), 0);
+    const ends = pieces.length ? [endOf(pieces[0][0], -1), endOf(pieces.at(-1)[1], 1)] : [0, 0];
+    return { x0, x1, y0: Math.min(y, Math.max(top, y - Math.round(deep * 1.2))), y1: y, ends, seen, room };
+  };
+  const isBehindFence = ([l, r]) => r > whole[0] + 8 && l < whole[1] - 8;
+  const trunk = tree.trunk?.x ?? -99;
+  const isUnderTree = ([l, r]) => Math.min(Math.abs(l - trunk), Math.abs(r - trunk)) < 26 * k;
+  return {
+    pasture: meadow(open.pieces.filter(isBehindFence)),
+    grove: meadow(open.pieces.filter((piece) => isUnderTree(piece) && !isBehindFence(piece))),
+  };
+}
+
+/* ---- room for more than feet ---- */
+
+/**
  * Finds room for something that takes more than a pair of feet: a kennel, a puddle, a pig in it.
- * @returns {(wide: number, deep: number, high: number, cost: (x: number, y: number) => number) => ?{x: number, y: number}}
- *   the cheapest place, x = its middle, y = its lowest row; null if there is none
+ * @returns {(wide: number, deep: number, high: number, near: object, more?: (x: number, y: number) => number) => ?object}
+ *   {x, y} = the middle of its lowest row, or null. It is the place with the lowest price: how far it is from
+ *   `near` {x, y}, one for every pixel across and down, or as many as `across` and `down` say; and whatever it costs
+ *   `more` there (Infinity: not there!)
  */
 function surveyor({ y0, rows, room }, w, hidden) {
   // how many free pixels there are above and to the left of each one
@@ -356,17 +413,27 @@ function surveyor({ y0, rows, room }, w, hidden) {
       row += room[j * w + i] ? 1 : 0;
       sum[(j + 1) * (w + 1) + i + 1] = sum[j * (w + 1) + i + 1] + row;
     }
-  return (wide, deep, high, cost) => {
+  return (wide, deep, high, { x: x0, y: ideal, across = 1, down = 1 }, more) => {
+    const half = Math.floor(wide / 2);
     let best = null;
     let least = Infinity;
-    for (let y = y0 + deep; y < y0 + rows; y++)
-      for (let x = Math.ceil(wide / 2); x < w - wide / 2; x += 2) {
-        const [l, r] = [Math.round(x - wide / 2), Math.round(x - wide / 2) + wide];
-        const [t, b] = [(y - y0 - deep + 1) * (w + 1), (y - y0 + 1) * (w + 1)];
-        if (sum[b + r] - sum[b + l] - sum[t + r] + sum[t + l] < wide * deep * 0.97) continue;
-        const price = cost(x, y);
-        if (price >= least || hidden(x, y, Math.floor(wide / 2), high) > 0.3) continue;
-        [best, least] = [{ x, y }, price];
+    const look = (x, y, far) => {
+      const l = x - half;
+      if (l < 0 || l + wide > w) return;
+      const [t, b] = [(y - y0 - deep + 1) * (w + 1), (y - y0 + 1) * (w + 1)];
+      if (sum[b + l + wide] - sum[b + l] - sum[t + l + wide] + sum[t + l] < wide * deep * 0.97) return;
+      const price = more ? far + more(x, y) : far;
+      if (price < least && hidden(x, y, half, high) <= 0.3) [best, least] = [{ x, y }, price];
+    };
+    // from there outwards: so there soon is a place, and whatever is further away needs no look any more
+    const [mx, my] = [Math.round(x0), Math.round(ideal)];
+    for (let j = 0; j < rows * 2 && j * down < least; j++)
+      for (const y of j ? [my - j, my + j] : [my]) {
+        if (y < y0 + deep || y >= y0 + rows) continue;
+        for (let i = 0; i < w && j * down + i * across < least; i += 2) {
+          look(mx - i, y, j * down + i * across);
+          if (i) look(mx + i, y, j * down + i * across);
+        }
       }
     return best;
   };
@@ -374,15 +441,30 @@ function surveyor({ y0, rows, room }, w, hidden) {
 
 /* ---- everything together ---- */
 
+/** Does all of a job that comes in portions, for whoever can't wait. @returns what it returns */
+export function atOnce(job) {
+  for (;;) {
+    const { value, done } = job.next();
+    if (done) return value;
+  }
+}
+
+/** Where somebody may be in this valley. The parameters are those of `survey`. */
+export const createPlaces = (v, wagon) => atOnce(survey(v, wagon));
+
 /**
- * Where somebody may be in this valley.
+ * Finds out where somebody may be in a valley.
  * @param {object} v A finished valley, see startValley() in farmPainter.js.
+ * @param {{length: number}} [wagon] The hay wagon: how long it is with everybody who is on it right now.
+ * @yields after every millisecond or so
  */
-export function createPlaces(v) {
+export function* survey(v, wagon = USUAL) {
   const { w } = v;
-  const ground = measureGround(v);
+  const ground = yield* measureGround(v);
   const { y0, rows, room, pond } = ground;
   const hedge = hedgeOf(v);
+  const open = v.wide ? openMeadow(v) : null;
+  yield;
   const look = (map, x, y) => {
     const [i, j] = [Math.round(x), Math.round(y) - y0];
     return i < 0 || i >= w || j < 0 || j >= rows ? 0 : map[j * w + i];
@@ -400,12 +482,16 @@ export function createPlaces(v) {
   };
   const fits = (x, y, half) => look(room, x, y) >= half;
   const swims = (x, y, half) => look(pond, x, y) >= half;
-  const wagon = wagonOf(v);
+  let standing = wagonOf(v, wagon.length);
+  const perches = perchesOf(v);
+  yield;
 
   const places = {
     /** The first row of the meadow. */
     y0,
-    perches: perchesOf(v),
+    perches,
+    /** Where everybody is at home, as far as somebody has looked for it: see residentHomes.js. */
+    homes: {},
     /** Is there ground under somebody's feet, `half` pixels to both sides? */
     fits,
     /** Is there water (or ice)? */
@@ -422,16 +508,35 @@ export function createPlaces(v) {
     /** How much of somebody can't be seen there, 0 … 1: because of the beds, or what stands around. */
     hidden,
     /** Is it behind the hay wagon, whether that is there or not? `row` is where whatever it belongs to stands. */
-    isBehindWagon: (x, y, row = y) => row < wagon.y && y > wagon.top && x > wagon.left && x < wagon.left + wagon.wide,
+    isBehindWagon: (x, y, row = y) =>
+      row < standing.y && y > standing.top && x > standing.left && x < standing.left + standing.wide,
     roomFor: surveyor(ground, w, hidden),
-    /** The hay wagon has come or gone, or the crates of the harvest: one sees more or less of what is behind them. */
-    lookAgain(isHarvest = false) {
+    /**
+     * Can one see who is there, in one of the `meadows`, looking in that direction? If it is only a back that sticks out
+     * from behind a wall, nobody can say.
+     */
+    shows: ({ seen }, x, dir, half) => {
+      const [from, to] = [x - (dir > 0 ? half * 0.3 : half + 3), x + (dir > 0 ? half + 3 : half * 0.3)];
+      return seen.some(([l, r]) => from >= l && to <= r);
+    },
+    /** Is the hay wagon as long as it was? Somebody may have climbed up. */
+    isUpToDate: () => standing.wide === wagon.length,
+    /**
+     * The hay wagon has come or gone, or the crates of the harvest: one sees more or less of what is behind them.
+     * @param {boolean} [isHarvest] Are the crates there? Without this they are where they were.
+     * @param {boolean} [parked] And the hay wagon?
+     */
+    lookAgain(isHarvest = !!places.isHarvest, parked = !!v.parked) {
+      if (isHarvest !== places.isHarvest || !places.isUpToDate()) places.homes = {};
+      places.isHarvest = isHarvest;
+      standing = wagonOf(v, wagon.length);
       /** What somebody can be behind, from back to front. */
-      places.screens = screensOf(v, isHarvest);
-      /** Where the herd is: from x0 to x1, y0 is further away. `open`: with what is behind the wagon, `free`: without. */
-      places.pasture = pastureOf(v);
+      places.screens = screensOf(v, standing, parked, isHarvest);
+      /** Where the herd is, see meadowsOf. */
+      places.meadows = meadowsOf(v, open, places.screens, hedge);
     },
   };
+  yield;
   places.lookAgain();
   return places;
 }

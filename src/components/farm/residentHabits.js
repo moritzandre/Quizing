@@ -180,6 +180,18 @@ export function* crowing(me, w) {
   yield be("stand", 0.6);
 }
 
+/** Where there is only room for one or two of them: over to the other side of the trunk, or for a while out of sight. */
+const errand = [
+  3,
+  function* (me, w) {
+    const way = w.errand(me);
+    if (!way) return;
+    yield be("look", between(0.4, 1));
+    yield go(way, "walk");
+  },
+  (me, w) => w.isTight(me) && w.isInSight(me) && w.mayGo(me),
+];
+
 const COW = {
   graze: [
     6,
@@ -216,6 +228,7 @@ const COW = {
     },
     (me, w) => w.mayGo(me),
   ],
+  errand,
   lie: [
     0.7,
     function* () {
@@ -273,6 +286,7 @@ const SHEEP = {
     },
     (me, w) => w.mayGo(me),
   ],
+  errand,
   lie: [
     1,
     function* () {
@@ -563,8 +577,23 @@ const HOMING = { pig: ["walk", 1.8], dog: ["walk"], dogAtNight: ["walk"], henInR
 function* homing(me, w, name = me.kind) {
   if (HOMING[name]) yield* w.goHome(me, ...HOMING[name]);
   if (name === "rooster" && !me.perch) yield* goUp(me, w);
+  if (me.swims && !me.wet) yield* backIntoWater(me, w);
   const way = w.moveOver(me);
   if (way) yield go(way, me.kind === "duck" ? "waddle" : "walk", 1.4);
+  if (me.layer !== "back" || w.isInSight(me)) return;
+  // whatever it is that they do behind the house, it doesn't take long
+  yield be("stand", between(4, 13));
+  const back = w.errand(me);
+  if (back) yield go(back, "walk");
+}
+/** A duck that swims isn't at home on the meadow. */
+export function* backIntoWater(me, w) {
+  const way = w.way(me, ...me.home);
+  if (!way) return;
+  const last = way.pop();
+  yield go(way, "waddle", 1.6);
+  w.splash(me.x, me.y, 5);
+  yield go([last], "swim", 1.6);
 }
 /** Up to the ridge again, where a rooster belongs. */
 export function* goUp(me, w) {

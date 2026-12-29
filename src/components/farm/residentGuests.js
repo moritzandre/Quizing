@@ -20,6 +20,8 @@ import { alert, chance } from "./residentHabits.js";
 /** Seen from the middle of his heap: right at his eye when he looks to the right, and on both of them. */
 const TELESCOPE = { name: "telescope", dx: 9, dy: -4 };
 const SHADES = { name: "shades", dx: 0, dy: -4 };
+const FLOWER = { name: "flower", dx: 8, dy: -2 };
+const LAMP = { name: "lamp", dx: 8, dy: -3 };
 /** Shut and open: over his head, or it would be no use. */
 const UMBRELLA = [0, 1].map((i) => ({ name: "umbrella", i, dx: 6, dy: -3 }));
 
@@ -69,14 +71,14 @@ const TRICKS = {
     yield be("grab", 2);
   },
   *flower(me, w) {
-    me.prop = { name: "flower", dx: 8, dy: -2 };
+    me.prop = FLOWER;
     yield be("look", 1.4, 0, { first: 1 });
     w.heart(me);
     yield be("look", 1.6, 0, { first: 1 });
   },
   // who switches on the light here?
   *lamp(me) {
-    me.prop = { name: "lamp", dx: 8, dy: -3 };
+    me.prop = LAMP;
     yield be("look", 1.3, 0, { first: 1 });
     yield be("look", 1.3, 0, { first: 1, dir: -me.dir });
     yield be("duck", 0.6);
@@ -84,14 +86,16 @@ const TRICKS = {
   },
 };
 
-/** Where he comes up next: in the last row of a bed, on the meadow, on the path, right beside somebody. */
+/** Where he comes up next: on the meadow, on the path, right beside somebody, or in the last row of a bed. */
 function digging(w, me) {
   const { v, left, right, mid, places } = w;
+  const { low } = w.look();
   const spot = (x, y, layer) => ({ x: Math.round(x), y, layer });
   /** Everybody has to see him, or it would be no fun. (Between two games there is a list in the middle.) */
   const isOpen = (x) => !w.isIdle || Math.abs(x - mid) > v.W * 0.26;
   const seen = (at) => (at && isOpen(at[0]) && places.hidden(...at, 9, 12) < 0.08 ? spot(...at, "yard") : null);
   const inBed = () => {
+    if (low > 2) return null; // there is something in front of it
     const lowest = Math.max(...v.beds.map((b) => b.y));
     const bed = oneOf(v.beds.filter((b) => b.y === lowest));
     const [x, y] = [between(bed.x + 9, bed.x + bed.w - 9), bed.y + 1];
@@ -106,10 +110,13 @@ function digging(w, me) {
     const one = oneOf([w.dog, ...w.hens].filter((o) => o && !o.away));
     return one ? seen(w.around({ ...me, layer: "yard" }, one.x + oneOf([-20, 20]), one.y + 2, 5, 3)) : null;
   };
-  for (let tries = 0; tries < 24; tries++) {
-    const found = oneOf([inBed, inBed, inYard, inYard, beside])();
-    if (found) return found;
-  }
+  // in a bed there is always room for him, but nobody should know beforehand where to look
+  const meadow = [inYard, inYard, beside];
+  for (const wishes of chance(0.67) ? [meadow, [inBed]] : [[inBed], meadow])
+    for (let tries = 0; tries < 30; tries++) {
+      const found = oneOf(wishes)();
+      if (found) return found;
+    }
   return null;
 }
 
@@ -235,11 +242,20 @@ export function hideMole(w) {
   );
 }
 
-/** For a picture that stands still: he is just looking through his telescope. */
+/** For a picture that stands still: what he has got there, in every season something else. */
+const STILL = {
+  blossom: { prop: FLOWER },
+  sunflower: { prop: SHADES },
+  harvest: { pose: "grab", i: 0 },
+  rain: { prop: UMBRELLA[1] },
+  mist: { prop: LAMP },
+};
+/** @param {object} w @param {object} me The mole. */
 export function poseMole(w, me) {
   const spot = digging(w, me);
+  const holds = (w.night ? { prop: LAMP } : STILL[w.season.key]) || { prop: TELESCOPE };
   if (!spot) me.alpha = 0;
-  else Object.assign(me, spot, { dir: spot.x < w.mid ? 1 : -1, pose: "look", i: 1, prop: TELESCOPE });
+  else Object.assign(me, spot, { dir: spot.x < w.mid ? 1 : -1, pose: "look", i: 1, ...holds });
 }
 
 /** The best day of his life. */
@@ -399,17 +415,18 @@ function createHerds(w) {
 /* ---- somebody from very far away ---- */
 
 const LIFTED = 17; // how high the cow is taken
-const ABOVE = 50; // how high above the ground the saucer stands
+const ABOVE = 50; // how high above the ground the saucer stands, unless it is a big cow
 
 /** When it comes for the first time, in seconds of night: late enough that nobody believes whoever has seen it. */
 export const firstVisit = () => ({ due: between(300, 900) });
 
 /** @param {object} w @param {{due: number}} visit From firstVisit(); the seasons may change, but that goes on. */
 function createSaucer(w, visit) {
-  const { places, k } = w;
+  const { k } = w;
   let scene = "away";
   let t = 0;
   let cow = null;
+  let above = 0; // how high it stands over this one
   let up = 0; // how much of the way up the cow is, 0 … 1
   let light = 0; // the beam
   const at = { x: 0, y: 0 };
@@ -419,13 +436,15 @@ function createSaucer(w, visit) {
   };
 
   const arrive = () => {
-    // the one that is furthest from the middle, or nobody could read any more
-    const herd = w.everybody.filter((o) => o.layer === "back" && isFree(o));
+    // the one that is furthest from the middle, or nobody could read any more; and if the hay wagon hides the pasture,
+    // the one in front of the tractor (under the tree there are branches in the way)
+    const herd = w.everybody.filter((o) => o.member != null && o.meadow !== "grove" && isFree(o) && w.isInSight(o));
     [cow] = herd.sort((a, b) => Math.abs(b.x - w.mid) - Math.abs(a.x - w.mid));
     if (!cow) {
       visit.due = 20;
       return;
     }
+    above = Math.max(ABOVE * k, cow.high + LIFTED + 12);
     visit.due = between(1200, 2400);
     next("coming");
     const floats = POSES[cow.kind].float ? "float" : "jump";
@@ -462,7 +481,7 @@ function createSaucer(w, visit) {
         return;
       }
       t += dt;
-      const high = places.pasture.y1 - ABOVE * k;
+      const high = cow.y - above;
       const side = cow.x < w.mid ? -1 : 1;
       if (scene === "coming") {
         const f = smooth(0, 2.6, t);
@@ -487,6 +506,8 @@ function createSaucer(w, visit) {
       cow.glow = Math.max(cow.glow, light * 0.55);
       if (scene === "leaving") w.light(cow);
     },
+    /** Whom it has come for, as long as it is there. */
+    guest: () => (scene === "away" ? null : cow),
     /** Somebody has pressed a button! */
     caught() {
       if (scene === "lifting" || (scene === "coming" && t > 1)) next("caught");
@@ -519,7 +540,7 @@ function createSaucer(w, visit) {
   };
 }
 
-const NOBODY = { step() {}, caught() {}, drawLight() {}, draw() {}, call() {} };
+const NOBODY = { step() {}, caught() {}, drawLight() {}, draw() {}, call() {}, guest: () => null };
 
 /** Let them in: `w.mole`, `w.crow`, `w.herds`, `w.saucer`. `visit`: see firstVisit(). */
 export function letIn(w, visit) {

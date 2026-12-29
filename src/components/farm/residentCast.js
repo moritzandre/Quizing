@@ -17,45 +17,18 @@ import { letIn, poseMole } from "./residentGuests.js";
 /**
  * Who is out: how many hens and chicks; the herd, each with its coat, and the first one is the one that comes closest to
  * us (on a phone there is only room for that); whether the pig has its mud; where the rooster and the cat like it best,
- * first choice first; the coats of the butterflies, how many bees and bats.
+ * by day and by night, first choice first; the coats of the butterflies, how many bees and bats.
  */
+// prettier-ignore
 const OUT = {
-  blossom: { hens: 3, chicks: 3, herd: [["cow", 0], ["sheep", 0], ["cow", 2]], rooster: ["roof"], cat: ["bale"], butterflies: [3, 2], bees: 3 }, // prettier-ignore
-  sunflower: { hens: 3, herd: [["sheep", 0], ["cow", 0], ["cow", 1], ["sheep", 1]], pig: 1, rooster: ["pickets", "roof"], cat: ["bale"], butterflies: [1, 0], bees: 4 }, // prettier-ignore
-  harvest: { hens: 3, herd: [["cow", 2], ["sheep", 0], ["cow", 0], ["sheep", 2]], pig: 1, rooster: ["roof"], cat: ["bench", "bale"], bats: 2 }, // prettier-ignore
-  snow: {
-    hens: 2,
-    herd: [
-      ["sheep", 0],
-      ["sheep", 1],
-      ["sheep", 0],
-    ],
-    rooster: ["roof"],
-    cat: ["sill2"],
-  },
-  rain: {
-    hens: 3,
-    chicks: 2,
-    herd: [
-      ["cow", 1],
-      ["sheep", 0],
-      ["cow", 2],
-    ],
-    pig: 1,
-    cat: ["sill2"],
-  },
-  wheat: { hens: 3, herd: [["sheep", 1], ["cow", 0], ["cow", 2]], pig: 1, rooster: ["barn"], cat: ["bale"], butterflies: [2, 0], bees: 2 }, // prettier-ignore
-  mist: { hens: 3, herd: [["cow", 0], ["sheep", 0], ["cow", 1]], pig: 1, rooster: ["roof"], cat: ["pickets", "bench", "bale"], bats: 3 }, // prettier-ignore
-  frost: {
-    hens: 2,
-    herd: [
-      ["sheep", 1],
-      ["sheep", 0],
-      ["sheep", 2],
-    ],
-    rooster: ["barn"],
-    cat: ["sill2"],
-  },
+  blossom: { hens: 3, chicks: 3, herd: [["cow", 0], ["sheep", 0], ["cow", 2]], rooster: ["roof"], cat: ["bale"], butterflies: [3, 2], bees: 3 },
+  sunflower: { hens: 3, herd: [["sheep", 0], ["cow", 0], ["cow", 1], ["sheep", 1]], pig: 1, rooster: ["pickets", "roof"], cat: ["bale"], byNight: ["bench"], butterflies: [1, 0], bees: 4 },
+  harvest: { hens: 3, herd: [["cow", 2], ["sheep", 0], ["cow", 0], ["sheep", 2]], pig: 1, rooster: ["roof"], cat: ["bench", "bale"], byNight: ["bale"], bats: 2 },
+  snow: { hens: 2, herd: [["sheep", 0], ["sheep", 1], ["sheep", 0]], rooster: ["roof"], cat: ["sill2"], byNight: ["glasshouse", "sill2"] },
+  rain: { hens: 3, chicks: 2, herd: [["cow", 1], ["sheep", 0], ["cow", 2]], pig: 1, cat: ["sill2"], byNight: ["sill2"] },
+  wheat: { hens: 3, herd: [["sheep", 1], ["cow", 0], ["cow", 2]], pig: 1, rooster: ["barn"], cat: ["bale"], butterflies: [2, 0], bees: 2 },
+  mist: { hens: 3, herd: [["cow", 0], ["sheep", 0], ["cow", 1]], pig: 1, rooster: ["roof"], cat: ["pickets", "bench", "bale"], byNight: ["well", "bale"], bats: 3 },
+  frost: { hens: 2, herd: [["sheep", 1], ["sheep", 0], ["sheep", 2]], rooster: ["barn"], cat: ["glasshouse", "sill2"], byNight: ["sill2"] },
 };
 
 /** Where the ducks like it best, measured from the middle of the pond (1 = its rim). */
@@ -74,7 +47,9 @@ function shelters({ v, places, parked, thing }) {
     const [x, y] = [Math.round(dome.x + dir * (dome.wide / 2 + 2)), dome.y - 2];
     if (places.fits(x, y, 2)) dry.push({ x, y, dir });
   }
-  return dry;
+  // (nobody who can't be seen, behind a mailbox or a bucket)
+  const isOpen = ({ x, y }) => places.hidden(x, y, 5, 14) < 0.3;
+  return [...dry.filter(isOpen), ...dry.filter((at) => !isOpen(at))];
 }
 
 /** The ways to get somebody into the valley. Each returns whoever it is, or null if there is no room. */
@@ -90,13 +65,12 @@ function hosts(w) {
   };
   return {
     add,
-    /** Somewhere in there; whoever doesn't find a place stays at home. */
-    somewhere(kind, layer, x0, x1, y0, y1, more) {
-      const me = createBody(kind, { x: x0, y: y1, layer });
+    /** Somewhere in there; whoever doesn't find a place stays at home. `ok(x, y, dir, me)`: what it has to be like. */
+    somewhere(kind, { x0, x1, y0, y1 }, more, ok = (x, y, dir, me) => w.isGood(me, x, y)) {
+      const me = createBody(kind, { x: x0, y: y1, ...more });
       for (let tries = 0; tries < 60; tries++) {
-        const at = [Math.round(between(x0, x1)), Math.round(between(y0, y1))];
-        const isFine = layer === "back" ? !w.crowded(me, ...at) && w.isWhole(me, ...at) : w.isGood(me, ...at);
-        if (isFine) return add(kind, { x: at[0], y: at[1], dir: oneOf([1, -1]), layer }, more);
+        const [x, y, dir] = [Math.round(between(x0, x1)), Math.round(between(y0, y1)), oneOf([1, -1])];
+        if (ok(x, y, dir, me)) return add(kind, { x, y, dir }, more);
       }
       return null;
     },
@@ -130,20 +104,42 @@ function hosts(w) {
 }
 
 /**
- * The herd: behind the fence, wherever one can see something of it, and one of them in front of the tractor. (Those who
- * are further away are of a smaller kind. On a phone everything is a little further away.)
+ * The herd: behind the fence and under the tree, wherever one can see something of them, and one in front of the tractor.
+ * (Those who are further away are of a smaller kind. On a phone everything is a little further away.) Where there is only
+ * room for a few, one more waits out of sight until it is its turn. Whoever is there already stays there.
  */
 function putHerd(w) {
   const { add, somewhere } = hosts(w);
   const { v, night, lawn, places } = w;
-  const { x0, x1, y0, y1 } = places.pasture;
-  const edge = Math.min(12, (x1 - x0) / 2);
+  const { meadows } = places;
   const { herd } = OUT[v.season.key];
+  const countIn = (key) => w.everybody.filter((me) => me.meadow === key).length;
+  /** The meadows, and first of all the one with the fewest of them. */
+  const roomy = () =>
+    Object.keys(meadows)
+      .filter((key) => countIn(key) < meadows[key].room + (w.isTight({ layer: "back", meadow: key }) ? 1 : 0))
+      .sort((a, b) => countIn(a) - countIn(b));
+  /** Beyond the end of a meadow, on the side where nobody else is waiting. */
+  const outside = ({ ends, y1 }) => {
+    const x = ends[0] - 13;
+    return w.everybody.some((me) => me.layer === "back" && Math.abs(me.x - x) < 20)
+      ? { x: ends[1] + 13, y: y1, dir: -1 }
+      : { x, y: y1, dir: 1 };
+  };
   for (const [i, [name, coat]] of (v.wide ? herd : herd.slice(0, 1)).entries()) {
+    if (w.everybody.some((me) => me.member === i)) continue;
     const habit = night ? nightOf(w) : habitOf(name, w);
     const [near, far] = v.white && name === "sheep" ? ["sheepInFleece", "sheepInWool"] : [name, `${name}Afar`];
-    if (lawn && !i) add(v.wide ? near : far, { ...lawn, dir: oneOf([1, -1]) }, { coat, habit, turf: lawn });
-    else somewhere(far, "back", x0 + edge, x1 - edge, y0, y1, { coat, habit });
+    const more = { coat, habit, member: i };
+    if (lawn && !w.everybody.some((me) => me.turf === lawn))
+      add(v.wide ? near : far, { ...lawn, dir: oneOf([1, -1]) }, { ...more, turf: lawn });
+    else
+      roomy().some((key) => {
+        const [meadow, own] = [meadows[key], { ...more, layer: "back", meadow: key }];
+        const isGood = (x, y, dir, me) => !w.crowded(me, x, y) && places.shows(meadow, x, dir, me.half);
+        if (somewhere(far, meadow, own, isGood)) return true;
+        return meadow.room > 0 && countIn(key) > 0 && add(far, outside(meadow), own);
+      });
   }
 }
 
@@ -160,10 +156,11 @@ function putDucks(w) {
   for (let i = 0; i < (v.wide ? 2 : 1); i++) {
     const at = pool && ON_POND.map(onPool).find(Boolean);
     const wet = !!at && !v.white;
-    const more = { coat: i, wet, habit: night ? nightOf(w) : habitOf(wet ? "duck" : "duckOnFoot", w) };
+    const more = { coat: i, wet, swims: wet, habit: night ? nightOf(w) : habitOf(wet ? "duck" : "duckOnFoot", w) };
+    const { x, y } = shore || {};
     const duck = at
       ? add("duck", { ...at, dir: i ? -1 : 1 }, more)
-      : shore && somewhere("duck", "yard", shore.x - 24, shore.x + 24, shore.y - 4, shore.y, { ...more, turf: shore });
+      : shore && somewhere("duck", { x0: x - 24, x1: x + 24, y0: y - 4, y1: y }, { ...more, turf: shore });
     if (duck) w.ducks.push(duck);
   }
 }
@@ -191,15 +188,23 @@ function putHens(w) {
     return;
   }
   if (v.season.air === "rain") {
-    w.rooster = inBarn("rooster", 0, { dir: -1, habit: habitOf("rooster", w) });
+    // (on a phone the tractor stands in front of the barn door)
+    const habitat = { habit: habitOf("rooster", w) };
+    w.rooster = wide ? inBarn("rooster", 0, { dir: -1, ...habitat }) : upOn("rooster", ["barn", "roof"], 0.12, habitat);
     const habit = habitOf("henInRain", w);
     w.hens = shelters(w).slice(0, out.hens).map((at, i) => add("hen", at, { coat: i, habit, sheltered: true })); // prettier-ignore
   } else {
-    const { x, y } = w.haunt;
+    /** Near one of the places they like. */
+    const near = ({ x, y }, wide) => ({ x0: x - 26 * k * wide, x1: x + 26 * k * wide, y0: y - 9 * k, y1: y + 4 * k });
+    const patches = [
+      ...[1, 1.7, 2.6].map((wide) => near(w.haunt, wide)),
+      ...w.haunts.slice(1).map((h) => near(h, 1.4)),
+    ];
     for (let i = 0; i < (wide ? out.hens : Math.min(2, out.hens)); i++) {
       // (nobody would see the white one in the snow)
       const more = { coat: v.white ? i + 1 : i, habit: habitOf("hen", w) };
-      const hen = somewhere("hen", "yard", x - 26 * k, x + 26 * k, y - 9 * k, y + 4 * k, more);
+      let hen = null;
+      for (const patch of patches) hen ||= somewhere("hen", patch, more);
       if (hen) w.hens.push(hen);
     }
     // close to the chimney: further to the right it would stand in front of a long question (and on a phone the hay
@@ -210,12 +215,18 @@ function putHens(w) {
   chicksOf(mother, (i) => chickHabit(w, i));
 }
 
+/** The cat, wherever it likes to be at this time of the year (and of the day), and where one can see it. */
+function putCat(w) {
+  const { cat, byNight = ["roof"] } = OUT[w.v.season.key];
+  w.cat = hosts(w).upOn("cat", [...(w.night ? byNight : cat), "roof", "barn"], 0.8, { habit: habitOf("cat", w) });
+}
+
 /** Send everybody to where they belong. `visit`: see firstVisit() in residentGuests.js. */
 export function gather(w, visit) {
   const { v, night, k, mid, left, right } = w;
   const { wide, white, barn } = v;
   const out = OUT[v.season.key];
-  const { add, upOn, inDoor } = hosts(w);
+  const { add, inDoor } = hosts(w);
   putHerd(w);
   putDucks(w);
   if (out.pig && w.mire) {
@@ -225,14 +236,15 @@ export function gather(w, visit) {
   putHens(w);
   if (white && wide && !night) inDoor("cow", { coat: 0, habit: habitOf("cowInside", w) });
 
-  w.cat = upOn("cat", [...(night ? [] : out.cat), "roof"], 0.8, { habit: habitOf("cat", w) });
+  putCat(w);
   // (the black and white one rides on the hay wagon)
   w.dog = add("dog", w.doorstep, { coat: 2, habit: habitOf(night ? "dogAtNight" : "dog", w) });
 
   /* whoever flies */
   const air = { layer: "air", tiny: true, guest: true };
   if (night) {
-    w.owl = upOn("owl", ["tree", "barn"], 0, { habit: habitOf("owl", w) });
+    const post = oneOf(w.lookouts());
+    w.owl = post && w.mount(add("owl", { x: post.x, y: post.at(post.x) }, { habit: habitOf("owl", w) }), post);
     for (let i = 0; i < (out.bats || 0); i++) add("bat", { x: barn.hoist[0], y: barn.hoist[1] }, { ...air, alpha: 0, habit: batHabit(w) }); // prettier-ignore
   } else {
     for (const [i, coat] of (out.butterflies || []).entries()) {
@@ -284,9 +296,13 @@ const AWAKE = ["cat", "owl"];
 export function arrange(w) {
   const before = w.everybody.map((me) => [me, { ...me }]);
   const seen = {};
+  w.places.lookAgain(!!w.v.garden?.harvest);
   for (const me of w.everybody) {
     if (me.kind === "bee" || me.kind === "bat" || me.kind === "crow") continue;
     me.alpha = 1;
+    // (the crates of the harvest may be in the way)
+    const isOnFoot = me.layer === "yard" && !me.perch && !me.wet && !me.guest;
+    if (isOnFoot && !w.isInSight(me)) [me.x, me.y] = w.around(me, me.x, me.y, 60, 12) || [me.x, me.y];
     if (me.kind === "mole") {
       poseMole(w, me);
       continue;
@@ -353,8 +369,8 @@ function* comingOut(w, me, after) {
     me.x = x + me.half * 2;
     arrival = go([[x, y]], "walk", 1.2);
   } else if (me.layer === "back") {
-    const [from, to] = w.places.pasture.open;
-    me.x = x - from < to - x ? from - me.half - 2 : to + me.half + 2;
+    const [from, to] = w.places.meadows[me.meadow].ends;
+    me.x = x - from < to - x ? from - me.half - 4 : to + me.half + 4;
     arrival = go([[x, y]], "walk", 1.7);
   } else if (me.perch) {
     const [pose, rate] = me.kind === "cat" ? ["leap", 0] : me.kind === "owl" ? ["fly", 7] : ["flap", 11];
@@ -404,10 +420,11 @@ function letCome(w, late, after) {
 export function makeWay(w) {
   w.park();
   const { v, places, dog, doorstep, haunt, mother, k } = w;
-  const { x0, x1 } = places.pasture;
   dog.home = [doorstep.x, doorstep.y];
-  // (on a phone pasture and pond are in front of it)
-  const isHidden = (me) => v.wide && (me.kind === "duck" || (me.layer === "back" && (me.x < x0 || me.x > x1)));
+  /** Is there nothing to be seen of somebody any more? (On a phone the pasture is in front of the wagon.) */
+  const isGone = ({ meadow, x, half }) => !places.meadows[meadow].seen.some(([l, r]) => x + half > l - 3 && x - half < r + 3); // prettier-ignore
+  const isHidden = (me) =>
+    v.wide && (me.kind === "duck" || (me.layer === "back" && isGone(me)) || (me === w.cat && !w.isInView(me)));
   const there = w.everybody.filter((me) => !isHidden(me));
   // Whoever is shut in there is somewhere else all of a sudden, and nobody sees it. (Chicks are where their mother is.)
   const shutIn = there.filter((me) => {
@@ -423,8 +440,19 @@ export function makeWay(w) {
   if (v.wide) {
     putHerd(w);
     putDucks(w);
+    if (!there.includes(w.cat)) putCat(w);
   }
   letCome(w, [...shutIn, ...w.everybody.slice(there.length)], 0.4);
+}
+
+/** Somebody has climbed up to the others, and the hay wagon is longer now. If it hides the cat, that goes somewhere else. */
+export function makeMoreWay(w) {
+  const { places, everybody } = w;
+  places.lookAgain();
+  if (!w.cat || w.cat.away || w.isInView(w.cat)) return;
+  w.everybody = everybody.filter((me) => me !== w.cat);
+  putCat(w);
+  if (w.cat) letCome(w, [w.cat], 0.4);
 }
 
 /* ---- another season ---- */
@@ -442,8 +470,8 @@ function stays(w, old, me) {
   } else if (old.home && isNear(old, old.home) && isNear(old, me.home, 8)) {
     // whoever was at home is at home
   } else if (me.layer === "back") {
-    const { x0, x1 } = w.places.pasture;
-    if (old.x < x0 || old.x > x1) return false;
+    const { meadows, shows } = w.places;
+    if (old.meadow !== me.meadow || !shows(meadows[me.meadow], old.x, old.dir, me.half)) return false;
     me.x = old.x;
   } else {
     const { x, y } = old;

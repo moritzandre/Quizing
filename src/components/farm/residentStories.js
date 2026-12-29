@@ -14,7 +14,7 @@
 
 import { between, oneOf } from "../scene/pixelTools.js";
 import { be, cast, createBody, flight, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
-import { asleep, chance, goUp, slipping } from "./residentHabits.js";
+import { asleep, backIntoWater, chance, goUp, slipping } from "./residentHabits.js";
 
 /** Wait until that is the case, but no longer than so many seconds. */
 const until = (done, secs) => ({ done, secs });
@@ -503,15 +503,13 @@ function dizzy(w, me, t, dt) {
 
 /** Out of the water, over to a good place, and back again. */
 function* wadingOut(duck, w, i, { wade, shore }, goal) {
-  const { x, y } = duck;
-  const row = [goal[0] + (i % 2 ? 12 : 0), goal[1] + i];
   yield be("swim", 0.3 + i * 1.6, 1.4);
   yield go([wade], "swim", 1.9);
-  duck.wet = false;
   yield go([shore], "waddle", 1.4);
   yield be("flap", 0.6, 10);
   w.splash(duck.x, duck.y, 4);
-  const there = w.way(duck, ...row);
+  const spot = i ? w.around(duck, goal[0], goal[1], 26, 6) : goal;
+  const there = spot && w.way(duck, ...spot);
   if (there) yield go(there, "waddle", 1.6);
   yield be("stand", between(0.5, 1.2));
   if (w.season.air === "rain")
@@ -521,12 +519,7 @@ function* wadingOut(duck, w, i, { wade, shore }, goal) {
     }
   else yield be("blink", 0.2);
   yield be("stand", between(0.6, 1.6));
-  const back = w.way(duck, ...shore);
-  if (back) yield go(back, "waddle", 1.6);
-  yield go([wade], "waddle", 1.4);
-  duck.wet = true;
-  w.splash(duck.x, duck.y, 5);
-  yield go([[x, y]], "swim", 1.6);
+  yield* backIntoWater(duck, w);
 }
 
 /** Over to a place on the meadow, one behind the other, and home again. In the winter it is not as easy as it looks. */

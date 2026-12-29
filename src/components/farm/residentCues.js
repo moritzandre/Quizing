@@ -19,8 +19,6 @@ import { alert, chance } from "./residentHabits.js";
 import { panic } from "./residentStories.js";
 import { seasonAt } from "./seasons.js";
 
-/** When the hay wagon comes into sight, in seconds since the start of the countdown (lib/launch.js, wagonRide.js). */
-const IN_SIGHT = 9.7;
 /** So long it rains on the scarecrow. */
 export const SHOWER = 3.6;
 
@@ -150,7 +148,6 @@ export function createCues(w, teller) {
   let cloud = null; // {t, x, y}, the one over the scarecrow
   let pressed = -9;
   let crew = 0;
-  let harvest = false; // are the crates there?
   let mocked = chance(0.5); // was it the crow last time when an answer was wrong?
 
   /** Everybody who can be seen, but not the small fry. */
@@ -189,14 +186,12 @@ export function createCues(w, teller) {
       // whoever has been asleep is happy as well, but doesn't get up for that
       if (isLying(me) && w.night) interrupt(me, delay, alert(me, secs));
       else interrupt(me, delay, joy(me, secs), alert(me, between(0.3, 0.8)));
-      if (me.kind !== "crow" && (!me.tiny || chance(0.4))) w.heart(me, delay + between(0.1, 0.5));
+      if (me.kind !== "crow" && (!me.tiny || chance(0.4)) && w.isInSight(me)) w.heart(me, delay + between(0.1, 0.5));
     });
 
   /** From now on one can't see any more (or can see again) who is behind the crates. */
   const bringCrates = (there) => {
-    if (harvest === there) return;
-    harvest = there;
-    w.places.lookAgain(there);
+    if (w.places.isHarvest !== there) w.places.lookAgain(there);
   };
   /** A way to a place around there that nothing hides. */
   const wayTo = (me, x, y, wide, deep) => {
@@ -258,7 +253,7 @@ export function createCues(w, teller) {
           yield alert(me, between(0.6, 1.4));
           // (whoever lives where there are crates now stays where they are)
           const [hx, hy] = me.home;
-          if (back && w.places.hidden(hx, hy, me.half, me.high) < 0.5)
+          if (back && !me.swims && w.places.hidden(hx, hy, me.half, me.high) < 0.5)
             yield* w.goHome(me, gait === "run" ? "walk" : gait, back);
         })(),
         true,
@@ -399,13 +394,9 @@ export function createCues(w, teller) {
     },
     launch() {
       teller.stop();
-      quiet(16);
+      quiet(6);
       hideMole(w);
       w.saucer.caught();
-      // for a while they are out of sight, and then they hear it before they see it
-      w.later(IN_SIGHT, () =>
-        all((me) => interrupt(me, between(0, 0.4), alert(me, 0.4, -1), joy(me, between(0.8, 1.2)))),
-      );
     },
     crew(list) {
       const n = list?.length || 0;
@@ -419,6 +410,13 @@ export function createCues(w, teller) {
     react(kind, detail) {
       MOMENTS[kind]?.(detail);
     },
+    /** Isn't that a tractor over there? They hear it before they see it. */
+    hail() {
+      teller.stop();
+      quiet(4);
+      hideMole(w);
+      all((me) => interrupt(me, between(0, 0.4), alert(me, 0.4, -1), joy(me, between(0.8, 1.2))));
+    },
     /** The hay wagon has stopped in the yard. */
     meet,
     /** The gust has got to somebody. */
@@ -427,6 +425,8 @@ export function createCues(w, teller) {
       else if (!me.guest) interrupt(me, 0, ...blown(me));
     },
     step(dt) {
+      // (whoever comes when the quiz has been won already finds them there, and if it goes on after all, they are gone)
+      if (w.v.garden) bringCrates(!!w.v.garden.harvest);
       breeze = breeze > 0.01 ? breeze * Math.exp(-1.1 * dt) : 0;
       rung += dt;
       ring = ring > 0.05 ? ring * Math.exp(-0.75 * dt) : 0;
