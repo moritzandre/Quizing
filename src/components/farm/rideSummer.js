@@ -228,7 +228,7 @@ export function laySummer({ u }, { road, line, dressed }) {
       },
     });
 
-  // bees live between the trees, right beside the lavender
+  // bees live between the trees, right beside the lavender (and are to be heard there: `bees` in lib/farmSounds.js)
   const hives = (upright ? [] : [0.155, 0.2, 0.245]).map((f, i) => ({
     x: place(f),
     y: line(place(f)) - 13 - (i % 2) * 2,

@@ -20,6 +20,7 @@ import {
 } from "./rideMoves.js";
 import { TIMES, isUpright, layRoad } from "./rideRoad.js";
 import { sunPlace } from "./rideSky.js";
+import { laySummer } from "./rideSummer.js";
 import { wagonPlan } from "./wagonArt.js";
 import { createDust } from "./wagonDust.js";
 import { GAP, LEAP, NOSE, complete, onto, place } from "./wagonPose.js";
@@ -189,6 +190,25 @@ describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
     expect(last.seed.y).toBeLessThan(last.y); // that is what comes down again as the first round
     expect(bagAt(THROW, [0, 0], top)).toBeNull();
     expect(TIMES.seeds + THROW).toBeLessThan(TIMES.end);
+  });
+});
+
+// (phones don't play the sounds of the ride)
+describe.each(["tv", "low", "huge"])("what passes by on a %s", (screen) => {
+  const { W, H } = SCREENS[screen];
+  const road = layRoad({ W, H });
+  /** Where on the screen something beside the road is, and where a sound comes from: 0 = left, 1 = right. */
+  const seen = (x, t) => (x - road.cameraAt(t).x) / W;
+  const heard = ({ start, dur, pan: [from, to] }, t) => (1 + from + ((to - from) * (t - start)) / dur) / 2;
+
+  it("is to be heard where it is to be seen", () => {
+    const { hives } = laySummer({ u: Math.min(W, H) }, { road, line: () => 0 });
+    const places = { bees: hives.reduce((sum, { x }) => sum + x, 0) / hives.length, wind: road.at.autumn };
+    for (const [what, x] of Object.entries(places)) {
+      const sound = FARM_SEQUENCES.launch.find(({ start, pan }) => pan && start === RIDE[what]);
+      for (let t = sound.start; t <= sound.start + sound.dur; t += 0.05)
+        expect(Math.abs(heard(sound, t) - seen(x, t)), `the ${what} at ${t} s`).toBeLessThan(0.15);
+    }
   });
 });
 

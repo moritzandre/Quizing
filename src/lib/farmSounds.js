@@ -338,13 +338,13 @@ const puff = (start, dur, gain, freq, more) =>
 /** A gust that comes and goes, and gets from here to there. */
 const gust = (start, dur, gain, freq, pan, q = 1.4) =>
   air(start, dur, gain, freq, { q, swell: 0.05, shape: [0.12, 0.35, 0.8, 1, 0.7, 0.3, 0.1], pan });
-/** Leaves whirl by from left to right, more than twenty rustles of them in a second. */
-const leaves = (start, dur, gain) =>
+/** Leaves whirl by, more than twenty rustles of them in a second. */
+const leaves = (start, dur, gain, pan) =>
   [3200, 5400].map((freq, k) => {
     const n = Math.round(dur * (20 + k * 5));
     const most = (i) => (0.25 + 0.75 * dice(i, k)) * (0.2 + 0.8 * Math.sin(((i + 0.5) / n) * Math.PI));
     return air(start, dur, gain * (1 - k * 0.3), [freq, freq * 1.2, freq * 0.9], {
-      ...{ q: 1.3, shape: times(n, (i) => [0.04, most(i)]).flat(), pan: [-0.9, 0.9] },
+      ...{ q: 1.3, shape: times(n, (i) => [0.04, most(i)]).flat(), pan },
     });
   });
 
@@ -540,7 +540,8 @@ const ending = (start, beat, gain) => [
 
 /**
  * The timetable of the ride, in seconds, with the same names as in `TIMES` (farm/rideRoad.js). Whoever moves something
- * there moves it here as well: the music and all noises go by these numbers.
+ * there moves it here as well: the music and all noises go by these numbers. And because we drive to the right, all that
+ * stands beside the road comes from the right, and is gone on the left.
  *
  *    0.1  1.1  2.1   the cowbell counts down
  *    0.5  1.4        the tractor coughs …
@@ -549,8 +550,10 @@ const ending = (start, beat, gain) => [
  *    3.0             it blows its horn, and off we go: two bars of the dance for every season
  *    3.1  3.3        the dog can't believe it
  *    3.0 – 4.7       spring, on strings; birds
- *    4.7 – 6.2       summer: a flute and a bass join in; bees
- *    6.2 – 7.7       autumn: the whole band; a gust of leaves
+ *    4.3 – 5.8       we pass the hives
+ *    4.7 – 6.2       summer: a flute and a bass join in
+ *    5.4 – 6.9       a wind, and behind it the leaves are coming down
+ *    6.2 – 7.7       autumn: the whole band
  *    7.7 – 9.3       winter: uphill, half as fast, and on bells; twice the wheels slip
  *    9.3 – 10.6      we jump: the dance holds its breath, and everything hangs in the air
  *   10.6             we land: a bump, the last bar of the dance, and the hens are beside themselves
@@ -565,7 +568,9 @@ export const RIDE = {
   engine: 2.2,
   go: COUNT,
   barks: [3.08, 3.3],
+  bees: 4.25,
   summer: 4.7,
+  wind: 5.35,
   autumn: 6.2,
   winter: 7.7,
   slips: [8.32, 8.82],
@@ -586,8 +591,8 @@ function strokes(from, to, a, b) {
 }
 
 function ride() {
-  const { countdown, coughs, hay, engine, go, barks, summer, autumn, winter, slips, jump, land, brake, seeds, end } =
-    RIDE;
+  const { countdown, coughs, hay, engine, go, barks, bees, summer, wind, autumn, winter } = RIDE;
+  const { slips, jump, land, brake, seeds, end } = RIDE;
   const inSpring = bars(0, 2, go, summer);
   const inSummer = bars(2, 2, summer, autumn);
   const inAutumn = bars(4, 2, autumn, winter);
@@ -628,9 +633,7 @@ function ride() {
     ...fluted(inSummer, 0.045),
     ...basses(inSummer, 0.15),
     ...guitars(inSummer, 0.055),
-    says("bees", summer + 0.05, autumn - summer - 0.1, 0.03, [205, 238, 222, 250, 226, 244, 215, 232, 205], {
-      pan: [-0.8, 0.8],
-    }),
+    says("bees", bees, 1.5, 0.03, [205, 238, 222, 250, 226, 244, 215, 232, 205], { pan: [0.9, -0.9] }),
 
     ...brass(inAutumn, 0.037),
     ...fiddles(inAutumn, 0.039),
@@ -638,8 +641,8 @@ function ride() {
     ...basses(inAutumn, 0.115),
     ...tubas(inAutumn, 0.032),
     ...guitars(inAutumn, 0.044),
-    gust(autumn - 0.1, 1.6, 0.18, [300, 520, 900, 640], [-0.9, 0.9]),
-    ...leaves(autumn, 1.4, 0.063),
+    gust(wind, 1.55, 0.18, [300, 520, 900, 640], [0.9, -0.9]),
+    ...leaves(autumn - 0.5, 2.2, 0.063, [0.8, -0.6]),
 
     ...inWinter.tune.flatMap((n) => [
       strike("chime", n.freq * 2, n.start, 0.092 * accent(n), Math.max(0.35, n.dur * 1.6)),
@@ -840,13 +843,14 @@ export const FARM_SEQUENCES = {
   ],
   launch: ride(),
 
-  // A gust of wind sweeps through the valley and takes the leaves along: another season.
+  // The wind rises, sweeps through the valley and takes the leaves along: another season. It is to be heard where its
+  // front is to be seen (farm/farmGust.js): that comes in from the left at 0.6 s, and is gone at 1.9 s.
   warp: [
-    gust(0, 1.05, 0.27, [230, 420, 800, 620], [-1, 0]),
-    gust(0.35, 1.1, 0.34, [300, 620, 1100, 700], [-0.6, 0.6]),
-    gust(0.8, 1.05, 0.25, [700, 900, 520, 260], [0, 1]),
-    gust(0.1, 1.6, 0.24, [330, 480, 760, 820, 600, 420, 300], [-0.8, 0.8], 9), // it howls a little
-    ...leaves(0.05, 1.75, 0.1),
+    { ...gust(0, 1.57, 0.27, [260, 420, 700, 800, 520], [-1, -0.15]), shape: [0.14, 0.32, 0.55, 0.8, 1, 0.5, 0.15] },
+    gust(0.73, 1.15, 0.34, [300, 620, 1100, 700], [-0.6, 0.7]),
+    gust(1.14, 1, 0.25, [700, 900, 520, 260], [0.05, 1]),
+    gust(0.4, 1.7, 0.24, [330, 480, 760, 820, 600, 420, 300], [-0.95, 0.95], 9), // it howls a little
+    ...leaves(0.35, 1.8, 0.1, [-0.95, 0.95]),
   ],
 
   /**
