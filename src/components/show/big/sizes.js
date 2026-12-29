@@ -15,6 +15,7 @@
  * @property {number} ask the question's type
  * @property {number} say that of answers, hints, names
  * @property {number} [reply] that of what comes later, if it can't be as large as it would like to (withReplies)
+ * @property {number} [large] an answer that is shorter than the question whose place it takes is so many times as large
  * @property {number} [note] that of what is behind the answer (withNotes)
  * @property {boolean} [silent] there is no room for that
  * @property {string} [later] see useFit
@@ -42,6 +43,13 @@ export const isWide = ({ w, h }) => w / h >= 1.85;
 const each = (size, ...ways) => ways.map((way) => ({ ...size, ...way }));
 
 const size = (ask, say, askLines, sayLines, more) => ({ ask, say, lines: { ask: askLines, say: sayLines }, ...more });
+
+/** An answer in the place of the question: larger than that as long as it gets by with one line. */
+const inItsPlace = (one) => [
+  { ...one, large: 1.4, lines: { ...one.lines, reply: 1 } },
+  { ...one, large: 1.2, reply: one.ask, lines: { ...one.lines, reply: 1 } },
+  { ...one, reply: one.ask, lines: { ...one.lines, reply: one.lines.ask } },
+];
 
 const REPLIES = [80, 72, 64, 60, 56, 52, 48, 44, 40, 36, 34, 32];
 /** Beside something else, a question has words like "What is it?" in mind. The answer may be a "Rechtsschutzversicherung": then
@@ -71,7 +79,7 @@ const withReplies = (list, as, least = 0) =>
     const inLines = (reply, more) => named(reply, reply > 60 ? 2 : reply > 44 ? 3 : undefined, more);
     const narrow = one.side && least && one.share < WIDER;
     return [
-      ...(inOneLine || [{ ...one, lines: { ...one.lines, reply: one.lines?.[as] } }]),
+      ...(inOneLine || (as === "ask" ? inItsPlace(one) : [one])),
       ...smaller.filter((reply) => !narrow || reply >= least).map((reply) => inLines(reply)),
       ...(narrow ? [most, ...smaller].map((reply) => inLines(reply, { share: WIDER, was: one.share })) : []),
     ];
@@ -578,5 +586,5 @@ export const traitSizes = (wide) =>
       ...each(size(56, 36, undefined, 2), ...more, none),
       size(48, 34, undefined, 2, none),
       ...LAST.map((last) => ({ ...last, say: 32, ...none })),
-    ];
+    ].flatMap(inItsPlace);
   });

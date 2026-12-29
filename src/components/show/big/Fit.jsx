@@ -33,6 +33,7 @@ const lengths = ({
   was = share,
   field = 32,
   names = 2,
+  large = 1,
 }) => ({
   "--ask": rem(ask),
   "--say": rem(say),
@@ -46,6 +47,7 @@ const lengths = ({
   "--was": was / share,
   "--least": rem(field),
   "--names": names,
+  "--large": large,
 });
 const marks = ({
   ask,
@@ -56,6 +58,7 @@ const marks = ({
   side = false,
   keep,
   names,
+  large,
   bare = false,
   plain = false,
   broken = false,
@@ -78,6 +81,7 @@ const marks = ({
     side && "side",
     keep && `keep ${keep}`,
     names != null && `names ${names}`,
+    large && `x${large}`,
     bare && "bare",
     plain && "plain",
     broken && "broken",

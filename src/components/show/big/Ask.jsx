@@ -94,9 +94,8 @@ function Labels({ labels, className = "" }) {
  */
 export default function Ask({ text, labels = [], answer = null, className = "", children }) {
   const solved = answer != null;
-  // where a question had room, there is room for more than a whisper (beside something else only for a word)
+  // where a question had room, there is room for more than a whisper
   const larger = solved && answer.length * 1.5 < text.length;
-  const scale = !larger ? "" : answer.length < 9 ? "scale-140" : "scale-140 group-data-side/fit:scale-100";
   const line = "text-balance leading-[1.08] tracking-[-0.01em] [grid-area:1/1]"; // (as every headline has it)
   const asked = `text-(length:--ask) group-data-settled/fit:transition-[font-size] ${SHRINKS}`;
   return (
@@ -126,7 +125,7 @@ export default function Ask({ text, labels = [], answer = null, className = "", 
               className={`${solved ? "text-(length:--reply,var(--ask))" : asked} ${line}`}
               style={solved ? { "--after": "0.2s" } : undefined} // (by then the question has gone, and the board is wide enough)
             >
-              <span className={larger ? `inline-block ${scale}` : ""}>
+              <span className={larger ? "inline-block scale-(--large)" : ""}>
                 <Words text={solved ? answer : text} />
               </span>
             </h2>

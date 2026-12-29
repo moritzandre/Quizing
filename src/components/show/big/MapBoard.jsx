@@ -100,7 +100,6 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
           <div className="qn-atlas relative" data-free={revealed ? "" : undefined}>
             <div
               data-loose
-
               className="qn-atlas-map absolute inset-0 isolate overflow-hidden rounded-[1.75rem] border-4 border-white dark:border-stone-700"
             >
               {walk ? (
