@@ -36,8 +36,10 @@ function table(round, { delays = { mia: 6 }, key = "g/0-0", clock = { now: 1_000
         if (at.one.isVote(login, value)) at.one.take(message, login, { value, newcomer });
       }
     },
-    reload() {
+    /** The page is loaded again, and that takes so many seconds. */
+    reload(secs = 0) {
       const saved = JSON.parse(JSON.stringify(at.one.dump()));
+      clock.now += secs * 1000;
       at.one = openQuestion(saved.put, [], { ...how, saved });
       return at.one;
     },
@@ -383,6 +385,27 @@ describe("a reload in the middle of a question", () => {
     at.time(40);
     at.one.cover(false);
     expect(at.time(41).clock).toMatchObject({ left: 6, run: true });
+  });
+
+  it("doesn't count the time while there was no page to vote on", () => {
+    const at = table(choice);
+    at.time(5);
+    at.vote("a:C");
+    expect(at.reload(20)).toMatchObject({ ready: null, clock: { left: 7, run: true } });
+    at.time(35); // (that is 15 s after the question was put, for whoever could see it)
+    at.vote("b:C");
+    expect(at.time(40.4).ready).toMatchObject({ voters: { "chat:mia": 2 } });
+    // a card has stopped the clock already
+    const covered = table(choice);
+    covered.time(5).cover(true);
+    covered.reload(20).cover(false);
+    expect(covered.time(26).clock).toMatchObject({ left: 6 });
+    // and at the buzzer everybody has long seen the question, also if nothing has been written down for a while
+    const race = table(buzzer);
+    race.one.buzzer({ by: null, out: [], fresh: 1 });
+    race.reload(20);
+    race.vote("k:Queen");
+    expect(race.one.voters("mia")).toBe(1);
   });
 
   it("lets a chat press once more: the table has only forgotten that it had", () => {

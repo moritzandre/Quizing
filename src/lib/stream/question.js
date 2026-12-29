@@ -17,7 +17,8 @@
    - Whoever has the buzzer says their answer aloud. What is typed by viewers
      who can have heard it has to wait: if it was right, they have only
      repeated it.
-   - While a card lies over the picture, the clock stands still.
+   - While a card lies over the picture, or the host's page is gone, the
+     clock stands still.
 
    Pure and framework-free. Who is connected and who may vote is known to
    others (chats.js). Moments are ms after the question was put.
@@ -102,6 +103,9 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
   let silent = ""; // the chats that couldn't be heard when we looked last
   let isStale = false; // do the chats that are done have to be counted once more?
   let ready = null;
+
+  // (At the buzzer there is no clock, and the viewers have had the question in front of them all the time.)
+  if (saved && !atBuzzer && coveredAt == null) askedAt += Math.max(0, now() - (saved.writtenAt ?? now()));
 
   for (const [login, delay, endedAt, heard] of saved?.chats ?? [])
     voting.set(login, { delay, endedAt, tally: heard ? ballot.tally(login) : null });
@@ -432,6 +436,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
     /** Everything that is needed to go on after a reload. No names, and nothing of what may only be a repetition. */
     dump: () => ({
       put,
+      writtenAt: now(),
       asked: ballot.asked,
       ballot: ballot.dump(),
       chats: [...voting].map(([login, { delay, endedAt, tally }]) => [login, delay, endedAt, !!tally]),
