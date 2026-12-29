@@ -7,7 +7,7 @@
    ==================================================================== */
 
 import { Avatar, Words } from "../../ui.jsx";
-import Glide from "../../Glide.jsx";
+import InnerGlide from "./InnerGlide.jsx";
 
 const LOOKS = {
   plain: "bg-stone-800 text-white dark:bg-stone-700",
@@ -49,7 +49,7 @@ const LETTERS = { narrow: 15, middle: 28 };
 /** What stands on the edge of a board. @param {{labels: Label[], className?: string}} props */
 function Labels({ labels, className = "" }) {
   return (
-    <Glide
+    <InnerGlide
       className={`@container flex justify-center gap-3 whitespace-nowrap transition-opacity duration-300 group-data-plain/fit:opacity-0 ${className}`}
     >
       {labels.map(({ id, text, short, spare, look = "plain", icon: Icon, who, dots, beats }) => {
@@ -78,7 +78,7 @@ function Labels({ labels, className = "" }) {
           </span>
         );
       })}
-    </Glide>
+    </InnerGlide>
   );
 }
 
@@ -113,7 +113,7 @@ export default function Ask({ text, labels = [], answer = null, className = "", 
           }`}
         >
           {/* (not wider than the board, or useFit would never notice a word that is) */}
-          <div className="grid grid-cols-[minmax(0,1fr)] items-center">
+          <InnerGlide className="grid grid-cols-[minmax(0,1fr)] items-center">
             {/* (it still takes up its room, line by line, so that nothing below it moves) */}
             {solved && (
               <p aria-hidden className={`invisible ${asked} ${line}`}>
@@ -130,7 +130,7 @@ export default function Ask({ text, labels = [], answer = null, className = "", 
                 <Words text={solved ? answer : text} />
               </span>
             </h2>
-          </div>
+          </InnerGlide>
           {children}
         </div>
       </div>

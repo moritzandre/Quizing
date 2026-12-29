@@ -37,7 +37,8 @@ function Track({ guesses, truth }) {
   return (
     <>
       <Crowd marks={marks} className="z-1 -mb-2.5 mx-8" />
-      <div className="qn-widen relative" style={{ "--after": "0.2s" }}>
+      {/* (it mustn't get wider than its place, not even for a moment: there the picture ends) */}
+      <div className="qn-widen relative" style={{ "--after": "0.2s", animationTimingFunction: "var(--ease-glide)" }}>
         <div
           className={`flex h-13 items-center justify-between rounded-full border-4 border-white px-4 text-[2rem] leading-none text-stone-950 dark:border-stone-950 ${HEAT}`}
         >
@@ -72,7 +73,8 @@ export default function Guesses({ q, now, revealed, reveal, voices, labels, wide
         <Ask key="ask" text={q.q} labels={labels} className="group-data-side/fit:w-[38%]" />
         <Glide key="rest" className="flex min-w-0 flex-col gap-6 group-data-side/fit:flex-1">
           <Glide key="number" className={`flex items-center justify-center gap-x-9 gap-y-4 ${below}`}>
-            <div
+            {/* (the question mark becomes the first digit, and that one stands further to the left) */}
+            <Glide
               key="tiles"
               className={`flex shrink-0 items-center justify-center gap-4 ${wide ? "w-[43%] group-data-side/fit:w-full" : "w-full"} ${truth == null ? "" : "qn-right"}`}
             >
@@ -84,7 +86,7 @@ export default function Guesses({ q, now, revealed, reveal, voices, labels, wide
                   {q.unit}
                 </span>
               )}
-            </div>
+            </Glide>
             {track ? (
               <div
                 key="track"

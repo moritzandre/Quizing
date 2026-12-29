@@ -12,6 +12,7 @@ import { Avatar } from "../../ui.jsx";
 import Glide from "../../Glide.jsx";
 import Ask from "./Ask.jsx";
 import Fit, { SCENE } from "./Fit.jsx";
+import InnerGlide from "./InnerGlide.jsx";
 import { chipSizes } from "./sizes.js";
 
 /** From here on the clock beats. */
@@ -133,7 +134,7 @@ export default function Auction({ q, now, labels, again }) {
               data-lines="reply"
               className="self-center text-(length:--reply,var(--say)) leading-none [grid-area:1/1]"
             >
-              <Glide className={`qn-stagger ${HEAP}`}>
+              <InnerGlide className={`qn-stagger ${HEAP}`}>
                 {everything.length > 0
                   ? everything.map((text, i) => (
                       <div key={i} className="max-w-full">
@@ -145,7 +146,7 @@ export default function Auction({ q, now, labels, again }) {
                         {picked[i] ? <Chip text={picked[i].text} hit /> : <Chip n={i + 1} />}
                       </div>
                     ))}
-              </Glide>
+              </InnerGlide>
             </div>
             {!everything.length && <HeapToCome n={total} className="[grid-area:1/1]" />}
           </div>
