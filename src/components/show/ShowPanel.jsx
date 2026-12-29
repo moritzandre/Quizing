@@ -16,47 +16,65 @@
 import { FlaskConical, LoaderCircle } from "lucide-react";
 import "../../i18n/show/panel.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
-import { beforeStart } from "../../lib/model.js";
+import { HOST_RUN_TYPES, beforeStart } from "../../lib/model.js";
 import { isUnderWay, knocksOf, peopleOf } from "../../lib/stream/panel.js";
 import Glide from "../Glide.jsx";
 import { Button, cardCls } from "../ui.jsx";
-import { useClickGuard } from "../useClickGuard.js";
 import Air from "./panel/Air.jsx";
 import Answer from "./panel/Answer.jsx";
+import Calls from "./panel/Calls.jsx";
 import Chats from "./panel/Chats.jsx";
+import First from "./panel/First.jsx";
 import Knocks from "./panel/Knocks.jsx";
 import People from "./panel/People.jsx";
+import Strike from "./panel/Strike.jsx";
 import Talk from "./panel/Talk.jsx";
 import Troubles from "./panel/Troubles.jsx";
 import Viewers from "./panel/Viewers.jsx";
 import { BOXES, KEY, STACK } from "./panel/looks.js";
 import { Careful } from "./panel/pieces.jsx";
 import { useAsked } from "./panel/useAsked.js";
+import { useKept } from "./panel/useKept.js";
+import { useStill } from "./panel/useStill.js";
 import { useTroubles } from "./panel/useTroubles.js";
 
 /** So many things that aren't pressing are said at once. */
 const NOTES = 2;
 
+const NOBODY = { mine: [], first: [], picture: null, talk: [] };
+
 function Panel({ data, names, act, where, live, status, now, question, answer, controls, points }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const [root, guard] = useStill();
   const isHost = where === "host";
+  const viewers = { ...NOBODY, ...(isHost && names) };
   const { asked, data: answered, later } = useAsked(live, data);
   const { bad, others, putAway } = useTroubles(data, { status, where });
   const knocks = knocksOf(data, where);
   const people = peopleOf(data, where);
   const guests = people.filter(({ role }) => role === "guest");
   const mods = people.filter(({ role }) => role === "helper");
+  // (whoever has been sent away may knock again, as long as there is no new link)
+  const [sentAway, setSentAway] = useKept("sentAway", []);
+  const door = (action, args) => {
+    if (action === "refuse" || action === "dismiss") setSentAway([...sentAway, args.id]);
+    act(action, args);
+  };
+  // (Where the host goes through a list with somebody, every step of it brings points, and nothing takes them all back.)
+  const canStrike = (asked.stage === "question" || asked.stage === null) && !HOST_RUN_TYPES.includes(live?.type);
+  const key = live?.qKey || data.answer;
 
-  // Whenever something comes or goes, everything below it moves: a click that is on its way was meant for something
-  // else. (The box with the breaks doesn't move, so it isn't in here.)
-  const guard = useClickGuard(
-    [...bad, ...others, ...knocks].map(({ id }) => id).join() +
-      [people.length, asked.phase, asked.out, data.rehearsal, names?.first?.length],
-  );
+  // Beside the host's game there are names of viewers, and with the answer they take its place: the table knows it by
+  // then. (Whoever plays along at their own page knows that it isn't here, so there the names stay.)
+  const hasFirst = viewers.first.length > 0 && isUnderWay(asked) && (data.plays || asked.out);
+  const hasAnswer = answer && isUnderWay(asked) && !(isHost && data.plays);
 
   return (
-    <div className={`${STACK} text-left text-stone-900 dark:text-stone-100`}>
-      <Air data={data} stage={asked.stage} status={status} act={act} now={now} />
+    <div ref={root} lang={lang} className={`relative ${STACK} text-left text-stone-900 dark:text-stone-100`}>
+      <Air data={data} stage={asked.stage} status={status} act={act} now={now}>
+        <Calls knocks={knocks} panel={root} />
+      </Air>
+      {/* (the box above this doesn't move, and a break has to work with the first press) */}
       <div onClickCapture={guard}>
         <Glide className={STACK}>
           <Troubles key="bad" list={bad} putAway={putAway} />
@@ -77,30 +95,25 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
               )}
             </div>
           )}
-          <Knocks key="knocks" knocks={knocks} act={act} />
-          <Troubles key="others" list={others} most={NOTES} putAway={putAway} />
+          <Knocks key="knocks" knocks={knocks} isHost={isHost} sentAway={sentAway} act={door} />
           {question}
-          {/* (whoever plays along at their own page knows that it isn't here) */}
-          {answer && isUnderWay(asked) && !(isHost && data.plays) && (
-            <Answer key="answer" data={data} where={where} asked={asked} />
+          {hasFirst ? (
+            <First key="first" names={viewers} asked={asked} question={key} act={act} />
+          ) : (
+            hasAnswer && <Answer key="answer" data={data} where={where} asked={asked} />
           )}
           {controls}
+          {/* (not above the question: most of it is about the chats, and the lamps have said it already) */}
+          <Troubles key="others" list={others} most={NOTES} putAway={putAway} />
           {data.chats.length > 0 && (
-            <Chats
-              key="chats"
-              data={answered}
-              where={where}
-              asked={asked}
-              later={later}
-              question={live?.qKey || data.answer}
-              act={act}
-            />
+            <Chats key="chats" data={answered} where={where} asked={asked} later={later} question={key} act={act} />
           )}
+          {canStrike && <Strike key="strike" struck={!!answered.struck} may={asked.out !== false} act={act} />}
           {points}
-          {guests.length > 0 && <People key="guests" kind="guests" people={guests} act={act} />}
-          {mods.length > 0 && <People key="mods" kind="mods" people={mods} act={act} />}
-          {isHost && names?.mine?.length > 0 && <Viewers key="viewers" names={names} chats={data.chats} act={act} />}
-          {isHost && names?.talk?.length > 0 && <Talk key="talk" talk={names.talk} chats={data.chats} />}
+          {guests.length > 0 && <People key="guests" kind="guests" people={guests} act={door} />}
+          {mods.length > 0 && <People key="mods" kind="mods" people={mods} act={door} />}
+          {viewers.mine.length > 0 && <Viewers key="viewers" viewers={viewers.mine} chats={data.chats} act={act} />}
+          {viewers.talk.length > 0 && <Talk key="talk" talk={viewers.talk} chats={data.chats} />}
           {isHost && beforeStart(asked.stage) && !data.rehearsal && data.chats.length > 0 && (
             <Careful key="rehearse" className={`self-center ${KEY}`} onClick={() => act("rehearse", { on: true })}>
               <FlaskConical size={15} /> {t("show.panel.rehearsal.start")}
@@ -115,12 +128,13 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
 /**
  * @param {object} props
  * @param {?object} props.data `host.show` (lib/stream/payload.js); null = the show is still being opened
- * @param {?{mine: object[], first: object[], talk?: object[]}} [props.names] the conductor's, only on the host's page
+ * @param {?{mine: object[], first: object[], picture: ?object, talk?: object[]}} [props.names] the conductor's, only on
+ *   the host's page
  * @param {(action: string, args: object) => void} props.act does it, see the table in the design: "cover", "admit", …
  * @param {"host"|"helper"|"dock"} props.where beside the host's game, on a helper's page, or in the host's own OBS
- * @param {?{stage: string, revealed: boolean, show: ?object, qKey?: string, taken?: boolean, review?: boolean}}
- *   [props.live] what is said about the question in the message `live`, and whether somebody has the buzzer (`taken`).
- *   Without it, some things are there that only make sense at another moment
+ * @param {?{stage: string, revealed: boolean, show: ?object, qKey?: string, taken?: boolean, review?: boolean, type?:
+ *   string}} [props.live] what is said about the question in the message `live`, whether somebody has the buzzer (`taken`),
+ *   and the round's `type`. Without it, some things are there that only make sense at another moment
  * @param {string} [props.status] of this page's connection to the room
  * @param {() => number} [props.now] the host's clock
  * @param {boolean} [props.answer] false = the page has it somewhere else

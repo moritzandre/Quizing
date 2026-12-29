@@ -7,7 +7,6 @@ import {
   knowsAnswer,
   listsSayings,
   lampsOf,
-  mayStrike,
   newsOf,
   peopleOf,
   revealWord,
@@ -22,8 +21,11 @@ import { showHost } from "./payload.js";
 
 /* What the panel gets has gone through the list of fields in payload.js, so that is where these come from, too. */
 const chat = (login, more) => ({ id: `chat:${login}`, login, name: login, state: "on", ...more });
-const show = ({ chats = [chat("mara")], picture = { there: true, onAir: true, seen: 1 }, ...more } = {}) =>
-  showHost({ link: "on", chats, picture, ...more });
+const ON_AIR = { there: true, onAir: true, inObs: 1, seen: 1 };
+const show = ({ chats = [chat("mara")], picture = ON_AIR, qKey = null, ...more } = {}) => ({
+  ...showHost({ link: "on", chats, ...more }),
+  ...{ picture, qKey },
+});
 
 const words = (data, status) => Object.values(lampsOf(data, status)).map(({ tone, word }) => `${tone} ${word}`);
 const told = (data, at) => troublesOf(data, at).map(({ tone, text }) => `${tone} ${text}`);
@@ -31,15 +33,18 @@ const told = (data, at) => troublesOf(data, at).map(({ tone, text }) => `${tone}
 describe("the three lamps", () => {
   it("are green while the show can be seen and the chat can vote", () => {
     expect(words(show())).toEqual(["good on", "good on", "good onAir"]);
-    expect(words(show({ picture: { there: true, onAir: false, seen: 1 } }))[2]).toBe("good there");
+    expect(words(show({ picture: { ...ON_AIR, onAir: false } }))[2]).toBe("good there");
+    // (some capture a tab instead of having it in OBS)
+    expect(words(show({ picture: { ...ON_AIR, inObs: 0, seen: null } }))[2]).toBe("good onAir");
   });
 
   it("say which of the three it is that is in trouble", () => {
     expect(words(show(), "connecting")[0]).toBe("wait connecting");
     expect(words(show(), "error")[0]).toBe("bad gone");
     expect(words(show(), "alone")[0]).toBe("bad alone");
-    expect(words(show({ picture: { there: false, onAir: false, seen: 1 } }))[2]).toBe("bad gone");
-    expect(words(show({ picture: { there: false, onAir: false, seen: null } }))[2]).toBe("warn never");
+    expect(words(show({ picture: { there: false, onAir: false, inObs: 0, seen: 1 } }))[2]).toBe("bad gone");
+    expect(words(show({ picture: { ...ON_AIR, inObs: 0 } }))[2]).toBe("bad gone"); // (it is still open in a tab)
+    expect(words(show({ picture: { there: false, onAir: false, inObs: 0, seen: null } }))[2]).toBe("warn never");
     const lampOf = (more, ...chats) => words(show({ chats: chats.length ? chats : [chat("mara")], ...more }))[1];
     expect(lampOf({ link: "connecting" })).toBe("wait connecting");
     expect(lampOf({ link: "lost" })).toBe("bad lost");
@@ -71,7 +76,7 @@ describe("what is wrong", () => {
       chat("ben", { emotesOnly: true, unique: true }),
       chat("kim", { state: "missing" }),
     ];
-    const nowhere = { there: false, onAir: false, seen: null };
+    const nowhere = { there: false, onAir: false, inObs: 0, seen: null };
     expect(told(show({ chats, picture: nowhere }), { status: "error" })).toEqual([
       "bad cutOff",
       "bad emotesOnly",
@@ -119,9 +124,9 @@ describe("what is wrong", () => {
   });
 
   it("is told to a helper in other words: the OBS isn't theirs", () => {
-    const gone = show({ picture: { there: false, onAir: false, seen: 1 } });
-    expect(told(gone, { where: "helper" })).toEqual(["bad pictureGoneHelper"]);
-    expect(told(gone, { where: "dock" })).toEqual(["bad pictureGone"]);
+    const gone = { picture: { ...ON_AIR, inObs: 0 } };
+    expect(told(show(gone), { where: "helper" })).toEqual(["bad pictureGoneHelper"]);
+    expect(told(show(gone), { where: "dock" })).toEqual(["bad pictureGone"]);
   });
 
   it("is a lost room only on the host's page: the others say themselves that they are cut off", () => {
@@ -156,27 +161,42 @@ describe("who is there", () => {
 
   it("takes the one who has gone for the one who comes back", () => {
     const guests = [person("a", "Mia", "in"), person("b", "Mia", "away"), person("c", "Mia", "waiting")];
-    expect(knocksOf({ guests }, "host")[0].before.id).toBe("b");
+    expect(knocksOf({ guests }, "host")[0].before).toMatchObject({ id: "b", sure: true });
+  });
+
+  it("isn't sure of it if somebody would lose their place, or it is another channel", () => {
+    const again = { ...person("b", "Mia", "waiting"), channel: "mia_live" };
+    const sure = (standing, channel) =>
+      knocksOf({ guests: [{ ...person("a", "Mia", standing), channel }, again] }, "host")[0].before.sure;
+    expect(sure("away", "mia_live")).toBe(true);
+    expect(sure("away", "somebody_else")).toBe(false);
+    expect(sure("in", "mia_live")).toBe(false);
   });
 
   it("asks about whoever has come in by themselves: are they somebody we know, and is their chat to play?", () => {
-    const alone = (id, name, more) => ({ ...person(id, name, "in"), invited: false, channel: name, ...more });
+    const alone = (id, name, more) => ({
+      ...{ ...person(id, name, "in"), invited: false, channel: name, brings: true },
+      ...more,
+    });
     const guests = [
-      person("a", "Mia", "away"),
+      { ...person("a", "Mia", "away"), channel: "mia" },
+      { ...person("h", "Zoe", "away"), channel: "zoe_live" },
       person("b", "Ben", "in"),
       alone("c", "mia"),
+      alone("i", "zoe"), // (another channel: that may be somebody else)
       alone("d", "ben"), // (two of them are there: they are two people)
       alone("e", "kim"), // (plays already)
-      alone("f", "tom", { channel: null }),
-      { ...alone("g", "lou"), invited: true },
+      alone("f", "tom", { channel: null, brings: false }),
+      alone("g", "lou", { invited: true, brings: false }),
     ];
     const asks = peopleOf({ guests, chats: [chat("kim")] }, "host").map((one) => [
       one.id,
       one.before?.id,
       one.bringsChat,
     ]);
-    expect(asks.filter(([, before, chat]) => before || chat)).toEqual([
+    expect(asks.filter(([, before, brings]) => before || brings)).toEqual([
       ["c", "a", false],
+      ["i", "h", true],
       ["d", undefined, true],
     ]);
   });
@@ -232,17 +252,16 @@ describe("the question", () => {
   it("is read from what everybody is told", () => {
     const asked = (...how) => askedOf(live(...how));
     const question = { stage: "question", taken: false };
-    expect(asked(false, "text")).toEqual({ ...question, phase: "text", usual: "text", out: false, put: true });
-    expect(asked(true, null)).toEqual({ ...question, phase: null, usual: null, out: true, put: false });
+    expect(asked(false, "text")).toEqual({ ...question, phase: "text", usual: "text", out: false });
+    expect(asked(true, null)).toEqual({ ...question, phase: null, usual: null, out: true });
     expect(askedOf({ ...live(false, "buzz"), taken: true }).taken).toBe(true);
-    expect(askedOf(undefined)).toEqual({ stage: null, phase: null, usual: null, out: null, taken: false, put: true });
+    expect(askedOf(undefined)).toEqual({ stage: null, phase: null, usual: null, out: null, taken: false });
   });
 
   it("is answered like the one before it, as long as the chats haven't got it", () => {
     const next = (before, now) => askedOf(now, askedOf(before));
     const onItsWay = live(false, null);
-    expect(next(live(true, "text"), onItsWay)).toMatchObject({ phase: "text", out: false, put: false });
-    expect(next(live(true, "text"), live(false, "text")).put).toBe(true);
+    expect(next(live(true, "text"), onItsWay)).toMatchObject({ phase: "text", out: false });
     // (another round may be another kind of round)
     const intro = { stage: "intro", revealed: false, show: null };
     expect(next(live(true, "text"), intro).phase).toBe(null);
@@ -263,22 +282,10 @@ describe("the question", () => {
     expect(isUnderWay(askedOf(null))).toBe(true); // (a page that hasn't been told rather shows it)
   });
 
-  it("can only be taken out of the count once it is over, and where the chats have answered", () => {
-    const may = (...how) => mayStrike(askedOf(live(...how)));
-    expect([may(true, "choice"), may(false, "choice"), may(true, "buzz"), may(true, null)]).toEqual([
-      true,
-      false,
-      true,
-      false,
-    ]);
-    expect(mayStrike(askedOf(null))).toBe(true); // (the game knows, if this page doesn't)
-  });
-
   it("is over when the podium stands, although the last one is still all that is known", () => {
     const last = live(true, "text");
     const end = askedOf({ ...last, stage: "end" }, askedOf(last));
-    expect(end).toMatchObject({ phase: null, put: false });
-    expect([mayStrike(end), listsSayings(show(), "host", end)]).toEqual([false, false]);
+    expect([end.phase, isUnderWay(end), listsSayings(show(), "host", end)]).toEqual([null, false, false]);
   });
 
   it("waits for the chats before it is answered, unless somebody insists", () => {
@@ -362,115 +369,50 @@ describe("the chats", () => {
   });
 
   describe("have said it to one question, and not to the next", () => {
-    const has = (voters, ...top) => show({ chats: [chat("ann", { voters, top, sits: voters > 5, delay: 8 })] });
-    /** What everybody hears about a question. `data` = what the chats have said to it: some of that comes with the answer. */
-    const at = (qKey, phase = null, revealed = false, data = has(0)) => ({
-      ...{ stage: "question", qKey, revealed },
-      show: phase && {
-        ask: { phase },
-        chats: data.chats.map(({ id, voters, top: [most] }) => ({
-          ...{ id, voters },
-          value: revealed && most?.right ? most.said : null,
-        })),
-      },
-    });
-    const first = has(9, said("Paris", 9));
-    const none = has(0);
-    /** What the panel says after each of these moments: how many have voted, and what they have typed. */
-    const course = (...moments) => {
-      let step = null;
-      return moments.map(([live, data]) => {
-        step = follow(step, live, data);
-        return `${votersOf(step.data)} ${step.data.chats[0].top.map((one) => one.said)}`.trim();
-      });
+    /** What nine of them have said to this question. */
+    const nine = (qKey) => {
+      const all = { voters: 9, top: [said("Paris", 9)], sits: true, left: 5000 };
+      return show({ qKey, chats: [chat("ann", { ...all, delay: 8 })] });
     };
-    const over = [at("0-0", "text", true), first];
-
-    it("whichever message comes first", () => {
-      const onItsWay = [at("0-1"), first];
-      const vote = [at("0-1", "text"), has(1, said("Rome", 1))];
-      expect(course(over, onItsWay, [at("0-1"), none], [at("0-1", "text"), none], vote)).toEqual([
-        ...["9 Paris", "0", "0", "0", "1 Rome"],
-      ]);
-      expect(course(over, onItsWay, [at("0-1", "text"), first], [at("0-1", "text"), none], vote)).toEqual([
-        ...["9 Paris", "0", "0", "0", "1 Rome"],
-      ]);
-      // (the network may have left out what was in between)
-      expect(course(over, [at("0-1", "text"), first], vote)).toEqual(["9 Paris", "0", "1 Rome"]);
-      expect(course(over, vote)).toEqual(["9 Paris", "1 Rome"]);
+    const at = (qKey, more) => ({
+      stage: "question",
+      qKey,
+      revealed: false,
+      show: { ask: { phase: "text" } },
+      ...more,
     });
+    const read = (...now) => {
+      const { data, later } = follow(...now);
+      return [votersOf(data), data.chats[0].top.length, later];
+    };
 
-    it("but it is still about the same one after the host's page was loaded again", () => {
-      const nobodyKnows = [at("0-0", null, true), first];
-      expect(course(over, nobodyKnows, over)).toEqual(["9 Paris", "9 Paris", "9 Paris"]);
-      expect(course(over, nobodyKnows, [at("0-1"), first], [at("0-1", "text"), first])).toEqual([
-        ...["9 Paris", "9 Paris", "0", "0"],
-      ]);
-    });
-
-    it("also in another round, and if the first one is put once more", () => {
-      const intro = { stage: "intro", qKey: "0-0", revealed: false, show: null };
-      const again = at("0-0", "text");
-      expect(course(over, [intro, first], [again, first], [again, has(2, said("Paris", 2))])).toEqual([
-        ...["9 Paris", "0", "0", "2 Paris"],
-      ]);
-    });
-
-    describe("and when a pub-quiz round is gone through again", () => {
-      const again = (...how) => ({ ...at(...how), review: true });
-      /** From the last question to the first one, whose answer then comes out: before it, and after it. */
-      const review = (phase, last, theirs) => ({
-        asked: [at("0-1", phase, false, last), last],
-        covered: again("0-0"),
-        out: again("0-0", phase, true, theirs),
-      });
-
-      it("it comes with each of the answers, whichever message comes first", () => {
-        for (const right of [true, false]) {
-          const [oslo, rome] = ["Oslo", "Rome"].map((city) => has(9, said(city, 9, { right })));
-          const { asked, covered, out } = review("text", oslo, rome);
-          const all = ["9 Oslo", "0", "0", "9 Rome"];
-          expect(course(asked, [covered, oslo], [covered, rome], [out, rome])).toEqual(all);
-          expect(course(asked, [covered, oslo], [out, oslo], [out, rome])).toEqual(all);
-        }
-      });
-
-      it("just as many may have answered both times: in a small chat, that is always so", () => {
-        const nine = has(9);
-        const { asked, covered, out } = review("choice", nine, nine);
-        expect(course(asked, [covered, nine], [out, nine])).toEqual(["9", "0", "9"]);
-        const { asked: typed, out: same } = review("text", first, first);
-        const known = has(9, said("Paris", 9, { right: true }));
-        expect(course([typed[0], known], [covered, known], [again("0-0", "text", true, known), known])).toEqual([
-          ...["9 Paris", "0", "9 Paris"],
-        ]);
-        expect(course(typed, [covered, first], [same, first])).toEqual(["9 Paris", "0", "0"]); // (nobody can tell)
-        // (the first time, nobody has voted yet: so those are still the votes for the last question)
-        expect(course(asked, [at("0-2"), nine], [at("0-2", "choice"), nine])).toEqual(["9", "0", "0"]);
-      });
-
-      it("the panel says so until it is here", () => {
-        const later = (...moments) => {
-          let step = null;
-          return moments.map(([live, data]) => (step = follow(step, live, data)).later);
-        };
-        const { asked, covered, out } = review("text", first, none);
-        expect(later(asked, [covered, first], [out, first], [out, none])).toEqual([false, true, true, false]);
-        expect(later(asked, [covered, first], [{ ...covered, stage: "end" }, first])).toEqual([false, true, false]);
-        expect(later(over, [at("0-1"), first], [at("0-1", "text"), none])).toEqual([false, false, false]);
-      });
-    });
-
-    it("and a page that is opened in the middle of it shows what there is", () => {
-      expect(course(over)).toEqual(["9 Paris"]);
-      expect(course([at(null), first], over)).toEqual(["0", "9 Paris"]); // (one message after the other)
-      expect(course([null, first], [null, none])).toEqual(["9 Paris", "0"]); // (it isn't told what is asked)
+    it("although the table is at the next one some seconds before they are", () => {
+      expect(read(at("0-0", { revealed: true }), nine("0-0"))).toEqual([9, 1, false]);
+      expect(read(at("0-1", { show: null }), nine("0-0"))).toEqual([0, 0, false]);
+      expect(read(at("0-1"), nine("0-1"))).toEqual([9, 1, false]);
     });
 
     it("without forgetting how the chats themselves are doing", () => {
-      const { data } = follow(follow(null, ...over), at("0-1"), first);
+      const { data } = follow(at("0-1"), nine("0-0"));
       expect(data.chats[0]).toMatchObject({ login: "ann", delay: 8, sits: false });
       expect(timeLeft(data)).toBe(0);
+    });
+
+    it("and if the last one didn't count, the next one still does", () => {
+      const isStruck = (now) => follow(now, { ...nine("0-0"), struck: true }).data.struck;
+      expect([at("0-0", { revealed: true }), at("0-1"), null].map(isStruck)).toEqual([true, false, true]);
+    });
+
+    it("and in a pub-quiz round that is gone through again, that comes with each of the answers", () => {
+      const again = (more) => at("0-0", { review: true, ...more });
+      expect(read(again(), nine("0-4"))).toEqual([0, 0, true]);
+      expect(read(again({ revealed: true }), nine("0-0"))).toEqual([9, 1, false]);
+      expect(read(again({ stage: "end" }), nine("0-4"))).toEqual([0, 0, false]);
+    });
+
+    it("and a page that isn't told what is asked shows what there is", () => {
+      expect(read(null, nine("0-0"))).toEqual([9, 1, false]);
+      expect(read(at("0-0"), show())).toEqual([0, 0, false]); // (nobody has been asked anything yet)
     });
   });
 

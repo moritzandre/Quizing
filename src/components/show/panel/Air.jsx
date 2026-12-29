@@ -7,6 +7,11 @@
 
    Below it are three lamps for what a show can't do without. What a lamp
    means is said in words, and what helps is in Troubles.jsx.
+
+   It is always in sight. So where a window is low, as docks in OBS often are,
+   it takes less room: then a lamp only says something if it isn't green. And
+   in a row at the bottom of OBS, it goes up with all the rest, or there would
+   be no room left to see anything else.
    ==================================================================== */
 
 import { Coffee, Megaphone, Play, X } from "lucide-react";
@@ -97,13 +102,15 @@ function Covered({ cover: { card, until, question }, act, now }) {
 const Lamps = ({ data, status }) => {
   const { t } = useI18n();
   return (
-    <ul className="grid grid-cols-3 gap-1.5">
+    <ul className="grid grid-cols-3 gap-1.5 short:flex short:flex-wrap short:gap-x-4 short:gap-y-0.5">
       {Object.entries(lampsOf(data, status)).map(([name, { tone, word }]) => (
-        <li key={name} className="flex min-w-0 gap-1.5 leading-tight">
-          <Dot tone={tone} className="mt-[3px]" />
-          <span className="min-w-0">
+        <li key={name} className="flex min-w-0 gap-1.5 leading-tight short:items-center">
+          <Dot tone={tone} className="mt-[3px] short:mt-0" />
+          <span className="min-w-0 short:flex short:gap-1.5">
             <span className={`block text-[11px] ${SMALL}`}>{t(`show.panel.lamp.${name}`)}</span>
-            <span className={`block text-xs font-semibold wrap-break-word hyphens-auto ${TONES[tone][1]}`}>
+            <span
+              className={`block text-xs font-semibold wrap-break-word hyphens-auto ${TONES[tone][1]} ${tone === "good" ? "short:sr-only" : ""}`}
+            >
               {t(`show.panel.${name}.${word}`)}
             </span>
           </span>
@@ -120,14 +127,15 @@ const Lamps = ({ data, status }) => {
  * @param {string} props.status of our connection to the room
  * @param {(action: string, args: object) => void} props.act
  * @param {() => number} props.now the host's clock
+ * @param {React.ReactNode} [props.children] what hangs below it
  */
-export default function Air({ data, stage, status, act, now }) {
+export default function Air({ data, stage, status, act, now, children }) {
   const { t } = useI18n();
   const { cover } = data;
   const sets = stage && beforeStart(stage) && !cover;
   return (
     <section
-      className={`${cardCls} sticky top-0 z-20 min-w-0 p-2.5 shadow-md transition-colors duration-500 farm:px-3.5 ${
+      className={`${cardCls} sticky top-0 z-20 min-w-0 p-2.5 shadow-md transition-colors duration-500 farm:px-3.5 [@media(max-height:27rem)]:relative ${
         cover
           ? "border-amber-400! bg-amber-50! text-amber-950 dark:border-amber-500/60! dark:bg-amber-950! dark:text-amber-50"
           : ""
@@ -152,7 +160,7 @@ export default function Air({ data, stage, status, act, now }) {
           );
         })}
       </div>
-      <Fold open={!!cover} className="pt-2.5">
+      <Fold open={!!cover} className="pt-2.5 short:[&>p.text-xs]:hidden">
         {cover && <Covered key={cover.card} cover={cover} act={act} now={now} />}
       </Fold>
       <Fold open={sets} className="pt-2.5">
@@ -166,6 +174,7 @@ export default function Air({ data, stage, status, act, now }) {
       <div className="mt-2.5 border-t border-stone-200/80 pt-2 dark:border-stone-700/80">
         <Lamps data={data} status={status} />
       </div>
+      {children}
     </section>
   );
 }

@@ -6,40 +6,56 @@
    the chat that they name to play?
    ==================================================================== */
 
-import { Check, DoorOpen, HeartHandshake, UserX, Users } from "lucide-react";
+import { Check, HeartHandshake, UserX, Users, X } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { newsOf } from "../../../lib/stream/panel.js";
 import Glide from "../../Glide.jsx";
 import { Avatar, Button, colorAt } from "../../ui.jsx";
 import { useAway } from "./clocks.js";
 import { KEY, TONES } from "./looks.js";
-import { Careful, Dot, FoldPart } from "./pieces.jsx";
+import { Again, Careful, Dot, Doubt, FoldPart } from "./pieces.jsx";
+import { useKept } from "./useKept.js";
 
 const LOOKS = {
   guests: { icon: Users, closed: false },
   mods: { icon: HeartHandshake, closed: true },
 };
 
-/** What there is to ask about somebody who has come in by themselves. */
-function Asks({ one: { id, channel, before }, act }) {
+/** What there is to ask about somebody who has come in by themselves. `onNo` = neither of it. */
+function Asks({ one: { id, name, channel, before, bringsChat }, act, onNo }) {
   const { t } = useI18n();
   return (
     <div className="qn-arrive mb-1.5 ml-9.5">
-      {!before && <p className="mb-1.5 text-xs leading-snug">{t("show.panel.theirChat", { channel })}</p>}
-      <Button
-        type="button"
-        variant="accent"
-        className={KEY}
-        onClick={() => act("admit", before ? { id, as: before.id } : { id })}
-      >
-        {before ? <DoorOpen size={15} /> : <Check size={15} />}
-        {before ? t("show.panel.again", { name: before.name }) : t("show.panel.theirChat.yes")}
-      </Button>
+      {before && !before.sure && <Doubt before={before} />}
+      {bringsChat && <p className="mt-1.5 text-xs leading-snug">{t("show.panel.theirChat", { channel })}</p>}
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {bringsChat && (
+          <Button
+            type="button"
+            variant="accent"
+            aria-label={`${t("show.panel.theirChat.yes")}: ${channel}`}
+            className={KEY}
+            onClick={() => act("admit", { id })}
+          >
+            <Check size={15} /> {t("show.panel.theirChat.yes")}
+          </Button>
+        )}
+        {before && <Again before={before} onClick={() => act("admit", { id, as: before.id })} />}
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={`${t("show.panel.no")}: ${name}`}
+          className={KEY}
+          onClick={onNo}
+        >
+          <X size={15} /> {t("show.panel.no")}
+        </Button>
+      </div>
     </div>
   );
 }
 
-function Person({ one, secs, act }) {
+function Person({ one, secs, act, onNo }) {
   const { t } = useI18n();
   const { id, name, color, emoji, standing, lag, before, bringsChat } = one;
   const { tone, word } = newsOf(one);
@@ -65,12 +81,7 @@ function Person({ one, secs, act }) {
           </span>
         </p>
       </div>
-      <Careful
-        variant="ghost"
-        label={t("show.panel.sendAway", { name })}
-        className="h-8 px-2 py-0 text-xs"
-        onClick={() => act("dismiss", { id })}
-      >
+      <Careful variant="ghost" label={t("show.panel.sendAway", { name })} onClick={() => act("dismiss", { id })}>
         <UserX size={15} />
       </Careful>
     </div>
@@ -78,14 +89,17 @@ function Person({ one, secs, act }) {
   return (
     <div className="qn-arrive">
       {row}
-      {(before || bringsChat) && <Asks one={one} act={act} />}
+      {(before || bringsChat) && <Asks one={one} act={act} onNo={onNo} />}
     </div>
   );
 }
 
 /** @param {{kind: "guests"|"mods", people: object[], act: Function}} props `people` = some of `peopleOf` */
-export default function People({ kind, people, act }) {
+export default function People({ kind, people: all, act }) {
   const { t } = useI18n();
+  // (said no to both questions about them: it is only asked once)
+  const [settled, setSettled] = useKept("settled", []);
+  const people = all.map((one) => (settled.includes(one.id) ? { ...one, before: null, bringsChat: false } : one));
   const awayFor = useAway(people);
   const { icon, closed } = LOOKS[kind];
   // Folded away, it still says whether somebody needs something.
@@ -105,7 +119,13 @@ export default function People({ kind, people, act }) {
     >
       <Glide className="flex flex-col">
         {people.map((one) => (
-          <Person key={one.id} one={one} secs={awayFor(one.id)} act={act} />
+          <Person
+            key={one.id}
+            one={one}
+            secs={awayFor(one.id)}
+            act={act}
+            onNo={() => setSettled([...settled, one.id])}
+          />
         ))}
       </Glide>
     </FoldPart>

@@ -5,14 +5,14 @@
    the top still know.
    ==================================================================== */
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check, Copy, Info, TriangleAlert } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { FOCUS } from "../../ui.jsx";
 import { BOXES } from "./looks.js";
 
 /** A word that can be pressed, inside of a box. */
-const LINK = `min-h-7 rounded-md px-2 text-xs font-semibold underline decoration-current/40 underline-offset-2 transition hover:decoration-current active:scale-95 ${FOCUS}`;
+const LINK = `min-h-7 rounded-md px-2 text-xs font-semibold underline decoration-current/40 underline-offset-2 transition hover:decoration-current active:scale-95 pointer-coarse:min-h-11 ${FOCUS}`;
 
 /** What somebody has to type in the chat, ready to be copied. */
 function Command({ command }) {
@@ -37,7 +37,7 @@ function Command({ command }) {
       type="button"
       aria-label={t("show.panel.trouble.copy", { command })}
       onClick={copy}
-      className={`inline-flex min-h-7 items-center gap-1.5 rounded-md border border-current/25 bg-white/70 px-2 font-mono text-xs font-semibold transition hover:border-current/60 active:scale-95 dark:bg-black/25 ${FOCUS}`}
+      className={`inline-flex min-h-7 items-center gap-1.5 rounded-md border border-current/25 bg-white/70 px-2 font-mono text-xs font-semibold transition hover:border-current/60 active:scale-95 pointer-coarse:min-h-11 dark:bg-black/25 ${FOCUS}`}
     >
       {command}
       <Icon size={13} strokeWidth={copied ? 3 : 2} />
@@ -50,6 +50,7 @@ function Command({ command }) {
 
 function Trouble({ one: { tone, text, span, n, who, all, command }, onPutAway }) {
   const { t, lang } = useI18n();
+  const id = useId();
   const names = new Intl.ListFormat(lang).format(who);
   const Icon = tone === "note" ? Info : TriangleAlert;
   const words = t(`show.panel.trouble.${text}`, {
@@ -67,7 +68,9 @@ function Trouble({ one: { tone, text, span, n, who, all, command }, onPutAway })
         className={`mt-px shrink-0 ${tone === "bad" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"}`}
       />
       <div className="min-w-0 flex-1">
-        <p className="wrap-anywhere">{words}</p>
+        <p id={id} className="wrap-anywhere">
+          {words}
+        </p>
         {(command || onPutAway) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
             {command && (
@@ -77,7 +80,7 @@ function Trouble({ one: { tone, text, span, n, who, all, command }, onPutAway })
               </>
             )}
             {onPutAway && (
-              <button type="button" onClick={onPutAway} className={`ml-auto ${LINK}`}>
+              <button type="button" aria-describedby={id} onClick={onPutAway} className={`ml-auto ${LINK}`}>
                 {t("show.panel.trouble.putAway")}
               </button>
             )}

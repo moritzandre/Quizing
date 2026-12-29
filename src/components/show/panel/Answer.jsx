@@ -17,12 +17,16 @@ import { SMALL } from "./looks.js";
 import { Part, Small } from "./pieces.jsx";
 import { useCover } from "./useCover.js";
 
-/** All that stands in the card is as high as this at least, so it stays as it is from question to question. */
-const BOX = "mt-1.5 flex min-h-11 items-center rounded-lg px-2.5 py-1.5";
+const BOX = "flex w-full items-center rounded-lg px-2.5 py-1.5";
 const OPEN = `${BOX} bg-emerald-50 text-[15px] font-bold leading-snug text-emerald-900 wrap-anywhere dark:bg-emerald-500/10 dark:text-emerald-100`;
+/**
+ * All that stands in the card is as high as this at least, so it stays as it is from question to question. (On the host's
+ * page, the names of those who were right first take its place: see First.jsx.)
+ */
+const roomAt = (where) => (where === "host" ? "min-h-15.5" : "min-h-11");
 
 /** Hold it (with a finger, the mouse, or the space bar), and you see what is behind it. */
-function Shutter({ children }) {
+function Shutter({ room, children }) {
   const { t } = useI18n();
   const [up, setUp] = useState(false);
   const lift = () => setUp(true);
@@ -43,11 +47,13 @@ function Shutter({ children }) {
       onKeyUp={drop}
       onBlur={drop}
       onContextMenu={(e) => e.preventDefault()} // (a long press on a phone)
-      className={`relative mt-1.5 block h-11 w-full touch-none select-none rounded-lg text-left ${FOCUS}`}
+      className={`relative block w-full touch-none select-none rounded-lg text-left ${room} ${FOCUS}`}
     >
       {up && (
         // (a long one lies over what is below: nothing moves for a moment's look)
-        <span className={`absolute inset-x-0 top-0 z-10 mt-0! shadow-lg dark:bg-emerald-950! ${OPEN}`}>{children}</span>
+        <span className={`absolute inset-x-0 top-0 z-10 shadow-lg dark:bg-emerald-950! ${OPEN} ${room}`}>
+          {children}
+        </span>
       )}
       <span className="absolute inset-0 z-10 overflow-hidden rounded-lg">
         <span
@@ -73,7 +79,8 @@ export default function Answer({ data, where, asked }) {
   const { covered, wanted, want } = useCover(where, asked);
   const { answer } = data;
   const title = t("show.panel.answer");
-  if (!knowsAnswer(data, where))
+  const room = roomAt(where);
+  if (!knowsAnswer(data, where) && !asked.out)
     return (
       <Part icon={CircleCheckBig} title={title}>
         <p className={`mt-0.5 ${SMALL}`}>{t("show.panel.answer.plays")}</p>
@@ -86,24 +93,31 @@ export default function Answer({ data, where, asked }) {
       title={title}
       aside={
         where === "helper" && (
-          <Small label={label} aria-pressed={wanted} onClick={() => want(!wanted)} className="-my-1">
+          <Small
+            label={label}
+            aria-pressed={wanted}
+            onClick={() => want(!wanted)}
+            className="-my-1 pointer-coarse:-my-2"
+          >
             {wanted ? <Eye size={15} /> : <EyeOff size={15} />}
           </Small>
         )
       }
     >
-      {!answer ? (
-        <p className={`${BOX} justify-center bg-stone-100 text-center dark:bg-stone-800/60 ${SMALL}`}>
-          {/* (an opinion was asked, or there is a whole list) */}
-          {t(asked.stage === "question" ? "show.panel.answer.many" : "show.panel.answer.none")}
-        </p>
-      ) : covered ? (
-        <Shutter>{answer}</Shutter>
-      ) : (
-        <p key={answer} className={`qn-pop ${OPEN}`}>
-          {answer}
-        </p>
-      )}
+      <div className="mt-1.5">
+        {!answer ? (
+          <p className={`${BOX} justify-center bg-stone-100 text-center dark:bg-stone-800/60 ${room} ${SMALL}`}>
+            {/* (an opinion was asked, or there is a whole list) */}
+            {t(asked.stage === "question" ? "show.panel.answer.many" : "show.panel.answer.none")}
+          </p>
+        ) : covered ? (
+          <Shutter room={room}>{answer}</Shutter>
+        ) : (
+          <p key={answer} className={`qn-pop ${OPEN} ${room}`}>
+            {answer}
+          </p>
+        )}
+      </div>
     </Part>
   );
 }

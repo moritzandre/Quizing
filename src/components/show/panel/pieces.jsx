@@ -8,10 +8,10 @@
    ==================================================================== */
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, DoorOpen } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { Avatar, Button, FOCUS, cardCls } from "../../ui.jsx";
-import { KEY, SIDES, TONES } from "./looks.js";
+import { ICON_KEY, KEY, SIDES, TONES } from "./looks.js";
 import { useKept } from "./useKept.js";
 
 /** How something is doing, at a glance. There are always words beside it. */
@@ -132,8 +132,18 @@ const DOUBLE_CLICK = 400;
  * @param {() => void} props.onClick what is to be done after the second press
  * @param {string} [props.sure] what it asks
  * @param {string} [props.label] = it is only an icon, and this is what it does. It has no words until it asks
+ * @param {string} [props.aria-label] its words, and whom it is about, where there are several like it
  */
-export function Careful({ onClick, sure, label, variant = "outline", className = KEY, children, ...props }) {
+export function Careful({
+  onClick,
+  sure,
+  label,
+  "aria-label": spoken = label,
+  variant = "outline",
+  className = label ? ICON_KEY : KEY,
+  children,
+  ...props
+}) {
   const { t } = useI18n();
   const [armed, setArmed] = useState(false);
   const since = useRef(0);
@@ -156,7 +166,7 @@ export function Careful({ onClick, sure, label, variant = "outline", className =
       type="button"
       variant={armed ? "danger" : variant}
       className={`${className} ${armed ? "border border-red-600" : ""}`}
-      aria-label={label && armed ? `${question} ${label}` : label}
+      aria-label={spoken && armed ? `${question} ${spoken}` : spoken}
       title={label}
       onClick={press}
       onKeyDown={(e) => e.repeat && e.preventDefault()} // (a key that is held down isn't a second press)
@@ -180,13 +190,46 @@ export function Careful({ onClick, sure, label, variant = "outline", className =
   );
 }
 
+/** Why the host should ask whether it is the same person: somebody with this name is here, or has been. */
+export function Doubt({ before: { name, channel, standing } }) {
+  const { t } = useI18n();
+  return (
+    <p className="mt-1.5 text-xs leading-snug wrap-anywhere">
+      {t(`show.panel.same.${standing === "in" ? "here" : "before"}`, {
+        name: channel ? `${name} (${channel})` : name,
+      })}
+    </p>
+  );
+}
+
+/**
+ * "That's Mia again": she gets her place and her points back. But anybody can type a name they have read somewhere, so
+ * if there is any doubt, it asks back.
+ */
+export function Again({ before: { name, standing, sure }, onClick, className = "" }) {
+  const { t } = useI18n();
+  const says = t("show.panel.again", { name });
+  const same = { className: `${KEY} ${className}`, onClick };
+  if (sure)
+    return (
+      <Button type="button" variant="accent" {...same}>
+        <DoorOpen size={15} /> {says}
+      </Button>
+    );
+  return (
+    <Careful sure={standing === "in" ? t("show.panel.same.sure", { name }) : undefined} {...same}>
+      {says}
+    </Careful>
+  );
+}
+
 /** A small button with nothing but an icon, for what is done in passing. */
 export const Small = ({ label, className = "", children, ...props }) => (
   <button
     type="button"
     aria-label={label}
     title={label}
-    className={`grid size-7 shrink-0 place-items-center rounded-lg text-stone-500 transition duration-200 ease-spring hover:bg-stone-100 hover:text-stone-800 active:scale-90 disabled:opacity-30 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 ${FOCUS} ${className}`}
+    className={`grid size-7 shrink-0 place-items-center rounded-lg text-stone-500 transition duration-200 ease-spring hover:bg-stone-100 hover:text-stone-800 active:scale-90 disabled:opacity-30 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 pointer-coarse:size-10 ${FOCUS} ${className}`}
     {...props}
   >
     {children}

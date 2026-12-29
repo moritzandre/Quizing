@@ -12,9 +12,9 @@ import { follow } from "../../../lib/stream/panel.js";
  */
 export function useAsked(live, data) {
   const before = useRef(null);
-  const now = follow(before.current, live, data);
+  const now = follow(live, data, before.current);
   useEffect(() => {
-    before.current = now;
+    before.current = now.asked;
   });
   return now;
 }

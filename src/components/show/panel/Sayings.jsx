@@ -11,7 +11,8 @@
    the answer.
 
    The list only changes its order when one is clearly ahead, and not at all
-   as long as a hand is over it.
+   as long as a hand is over it, or a finger has just been there: it has to
+   tap twice.
    ==================================================================== */
 
 import { useEffect, useRef, useState } from "react";
@@ -24,12 +25,14 @@ import { Button } from "../../ui.jsx";
 import { FADES_IN, SMALL, STRUCK } from "./looks.js";
 import { Careful, Face } from "./pieces.jsx";
 
-const SLIM = "h-7 min-w-19 px-2 py-0 text-xs";
-/** So high is a line (rem; `h-8.5`), and there is room for so many of them from the start. */
-const LINE = 2.125;
+const SLIM = "h-7 min-w-19 px-2 py-0 text-xs pointer-coarse:h-10";
+/** So high is a line, and there is room for so many of them from the start. */
+const LINE = "[--line:2.125rem] pointer-coarse:[--line:2.75rem]";
 const ROOM = 3;
 /** After this time (ms) the host's page has counted the chats once more, or hasn't heard that it should. */
 const COUNTED = 4000;
+/** So long (ms) a finger that has been there may come back. */
+const COMES_BACK = 3000;
 
 /**
  * @param {object[]} lists see `sayingsOf`
@@ -39,6 +42,15 @@ const COUNTED = 4000;
 function useSteady(lists) {
   const shown = useRef([]);
   const [held, setHeld] = useState(false);
+  const letGo = useRef(0);
+  const hold = () => {
+    clearTimeout(letGo.current);
+    setHeld(true);
+  };
+  const leave = ({ pointerType }) => {
+    letGo.current = setTimeout(() => setHeld(false), pointerType === "mouse" ? 0 : COMES_BACK);
+  };
+  useEffect(() => () => clearTimeout(letGo.current), []);
   const next = lists.map(({ chat, rows }) => {
     const before = shown.current.find((list) => list.chat?.id === chat?.id);
     return { chat, rows: steady(before?.rows ?? [], rows, held) };
@@ -46,7 +58,7 @@ function useSteady(lists) {
   useEffect(() => {
     shown.current = next;
   });
-  return [next, { onPointerEnter: () => setHeld(true), onPointerLeave: () => setHeld(false) }];
+  return [next, { onPointerEnter: hold, onPointerLeave: leave }];
 }
 
 /**
@@ -68,7 +80,7 @@ function useAccepted(chats, question) {
 }
 
 /** What there is to say or to do about an answer: how it is, or the button with which it becomes something else. */
-function Verdict({ chat, struck, right, taken, onAccept, onTake }) {
+function Verdict({ chat, said, struck, right, taken, over, onAccept, onTake }) {
   const { t } = useI18n();
   if (struck) return <span className={SMALL}>{t("show.panel.state.wrong")}</span>;
   if (right)
@@ -77,14 +89,22 @@ function Verdict({ chat, struck, right, taken, onAccept, onTake }) {
         <Check size={14} strokeWidth={3} /> {t("show.panel.right")}
       </span>
     );
+  if (over) return null;
   if (!chat)
     return (
-      <Careful className={SLIM} onClick={onAccept}>
+      <Careful className={SLIM} aria-label={t("show.panel.accept.which", { said })} onClick={onAccept}>
         {t("show.panel.accept")}
       </Careful>
     );
   return (
-    <Button type="button" variant="outline" className={SLIM} disabled={chat.sits || taken} onClick={onTake}>
+    <Button
+      type="button"
+      variant="outline"
+      className={SLIM}
+      aria-label={t("show.panel.take.which", { said, chat: chat.name })}
+      disabled={chat.sits || taken}
+      onClick={onTake}
+    >
       {t("show.panel.take")}
     </Button>
   );
@@ -92,11 +112,11 @@ function Verdict({ chat, struck, right, taken, onAccept, onTake }) {
 
 /**
  * One list: what all chats have typed, or (`chat`, while there is a buzzer to win) only one of them.
- * @param {{chat: ?object, rows: object[], several: boolean, told: boolean, taken: boolean, isAccepted: Function,
- *   onAccept: Function, onTake: Function}} props `several` = other chats have lists, too; `told` = there is something
- *   to say about each line; `taken` = somebody has the buzzer already
+ * @param {{chat: ?object, rows: object[], several: boolean, told: boolean, taken: boolean, over: boolean, isAccepted:
+ *   Function, onAccept: Function, onTake: Function}} props `several` = other chats have lists, too; `told` = there is
+ *   something to say about each line; `taken` = somebody has the buzzer already; `over` = there is nothing to decide
  */
-function List({ chat, rows, several, told, taken, isAccepted, onAccept, onTake }) {
+function List({ chat, rows, several, told, taken, over, isAccepted, onAccept, onTake }) {
   const { lang } = useI18n();
   return (
     <div className={several ? "relative pl-7" : ""}>
@@ -105,7 +125,7 @@ function List({ chat, rows, several, told, taken, isAccepted, onAccept, onTake }
         {rows.map(({ key, said, votes, right, struck }) => {
           const isRight = right || isAccepted(said);
           return (
-            <div key={key} className={`flex h-8.5 items-center gap-2 text-[13px] ${FADES_IN}`}>
+            <div key={key} className={`flex h-(--line) items-center gap-2 text-[13px] ${FADES_IN}`}>
               <span
                 title={said}
                 className={`min-w-0 flex-1 truncate font-medium transition-colors duration-300 ${
@@ -117,7 +137,7 @@ function List({ chat, rows, several, told, taken, isAccepted, onAccept, onTake }
               {told && (
                 <span className={`flex min-w-19 justify-end ${FADES_IN}`}>
                   <Verdict
-                    {...{ chat, struck, taken }}
+                    {...{ chat, said, struck, taken, over }}
                     right={isRight}
                     onAccept={() => onAccept(said)}
                     onTake={() => onTake(said)}
@@ -153,8 +173,8 @@ export default function Sayings({ data, asked, later, covered, question, act }) 
       <h3 className={`font-semibold ${SMALL}`}>{t("show.panel.sayings")}</h3>
       <div
         {...hold}
-        style={{ height: `${Math.max(ROOM, lines) * LINE}rem` }}
-        className="overflow-y-clip transition-[height] duration-500 ease-glide motion-reduce:transition-none"
+        style={{ height: `calc(${Math.max(ROOM, lines)} * var(--line))` }}
+        className={`${LINE} overflow-y-clip transition-[height] duration-500 ease-glide motion-reduce:transition-none`}
       >
         <Glide className="flex flex-col">
           {lists.map(({ chat, rows }) => (
@@ -163,6 +183,7 @@ export default function Sayings({ data, asked, later, covered, question, act }) 
               {...{ chat, rows, isAccepted }}
               several={!!chat && data.chats.length > 1}
               taken={asked.taken}
+              over={!!data.struck}
               told={!!chat || !covered || asked.out === null} // (null = we'll never hear that it is out)
               onAccept={(said) => {
                 accept(said);
