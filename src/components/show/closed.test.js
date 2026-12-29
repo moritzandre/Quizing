@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGuestLock, createHostLock } from "../../lib/seal.js";
 import { unlock } from "./closed.js";
 
@@ -21,5 +21,40 @@ describe("the links of a show", () => {
     for (const link of [links.guest, links.picture]) expect(unlock(link, "helper")).toEqual({ code: null });
     for (const link of [links.guest, links.helper]) expect(unlock(link, null)).toEqual({ code: null });
     expect(unlock("x".repeat(64), "seat")).toEqual({ code: null });
+  });
+});
+
+describe("whoever comes with a link", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const storage = () => {
+    const kept = new Map();
+    return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value) };
+  };
+  /** A tab, or a source in OBS: something with a memory of its own. → who the host sees in it, whenever it is loaded */
+  const tab = () => {
+    const own = storage();
+    return (link, who) => {
+      vi.stubGlobal("sessionStorage", own);
+      return unlock(link, who).lock.id;
+    };
+  };
+
+  it("is known again after a reload, a guest in every tab, a picture only in its own", () => {
+    vi.stubGlobal("localStorage", storage());
+    const [one, other] = [tab(), tab()];
+    const guest = one(links.guest, "seat");
+    expect(one(links.guest, "seat")).toBe(guest);
+    expect(other(links.guest, "seat")).toBe(guest);
+    const picture = one(links.picture, null);
+    expect(one(links.picture, null)).toBe(picture);
+    expect(other(links.picture, null)).not.toBe(picture); // (two sources in one OBS: the studio counts them)
+  });
+
+  it("comes in all the same if the browser remembers nothing", () => {
+    vi.stubGlobal("sessionStorage", undefined);
+    const [one, again] = [0, 1].map(() => unlock(links.picture, null));
+    expect(one.code).toBe(room);
+    expect(again.lock.id).not.toBe(one.lock.id);
   });
 });

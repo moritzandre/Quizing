@@ -18,9 +18,12 @@ const extras = {
   names: showNames,
 };
 
-/** By this the host knows this browser again. (A guest who also helps is two different people.) */
+/**
+ * By this the host knows somebody again whose page was loaded anew. A guest is this browser (and one who also helps is
+ * two different people), but a picture is only this very page: there can be several in one OBS, and they are counted.
+ */
 function ownSecret(who) {
-  const kept = memory("localStorage", `quiznight.showKey.${who}`);
+  const kept = memory(who === "picture" ? "sessionStorage" : "localStorage", `quiznight.showKey.${who}`);
   const known = kept.read();
   if (typeof known === "string" && /^[A-Za-z0-9_-]{43}$/.test(known)) return toBytes(known);
   const secret = crypto.getRandomValues(new Uint8Array(32));
@@ -37,6 +40,7 @@ const FITS = { seat: ["guest"], helper: ["helper"], picture: ["picture", "stage"
  * @returns {{code: ?string, lock?: object, extras?: object}}
  */
 export function unlock(key, who) {
-  const lock = createGuestLock(key, { secret: who ? ownSecret(who) : null });
-  return lock && FITS[who ?? "picture"].includes(lock.kind) ? { code: lock.room, lock, extras } : { code: null };
+  const as = who ?? "picture";
+  const lock = createGuestLock(key, { secret: ownSecret(as) });
+  return lock && FITS[as].includes(lock.kind) ? { code: lock.room, lock, extras } : { code: null };
 }

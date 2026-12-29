@@ -74,7 +74,7 @@ describe("the links of a show", () => {
     const ids = () => links.map((link) => createGuestLock(link, { secret }).id);
     expect(new Set(ids()).size).toBe(6);
     expect(ids()).toEqual(ids());
-    expect(createGuestLock(links[0]).id).not.toBe(createGuestLock(links[0]).id); // (two pictures in one OBS)
+    expect(createGuestLock(links[0]).id).not.toBe(createGuestLock(links[0]).id); // (without a secret of its own)
   });
 });
 
