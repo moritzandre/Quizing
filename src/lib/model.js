@@ -2101,10 +2101,10 @@ export const questionKey = (game) =>
  * Which moment of a game a `live` payload shows. The host's remote stamps its taps with it: a
  * second tap on "next", made before the first one got through, would skip a question.
  * @param {{qKey: string, stage: string, revealed: boolean, review?: boolean, showRecap?: boolean, launch?: boolean,
- *   closing?: boolean}} live
+ *   concluding?: boolean}} live `concluding`: from then on "reveal" means that nobody is to wait for the chats any longer
  */
-export const momentOf = ({ qKey, stage, revealed, review, showRecap, launch, closing }) =>
-  [qKey, stage, !!revealed, !!review, !!showRecap, !!launch, ...(closing ? ["closing"] : [])].join("|");
+export const momentOf = ({ qKey, stage, revealed, review, showRecap, launch, concluding }) =>
+  [qKey, stage, !!revealed, !!review, !!showRecap, !!launch, ...(concluding ? ["concluding"] : [])].join("|");
 
 /** Who is in a team: the names, from its members or from a list of names (untrusted). */
 const memberNames = (raw) =>
@@ -2612,8 +2612,9 @@ const liveTransport = (raw) => {
  * @param {{step?:number, showStandings?:boolean, value?:number, allowNegative?:boolean, recap?:boolean, recapFrom?:object, recapVariant?:string, recapRound?:number, recapTotal?:number, transport?:object, soundOnTv?:boolean, results?:Array<object>, answered?:string[], clock?:{secs:number, left:number, run:boolean}}} [opts]
  *   `results` = the question's `answerRows`; they only travel once the answer is out. `answered` = the ids of
  *   those who have answered already (not what). `launch` = the countdown to the first round is running, or the
- *   flight there. In a show, `closing` = the table is done and the chats still have some seconds, and `show` = what
- *   there is to say about them (lib/stream/payload.js has made it).
+ *   flight there. In a show, `closing` = the table is done and the chats still have some seconds, `concluding` = after
+ *   that the answer comes, because somebody has asked for it already, and `show` = what there is to say about them
+ *   (lib/stream/payload.js has made it).
  */
 export function buildLive(game, opts = {}) {
   const round = game.quiz?.rounds?.[game.ri];
@@ -2663,6 +2664,7 @@ export function buildLive(game, opts = {}) {
     clock: liveClock(opts.clock),
     standings,
     ...(opts.closing ? { closing: true } : {}),
+    ...(opts.concluding ? { concluding: true } : {}),
     ...(opts.show ? { show: opts.show } : {}),
   };
   if (game.revealed && game.stage === "question" && round) {
@@ -2815,6 +2817,7 @@ export function normalizeLive(raw) {
     answered: idList(raw.answered),
     clock: liveClock(raw.clock),
     closing: !!raw.closing,
+    concluding: !!raw.concluding,
     standings: (Array.isArray(raw.standings) ? raw.standings : []).slice(0, 50).map((p) => ({
       id: str(p?.id) || str(p?.name) || "p",
       name: str(p?.name) || "Player",

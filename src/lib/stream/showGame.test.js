@@ -173,9 +173,13 @@ describe("a game for an audience", () => {
     const live = (opts) => normalizeLive(travel(buildLive(game(round), opts)));
     expect(live({}).closing).toBe(false);
     expect(live({ closing: true }).closing).toBe(true);
+    expect(live({}).concluding).toBe(false);
+    expect(live({ concluding: true }).concluding).toBe(true);
     expect(live({}).standings.map((s) => !!s.chat)).toEqual([true, false]);
-    // a second tap on "reveal" is another one, now that it means something else
-    expect(momentOf(live({ closing: true }))).not.toBe(momentOf(live({})));
+    // who presses "reveal" when the time is up, means the same as a moment before. Once somebody has asked for the
+    // answer, it is another press: the chats have to stop
+    expect(momentOf(live({ closing: true }))).toBe(momentOf(live({})));
+    expect(momentOf(live({ closing: true, concluding: true }))).not.toBe(momentOf(live({ closing: true })));
     // the show's own part has been made and checked elsewhere (payload.js)
     expect(buildLive(game(round), { show: { voters: 3 } }).show).toEqual({ voters: 3 });
     expect(live({ show: { voters: 3 } })).not.toHaveProperty("show");

@@ -176,6 +176,8 @@ export const showHost = form({
   plays: yes, // the host plays along, so the host's own page keeps the answer to itself
   link,
   rehearsal: yes,
+  qKey: text(40), // the question that all of this about the chats belongs to: the last one that they were asked …
+  struck: yes, // … and it doesn't count, so nobody gets anything for it
   chats: listOf(
     MOST_PLAYERS,
     form({
@@ -190,6 +192,7 @@ export const showHost = form({
       slow: count,
       unique: yes,
       delay: (raw) => Math.max(0, num(raw, 0)),
+      byHand: yes, // somebody has said how far behind they are, whatever has been measured
       measured: count,
       here: count,
       voters: count,
@@ -211,6 +214,7 @@ export const showHost = form({
       standing: oneOf("waiting", "in", "away"),
       invited: yes, // the host has let them in in person; otherwise their chat doesn't play
       seated: yes, // they have a place at the table: there are no more than ten
+      brings: yes, // they name a chat, and nobody has said yet whether it is to play
       left: yes, // they have said goodbye, and may come back: until then their place is kept for them
       word: (raw) => text(24)(raw) || null,
       sound: yes,

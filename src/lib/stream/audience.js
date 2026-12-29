@@ -29,7 +29,7 @@ const RECENT = 5;
 
 /** A key is `<game>/<question>`. */
 const gameOf = (key) => key.slice(0, key.lastIndexOf("/"));
-const placeOf = (key) => key.slice(key.lastIndexOf("/") + 1);
+export const placeOf = (key) => key.slice(key.lastIndexOf("/") + 1);
 
 /**
  * @param {object} how

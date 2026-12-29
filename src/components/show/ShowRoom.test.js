@@ -184,6 +184,23 @@ describe("who is at the table", () => {
     await e.it.leave();
   });
 
+  it("the panel hears who brings a chat along that nobody has said yes to", async () => {
+    const own = { invited: false }; // (the door was open)
+    const guests = [
+      ...[person("ann", own), person("ben", { ...own, channel: null }), person("cem")],
+      ...[person("dana", { ...own, channel: "mira" }), person("eli", { ...own, standing: "waiting" })],
+    ];
+    const bringing = async (settings) => {
+      const e = await evening({ guests, settings });
+      const [, now] = e.heard("pushHostShow").at(-1);
+      await e.it.leave();
+      return now.guests.filter(({ brings }) => brings).map(({ name }) => name);
+    };
+    expect(await bringing({})).toEqual(["ann"]);
+    expect(await bringing({ guestChats: "team" })).toEqual(["ann"]);
+    expect(await bringing({ guestChats: "off" })).toEqual([]); // (then there is nothing to ask)
+  });
+
   it("was settled when the game started: what is changed in the studio is for the next one", async () => {
     const e = await evening({ game: "one", settings: { guestChats: "off" } });
     const channels = () =>

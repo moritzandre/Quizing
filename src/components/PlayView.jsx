@@ -764,11 +764,12 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         review: reviewing,
         launch: launching,
         closing: onAir.closing,
+        concluding: onAir.concluding,
         show: onAir.live,
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, transport.t, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), letOut, reviewing, held, laps, launching, onAir.closing, onAir.live, onAir.ready]); // prettier-ignore
+  }, [buzzerOn, game.stage, game.revealed, game.hintsShown, morphStep, morphStreamP, morphRunning, showStandings, recap, recapVariant, value, qKey, scoreSig, anySig, topSig, anyDbReady, transport.n, transport.t, soundOnTv, volume, wkSig, wkLeft, crowdSig, answeredIds.join(), letOut, reviewing, held, laps, launching, onAir.closing, onAir.concluding, onAir.live, onAir.ready]); // prettier-ignore
 
   // Mirror the standings onto phones so each player sees their own live score +
   // rank. deviceIds let a phone find its entity; pushed whenever scores change.
@@ -1438,7 +1439,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     const pending = cmds.filter((c) => c.id > lastCmdRef.current);
     if (!pending.length) return;
     lastCmdRef.current = cmds[cmds.length - 1].id;
-    const now = momentOf(buildLive(game, { recap, review: reviewing, launch: launching, closing: onAir.closing }));
+    const { concluding } = onAir;
+    const now = momentOf(buildLive(game, { recap, review: reviewing, launch: launching, concluding }));
     const obey = (cmd) => {
       const a = cmd.args || {};
       // Whoever taps "next" twice before the first tap got through wants to go on once.

@@ -13,6 +13,8 @@
    Pure and framework-free.
    ==================================================================== */
 
+import { placeOf } from "./audience.js";
+
 /** How a chat looks that isn't asked anything. */
 const IDLE = { voters: 0, sits: false, left: 0, top: [] };
 
@@ -39,7 +41,8 @@ export function lookAt({ settings, rehearsal, playing, delayOf, channels, audien
       delay: delayOf(chat.login),
       measured: channels.behind(chat.login).many,
     };
-    return { chat, tried, lamp, ...(one?.look(chat.login) ?? IDLE) };
+    const byHand = Object.hasOwn(settings.delays, chat.login);
+    return { chat, tried, lamp, byHand, ...(one?.look(chat.login) ?? IDLE) };
   });
   const live = one && {
     ask: one.ask,
@@ -60,7 +63,11 @@ export function lookAt({ settings, rehearsal, playing, delayOf, channels, audien
     live: chats.length ? live : null,
     aux: {
       ...{ link, rehearsal },
-      chats: chats.map(({ chat, lamp, voters, sits, left, top }) => ({ ...chat, ...lamp, voters, sits, left, top })),
+      ...{ qKey: one ? placeOf(one.key) : "", struck: !!one?.struck },
+      chats: chats.map(({ chat, lamp, byHand, voters, sits, left, top }) => ({
+        ...{ ...chat, ...lamp, byHand },
+        ...{ voters, sits, left, top },
+      })),
     },
     names: audience.names(settings),
   };

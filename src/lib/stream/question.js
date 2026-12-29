@@ -169,6 +169,10 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
     get over() {
       return overAt != null;
     },
+    /** The answer is out, and nobody gets anything for it. */
+    get struck() {
+      return overAt != null && !counts;
+    },
     /** What all chats have said, once there is none to wait for any more. null = there still is. */
     get ready() {
       return ready;

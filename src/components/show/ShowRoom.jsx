@@ -15,6 +15,7 @@ import { DEPARTURE, crewOf } from "../../lib/launch.js";
 import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat, withoutPlayer } from "../../lib/model.js";
 import { behindOf } from "../../lib/stream/channel.js";
 import { COVERS, showHost, showState, surveyCover } from "../../lib/stream/payload.js";
+import { bringsChat } from "../../lib/stream/ready.js";
 import { rundownOf } from "../../lib/stream/rundown.js";
 import { chatsIn, hostSits, paysByShare, rowsOf, withCast, withRound, withoutRound } from "../../lib/stream/studio.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
@@ -217,6 +218,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
   const question = game?.stage === "question" ? currentQuestion(game) : null;
   const answer = question ? answerLine(game.quiz.rounds[game.ri], question, game.qi, { t, lang }) : "";
   const sitting = chatsIn(table).filter(({ login }) => off.includes(login));
+  const seated = (guest) => players.some(({ id }) => id === guest.row);
   const news = useSame(
     showHost({
       ...aux,
@@ -226,7 +228,8 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
       guests: guests.map((one) => ({
         ...one,
         ready: !!one.ready, // (their buzzer works. Which question they have is for the host's page only)
-        seated: players.some(({ id }) => id === one.row),
+        seated: seated(one),
+        brings: bringsChat({ ...one, seated: seated(one) }, rules),
       })),
       cover: asks ?? cover,
       picture,

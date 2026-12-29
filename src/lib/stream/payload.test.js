@@ -104,6 +104,8 @@ const HOST = {
   plays: true,
   link: "on",
   rehearsal: false,
+  qKey: "2-0",
+  struck: true,
   chats: [
     {
       id: "chat:mira_plays",
@@ -117,6 +119,7 @@ const HOST = {
       slow: 3,
       unique: true,
       delay: 6.5,
+      byHand: true,
       measured: 41,
       here: 210,
       voters: 143,
@@ -137,6 +140,7 @@ const HOST = {
       standing: "in",
       invited: true,
       seated: true,
+      brings: true,
       left: true,
       word: "KIWI 42",
       sound: true,

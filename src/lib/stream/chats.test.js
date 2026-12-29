@@ -168,8 +168,10 @@ describe("the chats of a show", () => {
     expect([Math.floor(delay), measured]).toEqual([4, 3]);
     show.setDelay("mia", 11);
     expect(show.get()).toMatchObject({ settings: { delays: { mia: 11 } }, channels: { mia: { delay: 11 } } });
+    expect(show.get().aux.chats).toMatchObject([{ delay: 11, byHand: true }]); // (all the panels say so)
     show.setDelay("mia", null);
     expect(show.get()).toMatchObject({ settings: { delays: {} }, channels: { mia: { delay } } });
+    expect(show.get().aux.chats).toMatchObject([{ delay, byHand: false }]);
     // when one of them wants to be forgotten, what they have found out stays, but nobody knows any more who it was
     say("ben:!out");
     pass(1);
@@ -447,9 +449,14 @@ describe("a question in front of an audience", () => {
     expect(points()).toEqual(["ANNA 15", "BEN 15", "CLEO 15"]);
     show.over("g/0-0", { counts: true }); // (said twice)
     expect(points()).toHaveLength(3);
+    const told = () => [show.get().aux.qKey, show.get().aux.struck]; // (that is what every panel goes by)
+    expect(told()).toEqual(["0-0", false]);
     show.over("g/0-0", { counts: false });
     show.over("g/0-0", { counts: true });
     expect(points()).toEqual([]);
+    expect(told()).toEqual(["0-0", true]);
+    ask(show, "g/0-1", choice);
+    expect(told()).toEqual(["0-1", false]);
   });
 
   it("goes by the crowd where opinions are asked", async () => {
@@ -891,6 +898,7 @@ describe("a reload of the page", () => {
     expect(show.get()).toMatchObject({
       names: { mine: [], picture: { first: [] } },
       ready: { "g/0-0": { right: { "chat:mia": 1 } } }, // (that was accepted all the same)
+      aux: { qKey: "0-0", struck: true },
     });
   });
 
