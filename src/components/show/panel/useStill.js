@@ -16,8 +16,11 @@ const STILL = 600;
 /** So far (px) it may have moved, and it is still the one that somebody was about to press. */
 const NEAR = 8;
 
-/** Where something is within `root`, wherever that has been scrolled to, or where it is going to be if it is moving. */
-export function placeOf(element, root) {
+/**
+ * Where something is within `root` (or on the whole page), wherever that has been scrolled to, or where it is going to
+ * be if it is moving.
+ */
+export function placeOf(element, root = null) {
   let [x, y] = [0, 0];
   for (let at = element; at && at !== root; at = at.offsetParent) [x, y] = [x + at.offsetLeft, y + at.offsetTop];
   return { x, y };

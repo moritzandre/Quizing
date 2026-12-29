@@ -24,6 +24,13 @@ const GAP = 12;
 /** Of the first one who knocks, see Knocks.jsx. */
 const cardIn = (panel) => panel.querySelector("[data-knocks]");
 
+/** How far down the window something is (px) or is going to be: it may still be arriving, and the page around it as well. */
+function topOf(element) {
+  let { y } = placeOf(element);
+  for (let at = element.parentElement; at; at = at.parentElement) y -= at.scrollTop;
+  return y;
+}
+
 /**
  * @param {object} props
  * @param {object[]} props.knocks see `knocksOf`
@@ -37,9 +44,8 @@ export default function Calls({ knocks, panel }) {
     const [edge, all] = [here.current, panel.current];
     const look = () => {
       const card = cardIn(all);
-      const top = card && all.getBoundingClientRect().top + placeOf(card, all).y; // (it may still be arriving)
-      const isAbove = card && top + card.offsetHeight - EDGE < edge.getBoundingClientRect().top;
-      const isBelow = card && top + EDGE > innerHeight - BAR;
+      const isAbove = card && topOf(card) + card.offsetHeight - EDGE < topOf(edge);
+      const isBelow = card && topOf(card) + EDGE > innerHeight - BAR;
       setWay(isAbove ? "up" : isBelow ? "down" : null);
     };
     look();
