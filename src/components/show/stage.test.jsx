@@ -83,9 +83,11 @@ const QUIZZES = TRUTHS.map((truth) =>
 
 const HERS = { color: "#6366f1", channel: "mara_plays", host: true };
 const MARA = { id: "host", name: "Mara", emoji: "ghost", ...HERS };
-const JONAS = { id: "jonas", name: "Jonas", color: "#0ea5e9", emoji: "robot" };
+const HIS = { color: "#0ea5e9", channel: "jonas_live" };
+const JONAS = { id: "jonas", name: "Jonas", emoji: "robot", ...HIS };
 const CHAT = { id: "chat:mara_plays", name: "Mara's chat", emoji: "chat", chat: "mara_plays", ...HERS };
-const WAYS = { table: [MARA, JONAS], guests: [MARA, JONAS, CHAT], chat: [CHAT] };
+const THEIRS = { id: "chat:jonas_live", name: "Jonas's chat", emoji: "chat", chat: "jonas_live", ...HIS };
+const WAYS = { table: [MARA, JONAS], guests: [MARA, JONAS, CHAT], chat: [CHAT], others: [MARA, JONAS, THEIRS] };
 
 /** What somebody has typed that wasn't right. */
 const NONSENSE = "Kokolores";
@@ -339,9 +341,12 @@ describe("the stage in the picture of a stream", () => {
 describe("the stage at a guest's desk", () => {
   it("begins a round with what everybody does in it, and that a chat has a say", () => {
     for (const [type, said] of Object.entries({ truefalse: "types TRUE or FALSE", map: "names a field" })) {
-      expect(words(draw("seat", `intro:${type}`)), type).toContain(`The chat ${said}`);
+      for (const way of ["guests", "others"])
+        expect(words(draw("seat", `intro:${type}`, { way })), type).toContain(`The chat ${said}`);
       expect(words(draw("seat", `intro:${type}`, { way: "table" })), type).not.toContain("The chat");
       expect(words(draw("tv", `intro:${type}`)), type).not.toContain("The chat");
+      // (the viewers of a host whose own chat only watches would take that for themselves)
+      expect(words(draw("picture", `intro:${type}`, { way: "others" })), type).not.toContain("The chat");
     }
     // (viewers can see the rules at work, a guest had better know them)
     const [guest, viewer] = ["seat", "picture"].map((view) => words(draw(view, "intro:hints")));

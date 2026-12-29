@@ -8,7 +8,6 @@
    ==================================================================== */
 
 import { useEffect, useRef } from "react";
-
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { emitCue } from "../../../lib/cues.js";
 import { playGame } from "../../recap/arcade/machine.js";

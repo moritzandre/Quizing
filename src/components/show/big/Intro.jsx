@@ -11,7 +11,7 @@ import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { RoundTrail } from "../../kit.jsx";
 import RoundRules from "../../RoundRules.jsx";
 import { TYPES } from "../../ui.jsx";
-import { howTo, isInvited, peoplePlay } from "../onStage.js";
+import { chatsPlay, howTo, isInvited, peoplePlay } from "../onStage.js";
 import Ask from "./Ask.jsx";
 import Fit from "./Fit.jsx";
 import Gate from "./Gate.jsx";
@@ -31,7 +31,9 @@ const STOPS = 12;
 export default function Intro({ room, wide, plays = false }) {
   const { t } = useI18n();
   const { roundType: type, roundTitle, ri, total, rules, roundReveal } = room.present;
-  const [how, chat] = type ? howTo({ roundType: type, roundReveal }, isInvited(room)) : [];
+  // (viewers take it for themselves, a guest wants to know what any chat does)
+  const invited = plays ? chatsPlay(room) : isInvited(room);
+  const [how, chat] = type ? howTo({ roundType: type, roundReveal }, invited) : [];
   const kind = type ? t(`round.${type}.label`) : "";
   const labels = [
     { id: "round", text: t("play.round", { n: ri + 1 }), look: "gold" },
