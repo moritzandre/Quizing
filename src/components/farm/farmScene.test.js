@@ -10,6 +10,7 @@ let next; // what wants to be drawn next
 let night;
 let still;
 let odd; // calls with a number that isn't one: a browser just draws nothing then, and nobody notices
+let reads; // how often somebody wanted to know what is on a canvas: for that a browser has to wait for the graphics card
 let html;
 let dress; // tells the stage that <html> has other classes
 let emitCue, gustAcross;
@@ -26,7 +27,7 @@ class BlankCanvas {
     const empty = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
     const known = {
       canvas: this,
-      getImageData: (x, y, w, h) => empty(w, h),
+      getImageData: (x, y, w, h) => (reads++, empty(w, h)),
       createImageData: empty,
       getTransform: () => ({ a: 4 }), // (the wagon wants to be painted as finely as the rest)
     };
@@ -78,8 +79,8 @@ const crew = [{ id: "a", color: "#ef4444", emoji: "cow" }];
 
 beforeEach(() => {
   vi.resetModules(); // (the valley remembers where the quiz is, and every test is another one)
-  [now, next, night, still, odd] = [1000, null, false, false, []];
-  html = { dataset: {}, classList: { contains: (name) => name === "dark" && night } };
+  [now, next, night, still, odd, reads] = [1000, null, false, false, [], 0];
+  html = { dataset: {}, classList: { contains: (name) => ({ dark: night, still })[name] ?? false } };
   class Watcher {
     observe() {}
     disconnect() {}
@@ -159,6 +160,20 @@ describe("another round", { timeout: 20000 }, () => {
     const { worn, storm } = play(1);
     expect(worn).toEqual(times(2));
     expect(storm).toBe(0);
+  });
+
+  it.each([
+    ["in the middle of a quiz", {}],
+    ["at its end", { over: true }],
+  ])("is rehearsed after a page has been loaded %s: no snow has to be painted later", async (_, more) => {
+    const { emitCue: tell } = await import("../../lib/cues.js");
+    tell("crew", crew);
+    tell("here", { n: SEASONS.findIndex(({ key }) => key === "snow"), ...more });
+    await open(TV);
+    play(1);
+    const before = reads;
+    play(60, 12);
+    expect(reads).toBe(before);
   });
 
   it("waits for the end of the gust before it, and of several that wait only the last one comes", async () => {

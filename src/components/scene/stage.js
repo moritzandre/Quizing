@@ -11,8 +11,9 @@
 
    Art is painted in fat pixels, but the canvas is finer than that: a show
    may place things on `1 / sub` of an art pixel, so they glide instead of
-   hopping. A device that can't keep up gets a coarser canvas. If it was only
-   busy with something else for a while, it gets the finer one back.
+   hopping. A device that can't keep up gets a coarser canvas, if that helps.
+   If it was only busy with something else for a while, it gets the finer one
+   back.
    ==================================================================== */
 
 import { onCue } from "../../lib/cues.js";
@@ -20,11 +21,15 @@ import { clamp, makeCanvas } from "./pixelTools.js";
 
 /** Screens faster than ~110 Hz are drawn on every second frame (ms). */
 export const MIN_FRAME = 9;
-/** Slower than this (ms per frame, over a whole sample) and the canvas gets coarser. */
+/** Slower than this (ms per frame, over a whole sample) and the canvas gets coarser … */
 const TOO_SLOW = 25;
-/** As fast as this, and it may be worth trying the finer one again (a television in Europe has a frame every 20 ms). */
-const FAST = 21;
 const SAMPLE = 80; // frames
+/** … on trial: if it isn't that much quicker after so many frames, the canvas wasn't what took so long. */
+const TRIAL = 30;
+const QUICKER = 0.87;
+/** So many samples in a row as fast as this, and the finer one gets another chance. (Televisions in Europe: 20 ms.) */
+const FAST = 21;
+const CHANCE = 6;
 /** So much later a frame may come while the show has something else to do as well: that is one frame missed. */
 const EXCUSED = 16;
 
@@ -62,10 +67,13 @@ export function createStage(show) {
   let shown = false;
   let stopListening = null;
   let coarser = 0; // how often the canvas had to get coarser
+  let before = 0; // ms per frame before it did, while that is on trial
+  let tooSlow = TOO_SLOW;
   let frames = 0;
   let spent = 0;
   let easy = 0; // how many samples in a row were fast …
-  let patience = 2; // … and how many it takes until the finer canvas gets another chance
+  let patience = CHANCE; // … and how many it takes until the finer canvas gets another chance
+  let since = Infinity; // how many samples ago it got the last one
 
   const top = () => layers[layers.length - 1];
 
@@ -130,22 +138,32 @@ export function createStage(show) {
     });
   };
 
-  /** Give up some finesse when whole samples of frames come too late, and get it back when they don't any more. */
+  /**
+   * Give up some finesse when whole samples of frames come too late, and get it back when they don't any more. But not
+   * for nothing: a television at 30 Hz or a stream with 30 frames a second is that slow however little there is to draw.
+   */
   const watchSpeed = (ms) => {
     if (ms > 250) return; // the tab was asleep
-    spent += show.isBusy?.() ? ms - EXCUSED : ms;
-    if (++frames < SAMPLE && spent < SAMPLE * TOO_SLOW) return;
-    const mean = spent / frames;
-    frames = 0;
-    spent = 0;
-    easy = mean < FAST ? easy + 1 : 0;
-    if (mean > TOO_SLOW && top().sub > 1) {
+    const busy = show.isBusy?.();
+    if (busy && before) return; // (that wouldn't be a fair trial)
+    spent += busy ? ms - EXCUSED : ms;
+    if (++frames < (before ? TRIAL : SAMPLE) && spent < SAMPLE * TOO_SLOW) return;
+    const pace = spent / frames;
+    const was = before;
+    frames = spent = before = 0;
+    easy = pace < FAST ? easy + 1 : 0;
+    since++;
+    if (was && pace > was * QUICKER) {
+      coarser -= 1;
+      tooSlow = pace * 1.25; // (that's what is normal here)
+    } else if (pace > tooSlow && top().sub > 1) {
+      before = pace;
       coarser += 1;
-      // a device that is nowhere near isn't asked again, and any other less and less often
-      patience = mean > TOO_SLOW * 2 ? Infinity : patience * 3;
+      // a chance that came to nothing: the next one has to wait longer, above all if this was nowhere near
+      patience = since > patience ? CHANCE : patience * (pace > TOO_SLOW * 2 ? 9 : 3);
     } else if (coarser && easy >= patience) {
       coarser -= 1;
-      easy = 0;
+      easy = since = 0;
     }
   };
 
