@@ -2152,6 +2152,12 @@ describe("presenter payloads", () => {
     expect(normalizeLive(buildLive(game(), { clock })).clock).toEqual(clock);
     expect(buildLive(game()).clock).toBe(null);
     expect(normalizeLive({ clock: { secs: 30, left: 99 } }).clock).toEqual({ secs: 30, left: 30, run: false });
+    expect(normalizeLive({ clock: { secs: 30, left: 9, run: true, t: 5 } }).clock).toEqual({
+      secs: 30,
+      left: 9,
+      run: true,
+      t: 5,
+    });
     expect(normalizeLive({ clock: { secs: 0, left: 5 } }).clock).toBe(null);
     expect(normalizeLive({ clock: "junk" }).clock).toBe(null);
     expect([0, 9, 65, 600].map(fmtClock)).toEqual(["0:00", "0:09", "1:05", "10:00"]);

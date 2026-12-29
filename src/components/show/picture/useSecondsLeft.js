@@ -14,10 +14,12 @@ import { ticking } from "../../../lib/ticker.js";
 const CLOSE = 1000;
 
 /**
- * @param {?{secs: number, left: number, run: boolean}} clock a new object whenever the host has said something
+ * @param {?{secs: number, left: number, run: boolean, t?: number}} clock a new object whenever the host has said something.
+ *   `t` = when that was: a picture that was loaded anew hears what was said before
+ * @param {() => number} hostNow what time it is at the host's
  * @returns {?number} whole seconds; null = there is no clock
  */
-export function useSecondsLeft(clock) {
+export function useSecondsLeft(clock, hostNow) {
   const [left, setLeft] = useState(clock ? Math.ceil(clock.left) : null);
   const end = useRef(null);
   // (before anybody sees it: the last question's 0 would say that this one is over)
@@ -27,11 +29,16 @@ export function useSecondsLeft(clock) {
       setLeft(clock ? Math.ceil(clock.left) : null);
       return;
     }
-    const said = performance.now() + clock.left * 1000;
-    if (end.current === null || Math.abs(said - end.current) > CLOSE) end.current = said;
-    const look = () => setLeft(Math.max(0, Math.ceil((end.current - performance.now()) / 1000)));
+    const heard = performance.now();
+    const look = () => {
+      const now = performance.now();
+      // (what time it is there may only turn out a moment later)
+      const said = (clock.t == null ? heard : now - Math.max(0, hostNow() - clock.t)) + clock.left * 1000;
+      if (end.current === null || Math.abs(said - end.current) > CLOSE) end.current = said;
+      setLeft(Math.max(0, Math.ceil((end.current - now) / 1000)));
+    };
     look();
     return ticking(200, look);
-  }, [clock]);
+  }, [clock, hostNow]);
   return clock ? left : null;
 }

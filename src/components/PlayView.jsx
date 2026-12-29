@@ -760,7 +760,11 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
         spectrumGuesses,
         results: rows.map((row) => (isHeld(row) ? { ...row, said: "" } : row)),
         answered: reviewing ? [] : answeredIds,
-        clock: open && timerSecs > 0 ? { secs: timerSecs, left: timeLeft, run: !held } : null,
+        // (in a show it says besides when that was: a picture that is loaded in mid-question hears of it later)
+        clock:
+          open && timerSecs > 0
+            ? { secs: timerSecs, left: timeLeft, run: !held, ...(onAir.on && { t: Date.now() }) }
+            : null,
         review: reviewing,
         launch: launching,
         closing: onAir.closing,

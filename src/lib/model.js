@@ -2593,11 +2593,15 @@ function buildTopLive(game) {
 
 /**
  * Validate the countdown for the TV (host <-> TV): `left` of `secs` seconds. It is only sent when
- * something else changes, too: while it runs, the TV counts by itself.
+ * something else changes, too: while it runs, the TV counts by itself. Only in a show it says besides when
+ * that was (`t`, by the host's clock).
  */
 function liveClock(raw) {
   const secs = Math.min(3600, num(raw?.secs, 0));
-  return secs > 0 ? { secs, left: Math.max(0, Math.min(secs, num(raw.left, secs))), run: !!raw.run } : null;
+  if (!(secs > 0)) return null;
+  const t = numOrNull(raw.t);
+  const left = Math.max(0, Math.min(secs, num(raw.left, secs)));
+  return { secs, left, run: !!raw.run, ...(t == null ? {} : { t }) };
 }
 
 /**

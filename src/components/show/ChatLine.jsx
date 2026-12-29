@@ -203,7 +203,7 @@ export default function ChatLine({ room, box, out = false }) {
   const { lang, t } = useI18n();
   const crowd = t(room.show.regulars ? "show.picture.toRegulars" : "show.picture.toChat");
   const clock = clockOf(room);
-  const seconds = useSecondsLeft(clock);
+  const seconds = useSecondsLeft(clock, room.hostNow);
   const { stage, qKey } = room.present;
   const now = useSaying(
     { ...lineOf(room, { left: seconds, lang }), left: seconds, secs: clock?.secs ?? 1 },
