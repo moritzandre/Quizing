@@ -40,7 +40,7 @@ const NOTES = 2;
 function Panel({ data, names, act, where, live, status, now, question, answer, controls, points }) {
   const { t } = useI18n();
   const isHost = where === "host";
-  const { asked, data: answered } = useAsked(live, data);
+  const { asked, data: answered, later } = useAsked(live, data);
   const { bad, others, putAway } = useTroubles(data, { status, where });
   const knocks = knocksOf(data, where);
   const people = peopleOf(data, where);
@@ -91,6 +91,7 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
               data={answered}
               where={where}
               asked={asked}
+              later={later}
               question={live?.qKey || data.answer}
               act={act}
             />
@@ -117,9 +118,9 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
  * @param {?{mine: object[], first: object[], talk?: object[]}} [props.names] the conductor's, only on the host's page
  * @param {(action: string, args: object) => void} props.act does it, see the table in the design: "cover", "admit", …
  * @param {"host"|"helper"|"dock"} props.where beside the host's game, on a helper's page, or in the host's own OBS
- * @param {?{stage: string, revealed: boolean, show: ?object, qKey?: string, taken?: boolean}} [props.live] what is said
- *   about the question in the message `live`, and whether somebody has the buzzer (`taken`). Without it, some things
- *   are there that only make sense at another moment
+ * @param {?{stage: string, revealed: boolean, show: ?object, qKey?: string, taken?: boolean, review?: boolean}}
+ *   [props.live] what is said about the question in the message `live`, and whether somebody has the buzzer (`taken`).
+ *   Without it, some things are there that only make sense at another moment
  * @param {string} [props.status] of this page's connection to the room
  * @param {() => number} [props.now] the host's clock
  * @param {boolean} [props.answer] false = the page has it somewhere else

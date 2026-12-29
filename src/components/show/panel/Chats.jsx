@@ -189,15 +189,17 @@ function Strike({ asked, act }) {
  * @param {object} props.data `host.show`
  * @param {string} props.where
  * @param {{stage: ?string, phase: ?string, out: ?boolean}} props.asked see `askedOf`
+ * @param {boolean} props.later they have answered already, but we only hear that with the answer: see `follow`
  * @param {string} props.question another one has another key
  * @param {(action: string, args: object) => void} props.act
  */
-export default function Chats({ data, where, asked, question, act }) {
+export default function Chats({ data, where, asked, later, question, act }) {
   const { t, lang } = useI18n();
   const { chats } = data;
   const { secs, share } = useLeft(data, question);
   const voters = votersOf(data);
   const isAsked = asked.phase !== null || asked.stage === null; // (or we don't know)
+  const isCounted = voters > 0 || (asked.out === true && !later); // (nobody else is coming)
   const only = chats.length === 1;
   const hasSayings = listsSayings(data, where, asked);
   const { covered } = useCover(where, asked);
@@ -215,10 +217,12 @@ export default function Chats({ data, where, asked, question, act }) {
           </span>
           {isAsked && (
             <span className="min-w-21 text-right font-semibold tabular-nums">
-              {voters > 0 ? (
+              {isCounted ? (
                 t(voters === 1 ? "show.panel.votes.one" : "show.panel.votes", { n: writeNumber(voters, lang) })
               ) : (
-                <span className="font-normal text-stone-500 dark:text-stone-400">{t("show.panel.votes.none")}</span>
+                <span className="font-normal text-stone-500 dark:text-stone-400">
+                  {t(later ? "show.panel.votes.in" : "show.panel.votes.none")}
+                </span>
               )}
             </span>
           )}
@@ -236,7 +240,7 @@ export default function Chats({ data, where, asked, question, act }) {
           <Chat key={chat.id} chat={chat} data={data} only={only} asked={isAsked} act={act} />
         ))}
       </ul>
-      <Fold open={hasSayings}>{hasSayings && <Sayings {...{ data, asked, covered, question, act }} />}</Fold>
+      <Fold open={hasSayings}>{hasSayings && <Sayings {...{ data, asked, later, covered, question, act }} />}</Fold>
       <Strike asked={asked} act={act} />
     </Part>
   );

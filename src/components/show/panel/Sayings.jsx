@@ -137,15 +137,17 @@ function List({ chat, rows, several, told, taken, isAccepted, onAccept, onTake }
  * @param {object} props
  * @param {object} props.data `host.show`
  * @param {import("../../../lib/stream/panel.js").Asked} props.asked
+ * @param {boolean} props.later it comes with the answer
  * @param {boolean} props.covered the answer is
  * @param {string} props.question another one has another key
  * @param {(action: string, args: object) => void} props.act
  */
-export default function Sayings({ data, asked, covered, question, act }) {
+export default function Sayings({ data, asked, later, covered, question, act }) {
   const { t } = useI18n();
   const [lists, hold] = useSteady(sayingsOf(data.chats, asked, covered));
   const [isAccepted, accept] = useAccepted(data.chats, question);
   const lines = lists.reduce((sum, { rows }) => sum + rows.length, 0);
+  const why = later ? "later" : asked.out ? "nobody" : "none";
   return (
     <div className="mt-1.5 border-t border-stone-200 pt-1.5 dark:border-stone-700">
       <h3 className={`font-semibold ${SMALL}`}>{t("show.panel.sayings")}</h3>
@@ -170,8 +172,8 @@ export default function Sayings({ data, asked, covered, question, act }) {
             />
           ))}
           {!lines && (
-            <p key="none" className={`pt-1.5 ${SMALL} ${FADES_IN}`}>
-              {t("show.panel.sayings.none")}
+            <p key={why} className={`pt-1.5 ${SMALL} ${FADES_IN}`}>
+              {t(`show.panel.sayings.${why}`)}
             </p>
           )}
         </Glide>

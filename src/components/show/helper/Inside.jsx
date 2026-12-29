@@ -72,8 +72,12 @@ export default function Inside({ room, dock, onLeave }) {
   const isBeside = w >= TWO;
 
   /* ---- the panel ---- */
-  // (Whoever flies isn't at the start any more, though the game is.)
-  const about = { stage: flies ? "flight" : stage, revealed, show: now?.show ?? null, qKey, taken: !!buzzer };
+  // (Whoever flies isn't at the start any more, though the game is. And a review stays one between two questions, when
+  // `live` still speaks of the last one.)
+  const about = {
+    ...{ stage: flies ? "flight" : stage, revealed, review: !!live?.review },
+    ...{ show: now?.show ?? null, qKey, taken: !!buzzer },
+  };
   const panel = (more) => (
     <ShowPanel
       data={data}

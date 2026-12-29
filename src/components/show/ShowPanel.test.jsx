@@ -7,6 +7,7 @@ import { I18nProvider } from "../../i18n/I18nProvider.jsx";
 import { LANGS } from "../../i18n/strings.js";
 import { showHost } from "../../lib/stream/payload.js";
 import ShowPanel from "./ShowPanel.jsx";
+import Chats from "./panel/Chats.jsx";
 
 vi.mock("../pixelAvatar.jsx", () => ({ PixelSprite: () => null, Hat: () => null })); // (hundreds of little squares)
 vi.setConfig({ testTimeout: 60_000 }); // (often there are other tests at the same time)
@@ -92,6 +93,7 @@ const MOMENTS = [
   ...["lobby", "start", "flight", "intro", "board", "end"].map(at),
   ...PHASES.flatMap((phase) => [question(phase), question(phase, true)]),
   { ...question("buzz"), taken: true },
+  ...[question(null), question("text", true)].map((live) => ({ ...live, review: true })),
 ];
 
 const NAMES = {
@@ -104,12 +106,9 @@ const NAMES = {
   talk: [{ id: "m1", user: "u3", name: "Schneckenpost", chat: "chat:mara", text: "Hallihallo", at: 5 }],
 };
 
-const draw = (where, data, live, { lang = "en", ...more } = {}) =>
-  renderToStaticMarkup(
-    <I18nProvider lang={lang}>
-      <ShowPanel {...{ data, where, live, names: NAMES, act() {}, ...more }} />
-    </I18nProvider>,
-  );
+const drawn = (page, lang = "en") => renderToStaticMarkup(<I18nProvider lang={lang}>{page}</I18nProvider>);
+const draw = (where, data, live, { lang, ...more } = {}) =>
+  drawn(<ShowPanel {...{ data, where, live, names: NAMES, act() {}, ...more }} />, lang);
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 /** What nobody should ever read: a text that isn't there, or one that has got no name to put in. */
 const NONSENSE = /\b(?:show|play|round|host)\.[a-z]\w*|\{\w+\}|undefined|\bNaN\b|\[object/;
@@ -149,6 +148,17 @@ describe("the panel of a show", () => {
       const page = draw(where, EVENINGS.good, { ...question("text", true), stage: "end" });
       expect(differ(page, draw(where, EVENINGS.good, at("end"))), where).toBe(null);
     }
+  });
+
+  it("only says “not yet” as long as somebody can still answer", () => {
+    const data = evening(TRUTHS[0], { chats: [{ ...chatOf("mara", TRUTHS[0]), voters: 0, top: [] }] });
+    const read = (revealed) => words(draw("helper", data, question("text", revealed)));
+    expect(read(false)).toMatch(/No votes yet.*No answers typed yet/);
+    expect(read(true)).toMatch(/0 votes.*Nobody typed anything/);
+    // (a pub-quiz round is gone through again: they have answered, and that comes with the answer)
+    const asked = { stage: "question", phase: "text", out: false, taken: false, put: false };
+    const later = drawn(<Chats {...{ data, asked, later: true, where: "helper", question: "0-0", act() {} }} />);
+    expect(words(later)).toMatch(/Votes are in.*Comes with the answer/);
   });
 
   it("says that it is still being connected, whoever looks at it", () => {

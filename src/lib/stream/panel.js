@@ -219,6 +219,7 @@ export const knowsAnswer = ({ plays }, where) => where === "helper" || !plays;
  * @typedef {object} Asked
  * @property {?string} stage null = we don't know that, nor `phase`
  * @property {?string} phase how the chats answer; null = they aren't asked
+ * @property {?string} usual how they answer in this round, as far as we have seen
  * @property {?boolean} out the answer has been given; null = we don't know that
  * @property {boolean} taken somebody has the buzzer
  * @property {boolean} put the chats have got this question. Until then, all that is known of them is about the last one
@@ -232,14 +233,14 @@ export const knowsAnswer = ({ plays }, where) => where === "helper" || !plays;
  * @returns {Asked}
  */
 export function askedOf(live, before = null) {
-  if (!live) return { stage: null, phase: null, out: null, taken: false, put: true };
+  if (!live) return { stage: null, phase: null, usual: null, out: null, taken: false, put: true };
   const { stage = null, revealed, show, taken } = live;
   // (at the end of the game, all that is known of the chats is still about its last question)
   const isAsking = stage === "question";
   const phase = (isAsking && show?.ask?.phase) || null;
   // (within a round, all questions are answered in the same way: that is known before the chats have got the next one)
-  const usual = isAsking && before?.stage === stage ? before.phase : null;
-  return { stage, phase: phase ?? usual, out: !!revealed, taken: !!taken, put: phase !== null };
+  const usual = phase ?? (isAsking || stage === "board" ? (before?.usual ?? null) : null);
+  return { stage, phase: isAsking ? usual : null, usual, out: !!revealed, taken: !!taken, put: phase !== null };
 }
 
 /** Everything that the chats have answered, to be compared. */
@@ -249,6 +250,15 @@ const unanswered = (data) => ({
   ...data,
   chats: data.chats.map((chat) => ({ ...chat, voters: 0, sits: false, left: 0, top: [] })),
 });
+/**
+ * The same answers as to the last question: have they been given to this one, too? `live` says how many there are, and
+ * with the answer also what a chat has typed, if that was right.
+ */
+const areToThis = (show, { chats }) =>
+  chats.every(({ id, voters, top: [most] }) => {
+    const chat = show?.chats.find((one) => one.id === id);
+    return chat?.voters === voters && (!most || (most.right && chat.value === most.said));
+  });
 
 /**
  * Keeps what the chats say with the question that it is about. The table is at the next one some seconds before they
@@ -256,23 +266,28 @@ const unanswered = (data) => ({
  * than what has been answered: either of them may be the first to arrive. So what they have said goes with its
  * question, and the same again isn't about the next one: whoever taps on "also right" means what is on their screen.
  * @param {?Step} before what came out of this a moment ago; null = the page has just been opened
- * @param {?object} live see `askedOf`; `qKey` = another question has another one
+ * @param {?object} live see `askedOf`; `qKey` = another question has another one, `review` = a pub-quiz round is gone
+ *   through again: everybody has answered long ago, and with the answer we hear what they have said
  * @param {object} data `host.show`
  * @returns {Step}
- * @typedef {{asked: Asked, data: object, key: ?string, said: ?string, left: boolean}} Step `data` = as far as it is
- *   about this question, `said` = what the chats have answered the last time that they were asked (null = we haven't
- *   seen that), `left` = that was another question than this one
+ * @typedef {{asked: Asked, data: object, later: boolean, key: ?string, said: ?string, left: boolean}} Step `data` = as
+ *   far as it is about this question, `later` = they have answered it, and we'll hear that with the answer, `said` =
+ *   what the chats have answered the last time that they were asked (null = we haven't seen that), `left` = that was
+ *   another question than this one
  */
 export function follow(before, live, data) {
   const asked = askedOf(live, before?.asked);
+  const isAsking = asked.stage === "question";
   const key = live?.qKey ?? null;
   const answers = answersIn(data);
   let { said = null, left = false } = before ?? {};
-  if (before && live && !(asked.stage === "question" && key === before.key)) left = true;
-  if (said !== null && !asked.put) said = answers; // (some of it may have come late)
-  const isOurs = said === null ? asked.put : !left || (asked.put && answers !== said);
+  if (before && live && !(isAsking && key === before.key)) left = true;
+  // (some of it may have come late. But in a review all of it is there already: then it is about this question)
+  if (said !== null && !asked.put && !live.review) said = answers;
+  const isOurs = said === null ? asked.put : !left || (asked.put && (answers !== said || areToThis(live?.show, data)));
   if (isOurs) [said, left] = [answers, false];
-  return { asked, data: isOurs ? data : unanswered(data), key, said, left };
+  const later = isAsking && !!live.review && !isOurs;
+  return { asked, data: isOurs ? data : unanswered(data), later, key, said, left };
 }
 
 /** Is there something to answer, or at any moment again? Not before the first round, and not when it's all over. */
