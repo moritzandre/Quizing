@@ -121,6 +121,25 @@ describe("a game for an audience", () => {
     expect(all.filter((h) => h === "…")).toEqual([]);
   });
 
+  it("says about how much there will be to read behind an answer, and nothing of what it says", () => {
+    const note = "Sea stars have nerves in every arm, but no brain.";
+    const asked = (type, more, how = { careful: true }) => {
+      const q = { q: "?", options: ["a", "b"], correct: 0, answer: type === "number" ? 5 : "a", target: 50, ...more };
+      return normalizePresent(travel(buildPresentQ(game({ type, questions: [q] }), how)));
+    };
+    for (const type of ["choice", "truefalse", "higherlower", "number", "typeit", "spectrum"]) {
+      const sent = asked(type, { note });
+      expect(sent.q.noted, type).toBe(2);
+      expect(JSON.stringify(sent), type).not.toContain("nerves");
+      expect(asked(type).q, type).not.toHaveProperty("noted");
+    }
+    // whether it is 41 letters or 80 is nobody's business, and a novel gets no more room than a few lines
+    expect([1, 40, 41, 80, 900].map((n) => asked("choice", { note: "x".repeat(n) }).q.noted)).toEqual([1, 1, 2, 2, 4]);
+    // only a picture for viewers has to know it: in a living room everything stays as it is
+    expect(asked("choice", { note }, {}).q).not.toHaveProperty("noted");
+    expect(asked("classic", { note }).q).not.toHaveProperty("noted");
+  });
+
   it("tells nobody what kind of round comes first, nor the place of a street in its address", () => {
     const list = { type: "toplist", questions: [{ q: "?", entries: [{ name: "a" }, { name: "b" }] }] };
     const rounds = [list, { type: "anythingle", questions: [{ q: "?", target: { name: "x" } }] }];

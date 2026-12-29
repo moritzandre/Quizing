@@ -15,7 +15,11 @@
  * @property {number} ask the question's type
  * @property {number} say that of answers, hints, names
  * @property {number} [reply] that of what comes later, if it can't be as large as it would like to (withReplies)
- * @property {{ask?: number, say?: number, reply?: number}} [lines] so many of each and no more, or it is time for a smaller size
+ * @property {number} [note] that of what is behind the answer (withNotes)
+ * @property {boolean} [silent] there is no room for that
+ * @property {string} [later] see useFit
+ * @property {{ask?: number, say?: number, reply?: number, note?: number}} [lines] so many of each and no more, or it is time
+ *   for a smaller size
  * @property {number} [cols] how many stand side by side
  * @property {boolean} [side] the question stands beside everything else, not above it
  * @property {number} [keep] there is only room for so many of them
@@ -59,6 +63,27 @@ const withReplies = (list, as) =>
       ...smaller.map((reply) => named(reply, reply > 60 ? 2 : reply > 44 ? 3 : undefined)),
     ];
   });
+
+/**
+ * Maybe there is something to know about the answer (Note.jsx). Once that is out, nothing gets smaller for it any more: a
+ * second row of names makes room for it, or else the host will have to tell it. But if it is known from the start that there
+ * is a note, the question leaves room for it, as long as it has its 64 pixels.
+ * @param {Size[]} list
+ * @param {boolean} noted there is one, and there is something in its place already (NoteToCome)
+ */
+const withNotes = (list, noted) => {
+  const named = (one) => {
+    const said = (note, more) => ({ ...one, ...more, note, later: "note" });
+    return [
+      one,
+      said(32),
+      ...(one.names > 1 ? [36, 32].map((note) => said(note, { names: one.names - 1 })) : []),
+      { ...one, silent: true, later: "note" },
+    ];
+  };
+  if (!noted) return list.flatMap(named);
+  return [...list.filter((one) => one.ask >= 64).flatMap(named), ...list.map((one) => ({ ...one, silent: true }))];
+};
 
 /** Texts that nobody has planned for: whatever it takes. */
 const LAST = [size(48, 40), size(44, 40), size(40, 36), size(36, 32), size(32, 32), size(28, 28), size(24, 24)];
@@ -146,13 +171,14 @@ export const lineSizes = (most) =>
 const BESIDE = { cols: 1, side: true };
 
 /**
- * A question and its options, and maybe a note below them once it is over (of 36 pixels if there is room).
+ * A question and its options.
  * @param {number} n how many there are
  * @param {boolean} wide the stage is about twice as wide as it is high
+ * @param {boolean} [noted] see withNotes
  * @returns {Size[]}
  */
-export const optionSizes = (n, wide) =>
-  once(`options ${n} ${wide}`, () => {
+export const optionSizes = (n, wide, noted = false) =>
+  once(`options ${n} ${wide} ${noted}`, () => {
     const upright = n === 2 ? [2, 1] : [1, 2];
     const cols = (wide ? (n === 3 ? [3, 1] : n > 4 ? [2, 3] : [2]) : upright).map((cols) => ({ cols }));
     const list = [
@@ -178,63 +204,69 @@ export const optionSizes = (n, wide) =>
         [20, 20, { plain: true }],
       ].flatMap(([ask, say, more]) => each(size(ask, say, undefined, undefined, more), ...cols, BESIDE)),
     ];
-    return withReplies(list, 36);
+    return withNotes(list, noted);
   });
 
 /** A question, the number it is about, and who said what. (On a wide stage the number is beside the track, not above it.) */
-export const guessSizes = (wide) =>
-  once(`guesses ${wide}`, () => {
+export const guessSizes = (wide, noted = false) =>
+  once(`guesses ${wide} ${noted}`, () => {
     const all = (ask, askLines, tile, names, more) =>
       size(ask, ask > 64 ? 44 : 40, askLines, 1, { tile, names, ...more });
     const best = [all(88, 1, 184, 2), all(88, 1, 168, 1), all(80, 2, 168, 1), all(80, 2, 144, 1), all(72, 2, 144, 1)];
-    return wide
-      ? [
-          ...best,
-          all(72, 5, 144, 2, BESIDE),
-          all(72, 5, 120, 1, BESIDE),
-          all(64, 3, 120, 1),
-          all(64, 6, 120, 1, BESIDE),
-          ...[60, 56, 52, 48, 44, 40, 36, 32, 28, 24].map((ask) => all(ask, undefined, 104, 1, BESIDE)),
-        ]
-      : [
-          ...best,
-          all(72, 2, 120, 1),
-          all(64, 3, 120, 1),
-          all(64, 3, 96, 1),
-          all(56, 3, 96, 1),
-          all(52, 4, 96, 1),
-          ...[52, 48, 44, 40, 36, 32, 28, 24].map((ask) => all(ask, undefined, 88, 1, { bare: true })),
-        ];
+    return withNotes(
+      wide
+        ? [
+            ...best,
+            all(72, 5, 144, 2, BESIDE),
+            all(72, 5, 120, 1, BESIDE),
+            all(64, 3, 120, 1),
+            all(64, 6, 120, 1, BESIDE),
+            ...[60, 56, 52, 48, 44, 40, 36, 32, 28, 24].map((ask) => all(ask, undefined, 104, 1, BESIDE)),
+          ]
+        : [
+            ...best,
+            all(72, 2, 120, 1),
+            all(64, 3, 120, 1),
+            all(64, 3, 96, 1),
+            all(56, 3, 96, 1),
+            all(52, 4, 96, 1),
+            ...[52, 48, 44, 40, 36, 32, 28, 24].map((ask) => all(ask, undefined, 88, 1, { bare: true })),
+          ],
+      noted,
+    );
   });
 
 /** A question, a scale with two ends, and who stands where on it. */
-export const scaleSizes = (wide) =>
-  once(`scale ${wide}`, () => {
+export const scaleSizes = (wide, noted = false) =>
+  once(`scale ${wide} ${noted}`, () => {
     const all = (ask, say, askLines, names, more) => size(ask, say, askLines, 2, { names, ...more });
     const best = [all(88, 44, 1, 2), all(88, 44, 1, 1), all(80, 44, 2, 1), all(72, 44, 2, 1)];
-    return wide
-      ? [
-          ...best,
-          all(72, 44, 5, 2, BESIDE),
-          all(72, 44, 5, 1, BESIDE),
-          all(64, 40, 3, 1),
-          all(64, 40, 6, 1, BESIDE),
-          ...[60, 56, 52, 48, 44].map((ask) => all(ask, 40, undefined, 1, BESIDE)),
-          ...[44, 40, 36, 32, 28, 24].map((ask) => all(ask, 32, undefined, 0, BESIDE)),
-        ]
-      : [
-          ...best,
-          all(64, 40, 3, 1),
-          all(56, 40, 3, 1),
-          all(56, 40, 4, 0),
-          all(52, 36, 4, 0),
-          ...[48, 44, 40, 36, 32, 28, 24].map((ask) => all(ask, 32, undefined, 0)),
-        ];
+    return withNotes(
+      wide
+        ? [
+            ...best,
+            all(72, 44, 5, 2, BESIDE),
+            all(72, 44, 5, 1, BESIDE),
+            all(64, 40, 3, 1),
+            all(64, 40, 6, 1, BESIDE),
+            ...[60, 56, 52, 48, 44].map((ask) => all(ask, 40, undefined, 1, BESIDE)),
+            ...[44, 40, 36, 32, 28, 24].map((ask) => all(ask, 32, undefined, 0, BESIDE)),
+          ]
+        : [
+            ...best,
+            all(64, 40, 3, 1),
+            all(56, 40, 3, 1),
+            all(56, 40, 4, 0),
+            all(52, 36, 4, 0),
+            ...[48, 44, 40, 36, 32, 28, 24].map((ask) => all(ask, 32, undefined, 0)),
+          ],
+      noted,
+    );
   });
 
 /** A question whose answer is typed, maybe with the letters it is made of, and who knew it. */
-export const typedSizes = (wide) =>
-  once(`typed ${wide}`, () => {
+export const typedSizes = (wide, noted = false) =>
+  once(`typed ${wide} ${noted}`, () => {
     const all = (ask, say, askLines, sayLines, tile, names, more) =>
       size(ask, say, askLines, sayLines, { tile, names, ...more });
     const last = LAST.map((one) => ({ ...one, tile: 80, names: 1, ...(wide && BESIDE) }));
@@ -264,7 +296,7 @@ export const typedSizes = (wide) =>
           all(52, 44, 5, 2, 88, 1),
           ...last,
         ];
-    return withReplies(list, "say");
+    return withNotes(withReplies(list, "say"), noted);
   });
 
 /**

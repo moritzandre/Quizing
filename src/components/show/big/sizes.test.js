@@ -40,7 +40,15 @@ const LISTS = Object.entries({
 }).flatMap(([name, ways]) => Object.entries(ways).map(([way, list]) => [`${name}, ${way}`, list]));
 
 /** Everything about a size that is there before the answer is. */
-const before = (size) => JSON.stringify({ ...size, reply: undefined, lines: undefined, bare: undefined });
+const LATER = {
+  reply: undefined,
+  note: undefined,
+  silent: undefined,
+  later: undefined,
+  names: undefined,
+  lines: undefined,
+};
+const before = (size) => JSON.stringify({ ...size, ...LATER, bare: undefined });
 
 describe("the sizes of a scene", () => {
   it("start with what a phone needs, and only what would be cut off otherwise gets too small", () => {
@@ -70,6 +78,47 @@ describe("the sizes of a scene", () => {
     const [first, second] = SPOKEN;
     expect([first.reply, second.reply]).toEqual([undefined, 80]);
     expect(SPOKEN.filter((size) => size.ask === first.ask).at(-1).reply).toBe(32);
+  });
+
+  const NOTED = {
+    "four options": (wide, noted) => optionSizes(4, wide, noted),
+    guesses: guessSizes,
+    scale: scaleSizes,
+    typed: typedSizes,
+  };
+  const both = (sizes, noted) => [true, false].map((wide) => sizes(wide, noted));
+
+  it("have room for what is behind an answer, or leave it to the host: nothing gets smaller once it is out", () => {
+    for (const [name, sizes] of Object.entries(NOTED))
+      for (const list of [...both(sizes, false), ...both(sizes, true)])
+        for (const [i, size] of list.entries()) {
+          if (!size.later) continue;
+          expect(before(size), name).toBe(before(list[i - 1]));
+          expect(size.silent || size.note >= 32, name).toBe(true);
+          // the last way to do it is always the one without: with everybody's names again, and the answer as it was
+          if (list[i + 1]?.later) continue;
+          const own = list.slice(0, i).findLast((one) => !one.later);
+          expect(size, name).toEqual({ ...own, silent: true, later: "note" });
+        }
+  });
+
+  it("leave room for it from the start where it is known, but only while a question has its 64 pixels", () => {
+    for (const [name, sizes] of Object.entries(NOTED))
+      for (const [n, list] of both(sizes, true).entries()) {
+        const from = list.findIndex((size) => size.silent && !size.later);
+        const [first, rest] = [list.slice(0, from), list.slice(from)];
+        expect(Math.min(...first.map((size) => size.ask)), name).toBe(64);
+        expect(
+          rest.every((size) => size.silent && !size.later),
+          name,
+        ).toBe(true);
+        // where there is no way to do both, the question is as large as if there was no note
+        const plain = both(sizes, false)[n].filter((size) => !size.later);
+        expect(
+          rest.map((size) => ({ ...size, silent: undefined })),
+          name,
+        ).toEqual(plain.map((size) => ({ ...size, silent: undefined })));
+      }
   });
 
   it("rather make an answer a little smaller than leave a single word of it in a second line", () => {

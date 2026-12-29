@@ -14,6 +14,7 @@ import NumberTiles from "../../NumberTiles.jsx";
 import Ask from "./Ask.jsx";
 import Crowd, { CROWD } from "./Crowd.jsx";
 import Fit, { SCENE } from "./Fit.jsx";
+import Note, { NoteToCome } from "./Note.jsx";
 import Plates, { PlatesToCome } from "./Plates.jsx";
 import { guessSizes } from "./sizes.js";
 
@@ -64,7 +65,7 @@ export default function Guesses({ q, now, revealed, reveal, voices, labels, wide
   // above each other: on a narrow stage, and beside a long question
   const below = wide ? "group-data-side/fit:flex-col" : "flex-col";
   return (
-    <Fit sizes={guessSizes(wide)} again={again}>
+    <Fit sizes={guessSizes(wide, q.noted > 0)} again={again}>
       <Glide
         className={`${SCENE} gap-6 group-data-side/fit:flex-row group-data-side/fit:items-center group-data-side/fit:gap-8`}
       >
@@ -105,6 +106,11 @@ export default function Guesses({ q, now, revealed, reveal, voices, labels, wide
             <Plates key="plates" voices={guesses} after="1.2s" says={(one) => writeNumber(+one.said, lang)} />
           ) : (
             !revealed && <PlatesToCome key="to-come" n={now?.standings?.length ?? 0} />
+          )}
+          {reveal?.note ? (
+            <Note key="note" text={reveal.note} after="2s" />
+          ) : (
+            !revealed && <NoteToCome key="note-to-come" noted={q.noted} />
           )}
         </Glide>
       </Glide>

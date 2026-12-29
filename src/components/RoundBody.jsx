@@ -12,6 +12,7 @@
 import {
   FACE_DOWN,
   LONG_LIST,
+  NOTED_TYPES,
   mapillaryEmbedUrl,
   clipEnd,
   clipLadderActive,
@@ -171,6 +172,20 @@ export default function RoundBody({
   const about = useThere(on, qKey, type in TO_LOAD ? [TO_LOAD[type]] : loads, open.length);
   const sound = { stage, transport, hostNow, volume };
   const card = (i) => ({ n: i, place: (revealed && reveal?.places?.[i]) || "", ...sound, ...about(i) });
+
+  /** Something to know about the answer. Nobody scrolls a TV: where there isn't room for all of it, it goes on in a second
+      column, which nobody gets to see. */
+  const aside = revealed && NOTED_TYPES.includes(type) && reveal?.note && (
+    <div
+      key="aside"
+      className={`flex w-full flex-col items-center ${compact ? "" : "min-h-0 flex-wrap content-start overflow-hidden"}`}
+    >
+      <span className="h-4 w-full shrink-0" />
+      <p className={`qn-arrive qn-read max-w-xl shrink-0 text-balance text-sm md:text-lg xl:max-w-4xl ${ON_SCENE}`}>
+        {reveal.note}
+      </p>
+    </div>
+  );
 
   if (type === "classic" || type === "jeopardy") {
     return (
@@ -419,9 +434,7 @@ export default function RoundBody({
           })}
         </div>
         <OutcomeStrip {...how} rows={results.filter((r) => r.pts)} className="mt-6" />
-        {revealed && binary && reveal?.note && (
-          <p className={`qn-arrive qn-read mt-4 max-w-xl text-sm md:text-lg xl:max-w-4xl ${ON_SCENE}`}>{reveal.note}</p>
-        )}
+        {aside}
       </Glide>
     );
   }
@@ -491,6 +504,7 @@ export default function RoundBody({
             <OutcomeStrip {...how} brief={results.length > 4} after="1.4s" className="mt-[2.5vh]" />
           </>
         )}
+        {aside}
       </Glide>
     );
   }
@@ -511,6 +525,7 @@ export default function RoundBody({
         {/* (tiles that spell the answer are enough) */}
         {answer != null && !letterTiles(q.letters, answer).solved && <p className={answerCls}>{answer || "—"}</p>}
         <Outcome {...how} />
+        {aside}
       </Glide>
     );
   }
@@ -534,6 +549,7 @@ export default function RoundBody({
           <p className={`${answerCls} md:text-3xl`}>{t("play.spectrumTargetAt", { n: reveal.target })}</p>
         )}
         <Outcome {...how} />
+        {aside}
       </Glide>
     );
   }

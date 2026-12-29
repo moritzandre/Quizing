@@ -9,11 +9,12 @@
 import { Check } from "lucide-react";
 import { crowdWinners } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
-import { AnimatedNumber, Avatar, optionsFor, Words } from "../../ui.jsx";
+import { AnimatedNumber, Avatar, optionsFor } from "../../ui.jsx";
 import Glide from "../../Glide.jsx";
 import { percentages, votesFor } from "../onStage.js";
 import Ask from "./Ask.jsx";
 import Fit, { SCENE } from "./Fit.jsx";
+import Note, { NoteToCome } from "./Note.jsx";
 import { optionSizes } from "./sizes.js";
 
 const LETTERS = "ABCDEFGH";
@@ -127,7 +128,7 @@ export default function Choice({ type, q, now, revealed, reveal, voices, labels,
   };
   const verdict = revealed && crowd && [{ id: "crowd", text: t(OPINION[q.mode] ?? OPINION.majority), look: "key" }];
   return (
-    <Fit sizes={optionSizes(options.length, wide)} again={again}>
+    <Fit sizes={optionSizes(options.length, wide, q.noted > 0)} again={again}>
       <Glide
         className={`${SCENE} gap-11 group-data-side/fit:flex-row group-data-side/fit:items-center group-data-[cols=1]/fit:gap-7`}
       >
@@ -153,16 +154,9 @@ export default function Choice({ type, q, now, revealed, reveal, voices, labels,
             ))}
           </div>
           {reveal?.note ? (
-            <p
-              key="note"
-              data-lines="reply"
-              className="qn-arrive mx-auto w-fit max-w-full rounded-3xl bg-white/95 px-7 pb-1 pt-2.5 text-center text-balance text-(length:--reply,2.25rem) leading-[1.15] text-stone-800 dark:bg-stone-950/90 dark:text-stone-100"
-              style={{ "--after": "0.8s" }}
-            >
-              <Words text={reveal.note} />
-            </p>
+            <Note key="note" text={reveal.note} />
           ) : (
-            type !== "choice" && !crowd && !revealed && <span key="spare" className="qn-spare h-25" />
+            !revealed && <NoteToCome key="note-to-come" noted={q.noted} />
           )}
         </Glide>
       </Glide>

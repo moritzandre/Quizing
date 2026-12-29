@@ -2404,6 +2404,9 @@ function normalizeBoard(raw) {
   };
 }
 
+/** A note may be longer than that (in steps of 40 letters), but nobody keeps more room for it. */
+const MOST_NOTED = 4;
+
 /**
  * Build the heavy, static-per-question presenter payload (topic: present).
  * @param {object} game A valid game, or in the lobby what is known of it.
@@ -2439,6 +2442,9 @@ export function buildPresentQ(game, { careful = false, signs = null } = {}) {
           base.q[cards] = base.q[cards].filter(hintHasContent).map((card) => (open.has(card) ? card : FACE_DOWN));
         }
     if (q && signs) base.q.signs = strings(signs);
+    // (about how much there will be to read behind the answer: a picture for viewers keeps room for it)
+    const noted = q && careful && NOTED_TYPES.includes(round.type) ? Math.ceil(str(q.note).trim().length / 40) : 0;
+    if (noted) base.q.noted = Math.min(MOST_NOTED, noted);
   }
   if (game.stage === "board") base.board = jeopardyBoard(game);
   return base;
@@ -2710,6 +2716,7 @@ export function normalizePresent(raw) {
     for (const k of ["q", "clue", "url", "urlA", "urlB", "unit", "street", "left", "right"])
       if (typeof q[k] === "string") o[k] = q[k];
     if (typeof q.letters === "string") o.letters = q.letters.slice(0, MOST_LETTERS);
+    if (q.noted > 0) o.noted = Math.min(MOST_NOTED, Math.ceil(num(q.noted, 0)));
     if (CROWD_MODES.includes(q.mode)) o.mode = q.mode;
     if (typeof q.effect === "string") o.effect = MORPH_EFFECTS.includes(q.effect) ? q.effect : "blur";
     if (typeof q.tileLayer === "string") o.tileLayer = q.tileLayer === "satellite" ? "satellite" : "map";

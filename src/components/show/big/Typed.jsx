@@ -11,6 +11,7 @@ import Glide from "../../Glide.jsx";
 import LetterTiles from "../../LetterTiles.jsx";
 import Ask from "./Ask.jsx";
 import Fit, { SCENE } from "./Fit.jsx";
+import Note, { NoteToCome } from "./Note.jsx";
 import Plates, { PlatesToCome } from "./Plates.jsx";
 import Solution from "./Solution.jsx";
 import { typedSizes } from "./sizes.js";
@@ -23,7 +24,7 @@ export default function Typed({ q, qKey, now, revealed, reveal, voices, labels, 
   // A chat has it as a whole when most of it does. How many that were is worth telling in any case.
   const knew = voices.filter((one) => one.pts > 0 || (one.chat?.share ?? 0) > 0);
   return (
-    <Fit sizes={typedSizes(wide)} again={again}>
+    <Fit sizes={typedSizes(wide, q.noted > 0)} again={again}>
       <Glide
         className={`${SCENE} gap-7 group-data-side/fit:flex-row group-data-side/fit:items-center group-data-side/fit:gap-8`}
       >
@@ -57,6 +58,11 @@ export default function Typed({ q, qKey, now, revealed, reveal, voices, labels, 
             )
           ) : (
             <PlatesToCome key="to-come" n={now?.standings?.length ?? 0} />
+          )}
+          {reveal?.note ? (
+            <Note key="note" text={reveal.note} after="1.6s" />
+          ) : (
+            !revealed && <NoteToCome key="note-to-come" noted={q.noted} />
           )}
         </Glide>
       </Glide>

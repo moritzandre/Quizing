@@ -72,7 +72,8 @@ function overflows(copy, lines = {}) {
 /**
  * @param {object[]} sizes From the largest to the smallest; always the same list. A size may have `lines`: {name: n}, which
  *   means at most n lines of text in whatever has `data-lines="name"`. One with a `reply` differs from the one before it only
- *   in the size of the answer (`data-lines="reply"`), and as long as there is none, nobody needs to try it.
+ *   in the size of the answer (`data-lines="reply"`), and as long as there is none, nobody needs to try it. `later` = the same
+ *   for something else that comes with the answer (`data-lines="<later>"`).
  * @param {(root: HTMLElement, size: object) => void} dress Puts a size on the copy, the way the component itself wears it.
  * @param {string} again When this changes, there is something else in it. Within one question it only ever gets
  *   smaller: a text that grows while somebody is reading it would be odd.
@@ -98,10 +99,11 @@ export function useFit(sizes, dress, again) {
       const copy = copyOf(root);
       // (not where the real one is: that may be flying in as a whole)
       (root.closest("[data-page]") ?? document.body).append(copy);
-      const answered = !!copy.querySelector('[data-lines="reply"]');
+      const missing = ["reply", "note"].filter((name) => !copy.querySelector(`[data-lines="${name}"]`));
       let n = from;
       for (; n < sizes.length - 1; n++) {
-        if (sizes[n].reply && !answered) continue;
+        const { reply, later } = sizes[n];
+        if (missing.includes(reply ? "reply" : later) || missing.includes(later)) continue;
         dress(copy, sizes[n]);
         if (!overflows(copy, sizes[n].lines)) break;
       }

@@ -13,6 +13,7 @@ import { numbered } from "../onStage.js";
 import Ask from "./Ask.jsx";
 import Crowd, { CROWD } from "./Crowd.jsx";
 import Fit, { SCENE } from "./Fit.jsx";
+import Note, { NoteToCome } from "./Note.jsx";
 import Plates, { PlatesToCome } from "./Plates.jsx";
 import { scaleSizes } from "./sizes.js";
 
@@ -30,7 +31,7 @@ export default function Scale({ q, now, revealed, reveal, voices, chats, labels,
   const marks = guesses.map((one) => ({ ...one, value: clamp(+one.said) })).sort((a, b) => a.value - b.value);
   const pole = "max-w-[47%] rounded-2xl bg-white px-4 pt-[0.12em] leading-[1.25] dark:bg-stone-900";
   return (
-    <Fit sizes={scaleSizes(wide)} again={again}>
+    <Fit sizes={scaleSizes(wide, q.noted > 0)} again={again}>
       <Glide
         className={`${SCENE} gap-4 group-data-side/fit:flex-row group-data-side/fit:items-center group-data-side/fit:gap-8`}
       >
@@ -116,6 +117,11 @@ export default function Scale({ q, now, revealed, reveal, voices, chats, labels,
                 <PlatesToCome n={now?.standings?.length ?? 0} />
               </div>
             )
+          )}
+          {reveal?.note ? (
+            <Note key="note" text={reveal.note} after="1.6s" className="mt-5" />
+          ) : (
+            !revealed && <NoteToCome key="note-to-come" noted={q.noted} className="mt-5" />
           )}
         </Glide>
       </Glide>
