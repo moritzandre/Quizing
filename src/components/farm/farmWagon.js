@@ -22,7 +22,7 @@ import { parkingOf } from "./farmYard.js";
 import { farmer } from "./farmerArt.js";
 import { seedOf } from "./plantArt.js";
 import { AT_EASE, AT_REST, OPENS, THROW, actAt, arrivalAt, bagAt, restAt, sitsAt } from "./rideMoves.js";
-import { TIMES } from "./rideRoad.js";
+import { TIMES, isUpright } from "./rideRoad.js";
 import { riderOf } from "./riderArt.js";
 import { thing } from "./things.js";
 import { wagonPlan } from "./wagonArt.js";
@@ -84,7 +84,9 @@ function onFilm(rig) {
 
 /** The one vehicle of the scenery. */
 export function createWagon() {
-  const crew = createCrew(riderOf, wagonPlan);
+  let upright = false; // it is seen on a phone
+  const planFor = (passengers) => wagonPlan(passengers, upright);
+  const crew = createCrew(riderOf, planFor);
   const rig = createRig(crew);
   const film = onFilm(rig);
   let behind = createParticles([]); // the smoke, and whatever else flies about behind it
@@ -169,10 +171,19 @@ export function createWagon() {
     /** Who sits on it, see createCrew() in scene/journey.js. */
     crew,
     rig,
+    /** What it looks like with so many passengers, on this screen: see `wagonPlan` in wagonArt.js. */
+    planFor,
     standsAt,
     parked,
     show,
     stir,
+
+    /** This is the screen now: on a wide one it is longer. @param {{W: number, H: number}} scenery */
+    fit(scenery) {
+      if (upright === isUpright(scenery)) return;
+      upright = !upright;
+      crew.replan();
+    },
 
     /** A ride will bring it here: this is when it touches the ground (performance.now()); null = it won't. */
     lands(at) {

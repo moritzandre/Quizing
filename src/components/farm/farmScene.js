@@ -41,7 +41,7 @@ import { DEPTH, START, drawAir, drawLand, drawSky } from "./farmLife.js";
 import { startValley } from "./farmPainter.js";
 import { createWagon } from "./farmWagon.js";
 import { setGust } from "./farmWind.js";
-import { IN_SIGHT } from "./rideMoves.js";
+import { TIMES } from "./rideRoad.js";
 import { seasonAt } from "./seasons.js";
 import { createFlight } from "./wagonRide.js";
 
@@ -173,7 +173,7 @@ function travel({ n = 0, home, over } = {}, opens = false) {
   const to = Math.max(0, n); // the ride ends in the spring of the first round
   if (was === "road") {
     if (goal === "road" && !ride.flying) return false; // they are still waiting
-    if (goal === "quiz" && !n && ride.time > IN_SIGHT) return false; // almost there: they arrive by themselves
+    if (goal === "quiz" && !n && ride.time > TIMES.brake[0]) return false; // almost there: they arrive by themselves
   } else if (goal === was && to === (coming || { round }).round && (!opens || gust || coming)) return false;
 
   place = goal;
@@ -350,6 +350,7 @@ function live(dt) {
 const stage = createStage({
   paint(W, H, night) {
     if (scenery?.W !== W || scenery.H !== H || scenery.night !== night) scenery = { W, H, u: Math.min(W, H), night };
+    wagon.fit(scenery);
     const sameSize = valley && valley.W === W && valley.H === H;
     if (sameSize && place !== "road" && !wantsStill()) {
       // Only day has become night, or the other way round (or back again). Painting that takes longer than anybody

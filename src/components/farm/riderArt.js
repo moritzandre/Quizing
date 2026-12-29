@@ -180,7 +180,8 @@ const put = (ctx, picture, x, y, flip) => {
 export const drawLegs = (ctx, who, x, y, legs, night, flip) => put(ctx, lower(who.color, legs, night), x, y, flip);
 
 /**
- * Both arms, to be drawn after the face.
+ * Both arms. Where people sit or stand side by side they are drawn twice: all of them before the faces, and then what is
+ * in front of their own one (`reach`), so that nobody's hand lies on the face of a neighbour.
  * @param {CanvasRenderingContext2D} ctx
  * @param {ReturnType<typeof riderOf>} who
  * @param {number} x The middle of the face.
@@ -188,14 +189,20 @@ export const drawLegs = (ctx, who, x, y, legs, night, flip) => put(ctx, lower(wh
  * @param {Array<number|string|null>} arms The one on the left and the one on the right: 0 (hangs down) … 1 (up in the
  *   air), or one of HELD; null = not to be seen.
  * @param {boolean} night
+ * @param {number} [reach] Only what is at most so far to either side, see `elbowRoom`.
  */
-export function drawArms(ctx, who, x, y, arms, night) {
+export function drawArms(ctx, who, x, y, arms, night, reach = SHEET.x) {
+  const [from, wide] = [SHEET.x - reach, Math.min(reach * 2 + 1, SHEET.w)];
   for (const [i, pose] of arms.entries()) {
     if (pose === null) continue;
     const named = typeof pose === "string" ? pose : Math.round(clamp(pose, 0, 1) * (RAISED.length - 1));
-    put(ctx, arm(who.color, i ? 1 : -1, named, night), x, y);
+    const picture = arm(who.color, i ? 1 : -1, named, night);
+    ctx.drawImage(picture, from, 0, wide, SHEET.h, x - reach, y - SHEET.y, wide, SHEET.h);
   }
 }
+
+/** How far that is, if the next one is so far away (0 = there is nobody): their own face is 8 wide to either side. */
+export const elbowRoom = (gap) => (gap ? clamp(Math.floor(gap - FACE / 2), 8, SHEET.x) : SHEET.x);
 
 /** Everything that can ever be needed of somebody, as a list of functions that paint one picture each. */
 export const riderPictures = ({ color }, night) => [

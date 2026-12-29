@@ -20,12 +20,13 @@
      near.draw(ctx, snap);           // what flies about in front of it
    ==================================================================== */
 
+import { bayer } from "../pixelArt.js";
 import { dice } from "../scene/journey.js";
 import { TAU, clamp, makeCanvas } from "../scene/pixelTools.js";
 import { animal } from "./animals.js";
 import { SNOW_UP, once, snowOn, turnOf } from "./easel.js";
 import { FARMER, farmer, hat } from "./farmerArt.js";
-import { HEAD, drawArms, drawLegs, headOf } from "./riderArt.js";
+import { HEAD, drawArms, drawLegs, elbowRoom, headOf } from "./riderArt.js";
 import { thing } from "./things.js";
 import { BEAM, SHEET, TRACTOR, TURNS, TYRES, beam, body, eye, flap, horn, mudguard, tyre } from "./tractorArt.js";
 import { AXLES, MARGIN, NEST, PENNANT, WAGON, WHEEL, nest, pennant, wagon, wheel } from "./wagonArt.js";
@@ -57,23 +58,38 @@ const DOG_SEAT = [10, -34];
 /** What somebody does with their arms on the way from the platform into the hay. */
 const FLYING = [0.8, 0.8];
 const GLOW = 21;
-/** The light around the lantern. */
+/** The light around the lantern: it melts away dot by dot, so it has no edge. */
 const glow = () =>
   once("glow", () => {
     const canvas = makeCanvas(GLOW * 2, GLOW * 2);
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#ffcf6b";
-    [21, 16, 11, 7].forEach((r, i) => {
-      ctx.globalAlpha = 0.05 + i * 0.027;
-      for (let y = -r; y < r; y++) {
-        const half = Math.round(Math.sqrt(r * r - (y + 0.5) ** 2));
-        ctx.fillRect(GLOW - half, GLOW + y, half * 2, 1);
+    for (let y = 0; y < GLOW * 2; y++)
+      for (let x = 0; x < GLOW * 2; x++) {
+        const near = Math.max(0, 1 - Math.hypot(x + 0.5 - GLOW, y + 0.5 - GLOW) / GLOW);
+        const steps = Math.floor(near ** 1.5 * 5 + bayer(x, y));
+        ctx.globalAlpha = steps * 0.05;
+        if (steps) ctx.fillRect(x, y, 1, 1);
       }
-    });
     return canvas;
   });
 
 /* ---- how to draw something on a vehicle ---- */
+
+/** How far something is turned on the screen: so little that it would only chew up its pixels doesn't count. */
+const turned = (a) => (Math.abs(a) > 0.004 ? a : 0);
+
+/**
+ * Draw something with x/y as the origin. It stays upright, however far what it stands on is `tilted`: then its pixels
+ * stay square, and so do faces.
+ */
+function upright(ctx, tilted, x, y, draw) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (tilted) ctx.rotate(tilted);
+  draw();
+  ctx.restore();
+}
 
 /**
  * The snow on a picture that has been drawn at x/y. It doesn't come to everybody at the same moment; `i` = whose it
@@ -88,7 +104,7 @@ function drawSnow(ctx, s, picture, x, y, i = 0, most = 4) {
 function inside(ctx, vehicle, snap, draw) {
   ctx.save();
   ctx.translate(snap(vehicle.x), snap(vehicle.y));
-  if (Math.abs(vehicle.a) > 0.004) ctx.rotate(-vehicle.a);
+  if (turned(vehicle.a)) ctx.rotate(-vehicle.a);
   draw();
   ctx.restore();
 }
@@ -208,22 +224,35 @@ export function createRig(crew) {
 
   /* -- the passengers -- */
 
-  const drawRow = (ctx, s, snap, back) => {
+  /**
+   * One row of them, on a wagon that is so far `tilted`. First everybody's arms and legs and then all faces, so nobody's
+   * hand lies on a neighbour's face; only what is closer to themselves is in front of them.
+   */
+  const drawRow = (ctx, s, snap, back, tilted) => {
     const { plan } = crew;
-    const middle = (NEST - 1) / 2;
+    const { night } = s;
+    const row = [];
     for (const { i, face } of crew.list) {
       const seat = plan.seats[i];
       if (!seat || seat.back !== back || seatedFor(s, i) < 0) continue;
       const [dx, dy] = bobs(s, i, seat);
-      ctx.drawImage(nest(plan, i, s.night), seat.x - middle, seat.y - middle);
       const act = s.acts(i);
-      const [x, y] = [seat.x + snap(dx + (act?.x || 0)), seat.y + snap(dy + (act?.y || 0))];
-      // (the hay in front of them hides their legs for as long as they sit in it)
-      if (act) drawLegs(ctx, face, x, y, act.legs, s.night);
-      face(ctx, x + 0.5, y + 0.5, s.clock, act ? snap(act.hat) : 0);
-      if (s.snow) drawSnow(ctx, s, headOf(face), x - HEAD.x, y - HEAD.y, i);
-      if (act) drawArms(ctx, face, x, y, act.arms, s.night);
+      row.push({ i, face, act, x: seat.x + snap(dx + (act?.x || 0)), y: seat.y + snap(dy + (act?.y || 0)) });
+      ctx.drawImage(nest(plan, i, night), seat.x - (NEST - 1) / 2, seat.y - (NEST - 1) / 2);
     }
+    for (const { face, act, x, y } of row)
+      if (act)
+        upright(ctx, tilted, x, y, () => {
+          // (the hay in front of them hides their legs for as long as they sit in it)
+          drawLegs(ctx, face, 0, 0, act.legs, night);
+          drawArms(ctx, face, 0, 0, act.arms, night);
+        });
+    for (const { i, face, act, x, y } of row)
+      upright(ctx, tilted, x, y, () => {
+        face(ctx, 0.5, 0.5, s.clock, act ? snap(act.hat) : 0);
+        if (s.snow) drawSnow(ctx, s, headOf(face), -HEAD.x, -HEAD.y, i);
+        if (act) drawArms(ctx, face, 0, 0, act.arms, night, elbowRoom(plan.gap));
+      });
   };
 
   /** Whoever is on their way into the hay: in the first half in front of everything, then behind the side of it. */
@@ -245,8 +274,8 @@ export function createRig(crew) {
 
   /* -- the wagon -- */
 
-  /** It hangs from its hook and swings as it likes. */
-  const drawLantern = (ctx, s, cart, snap) => {
+  /** It hangs from its hook and swings as it likes, however far the wagon is `tilted`. */
+  const drawLantern = (ctx, s, tilted, snap) => {
     const swing =
       Math.sin(s.clock * 1.9) * 0.05 +
       (0.1 + Math.sin(s.way * 0.045) * 0.13) * s.gait +
@@ -256,12 +285,12 @@ export function createRig(crew) {
     const picture = thing("lanternHanging", { night: s.night });
     ctx.save();
     ctx.translate(WAGON.hook[0] + 0.5, WAGON.hook[1]);
-    ctx.rotate(cart.a + swing);
-    if (s.night) {
-      ctx.globalAlpha = 0.85 + 0.15 * Math.sin(s.clock * 7 + Math.sin(s.clock * 13));
-      ctx.drawImage(glow(), -GLOW, 13 - GLOW);
-      ctx.globalAlpha = 1;
-    }
+    ctx.rotate(tilted + swing);
+    if (s.night)
+      upright(ctx, -swing, 0, 13, () => {
+        ctx.globalAlpha = 0.85 + 0.15 * Math.sin(s.clock * 7 + Math.sin(s.clock * 13));
+        ctx.drawImage(glow(), -GLOW, -GLOW);
+      });
     ctx.drawImage(picture, -picture.width / 2, snap(0));
     ctx.restore();
   };
@@ -273,7 +302,8 @@ export function createRig(crew) {
     const fast = s.speed > 170;
     const spokes = [AXLES.rear, long - AXLES.front];
     const down = snap(sinks(s));
-    const tilt = s.lean * 0.014 + thud(s.landed - 0.1, 12, 4) * 0.02;
+    const tilt = turned(s.lean * 0.014 + thud(s.landed - 0.1, 12, 4) * 0.02);
+    const tilted = turned(cart.a) + tilt;
     const hang = s.air * 1.5 - WHEEL.r; // in the air the wheels drop a little
     const layer = (name) => {
       const picture = wagon(plan, name, night);
@@ -285,7 +315,7 @@ export function createRig(crew) {
     const onSprings = (draw) =>
       inside(ctx, cart, snap, () => {
         ctx.translate(long / 2, down);
-        if (Math.abs(tilt) > 0.004) ctx.rotate(-tilt);
+        if (tilt) ctx.rotate(-tilt);
         ctx.translate(-long / 2, 0);
         draw();
       });
@@ -298,12 +328,12 @@ export function createRig(crew) {
       ctx.drawImage(flag, WAGON.mast[0] - PENNANT.x, WAGON.mast[1] - PENNANT.y);
       if (plan.rows > 1) drawHen(ctx, s, snap, 0, 17, -51);
       else drawPig(ctx, s, snap);
-      drawRow(ctx, s, snap, true);
+      drawRow(ctx, s, snap, true, tilted);
     });
     drawLeaps(ctx, s, cart, true, true);
     onSprings(() => {
       layer("middle");
-      drawRow(ctx, s, snap, false);
+      drawRow(ctx, s, snap, false, tilted);
     });
     drawLeaps(ctx, s, cart, true, false);
     if (s.dog && s.dog.behind < DOG_LEAP / 2 && s.dog.behind > 0) drawDogOnRoad(ctx, s, cart, snap);
@@ -315,7 +345,7 @@ export function createRig(crew) {
       }
       layer("front");
       drawHen(ctx, s, snap, 1, long, -48);
-      drawLantern(ctx, s, cart, snap);
+      drawLantern(ctx, s, tilted, snap);
     });
     for (const x of spokes) roll(ctx, cart, snap, x, hang, wheel(s.way, { night, fast }));
   };
@@ -436,9 +466,9 @@ export function createRig(crew) {
       const rattle = snap(Math.sin(s.strokes * TAU * 1.5 + 1) * s.power * 0.6);
       TRACTOR.lamps.forEach(([x, y], i) => part(eye(hood, look, night), x - 1, y - 1 + (i ? rattle : -rattle)));
       if (!night || hood > 2) return;
-      // the headlamps come on with the engine
-      const on = s.speed > 5 || s.air ? 1 : s.power < 0.1 ? 0 : s.strokes % 1 < 0.5 ? 0.9 : 0.3;
-      if (!on) return;
+      // the headlamps come on with the engine. (In the air there is nothing to be lit, only a moon to be smeared)
+      const on = s.speed > 5 || s.air ? 1 - s.air * 1.5 : s.power < 0.1 ? 0 : s.strokes % 1 < 0.5 ? 0.9 : 0.3;
+      if (on <= 0) return;
       ctx.globalAlpha = on;
       ctx.drawImage(beam(), TRACTOR.light[0] - BEAM.x, TRACTOR.light[1] - BEAM.y);
       ctx.globalAlpha = 1;

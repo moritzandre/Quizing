@@ -80,6 +80,19 @@ describe("createCrew", () => {
     crew.set("junk");
     expect(crew.list).toEqual([]);
   });
+
+  it("asks for the vehicle anew when that has become another one, and everybody stays where they are", () => {
+    let wide = false;
+    const crew = createCrew(face, (n) => ({ seats: n, wide }));
+    crew.set(crewWith("a", "b"));
+    crew.settle(place);
+    const before = [...crew.list];
+    wide = true;
+    expect(crew.plan).toEqual({ seats: 2, wide: false });
+    crew.replan();
+    expect(crew.plan).toEqual({ seats: 2, wide: true });
+    expect(crew.list).toEqual(before);
+  });
 });
 
 describe("journey", () => {

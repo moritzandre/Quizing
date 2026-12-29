@@ -7,6 +7,7 @@ import {
   AT_EASE,
   AT_REST,
   BEATS,
+  IN_SIGHT,
   THROW,
   actAt,
   arrivalAt,
@@ -17,7 +18,7 @@ import {
   risen,
   sitsAt,
 } from "./rideMoves.js";
-import { TIMES, layRoad } from "./rideRoad.js";
+import { TIMES, isUpright, layRoad } from "./rideRoad.js";
 import { sunPlace } from "./rideSky.js";
 import { wagonPlan } from "./wagonArt.js";
 import { createDust } from "./wagonDust.js";
@@ -60,9 +61,10 @@ describe("the timetable", () => {
 describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
   const sun = sunPlace({ W, H, u: Math.min(W, H) });
   const drive = layDrive({ W, H }, layRoad({ W, H }), sun);
+  const planFor = (n) => wagonPlan(n, isUpright({ W, H }));
   /** Where tractor and wagon for n players are at second t. */
   const during = (n) => {
-    const { long } = wagonPlan(n);
+    const { long } = planFor(n);
     const length = long + GAP + NOSE;
     const goal = { x: Math.round(Math.min((W - length) / 2, W - length - 4)), y: Math.round(H * 0.91) };
     return (t) => {
@@ -91,19 +93,30 @@ describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
 
   it("hangs in front of the giant sun, and everybody is in it", () => {
     for (const n of [0, 5, 8, 12]) {
-      const { long, seats } = wagonPlan(n);
+      const { long, seats } = planFor(n);
       const { cart, tractor } = during(n)((TIMES.jump + TIMES.land) / 2);
       const middle = (cart.x + onto(tractor, NOSE, 0)[0]) / 2;
       expect(Math.abs(middle - sun.x)).toBeLessThan(W * 0.06);
       // (the longest wagons are a little longer than the smallest suns are wide)
       for (const [x, y] of [...seats.map((seat) => onto(cart, seat.x, seat.y)), onto(cart, long, -30)])
         expect(Math.hypot(x - sun.x, y - sun.y)).toBeLessThan(sun.r * 1.35);
+      // and where a phone is too narrow for the wagon, it is not the players who are cut off
+      expect(Math.min(...seats.map((seat) => onto(cart, seat.x, seat.y)[0] - 8), 0)).toBe(0);
     }
+  });
+
+  it("takes a long breath there before the valley comes up, and that comes little by little", () => {
+    const hangs = drive.stateAt(IN_SIGHT, { long: 84, length: 84 + GAP + NOSE }, { x: 0, y: H * 0.91 }).flight;
+    expect(hangs.air).toBe(1);
+    expect(IN_SIGHT - TIMES.jump).toBeGreaterThan(0.7);
+    expect(risen(IN_SIGHT, H)).toBeGreaterThan(H * 0.85); // (all that sticks out of the ground is not as high as that)
+    for (let t = IN_SIGHT; t < TIMES.land; t += FRAME)
+      expect(risen(t, H) - risen(t + FRAME, H)).toBeLessThan(H * 0.045);
   });
 
   it("loses nobody at the edge of the screen on the hill and in the air, if the wagon fits on it at all", () => {
     for (const n of CREWS.slice(1)) {
-      const { long, seats } = wagonPlan(n);
+      const { long, seats } = planFor(n);
       if (long + GAP + NOSE + 8 > W) continue;
       const at = during(n);
       for (let t = TIMES.winter; t < TIMES.end; t += 0.05) {
@@ -136,7 +149,8 @@ describe("the end of the way", () => {
         const state = arrivalAt(s, W);
         for (const key of ["x", "way", "speed", "pan", "lift", "slip", "power"]) expect(state[key]).toBeCloseTo(0, 5);
         expect(Math.abs(state.lean)).toBeLessThan(s < AT_REST ? 0.05 : 1e-4);
-        expect(state).toMatchObject({ farmer: "idle", dog: { behind: 0 } });
+        // (the farmer still waves when round 1 begins, and then he sits down)
+        expect(state).toMatchObject({ farmer: s < AT_REST ? "wave" : "idle", dog: { behind: 0 } });
       }
     expect(risen(TIMES.end, 270)).toBeLessThan(0.01);
   });

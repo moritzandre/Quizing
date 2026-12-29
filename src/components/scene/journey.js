@@ -2,8 +2,8 @@
    JOURNEY — what every flight to the first round needs
    --------------------------------------------------------------------
    Framework-free. The flights themselves are the editions' own
-   (space/rocketFlight.js, xmas/santasFlight.js); lib/launch.js says how
-   long they take.
+   (space/rocketFlight.js, xmas/santasFlight.js, farm/wagonRide.js);
+   lib/launch.js says how long they take.
    ==================================================================== */
 
 import { clamp } from "./pixelTools.js";
@@ -72,6 +72,10 @@ export function createCrew(faceFor, planFor) {
         const face = faceFor(color, emoji, i);
         return old ? Object.assign(old, { i, look, face }) : { id, i, look, face, x: null, hop: 0 };
       });
+      plan = planFor(list.length);
+    },
+    /** `planFor` has another answer now, for as many as before. */
+    replan() {
       plan = planFor(list.length);
     },
     /**

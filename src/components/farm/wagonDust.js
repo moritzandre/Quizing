@@ -146,9 +146,10 @@ export function createDust() {
           ...{ turn: between(0, 6), whirl: between(4, 8), draw: drawLight },
         });
 
-      // the engine: one puff for every stroke, every other one is bigger
+      // the engine: one puff for every stroke, every other one is bigger. (Not in the air: there the wagon falls faster
+      // than its smoke, which would stay behind in the sky like a string of pearls)
       const stroke = Math.floor(s.strokes);
-      if (stroke > Math.floor(before.strokes) && s.power > 0.05) {
+      if (stroke > Math.floor(before.strokes) && s.power > 0.05 && s.air < 0.3) {
         const [x, y] = onto(tractor, ...TRACTOR.exhaust);
         const coughs = s.speed < 5;
         for (let i = 0; i < (coughs ? 3 : 1); i++) {

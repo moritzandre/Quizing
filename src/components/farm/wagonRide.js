@@ -30,12 +30,12 @@ import { IN_SIGHT, actAt, layDrive, risen, sitsAt } from "./rideMoves.js";
 import { createCountry } from "./ridePainter.js";
 import { TIMES } from "./rideRoad.js";
 import { riderPictures } from "./riderArt.js";
-import { nest, wagon as wagonLayer, wagonPlan } from "./wagonArt.js";
+import { nest, wagon as wagonLayer } from "./wagonArt.js";
 import { LEAP, surprise } from "./wagonPose.js";
 
 const { go: GO, land: LAND } = TIMES;
 /** The giant sun begins to go home, and the valley's sky takes the place of the winter's. */
-const DAWN = 10;
+const DAWN = 10.12;
 /** From now on nothing but the valley is to be seen. */
 const HOME = LAND + 0.4;
 
@@ -84,7 +84,7 @@ export function createFlight(fx, wagon) {
 
   /** Everybody who rides along, and the wagon for so many, as well as the one for one more. */
   function* paintCrew({ night }) {
-    for (const plan of [crew.plan, wagonPlan(crew.list.length + 1)]) {
+    for (const plan of [crew.plan, wagon.planFor(crew.list.length + 1)]) {
       for (const layer of ["back", "middle", "front"]) {
         wagonLayer(plan, layer, night);
         yield;
@@ -127,7 +127,8 @@ export function createFlight(fx, wagon) {
 
   /**
    * The landing has to be rehearsed as well: a graphics card takes up to 50 ms for a way of drawing that is new to it.
-   * That needs a valley to land in, and on a screen that begins at the station it is painted last.
+   * That needs a valley to land in, and on a screen that begins at the station it is painted last. (If the host presses
+   * at once, they are on their way by then. Better a little hitch on the road than one when the wheels hit the ground.)
    */
   const tryLanding = (own, farm) => {
     if (own.tried || own.jobs.length || !farm.painted) return;
@@ -218,11 +219,13 @@ export function createFlight(fx, wagon) {
 
   /** Down in the valley. Its clouds, its birds and what is in its air come in dot by dot, and then it is itself. */
   const drawArrival = (ctx, t, { home, country }, farm) => {
-    const { valley, now } = farm;
+    const { valley, now, disc } = farm;
     const f = smooth(LAND, HOME, t);
     if (f < 1) {
       drawDawn(ctx, farm);
-      country.drawSun(ctx, country.sunHome(1, farm.disc), now.snap);
+      // (from the jolt of the landing on it is the valley's own sun or moon: not all of their spots are the same)
+      const { picture } = valley.disc;
+      ctx.drawImage(picture, now.snap(disc.x - picture.width / 2), now.snap(disc.y - picture.height / 2));
     }
     country.veil.fade(ctx, f, (sheet) => farm.sky(sheet), "sky");
     farm.land(ctx, risen(t, home.H), (layer) => wagon.draw(layer, valley, now));
@@ -316,7 +319,7 @@ export function createFlight(fx, wagon) {
       crowd.step(dt, now.t, since === null ? null : t);
       if (t < LAND) wagon.stir(fx, stateAt(t, own, now), dt, scenery);
       else wagon.emit(fx, farm.valley, now, dt);
-      if (since === null) tryLanding(own, farm);
+      if (t < TIMES.slips[0]) tryLanding(own, farm);
       if (t < IN_SIGHT) work(performance.now() + patience(own, t));
     },
 
