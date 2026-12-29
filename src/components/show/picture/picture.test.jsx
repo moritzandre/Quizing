@@ -206,6 +206,18 @@ describe("the broadcast picture", () => {
     expect(parts("recap")).toEqual(["true", expect.stringContaining('data-out="true"')]);
   });
 
+  it("doesn't tell of a chat that sits out that it was wrong", () => {
+    const signs = (moment, off) => {
+      const room = roomAt(moment, { way: "guests" });
+      const cast = room.show.cast.map((one) => ({ ...one, off: off && one.chat }));
+      const html = draw(<Picture room={{ ...room, show: { ...room.show, cast } }} />);
+      return ["lucide-pause", "lucide-x"].filter((sign) => html.includes(sign));
+    };
+    expect(signs("ask:choice", false)).toEqual([]);
+    expect(signs("ask:choice", true)).toEqual(["lucide-pause"]);
+    expect(signs("wrong:classic", false)).toEqual(["lucide-x"]);
+  });
+
   it("tells of a big moment in place of the chat's line", () => {
     for (const kind of ["buzzer", "overtakes", "lead", "allWrong", "wins"])
       for (const way of ["chat", "guests"])
