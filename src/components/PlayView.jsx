@@ -901,12 +901,15 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   // What it was worth to whoever was right at the buzzer. (To a chat it is what stood on its viewers' screens.)
   const paid = useRef(null); // {qKey, id, worth}
-  const toggleAward = (pid) => {
-    // Whoever lost their points by mistake gets them back as they were: for their answer, at the buzzer, or for all
-    // they found.
-    const hits = round.type === "toplist" ? (game.toplist?.found || []).filter((f) => f.by === pid).length : 0;
+  /** What somebody's own answer to the open question is good for; null if it is for the host to say. */
+  const earnedBy = (pid) => {
     const atBuzzer = paid.current?.qKey === qKey && paid.current.id === pid ? paid.current.worth : null;
-    const own = scoreAnswers(round, q, given)[pid] ?? atBuzzer ?? value * Math.max(1, hits);
+    return scoreAnswers(round, q, given)[pid] ?? atBuzzer;
+  };
+  const toggleAward = (pid) => {
+    // Whoever lost their points by mistake gets them back as they were: for their answer, or for all they found.
+    const hits = round.type === "toplist" ? (game.toplist?.found || []).filter((f) => f.by === pid).length : 0;
+    const own = earnedBy(pid) ?? value * Math.max(1, hits);
     // Functional update so two coalesced host-remote award taps compose instead
     // of clobbering on a stale `game` closure.
     let sound = null;
@@ -985,7 +988,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
      giving pays what the player's own answer earns, and taking it back takes all of that. */
   const adjustScore = (pid, delta) => {
     if (!game.revealed || game.stage !== "question" || Math.abs(delta) !== value) return pay({ [pid]: delta });
-    const own = scoreAnswers(round, q, given)[pid] ?? value;
+    const own = earnedBy(pid) ?? value;
     playSound(delta < 0 ? "wrong" : "correct");
     setGame((prev) => {
       const had = prev.awarded?.[pid] || 0;
