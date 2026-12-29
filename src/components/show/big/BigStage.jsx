@@ -20,10 +20,9 @@ import Podium from "./Podium.jsx";
 import Ranking from "./Ranking.jsx";
 import Recap from "./Recap.jsx";
 import Sign, { SIGN } from "./Sign.jsx";
+import { isWide } from "./sizes.js";
 import "./big.css";
 
-/** So wide for its height, and two things fit side by side. */
-const WIDE = 1.85;
 /** Around everything (`p-2`, see StagePage.jsx). */
 const EDGE = 8;
 
@@ -39,7 +38,7 @@ export default function BigStage({ room, loud, scale, flying, instead }) {
   const { t } = useI18n();
   const { w, h } = useWindowSize();
   const shape = w / h;
-  const wide = shape >= WIDE;
+  const wide = isWide({ w, h });
   const space = { w: w * scale - 2 * EDGE, h: h * scale - 2 * EDGE }; // pixels on the screen
   const { present, live } = room;
   // Which category a tile was from is only known as long as the board is there.
@@ -59,7 +58,10 @@ export default function BigStage({ room, loud, scale, flying, instead }) {
         </div>,
       ];
     if (stage === "end")
-      return ["end", <Podium key="end" standings={live?.standings ?? []} space={space} scale={scale} />];
+      return [
+        "end",
+        <Podium key="end" standings={live?.standings ?? []} space={space} pixel={(zoom) => zoom / scale} />,
+      ];
     if (stage === "board" && present.board) return [`board-${ri}`, <Board key={ri} board={present.board} />];
     if (stage !== "question") return [`intro-${ri}`, <Intro key={ri} room={room} wide={wide} />];
     const at = +qKey.split("-")[2];

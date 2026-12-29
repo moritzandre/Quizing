@@ -275,6 +275,27 @@ describe("the stage in the picture of a stream", () => {
   });
 });
 
+describe("the stage at a guest's desk", () => {
+  it("begins a round with what everybody does in it, and that a chat has a say", () => {
+    for (const [type, said] of Object.entries({ truefalse: "types TRUE or FALSE", map: "names a field" })) {
+      expect(words(draw("seat", `intro:${type}`)), type).toContain(`The chat ${said}`);
+      expect(words(draw("seat", `intro:${type}`, { way: "table" })), type).not.toContain("The chat");
+      expect(words(draw("tv", `intro:${type}`)), type).not.toContain("The chat");
+    }
+    // (viewers can see the rules at work, a guest had better know them)
+    const [guest, viewer] = ["seat", "picture"].map((view) => words(draw(view, "intro:hints")));
+    expect(guest).toMatch(/easier/);
+    expect(viewer).not.toMatch(/easier/);
+  });
+
+  it("has everybody's name at the end", () => {
+    for (const way of Object.keys(WAYS)) {
+      const text = letters(draw("seat", "end", { way })).replaceAll("&#x27;", "'");
+      for (const { name } of WAYS[way]) expect(text, way).toContain(name.replaceAll(" ", ""));
+    }
+  });
+});
+
 describe("the page inside of the frame", () => {
   /** With everything that is only loaded when it is needed. */
   async function open(feed) {

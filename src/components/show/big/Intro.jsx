@@ -17,7 +17,7 @@ import Fit from "./Fit.jsx";
 import Gate from "./Gate.jsx";
 import { introSizes } from "./sizes.js";
 
-/** Of the rules, viewers only need those that they can watch at work. */
+/** Of the rules, those who only watch need no more than what they can see at work. */
 const UNSAID = { sitOut: null, passOn: null };
 /** On a way with more stops than this, nobody could tell on a phone what they are. */
 const STOPS = 12;
@@ -26,8 +26,9 @@ const STOPS = 12;
  * @param {object} props
  * @param {object} props.room
  * @param {boolean} props.wide two things fit side by side
+ * @param {boolean} [props.plays] it is for somebody who plays
  */
-export default function Intro({ room, wide }) {
+export default function Intro({ room, wide, plays = false }) {
   const { t } = useI18n();
   const { roundType: type, roundTitle, ri, total, rules, roundReveal } = room.present;
   const [how, chat] = type ? howTo({ roundType: type, roundReveal }, chatsPlay(room)) : [];
@@ -37,7 +38,7 @@ export default function Intro({ room, wide }) {
     type && roundTitle && { id: "kind", text: kind, icon: TYPES[type].icon },
   ].filter(Boolean);
   return (
-    <Fit sizes={introSizes(wide)} again={`${wide} ${ri} ${chat}`}>
+    <Fit sizes={introSizes(wide, plays)} again={`${wide} ${ri} ${chat}`}>
       <div className={`flex min-h-0 flex-1 items-center ${wide ? "gap-6" : "flex-col gap-2"}`}>
         {type && (
           <Gate
@@ -67,7 +68,10 @@ export default function Intro({ room, wide }) {
             </div>
           )}
           <div className="qn-rules group-data-bare/fit:hidden">
-            <RoundRules rules={rules} words={{ ...UNSAID, speed: peoplePlay(room) ? "show.stage.quick" : null }} />
+            <RoundRules
+              rules={rules}
+              words={{ ...(plays ? null : UNSAID), speed: peoplePlay(room) ? "show.stage.quick" : null }}
+            />
           </div>
           {wide && total <= STOPS && (
             <div data-loose className="qn-trail group-data-bare/fit:hidden group-data-keep/fit:hidden">

@@ -140,12 +140,23 @@ describe("the sizes of a scene", () => {
 describe("the sizes of what is between the questions", () => {
   it("keep a round's title large, and rather leave out its rules than make them small", () => {
     for (const wide of [true, false]) {
-      const list = introSizes(wide);
+      const list = introSizes(wide, false);
       const asks = list.map((size) => size.ask);
       expect(asks).toEqual(asks.toSorted((a, b) => b - a));
       const large = list.filter((size) => size.ask >= 64);
       expect(Math.min(...large.map((size) => size.say))).toBeGreaterThanOrEqual(40);
       expect(large.at(-1).bare).toBe(true);
+    }
+  });
+
+  it("have the rules for somebody who plays, if there is any way to do it", () => {
+    for (const wide of [true, false]) {
+      const list = introSizes(wide, true);
+      const without = list.findIndex((size) => size.bare);
+      expect(without).toBeGreaterThan(2);
+      expect(list.slice(without).every((size) => size.bare)).toBe(true);
+      expect(new Set(list)).toEqual(new Set(introSizes(wide, false)));
+      expect(introSizes(wide, true)).toBe(list);
     }
   });
 

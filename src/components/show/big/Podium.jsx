@@ -44,7 +44,7 @@ const STEPS = [
 const fromTheMiddle = (list) => list.reduce((row, one, i) => (i % 2 ? [one, ...row] : [...row, one]), []);
 
 /** One of them on their step. */
-function Step({ player, won, up, zoom, head, scale, width, high, every }) {
+function Step({ player, won, up, zoom, head, pixel, width, high, every }) {
   const { place, score, name } = player;
   const { metal, edge } = STEPS[place];
   const { type, numbered } = scoreOnStep(score, width, high);
@@ -66,14 +66,14 @@ function Step({ player, won, up, zoom, head, scale, width, high, every }) {
             }}
           />
           <div
-            className="qn-prize relative flex items-center justify-center"
+            className="qn-prize relative flex items-end justify-center"
             style={{
               width: rem(TROPHY.w * zoom),
               height: rem(TROPHY.h * zoom),
               marginBottom: rem(-TROPHY.foot * zoom),
             }}
           >
-            <AvatarGlobe {...player} zoom={zoom / scale} wait={up + 1.1} every={every} />
+            <AvatarGlobe {...player} zoom={pixel(zoom)} wait={up + 1.1} every={every} />
           </div>
         </>
       ) : (
@@ -115,9 +115,10 @@ function Step({ player, won, up, zoom, head, scale, width, high, every }) {
  * @param {object} props
  * @param {Array<{id: string, name: string, score: number, color?: string, emoji?: string}>} props.standings
  * @param {{w: number, h: number}} props.space the stage, in pixels on the screen
- * @param {number} props.scale see StageFrame.jsx
+ * @param {(zoom: number) => number} props.pixel how many of its own pixels the page needs for `zoom` of those (the winner's
+ *   trophy is a painting, and doesn't go by the size of the type)
  */
-export default function Podium({ standings, space, scale }) {
+export default function Podium({ standings, space, pixel }) {
   const { t } = useI18n();
   const [cheering, setCheering] = useState(false);
   const ranked = rankStandings(standings);
@@ -156,7 +157,7 @@ export default function Podium({ standings, space, scale }) {
                   up={turn(one.place)}
                   zoom={zoom}
                   head={head}
-                  scale={scale}
+                  pixel={pixel}
                   width={width}
                   high={heights[one.place]}
                   every={12 + steps.indexOf(one)}

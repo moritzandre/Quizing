@@ -12,10 +12,14 @@ import { useI18n } from "../../i18n/I18nProvider.jsx";
 import Stage from "../Stage.jsx";
 import { PLATE, optionsFor } from "../ui.jsx";
 import Fitted from "./Fitted.jsx";
-import { chatsPlay, contentOf, howTo, nowOf, numbered, peoplePlay, votesFor } from "./onStage.js";
+import LikeViewers from "./LikeViewers.jsx";
+import Intro from "./big/Intro.jsx";
+import Podium from "./big/Podium.jsx";
+import { isWide } from "./big/sizes.js";
+import { chatsPlay, contentOf, nowOf, numbered, votesFor } from "./onStage.js";
 
-/** Takes the props of `Stage`, without `corner`. */
-export default function SeatStage({ room, ...more }) {
+/** Takes the props of `Stage`, without `corner`, and `scale` (see StageFrame.jsx). */
+export default function SeatStage({ room, scale, ...more }) {
   const { t } = useI18n();
   const { present } = room;
   const now = nowOf(room);
@@ -49,18 +53,18 @@ export default function SeatStage({ room, ...more }) {
         {t(now.show?.chats.length > 1 ? "show.stage.chatsVote" : "show.stage.chatVotes")}
       </span>
     ),
-    how: type
-      ? howTo(present, chats)
-          .map((key) => t(key))
-          .join(" ")
-      : "",
-    rules: { speed: peoplePlay(room) ? "show.stage.quick" : null },
+    intro: <LikeViewers scale={scale}>{(space) => <Intro room={room} wide={isWide(space)} plays />}</LikeViewers>,
     body: {
       votes: now?.revealed && q ? votesFor(now.show, optionsFor(type, q, t).length) : null,
       grid: !now?.revealed && now?.show?.ask?.phase === "map",
       note: t("show.stage.soundOff"),
     },
     fit: (question) => <Fitted again={contentOf(present, now)}>{question}</Fitted>,
+    end: (
+      <LikeViewers scale={scale}>
+        {(space, pixel) => <Podium standings={room.live?.standings ?? []} space={space} pixel={pixel} />}
+      </LikeViewers>
+    ),
   };
   return <Stage room={shown} show={show} {...more} />;
 }

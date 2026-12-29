@@ -33,6 +33,9 @@
  * @property {number} [share] so much of the width belongs to a question that has something beside it (percent)
  */
 
+/** Two things fit side by side on a stage that is so wide for its height. @param {{w: number, h: number}} stage */
+export const isWide = ({ w, h }) => w / h >= 1.85;
+
 /** The same with other things different, one after the other. */
 const each = (size, ...ways) => ways.map((way) => ({ ...size, ...way }));
 
@@ -131,7 +134,6 @@ const BELOW_THE_GATE = [
   size(64, 40, 3, 3, { pic: 112, ...bare }),
   ...LAST.map((last) => ({ ...last, pic: 96, ...bare })),
 ];
-export const introSizes = (wide) => (wide ? BESIDE_THE_GATE : BELOW_THE_GATE);
 
 /** The names of the categories, above the tiles of a jeopardy board. */
 export const CATEGORIES = [
@@ -151,6 +153,13 @@ export const CATEGORIES = [
 
 const memo = new Map();
 const once = (key, make) => memo.get(key) ?? memo.set(key, make()).get(key);
+
+/** @param {boolean} wide @param {boolean} plays for somebody who plays, the rules are worth more than large type */
+export const introSizes = (wide, plays) =>
+  once(`intro ${wide} ${plays}`, () => {
+    const list = wide ? BESIDE_THE_GATE : BELOW_THE_GATE;
+    return plays ? list.toSorted((a, b) => !!a.bare - !!b.bare) : list;
+  });
 
 /** A name or a sentence that has room for one line, or for two small ones. @param {number} most the largest type */
 export const lineSizes = (most) =>

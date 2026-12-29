@@ -12,6 +12,7 @@
    sound, its size.
    ==================================================================== */
 
+import { useRef } from "react";
 import { Check, Tv, X } from "lucide-react";
 import { Avatar, AnimatedNumber, ScoreGain, Words, ON_SCENE, POINTS_FLIGHT } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -40,10 +41,10 @@ import { RoundGate, RoundTrail } from "./kit.jsx";
  *   room there is none of it.
  * @param {import("react").ReactNode} props.show.head stands in the place of the title,
  * @param {import("react").ReactNode} props.show.wait and this in that of the clock (with a `key`), while there is one
- * @param {string} props.show.how how the round is played, for its intro
- * @param {object} props.show.rules `words` of RoundRules
+ * @param {import("react").ReactNode} props.show.intro a round begins
  * @param {object} props.show.body more props for RoundBody
  * @param {(question: import("react").ReactNode) => import("react").ReactNode} props.show.fit makes a question fit
+ * @param {import("react").ReactNode} props.show.end who has won
  */
 export default function Stage({ room, loud = false, flying = false, instead = null, corner = null, show = null }) {
   const { t } = useI18n();
@@ -53,7 +54,11 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
   const ranked = rankStandings(standings);
   const leaders = leadersOf(ranked);
   const asking = present?.stage === "question" && live?.qKey === present.qKey && !live.revealed;
-  const timed = present?.stage === "question" && present.rules.some((r) => r.key === "perQuestion");
+  // (at a desk, the clock leaves its room behind when it goes: a question must not jump when its answer comes)
+  const hadClock = useRef(false);
+  if (asking && !live.closing) hadClock.current = !!live.clock;
+  const timed =
+    present?.stage === "question" && (show ? hadClock.current : present.rules.some((r) => r.key === "perQuestion"));
   // A persistent score strip during play (the host has one at the bottom too);
   // hidden on the screens that already show full standings (recap/standings/end).
   const showScoreStrip =
@@ -202,7 +207,7 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
     );
   }
 
-  if (present.stage === "end") return shell("end", <FinalScores standings={standings} present />);
+  if (present.stage === "end") return shell("end", show ? show.end : <FinalScores standings={standings} present />);
 
   // Jeopardy: the players choose from the board, so the TV shows it too.
   if (present.stage === "board" && present.board) {
@@ -218,6 +223,7 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
   }
 
   if (present.stage === "intro" || present.stage === "board") {
+    if (show) return shell(`intro-${present.ri}`, show.intro);
     const type = present.roundType;
     return shell(
       `intro-${present.ri}`,
@@ -231,14 +237,11 @@ export default function Stage({ room, loud = false, flying = false, instead = nu
             <Words text={present.roundTitle || (type ? t(`round.${type}.label`) : "")} />
           </h2>
           {type && (
-            <p className={`qn-read mt-4 max-w-xl text-balance xl:max-w-4xl ${ON_SCENE}`}>
-              {show ? show.how : t(`round.${type}.desc`)}
-            </p>
+            <p className={`qn-read mt-4 max-w-xl text-balance xl:max-w-4xl ${ON_SCENE}`}>{t(`round.${type}.desc`)}</p>
           )}
-          <RoundRules rules={present.rules} words={show?.rules} />
+          <RoundRules rules={present.rules} />
         </div>
-        {/* (a guest's stage is only a part of their page) */}
-        <div className={show ? "mt-8 short:hidden" : "mt-8"}>
+        <div className="mt-8">
           <RoundTrail current={present.ri} total={present.total} present />
         </div>
       </div>,

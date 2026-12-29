@@ -40,3 +40,13 @@
 .dark .qn-seat .qn-fitted h2 {
   background: color-mix(in srgb, var(--color-stone-950) 74%, transparent);
 }
+/* (the rows of the standings as well, which have air around their names) */
+.qn-seat .qn-climb-row {
+  font-size: 1.35em;
+}
+/* What is laid out for viewers (LikeViewers.jsx) brings its own sizes. */
+.qn-present.qn-seat .qn-picture h2 {
+  max-width: none;
+  font-size: revert-layer;
+  line-height: revert-layer;
+}
