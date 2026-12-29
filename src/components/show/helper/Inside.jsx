@@ -29,7 +29,9 @@ import { useRemote } from "../../remote/useRemote.js";
 import { ON_SCENE } from "../../ui.jsx";
 import { useLiveCues } from "../../useLiveCues.js";
 import { useWindowSize } from "../../useWindowSize.js";
+import HowTo from "../HowTo.jsx";
 import ShowPanel from "../ShowPanel.jsx";
+import { chatsPlay, peoplePlay } from "../onStage.js";
 import Answer from "../panel/Answer.jsx";
 import { GROUND, SMALL } from "../panel/looks.js";
 import { Careful, FoldPart } from "../panel/pieces.jsx";
@@ -75,6 +77,9 @@ export default function Inside({ room, dock, onLeave }) {
   const where = dock ? "dock" : "helper";
   const online = status === "connected";
   const cut = !online ? "lost" : alive ? null : "gone";
+  // While the host has another page open than the game, nobody hears what is pressed for it. (Everything else goes on:
+  // somebody may knock, for one.)
+  const rests = !!data?.cover?.auto;
   const flies = stage === "start" && !!live?.launch;
   const isBeside = w >= (dock ? TWO_IN_DOCK : TWO);
 
@@ -119,15 +124,19 @@ export default function Inside({ room, dock, onLeave }) {
   };
   const buttons = (kinds) => data && present && <Buttons key="buttons" remote={remote} show={show} kinds={kinds} />;
   const controls = (kinds) => (
-    <div key="controls" className="has-[>.grid:empty]:hidden" onClickCapture={guard}>
+    <Pressable key="controls" cut={rests} className="has-[>.grid:empty]:hidden" onClickCapture={guard}>
       {/* (nobody else at the table sees the list, so here a host who plays along doesn't) */}
       {dock && data?.plays && goesThrough && stage === "question" && (
         <p className={`mb-2 text-center ${SMALL}`}>{t("show.panel.helper.goesThrough")}</p>
       )}
       {buttons(kinds)}
-    </div>
+    </Pressable>
   );
-  const scores = !waiting && <Scores remote={remote} tight />;
+  const scores = !waiting && (
+    <Pressable cut={rests}>
+      <Scores remote={remote} tight />
+    </Pressable>
+  );
   const question = !present ? (
     <p key="moment" className={`qn-arrive my-6 flex items-center gap-2 text-sm font-semibold ${dock ? "" : ON_SCENE}`}>
       <LoaderCircle size={16} className="motion-safe:animate-spin" /> {t("show.panel.door.moment")}
@@ -137,7 +146,20 @@ export default function Inside({ room, dock, onLeave }) {
   ) : (
     // (the parts of the remote bring a margin along. And its first line is as high without the clock as with it)
     <div key="mirror" className="-mb-3 [&>*>:first-child]:min-h-6.75">
-      <Mirror remote={remote} wide={isBeside} />
+      <Mirror
+        remote={remote}
+        wide={isBeside}
+        lobby={t("show.panel.helper.lobby")}
+        how={
+          <HowTo
+            round={{ type, reveal: present.roundReveal }}
+            chats={chatsPlay(room)}
+            people={peoplePlay(room)}
+            rules={present.rules}
+            className="mt-1 text-sm text-stone-600 dark:text-stone-300"
+          />
+        }
+      />
     </div>
   );
   const skip = <SkipFlight className={dock || isBeside ? "w-full" : ""} onSkip={() => sendCtrl("start")} />;
@@ -168,7 +190,7 @@ export default function Inside({ room, dock, onLeave }) {
       {/* (a new one after the landing: nobody has to see the old button leave once more) */}
       <Pressable
         key={stage === "start" ? stage : "quiz"}
-        cut={cut}
+        cut={cut || rests}
         className={`mx-auto max-w-lg ${dock ? "px-2" : "px-3"}`}
       >
         {flies && !isAway ? skip : judge || buttons(["on"])}
@@ -186,7 +208,7 @@ export default function Inside({ room, dock, onLeave }) {
           <div className="-mt-5">{scores}</div>
         </FoldPart>,
         <FoldPart key="more" name="more" closed icon={SlidersHorizontal} title={t("show.panel.helper.more")}>
-          {buttons(["rest"])}
+          <Pressable cut={rests}>{buttons(["rest"])}</Pressable>
         </FoldPart>,
       ]
     ) : (

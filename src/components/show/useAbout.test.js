@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { emitCue } from "../../lib/cues.js";
-import { askedOf, isUnderWay, mayStrike } from "../../lib/stream/panel.js";
+import { askedOf, isUnderWay } from "../../lib/stream/panel.js";
 import { using } from "../noPage.js";
 import { useAbout } from "./useAbout.js";
 
-const GAME = { id: "g", stage: "start", revealed: false, ri: 0, qi: 0 };
+const QUIZ = { rounds: [{ type: "choice" }, { type: "whoknows" }] };
+const GAME = { id: "g", stage: "start", revealed: false, ri: 0, qi: 0, quiz: QUIZ };
 
 /** The host's page during a show. `change` = the game goes on, `chats` = what the conductor says. */
 async function page({ game = GAME, takeOff = false } = {}) {
@@ -31,25 +32,23 @@ async function page({ game = GAME, takeOff = false } = {}) {
 }
 
 const asked = (key) => ({ key, live: { ask: { phase: "choice" } } });
-const strikes = (about) => !!mayStrike(askedOf(about));
 
 describe("what the host's panel knows about the game", () => {
   it("goes with the question, and never with the one before it", async () => {
     const { it, change, chats, buzz } = await page({ game: { ...GAME, stage: "intro" } });
-    expect(strikes(it.now)).toBe(false);
+    expect(it.now).toMatchObject({ stage: "intro", type: "choice" });
     await change({ stage: "question" });
     await chats(asked("g/0-0"));
     expect(askedOf(it.now)).toMatchObject({ stage: "question", phase: "choice", out: false, taken: false });
-    expect(strikes(it.now)).toBe(false);
     await buzz({ deviceId: "kim" });
     expect(it.now.taken).toBe(true);
     await buzz(null);
     await change({ revealed: true });
-    expect(strikes(it.now)).toBe(true); // (now it can be taken back)
+    expect(askedOf(it.now)).toMatchObject({ phase: "choice", out: true });
     await change({ revealed: false, qi: 1 });
     expect(it.now).toMatchObject({ qKey: "0-1", show: null });
     await change({ stage: "intro", ri: 1, qi: 0 });
-    expect(strikes(it.now)).toBe(false);
+    expect(it.now).toMatchObject({ stage: "intro", type: "whoknows", show: null });
     await it.leave();
   });
 

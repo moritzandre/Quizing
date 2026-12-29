@@ -29,8 +29,10 @@ const heightOf = (type, revealed, wide) => {
  * @param {object} props
  * @param {object} props.remote What useRemote returns.
  * @param {boolean} [props.wide] There is more room for it than on a phone.
+ * @param {string} [props.lobby] What stands there as long as there is no game, if this isn't a living room,
+ * @param {React.ReactNode} [props.how] and how the round is played that comes now.
  */
-export default function Mirror({ remote, wide = false }) {
+export default function Mirror({ remote, wide = false, lobby, how }) {
   const { t } = useI18n();
   const { edition } = useEdition();
   const { present, now, stage, type, qKey, revealed, review, asking, waiting, standings, sendCtrl } = remote;
@@ -68,7 +70,9 @@ export default function Mirror({ remote, wide = false }) {
         <Words text={present.quizTitle} />
       </h2>
       <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
-        {stage === "lobby" ? t("start.lobby") : t("start.facts", { rounds: present.total, n: standings.length })}
+        {stage === "lobby"
+          ? (lobby ?? t("start.lobby"))
+          : t("start.facts", { rounds: present.total, n: standings.length })}
       </p>
       <Glide className="mt-3 flex flex-wrap justify-center gap-2 xmas:gap-y-3 farm:gap-y-3">
         {standings.map((s) => (
@@ -83,12 +87,14 @@ export default function Mirror({ remote, wide = false }) {
       <h2 className="text-2xl font-bold tracking-tight">
         <Words text={present.roundTitle || roundLabel} />
       </h2>
-      {stage === "intro" && type && (
-        <>
-          <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">{t(`round.${type}.desc`)}</p>
-          <RoundRules rules={present.rules} />
-        </>
-      )}
+      {stage === "intro" &&
+        type &&
+        (how ?? (
+          <>
+            <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">{t(`round.${type}.desc`)}</p>
+            <RoundRules rules={present.rules} />
+          </>
+        ))}
     </div>
   );
 

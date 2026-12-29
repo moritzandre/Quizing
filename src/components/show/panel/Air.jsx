@@ -54,11 +54,12 @@ function HowLong({ minutes, open, label, onPick }) {
 }
 
 /** What there is to do while a card is up: how long, and going on. */
-function Covered({ cover: { card, until, question }, act, now }) {
+function Covered({ cover: { card, until, question, auto }, act, now }) {
   const { t } = useI18n();
   const secs = useUntil(until, now);
   const isBreak = CARDS.some((one) => one.card === card);
   const isSurvey = card === "survey"; // (it ends by itself, or the host ends it)
+  const minutes = MINUTES[card];
   return (
     <>
       <div className="flex min-h-8 items-center justify-between gap-2">
@@ -73,19 +74,25 @@ function Covered({ cover: { card, until, question }, act, now }) {
         )}
       </div>
       {isSurvey && <p className="mt-1 text-balance text-sm font-semibold leading-snug wrap-anywhere">{question}</p>}
-      <p className={`mt-0.5 text-xs leading-snug text-amber-900 dark:text-amber-200 ${isSurvey ? "" : "mb-2"}`}>
+      <p className={`mt-0.5 text-xs leading-snug text-amber-900 dark:text-amber-200 ${isSurvey || auto ? "" : "mb-2"}`}>
         {t(isBreak ? "show.panel.card.how" : "show.panel.card.howSoon")}
       </p>
-      {MINUTES[card] && (
+      {auto && (
+        <p className={`mt-1 text-[13px] font-semibold leading-snug ${minutes ? "mb-2" : ""}`}>
+          {t(`show.panel.card.${card}.auto`)}
+        </p>
+      )}
+      {minutes && (
         <HowLong
-          minutes={MINUTES[card]}
+          minutes={minutes}
           open={until === null}
           label={t("show.panel.howLong")}
-          onPick={(minutes) => act("cover", { card, minutes })}
+          onPick={(n) => act("cover", { card, minutes: n })}
         />
       )}
-      {/* (before and after the game, it doesn't go on when the card is gone) */}
-      {!isSurvey && (
+      {/* (before and after the game, it doesn't go on when the card is gone. And one that nobody has put up would be back
+          at once) */}
+      {!isSurvey && !auto && (
         <Button
           type="button"
           variant={isBreak ? "accent" : "outline"}

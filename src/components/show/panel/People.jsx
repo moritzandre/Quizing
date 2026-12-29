@@ -12,7 +12,7 @@ import { newsOf } from "../../../lib/stream/panel.js";
 import Glide from "../../Glide.jsx";
 import { Avatar, Button, colorAt } from "../../ui.jsx";
 import { useAway } from "./clocks.js";
-import { KEY, TONES } from "./looks.js";
+import { KEY, SMALL, TONES } from "./looks.js";
 import { Again, Careful, Dot, Doubt, FoldPart } from "./pieces.jsx";
 import { useKept } from "./useKept.js";
 
@@ -105,6 +105,7 @@ export default function People({ kind, people: all, act }) {
   // Folded away, it still says whether somebody needs something.
   const has = (tone) => people.some((one) => newsOf(one).tone === tone || (tone === "warn" && one.bringsChat));
   const worst = ["warn", "note", "good"].find(has) ?? "off";
+  const isFull = people.some((one) => newsOf(one).word === "noPlace");
   return (
     <FoldPart
       name={kind}
@@ -127,6 +128,11 @@ export default function People({ kind, people: all, act }) {
             onNo={() => setSettled([...settled, one.id])}
           />
         ))}
+        {isFull && (
+          <p key="full" className={`qn-arrive mt-1 ${SMALL}`}>
+            {t("show.panel.news.noPlace.how")}
+          </p>
+        )}
       </Glide>
     </FoldPart>
   );

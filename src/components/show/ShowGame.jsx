@@ -70,6 +70,7 @@ export default function ShowGame({ show, room, ...game }) {
       <ShowPanel
         data={room.hostShow}
         names={names}
+        find={show.find}
         act={room.panel}
         where="host"
         live={about}

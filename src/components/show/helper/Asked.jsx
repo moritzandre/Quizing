@@ -12,7 +12,7 @@ import { SIDES, SMALL } from "../panel/looks.js";
 
 /** Where it is, and what is being asked, or comes next. */
 function linesOf({ present, stage, type, asking, waiting, standings }, t) {
-  if (stage === "lobby") return [present.quizTitle, t("start.lobby")];
+  if (stage === "lobby") return [present.quizTitle, t("show.panel.helper.lobbyDock")];
   if (waiting) return [t("start.facts", { rounds: present.total, n: standings.length }), present.quizTitle];
   const round = t("play.roundProgress", { n: (present.ri || 0) + 1, total: present.total || 1 });
   if (stage === "end") return [present.quizTitle, t("play.finalScores")];

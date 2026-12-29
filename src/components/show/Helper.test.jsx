@@ -62,6 +62,11 @@ const PLAYERS = [
   { id: "chat:mara", name: "Mara's chat", score: 5, color: "#0ea5e9", emoji: "chat", chat: "mara" },
 ];
 
+const KNOCKS = {
+  ...{ id: "kim", row: "kim", name: "Kim", role: "guest", standing: "waiting", word: "KIWI 42", channel: null },
+  ...{ color: "#a855f7", emoji: "robot", sound: false, ready: false, lag: null },
+};
+
 /* ---- the moments ---- */
 
 const AROUND = ["soon", "lobby", "start", "launch", "board", "standings", "recap", "end", "break", "ads"];
@@ -95,7 +100,11 @@ function roomAt(moment, { me, host, ...more } = {}) {
   };
   return {
     ...{ status: what === "offline" ? "error" : "connected", alive: what !== "gone", sealed: true, edition: "classic" },
-    ...{ launching: what === "launch", show: { title: "The Friday Show", lang: "en", cover: null }, signs: null },
+    ...{ launching: what === "launch", signs: null },
+    show: {
+      ...{ title: "The Friday Show", lang: "en", cover: null },
+      cast: PLAYERS.map(({ id, chat }) => ({ id, chat: !!chat, asks: false, together: false })),
+    },
     present: normalizePresent(sent(buildPresentQ(game))),
     live: {
       ...normalizeLive(
@@ -139,6 +148,22 @@ const words = (html) =>
 /** The same without gaps: a headline comes word by word, and the two words of a helper letter by letter. */
 const letters = (html) => words(html).replaceAll(" ", "");
 const NONSENSE = /\b(?:show|play|round|host|start|rule)\.[a-z]\w*|\{\w+\}|undefined|\bNaN\b|\[object/;
+/** What can be pressed: every button that isn't within something `inert`. */
+function pressable(html) {
+  const inert = [false]; // for every element that is still open
+  let names = "";
+  for (const { 1: closes, 2: tag, 3: about, 4: alone, index } of html.matchAll(
+    /<(\/?)(\w+)((?:[^>"]|"[^"]*")*?)(\/?)>/g,
+  )) {
+    if (closes) inert.pop();
+    else if (!alone) {
+      inert.push(inert.at(-1) || about.includes(' inert=""'));
+      if (tag === "button" && !inert.at(-1))
+        names += ` | ${words(html.slice(index, html.indexOf("</button>", index))).trim()}`;
+    }
+  }
+  return names;
+}
 
 /** The places where such a page stands: how wide they are, and whether OBS is around it. */
 const PLACES = {
@@ -216,6 +241,25 @@ describe("a helper who is in", () => {
     for (const type of ["whoknows", "toplist"])
       for (const place of Object.keys(PLACES))
         expect(words(drawIn(place, roomAt(`ask:${type}`))), `${place}, ${type}`).toContain(ANSWER);
+  });
+
+  it("reads how a round is played in a show, and not in a living room", () => {
+    const seen = (moment, more) => words(drawIn("a second monitor", roomAt(moment, more)));
+    expect(seen("intro:choice")).toMatch(/Round: choice.*Chat/);
+    expect(seen("intro:choice")).not.toContain("phone");
+    expect(seen("lobby")).toContain("No quiz is on right now. As soon as the host starts one");
+    expect(words(drawIn("a dock", roomAt("lobby")))).toContain("You start one in the studio");
+  });
+
+  it("can't press anything for the game while the host has another page open, but let people in", () => {
+    const cover = { card: "break", until: null };
+    for (const place of Object.keys(PLACES)) {
+      const can = (cover) => pressable(drawIn(place, roomAt("ask:choice", { host: { cover, guests: [KNOCKS] } })));
+      expect(can(cover), place).toMatch(/\| Reveal answer/);
+      expect(can(cover), place).toMatch(/\| Let in/);
+      expect(can({ ...cover, auto: true }), place).not.toContain("Reveal answer");
+      expect(can({ ...cover, auto: true }), place).toMatch(/\| Let in/);
+    }
   });
 
   it("can press nothing while the line is cut, or the host's", () => {

@@ -77,6 +77,9 @@ const EVENINGS = {
   refused: evening(TRUTHS[0], { link: "refused" }),
   break: evening(TRUTHS[0], { cover: { card: "break", until: until(90) } }),
   ads: evening(TRUTHS[0], { cover: { card: "ads", until: until(-5) } }),
+  away: evening(TRUTHS[0], { cover: { card: "break", until: null, auto: true } }),
+  over: evening(TRUTHS[0], { cover: { card: "thanks", until: null, auto: true } }),
+  full: evening(TRUTHS[0], { guests: [person("a", "Mira", "in"), person("b", "Ole", "in", { seated: false })] }),
   soon: evening(TRUTHS[0], { cover: { card: "soon", until: null } }),
   thanks: evening(TRUTHS[0], { cover: { card: "thanks", until: null } }),
   survey: evening(TRUTHS[0], { cover: { card: "survey", question: "Which game?", until: until(40) } }),
@@ -169,6 +172,24 @@ describe("the panel of a show", () => {
       const page = draw(where, EVENINGS.good, { ...question("text", true), stage: "end" });
       expect(differ(page, draw(where, EVENINGS.good, { ...at("end"), qKey: "0-0" })), where).toBe(null);
     }
+  });
+
+  it("only offers to go on where that helps: a card that nobody has put up would be back at once", () => {
+    for (const where of PLACES) {
+      const read = (evening) => words(draw(where, EVENINGS[evening], question(null)));
+      expect(read("break"), where).toContain("Go on");
+      expect(read("away"), where).toMatch(/As soon as it is, the quiz goes on by itself\..*3 min/);
+      expect(read("away"), where).not.toContain("Go on");
+      expect(read("thanks"), where).toContain("Take the card away");
+      expect(read("over"), where).toContain("until another quiz has been chosen");
+      expect(read("over"), where).not.toContain("Take the card away");
+    }
+  });
+
+  it("says how somebody gets a place at a full table", () => {
+    const read = (evening) => words(draw("host", EVENINGS[evening], question(null)));
+    expect(read("full")).toMatch(/has no place at the table.*When you send somebody away/);
+    expect(read("good")).not.toContain("When you send somebody away");
   });
 
   it("only says “not yet” as long as somebody can still answer", () => {

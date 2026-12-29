@@ -16,8 +16,8 @@ import { useStore } from "../useStore.js";
  * @param {object} page.room what useHostRoom returns
  * @param {object} page.game
  * @param {boolean} [page.takeOff] it starts as soon as this page is open
- * @returns {{stage: string, revealed: boolean, show: ?object, qKey: string, taken: boolean, review: boolean}} `live` of
- *   ShowPanel.jsx
+ * @returns {{stage: string, type: ?string, revealed: boolean, show: ?object, qKey: string, taken: boolean,
+ *   review: boolean}} `live` of ShowPanel.jsx
  */
 export function useAbout({ show, room, game, takeOff = false }) {
   const { key, live } = useStore(show);
@@ -32,6 +32,7 @@ export function useAbout({ show, room, game, takeOff = false }) {
   const qKey = questionKey(game);
   return {
     stage: isAtStart && flies ? "flight" : stage,
+    type: game.quiz.rounds[game.ri]?.type ?? null,
     revealed: !!revealed,
     show: key === `${game.id}/${qKey}` ? live : null, // (otherwise it is about the question before this one)
     qKey,

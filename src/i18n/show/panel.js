@@ -19,6 +19,9 @@ export const PANEL = {
     "show.panel.card.how": "This is what the viewers see. All clocks stand still.",
     "show.panel.card.howSoon": "This is what the viewers see.",
     "show.panel.card.away": "Take the card away",
+    "show.panel.card.break.auto":
+      "The page with the game isn't open right now. As soon as it is, the quiz goes on by itself.",
+    "show.panel.card.thanks.auto": "It stays up until another quiz has been chosen in the studio.",
     "show.panel.countdown": "Countdown to the start",
     "show.panel.howLong": "How long?",
     "show.panel.min": "{n} min",
@@ -151,6 +154,7 @@ export const PANEL = {
     "show.panel.news.notReady": "hasn't tried the buzzer yet",
     "show.panel.news.slow": "slow line, {n} ms",
     "show.panel.news.noPlace": "has no place at the table",
+    "show.panel.news.noPlace.how": "No more than ten fit. When you send somebody away, their place is free.",
     "show.panel.news.left": "has said goodbye",
     "show.panel.news.away": "is away right now",
     "show.panel.news.awayFor": "away for {time}",
@@ -216,6 +220,9 @@ export const PANEL = {
     // a helper who is in
     "show.panel.helper.window": "Quiz Night: for mods only",
     "show.panel.helper.panel": "Chats, guests and breaks",
+    "show.panel.helper.lobby":
+      "No quiz is on right now. As soon as the host starts one, you lead through it from here, too.",
+    "show.panel.helper.lobbyDock": "No quiz is on right now. You start one in the studio.",
     "show.panel.helper.never": "This page knows the answers. Never show it in a stream.",
     "show.panel.helper.neverDock":
       "This dock knows the answers. In OBS's settings (General), “Hide OBS windows from screen capture” keeps them out of the stream.",
@@ -242,6 +249,9 @@ export const PANEL = {
     "show.panel.card.how": "Das sehen die Zuschauer. Alle Uhren stehen still.",
     "show.panel.card.howSoon": "Das sehen die Zuschauer.",
     "show.panel.card.away": "Karte wegnehmen",
+    "show.panel.card.break.auto":
+      "Die Seite mit dem Spiel ist gerade nicht offen. Sobald sie es ist, geht es von allein weiter.",
+    "show.panel.card.thanks.auto": "Er bleibt stehen, bis im Studio ein anderes Quiz ausgesucht ist.",
     "show.panel.countdown": "Countdown bis zum Start",
     "show.panel.howLong": "Wie lange?",
     "show.panel.min": "{n} min",
@@ -368,6 +378,7 @@ export const PANEL = {
     "show.panel.news.notReady": "hat den Buzzer noch nicht probiert",
     "show.panel.news.slow": "langsame Leitung, {n} ms",
     "show.panel.news.noPlace": "hat keinen Platz am Tisch",
+    "show.panel.news.noPlace.how": "Mehr als zehn passen nicht. Schickst du jemanden weg, wird ein Platz frei.",
     "show.panel.news.left": "hat sich verabschiedet",
     "show.panel.news.away": "ist gerade weg",
     "show.panel.news.awayFor": "weg seit {time}",
@@ -428,6 +439,8 @@ export const PANEL = {
     "show.panel.door.over.why": "Danke fürs Mithelfen! Du kannst die Seite jetzt schließen.",
     "show.panel.helper.window": "Quiz Night: nur für Mods",
     "show.panel.helper.panel": "Chats, Gäste und Pausen",
+    "show.panel.helper.lobby": "Gerade läuft kein Quiz. Sobald der Host eins startet, führst du von hier aus mit.",
+    "show.panel.helper.lobbyDock": "Gerade läuft kein Quiz. Du startest es im Studio.",
     "show.panel.helper.never": "Diese Seite kennt die Antworten. Zeig sie nie im Stream.",
     "show.panel.helper.neverDock":
       "Dieses Dock kennt die Antworten. In den OBS-Einstellungen (Allgemein) hält „OBS-Fenster vor Bildschirmaufnahmen verbergen“ sie aus dem Stream.",
