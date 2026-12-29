@@ -8,8 +8,8 @@
    Nobody tells this file how many questions a round has. Phones don't hear
    about questions at all, and a TV may be switched on when half of the round
    is over. So a question brings the plants only a part of the way that is
-   left to them, and time alone makes them grow as well, only not quite until
-   they are ripe. Somebody who comes later finds them in the middle of it.
+   left to them, and time alone makes them ripe as well, only not so soon.
+   Somebody who comes later finds them in the middle of it.
 
    `plantBeds` paints (see farmPainter.js), `sow` says how a round begins,
    `tend` lets time go by, `hearInBeds` is told about the game, `drawFront`
@@ -36,9 +36,11 @@ const GROWN = { home: RIPE, midway: 2.7, sown: 0.5, bare: 0.5 };
 const PAUSE = 4;
 /** Which part of the way to ripe a question brings. */
 const QUESTION = 0.38;
-/** How far they get without questions, and how long they take for most of it (seconds). */
-const ALONE = 3.2;
-const PATIENCE = 70;
+/** So long they take for most of it without any questions (seconds): on a phone they are ripe after some four minutes. */
+const PATIENCE = 110;
+
+/** They stood here before anybody has sown anything: the wind doesn't bring them, it uncovers them. */
+const EARLY = ["sunflowerTall"];
 
 /** How many steps there are from dark to right beside a lamp: plants in the same light share their pictures. */
 const LIGHTS = 4;
@@ -80,6 +82,7 @@ function plantAt({ W, margin }, crop, x, y, stages, rnd) {
     top: y - sway[0].height + 1,
     sway,
     stages,
+    early: EARLY.includes(crop),
     phase: x * 0.045,
     late: rnd() * 0.95 - 0.6, // not all of them get up at the same time
     wave: (Math.abs(x - margin - W / 2) / W) * 0.7, // when joy reaches it
@@ -241,7 +244,7 @@ const stageOf = (garden, p) => clamp(Math.floor(garden.grown + p.late + 0.5), 0,
 /** Time goes by. @param {object} v The valley. @param {{t: number}} now @param {number} dt */
 export function tend(v, { t }, dt) {
   const { garden: g, plants, margin, crates } = v;
-  const alone = g.from + Math.max(0, ALONE - g.from) * (1 - Math.exp((g.sown - t) / PATIENCE));
+  const alone = g.from + (RIPE - g.from) * (1 - Math.exp((g.sown - t) / PATIENCE));
   const goal = g.harvest ? RIPE + 0.2 : Math.max(g.goal, alone);
   g.grown += (goal - g.grown) * (1 - Math.exp(-dt * (g.harvest ? 7 : 0.9)));
   for (const crate of crates) crate.got = 0;
@@ -254,8 +257,8 @@ export function tend(v, { t }, dt) {
         crate.got++;
         crate.last = Math.max(crate.last, landed);
       }
-    } else if (t > g.outAt(p.x - margin)) stage = stageOf(g, p);
-    else if (g.windy && p.stage !== undefined) continue;
+    } else if (t > g.outAt(p.x - margin) || (p.early && p.stage === undefined)) stage = stageOf(g, p);
+    else if ((p.early || g.windy) && p.stage !== undefined) continue;
     if (stage === p.stage) continue;
     // whoever sees them for the first time doesn't see them jump
     p.since = p.stage === undefined ? -9 : t;
@@ -267,10 +270,10 @@ export function tend(v, { t }, dt) {
 export function hearInBeds(v, kind, t) {
   const { garden: g } = v;
   if (kind === "advance") {
-    const goal = g.goal + (RIPE - g.goal) * QUESTION;
     // (only a TV that has tried out its sound had its harvest in the middle of a round)
+    const soFar = g.harvest ? g.goal : Math.max(g.goal, g.grown);
     if (g.harvest) v.garden = newGarden("sown", t);
-    v.garden.goal = goal;
+    v.garden.goal = soFar + (RIPE - soFar) * QUESTION;
   }
   if (kind === "correct") g.cheer = t;
   if (kind === "fanfare" && !g.harvest) g.harvest = t;
@@ -279,7 +282,7 @@ export function hearInBeds(v, kind, t) {
 /** With reduced motion nobody sees anything grow: whatever is under way is finished already. */
 export function skipAhead(v, now) {
   const { garden: g } = v;
-  g.grown = g.goal;
+  g.grown = Math.max(g.goal, g.grown);
   if (g.harvest) g.harvest = -Infinity;
   sow(v, { ...g, outAt: () => -Infinity, windy: false }, now);
 }

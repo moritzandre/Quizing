@@ -263,17 +263,7 @@ const SUNFLOWER_BUD = [
   "   334   ",
 ];
 
-/** The top of a stalk that still grows. */
-// prettier-ignore
-const TIP = [
-  "  1 2  ",
-  " 12223 ",
-  "1223334",
-  " 23344 ",
-  "  344  ",
-];
-
-/** The leaves of a sunflower that grows taller than a man: [which one, x, how far up on its stalk]. */
+/** The leaves of a sunflower that is taller than a man: [which one, x, how far up on its stalk]. */
 const UP_THE_STALK = [
   ["left", 2, 6],
   ["bigRight", 9, 11],
@@ -284,17 +274,13 @@ const UP_THE_STALK = [
   ["bigLeft", 0, 34],
 ];
 
-/** One of those, h pixels high: only the stalk gets longer, a leaf stays where it is. `top` is `x` from the left. */
-const tallSunflower = (h, top, x) => ({
+/** One of those, h pixels high. When it grows, only the stalk gets longer: a leaf stays where it is. */
+const tallSunflower = (h) => ({
   size: [15, h],
   parts: [
-    [column("34", h - top.length + 1), 7, top.length - 1],
-    ...UP_THE_STALK.filter(([, , up]) => up <= h - top.length + 1).map(([which, at, up]) => [
-      LEAVES[which],
-      at,
-      h - up,
-    ]),
-    [top, x, 0],
+    [column("34", h - 12), 7, 12],
+    ...UP_THE_STALK.filter(([, , up]) => up <= h - 12).map(([which, x, up]) => [LEAVES[which], x, h - up]),
+    [SUNFLOWER_HEAD, 1, 0],
   ],
 });
 
@@ -1395,16 +1381,10 @@ export const ART = {
     fruit: SUNFLOWER_CUT,
   },
 
-  // for the corners of the valley
+  // For the corners of the valley: they say which season it is, so they are in bloom from the beginning and only get taller.
   sunflowerTall: {
     ink: SUNFLOWER_INK,
-    stages: [
-      tallSunflower(24, TIP, 4),
-      tallSunflower(31, TIP, 4),
-      tallSunflower(38, TIP, 4),
-      tallSunflower(45, SUNFLOWER_BUD, 3),
-      tallSunflower(50, SUNFLOWER_HEAD, 1),
-    ],
+    stages: [38, 41, 44, 47, 50].map(tallSunflower),
     fruit: SUNFLOWER_CUT,
   },
 
