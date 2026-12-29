@@ -6,6 +6,7 @@ import { createDoor } from "./door.js";
 
 const HOUR = 60 * 60_000;
 let clock = 0;
+let drawn = 0; // so often something has been left to chance
 let written = null;
 let said = [];
 let told = [];
@@ -35,7 +36,7 @@ const open = () =>
       createHostLock,
       mayPass: (_from, message) => (message.type === "nonsense" ? null : message),
       now: () => clock,
-      random: (n) => new Uint8Array(n).fill(7),
+      random: (n) => new Uint8Array(n).fill(++drawn),
     },
   );
 
@@ -46,6 +47,7 @@ const anyName = () => false; // (a filter that refuses none)
 const standing = (door) => Object.fromEntries(door.get().guests.map((one) => [one.name, one.standing]));
 
 beforeEach(() => {
+  drawn = 0;
   clock = 1_800_000_000_000;
   written = null;
   said = [];
@@ -347,7 +349,6 @@ describe("going", () => {
     const door = open();
     door.hear(knock("Mia"), guest("a"));
     door.admit("a");
-    const { cam } = door.get().guests[0];
     const there = () => door.get().guests.map((one) => [one.standing, one.left]);
     door.hear({ type: "leave" }, guest("a"));
     expect(there()).toEqual([["away", true]]);
@@ -363,7 +364,7 @@ describe("going", () => {
     expect(open().lock.seats).toEqual([]); // (nobody is in without having been let in)
     expect(open().get().guests).toMatchObject([{ id: "a", row: "a", standing: "away", left: true }]);
     door.admit("a");
-    expect(door.get().guests[0]).toMatchObject({ row: "a", cam, standing: "in", left: false });
+    expect(door.get().guests[0]).toMatchObject({ row: "a", standing: "in", left: false });
   });
 
   it("sends off whoever still waits with an old link, but not those with a link of another kind", () => {
@@ -407,6 +408,78 @@ describe("going", () => {
     expect(standing(open())).toEqual({ Mia: "away" });
     clock += 13 * HOUR;
     expect(open().get().guests).toEqual([]);
+  });
+});
+
+describe("the guests' cameras", () => {
+  const says = (camOn) => ({ type: "seat", sound: true, ready: "", lag: null, camOn });
+  /** Three of them are in, and Mia's camera is on. */
+  const evening = () => {
+    const door = open();
+    for (const name of ["Mia", "Tom", "Eve"]) {
+      door.hear(knock(name), guest(name));
+      door.admit(name);
+    }
+    door.hear(says(true), guest("Mia"));
+    return door;
+  };
+  const camOf = (door, name) => door.get().guests.find((one) => one.name === name).cam;
+  const isOn = (door) =>
+    door
+      .get()
+      .guests.filter((one) => one.camOn)
+      .map((one) => one.name);
+
+  it("are on as long as their own pages say so, whatever comes in under their ids", () => {
+    const door = evening();
+    expect(isOn(door)).toEqual(["Mia"]);
+    door.hear({ type: "seat", gone: true }, guest("Mia"));
+    expect(isOn(door)).toEqual([]);
+    door.hear(says(true), guest("Mia"));
+    expect(isOn(door)).toEqual(["Mia"]);
+    const again = open(); // (the host's page is loaded anew: it has to hear it once more)
+    expect(isOn(again)).toEqual([]);
+    expect(camOf(again, "Mia")).toBe(camOf(door, "Mia"));
+    again.hear(says(true), guest("Mia"));
+    expect(isOn(again)).toEqual(["Mia"]);
+    clock += SCREEN_LIFE + 1;
+    again.tick();
+    expect(isOn(again)).toEqual([]);
+  });
+
+  it("are somewhere else as soon as somebody has gone who knew where they are", () => {
+    const ways = {
+      "sent away": (door) => door.dismiss("Eve"),
+      "gone home": (door) => door.hear({ type: "leave" }, guest("Eve")),
+      "here with another device": (door) => {
+        door.hear(knock("Eve"), guest("phone"));
+        door.admit("phone", "Eve");
+      },
+      "an old link of the picture": (door) => door.renew("picture"),
+    };
+    for (const [way, go] of Object.entries(ways)) {
+      const door = evening();
+      const before = ["Mia", "Tom", "Eve"].map((name) => camOf(door, name));
+      go(door);
+      const now = door.get().guests.map(({ cam }) => cam);
+      expect(new Set([...before, ...now]).size, way).toBe(before.length + now.length);
+      expect(isOn(door), way).toEqual([]); // (so nobody is seen before their page has heard of it)
+      expect(open().get().guests, way).toMatchObject(now.map((cam) => ({ cam }))); // (also after a reload)
+      written = null;
+    }
+  });
+
+  it("stay where they are whoever else comes, waits, or loses the connection", () => {
+    const door = evening();
+    const before = camOf(door, "Mia");
+    door.hear(knock("Bot"), guest("bot"));
+    door.dismiss("bot");
+    door.hear(knock("Ben"), guest("ben"));
+    door.hear({ type: "leave" }, guest("ben"));
+    door.hear({ type: "seat", gone: true }, guest("Tom"));
+    door.renew("guest");
+    expect(camOf(door, "Mia")).toBe(before);
+    expect(isOn(door)).toEqual(["Mia"]);
   });
 });
 

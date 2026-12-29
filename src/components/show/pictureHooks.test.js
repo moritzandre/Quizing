@@ -6,6 +6,7 @@ import { using } from "../noPage.js";
 import { roomAt } from "./picture/testRoom.js";
 import { useLeaving } from "./picture/useLeaving.js";
 import { LENGTH, useMoment } from "./picture/useMoment.js";
+import { useLinger } from "./picture/useLinger.js";
 import { useNewPlace } from "./picture/useNewPlace.js";
 import { useSaying } from "./picture/useSaying.js";
 import { useSteps } from "./picture/useSteps.js";
@@ -171,6 +172,36 @@ describe("cameras", () => {
     expect(page.now).toBe("1");
     await wait(60);
     expect(page.now).toBe("2");
+    await page.leave();
+  });
+});
+
+describe("a guest's word that it is their camera", () => {
+  const word = (on) => trying((yes) => useLinger(yes, 3000), on);
+
+  it("isn't taken for granted, not even for a moment", async () => {
+    const { page, wait, give } = await word(false);
+    expect(page.now).toBe(false);
+    await wait(2900);
+    expect(page.now).toBe(false);
+    await give(true);
+    expect(page.now).toBe(true);
+    await page.leave();
+  });
+
+  it("still counts while the host's page is loaded again, and no longer than that", async () => {
+    const { page, wait, give } = await word(true);
+    await give(false);
+    await wait(2900);
+    expect(page.now).toBe(true);
+    await give(true);
+    await wait(9000);
+    expect(page.now).toBe(true);
+    await give(false);
+    await wait(2990);
+    expect(page.now).toBe(true);
+    await wait(10);
+    expect(page.now).toBe(false);
     await page.leave();
   });
 });

@@ -76,7 +76,7 @@ const INSIDE = {
     buzz: message({ qKey, opened: text(20), step: number(1000), ms }, "qKey"),
     pin: message({ qKey, lat: number(90), lng: number(540) }, "qKey", "lat", "lng"),
     answer: message({ qKey, value }, "qKey", "value"),
-    seat: message({ sound: yesNo, ready: text(80), lag: ms, gap: yesNo, gone: yesNo }),
+    seat: message({ sound: yesNo, ready: text(80), lag: ms, gap: yesNo, camOn: yesNo, gone: yesNo }),
     stage: message({ key: like(/^[\w-]{22}$/) }, "key"),
     leave: message({}),
   },

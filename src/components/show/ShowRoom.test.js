@@ -291,6 +291,25 @@ describe("who is at the table", () => {
   });
 });
 
+describe("the guests' cameras", () => {
+  it("are in the picture if the host gets them that way, and say whether they are on", async () => {
+    const guests = [person("tom", { cam: "Tom1", camOn: true }), person("eva", { cam: "Eva1", camOn: false })];
+    const cams = async (settings) => {
+      const e = await evening({ guests, settings });
+      const [, { cast }] = e.heard("pushShow").at(-1);
+      await e.it.leave();
+      return cast.filter(({ cam, camOn }) => cam || camOn).map(({ name, cam, camOn }) => [name, cam, camOn]);
+    };
+    const all = [
+      ["tom", "Tom1", true],
+      ["eva", "Eva1", false],
+    ];
+    expect(await cams({ cameras: "all", cams: "ninja" })).toEqual(all);
+    expect(await cams({ cameras: "all", cams: "obs" })).toEqual([]);
+    expect(await cams({ cameras: "mine", cams: "ninja" })).toEqual([]);
+  });
+});
+
 describe("a chat that sits out", () => {
   it("does so until further notice: now, and in the next game", async () => {
     const e = await evening();

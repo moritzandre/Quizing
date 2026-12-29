@@ -117,6 +117,7 @@ export const showState = form({
       together: yes, // a streamer whose chat plays along, both in one row
       off: yes, // this chat sits out until further notice
       cam: like(/^[A-Za-z0-9_]{1,64}$/), // an id of VDO.Ninja, never an address: null = the camera lies under the page
+      camOn: yes, // their own page says that it is on. Whatever else comes in under that id isn't theirs
       gap: yes, // a guest whose own picture leaves room for their camera
     }),
   ),

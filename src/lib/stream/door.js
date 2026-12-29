@@ -93,9 +93,9 @@ function recall(raw, { now, random }) {
  * @param {{createHostLock: Function, mayPass: Function, now?: () => number, random?: (n: number) => Uint8Array}} parts
  * @returns what is explained below; `lock` = what the room is opened with, `get()` = {links, guests, picture}, see
  *   `host.show` in payload.js. A guest's `row` is their place at the table, whichever device they come with, `cam` the
- *   id under which they may show their camera, `gap` = the picture on their own stream leaves room for it, `invited` =
- *   the host has let them in in person, `left` = they have said goodbye (their place is kept: they may come back, with
- *   another device as well). `picture.upright` = there are only upright ones
+ *   id under which they may show their camera, `camOn` = their page says that they do, `gap` = the picture on their own
+ *   stream leaves room for it, `invited` = the host has let them in in person, `left` = they have said goodbye (their
+ *   place is kept: they may come back, with another device as well). `picture.upright` = there are only upright ones
  */
 export function createDoor(
   { memory, onChange },
@@ -107,7 +107,7 @@ export function createDoor(
     counts: kept.counts,
     seats: kept.seats.filter((seat) => !seat.left),
   });
-  const gone = { sound: false, ready: "", lag: null, at: -Infinity };
+  const gone = { sound: false, ready: "", lag: null, camOn: false, at: -Infinity };
   const people = new Map(kept.seats.map((seat) => [seat.id, { ...seat, ...gone, standing: "away" }]));
   const turnedAway = new Map(kept.refused.map((id) => [id, now()])); // id -> when
   // The pages with the picture: id -> { inside, onAir, upright, sound, lacks, at }. `inside` = in OBS, `sound` = it makes
@@ -130,7 +130,9 @@ export function createDoor(
   const about = (one) => {
     const { id, row, cam, gap, role, standing, name, channel, color, emoji, sound, ready, lag, invited, left } = one;
     const face = { name, channel, color, emoji };
-    return { id, row, cam, gap, role, standing, ...face, sound, ready, lag, invited, left, word: lock.word(id) };
+    const camOn = one.camOn && standing === "in"; // (nobody speaks for it any more once their page is silent)
+    const camera = { cam, camOn, gap };
+    return { id, row, ...camera, role, standing, ...face, sound, ready, lag, invited, left, word: lock.word(id) };
   };
   const look = () => {
     const open = [...pictures.values()];
@@ -173,6 +175,13 @@ export function createDoor(
     });
   remember();
 
+  /**
+   * Whoever is in gets to know under which ids the cameras of all the others are. When somebody goes, they could still
+   * look at them, or send something else in their place. So whenever the lock gets another key (seal.js), the cameras
+   * get other ids, and every guest's page has to say anew that theirs is on.
+   */
+  const moveCameras = () => people.forEach((one) => Object.assign(one, { cam: camera(random), camOn: false }));
+
   const letIn = (one, byHost) => {
     Object.assign(one, { standing: "in", had: false, invited: one.invited || byHost });
     remember(); // (first: whoever is told that they are in stays in, whatever happens to this page)
@@ -183,14 +192,15 @@ export function createDoor(
     const one = people.get(id);
     if (!one || one.left) return;
     // The same person with another device: they get their place at the table back, and the old device loses it. (Nobody
-    // gets the place of a helper that way, or of somebody who hasn't got one.)
+    // gets the place of a helper that way, or of somebody who hasn't got one. The camera isn't part of it: what somebody
+    // has said yes to on the old device doesn't count on the new one, nor the other way round.)
     const other = as === id ? null : people.get(as);
     const before = other?.role === one.role && other.standing !== "waiting" ? other : null;
     if (isInside(one) && !before && one.invited) return;
     if (before) {
       one.row = before.row;
-      one.cam = before.cam;
       people.delete(as);
+      if (isInside(before)) moveCameras();
       lock.dismiss(as);
     }
     turnedAway.delete(id);
@@ -198,7 +208,9 @@ export function createDoor(
   };
 
   const dismiss = (id) => {
+    const wasInside = isInside(people.get(id));
     if (!people.delete(id)) return;
+    if (wasInside) moveCameras();
     turnedAway.delete(id); // (so that it comes last in the list)
     turnedAway.set(id, now());
     remember();
@@ -229,6 +241,7 @@ export function createDoor(
     const wasInside = isInside(one);
     if (wasInside || one.had) Object.assign(one, { ...gone, standing: "away", left: true, had: false, stage: null });
     else people.delete(one.id);
+    if (wasInside) moveCameras();
     remember();
     if (wasInside) lock.dismiss(one.id, { goodbye: true });
     changed();
@@ -287,7 +300,8 @@ export function createDoor(
       if (msg.type === "seat" && standing === "in") {
         const { gap } = one;
         const lag = roughly(numOrNull(msg.lag));
-        update(one, { standing, sound: !!msg.sound, ready: str(msg.ready), lag, gap: msg.gap ?? gap });
+        const theirs = { gap: msg.gap ?? gap, camOn: !!msg.camOn };
+        update(one, { standing, sound: !!msg.sound, ready: str(msg.ready), lag, ...theirs });
         if (one.gap !== gap) remember();
       } else update(one, { standing });
       if (msg.type === "stage" && one.stage !== msg.key) {
@@ -332,6 +346,7 @@ export function createDoor(
       if (kind === "picture") {
         pictures.clear();
         seen = null; // (with this link it hasn't been anywhere yet)
+        moveCameras();
       }
       remember();
       lock.renew(kind);

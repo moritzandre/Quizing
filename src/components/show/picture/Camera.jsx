@@ -6,7 +6,9 @@
    who sends their picture through VDO.Ninja. In front of it are two shutters
    with the avatar on them. They only open when there is something to see: in
    a preview, in a break, or when a guest's camera fails, the place looks as
-   if it were meant to be like that.
+   if it were meant to be like that. And only when it is theirs: VDO.Ninja
+   takes a picture from anybody who knows the id, and everybody in the show
+   does. So the guest's own page has to say that it is sending.
    ==================================================================== */
 
 import { useEffect, useReducer, useRef, useState } from "react";
@@ -16,14 +18,18 @@ import { useEdition } from "../../EditionProvider.jsx";
 import { Avatar } from "../../ui.jsx";
 import { useLong } from "../useLong.js";
 import { shutterOf } from "./shutters.js";
+import { useLinger } from "./useLinger.js";
 
 /** So long (ms) after a line has come about there is a picture, even if we don't hear of it. */
 const LATE = 3000;
+/** So long (ms) a guest's word still counts: a host's page that has been loaded again has to hear it anew. */
+const WORD = 1000;
 
-/** A guest's camera. `onSeen` = whether there is anything to see of it. */
-function Ninja({ id, onSeen }) {
+/** A guest's camera. `on` = they say that they are sending, `onSeen` = whether there is anything to see of it. */
+function Ninja({ id, on, onSeen }) {
   const frame = useRef(null);
   const [lines, hear] = useReducer(watched, {});
+  const theirs = useLinger(on, WORD);
   useEffect(() => {
     const listen = ({ origin, source, data }) => {
       if (origin !== NINJA || source !== frame.current?.contentWindow) return;
@@ -34,7 +40,7 @@ function Ninja({ id, onSeen }) {
   }, []);
   const all = Object.values(lines);
   const late = useLong(all.length > 0, LATE);
-  const seen = all.some(({ picture, covered }) => (picture || late) && !covered);
+  const seen = theirs && all.some(({ picture, covered }) => (picture || late) && !covered);
   useEffect(() => {
     onSeen(seen);
     return () => onSeen(false);
@@ -87,15 +93,16 @@ function Shutters({ who, width, height, shown, i = 0 }) {
  */
 export default function Camera({ who, i, width, height, open }) {
   const [seen, setSeen] = useState(false);
-  const { cam } = who;
+  const { cam, camOn } = who;
   return (
     <div className="relative" style={{ width: width + 2 * FRAME, height: height + 2 * FRAME }}>
       <div className="absolute overflow-hidden" style={{ left: FRAME, top: FRAME, width, height }}>
         {/* (behind a phone that is held upright there is room on both sides, and a line that breaks leaves nothing at all
             for a few seconds before we hear of it) */}
         {cam && <Shutters who={who} width={width} height={height} shown={false} />}
-        {/* (what stands behind the # of an address doesn't load a frame again, so another id needs another one) */}
-        {cam && <Ninja key={cam} id={cam} onSeen={setSeen} />}
+        {/* (what stands behind the # of an address doesn't load a frame again, so another id needs another one. And what
+            somebody has said about the old one says nothing about the new one) */}
+        {cam && <Ninja key={cam} id={cam} on={camOn} onSeen={setSeen} />}
         <Shutters who={who} width={width} height={height} shown={open && (!cam || seen)} i={i} />
       </div>
       <span className="qn-air-frame absolute inset-0" />

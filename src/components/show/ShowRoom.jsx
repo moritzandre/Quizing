@@ -131,7 +131,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
     const cam = settings.cameras === "all" && settings.cams === "ninja" ? guest?.cam : null;
     const own = isChat({ id, chat });
     return {
-      ...{ id, name, color, emoji, channel, cam, gap: guest?.gap },
+      ...{ id, name, color, emoji, channel, cam, camOn: !!cam && guest.camOn, gap: guest?.gap },
       ...{ missing: channels[channel]?.state === "missing", off: off.includes(chat) },
       ...{ host: mine, chat: own, together: !!chat && !own },
     };
