@@ -450,7 +450,7 @@ export function hangBunting(canvas, { W, sub }) {
     rest: null, // what it shows then stays on the canvas
     run() {
       if (!still) began = performance.now() / 1000; // the wind blows on from one page to the next
-      me.rest = playCanvas(canvas, W, DROP, draw, { sub, still: 0 });
+      me.rest = playCanvas(canvas, W, DROP, draw, { sub, still: 0, isCalm: () => mode === "idle" });
     },
   };
   const before = buntings.at(-1);

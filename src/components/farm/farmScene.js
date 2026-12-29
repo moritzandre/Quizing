@@ -418,6 +418,8 @@ const stage = createStage({
     if (place === "road") ride.pose(scenery, farm);
     return () => (now.still = false);
   },
+  // it paints the next season or the feast, or shows two seasons at once
+  isBusy: () => !!(gust || coming || (next && !next.ready) || party?.job),
 });
 
 let attached = 0;
