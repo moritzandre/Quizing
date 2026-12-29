@@ -501,6 +501,19 @@ export function mixColours(look, night) {
 /** What lamplight makes of a colour: `now` = how it looks without, `day` = by day, `l` = how much of it there is. */
 const lamplit = (now, day, l) =>
   mixed(now, [Math.min(255, day[0] * 1.12 + 12), Math.min(255, day[1] * 0.84 + 6), day[2] * 0.52], l * 0.92);
+/** What lies under snow in winter; at other times of the year they are green or brown. */
+const GROUND = new Set(["snow", "grass", "path", "roof", "field1", "field2", "field3", "field4", "field5"]);
+/**
+ * The same for snow. Where yellow light and blue snow meet, half and half, they would make grey, and it would look like
+ * sand. So it turns rose there, and right beside the lamp it is cream rather than orange.
+ */
+function snowByLamp(now, day, l) {
+  const white = clamp((day[0] - 120) / 90, 0, 1) * clamp(1 + (day[2] - day[0]) / 14, 0, 1);
+  if (!white) return lamplit(now, day, l);
+  const light = [Math.min(255, day[0] * 1.12 + 12), day[1] * (0.84 + 0.05 * white) + 6, day[2] * (0.52 + 0.14 * white)];
+  const rose = white * Math.sin(l * Math.PI);
+  return mixed(now, light, l * 0.92).map((v, i) => clamp(v + [30, 0, 10][i] * rose, 0, 255));
+}
 
 /**
  * Turn a sheet into a picture, a few rows at a time.
@@ -523,8 +536,9 @@ export function* develop(s, { day, own, look }, { far = 0, mist, glow, rows } = 
     const f = fog / FOG;
     const list = new Uint32Array(COUNT);
     for (let i = 1; i < COUNT; i++) {
-      let c = lit ? lamplit(own[i], day[i], lit / LIT) : own[i];
-      const shines = SHINES.has(NAMES[Math.floor((i - 1) / TONES)]);
+      const name = NAMES[Math.floor((i - 1) / TONES)];
+      let c = lit ? (GROUND.has(name) ? snowByLamp : lamplit)(own[i], day[i], lit / LIT) : own[i];
+      const shines = SHINES.has(name);
       c = mixed(c, haze, clamp(shines ? f * 0.45 : f, 0, 1));
       list[i] = pack(Math.round(c[0]), Math.round(c[1]), Math.round(c[2]));
     }
@@ -619,7 +633,8 @@ export function inLight({ w, h, px }, { day, own, inThisLight }, glow = 0, flame
     const key = flame || hex + level;
     if (!known.has(key)) {
       const [now, light] = flame ? [rgb(flame)] : toneOf(hex);
-      known.set(key, pack(...(level ? lamplit(now, light, level / LIT) : now).map(Math.round)));
+      const byLamp = CAPS[hex] ? snowByLamp : lamplit;
+      known.set(key, pack(...(level ? byLamp(now, light, level / LIT) : now).map(Math.round)));
     }
     buf[i] = known.get(key);
   });

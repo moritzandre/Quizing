@@ -512,8 +512,8 @@ function* paint(scene) {
   scene.stars = night ? scatterStars(scene, look.stars || 0) : [];
   scene.clouds = [];
   const thunder = night && season.key === "wheat";
-  for (const [i, [cw, ch, kind]] of (look.clouds?.shapes || []).entries()) {
-    const shape = yield* shapeCloud(cw * k, ch * k, kind, 60 + i * 7 + season.key.length);
+  for (const [i, [cw, ch, kind, seed = 60 + i * 7 + season.key.length]] of (look.clouds?.shapes || []).entries()) {
+    const shape = yield* shapeCloud(cw * k, ch * k, kind, seed);
     const { tones, dim } = look.clouds;
     scene.clouds.push({ picture: dressCloud(shape, tones, dim), lit: thunder && dressCloud(shape, FLASH) });
     yield;

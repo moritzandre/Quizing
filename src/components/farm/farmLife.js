@@ -98,6 +98,14 @@ const WINGS = [
     [3, 1, 1],
   ],
 ];
+/** How far each of a small flock is from its middle. */
+const FLOCK = [
+  [25, 3],
+  [9, -7],
+  [-1, 8],
+  [-15, -1],
+  [-34, 6],
+];
 /** @param {number} beat 1 = wings up … −1 = wings down */
 function bird(ctx, x, y, beat) {
   for (const [dx, dy, wide] of WINGS[beat > 0.35 ? 0 : beat > -0.35 ? 1 : 2]) ctx.fillRect(x + dx, y + dy, wide, 1);
@@ -129,16 +137,18 @@ function drawBirds(ctx, v, now) {
       // a few quick strokes, then they glide
       bird(ctx, snap(x), snap(y), wrap(t * 0.4 + rand(i, 5), 1) < 0.4 ? Math.sin(t * 22 + i) : 0);
     }
-  } else if (season.time !== "winter")
-    for (let i = 0; i < 4; i++) {
-      const x = wrap(t * (5 + i) + W * (0.62 + i * 0.03), W + 90) - 40;
+  } else if (season.time !== "winter") {
+    // a few that belong together: sometimes one is ahead, sometimes another one
+    const x = wrap((t - START) * 6 * k + W * 0.32 + 60, W + 120) - 60;
+    const y = H * 0.31 + Math.sin(t * 0.13) * 6 * k;
+    for (const [i, [dx, dy]] of FLOCK.entries())
       bird(
         ctx,
-        snap(x),
-        snap(H * (0.3 + i * 0.022) + Math.sin(t * 0.5 + i) * 3),
+        snap(x + (dx + Math.sin(t * 0.23 + i * 2.1) * 5) * k),
+        snap(y + (dy + Math.sin(t * 0.41 + i * 1.7) * 3) * k),
         Math.sin(t * 6 + i * 2) * smooth(0.2, 0.5, wrap(t * 0.2 + i * 0.3, 1)),
       );
-    }
+  }
 }
 
 /** A star falls: one every few seconds, somewhere else each time. */
