@@ -12,7 +12,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * @param {?object} on Who wants to know; null = nobody, and nothing is done.
- * @param {(qKey: string) => void} on.there
+ * @param {(qKey: string, open: number) => void} on.there … with as many hints or clues as are `open` by then
  * @param {() => void} on.heard A clip has begun to sound here (or would, if it wasn't silent on this page).
  * @param {(what: "clip"|"picture"|"click") => void} [on.failed] Something can't be played or shown. "click" = the browser
  *   lets nothing sound here before somebody has clicked or pressed a key.
@@ -30,7 +30,7 @@ export default function useThere(on, qKey, parts, open) {
     const now = `${qKey} ${open}`;
     if (!on || !qKey || said.current === now || !parts.every((part) => got.current.parts.has(part))) return;
     said.current = now;
-    on.there(qKey);
+    on.there(qKey, open);
   };
   useEffect(() => say.current());
 

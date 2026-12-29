@@ -46,7 +46,7 @@ function HintPicture({ src, onThere, onFailed, ...look }) {
  * @param {string} [props.place] What the place on a map is called. Only once the answer is out: the name
  *   would often give it away.
  * @param {() => number} [props.hostNow] See MediaPlayer, and so for the next three.
- * @param {() => void} [props.onThere] The picture can be seen, or the clip can be played.
+ * @param {(n: number) => void} [props.onThere] The picture can be seen, or the clip can be played.
  * @param {(whole: number, place: number, n: number) => void} [props.onHeard]
  * @param {(what: "picture"|"clip"|"click") => void} [props.onFailed]
  */
@@ -89,7 +89,7 @@ export default function HintMedia({
           transport={transportOf(transport, n)}
           hostNow={hostNow}
           onTransport={onTransport && ((action) => onTransport(action, n))}
-          onThere={onThere}
+          onThere={onThere && (() => onThere(n))}
           onHeard={onHeard && ((whole, second) => onHeard(whole, second, n))}
           onFailed={onFailed}
           controls={!!onTransport}

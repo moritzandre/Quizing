@@ -12,11 +12,17 @@
    hears a clip when the button is pressed.
 
    It goes by the clock and asks no player, except how long a song is that is
-   played to its end. Framework-free.
+   played to its end. And a clip that has only just been opened, with a hint
+   or clue, begins when everybody has it: until then nobody could load it.
+   Framework-free.
    ==================================================================== */
 
 import { LEAD, isTimed } from "../clipTime.js";
 import { clipEnd, isClip } from "../model.js";
+import { after } from "../ticker.js";
+
+/** Longer than this (ms) nobody is waited for who doesn't have a clip yet. */
+const PATIENCE = 3000;
 
 /** How long a part is (s). Without a last second it goes on for as long as there is something. */
 const lengthOf = (start, end) => (end > (start || 0) ? end - (start || 0) : Infinity);
@@ -24,9 +30,11 @@ const lengthOf = (start, end) => (end > (start || 0) ? end - (start || 0) : Infi
 /** @param {{now?: () => number}} [clock] ms since 1970 */
 export function createClips({ now = Date.now } = {}) {
   let key = null; // the question that all of this is about
-  let shared = false; // somebody plays from home
+  let shared = false; // somebody plays from home …
+  let everybody = false; // … and all of them have what is open
   let last = null; // the clip that was operated last: its place among the cards, or null = the round's own
   let clips = new Map(); // place → { pos, since, part, whole }: `pos` seconds heard at `since`, or for good if it's null
+  let fresh = null; // one that waits for its players: { at, begin, here (the host's own has it), stop }
 
   const clip = (at) => {
     if (!clips.has(at)) clips.set(at, { pos: 0, since: null, part: Infinity, whole: Infinity });
@@ -37,6 +45,10 @@ export function createClips({ now = Date.now } = {}) {
   const isOver = (c) => heard(c) >= end(c) - 0.05;
   const halt = (c) => Object.assign(c, { pos: heard(c), since: null });
   const said = (c) => ({ at: last, pos: Math.round(c.pos * 1000) / 1000, t: c.since ?? now() });
+  const wait = (next) => {
+    fresh?.stop();
+    fresh = next;
+  };
 
   return {
     /**
@@ -46,6 +58,7 @@ export function createClips({ now = Date.now } = {}) {
      * @returns {?{at: ?number, pos: number, t: number}} what goes into `transport` besides; null = nobody is at home
      */
     press(action, at = null) {
+      wait(null);
       const which = action === "pause" ? (at ?? last) : at;
       if (which !== last) halt(clip(last)); // (when one begins, the other one stops)
       last = which;
@@ -62,7 +75,24 @@ export function createClips({ now = Date.now } = {}) {
     },
 
     /**
-     * The host's own player has begun to sound.
+     * A hint or clue with a clip has been opened. It begins as soon as everybody has it, unless a button is pressed before.
+     * @param {number} at
+     * @param {() => void} begin presses "restart"
+     */
+    opens(at, begin) {
+      everybody = false; // (until we hear otherwise: this one is new)
+      wait({ at, begin, here: false, stop: after(PATIENCE, begin) });
+    },
+
+    /** The host's own player can play that one now. @param {?number} [at] */
+    there(at = null) {
+      if (!fresh || fresh.at !== at) return;
+      fresh.here = true;
+      if (everybody) fresh.begin();
+    },
+
+    /**
+     * The host's own player has begun to sound, or has been moved to another place.
      * @param {?number} at
      * @param {number} [whole] how long (s) the clip is if nothing stops it, from where its part begins
      * @param {number} [place] where it is
@@ -71,7 +101,7 @@ export function createClips({ now = Date.now } = {}) {
       const c = clip(at);
       if (whole > 0) c.whole = whole;
       // (without a common start it has begun when it could)
-      if (!shared && c.since != null) Object.assign(c, { pos: place, since: now() });
+      if (!shared) Object.assign(c, { pos: place, since: c.since == null ? null : now() });
     },
 
     /**
@@ -83,27 +113,33 @@ export function createClips({ now = Date.now } = {}) {
      * @param {boolean} is.revealed
      * @param {object[]} is.cards the open hints or clues, or what comes with a tile (`openCards`)
      * @param {boolean} is.shared somebody plays from home
+     * @param {boolean} is.everybody … and all of them have what the question shows
      * @param {{n: number, action: string, at: ?number}} is.transport what was said last
      * @returns {?object} what has to be said instead, although nobody has pressed anything
      */
     look({ transport, ...is }) {
+      if (is.key !== key || is.revealed) wait(null);
       if (is.key !== key) {
         key = is.key;
         last = null;
         clips = new Map();
       }
       shared = is.shared;
+      everybody = is.everybody;
       // What is over by now ended where its part did. If the part gets longer, it doesn't go on by itself.
       for (const c of clips.values()) if (isOver(c)) halt(c);
       const { q } = is;
       clip(null).part = lengthOf(q?.start, is.revealed ? q?.end : clipEnd(q, is.step));
       is.cards.forEach((card, i) => isClip(card) && (clip(i).part = lengthOf(card.start, card.end)));
 
+      if (fresh?.here && everybody) fresh.begin();
       if (!shared || !transport.n) return null;
       const c = clip(last);
       const ended = c.since == null && transport.action !== "pause";
       if (isTimed(transport) && !ended) return null;
-      return { ...transport, action: c.since == null ? "pause" : transport.action, ...said(c) };
+      // (a clip that was paused may have gone on by itself, forwards, when the answer came)
+      const goesOn = transport.action === "pause" ? "play" : transport.action;
+      return { ...transport, action: c.since == null ? "pause" : goesOn, ...said(c) };
     },
   };
 }

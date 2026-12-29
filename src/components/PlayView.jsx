@@ -125,7 +125,7 @@ import Glide from "./Glide.jsx";
 import Modal, { Overlay } from "./Modal.jsx";
 import Swap from "./Swap.jsx";
 import MapillaryEmbed from "./MapillaryEmbed.jsx";
-import { LEAD } from "../lib/clipTime.js";
+import { LEAD, isTimed } from "../lib/clipTime.js";
 import { emitCue } from "../lib/cues.js";
 import { goFull, onFull } from "../lib/fullscreen.js";
 import { COUNT, DEPARTURE, LAUNCH, NO_SKIP, crewOf } from "../lib/launch.js";
@@ -939,8 +939,12 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     if (!q || !open || (batched && !reviewing)) return;
     const earned = { ...scoreAnswers(round, q, given), ...won };
     playSound(Object.keys(earned).length ? "correct" : "reveal");
-    // (what was heard backwards now plays forwards by itself, but for people at home we have to say when)
-    if (afar.length && q.reverse && mediaSource(q.url)?.kind === "file") sendTransport("restart");
+    // (what was heard backwards now plays forwards by itself, but for people at home we have to say when, and also if the
+    // last of them has only just left: then the players still wait for that)
+    if (q.reverse && mediaSource(q.url)?.kind === "file") {
+      if (afar.length || isTimed(transport)) sendTransport("restart");
+      else clips?.press("restart");
+    }
     setGame((prev) =>
       prev.revealed
         ? prev
@@ -1210,9 +1214,9 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
     if (ri !== game.ri || atStart) upd({ ...FRESH_ROUND, ri, stage: "intro" });
   };
 
-  // On the TV the standings take the place of the question, and with it of a clip that plays there.
+  // On the TV the standings take the place of the question, and with it of a clip that plays there; and so at home.
   const openStandings = (on) => {
-    if (on && soundOnTv) sendTransport("pause");
+    if (on && (soundOnTv || afar.length)) sendTransport("pause");
     setShowStandings(on);
   };
 
@@ -1415,18 +1419,24 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   /* The open hints or clues (in the review pass: all of them), or what comes with a jeopardy clue. */
   const cards = openCards(round?.type, q, reviewing ? Infinity : game.hintsShown);
   // Somebody comes home while a clip plays, or it is over: then there is something to say about it as well.
+  const everybody = afar.every(({ id }) => room.has?.includes(id)); // (they have what is open)
   useEffect(() => {
     const now = { key: `${shown}-${game.stage}`, q, step: morphStep, revealed: game.revealed, cards, transport };
-    const news = clips?.look({ ...now, shared: afar.length > 0 });
+    const news = clips?.look({ ...now, shared: afar.length > 0, everybody });
     if (news) setTransport(news);
-  }, [shown, game.stage, morphStep, game.revealed, cards.length, transport, afar.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown, game.stage, morphStep, game.revealed, cards.length, transport, afar.length > 0, everybody]); // eslint-disable-line react-hooks/exhaustive-deps
   const nextStep = () => {
     if (open && round?.type === "morph" && !reviewing) setMorphRunning((r) => !r);
     if (!ladder || notNow()) return;
     if (round.type === "hints" || round.type === "connect") {
-      upd({ hintsShown: game.hintsShown + 1 });
-      // (one that can be heard plays at once)
-      if (isClip(realHints(q.hints || q.clues)[game.hintsShown])) sendTransport("restart", game.hintsShown);
+      const next = game.hintsShown;
+      upd({ hintsShown: next + 1 });
+      if (!isClip(realHints(q.hints || q.clues)[next])) return;
+      // One that can be heard plays at once. With people at home it stands still until all of them have it.
+      const begin = () => sendTransport("restart", next);
+      if (!afar.length) return begin();
+      sendTransport("pause", next);
+      clips.opens(next, begin);
     } else if (round.type === "fusion") setMorphStep((s) => Math.min(q.steps, s + 1));
     else extendClip(q.steps);
   };
@@ -2416,7 +2426,8 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
 
   /* what every clip has to know */
   const onHeard = clips && ((whole, place, at = null) => clips.sounds(at, whole, place));
-  const sound = { stage: !soundOnTv, transport, onTransport: sendTransport, onHeard, volume };
+  const onThere = afar.length > 0 ? clips.there : undefined;
+  const sound = { stage: !soundOnTv, transport, onTransport: sendTransport, onThere, onHeard, volume };
   /* how many of those at home have it (nobody waits for all of them: somebody's line may be down) */
   const have = afar.length > 0 && { n: afar.filter(({ id }) => room.has?.includes(id)).length, all: afar.length };
 

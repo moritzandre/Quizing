@@ -117,8 +117,8 @@ const Outcome = ({ fitted, ...how }) =>
  *   just as high as what everything else has left of the room. And an option keeps its room for its words: who has
  *   chosen it, and that it was right, sticks to its edge.
  * @param {string} [props.note] Why there is nothing to be heard, where clips don't play here.
- * @param {?{there: (qKey: string) => void, heard: () => void, failed?: (what: string) => void}} [props.on] Who wants to
- *   know how this page is doing (see useThere).
+ * @param {?{there: (qKey: string, open: number) => void, heard: () => void, failed?: (what: string) => void}} [props.on]
+ *   Who wants to know how this page is doing (see useThere).
  */
 export default function RoundBody({
   type,

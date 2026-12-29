@@ -19,7 +19,7 @@ async function question(start) {
     part: (which) => page.now(which),
     change: (patch) => page.act(() => set((was) => ({ ...was, ...patch }))),
     /** The questions that we have said to have since the last time. */
-    said: () => on.there.mock.calls.splice(0).flat(),
+    said: () => on.there.mock.calls.splice(0).map(([qKey]) => qKey),
   };
 }
 
@@ -45,16 +45,17 @@ describe("a page has a question", () => {
     expect(on.heard.mock.calls).toEqual([[]]);
   });
 
-  it("again with every new hint", async () => {
-    const { change, part, said } = await question({ open: 1 });
-    expect(said()).toEqual(["0-0"]);
+  it("again with every new hint, and says how many of them it has", async () => {
+    const { on, change, part } = await question({ open: 1 });
+    const { calls } = on.there.mock;
+    expect(calls).toEqual([["0-0", 1]]);
     await change({ open: 2, parts: [1] });
-    expect(said()).toEqual([]);
+    expect(calls.length).toBe(1);
     part(1).onThere();
     part(1).onThere();
-    expect(said()).toEqual(["0-0"]);
+    expect(calls.slice(1)).toEqual([["0-0", 2]]);
     await change({ open: 3 });
-    expect(said()).toEqual(["0-0"]);
+    expect(calls.slice(2)).toEqual([["0-0", 3]]);
   });
 
   it("not because the picture of the last one is there at last", async () => {
@@ -77,5 +78,5 @@ it("a page may leave it at having the question, and not care what has failed", a
   const on = { there: vi.fn(), heard: vi.fn() };
   const { part } = await question({ on, parts: [0] });
   part(0).onFailed("clip");
-  expect(on.there.mock.calls).toEqual([["0-0"]]);
+  expect(on.there).toHaveBeenCalledTimes(1);
 });

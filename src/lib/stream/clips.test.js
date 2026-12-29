@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LEAD, placeAt } from "../clipTime.js";
 import { createClips } from "./clips.js";
 
@@ -22,14 +22,18 @@ const press = (action, at = null) => {
 };
 /** Where the clip is, for somebody who has only heard what was said last. */
 const heard = (long) => placeAt(is.transport, time, long);
-const pass = (secs) => (time += secs * 1000);
+const pass = (secs) => {
+  vi.advanceTimersByTime(secs * 1000);
+  time = Date.now();
+};
 
 beforeEach(() => {
-  time = NOW;
-  clips = createClips({ now: () => time });
+  vi.useFakeTimers({ now: (time = NOW) });
+  clips = createClips();
   is = { key: "0-0", q: { start: 5, end: 15 }, step: 0, revealed: false, cards: [], shared: true, transport: idle };
   now();
 });
+afterEach(() => vi.useRealTimers());
 
 describe("the clips of a show", () => {
   it("say with every press where they are, and when that is", () => {
@@ -65,6 +69,66 @@ describe("the clips of a show", () => {
     now({ shared: false });
     press("pause");
     expect(now({ shared: true })).toEqual({ n: 2, action: "pause", at: null, pos: 3, t: time });
+  });
+
+  it("… and are found where the host has moved them to with their own bar, or where they are after the answer", () => {
+    now({ shared: false, q: { start: 5, end: 35 } });
+    press("play");
+    clips.sounds(null, 60, 25);
+    pass(1);
+    expect(now({ shared: true })).toMatchObject({ action: "play", pos: 25, t: time - 1000 });
+    now({ shared: false });
+    press("pause");
+    clips.sounds(null, 60, 4);
+    expect(now({ shared: true })).toMatchObject({ action: "pause", pos: 4 });
+    // (what was heard backwards goes on by itself, from the start and forwards: nobody has to be told as long as they are few)
+    now({ shared: false });
+    is.transport = { n: 3, action: "pause", at: null };
+    clips.press("restart");
+    now({ revealed: true });
+    pass(4.4);
+    expect(now({ shared: true })).toEqual({ n: 3, action: "play", at: null, pos: 0, t: time - 4400 });
+  });
+
+  it("begin with their hint as soon as everybody has it, and not much later if somebody never does", () => {
+    const begin = vi.fn(() => press("restart", 1));
+    now({ q: {}, cards: ["A word"], everybody: true });
+    const opens = () => {
+      press("pause", 1);
+      clips.opens(1, begin);
+      now({ cards: ["A word", sound(1, 9)], everybody: false });
+    };
+    opens();
+    expect(is.transport).toMatchObject({ action: "pause", at: 1, pos: 0 });
+    pass(0.4);
+    clips.there(1); // (that's the host's own player, and now a guest is missing)
+    pass(0.5);
+    expect(begin).not.toHaveBeenCalled();
+    now({ everybody: true });
+    expect(is.transport).toEqual({ n: 2, action: "restart", at: 1, pos: 0, t: time + LEAD });
+    opens();
+    now({ everybody: true }); // (and now it's the host's)
+    pass(2.9);
+    expect(begin).toHaveBeenCalledTimes(1);
+    pass(0.1);
+    expect(is.transport).toMatchObject({ n: 4, action: "restart", at: 1 });
+    pass(60);
+    expect(begin).toHaveBeenCalledTimes(2);
+  });
+
+  it("… unless somebody has the buzzer by then, or the question is over", () => {
+    const begin = vi.fn();
+    for (const stop of [() => press("pause"), () => now({ revealed: true }), () => now({ key: "0-1" })]) {
+      now({ key: "0-0", revealed: false, q: {}, cards: [sound(1, 9)] });
+      clips.there(); // (the round's own clip has nobody to wait for: that one is there with its question)
+      press("pause", 0);
+      clips.opens(0, begin);
+      stop();
+      clips.there(0);
+      now({ everybody: true });
+      pass(10);
+    }
+    expect(begin).not.toHaveBeenCalled();
   });
 
   it("end where their part does, and begin again from there", () => {
