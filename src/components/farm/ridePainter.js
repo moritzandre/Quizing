@@ -26,8 +26,8 @@
 
      country.drawBehind(ctx, {
        ...view,
-       sun: country.sunHome(smooth(10, 10.6, t), { x, y, r }), // where it stands over the farm
-       sky: { f: smooth(10, 10.6, t), draw: (c) => c.drawImage(farmSky, 0, 0) },
+       sun: country.sunHome(smooth(10.1, 10.6, t), { x, y, r }), // where it stands over the farm
+       sky: { f: smooth(10.1, 10.6, t), draw: (c) => c.drawImage(farmSky, 0, 0) },
      });
 
    From the landing on, nothing of this is left but that sun, and the farm's
@@ -361,7 +361,6 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     sun: giant,
     sunAt,
     sunHome,
-    drawSun,
     /** For the change from one picture to another (rideVeil.js): `sweep` as a front, `fade` dot by dot. */
     veil,
     /** Paint a few milliseconds in advance (or until a moment, performance.now()). @returns {boolean} All is there. */

@@ -58,6 +58,7 @@ let leaving = false; // everybody is about to gather for the ride, but the stati
 // become night or night day.
 let coming = null;
 let scenery = null; // {W, H, u, night}: the same object for as long as size and theme stay
+let way = null; // … and that of the ride: for a while it can still be the one with the old theme, see dusk()
 let valley = null; // on the road it may be missing: it has time until they get there
 let next = null; // the valley that is being painted, see prepare()
 let gust = null;
@@ -112,16 +113,20 @@ function goOn(job, until) {
   return true;
 }
 
+/** The size and the theme that a valley is needed for: the ride ends in the theme it began with. */
+const wanted = () => (place === "road" ? way : scenery);
+
 /** Begin with the valley of a round, unless it is under way already. */
 function prepare(n) {
-  if (next?.round === n && next.scenery === scenery) return;
-  const { W, H, night } = scenery;
-  const job = startValley(W, H, seasonAt(n), night);
+  const own = wanted();
+  if (next?.round === n && next.scenery === own) return;
+  const job = startValley(own.W, own.H, seasonAt(n), own.night);
   const all = (function* () {
     while (!job.work(0)) yield;
     yield* rehearse(job.valley);
   })();
-  next = { round: n, scenery, valley: job.valley, ready: false, work: (until) => goOn(all, until), finish: job.work };
+  const work = (until) => goOn(all, until);
+  next = { round: n, scenery: own, valley: job.valley, ready: false, work, finish: job.work };
 }
 
 /** What grows from now on. As long as everybody is still on the road, nothing does. */
@@ -183,6 +188,7 @@ function travel({ n = 0, home, over } = {}, opens = false) {
     stage.dissolve();
     if (goal === "road") ride.wait();
     else ride.leave();
+    way = scenery;
     gust = null;
   }
   let how = "midway"; // somebody tunes in
@@ -200,7 +206,8 @@ function travel({ n = 0, home, over } = {}, opens = false) {
  * @param {boolean} [atOnce] There is no time for steps.
  */
 function paintAhead(atOnce) {
-  if (coming && valley?.night === scenery.night && coming.round === round && !gust) return change(valley);
+  if (place === "road" && way !== scenery && !ride.flying && !atOnce) return dusk();
+  if (coming && valley?.night === wanted().night && coming.round === round && !gust) return change(valley);
   if (!coming && (gust || ride.flying)) return; // nothing may hold up the gust, or the ride
   if (!coming && party) return celebrate();
   if (!coming && place === "home") return ride.prepare(scenery, performance.now() + ASIDE); // the next quiz begins there
@@ -270,12 +277,23 @@ function depart() {
   travel({ n: DEPARTURE });
 }
 
+/** Night falls at the station, or day breaks, as soon as it is painted that way. (On the way there nobody has time.) */
+function dusk() {
+  if (!ride.prepare(scenery, performance.now() + URGENT)) return;
+  stage.dissolve(0.9);
+  way = scenery;
+  // and it is another valley that they will come to
+  valley = next = null;
+  coming = { round: 0, how: "bare" };
+}
+
 /** The wagon has come down in the yard. From now on it is a part of the valley, and the first round can begin. */
 function arrive() {
   const v = farm.valley;
   place = "quiz";
   ride.leave();
   settle(v, gardenFor("bare"));
+  if (v.night !== scenery.night) coming = { round }; // the theme has changed on the way
   wear();
 }
 
@@ -348,13 +366,20 @@ function live(dt) {
 }
 
 const stage = createStage({
+  // Only day has become night, or the other way round (or back again). Painting that takes longer than anybody should have
+  // to hold their breath: until then the old valley goes on, and so does the old station.
+  unhurried: true,
   paint(W, H, night) {
     if (scenery?.W !== W || scenery.H !== H || scenery.night !== night) scenery = { W, H, u: Math.min(W, H), night };
     wagon.fit(scenery);
+    if (place === "road" && way?.W === W && way.H === H && !wantsStill()) {
+      if (way.night === night) scenery = way;
+      if (!ride.flying) ride.prepare(scenery, 0);
+      return scenery;
+    }
+    way = scenery;
     const sameSize = valley && valley.W === W && valley.H === H;
     if (sameSize && place !== "road" && !wantsStill()) {
-      // Only day has become night, or the other way round (or back again). Painting that takes longer than anybody
-      // should have to hold their breath: until then the old valley goes on.
       if (valley.night !== night) coming ??= { round };
       else if (coming && !coming.how) coming = null;
       return scenery;
@@ -391,7 +416,7 @@ const stage = createStage({
     now.gust = gust || restless > 0.01 ? blows : null;
     setGust(now.gust && ((part) => blows(part * scenery.W)));
     if (place === "road") {
-      ride.step(scenery, dt, farm);
+      ride.step(way, dt, farm);
       if (ride.landed) arrive();
     } else live(dt);
     if (gust || place === "road") wear();
@@ -400,7 +425,7 @@ const stage = createStage({
   draw(ctx, _, { snap, veil }) {
     now.snap = snap;
     if (place === "road") {
-      ride.draw(ctx, scenery, snap, farm);
+      ride.draw(ctx, way, snap, farm);
       return veil();
     }
     if (gust)
@@ -456,7 +481,7 @@ const stage = createStage({
   },
   pose() {
     now.still = true;
-    if (place === "road") ride.pose(scenery, farm);
+    if (place === "road") ride.pose(way);
     return () => (now.still = false);
   },
   // it paints the next season, the feast or the way of the ride, or shows two seasons at once

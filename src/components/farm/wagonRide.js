@@ -58,7 +58,8 @@ const PORTION = 2;
 export function createFlight(fx, wagon) {
   const { crew, rig } = wagon;
   const crowd = createCrowd(crew);
-  let trip = null; // for the current size and theme, see tripFor()
+  let trip = null; // the one that is to be seen, for its size and theme: see tripFor()
+  let ahead = null; // one that will soon be: it is being painted, see prepare()
   let since = null; // when the countdown began (ms, performance.now()); null = everybody waits
   let slot = null; // of the surprise that was going on then
   let long = null; // how long the wagon was in the last frame
@@ -137,8 +138,7 @@ export function createFlight(fx, wagon) {
   };
 
   /** Goes on with it. @param {number} until performance.now() */
-  const work = (until) => {
-    const { jobs } = trip;
+  const work = ({ jobs }, until) => {
     while (jobs.length && performance.now() < until) if (jobs[0].next().done) jobs.shift();
   };
 
@@ -148,13 +148,22 @@ export function createFlight(fx, wagon) {
   };
 
   /** The country, the way through it, and what still has to be painted: for this size and theme. */
-  const tripFor = (home) => {
-    if (trip?.home === home) return trip;
+  const layTrip = (home) => {
     const country = createCountry(home);
-    const { road, station, sun } = country;
-    trip = { home, country, drive: layDrive(home, road, sun), ready: false };
-    trip.jobs = [paintStation(trip), paintWay(trip)];
-    crowd.at(station, road.upright);
+    const own = { home, country, drive: layDrive(home, country.road, country.sun), ready: false };
+    own.jobs = [paintStation(own), paintWay(own)];
+    return own;
+  };
+
+  /** From now on this is the one that is to be seen. */
+  const tripFor = (home) => {
+    const before = trip?.home;
+    if (before === home) return trip;
+    trip = ahead?.home === home ? ahead : layTrip(home);
+    ahead = null;
+    const { station, road } = trip.country;
+    // (if only night has fallen, or day has broken, nobody there takes any notice)
+    if (before?.W !== home.W || before.H !== home.H) crowd.at(station, road.upright);
     return trip;
   };
 
@@ -249,21 +258,25 @@ export function createFlight(fx, wagon) {
     /** Who travels along (the cue `crew`); at any time, also before the first picture. */
     setCrew(list) {
       crew.set(list);
-      if (!trip) return;
-      trip.jobs.unshift(paintCrew(trip.home));
-      trip.jobs.push(paintRig(trip.home));
+      for (const own of [trip, ahead]) {
+        own?.jobs.unshift(paintCrew(own.home));
+        own?.jobs.push(paintRig(own.home));
+      }
     },
 
     /**
-     * Paints the station (and then all the rest), in portions.
+     * Paints the station (and then all the rest), in portions, before it is to be seen for the first time. `step` and
+     * `draw` may go on with another one meanwhile: when night falls there, it is still day until this one is painted.
      * @param {{W: number, H: number, u: number, night: boolean}} scenery The same object while size and theme stay.
      * @param {number} until performance.now()
      * @returns {boolean} Everybody can go there.
      */
     prepare(scenery, until) {
-      const { ready } = tripFor(scenery);
-      work(until);
-      return ready || trip.ready;
+      if (trip?.home === scenery) ahead = null;
+      else if (ahead?.home !== scenery) ahead = layTrip(scenery);
+      const own = ahead ?? trip;
+      work(own, until);
+      return own.ready;
     },
 
     /** Everybody waits (again). */
@@ -272,13 +285,14 @@ export function createFlight(fx, wagon) {
     /** The countdown begins. */
     start() {
       since = performance.now();
+      ahead = null; // now it is too late for another one
       wagon.lands(since + LAND * 1000);
     },
 
     /** It is over, or has been cut short. The country is let go until the next game. */
     leave() {
       if (time() < LAND) wait();
-      since = slot = trip = null;
+      since = slot = trip = ahead = null;
     },
 
     /** From `start` until `wait` or `leave`. */
@@ -293,7 +307,7 @@ export function createFlight(fx, wagon) {
 
     /** There is something to paint. */
     get busy() {
-      return !!trip?.jobs.length;
+      return [trip, ahead].some((own) => own?.jobs.length);
     },
 
     /** From now on there is only the valley, with the wagon parked in it, and the scene goes on by itself. */
@@ -320,7 +334,7 @@ export function createFlight(fx, wagon) {
       if (t < LAND) wagon.stir(fx, stateAt(t, own, now), dt, scenery);
       else wagon.emit(fx, farm.valley, now, dt);
       if (t < TIMES.slips[0]) tryLanding(own, farm);
-      if (t < IN_SIGHT) work(performance.now() + patience(own, t));
+      if (t < IN_SIGHT && !ahead) work(own, performance.now() + patience(own, t));
     },
 
     /**
