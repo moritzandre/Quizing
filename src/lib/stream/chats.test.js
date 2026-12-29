@@ -535,7 +535,7 @@ describe("a chat at the buzzer", () => {
     }
   });
 
-  it("is no big one because of a crowd that has answered once", async () => {
+  it("isn't taken for a big one because a crowd has answered once", async () => {
     const at = await open();
     typeIt(at, "g/0-0", 3);
     at.say(crowd(40, "hi"));

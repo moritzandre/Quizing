@@ -60,4 +60,4 @@ export function chatClock(phase, { timer = 0, delays = [] } = {}) {
  * @param {number} buzzed when they pressed
  * @param {number} delay of the channel
  */
-export const beforeHearing = (buzzed, delay) => buzzed + (delay * QUICKEST + 2) * 1000;
+export const beforeHearing = (buzzed, delay) => buzzed + (delay * QUICKEST + TYPING) * 1000;
