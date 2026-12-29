@@ -10,6 +10,7 @@
    ==================================================================== */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { playSound } from "../../../lib/sound.js";
 import { clamp } from "../../scene/pixelTools.js";
 import { playCanvas } from "../../scene/playCanvas.js";
 import { seasonAt } from "../seasons.js";
@@ -123,11 +124,12 @@ function Blind({ hole, q, night, clock }) {
 }
 
 /** What moves around the crate. */
-function Life({ plan, night, clock, won }) {
+function Life({ plan, night, clock, won, present }) {
   const { q, W, H, room, beside, lamps, perch, head } = plan;
   const lanterns = useMemo(() => [-1, 1].map((dir) => lanternOf(night, beside ? dir : 0, room)), [night, beside, room]);
   const wheel = useMemo(() => beside && treadmillOf(night, clock, room), [night, clock, beside, room]);
-  const rooster = useMemo(() => roosterOf(night, clock, won, head), [night, clock, won, head]);
+  const sound = present ? null : playSound;
+  const rooster = useMemo(() => roosterOf(night, clock, won, head, sound), [night, clock, won, head, sound]);
   return (
     <>
       {lanterns.map((piece, i) => (
@@ -146,11 +148,12 @@ function Life({ plan, night, clock, won }) {
  * @param {number} props.round The number of the round that is over (0 = unknown).
  * @param {() => number} props.clock How far the game is, 0…1.
  * @param {boolean} props.won Somebody has scored.
+ * @param {boolean} props.present On the TV, where nothing is to be heard: the host's screen makes the sounds.
  * @param {React.ReactNode} props.title
  * @param {React.ReactNode} props.names
  * @param {React.ReactNode} props.children The game.
  */
-export default function Crate({ className, lanes, round, clock, won, title, names, children }) {
+export default function Crate({ className, lanes, round, clock, won, present, title, names, children }) {
   const crate = useRef(null);
   const sign = useRef(null);
   const hole = useRef(null);
@@ -193,7 +196,7 @@ export default function Crate({ className, lanes, round, clock, won, title, name
       {plan && (
         <>
           <Still paint={front} q={plan.q} style={{ left: -OUT * plan.q, top: -(OUT + RIM) * plan.q }} />
-          <Life plan={plan} night={night} clock={clock} won={won} />
+          <Life {...{ plan, night, clock, won, present }} />
         </>
       )}
     </div>

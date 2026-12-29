@@ -41,8 +41,9 @@ import { phaseFor } from "../recapShared.js";
  * @property {string} [frame] Classes for the monitor …
  * @property {string} [hud] … and the colour of its edge, …
  * @property {React.ComponentType} [Case] … or a housing of its own instead: it gets the `cabinet`, a
- *   `className` for its size, `lanes`, `round`, `clock`, `won` (somebody has scored), the `title` and
- *   the `names`; its `children` (the game) fill the nearest element around them that is positioned.
+ *   `className` for its size, `lanes`, `round`, `clock`, `won` (somebody has scored), `present` (on the
+ *   TV, which makes no sounds), the `title` and the `names`; its `children` (the game) fill the nearest
+ *   element around them that is positioned.
  */
 
 export { FACE };

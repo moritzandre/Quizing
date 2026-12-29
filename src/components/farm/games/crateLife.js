@@ -365,8 +365,9 @@ export const ROOSTER_WIDTH = 34;
  * @param {() => number} clock How far the game is, 0…1.
  * @param {boolean} won Somebody has scored in this round: something to crow about.
  * @param {number} head How far up he may come.
+ * @param {((kind: string) => void) | null} [sound] On a screen that makes sounds, he is to be heard as well.
  */
-export function roosterOf(night, clock, won, head) {
+export function roosterOf(night, clock, won, head, sound) {
   const W = ROOSTER_WIDTH;
   const H = 34;
   const colors = night
@@ -387,6 +388,7 @@ export function roosterOf(night, clock, won, head) {
   let up = 0; // how much of him is to be seen
   let v = 0;
   let over = 0;
+  let crowed = false;
   return {
     W,
     H,
@@ -401,6 +403,8 @@ export function roosterOf(night, clock, won, head) {
       up += v * dt;
       if (up < 1) return;
       const crow = party && head > 20 && over > 0.22 && over < 1.15; // (he has to stretch his neck for that)
+      if (crow && !crowed) sound?.("cockcrow"); // (it lasts as long as that)
+      crowed = crow;
       const picture = crow ? loud : calm;
       const x = 5 + (crow ? Math.sin(t * 40) * 0.4 : 0);
       const y = H - up - 3;

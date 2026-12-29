@@ -299,14 +299,17 @@ const oink = (start, gain) => [
 ];
 const woof = (start, gain, high = 1, pan) =>
   says("dog", start, 0.13, gain, raised([260, 430, 390, 230], high), { pan });
-/** A rooster crows: two short syllables, one that is held for as long as he can, and one that falls. */
-const cockcrow = (start, gain) => [
-  says("rooster", start, 0.12, gain * 0.65, [380, 560, 590, 540], { shape: [0.7, 1, 0.8] }),
-  says("rooster", start + 0.135, 0.11, gain * 0.73, [480, 660, 680, 620], { shape: [0.8, 1, 0.8] }),
-  says("rooster", start + 0.265, 0.42, gain, [560, 900, 975, 988, 985, 970, 950], {
+/**
+ * A rooster crows: two short syllables, one that is `held` for as long as he can (s), and one that falls. The smaller
+ * he is, the higher his voice.
+ */
+const cockcrow = (start, gain, { held = 0.42, high = 1 } = {}) => [
+  says("rooster", start, 0.12, gain * 0.65, raised([380, 560, 590, 540], high), { shape: [0.7, 1, 0.8] }),
+  says("rooster", start + 0.135, 0.11, gain * 0.73, raised([480, 660, 680, 620], high), { shape: [0.8, 1, 0.8] }),
+  says("rooster", start + 0.265, held, gain, raised([560, 900, 975, 988, 985, 970, 950], high), {
     ...{ shape: [0.6, 0.9, 1, 1, 0.95, 0.8], shake: [6.5, 30] },
   }),
-  says("rooster", start + 0.675, 0.36, gain * 0.9, [930, 890, 800, 690, 580, 480, 410], {
+  says("rooster", start + 0.255 + held, 0.36, gain * 0.9, raised([930, 890, 800, 690, 580, 480, 410], high), {
     shape: [0.9, 1, 0.85, 0.6, 0.35, 0.15],
   }),
 ];
@@ -816,6 +819,9 @@ export const FARM_SEQUENCES = {
     { freq: 260 * high, to: 680 * high, start: 0.09, dur: 0.05, gain: 0.035, swell: 0.01 },
   ]),
   moo: [[moo(0, 0.75, 0.02)], [moo(0, 0.62, 0.021, 1.18)]],
+  // The game is over, and the small rooster behind the crate crows, for as long as his beak is open
+  // (farm/games/crateLife.js).
+  cockcrow: cockcrow(0, 0.028, { held: 0.315, high: 1.12 }),
   // A lark goes up.
   sparkle: [
     ...["D6", "G6", "B6", "D7"].map((n, i) => strike("chime", noteHz(n), i * 0.06, 0.065, 0.5)),

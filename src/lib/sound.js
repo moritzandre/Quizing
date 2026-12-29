@@ -633,8 +633,9 @@ export function onAudible(act) {
  * announced to the scenery. A round opens with "warp" (space), with "rattle"
  * and "unwrap" (Christmas), or with "sow" and "bloom" (farm); "first" = this phone
  * won the buzzer race; "toy" = somebody plays with what's on the waiting screen;
- * "launch" = the countdown and the flight to the first round.
- * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"sparkle"|"rattle"|"unwrap"|"jingle"|"sow"|"bloom"|"warp"|"toy"|"first"|"launch"} kind
+ * "launch" = the countdown and the flight to the first round; "cockcrow" = the end
+ * of a minigame (farm).
+ * @param {"reveal"|"correct"|"wrong"|"timeup"|"buzz"|"win"|"fanfare"|"select"|"coin"|"levelup"|"zap"|"shatter"|"thud"|"moo"|"cockcrow"|"sparkle"|"rattle"|"unwrap"|"jingle"|"sow"|"bloom"|"warp"|"toy"|"first"|"launch"} kind
  * @param {any} [detail] For the scenery only, see lib/cues.js.
  */
 export function playSound(kind, detail) {
