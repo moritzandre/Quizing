@@ -611,57 +611,57 @@ function ride() {
     // it does, faster and faster, and then twice on every beat of the dance
     ...strokes(engine, go - 0.02, 0.2, 0.1).map((at, i) => chug(at, 0.17, 66 + i * 2)),
     ...[inSpring, inSummer, inAutumn].flatMap(({ beat, halves }, season) =>
-      times(16, (i) => chug(halves[0].start + (i * beat) / 2, i % 2 ? 0.05 : 0.095, 78 + season * 3)),
+      times(16, (i) => chug(halves[0].start + (i * beat) / 2, i % 2 ? 0.045 : 0.085, 78 + season * 3)),
     ),
     says("horn", go, 0.09, 0.052, raised([0.94, 1, 1, 0.95], noteHz("G4"))),
     says("horn", go + 0.13, 0.24, 0.052, raised([0.94, 1, 1, 0.99, 0.95], noteHz("G4"))),
     ...barks.map((at, i) => woof(at, 0.045, 1 + i * 0.08, -0.8)),
     ...tutti(go, 0.05, 0.4),
 
-    ...strings(inSpring, 0.145),
-    ...guitars(inSpring, 0.045),
+    ...strings(inSpring, 0.135),
+    ...guitars(inSpring, 0.042),
     ...[0.32, 0.4, 0.48, 0.98, 1.05, 1.12, 1.19].map((at, i) =>
       tweet(go + at, 3100 + (i % 3) * 420, 4300 - (i % 2) * 700, 0.024, i < 3 ? -0.6 : 0.5),
     ),
 
-    ...strings(inSummer, 0.145),
-    ...fluted(inSummer, 0.05),
-    ...basses(inSummer, 0.17),
-    ...guitars(inSummer, 0.062),
+    ...strings(inSummer, 0.13),
+    ...fluted(inSummer, 0.045),
+    ...basses(inSummer, 0.15),
+    ...guitars(inSummer, 0.055),
     says("bees", summer + 0.05, autumn - summer - 0.1, 0.03, [205, 238, 222, 250, 226, 244, 215, 232, 205], {
       pan: [-0.8, 0.8],
     }),
 
-    ...brass(inAutumn, 0.042),
-    ...fiddles(inAutumn, 0.044),
-    ...strings(inAutumn, 0.1),
-    ...basses(inAutumn, 0.13),
-    ...tubas(inAutumn, 0.036),
-    ...guitars(inAutumn, 0.05),
-    gust(autumn - 0.1, 1.6, 0.2, [300, 520, 900, 640], [-0.9, 0.9]),
-    ...leaves(autumn, 1.4, 0.07),
+    ...brass(inAutumn, 0.037),
+    ...fiddles(inAutumn, 0.039),
+    ...strings(inAutumn, 0.088),
+    ...basses(inAutumn, 0.115),
+    ...tubas(inAutumn, 0.032),
+    ...guitars(inAutumn, 0.044),
+    gust(autumn - 0.1, 1.6, 0.18, [300, 520, 900, 640], [-0.9, 0.9]),
+    ...leaves(autumn, 1.4, 0.063),
 
     ...inWinter.tune.flatMap((n) => [
-      strike("chime", n.freq * 2, n.start, 0.1 * accent(n), Math.max(0.35, n.dur * 1.6)),
-      strike("cowbell", n.freq, n.start, 0.03 * accent(n), 0.4),
+      strike("chime", n.freq * 2, n.start, 0.092 * accent(n), Math.max(0.35, n.dur * 1.6)),
+      strike("cowbell", n.freq, n.start, 0.027 * accent(n), 0.4),
     ]),
-    ...inWinter.second.map((n) => strike("chime", n.freq * 2, n.start, 0.05 * accent(n), Math.max(0.35, n.dur * 1.6))),
-    ...basses(inWinter, 0.13),
-    gust(winter, 1.7, 0.1, [700, 900, 500], [0.6, -0.4]),
-    ...strokes(winter, jump - 0.05, 0.12, 0.21).map((at, i) => chug(at, 0.12, 80 - i * 1.6)),
+    ...inWinter.second.map((n) => strike("chime", n.freq * 2, n.start, 0.046 * accent(n), Math.max(0.35, n.dur * 1.6))),
+    ...basses(inWinter, 0.117),
+    gust(winter, 1.7, 0.09, [700, 900, 500], [0.6, -0.4]),
+    ...strokes(winter, jump - 0.05, 0.12, 0.21).map((at, i) => chug(at, 0.107, 80 - i * 1.6)),
     ...slips.flatMap((at) => [
-      says("engine", at, 0.36, 0.045, [28, 52, 60, 34], { shape: [0.6, 1, 0.8, 0.3] }),
-      air(at, 0.32, 0.06, [1800, 3800], { swell: 0.05, shape: [0.5, 1, 0.6] }),
+      says("engine", at, 0.36, 0.04, [28, 52, 60, 34], { shape: [0.6, 1, 0.8, 0.3] }),
+      air(at, 0.32, 0.053, [1800, 3800], { swell: 0.05, shape: [0.5, 1, 0.6] }),
     ]),
 
     // up in the air, where the engine has nothing to pull
-    air(jump - 0.1, 0.6, 0.18, [400, 2600], { swell: 0.2, shape: [1, 0.7, 0.3] }),
-    says("engine", jump, aloft - 0.2, 0.04, [16, 44, 58, 62, 56, 42, 28], { shape: [0.9, 1, 0.75, 0.55, 0.4, 0.25] }),
-    ...pluck(["D4", "F#4", "A4", "D5", "E5", "F#5", "A5", "D6"], 0.032, 1.1, 0.095, jump),
-    { voice: "flute", freq: noteHz("A5"), start: jump + 0.1, dur: aloft - 0.18, gain: 0.05 },
-    ...["D4", "A4", "E5"].map((n) => horn(noteHz(n), jump + 0.1, aloft, 0.026)),
+    air(jump - 0.1, 0.6, 0.155, [400, 2600], { swell: 0.2, shape: [1, 0.7, 0.3] }),
+    says("engine", jump, aloft - 0.2, 0.036, [16, 44, 58, 62, 56, 42, 28], { shape: [0.9, 1, 0.75, 0.55, 0.4, 0.25] }),
+    ...pluck(["D4", "F#4", "A4", "D5", "E5", "F#5", "A5", "D6"], 0.032, 1.1, 0.085, jump),
+    { voice: "flute", freq: noteHz("A5"), start: jump + 0.1, dur: aloft - 0.18, gain: 0.045 },
+    ...["D4", "A4", "E5"].map((n) => horn(noteHz(n), jump + 0.1, aloft, 0.023)),
     ...times(11, (i) =>
-      strike("chime", noteHz(["D6", "A6", "E6", "F#6", "D7", "B6"][(i * 5) % 6]), jump + 0.22 + i * 0.085, 0.05, 0.6, {
+      strike("chime", noteHz(["D6", "A6", "E6", "F#6", "D7", "B6"][(i * 5) % 6]), jump + 0.22 + i * 0.085, 0.046, 0.6, {
         pan: dice(i, 3) * 1.6 - 0.8,
       }),
     ),
@@ -812,7 +812,7 @@ export const FARM_SEQUENCES = {
     air(0.05, 0.09, 0.06, [500, 1500], { q: 3, swell: 0.02, shape: [0.5, 1, 0.5] }),
     { freq: 260 * high, to: 680 * high, start: 0.09, dur: 0.05, gain: 0.035, swell: 0.01 },
   ]),
-  moo: [[moo(0, 0.75, 0.023)], [moo(0, 0.62, 0.021, 1.18)]],
+  moo: [[moo(0, 0.75, 0.02)], [moo(0, 0.62, 0.021, 1.18)]],
   // A lark goes up.
   sparkle: [
     ...["D6", "G6", "B6", "D7"].map((n, i) => strike("chime", noteHz(n), i * 0.06, 0.065, 0.5)),
