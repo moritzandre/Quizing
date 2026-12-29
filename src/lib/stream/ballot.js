@@ -128,7 +128,7 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
 
     /** A moderator has taken something back: a person, one message, or everything a chat has written. */
     remove({ user, key, chat }) {
-      if (user) people.delete(user);
+      if (user) return void people.delete(user);
       for (const [id, who] of people) {
         if (key) who.votes = who.votes.filter((v) => v.message !== key);
         if (who.chat === chat || !who.votes.length) people.delete(id);
