@@ -42,6 +42,13 @@ describe("channelOf", () => {
       "http://m.twitch.tv/some_name/",
       "https://www.twitch.tv/popout/some_name/chat?popout=",
       "https://www.twitch.tv/some_name/about",
+      "https://www.twitch.tv/moderator/Some_Name",
+      "https://www.twitch.tv/popout/moderator/some_name/chat",
+      "https://www.twitch.tv/embed/some_name/chat?parent=localhost",
+      "https://dashboard.twitch.tv/u/some_name/stream-manager",
+      "https://player.twitch.tv/?channel=Some_Name&parent=localhost",
+      "https://de.twitch.tv/some_name",
+      "https://www.twitch.tv/some_name/video/123",
     ])
       expect([text, channelOf(text)]).toEqual([text, "some_name"]);
   });
@@ -52,6 +59,12 @@ describe("channelOf", () => {
       "  ",
       "some name",
       "https://example.com/some_name",
+      "https://www.twitch.tv/",
+      "https://www.twitch.tv/directory/category/some_game",
+      "https://www.twitch.tv/videos/123456789",
+      "https://www.twitch.tv/moderator",
+      "https://clips.twitch.tv/SomeFunnyClip",
+      "https://dashboard.twitch.tv/stream-manager",
       "a",
       "x".repeat(26),
       "ä_ö",

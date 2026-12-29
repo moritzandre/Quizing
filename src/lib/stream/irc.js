@@ -36,13 +36,28 @@ export function readLine(line) {
   return { tags, from, command, params };
 }
 
-const LINK = /^(?:https?:\/\/)?(?:www\.|m\.)?(?:twitch\.tv\/(?:popout\/)?)?[#@]?(\w{2,25})\/?(?:[/?].*)?$/i;
+/** Where channels are to be found: also on a phone (m.), in other languages, in the player and the dashboard. */
+const SITE = /^(?:https?:\/\/)?(?:(?:www|m|go|player|dashboard|[a-z]{2}(?:-[a-z]{2})?)\.)?twitch\.tv\//i;
+/** What may stand in front of a name in such an address … */
+const BEFORE = ["popout", "moderator", "embed", "subs", "u"];
+/** … and what stands there instead of one. */
+const PAGES = ["directory", "videos", "search", "settings", "subscriptions", "inventory", "drops", "wallet", "team"];
 /**
  * The channel somebody means: "https://www.twitch.tv/Some_Name?x=1", "@Some_Name" and "#some_name" are all "some_name".
+ * Whatever a streamer has open will do, like the moderators' view of their own chat.
  * @param {string} text
  * @returns {string} "" = that is no channel
  */
-export const channelOf = (text) => (LINK.exec(String(text ?? "").trim())?.[1] ?? "").toLowerCase();
+export function channelOf(text) {
+  const [path, query] = String(text ?? "")
+    .trim()
+    .replace(SITE, "")
+    .replace(/^[#@]/, "")
+    .split("?");
+  const words = path.toLowerCase().split(/[/#]/);
+  const name = words.find((word) => word && !BEFORE.includes(word)) ?? new URLSearchParams(query).get("channel") ?? "";
+  return /^\w{2,25}$/.test(name) && !PAGES.includes(name) ? name.toLowerCase() : "";
+}
 
 /**
  * The text without Twitch's own emotes ("B LUL" → "B  "), told by their places in the text: "25:0-4,12-16/1902:6-10".
