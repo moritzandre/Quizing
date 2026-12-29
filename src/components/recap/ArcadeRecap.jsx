@@ -141,8 +141,9 @@ export default function ArcadeRecap({ cabinet, variant, entities, present = fals
     />
   );
   const won = ranked.some((e) => e.to > e.from);
+  const onSound = present ? null : playSound;
   return (
-    <Case {...{ cabinet, lanes, round, clock, won, present, title, names }} className={SIZE}>
+    <Case {...{ cabinet, lanes, round, clock, won, onSound, title, names }} className={SIZE}>
       <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />
     </Case>
   );
