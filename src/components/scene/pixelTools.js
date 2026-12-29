@@ -1,10 +1,10 @@
 /* ====================================================================
    PIXEL TOOLS — what every painted scene is made with
    --------------------------------------------------------------------
-   Framework-free canvas helpers, shared by both editions' landscapes,
-   effects and toys. Pictures are painted at art resolution (one unit =
-   one fat pixel), with gradients dithered between a few flat colours the
-   way an old console would have done it.
+   Framework-free canvas helpers, shared by the landscapes, effects and toys
+   of all editions. Pictures are painted at art resolution (one unit = one
+   fat pixel), with gradients dithered between a few flat colours the way an
+   old console would have done it.
    ==================================================================== */
 
 import { bayer } from "../pixelArt.js";

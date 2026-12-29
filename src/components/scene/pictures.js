@@ -1,11 +1,11 @@
 /* ====================================================================
-   PICTURES — what the picture stages of both editions have in common
+   PICTURES — what the picture stages of all editions have in common
    --------------------------------------------------------------------
    Framework-free. A picture is TALL art pixels high and as wide as its shape
-   wants it; an edition puts a frame around it (xmas/windowEngine.js,
-   space/screenEngine.js) and lays things on it that leave one by one. Which
-   ones leave when is the same on every screen and in every edition: that is
-   how hard a question is.
+   wants it; an edition puts a frame around it (as xmas/windowEngine.js and
+   space/screenEngine.js do) and lays things on it that leave one by one.
+   Which ones leave when is the same on every screen and in every edition:
+   that is how hard a question is.
    ==================================================================== */
 
 import { box, makeCanvas } from "./pixelTools.js";

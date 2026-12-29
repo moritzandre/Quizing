@@ -3,8 +3,8 @@
    --------------------------------------------------------------------
    Framework-free. The ears (lib/spectrum.js) say how loud every band is at
    this very moment. Things on a stage are heavier than that: they start
-   turning, coast to a halt, and jump when a new note begins. Both editions'
-   stages move to this, so they feel the same music.
+   turning, coast to a halt, and jump when a new note begins. The stages of
+   all editions move to this, so they feel the same music.
    ==================================================================== */
 
 import { BANDS } from "../../lib/spectrum.js";
