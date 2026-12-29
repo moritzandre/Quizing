@@ -138,8 +138,11 @@
   width: 100cqw;
   transition: width 0.9s var(--ease-glide);
 }
-/* The sources of a map stay where they can be read: beside the ruler, and below the plates. */
+/* The sources of a map stay where they can be read: not in its round corner, beside the ruler, and below the plates. */
 .qn-atlas-map .leaflet-right {
+  right: 1rem;
+}
+.qn-atlas .leaflet-right {
   right: 2.25rem;
 }
 /* it has a ruler already, which only fits if there is nothing between the two (an edition may put a map in a frame) */
@@ -199,7 +202,7 @@
 .qn-media .qn-read {
   transition: opacity 0.3s;
 }
-.qn-media.qn-under .qn-read {
+.qn-media.qn-under :is(.qn-read, .qn-place) {
   opacity: 0;
 }
 

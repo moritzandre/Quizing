@@ -81,7 +81,7 @@ export default function Shown({ type, q, qKey, now, cards, revealed, reveal, lab
           <div
             key={qKey}
             data-loose
-            className={`qn-media qn-arrive absolute inset-x-0 top-0 [container-type:size] ${over ? "bottom-10" : "bottom-0"} ${over && answer ? "qn-under" : ""}`}
+            className={`qn-media qn-arrive absolute inset-x-0 top-0 rounded-[1.75rem] [container-type:size] ${over ? "bottom-10" : "bottom-0"} ${over && answer ? "qn-under" : ""}`}
           >
             <Exhibit {...{ type, q, now, cards, revealed, loud, hostNow }} />
           </div>

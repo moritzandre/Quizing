@@ -6,8 +6,9 @@
    ==================================================================== */
 
 import { transportOf } from "../../../lib/clipTime.js";
-import LeafletMap from "../../LeafletMap.jsx";
 import MediaPlayer from "../../MediaPlayer.jsx";
+import FaceMap from "../FaceMap.jsx";
+import Name from "./Name.jsx";
 
 /**
  * @param {object} props
@@ -38,10 +39,19 @@ export default function Medium({ medium, n, now, loud, hostNow }) {
       />
     ) : null;
   if (type !== "map" || lat == null || lng == null) return null;
-  const place = (now?.revealed && now.reveal?.places?.[n]) || "";
+  const place = now?.revealed && now.reveal?.places?.[n];
   return (
-    <div className="absolute inset-0">
-      <LeafletMap answer={{ lat, lng, label: place }} className="h-full w-full" />
+    <div className="qn-atlas-map absolute inset-0 overflow-hidden rounded-[inherit] [container-type:size]">
+      <FaceMap answer={{ lat, lng }} size="min(3.25rem,30cqh)" className="h-full w-full" />
+      {place && (
+        <div className="qn-place qn-pop absolute inset-x-2 bottom-5 flex h-[4.75rem] @max-[20rem]:bottom-7">
+          <Name
+            text={place}
+            most={40}
+            className="mx-auto mt-auto w-fit max-w-full rounded-2xl bg-stone-800 px-4 pb-1 text-center text-white dark:bg-stone-900"
+          />
+        </div>
+      )}
     </div>
   );
 }

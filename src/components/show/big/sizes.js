@@ -408,6 +408,7 @@ export const hintSizes = (wide) =>
       all(48, 240, { keep: 2 }),
       all(44, 180, { keep: 2 }),
       all(40, 160, { keep: 2 }),
+      all(40, 140, { keep: 2 }),
       all(48, 260, { keep: 1 }),
       all(40, 200, { keep: 1 }),
       ...LAST.map((last) => ({ ...last, ...at, pic: 160, keep: 1 })),

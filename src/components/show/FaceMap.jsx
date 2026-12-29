@@ -49,6 +49,7 @@ export default function FaceMap({ answer, guesses = NOBODY, players = NOBODY, si
   const [pin, faces] = useMemo(() => [place && spot(), tips.map(spot)], [place, tips]);
   const right = useMemo(() => (place ? { lat: place.lat, lng: place.lng, face: pin } : undefined), [place, pin]);
   const all = useMemo(() => tips.map((tip, i) => ({ ...tip, face: faces[i] })), [tips, faces]);
+  const landed = map.showLines ? FLIGHT : 0.5;
   return (
     <>
       <LeafletMap
@@ -62,7 +63,7 @@ export default function FaceMap({ answer, guesses = NOBODY, players = NOBODY, si
         createPortal(
           <span
             className="qn-drop absolute bottom-0 left-0 -translate-x-1/2"
-            style={{ fontSize: size, "--after": `${FLIGHT}s` }}
+            style={{ fontSize: size, "--after": `${landed}s` }}
           >
             <MapPin
               className="size-[1.54em] fill-emerald-500 text-white drop-shadow-[0_3px_3px_rgb(0_0_0/0.6)]"
