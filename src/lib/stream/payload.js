@@ -102,6 +102,8 @@ export const showState = form({
   share: yes, // every right answer in a chat counts, and not only the one that is given most often
   // OBS changes to these scenes by itself
   scenes: (raw) => (raw?.game || raw?.cover ? { game: text(80)(raw.game), cover: text(80)(raw.cover) } : null),
+  // whose viewers have come over, into the chat of this channel, and are greeted right now
+  greets: listOf(MOST_PLAYERS, form({ channel: login, name })),
   cast: listOf(
     MOST_PLAYERS + 1,
     form({
@@ -206,6 +208,17 @@ export const showHost = form({
       sits: yes,
       left: count,
       top: listOf(8, form({ said: text(60), votes: count, right: yes, struck: yes })),
+      // Another streamer has sent `many` viewers over. `counts` = what they can do for the chat in this question ("right"
+      // = only right answers of theirs count, null = whatever everybody can); `greeting` = the picture hasn't greeted them
+      // yet but could, does it now, or has done it; "no" = their name isn't for the picture; null = there is no picture to
+      // do it in; `whose` = it would be that of a guest, on their own stream
+      raid: form({
+        name,
+        many: count,
+        counts: oneOf(null, "right", "none"),
+        greeting: oneOf(null, "may", "now", "done", "no"),
+        whose: (raw) => name(raw) || null,
+      }),
     }),
   ),
   guests: listOf(

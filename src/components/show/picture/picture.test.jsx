@@ -160,6 +160,18 @@ describe("the broadcast picture", () => {
     }
   });
 
+  it("greets those who have come with a raid, in fewer words where the clock leaves little room for them", () => {
+    const greets = [{ channel: "mara_plays", name: "Tim" }];
+    const said = (moment, shape) => {
+      page.size = SIZES[shape];
+      return words(draw(<Picture room={roomAt(moment, { show: { greets } })} />));
+    };
+    const usual = "Welcome, Tim ! Just type your answer in the chat.";
+    for (const shape of ["wide", "upright"]) expect(said("revealed:choice", shape), shape).toContain(usual);
+    expect(said("ask:choice", "wide")).toContain(usual);
+    expect(said("ask:choice", "upright")).toContain("Welcome, Tim ! Just type along.");
+  });
+
   it("keeps the stage behind a card, so that nothing on it starts anew", () => {
     const stage = 'data-stage="picture"';
     for (const card of ["break", "ads"]) {

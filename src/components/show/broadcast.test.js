@@ -273,6 +273,50 @@ describe("the chat's line", () => {
   });
 });
 
+describe("whoever has come over with a raid", () => {
+  const TIM = { channel: "mara_plays", name: "Tim" };
+  const at = (moment, { greets = [TIM], show, ...more } = {}) =>
+    lineAt(roomAt(moment, { ...more, show: { greets, ...show } }));
+
+  it("is greeted while a question is open, and may answer it right away", () => {
+    const usual = { choice: "typeSigns", classic: "typeWords" };
+    for (const type of Object.keys(usual)) {
+      const line = at(`ask:${type}`);
+      expect(line, type).toEqual({ mood: "ask", says: [expect.anything()], voters: 100 }); // (the clock stays beside it)
+      expect(line.says[0]).toMatchObject({ id: "greet", vars: { name: "Tim" }, tone: "good" });
+      expect(at(`ask:${type}`, { greets: [] }).says[0].id, type).toBe(usual[type]);
+    }
+  });
+
+  it("is greeted between the questions as well, before anything else is said", () => {
+    for (const moment of ["intro:choice", "chatbuzz:classic", "revealed:choice", "review:choice", "board", "recap"])
+      expect(at(moment), moment).toMatchObject({ mood: "news", says: [{ id: "greet", vars: { name: "Tim" } }] });
+    const eva = { ...TIM, name: "Eva" };
+    expect(at("standings", { greets: [TIM, eva] }).says).toMatchObject([{ vars: { name: "Eva" } }]); // (the last one)
+  });
+
+  it("isn't told to type anything where that would lead to nothing", () => {
+    const only = (...how) => expect(at(...how).says, JSON.stringify(how)).toMatchObject([{ id: "greetOnly" }]);
+    only("ask:choice", { show: { regulars: true } });
+    only("ask:whoknows");
+    only("wrong:classic"); // (the others may try first)
+    only("end");
+    only("ask:choice", { way: "others" }); // (Mara's chat only watches there)
+    const off = about(MARAS, { off: true }, roomAt("ask:choice", { show: { greets: [TIM] } }));
+    expect(lineAt(off).says).toMatchObject([{ id: "greetOnly" }]);
+  });
+
+  it("is greeted where they are looking, and nowhere else", () => {
+    const greets = [{ channel: "jonas_live", name: "Tim" }];
+    const said = (mine) => at("ask:choice", { way: "guests", mine, greets }).says[0].id;
+    expect(["host", "jonas", "elif", "ole"].map(said)).toEqual(["typeSigns", "greet", "typeSigns", "guess"]);
+  });
+
+  it("isn't greeted by somebody who isn't there", () => {
+    expect(at("gone:choice").says[0].id).toBe("moment");
+  });
+});
+
 describe("on the stream of a guest whose chat isn't in the show", () => {
   const theirs = (moment, more) => roomAt(moment, { way: "guests", mine: "ole", ...more });
 

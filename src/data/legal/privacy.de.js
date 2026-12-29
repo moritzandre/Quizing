@@ -244,7 +244,7 @@ export function privacy({ operator, database, login }) {
           },
         },
         { h: "Wann steht mein Name im Bild?" },
-        "Normalerweise erst, wenn du dich selbst dafür meldest: Schreib vor dem Start die Zahl aus dem Bild in den Chat, oder irgendwann `!dabei`. Bis dahin zählt deine Antwort mit, aber dein Name bleibt unsichtbar. Der Host kann auch gar keine Namen zeigen oder die von allen, die mitspielen. Was davon gilt, sollte unter dem Stream stehen, sonst frag den Streamer. Neben einer falschen Antwort steht nie ein Name.",
+        "Normalerweise erst, wenn du dich selbst dafür meldest: Schreib vor dem Start die Zahl aus dem Bild in den Chat, oder irgendwann `!dabei`. Bis dahin zählt deine Antwort mit, aber dein Name bleibt unsichtbar. Der Host kann auch gar keine Namen zeigen oder die von allen, die mitspielen. Was davon gilt, sollte unter dem Stream stehen, sonst frag den Streamer. Neben einer falschen Antwort steht nie ein Name. Kommt ein Raid, kann der Host den Kanal, von dem er kommt, im Bild begrüßen.",
         { h: "Was bleibt danach übrig?" },
         `Im Spiel nichts, was zu dir führt: kein Profil, keine Statistik, keine Rangliste über mehrere Shows oder Kanäle hinweg. Nichts davon kommt in die Bestenliste${
           database ? " oder in die Spielerdatenbank" : ""

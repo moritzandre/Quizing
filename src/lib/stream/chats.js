@@ -20,8 +20,9 @@
    of those who have points or have asked to be named.
 
    Which chats are read, and how far they are behind: channels.js. Who
-   watches, and what they are asked: audience.js. What the snapshot looks
-   like: snapshot.js. Framework-free.
+   watches, and what they are asked: audience.js. Who has sent their viewers
+   over: raids.js. What the snapshot looks like: snapshot.js.
+   Framework-free.
    ==================================================================== */
 
 import { chatDevice, str } from "../model.js";
@@ -31,6 +32,7 @@ import { openChannels } from "./channels.js";
 import { isFresh } from "./leftover.js";
 import { MAX_NAME, cleanName, loadNameFilter, ownWords } from "./names.js";
 import { toBePut } from "./question.js";
+import { createRaids } from "./raids.js";
 import { knowledgeOf } from "./rehearsal.js";
 import { lookAt, renew } from "./snapshot.js";
 import { normalizeStudio, paysByShare } from "./studio.js";
@@ -105,7 +107,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
 
   /* ---- the chats ---- */
 
-  const channels = openChannels({ message: hear, removed: takeOut, change: changeAtOnce }, parts);
+  const channels = openChannels({ message: hear, removed: takeOut, raid: welcome, change: changeAtOnce }, parts);
   // (somebody may be called "constructor", and every object has one)
   const delayOf = (login) =>
     Object.hasOwn(settings.delays, login) ? settings.delays[login] : channels.behind(login).delay;
@@ -119,6 +121,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   const gather = (saved) => createAudience({ unwanted: isUnwanted, isGone: channels.isGone, now }, saved);
   let real = gather();
   let audience = real; // (in a rehearsal it is a made-up one)
+  const raids = createRaids({ now, unwanted: isUnwanted });
 
   function hear(message, login) {
     const what = audience.hear(message, login, settings);
@@ -140,11 +143,20 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
         change();
     }
   }
+  /** Another streamer has sent their viewers over. */
+  function welcome(login, raid) {
+    if (!raids.come(login, raid)) return; // (we know that already)
+    audience.raid(login);
+    changeAtOnce();
+  }
   /** Somebody, one message, or all that a chat has written is gone, everywhere and at once. */
   function takeOut(what) {
     audience.remove(what);
     erasers.forEach((forget) => forget(what));
-    if (what.user) channels.forget(what.user);
+    if (what.user) {
+      channels.forget(what.user);
+      raids.forget(what.user);
+    }
     looked.clear(); // (also here nobody is to be found any more)
     changeAtOnce();
   }
@@ -174,7 +186,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
     news = null;
     unwritten = true;
     toldAt = now();
-    const next = renew(snapshot, lookAt({ settings, rehearsal, playing, delayOf, channels, audience }));
+    const next = renew(snapshot, lookAt({ settings, rehearsal, playing, delayOf, channels, audience, raids }));
     if (next === snapshot) return;
     snapshot = next;
     listeners.forEach((hasChanged) => hasChanged());
@@ -206,6 +218,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
 
   function beat() {
     audience.each((one) => one.settle() && changeAtOnce());
+    if (raids.settle()) changeAtOnce();
     audience.press(logins(), onBuzz);
     if (isAgo(countedAt, COUNT)) {
       countedAt = now();
@@ -354,6 +367,11 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
       takeOut({ user });
       tell();
     },
+    /** The picture says hello to those who have come into this chat with a raid, for a moment. */
+    greet(login) {
+      raids.greet(login);
+      tell();
+    },
     /** Everybody whose name has this in it, see `find` in viewers.js. */
     find: (text) => audience.viewers.find(text).map((one) => ({ ...one, chat: one.chat && chatDevice(one.chat) })),
 
@@ -362,6 +380,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
       if (closed || !!yes === rehearsal) return;
       rehearsal = !!yes;
       channels.close();
+      raids.clear();
       audience = rehearsal ? gather() : real;
       tuneIn();
       const { key, what, buzzer } = table ?? {};
@@ -399,6 +418,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
       if (!closed) leave();
       memory.write(null);
       real = audience = gather();
+      raids.clear();
       looked.clear();
       playing = [];
       table = null;

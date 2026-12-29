@@ -35,6 +35,9 @@ export const PICTURE = {
     "show.picture.yourResult": "Your result in a moment", // (nobody else plays)
     "show.picture.askName": "Want your name up here? Type !in",
     "show.picture.moment": "One moment",
+    "show.picture.greet": "Welcome, {name}! Just type your answer in the chat.", // (with their viewers, after a raid)
+    "show.picture.greetShort": "Welcome, {name}! Just type along.", // (where there is little room)
+    "show.picture.greetOnly": "Welcome, {name}! Good to have you here.",
     "show.picture.thanksChat": "Thanks for playing!",
     // … and what has come of it
     "show.picture.right": "{n} of you were right",
@@ -127,6 +130,9 @@ export const PICTURE = {
     "show.picture.yourResult": "Gleich kommt euer Ergebnis",
     "show.picture.askName": "Euer Name soll hier stehen? Schreibt !dabei",
     "show.picture.moment": "Einen Moment",
+    "show.picture.greet": "Willkommen, {name}! Schreibt eure Antwort einfach in den Chat.",
+    "show.picture.greetShort": "Willkommen, {name}! Schreibt einfach mit.",
+    "show.picture.greetOnly": "Willkommen, {name}! Schön, dass ihr da seid.",
     "show.picture.thanksChat": "Danke fürs Mitspielen!",
     "show.picture.right": "{n} von euch lagen richtig",
     "show.picture.rightOne": "Eine Person lag richtig",

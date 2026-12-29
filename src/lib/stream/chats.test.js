@@ -3,7 +3,7 @@ import { createConductor } from "./chats.js";
 import { numberAt } from "./delay.js";
 import { loadNameFilter } from "./names.js";
 import { clockAt } from "./paperClock.js";
-import { showHost, showLive, showNames } from "./payload.js";
+import { showHost, showLive, showNames, showState } from "./payload.js";
 
 const MODES = { emotesOnly: false, subsOnly: false, followers: -1, slow: 0, unique: false };
 let written = 0;
@@ -64,6 +64,8 @@ const ask = (show, key, round, qi = 0) => {
   const q = round.questions[qi];
   show.ask(key, { round, q, qi, options: q.options, timer: 0, points: q.points, lang: "en" });
 };
+/** So many of them write the same. */
+const crowd = (many, text, name = "v") => Array.from({ length: many }, (_, i) => `${name}${i}:${text}`).join(" ");
 
 describe("the chats of a show", () => {
   it("are read for as long as they play", async () => {
@@ -533,8 +535,6 @@ describe("a question in front of an audience", () => {
 
 describe("a chat at the buzzer", () => {
   const free = (out = [], fresh = 1) => ({ by: null, out, fresh });
-  /** So many of them write the same. */
-  const crowd = (many, text, name = "v") => Array.from({ length: many }, (_, i) => `${name}${i}:${text}`).join(" ");
   /** A question that so many of a chat type something to, and that is over after so many seconds more. */
   const typeIt = ({ show, pass, say }, key, many, secs = 30) => {
     ask(show, key, typed);
@@ -718,6 +718,167 @@ describe("a chat at the buzzer", () => {
     table.free = true;
     pass(1);
     expect(table.buzzes.map(({ login }) => login)).toEqual(["tom"]);
+  });
+});
+
+describe("a raid", () => {
+  const TOM = { user: "id-tom", login: "tom_live", name: "Tom", many: 250 };
+  /** Mia's chat has said something, and then somebody sends all their viewers over. */
+  const raided = async (round, own, { key = "g/0-0", more, before, ...how } = {}) => {
+    const at = await open(how);
+    if (before) at.say(before);
+    at.pass(1);
+    ask(at.show, key, round);
+    at.pass(6);
+    at.say(own);
+    at.pass(1);
+    at.news("raid", "mia", { ...TOM, ...more });
+    at.pass(0.25);
+    return at;
+  };
+  const result = ({ show }, key = "g/0-0") => {
+    show.over(key, { counts: true });
+    return show.get().live.chats[0];
+  };
+  const inPanel = ({ show }) => show.get().aux.chats[0].raid;
+
+  it("doesn't cost a chat the point that it has earned", async () => {
+    const at = await raided(typed, `${crowd(31, "Paris")} ${crowd(9, "Rome", "w")}`);
+    at.say(crowd(250, "TOM_ARMY", "r"));
+    at.pass(1);
+    expect(at.show.get().live.voters).toBe(290); // (whose words don't count is nobody's business yet)
+    expect(result(at)).toMatchObject({ voters: 40, value: "Paris", right: true, share: 31 / 40 });
+    expect(at.show.get().ready["g/0-0"]).toMatchObject({ answers: { "chat:mia": "Paris" } });
+  });
+
+  it("without one, whoever writes for the first time counts like everybody else", async () => {
+    const at = await open();
+    ask(at.show, "g/0-0", typed);
+    at.pass(6);
+    at.say(`${crowd(31, "Paris")} ${crowd(9, "Rome", "w")}`);
+    at.pass(1);
+    at.say(crowd(250, "TOM_ARMY", "r"));
+    at.pass(1);
+    expect(result(at)).toMatchObject({ voters: 290, right: false });
+  });
+
+  it("may bring somebody who knows it: that helps the chat, and brings them their own points", async () => {
+    const at = await raided(typed, "anna:Paris ben:Rome cleo:Rome");
+    at.say(`${crowd(9, "TOM_ARMY", "r")} clever:paris also:Paris`);
+    expect(result(at)).toMatchObject({ voters: 5, value: "Paris", share: 3 / 5 });
+    expect(at.show.get().names.mine.map(({ name }) => name)).toEqual(["ANNA", "CLEVER", "ALSO"]);
+  });
+
+  it("brings nobody a point by chance. But whoever was right gets their own", async () => {
+    const at = await raided(choice, "anna:A ben:A cleo:C");
+    at.say(`${crowd(80, "C", "c")} ${crowd(170, "B", "b")}`);
+    at.pass(1);
+    expect(result(at)).toMatchObject({ voters: 3, value: 0, counts: [2, 0, 1], right: false });
+    expect(at.show.find("C7")[0]).toMatchObject({ points: 15 });
+  });
+
+  it("doesn't move what a chat has guessed", async () => {
+    const sheep = { type: "number", questions: [{ q: "How many sheep?", answer: 40, points: 10 }] };
+    const at = await raided(sheep, "anna:38 ben:41 cleo:60");
+    at.say(crowd(250, "1", "r"));
+    expect(result(at)).toMatchObject({ voters: 3, value: 41 });
+  });
+
+  it("only goes for the question that was open: from the next one on, all of them play", async () => {
+    const at = await raided(choice, "anna:A");
+    at.say(crowd(9, "B", "r"));
+    expect(inPanel(at)).toEqual({ name: "Tom", many: 250, greeting: "may", counts: "none" });
+    result(at);
+    ask(at.show, "g/0-1", choice, 1);
+    expect(inPanel(at)).toMatchObject({ name: "Tom", counts: null });
+    at.pass(6);
+    at.say(`anna:1 ${crowd(9, "2", "r")} ${crowd(9, "2", "more")}`);
+    expect(result(at, "g/0-1")).toMatchObject({ voters: 19, value: 1, right: true });
+  });
+
+  it("between two questions is nothing but news", async () => {
+    const at = await open();
+    at.news("raid", "mia", TOM);
+    ask(at.show, "g/0-0", choice);
+    expect(inPanel(at)).toMatchObject({ name: "Tom", counts: null });
+    at.pass(6);
+    at.say(`anna:A ${crowd(9, "C", "r")}`);
+    expect(result(at)).toMatchObject({ voters: 10, right: true });
+  });
+
+  it("changes nothing for those who were there, for subscribers, nor for the chat next door", async () => {
+    const at = await raided(typed, "anna:Paris", { chats: ["mia", "tom"], before: "gina:good_evening" });
+    at.say("anna:Rome ben:Rome", "tom"); // (Anna plays for Mia)
+    at.say("sub:Rome sub2:Rome", "mia", { known: true });
+    at.say("gina:Rome"); // (it is her first answer, but not her first word)
+    at.pass(1);
+    expect(result(at)).toMatchObject({ voters: 4, right: false, share: 1 / 4 });
+    expect(at.show.get().live.chats[1]).toMatchObject({ voters: 1, share: 0 });
+    expect(at.show.get().aux.chats[1].raid).toBe(null);
+  });
+
+  it("goes on being one when the page is loaded again", async () => {
+    const before = await raided(typed, crowd(5, "Paris"));
+    before.say(crowd(9, "TOM_ARMY", "r"));
+    before.show.close();
+    const at = await open({ ...before, chats: [] });
+    ask(at.show, "g/0-0", typed);
+    at.say(crowd(30, "TOM_ARMY", "s"));
+    expect(result(at)).toMatchObject({ voters: 5, value: "Paris" });
+  });
+
+  it("is said to be one for two minutes, by either of two readers, and never again in the next show", async () => {
+    const at = await raided(typed, "anna:Paris");
+    const { show, pass, news } = at;
+    show.greet("mia");
+    pass(11);
+    news("raid", "mia", TOM);
+    pass(100);
+    expect(inPanel(at)).toMatchObject({ greeting: "done" });
+    pass(10);
+    expect(inPanel(at)).toBe(null);
+    news("raid", "mia", TOM); // (half an hour later, say)
+    pass(0.25);
+    expect(inPanel(at)).toMatchObject({ greeting: "may" });
+    show.end();
+    expect(show.get().greets).toEqual([]);
+  });
+
+  it("is greeted for ten seconds if somebody wants that, and never by itself", async () => {
+    const at = await raided(typed, "anna:Paris");
+    const { show, pass } = at;
+    pass(3);
+    expect(show.get().greets).toEqual([]);
+    show.greet("ole");
+    show.greet("mia");
+    const { greets, aux } = show.get();
+    expect(greets).toEqual([{ channel: "mia", name: "Tom" }]);
+    expect(showState({ greets }).greets).toEqual(greets);
+    expect(aux.chats[0].raid.greeting).toBe("now");
+    expect(showHost(aux)).toMatchObject(aux);
+    pass(9.75);
+    expect(show.get().greets).toHaveLength(1);
+    pass(0.25);
+    expect(show.get().greets).toEqual([]);
+    expect(inPanel(at).greeting).toBe("done");
+  });
+
+  it("isn't greeted under a name that viewers couldn't have either, nor once its streamer is thrown out", async () => {
+    const at = await raided(typed, "anna:Paris", { more: { name: "SpamKing" }, settings: { words: "spam" } });
+    at.show.greet("mia");
+    expect([inPanel(at).greeting, at.show.get().greets]).toEqual(["no", []]);
+    const { show, news, pass } = await raided(typed, "anna:Paris");
+    show.greet("mia");
+    news("removed", { user: "id-tom" });
+    pass(0.25);
+    expect([show.get().greets, show.get().aux.chats[0].raid]).toEqual([[], null]);
+  });
+
+  it("is no matter where only regulars count, and none for a made-up chat", async () => {
+    const at = await raided(typed, "anna:Paris", { settings: { regulars: true } });
+    expect(inPanel(at)).toMatchObject({ name: "Tom", counts: null });
+    at.show.rehearse(true);
+    expect(inPanel(at)).toBe(null);
   });
 });
 

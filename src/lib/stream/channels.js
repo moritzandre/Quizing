@@ -45,6 +45,7 @@ const UNKNOWN = {
  * @param {object} on
  * @param {(message: object, login: string) => void} on.message a viewer has written something in this chat
  * @param {(what: {user?: string, key?: string, channel?: string}) => void} on.removed see `openChat`
+ * @param {(login: string, raid: object) => void} on.raid somebody has sent their viewers into this chat, see `openChat`
  * @param {() => void} on.change a lamp looks different now
  * @param {object} [parts] for tests
  */
@@ -82,6 +83,7 @@ export function openChannels(
       else if (rooms.get(message.user) === login) heard.channel(login, { tried: true });
     },
     removed: on.removed,
+    raid: (login, raid) => lamps.has(login) && on.raid(login, raid),
     channel(login, { id, ...lamp }) {
       if (id) rooms.set(id, login);
       if (lamps.has(login)) lamps.set(login, { ...lamps.get(login), ...lamp });

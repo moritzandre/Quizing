@@ -371,8 +371,9 @@ describe("the chats", () => {
   describe("have said it to one question, and not to the next", () => {
     /** What nine of them have said to this question. */
     const nine = (qKey) => {
+      const raid = { name: "Tom", many: 214, counts: "right", greeting: "may" };
       const all = { voters: 9, top: [said("Paris", 9)], sits: true, left: 5000 };
-      return show({ qKey, chats: [chat("ann", { ...all, delay: 8 })] });
+      return show({ qKey, chats: [chat("ann", { ...all, delay: 8, raid }), chat("ben")] });
     };
     const at = (qKey, more) => ({
       stage: "question",
@@ -396,6 +397,12 @@ describe("the chats", () => {
       const { data } = follow(at("0-1"), nine("0-0"));
       expect(data.chats[0]).toMatchObject({ login: "ann", delay: 8, sits: false });
       expect(timeLeft(data)).toBe(0);
+    });
+
+    it("nor who has come over, who from now on counts like everybody else", () => {
+      const raidIn = (now) => follow(now, nine("0-0")).data.chats.map(({ raid }) => raid);
+      expect(raidIn(at("0-0"))).toMatchObject([{ name: "Tom", counts: "right" }, null]);
+      expect(raidIn(at("0-1"))).toMatchObject([{ name: "Tom", many: 214, counts: null, greeting: "may" }, null]);
     });
 
     it("and if the last one didn't count, the next one still does", () => {

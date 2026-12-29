@@ -36,7 +36,7 @@ import { answerLine, hostOf, tableOf } from "./table.js";
 import { useTwitchAccount } from "./useTwitchAccount.js";
 
 /** What a helper may do in the panel. Names of viewers, who else helps and what a chat is asked are up to the host. */
-const FOR_HELPERS = ["cover", "admit", "refuse", "dismiss", "refuseAll", "chatDelay", "chatOff"];
+const FOR_HELPERS = ["cover", "admit", "refuse", "dismiss", "refuseAll", "chatDelay", "chatOff", "greet"];
 /** So many minutes a break lasts at the most, if somebody says how long. */
 const LONGEST_BREAK = 180;
 
@@ -62,7 +62,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
   const quizzes = useShowQuizzes(given);
   const { edition } = useEdition();
   const dark = useNight();
-  const { settings, rehearsal, aux, names, channels } = useStore(show);
+  const { settings, rehearsal, aux, names, channels, greets } = useStore(show);
   const { sealed, guests, picture, cover, setCover, openShow } = room;
   // (what was settled when a game started goes for all of it, whatever is changed in the studio meanwhile)
   const rules = { ...settings, ...game?.show };
@@ -166,6 +166,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
       regulars: settings.regulars,
       share: paysByShare(settings, chats.length),
       scenes: settings.scenes.on ? settings.scenes : null,
+      greets,
       cast: [...host, ...players.map(face)],
     }),
   );
@@ -237,12 +238,20 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
   const answer = question ? answerLine(game.quiz.rounds[game.ri], question, game.qi, { t, lang }) : "";
   const sitting = chatsIn(table).filter(({ login }) => off.includes(login));
   const seated = (guest) => players.some(({ id }) => id === guest.row);
+  /**
+   * What there is to say about a raid. Those who have come can only be greeted where they look: in the host's picture, or
+   * on the stream of a guest in the guest's own. And only while the game is on it, for that is where the line is.
+   */
+  const raidOf = ({ login, raid }) => {
+    const guest = login !== rules.channel && guests.find((one) => one.invited && one.channel === login);
+    return raid && { ...raid, greeting: card || guest === undefined ? null : raid.greeting, whose: guest?.name };
+  };
   const news = useSame(
     showHost({
       ...aux,
       // (the conductor hears a moment later that a chat sits out, and nobody may be in the list twice)
       chats: [
-        ...aux.chats.filter(({ login }) => !off.includes(login)),
+        ...aux.chats.filter(({ login }) => !off.includes(login)).map((chat) => ({ ...chat, raid: raidOf(chat) })),
         ...sitting.map((chat) => ({ ...chat, state: "off" })),
       ],
       answer,
@@ -269,6 +278,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
 
   useEffect(() => {
     const roleOf = (id) => guests.find((guest) => guest.id === id)?.role;
+    const loginOf = (id) => String(id).replace(/^chat:/, "");
     const until = (minutes) => (minutes > 0 ? Date.now() + Math.min(minutes, LONGEST_BREAK) * 60_000 : null);
     /** Whoever is sent away takes their row with them, and that of their chat. (Not of the one they have only named.) */
     const clearPlace = (guest) => {
@@ -296,7 +306,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
       refuse: ({ id }) => sendAway(id),
       dismiss: ({ id }) => sendAway(id),
       chatOff({ id, off: yes }) {
-        const login = String(id).replace(/^chat:/, "");
+        const login = loginOf(id);
         // (one that sits out has no row in this game, but a place at the table)
         if (![...players, ...table].some(({ chat }) => chat === login)) return;
         const change = (list) => [...list.filter((other) => other !== login), ...(yes ? [login] : [])];
@@ -311,6 +321,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
               .filter(({ role, standing }) => role === "guest" && standing === "waiting")
               .forEach(({ id }) => sendAway(id)),
       chatDelay: ({ login, seconds }) => show.setDelay(login, seconds ?? null),
+      greet: ({ id }) => !card && show.greet(loginOf(id)),
       hideName: ({ user, yes }) => show.hide(user, yes),
       forgetName: ({ user }) => show.forget(user),
       rehearse({ on }) {

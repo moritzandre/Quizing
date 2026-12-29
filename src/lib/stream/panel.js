@@ -246,7 +246,9 @@ const unanswered = (data) => ({
   ...data,
   struck: false,
   late: 0,
-  chats: data.chats.map((chat) => ({ ...chat, voters: 0, sits: false, left: 0, top: [] })),
+  chats: data.chats.map((chat) => {
+    return { ...chat, voters: 0, sits: false, left: 0, top: [], raid: chat.raid && { ...chat.raid, counts: null } };
+  }),
 });
 
 /**

@@ -43,7 +43,7 @@ async function evening({ settings, game, ...start } = {}) {
     ears.forEach((hear) => hear());
   };
   const show = {
-    ...notes("cast drop hide forget setDelay"),
+    ...notes("cast drop hide forget setDelay greet"),
     cover: (card) => void said.push(["covered", card]),
     rehearse(yes) {
       said.push(["rehearse", yes]);
@@ -663,6 +663,63 @@ describe("a rehearsal", () => {
     await e.press("rehearse", { on: false });
     expect(e.it.now.game).toBe(null);
     expect(e.heard("rehearse").map(([, yes]) => yes)).toEqual([true, false]);
+    await e.it.leave();
+  });
+});
+
+describe("a raid", () => {
+  const raid = { name: "Tim", many: 214, counts: "right", greeting: "may" };
+  const come = (...logins) => {
+    const chats = logins.map((login) => ({ id: `chat:${login}`, login, name: login, state: "on", raid }));
+    return { aux: { link: "on", chats } };
+  };
+  /** What the panel says about it, for each of the chats: may they be greeted, and in whose picture? */
+  const seen = (e) => {
+    const [, { chats }] = e.heard("pushHostShow").at(-1);
+    return chats.map(({ raid }) => raid && `${raid.greeting} ${raid.whose}`);
+  };
+
+  it("can be greeted where those who have come are looking, by helpers as well", async () => {
+    const e = await evening({ game: true });
+    await e.tell(come("mira", "tom"));
+    expect(seen(e)).toEqual(["may null", "may tom"]);
+    await e.press("greet", { id: "chat:tom" }, false);
+    await e.press("greet", { id: "chat:mira" });
+    expect(e.heard("greet")).toEqual([
+      ["greet", "tom"],
+      ["greet", "mira"],
+    ]);
+    await e.tell({ greets: [{ channel: "mira", name: "Tim" }] });
+    expect(e.heard("pushShow").at(-1)[1].greets).toEqual([{ channel: "mira", name: "Tim" }]);
+    await e.it.leave();
+  });
+
+  it("can't be, as long as something else is in the picture than the game", async () => {
+    const e = await evening({ game: true });
+    await e.tell(come("mira"));
+    const { game } = e.it.now;
+    const at = (stage) => e.change({ game: { ...game, stage } });
+    for (const [where, change, back] of [
+      ["a break", () => e.press("cover", { card: "break" }), () => e.press("cover", { card: null })],
+      ["the start", () => at("start"), () => at("intro")],
+      ["another page", () => e.change({ page: "home" }), () => e.change({ page: "play" })],
+      ["the studio", () => e.change({ game: null, page: "studio" }), () => e.change({ game, page: "play" })],
+    ]) {
+      await change();
+      expect(seen(e), where).toEqual(["null null"]);
+      await e.press("greet", { id: "chat:mira" });
+      expect(e.heard("greet"), where).toEqual([]);
+      await back();
+      expect(seen(e), where).toEqual(["may null"]);
+    }
+    await e.it.leave();
+  });
+
+  it("isn't offered for a chat that somebody has only named: nobody knows whose picture that would be", async () => {
+    const own = person("ann", { invited: false });
+    const e = await evening({ game: true, guests: [TOM, own] });
+    await e.tell(come("tom", "ann"));
+    expect(seen(e)).toEqual(["may tom", "null null"]);
     await e.it.leave();
   });
 });

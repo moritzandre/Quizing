@@ -33,6 +33,8 @@ const LAST_SECONDS = 5;
 const TALL = 120;
 /** More names than this can't be read in passing. */
 const NAMES = 3;
+/** With a long name in them, these need two rows, however low the line is. */
+const LONG = ["greet", "greetOnly"];
 /** Several chats speak with one voice; that one has the edition's colour. */
 const EVERYBODY = "var(--air)";
 
@@ -91,14 +93,15 @@ function Phrase({ said, crowd, tall, width, leaving }) {
   // (what stands in a sentence is marked, to be found in it again and set apart)
   const marked = Object.fromEntries(Object.entries(said.vars).map(([name, value]) => [name, `\u0001${value}\u0001`]));
   const parts = t(`show.picture.${said.id}`, { who: crowd, signs: "\u0001signs\u0001", ...marked }).split("\u0001");
+  const wraps = tall || LONG.includes(said.id);
   return (
     <p
       ref={box}
       data-leaving={leaving}
-      className={`qn-air-said absolute inset-y-0 left-0 flex items-center overflow-hidden ${tall ? "" : "whitespace-nowrap"}`}
+      className={`qn-air-said absolute inset-y-0 left-0 flex items-center overflow-hidden ${wraps ? "" : "whitespace-nowrap"}`}
       style={{ width }}
     >
-      <span className={`pt-[0.06em] leading-[1.12] ${tall ? "text-balance" : ""}`}>
+      <span className={`pt-[0.06em] leading-[1.12] ${wraps ? "text-balance" : ""}`}>
         {parts.map((part, i) =>
           i % 2 === 0 ? (
             part
@@ -228,8 +231,10 @@ export default function ChatLine({ room, box, out = false }) {
   const [beside, size] = useSize();
   const taken = useRoomBeside(topic, size.w);
   const width = box.w - face - 92 - (taken && taken + 20);
+  // (an upright picture has little room beside a clock, and somebody's name may be long)
+  const words = said.id === "greet" && tall && running ? { ...said, id: "greetShort" } : said;
   // (the same call for the next question is a new one, but nobody needs to be told twice that there is nothing to do)
-  const phrases = useLeaving([{ key: `${mood === "quiet" ? mood : topic} ${said.id}`, said, width }], 220);
+  const phrases = useLeaving([{ key: `${mood === "quiet" ? mood : topic} ${words.id}`, said: words, width }], 220);
 
   const color = onlyChat(room)?.color ?? EVERYBODY;
   const who = said.who?.color ?? "#6366f1";

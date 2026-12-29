@@ -70,6 +70,12 @@ const badChats = ["joining", "missing", "suspended", "off", "on"].map((state, i)
   ...{ emotesOnly: true, subsOnly: true, followers: 1440, slow: 60, unique: true },
 }));
 const until = (secs) => Date.now() + secs * 1000;
+const RAID = { name: "Rübenkönig", many: 12140, counts: "right", greeting: "may", whose: null };
+/** Two channels at once: the host's, and that of a guest. */
+const RAIDED = [
+  { ...chatOf("mara", TRUTHS[0]), raid: RAID },
+  { ...chatOf("mira_live", TRUTHS[0]), raid: { ...RAID, many: 1, counts: "none", whose: "Mira" } },
+];
 const EVENINGS = {
   good: evening(),
   bad: evening(TRUTHS[0], { chats: badChats, picture: { onAir: false, inObs: 0 } }),
@@ -89,6 +95,7 @@ const EVENINGS = {
   quiet: evening(TRUTHS[0], { answer: "", chats: [], guests: [], link: "off" }),
   struck: evening(TRUTHS[0], { struck: true }),
   crowd: evening(TRUTHS[0], { guests: [...CROWD, ...CALLERS] }),
+  raid: evening(TRUTHS[0], { chats: RAIDED }),
   opening: null,
 };
 
@@ -216,6 +223,55 @@ describe("the panel of a show", () => {
     const read = (data) => words(draw("helper", data, null, slots));
     expect(read(EVENINGS.quiet)).toMatch(/QUESTION.*BUTTONS.*SCORES/);
     expect(read(EVENINGS.good)).toMatch(/QUESTION.*Answer.*BUTTONS.*Chats.*SCORES.*Guests/);
+  });
+});
+
+describe("a raid", () => {
+  const read = (more, live = question("text"), { where = "host", lang = "en" } = {}) => {
+    const chats = [{ ...RAIDED[0], raid: { ...RAID, ...more } }];
+    return words(draw(where, evening(TRUTHS[0], { chats }), live, { lang }));
+  };
+
+  it("stands with the chat it has come into, with what it means for the question, in all three places", () => {
+    for (const where of PLACES)
+      expect(words(draw(where, EVENINGS.raid, question("text"))), where).toMatch(
+        /mara.{6}s chat.*Raid: Rübenkönig, 12,140 people\. In this question, only right answers of newcomers count\. Greet them in the picture .*mira_live.{6}s chat.*Raid: Rübenkönig, 1 person\. In this question, newcomers don.{6}t count yet\. Greet them in Mira.{6}s picture/,
+      );
+    expect(read({}, question("text"), { lang: "de" })).toMatch(
+      /Raid: Rübenkönig, 12\.140 Leute\. Bei dieser Frage zählen von Neuen nur richtige Antworten\. Im Bild begrüßen/,
+    );
+    expect(read({ many: 2 }, question("text"), { lang: "de" })).toContain("Raid: Rübenkönig, 2 Leute.");
+  });
+
+  it("is only about the question while there is one", () => {
+    for (const live of [at("board"), at("intro")]) {
+      expect(read({}, live)).toMatch(/Raid: Rübenkönig.*Greet them/);
+      expect(read({}, live)).not.toContain("In this question");
+    }
+    expect(read({ counts: null })).not.toContain("In this question");
+    // (the table is at the next one already, and there everybody counts)
+    expect(read({}, { ...question(null), qKey: "0-1" })).not.toContain("In this question");
+  });
+
+  it("can be greeted once, and not at all under some names, or without a picture", () => {
+    const button = (greeting) => {
+      const html = draw("host", evening(TRUTHS[0], { chats: [{ ...RAIDED[0], raid: { ...RAID, greeting } }] }), null);
+      return /<button(?:(?!<button).)*?(Greet them in the picture|Your hello is in the picture|Greeted)<\/button>/s.exec(
+        html.replace(/<svg.*?<\/svg>/gs, ""),
+      );
+    };
+    expect(button("may")[1]).toBe("Greet them in the picture");
+    expect(button("may")[0]).not.toContain('disabled=""');
+    for (const [greeting, says] of [
+      ["now", "Your hello is in the picture"],
+      ["done", "Greeted"],
+    ]) {
+      expect(button(greeting)[1], greeting).toBe(says);
+      expect(button(greeting)[0], greeting).toContain('disabled=""');
+    }
+    expect([button("no"), button(null)]).toEqual([null, null]);
+    expect(read({ greeting: "no" })).toContain("That name stays out of the picture.");
+    expect(read({ greeting: null })).not.toContain("That name stays out of the picture.");
   });
 });
 

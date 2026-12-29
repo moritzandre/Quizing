@@ -16,6 +16,7 @@ const STATE = {
   regulars: true,
   share: true,
   scenes: { game: "Quiz", cover: "Quiz break" },
+  greets: [{ channel: "mira_plays", name: "Tom" }],
   cast: [
     {
       id: "host",
@@ -140,6 +141,7 @@ const HOST = {
       sits: false,
       left: 9000,
       top: [{ said: "Eiffelturm", votes: 90, right: true, struck: false }],
+      raid: { name: "Tom", many: 214, counts: "right", greeting: "now", whose: "Eva" },
     },
   ],
   guests: [
@@ -195,6 +197,8 @@ describe("what a show says in its room", () => {
     const chats = LIVE.chats.map((c) => ({ ...c, ...secret, top: [{ said: "Paris" }] }));
     expect(showLive({ ...LIVE, ...secret, chats })).toEqual(LIVE);
     expect(showNames({ ...NAMES, ...secret, top: [{ ...NAMES.top[0], ...secret }] })).toEqual(NAMES);
+    const raided = HOST.chats.map((c) => ({ ...c, raid: { ...c.raid, ...secret, login: "tom_live" } }));
+    expect(showHost({ ...HOST, chats: raided })).toEqual(HOST);
   });
 
   it("is harmless, whatever somebody sends instead", () => {

@@ -243,7 +243,7 @@ export function privacy({ operator, database, login }) {
           },
         },
         { h: "When is my name on screen?" },
-        "Normally only once you have asked for it yourself: type the number you see on screen into the chat before the start, or `!in` at any time. Until then your answer counts, but your name stays out of sight. The host can also show no names at all, or those of everybody who plays along. Which of these applies should be written below the stream; if it isn't, ask the streamer. A wrong answer never has a name beside it.",
+        "Normally only once you have asked for it yourself: type the number you see on screen into the chat before the start, or `!in` at any time. Until then your answer counts, but your name stays out of sight. The host can also show no names at all, or those of everybody who plays along. Which of these applies should be written below the stream; if it isn't, ask the streamer. A wrong answer never has a name beside it. If a raid comes in, the host can greet the channel it comes from in the picture.",
         { h: "What is left of it afterwards?" },
         `In the game, nothing that leads to you: no profile, no statistics, no ranking across several shows or channels. None of it gets into the leaderboard${
           database ? " or the player database" : ""

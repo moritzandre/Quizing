@@ -26,11 +26,12 @@ const IDLE = { voters: 0, sits: false, left: 0, top: [] };
  * @param {(login: string) => number} show.delayOf how many seconds a chat is behind
  * @param {ReturnType<typeof import("./channels.js").openChannels>} show.channels
  * @param {ReturnType<typeof import("./audience.js").createAudience>} show.audience
+ * @param {ReturnType<typeof import("./raids.js").createRaids>} show.raids
  * @returns {object} `live`, `aux` and `names.picture` are what showLive, showHost and showNames (payload.js) let through;
  *   `ready` = everything that all chats are done with, by the key of the question; `key` = the question that `live` is
- *   about
+ *   about; `greets` = whose viewers are greeted in the picture right now, see showState
  */
-export function lookAt({ settings, rehearsal, playing, delayOf, channels, audience }) {
+export function lookAt({ settings, rehearsal, playing, delayOf, channels, audience, raids }) {
   const { link } = channels;
   const one = audience.front;
   const chats = playing.map((chat) => {
@@ -42,7 +43,10 @@ export function lookAt({ settings, rehearsal, playing, delayOf, channels, audien
       measured: channels.behind(chat.login).many,
     };
     const byHand = Object.hasOwn(settings.delays, chat.login);
-    return { chat, tried, lamp, byHand, ...(one?.look(chat.login) ?? IDLE) };
+    const raid = raids.look(chat.login);
+    // (where only regulars count, nobody else does, whether they have come alone or with two hundred others)
+    const counts = settings.regulars ? null : (one?.raidRule(chat.login) ?? null);
+    return { chat, tried, lamp, byHand, raid: raid && { ...raid, counts }, ...(one?.look(chat.login) ?? IDLE) };
   });
   const live = one && {
     ask: one.ask,
@@ -67,12 +71,13 @@ export function lookAt({ settings, rehearsal, playing, delayOf, channels, audien
     aux: {
       ...{ link, rehearsal },
       ...{ qKey: one ? placeOf(one.key) : "", struck: !!one?.struck, late: one?.late ?? 0 },
-      chats: chats.map(({ chat, lamp, byHand, voters, sits, left, top }) => ({
-        ...{ ...chat, ...lamp, byHand },
+      chats: chats.map(({ chat, lamp, byHand, raid, voters, sits, left, top }) => ({
+        ...{ ...chat, ...lamp, byHand, raid },
         ...{ voters, sits, left, top },
       })),
     },
     names: audience.names(settings),
+    greets: raids.greeted,
   };
 }
 
@@ -93,6 +98,7 @@ export function renew(was, is) {
     live: keep(was.live, is.live),
     aux: keep(was.aux, is.aux),
     names: keepEach(was.names, is.names),
+    greets: keep(was.greets, is.greets),
   };
   return Object.keys(next).every((part) => next[part] === was[part]) ? was : next;
 }

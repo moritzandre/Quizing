@@ -210,6 +210,19 @@ function results(room, lang) {
 }
 
 /**
+ * Whoever has come over with a raid is greeted, for a moment, if the host wants that. They haven't seen the show yet: so
+ * it also says that they may play, if they may.
+ * @returns {?Said} null = nobody has come, or into another chat than the one that reads along here
+ */
+function greetingOf(room, part) {
+  const { show, present } = room;
+  const come = show.greets.findLast(({ channel }) => channel === channelHere(room));
+  if (!come) return null;
+  const mayPlay = ["asked", "soon"].includes(part) && !show.regulars && !HOST_RUN_TYPES.includes(present.roundType);
+  return say(mayPlay && present.stage !== "end" ? "greet" : "greetOnly", { name: come.name }, { tone: "good" });
+}
+
+/**
  * What the chat's line says. It speaks to the viewers of one channel, so it only ever invites those whose chat plays.
  * @param {object} room what usePresenterRoom returns; `present` and `show` have to be there
  * @param {{left?: ?number, lang?: string}} [more] `left` = seconds on the clock of `clockOf`, null = there is none
@@ -224,6 +237,11 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
   // (whoever has come in after the start hasn't read how to be named)
   const invites = isHosts(room) && show.names === "asked" && isInvited(room) ? [say("askName")] : [];
   const part = partOf(room);
+  const over = left === null ? live?.closing : left <= 0;
+  const asks = part === "asked" && isAsking(room) && !live.review && !buzzer && !over;
+  const greeting = alive ? greetingOf(room, part) : null;
+  // (whoever has just come in may answer right away: then the clock and the votes stay beside it)
+  if (greeting) return asks ? line("ask", [greeting], live.show.voters) : line("news", [greeting]);
   // (nobody has to wait for a host who has gone after the end)
   if (present.stage === "end") return line("quiet", [say(part ? "thanksChat" : "thanksAll"), ...best]);
   if (!alive) return line("quiet", [say("moment")]);
@@ -252,8 +270,7 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
   if (part === "unheard") return line("quiet", [say(part, {}, { tone: "bad" })]);
   if (part === "waits") return line("wait", [say(part)]);
   if (part !== "asked") return line("quiet", [ahead("guess")]);
-  const over = left === null ? live.closing : left <= 0;
-  if (!over) return line("ask", [invitation(chat.ask, present.q?.q)], chat.voters);
+  if (asks) return line("ask", [invitation(chat.ask, present.q?.q)], chat.voters);
   // (at the buzzer, there is nothing to count)
   return line("wait", [say(chat.voters && chat.ask.phase !== "buzz" ? "counting" : "timeUp")], chat.voters);
 }

@@ -17,6 +17,7 @@ import { ENOUGH } from "../../../lib/stream/delay.js";
 import { listsSayings, votersOf } from "../../../lib/stream/panel.js";
 import { Avatar, Button, FOCUS } from "../../ui.jsx";
 import { counted } from "../counted.js";
+import Raid from "./Raid.jsx";
 import Sayings from "./Sayings.jsx";
 import { useLeft } from "./clocks.js";
 import { KEY, SMALL, TONES } from "./looks.js";
@@ -137,6 +138,7 @@ function Chat({ chat, data, only, asked, act }) {
           }`}
         />
       </button>
+      <Raid chat={chat} asked={asked} act={act} />
       <Fold open={open} className="pb-2 pl-7.5 pt-1">
         {/* (all chats have the same buttons) */}
         <div role="group" aria-label={name}>
