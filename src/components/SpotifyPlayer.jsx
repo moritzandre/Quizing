@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { isTimed } from "../lib/clipTime.js";
+import { ticking } from "../lib/ticker.js";
 import ClipControls from "./ClipControls.jsx";
 import ClipProblem from "./ClipProblem.jsx";
 import SongCover from "./SongCover.jsx";
@@ -91,11 +92,12 @@ export default function SpotifyPlayer({
   // Everybody at once, where people play from home
   const timed = isTimed(transport);
   const lo = start || 0;
+  const loadedRef = useRef(false); // the song is there: the player comes long before it
   const goesRef = useRef(false); // it plays, or has been told to
   const begunRef = useRef(false); // it has played before: until then it can't be told to be somewhere else
   const isClose = (place) => Math.abs(now() - lo - place) <= CLOSE;
-  const { look, there, heard } = useClipTime({
-    ...{ ...about, transport, needs, slack: CLOSE, settle: 300 },
+  const player = useClipTime({
+    ...{ ...about, transport: failed ? null : transport, needs, slack: CLOSE, settle: 300 },
     long: () => Math.min(out() ?? Infinity, dur || Infinity) - lo,
     whole: () => (dur || Infinity) - lo,
     at: () => now() - lo,
@@ -107,20 +109,21 @@ export default function SpotifyPlayer({
       seenRef.current = { at: now(), when: null };
       return isClose(place) ? now() - lo : place;
     },
-    run(place) {
+    run(place, jump) {
       const c = ctrlRef.current;
-      if (!c) return false;
+      if (!c || !loadedRef.current) return false;
       const from = now() - lo;
-      const far = begunRef.current && !isClose(place);
+      const far = begunRef.current && (jump || !isClose(place));
       go(c, far ? lo + place : null);
       return far ? place : begunRef.current ? from : Math.floor(lo) - lo;
     },
   });
+  const { look, there, heard, failed: never } = player;
 
   useEffect(() => {
     let cancelled = false;
     const host = hostRef.current;
-    wantedRef.current = false;
+    wantedRef.current = loadedRef.current = begunRef.current = false;
     seenRef.current = { at: startRef.current || 0, when: null };
     // (a jump within the song only works once it plays, so it has to be loaded at the right place)
     const startAt = Math.floor(startRef.current || 0);
@@ -152,6 +155,9 @@ export default function SpotifyPlayer({
           ctrl.addListener("playback_update", (e) => {
             const d = (e && e.data) || {};
             const at = (d.position || 0) / 1000;
+            // (whoever isn't logged in only gets half a minute of it, and this part may come later)
+            const beyond = d.duration > 0 && d.duration / 1000 <= startAt;
+            if (beyond) never();
             // Right after a jump the old place is reported once more.
             const { from, when } = jumpRef.current;
             if (performance.now() - when < 400 && Math.abs(at - from) < 0.3) return;
@@ -166,11 +172,15 @@ export default function SpotifyPlayer({
             const last = out();
             if (last != null && runs) stopRef.current = setTimeout(pause, Math.max(0, last - at) * 1000);
             if (runs) begunRef.current = true;
-            if (begins) heard();
+            if (begins && !beyond) heard();
           });
+          ctrl.addListener("ready", () => {
+            loadedRef.current = true;
+            there();
+            look();
+          });
+          ctrl.addListener("error", never);
           if (wantedRef.current) play(true);
-          there();
-          look();
         });
       })
       .catch(() => !cancelled && setFailed(true));
@@ -228,6 +238,10 @@ export default function SpotifyPlayer({
       /* not ready */
     }
   };
+  // (Behind other windows a page is late to stop. Where people play from home, a slice ends for all of them at once.)
+  useEffect(() => {
+    if (playing && timed) return ticking(60, () => out() != null && now() >= out() && pause());
+  }, [playing, timed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remote transport: apply play / pause / restart whenever transport.n changes
   // (host driving from another screen, or a buzz auto-pause).
