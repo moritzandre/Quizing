@@ -33,3 +33,10 @@ export function alwaysMove() {
   always = true;
   root()?.remove("still");
 }
+
+/**
+ * True while nobody can see such a picture, because OBS shows another scene. It isn't drawn then, and time stands still for
+ * everything that moves from frame to frame: whatever is begun now would only be played when the picture is back, all of it
+ * at once. So don't begin anything that is over in a moment, and let the rest be where it belongs.
+ */
+export const isUnseen = () => always && document.hidden;

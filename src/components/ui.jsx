@@ -43,7 +43,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { isMuted, setMuted, playSound } from "../lib/sound.js";
-import { isStill } from "../lib/still.js";
+import { isStill, isUnseen } from "../lib/still.js";
 
 /**
  * Round-type metadata: icon + accent dot. Keys must match ROUND_TYPES in
@@ -326,7 +326,7 @@ export function AnimatedNumber({ value, className = "", pop = false, delay = 0, 
     const gained = value > prevRef.current;
     prevRef.current = value;
     if (display === value) return;
-    if (prefersReducedMotion()) return setDisplay(value);
+    if (prefersReducedMotion() || isUnseen()) return setDisplay(value);
     const from = display;
     let raf;
     let start;

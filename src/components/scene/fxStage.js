@@ -13,6 +13,7 @@
    ==================================================================== */
 
 import { onCue } from "../../lib/cues.js";
+import { isUnseen } from "../../lib/still.js";
 import { TAU, between, clamp, oneOf } from "./pixelTools.js";
 import { artPixel, wantsStill } from "./stage.js";
 
@@ -220,7 +221,7 @@ export function startFx(canvas, { sources, react, tap }) {
   };
 
   const off = onCue((kind, detail) => {
-    if (wantsStill()) return;
+    if (wantsStill() || isUnseen()) return;
     react(kind, detail, fx);
     const source = sources[kind];
     if (!source) return;

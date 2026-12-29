@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emitCue } from "../../lib/cues.js";
+import { alwaysMove } from "../../lib/still.js";
 import { startFx } from "./fxStage.js";
 
 /* The loop of the effects, on a screen that only writes down whether it is on. */
@@ -24,7 +25,7 @@ beforeEach(() => {
   });
   vi.stubGlobal("document", {
     querySelector: (selector) => (selector === "[data-no-fx]" ? panel : null),
-    documentElement: { classList: { contains: () => false } },
+    documentElement: { classList: { contains: () => false, remove() {} } },
   });
   vi.stubGlobal("requestAnimationFrame", (frame) => frames.push(frame));
   vi.stubGlobal("cancelAnimationFrame", () => (frames = []));
@@ -96,6 +97,26 @@ describe("effects in front of the game", () => {
     wait();
     tapAt(900);
     expect(taps).toHaveLength(2);
+    stop();
+  });
+
+  it("aren't saved up while OBS shows another scene", () => {
+    const seen = [];
+    const stop = startFx(canvas(), {
+      sources: { reveal: [".qn-answer", 9, ["#fff"]] },
+      tap: [],
+      react: (kind) => seen.push(kind),
+    });
+    document.hidden = true;
+    emitCue("points"); // (somebody's page, in the background)
+    alwaysMove(); // a picture for others
+    emitCue("points");
+    emitCue("reveal");
+    vi.runAllTimers();
+    expect(frames).toEqual([]);
+    document.hidden = false;
+    emitCue("correct");
+    expect(seen).toEqual(["points", "correct"]);
     stop();
   });
 });

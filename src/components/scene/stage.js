@@ -14,8 +14,8 @@
    hopping. A device that can't keep up gets a coarser canvas, if that helps.
    ==================================================================== */
 
-import { onCue } from "../../lib/cues.js";
-import { isStill } from "../../lib/still.js";
+import { lasts, onCue } from "../../lib/cues.js";
+import { isStill, isUnseen } from "../../lib/still.js";
 import { clamp, makeCanvas } from "./pixelTools.js";
 
 /** Screens faster than ~110 Hz are drawn on every second frame (ms). */
@@ -188,12 +188,19 @@ export function createStage(show) {
   const start = () => {
     const themeWatch = new MutationObserver(repaint);
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    const anew = () => {
+      scenery = null;
+      repaint();
+    };
+    let place = null; // the round we are at
     const offCue = onCue((kind, detail) => {
-      if (scenery && !wantsStill()) show.react?.(kind, detail);
-      else if (show.settle?.(kind, detail)) {
-        scenery = null;
-        repaint();
-      }
+      const travels = kind === "warp" || (kind === "here" && detail?.n !== place);
+      if (travels) place = detail?.n;
+      if (!scenery || wantsStill()) return show.settle?.(kind, detail) && anew();
+      const unseen = isUnseen();
+      if (unseen && !lasts(kind)) return;
+      show.react?.(kind, detail);
+      if (unseen && travels) anew(); // (it is there already, and doesn't set out when somebody looks again)
     });
     stopListening = () => {
       themeWatch.disconnect();

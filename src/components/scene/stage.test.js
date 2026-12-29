@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { emitCue } from "../../lib/cues.js";
+import { alwaysMove } from "../../lib/still.js";
 import { createStage } from "./stage.js";
 
 let now; // ms on the simulated clock
@@ -18,7 +20,7 @@ const nothing = class {
 beforeEach(() => {
   [now, next] = [0, null];
   vi.stubGlobal("document", {
-    documentElement: { classList: { contains: () => false } },
+    documentElement: { classList: { contains: () => false, remove() {} } },
     createElement: () => canvasIn(0, 0),
   });
   vi.stubGlobal("MutationObserver", nothing);
@@ -75,5 +77,58 @@ describe("a stage on a slow device", () => {
     play(stage, canvas, 20, () => 1000 / 30);
     const seen = play(stage, canvas, 30, (sub) => (sub > 2 ? 70 : 1000 / 30));
     expect(seen.at(-1)).toBe(2);
+  });
+});
+
+describe("a scenery behind another scene of OBS", () => {
+  let stop;
+  let news; // what the show was told, and when it was painted anew
+  const about = () => news.splice(0).join(", ");
+  /** The picture is made for others, or this is a page like any other. */
+  const open = () => {
+    news = [];
+    const show = {
+      paint: (W, H, night) => (news.push("painted"), { W, H, night }),
+      step() {},
+      draw() {},
+      react: (kind, detail) => news.push(detail?.n == null ? kind : `${kind} ${detail.n}`),
+    };
+    stop = createStage(show).attach(canvasIn(1920, 1080));
+    emitCue("here", { n: 0 });
+    about();
+  };
+  const look = (yes) => (document.hidden = !yes);
+  afterEach(() => stop());
+
+  it("plays it all as long as it is no picture for others", () => {
+    open();
+    look(false);
+    emitCue("correct");
+    emitCue("warp", { n: 1 });
+    expect(about()).toBe("correct, warp 1");
+  });
+
+  it("is at the next round when it comes back, and plays nothing that nobody could see", () => {
+    alwaysMove();
+    open();
+    emitCue("correct");
+    expect(about()).toBe("correct");
+    look(false);
+    for (const kind of ["buzz", "correct", "points", "fanfare", "win"]) emitCue(kind);
+    emitCue("here", { n: 0 });
+    expect(about()).toBe("here 0"); // (as before: no reason to paint anything)
+    emitCue("warp", { n: 1 });
+    expect(about()).toBe("warp 1, painted");
+    look(true);
+    emitCue("here", { n: 2 });
+    expect(about()).toBe("here 2"); // (on its way)
+  });
+
+  it("takes off with everybody else, because a flight goes by the clock", () => {
+    open();
+    look(false);
+    emitCue("crew", [{ id: "a" }]);
+    emitCue("launch");
+    expect(about()).toBe("crew, launch");
   });
 });

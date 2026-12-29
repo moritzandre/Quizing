@@ -18,6 +18,9 @@
 const listeners = new Set();
 const kept = {}; // what a later listener is told: kind → detail
 
+/** Is that still true a moment later? */
+export const lasts = (kind) => ["warp", "here", "launch", "crew"].includes(kind);
+
 /** A broken listener never disturbs the game. */
 function tell(fn, kind, detail) {
   try {
