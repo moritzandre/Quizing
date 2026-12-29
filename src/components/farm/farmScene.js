@@ -71,8 +71,22 @@ const ride = createFlight(particles, wagon);
 /** Everything that moves goes by this, see Now in farmLife.js. */
 const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, gust: null, turned: 0, still: false, wagon: wagon.draw };
 
+const canvases = []; // where the valley is being shown, top-most last
+
+/**
+ * How many rows at the lower edge of the picture are behind the scores? On the host's page the picture moves up for them,
+ * but not all the way if there are many (see "room for the scores" in farm.css).
+ */
+function lookDown() {
+  const canvas = canvases.at(-1);
+  const foot = parseFloat(canvas?.closest(".qn-app-bg")?.style.getPropertyValue("--qn-foot")) || 0;
+  if (!foot || !valley) return { low: 0 };
+  const { bottom, height } = canvas.getBoundingClientRect();
+  return { low: Math.max(0, ((bottom - window.innerHeight + foot) / height) * valley.H) };
+}
+
 // and who lives here
-const residents = createResidents(wagon.rig);
+const residents = createResidents(wagon.rig, lookDown);
 let inSight = true; // could one see the valley in the last picture? On the road one can't until the end
 now.pasture = (ctx, ox, oy, v, rise) => residents.drawBack(ctx, now, v, rise);
 now.yard = (ctx, ox, oy, v, from, to) => residents.drawYard(ctx, now, v, from, to);
@@ -468,14 +482,14 @@ const stage = createStage({
   isBusy: () => !!(gust || coming || (next && !next.ready) || party?.job),
 });
 
-let attached = 0;
 /** Paints the valley into a canvas for as long as it is attached; see stage.js. */
 export function attachFarm(canvas) {
-  attached++;
+  canvases.push(canvas);
   const detach = stage.attach(canvas);
   wear();
   return () => {
     detach();
-    if (--attached === 0) delete document.documentElement.dataset.season;
+    canvases.splice(canvases.indexOf(canvas), 1);
+    if (!canvases.length) delete document.documentElement.dataset.season;
   };
 }

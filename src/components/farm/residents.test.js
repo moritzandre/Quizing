@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { seeded } from "../scene/pixelTools.js";
 import { M, oval, rect, sheet } from "./farmBrush.js";
 import { be, cast, createBody, fly, go, interrupt, isMoving, stepBody } from "./residentBody.js";
-import { firstVisit } from "./residentGuests.js";
+import { firstVisit, poseMole } from "./residentGuests.js";
 import { createPlaces, measureRow, openStretches } from "./residentPlaces.js";
 import { createResidents } from "./residents.js";
 import { SEASONS } from "./seasons.js";
@@ -508,6 +508,17 @@ describe("life in the valley", () => {
     const looking = w.everybody.filter((me) => !me.guest && me.aside);
     expect(looking.length).toBeGreaterThan(6);
     expect(looking.every((me) => me.dir === -1)).toBe(true);
+  });
+
+  it("has a mole that keeps out of a bed as long as the scores are in front of it", () => {
+    const layers = (low) => {
+      const residents = createResidents(WAGON, () => ({ low }));
+      residents.settle(cardboard(TELEVISION, blossom));
+      const w = residents.world();
+      return new Set(Array.from({ length: 60 }, () => (poseMole(w, w.mole), w.mole.layer)));
+    };
+    expect([...layers(0)].sort()).toEqual(["air", "yard"]); // in front of everything, and in the yard
+    expect([...layers(12)]).toEqual(["yard"]);
   });
 
   it("has its flock beside the list of quizzes between two games, and in the way of the hay wagon before the first round", () => {

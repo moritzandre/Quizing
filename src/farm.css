@@ -122,6 +122,36 @@
   transition: opacity 0.5s;
 }
 
+/* ---- room for the scores ----
+   On the host's page they lie along the lower edge (ScoreBar.jsx says how high they are), and that is just where the beds
+   are and most of those who live here. So the picture moves up, and the bunting along the top stays where it is. No
+   further than this, though, or the answers would be right in front of the faces on the hay wagon. */
+.farm .qn-app-bg {
+  --qn-lift: translateY(calc(-1 * round(down, min(var(--qn-foot, 0px), 8vh), 1px)));
+}
+.farm .qn-app-bg > [aria-hidden] > canvas {
+  transform: var(--qn-lift);
+  transition: transform 0.8s var(--ease-glide);
+}
+/* What covers the whole page covers the scores as well, so there the picture comes down again. (When that leaves, it
+   takes its picture along as it is.) */
+.farm .qn-app-bg .qn-app-bg > [aria-hidden] > canvas {
+  transform: translateY(0);
+}
+@starting-style {
+  .farm .qn-app-bg .qn-app-bg > [aria-hidden] > canvas {
+    transform: var(--qn-lift);
+  }
+}
+.farm .qn-ghost .qn-app-bg > [aria-hidden] > canvas {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .farm .qn-app-bg > [aria-hidden] > canvas {
+    transition: none;
+  }
+}
+
 /* ---- the label on the giant radish (RadishBuzzer.jsx) ----
    It beckons like the others, but by changing its colour: it can be read at every moment. */
 .qn-beckon {
