@@ -9,7 +9,7 @@ import { Check } from "lucide-react";
  * @param {boolean} props.on Done: the lamp is green.
  * @param {React.ElementType} props.icon Until then.
  * @param {string} props.title
- * @param {string} [props.why] A second, smaller line.
+ * @param {import("react").ReactNode} [props.why] A second, smaller line.
  * @param {boolean} [props.long] It is more than one line, and gets the room before `children` do.
  * @param {import("react").ReactNode} [props.children] Something to press: at its end, or below if the text needs the room.
  */

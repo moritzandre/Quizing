@@ -83,10 +83,11 @@ function Sound({ off, asleep, volume, turnOff, turnTo, slider = false }) {
  * @param {{off: boolean, asleep: boolean, volume: number, turnOff: (yes: boolean) => void, turnTo: (volume: number) =>
  *   void}} props.sound `asleep` = the browser keeps this page quiet until somebody presses something, `volume` = of all
  *   that this page plays
+ * @param {import("react").ReactNode} [props.sign] On the avatar: how our camera is doing (CameraSign.jsx).
  * @param {() => void} props.onMenu
  * @param {boolean} [props.away] There is something in front of it.
  */
-export default function SeatTile({ look, mine, row, scored, chat, sound, onMenu, away = false }) {
+export default function SeatTile({ look, mine, row, scored, chat, sound, sign = null, onMenu, away = false }) {
   const { t } = useI18n();
   const roomy = useMedia("(width >= 640px) and (height >= 480px)"); // otherwise all of it is in one line
   const score = scored ? (mine?.score ?? null) : null;
@@ -94,10 +95,11 @@ export default function SeatTile({ look, mine, row, scored, chat, sound, onMenu,
   return (
     <header data-part="me" inert={away} className={`${cardCls} @container relative flex flex-col gap-1 px-3 py-2`}>
       <div className="flex items-center gap-2 sm:gap-2.5">
-        <span data-entity={row} className="inline-flex shrink-0 rounded-full">
+        <span data-entity={row} className="relative inline-flex shrink-0 rounded-full">
           <span key={score} className={`inline-flex ${score ? "qn-hop" : ""}`} style={landing}>
             <Avatar {...look} size={44} />
           </span>
+          {sign}
         </span>
         <div className="min-w-20 flex-1">
           <p className="truncate font-bold leading-tight">{look.name}</p>

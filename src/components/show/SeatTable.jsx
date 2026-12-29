@@ -12,6 +12,9 @@ import { hushSound, playSound, setLoudness } from "../../lib/sound.js";
 import Countdown from "../Countdown.jsx";
 import Swap from "../Swap.jsx";
 import { POINTS_FLIGHT } from "../ui.jsx";
+import CameraLine from "./CameraLine.jsx";
+import CameraSign from "./CameraSign.jsx";
+import SeatCamera from "./SeatCamera.jsx";
 import SeatLobby from "./SeatLobby.jsx";
 import SeatMenu from "./SeatMenu.jsx";
 import SeatPad from "./SeatPad.jsx";
@@ -23,6 +26,7 @@ import { useMedia } from "./useFront.js";
 import { useLong } from "./useLong.js";
 import { useAudible, useMute } from "./usePageSound.js";
 import { useOpening } from "./useOpening.js";
+import { useSeatCamera } from "./useSeatCamera.js";
 import { useSeatCheck } from "./useSeatCheck.js";
 
 /** So long (ms) things may go to and fro before the host is told. */
@@ -127,6 +131,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
     else if (flying) setResult(null); // (another game)
   }, [done, flying]);
 
+  const camera = useSeatCamera(room, row, scene);
   const [menu, setMenu] = useState(false);
   const small = useMedia("(width < 640px), (height < 480px)");
   const large = useMedia("(width >= 1600px) and (height >= 850px)");
@@ -153,6 +158,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
           scored={scored}
           chat={scene === "table" ? chatIn(room, row) : null}
           sound={sound}
+          sign={<CameraSign camera={camera} />}
           onMenu={() => setMenu(true)}
           away={away}
         />
@@ -172,7 +178,15 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
             box="relative h-full"
             className={early ? "qn-scroll h-full overflow-y-auto overflow-x-hidden" : "hidden"}
           >
-            {early && <SeatLobby room={room} row={row} check={check} picture={picture} />}
+            {early && (
+              <SeatLobby
+                room={room}
+                row={row}
+                check={check}
+                camera={<CameraLine camera={camera} />}
+                picture={picture}
+              />
+            )}
           </Swap>
         </section>
         <section data-part="pad" inert={away} className="flex min-h-0 min-w-0 flex-col">
@@ -184,14 +198,24 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
           {layers[scene]?.()}
         </Swap>
       </div>
+      <SeatCamera camera={camera} asks={opening.covered || opening.open} away={away && !flying} />
       {menu && (
         <SeatMenu
           sound={sound}
           onTry={() => playSound("first")}
           hide={hide}
           onHide={(yes) => keep({ hide: yes })}
+          camera={
+            <CameraLine
+              camera={camera}
+              look={() => {
+                setMenu(false);
+                camera.look();
+              }}
+            />
+          }
           picture={picture}
-          onLeave={onLeave}
+          onLeave={() => camera.leave(onLeave)}
           onClose={() => setMenu(false)}
         />
       )}

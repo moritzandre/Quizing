@@ -330,6 +330,19 @@ describe("a guest's page", () => {
       ["mine:classic", "wrong", "correct", "theirs:classic", "buzz", "wrong", "wrong", "correct"], // (the first two were us)
     );
   });
+
+  it("offers a camera only if the host gets ours that way, and loads nothing for it", () => {
+    const withCam = (moment, whose) => {
+      const room = roomAt(moment);
+      const cast = room.show.cast.map((one) => (one.id === whose ? { ...one, cam: "Abc0123456789xyz" } : one));
+      return draw({ ...room, show: { ...room.show, cast } });
+    };
+    expect(words(withCam("lobby", "mira"))).toContain("Show yourself in the show");
+    for (const html of [withCam("lobby", "ole"), withCam("thanks", "mira"), draw(roomAt("lobby"))])
+      expect(html).not.toMatch(/camera|VDO/i);
+    for (const moment of ["lobby", "ask:choice", "break"])
+      expect(withCam(moment, "mira"), moment).not.toMatch(/vdo\.ninja|Abc0123456789xyz|allow="/);
+  });
 });
 
 describe("in front of the door", () => {

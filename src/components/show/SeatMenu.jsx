@@ -17,11 +17,12 @@ import { useDesk } from "./useFront.js";
  * @param {() => void} props.onTry Play a sound, so that they hear whether they do.
  * @param {boolean} props.hide Nobody is to see what they answer.
  * @param {(yes: boolean) => void} props.onHide
+ * @param {import("react").ReactNode} [props.camera] A line about it (CameraLine.jsx).
  * @param {object} props.picture The one for their own stream, see CopyPicture.jsx.
  * @param {() => void} props.onLeave
  * @param {() => void} props.onClose
  */
-export default function SeatMenu({ sound, onTry, hide, onHide, picture, onLeave, onClose }) {
+export default function SeatMenu({ sound, onTry, hide, onHide, camera = null, picture, onLeave, onClose }) {
   const { t } = useI18n();
   const desk = useDesk();
   const id = useId();
@@ -83,6 +84,7 @@ export default function SeatMenu({ sound, onTry, hide, onHide, picture, onLeave,
             why={[t("show.seat.hide.why"), desk && t("show.seat.hide.mouse")].filter(Boolean).join(" ")}
           />
         </li>
+        {camera}
         <CopyPicture {...picture} />
       </ul>
     </Modal>

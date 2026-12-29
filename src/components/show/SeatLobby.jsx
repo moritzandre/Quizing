@@ -75,9 +75,10 @@ function Hush() {
  * @param {object} props.room What useSeat returns.
  * @param {?string} props.row Our place in it.
  * @param {ReturnType<typeof import("./useSeatCheck.js").useSeatCheck>} props.check
+ * @param {import("react").ReactNode} [props.camera] A line of the check list about it (CameraLine.jsx).
  * @param {object} props.picture The one for our own stream, see CopyPicture.jsx.
  */
-export default function SeatLobby({ room, row, check, picture }) {
+export default function SeatLobby({ room, row, check, camera = null, picture }) {
   const { t } = useI18n();
   const { present, show, hostNow } = room;
   const cast = show?.cast ?? [];
@@ -117,6 +118,7 @@ export default function SeatLobby({ room, row, check, picture }) {
                   </Button>
                 )}
               </Lamp>
+              {camera}
               <CopyPicture {...picture} />
             </ul>
           </section>
