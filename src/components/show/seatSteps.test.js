@@ -28,6 +28,7 @@ describe("what a browser remembers of a guest", () => {
       color: null,
       emoji: null,
       hide: true,
+      veil: true,
       gap: false,
       volume: 1,
       place: null,
@@ -39,15 +40,34 @@ describe("what a browser remembers of a guest", () => {
   it("comes back the way it was, and nobody can slip anything else in", () => {
     const stamp = { id: "me", at: 5 };
     const kept = { name: "Mira", channel: "mira_live", color: "#0ea5e9", emoji: "robot", hide: false, gap: true };
-    const all = { ...kept, volume: 0.4, place: { ...stamp, was: "in" }, check: { ...stamp, sound: true } };
+    const more = { veil: false, volume: 0.4 };
+    const all = { ...kept, ...more, place: { ...stamp, was: "in" }, check: { ...stamp, sound: true } };
     expect(readSeat(JSON.parse(JSON.stringify(all)))).toEqual(all);
     expect(
       readSeat({
         ...{ name: ["x"], channel: "https://evil.example/x", color: "url(//evil.example)", emoji: "constructor" },
-        ...{ hide: 0, gap: 1, volume: 9, place: { ...stamp, was: "host" }, check: { sound: "yes" }, more: "x" },
+        ...{
+          hide: 0,
+          veil: 0,
+          gap: 1,
+          volume: 9,
+          place: { ...stamp, was: "host" },
+          check: { sound: "yes" },
+          more: "x",
+        },
       }),
     ).toEqual({
-      ...{ name: "", channel: "", color: null, emoji: null, hide: true, gap: false, volume: 1, place: null },
+      ...{
+        name: "",
+        channel: "",
+        color: null,
+        emoji: null,
+        hide: true,
+        veil: true,
+        gap: false,
+        volume: 1,
+        place: null,
+      },
       check: { id: "", at: 0, sound: false },
     });
     expect(readSeat({ emoji: "chat" }).emoji).toBe(null); // (that is what a chat looks like, not a person)

@@ -148,6 +148,7 @@ export const SEAT = {
     "show.seat.isIn": "It's in",
     "show.seat.change": "Change it",
     "show.seat.hold": "Hold to see your answer",
+    "show.seat.holdIt": "Hold",
     "show.seat.veil": "Cover what you type",
     // ---- the pad: while there is nothing to answer ----
     "show.seat.rest.offline": "Your connection is gone",
@@ -373,6 +374,7 @@ export const SEAT = {
     "show.seat.isIn": "Ist drin",
     "show.seat.change": "Ändern",
     "show.seat.hold": "Halten zum Ansehen",
+    "show.seat.holdIt": "Halten",
     "show.seat.veil": "Beim Tippen verdecken",
     "show.seat.rest.offline": "Deine Verbindung ist weg",
     "show.seat.rest.offline.why": "Wir verbinden dich neu, bleib einfach hier.",

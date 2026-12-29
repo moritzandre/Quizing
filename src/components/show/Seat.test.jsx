@@ -286,6 +286,16 @@ describe("a guest's page", () => {
     expect(early("ask:choice")).not.toContain("blue");
   });
 
+  it("covers what they are typing as well, until they say otherwise", () => {
+    page.answered = { answer: "Rudolph", begun: true };
+    const field = () => draw(roomAt("ask:typeit")).match(/<input[^>]*value="Rudolph"[^>]*>/)[0];
+    expect(field()).toContain("text-security:disc");
+    for (const more of [{ veil: false }, { hide: false }]) {
+      remembers({ ...checked(), ...more });
+      expect(field()).not.toContain("text-security");
+    }
+  });
+
   it("begins with a check of buzzer and sound, once in an evening", () => {
     remembers();
     expect(letters(draw(roomAt("lobby")))).toContain("Pressspaceonce");

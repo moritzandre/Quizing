@@ -194,14 +194,14 @@ function Hearing({ check }) {
  * @param {object} props.opening See useOpening.js.
  * @param {{name: string, color: ?string, emoji: ?string}} props.look
  * @param {object} props.check See useSeatCheck.js.
- * @param {boolean} props.hideMine
- * @param {boolean} [props.still] See ShowPad.jsx.
+ * @param {{hideMine: boolean, veiled: boolean, onVeil: (yes: boolean) => void}} props.secret What the viewers of this
+ *   window are not to see, see ShowPad.jsx.
+ * @param {boolean} [props.still] See there, too.
  * @param {boolean} [props.blank] Nobody sees it, so there is nothing on it.
  */
 export default function SeatPad(props) {
-  const { room, scene, mine, earned, offline, opening, look, check, hideMine, still = false, blank = false } = props;
+  const { room, scene, mine, earned, offline, opening, look, check, secret, still = false, blank = false } = props;
   const { t } = useI18n();
-  const desk = useDesk();
   const { state, present, live, alive, deviceId, late, signs } = room;
   const ready = alive && !offline;
   const me = { id: mine?.id, ...look };
@@ -215,7 +215,7 @@ export default function SeatPad(props) {
     return { kind, vars, idle: { mood, icon, text: t(key, vars), more: counted(t, `${key}.why`, vars?.n, vars) } };
   };
 
-  /** What there is while nothing is asked: { id, idle, content }, or a trial of the buzzer. */
+  /** What there is while nothing is asked: { id, idle, content, next }, or a trial of the buzzer. */
   const before = () => {
     if (!ready) return { ...rest(), id: "toy", content: <Toy look={look} /> };
     if (check.at === "press") return { trial: true };
@@ -232,9 +232,12 @@ export default function SeatPad(props) {
   };
   const during = () => {
     const { kind, vars, idle } = rest();
+    if (["soon", "board"].includes(kind))
+      return { id: "toy", idle, content: <Toy look={look} />, next: handsOf(present) };
     if (kind.startsWith("hands.")) {
       const few = ["truefalse", "higherlower"].includes(present.roundType);
-      return { id: `hands-${present.ri}`, idle, content: <Hands hand={handsOf(present)} few={few} /> };
+      const hand = handsOf(present);
+      return { id: `hands-${present.ri}`, idle, content: <Hands hand={hand} few={few} />, next: hand };
     }
     if (["right", "close", "gain"].includes(kind))
       return { id: `gain-${present.qKey}`, idle, content: <Gain n={vars.n} look={look} /> };
@@ -242,7 +245,7 @@ export default function SeatPad(props) {
     return { id: won ? "trophy" : "toy", idle, content: <Toy look={look} won={won} /> };
   };
   const early = scene === "hello" || scene === "lobby";
-  const { trial = false, id, idle, content } = blank ? { id: "blank" } : early ? before() : during();
+  const { trial = false, id, idle, content, next } = blank ? { id: "blank" } : early ? before() : during();
 
   const { sendPin, sendAnswer } = room;
   return (
@@ -255,13 +258,14 @@ export default function SeatPad(props) {
       late={late}
       known={!!mine && live?.qKey === state?.qKey && !!live?.answered.includes(mine.id)}
       signs={signs}
-      keys={desk}
-      hideMine={hideMine}
+      keys
+      {...secret}
       open={trial || (!blank && scene === "table" && ready && !!mine && opening.open)}
       still={still}
       trial={trial}
       id={id}
       idle={idle}
+      next={next}
     >
       {content}
     </ShowPad>

@@ -5,7 +5,7 @@
    was clicked last. Then this page has to say so.
    ==================================================================== */
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 
 const inFrame = () => document.activeElement?.tagName === "IFRAME";
 const inFront = () => !document.hidden && document.hasFocus() && !inFrame();
@@ -34,6 +34,20 @@ function subscribe(changed) {
 
 /** @returns {boolean} true = whatever is typed now arrives here */
 export const useFront = () => useSyncExternalStore(subscribe, inFront, () => true);
+
+/**
+ * A button that was clicked on keeps the space bar to itself: whoever has switched the sound off would switch it on again
+ * instead of pressing the buzzer. In a box with these props it lets go; not if somebody has reached it by key.
+ * @returns {object} props
+ */
+export function useFreeKeys() {
+  const pointed = useRef(false);
+  return {
+    onPointerDownCapture: () => void (pointed.current = true),
+    onKeyDownCapture: () => void (pointed.current = false),
+    onClickCapture: (e) => void (pointed.current && e.target.closest("button")?.blur()),
+  };
+}
 
 /**
  * @param {string} query as in a stylesheet

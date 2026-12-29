@@ -9,7 +9,7 @@
        another window;
      · `hideMine`: what was picked is nowhere to be seen, neither on the
        screen nor in the page, only while the eye is held down. Otherwise
-       the viewers would copy it.
+       the viewers would copy it. What is being typed is covered as well.
    ==================================================================== */
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -27,14 +27,19 @@ import { useAnswer } from "../useAnswer.js";
 import Shrink from "./Shrink.jsx";
 import StatusLine, { Key } from "./StatusLine.jsx";
 import { HAND_ICONS } from "./handIcons.js";
-import { LETTERS, TAP, focusOf, keyAct } from "./padKeys.js";
+import { LETTERS, PAUSE, TAP, focusOf, keyAct } from "./padKeys.js";
 import { useDesk, useFront } from "./useFront.js";
 
 /** So long (ms) a press of the buzzer may be under way; then it is lost, and can be pressed again. */
 const PRESSED = 4000;
 
+/** What the keys are needed for, and how it is called (`show.seat.away.*`). A map is for the mouse. */
+const KEYS_FOR = { buzz: "buzz", choice: "keys", number: "keys", text: "keys", slider: "keys" };
+
 /** An eye to hold: `look(true)` while it is pressed, with a finger, the mouse or a key. */
-function Peek({ look, label }) {
+function Peek({ look }) {
+  const { t } = useI18n();
+  useEffect(() => () => look(false), [look]); // (the question may be over while somebody holds it)
   const key = (yes) => (e) => {
     if (e.key !== " " && e.key !== "Enter") return;
     e.preventDefault();
@@ -43,20 +48,24 @@ function Peek({ look, label }) {
   return (
     <button
       type="button"
-      aria-label={label}
-      title={label}
+      aria-label={t("show.seat.hold")}
+      title={t("show.seat.hold")}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         look(true);
       }}
-      onLostPointerCapture={(e) => e.currentTarget.blur()} // (or the space bar would press it later on)
+      onLostPointerCapture={(e) => {
+        look(false); // (a finger only gives it the focus afterwards: no `blur` would ever come)
+        e.currentTarget.blur(); // (or the space bar would press it later on)
+      }}
       onKeyDown={key(true)}
       onKeyUp={key(false)}
       onBlur={() => look(false)}
       onContextMenu={(e) => e.preventDefault()} // (a long press is meant like that here)
-      className={`qn-pop -mr-1 flex size-11 shrink-0 touch-none select-none items-center justify-center rounded-xl bg-stone-200 text-stone-700 transition hover:bg-stone-300 active:scale-90 dark:bg-stone-700 dark:text-stone-50 dark:hover:bg-stone-600 ${FOCUS}`}
+      className={`qn-pop -mr-1 flex size-12 shrink-0 touch-none select-none flex-col items-center justify-center rounded-xl bg-stone-200 text-stone-700 transition hover:bg-stone-300 active:scale-90 dark:bg-stone-700 dark:text-stone-50 dark:hover:bg-stone-600 ${FOCUS}`}
     >
       <Eye size={22} />
+      <span className="text-[11px] font-bold leading-tight">{t("show.seat.holdIt")}</span>
     </button>
   );
 }
@@ -75,19 +84,24 @@ function Peek({ look, label }) {
  * @param {?string[]} [props.signs] What stands in front of the options everywhere; null = letters.
  * @param {boolean} [props.keys] It listens to the keyboard. What it takes, nobody else on the page hears about.
  * @param {boolean} [props.hideMine] What was picked is only shown while the eye is held down.
+ * @param {boolean} [props.veiled] … and what is being typed is covered as well, until they say otherwise:
+ * @param {(yes: boolean) => void} [props.onVeil]
  * @param {boolean} [props.open] false = there is nothing to answer here yet, whatever the host asks.
  * @param {boolean} [props.still] Something else is in front of it for a while: it looks as it did, but doesn't listen.
  * @param {boolean} [props.trial] The buzzer is only tried out, before the game.
  * @param {string} [props.id] The name of what is there while nothing is asked: a new one flies in.
  * @param {?{mood: string, icon: ?React.ElementType, text: string, more?: string}} [props.idle] What the line on top
  *   says then (see StatusLine.jsx).
+ * @param {?string} [props.next] What the next question is answered with (`handsOf` in seatSteps.js), if it is about to come:
+ *   then the keys have to go here.
  * @param {string} [props.className]
  * @param {import("react").ReactNode} [props.children] What is there while nothing is asked.
  */
 export default function ShowPad(props) {
-  const { state, deviceId, me, on, buzzer = null, late = false, signs, keys = false, hideMine = false } = props;
+  const { state, deviceId, me, on, buzzer = null, late = false, signs, keys = false } = props;
+  const { hideMine = false, veiled = true, onVeil } = props;
   const { known = false, open = true, still = false, trial = false } = props;
-  const { id = "idle", idle = null, className = "", children } = props;
+  const { id = "idle", idle = null, next = null, className = "", children } = props;
   const { t, lang } = useI18n();
   const front = useFront();
   const desk = useDesk();
@@ -99,7 +113,6 @@ export default function ShowPad(props) {
   const field = useRef(null); // where the keys belong at this question
   const lineId = useId();
   const [peek, setPeek] = useState(false);
-  const [veiled, setVeiled] = useState(false); // what is being typed is covered as well
   const [held, setHeld] = useState(false); // the space bar is down
   const [pressed, setPressed] = useState(false); // our buzz is under way
   const [no, setNo] = useState(false); // a key has arrived that can't do anything right now
@@ -109,13 +122,26 @@ export default function ShowPad(props) {
   const forgotten = known && !mine.begun; // what we have answered
   const sent = forgotten || (phase === "map" ? mine.pinSent : answerSent);
   const hidden = forgotten || (hideMine && sent && !peek);
-  const value = phase === "text" ? String(answer ?? "").trim() || null : phase === "slider" ? (answer ?? 50) : answer;
+  const written = phase === "text" ? String(answer ?? "").trim() || null : answer;
+  const value = phase === "slider" ? (written ?? 50) : written;
 
   /* ---- what can be done ---- */
   const buzz = () => {
-    if (pressed) return; // (a click comes after its own touch)
+    if (pressed) return;
     if (mine.buzz()) setPressed(true);
     else setNo(true);
+  };
+  // What counts is when they touch it, and not when they let go. So a click only counts if it comes without a touch, from a
+  // key or a screen reader.
+  const touched = useRef(false);
+  const touch = (e) => {
+    if (e.button !== 0) return;
+    touched.current = true;
+    buzz();
+  };
+  const click = () => {
+    if (!touched.current) buzz();
+    touched.current = false;
   };
   const dark = !!buzzer?.dark && !pressed;
   useEffect(() => {
@@ -145,40 +171,50 @@ export default function ShowPad(props) {
   };
 
   /* ---- the keys ---- */
-  const tapped = useRef(null); // a letter that is down: { code, at, since, ask }
-  const taken = useRef(null); // the key that is ours until it is let go
+  const typing = ["number", "text", "slider"].includes(phase);
+  const down = useRef(new Map()); // the keys that are ours until they are let go: code → { at, ask, since }
+  const typed = useRef({ ask: null, at: -Infinity }); // when somebody has pressed a key last, and at which question
   const listen = useRef(null);
   listen.current = {
     keydown(e) {
+      const now = performance.now();
+      const last = typed.current;
+      // (a key that was down before the question came was never meant for it)
+      const stale = last.ask !== ask && (e.repeat || now - last.at < PAUSE);
+      typed.current = { ask: stale ? last.ask : ask, at: e.repeat ? last.at : now };
       if (!ask || still || document.querySelector('[aria-modal="true"]')) return;
       const focus = focusOf(document.activeElement);
-      const now = { phase, turn, count: options.length, signs, sent, focus };
-      const { act, at, tap } = keyAct(e, now) ?? {};
+      const pad = { phase, turn, count: options.length, signs, filled: written != null, sent, focus };
+      const { act, at, tap, shared } = keyAct(e, { ...pad, stale: typing && stale }) ?? {};
       if (!act) return;
+      if (act === "no") setNo(true);
+      if (shared) return;
       e.stopPropagation(); // (the host's page has keys of its own)
       if (act === "type") return goType();
       e.preventDefault();
-      taken.current = e.code;
+      // (this is how a browser takes a letter back; it is only written once, however long the key is held)
+      if (act === "unsay" && !down.current.has(e.code)) document.execCommand("delete");
+      if (!e.repeat || act === "unsay") down.current.set(e.code, { at: tap ? at : null, ask, since: now });
       if (act === "buzz") {
         setHeld(true);
         buzz();
       } else if (act === "send") send();
-      else if (act === "no") setNo(true);
-      else if (act === "pick" && tap) tapped.current = { code: e.code, at, ask, since: performance.now() };
-      else if (act === "pick") choose(at);
+      else if (act === "pick" && !tap) choose(at);
     },
     keyup(e) {
-      setHeld(false);
-      const letter = tapped.current;
-      tapped.current = null;
-      if (letter?.code === e.code && letter.ask === ask && performance.now() - letter.since < TAP) choose(letter.at);
-      // (a button that has the focus would take the space bar for a click now)
-      if (taken.current === e.code) e.preventDefault();
-      taken.current = null;
+      if (e.code === "Space") setHeld(false);
+      const key = down.current.get(e.code);
+      if (!key) return;
+      down.current.delete(e.code);
+      e.preventDefault(); // (a button that has the focus would take the space bar for a click now)
+      if (key.at === null || key.ask !== ask) return;
+      const ms = performance.now() - key.since;
+      if (ms < TAP) choose(key.at);
+      else if (ms < 2 * TAP) setNo(true); // (a slow finger should know. Whoever holds it longer than that is talking.)
     },
     blur() {
       setHeld(false);
-      tapped.current = null;
+      down.current.clear();
     },
   };
   useEffect(() => {
@@ -191,14 +227,14 @@ export default function ShowPad(props) {
 
   // At a computer, whoever is asked to type can type right away. (On a phone, the keyboard would cover everything.)
   // Not before the last answer has been put away: until then, there may be no field.
-  const typing = ["number", "text", "slider"].includes(phase);
   useEffect(() => {
     if (ask && typing && hand && !still && !sent) field.current?.focus({ preventScroll: true });
   }, [ask, typing, hand, still, sent]);
 
   /* ---- how things stand, in one line ---- */
   const list = signs || LETTERS;
-  const away = hand && !front && (!ask || (buzzing ? turn === "free" : !sent));
+  const wants = KEYS_FOR[ask ? phase : next]; // their keys, now or in a moment
+  const away = hand && !front && !!wants && !(ask && (buzzing ? turn !== "free" : sent));
   /** What to do with these hands, if there is anything to be said about it. */
   const how = () => {
     if (phase === "map") return t("show.seat.tapMap");
@@ -212,12 +248,7 @@ export default function ShowPad(props) {
       : t("show.seat.keysOnly", { n });
   };
   const news = () => {
-    if (away)
-      return {
-        mood: "now",
-        icon: MousePointerClick,
-        text: t(!ask || buzzing ? "show.seat.away.buzz" : "show.seat.away.keys"),
-      };
+    if (away) return { mood: "now", icon: MousePointerClick, text: t(`show.seat.away.${wants}`) };
     if (!ask) return idle;
     const says = (mood, icon, text, more) => ({
       mood,
@@ -247,7 +278,7 @@ export default function ShowPad(props) {
   };
 
   /* ---- something to write, and to send ---- */
-  const veil = veiled && hideMine ? { WebkitTextSecurity: "disc" } : undefined;
+  const veil = hideMine && veiled && !sent ? { WebkitTextSecurity: "disc" } : undefined;
   /** As many dots whatever it was: a short answer looks like a long one. */
   const covered = (
     <p
@@ -268,12 +299,14 @@ export default function ShowPad(props) {
       }}
     >
       <div className="min-w-0 flex-1">{content}</div>
+      {/* (two of them: if one became the other while it is clicked, that click would send it all again) */}
       {hidden ? (
-        <Button type="button" variant="outline" className={beside} onClick={goType}>
+        <Button key="change" type="button" variant="outline" className={beside} onClick={goType}>
           {t("show.seat.change")}
+          {hand && <Key className="h-6 px-2 text-[13px]">⌫</Key>}
         </Button>
       ) : (
-        <Button type="submit" variant="accent" className={beside} disabled={value == null || sent}>
+        <Button key="send" type="submit" variant="accent" className={beside} disabled={value == null || sent}>
           {sent && <Check size={18} />}
           {t(sent ? "show.seat.isIn" : "show.seat.send")}
           {hand && !sent && <Key className="h-6 px-2 text-[9px]">Enter</Key>}
@@ -282,7 +315,7 @@ export default function ShowPad(props) {
     </form>
   );
   /** `reads` = how the page understands it, in a line below; null = the field has such a line of its own. */
-  const written = (input, reads = "") =>
+  const toWrite = (input, reads = "") =>
     card(
       <>
         <div className={`relative [&_input]:h-14 ${veil && !hidden ? "[&_p]:invisible" : ""}`}>
@@ -294,7 +327,7 @@ export default function ShowPad(props) {
               aria-label={t("show.seat.veil")}
               title={t("show.seat.veil")}
               onMouseDown={(e) => e.preventDefault()} // (the cursor stays where it is)
-              onClick={() => setVeiled(!veiled)}
+              onClick={() => onVeil?.(!veiled)}
               className={`absolute right-1.5 top-1.5 flex size-11 items-center justify-center rounded-lg text-stone-400 transition hover:text-stone-700 active:scale-90 dark:hover:text-stone-200 ${FOCUS}`}
             >
               {veiled ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -339,7 +372,7 @@ export default function ShowPad(props) {
     out: () => (
       <div className={middle}>
         <div className="qn-shake relative w-fit">
-          <Avatar color={me.color} emoji={me.emoji} name={me.name} size={112} className="opacity-60 grayscale" />
+          <Avatar color={me.color} emoji={me.emoji} name={me.name} size={112} className="grayscale" />
           <span className="absolute -bottom-2 -right-3 rounded-full border-4 border-white bg-red-600 p-1.5 text-white dark:border-stone-900">
             <X size={28} strokeWidth={4} />
           </span>
@@ -349,12 +382,11 @@ export default function ShowPad(props) {
     free: () => (
       <div className={whole}>
         <Shrink className="qn-buzzer">
-          {/* (what counts is when they touch it, and not when they let go) */}
           <div
-            onPointerDown={(e) => e.button === 0 && buzz()}
+            onPointerDown={touch}
             className={`flex w-full transition ease-spring ${dark ? "opacity-60 grayscale" : ""} ${held ? "scale-90 duration-75" : "duration-300"}`}
           >
-            <BigBuzzer color={me.color} label={t("show.seat.buzz")} onClick={buzz} />
+            <BigBuzzer color={me.color} label={t("show.seat.buzz")} onClick={click} />
           </div>
         </Shrink>
         {hand && (
@@ -405,13 +437,13 @@ export default function ShowPad(props) {
       </div>
     ),
     number: () =>
-      written(
+      toWrite(
         // (without a keyboard, it needs the key for the minus that some phones lack)
         <NumberField value={answer} onChange={edit} phone={!hand} placeholder="0" {...writing} />,
         hand ? answer != null && `= ${writeNumber(answer, lang)}` : null,
       ),
     text: () =>
-      written(
+      toWrite(
         <input
           type="text"
           autoComplete="off"
@@ -430,26 +462,29 @@ export default function ShowPad(props) {
             <span className="min-w-0 flex-1 text-pretty text-left">{options[0] || ""}</span>
             <span className="min-w-0 flex-1 text-pretty text-right">{options[1] || ""}</span>
           </div>
-          {hidden ? (
-            covered
-          ) : (
-            <div className="h-14">
-              <input
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                aria-labelledby={lineId}
-                className={`block h-6 w-full rounded-full accent-violet-500 ${FOCUS}`}
-                value={value}
-                onChange={(e) => edit(+e.target.value)}
-                ref={field}
-              />
-              <p className="text-center text-3xl font-bold leading-8 tabular-nums text-violet-600 dark:text-violet-400">
-                {value}
-              </p>
-            </div>
-          )}
+          {/* (on the farm, a finger gets a bigger knob) */}
+          <div className="flex h-14 flex-col justify-center farm:pointer-coarse:h-18">
+            {hidden ? (
+              covered
+            ) : (
+              <>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  aria-labelledby={lineId}
+                  className={`block h-6 w-full shrink-0 rounded-full accent-indigo-500 ${FOCUS}`}
+                  value={value}
+                  onChange={(e) => edit(+e.target.value)}
+                  ref={field}
+                />
+                <p className="text-center text-3xl font-bold leading-8 tabular-nums text-indigo-700 dark:text-indigo-300">
+                  {value}
+                </p>
+              </>
+            )}
+          </div>
         </>,
       ),
     map: () => (
@@ -475,7 +510,7 @@ export default function ShowPad(props) {
         onShaken={() => setNo(false)}
         onClick={away ? () => typing && field.current?.focus() : undefined}
       >
-        {shown && !buzzing && hideMine && sent && !forgotten && <Peek look={setPeek} label={t("show.seat.hold")} />}
+        {shown && !buzzing && hideMine && sent && !forgotten && <Peek look={setPeek} />}
       </StatusLine>
       <Swap
         id={shown ? `${ask}-${turn}` : id}

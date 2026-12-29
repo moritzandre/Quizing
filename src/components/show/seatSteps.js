@@ -26,14 +26,16 @@ const PLACES = ["asked", "in", "left", "refused", "out"];
 /**
  * How somebody has introduced themselves the last time, and how they like this page.
  * @param {unknown} raw as it was stored
- * @returns {{name: string, channel: string, color: ?string, emoji: ?string, hide: boolean, gap: boolean, volume: number,
- *   place: ?{id: string, was: string, at: number}, check: ?{id: string, at: number, sound: boolean}}} `hide` = nobody is
- *   to see what they answer, `gap` = the picture for their own stream leaves room for their camera, `volume` = of this
- *   page (0 to 1), `place` = how far they have got in which show (one of PLACES), `check` = that they have tried the
- *   buzzer there, and whether they heard it. The `id` is the one that this browser has in that show, `at` = when that was.
+ * @returns {{name: string, channel: string, color: ?string, emoji: ?string, hide: boolean, veil: boolean, gap: boolean,
+ *   volume: number, place: ?{id: string, was: string, at: number}, check: ?{id: string, at: number, sound: boolean}}}
+ *   `hide` = nobody is to see what they answer, `veil` = nor what they are typing, `gap` = the picture for their own
+ *   stream leaves room for their camera, `volume` = of this page (0 to 1), `place` = how far they have got in which show
+ *   (one of PLACES), `check` = that they have tried the buzzer there, and whether they heard it. The `id` is the one that
+ *   this browser has in that show, `at` = when that was.
  */
 export function readSeat(raw) {
-  const { name, channel, color, emoji, hide, gap, volume, place, check } = raw && typeof raw === "object" ? raw : {};
+  const it = raw && typeof raw === "object" ? raw : {};
+  const { name, channel, color, emoji, hide, veil, gap, volume, place, check } = it;
   const stamp = (one) => ({ id: str(one.id), at: num(one.at, 0) });
   return {
     name: str(name).trim().slice(0, MAX_NAME),
@@ -41,6 +43,7 @@ export function readSeat(raw) {
     color: /^#[0-9a-f]{6}$/i.test(str(color)) ? color : null,
     emoji: emoji !== "chat" && Object.hasOwn(ALL_DRAWINGS, str(emoji)) ? emoji : null,
     hide: hide !== false,
+    veil: veil !== false,
     gap: gap === true,
     volume: Math.max(0, Math.min(1, num(volume, 1))),
     place: PLACES.includes(place?.was) ? { ...stamp(place), was: place.was } : null,

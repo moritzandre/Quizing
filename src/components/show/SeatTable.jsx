@@ -22,7 +22,7 @@ import SeatPause from "./SeatPause.jsx";
 import SeatTile from "./SeatTile.jsx";
 import StageFrame from "./StageFrame.jsx";
 import { chatIn, mineIn, sceneOf } from "./seatSteps.js";
-import { useMedia } from "./useFront.js";
+import { useFreeKeys, useMedia } from "./useFront.js";
 import { useLong } from "./useLong.js";
 import { useAudible, useMute } from "./usePageSound.js";
 import { useOpening } from "./useOpening.js";
@@ -71,7 +71,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   /* ---- what there is to hear ---- */
   const audible = useAudible();
   const [off, turnOff] = useMute();
-  const { volume, hide, gap } = kept;
+  const { volume, hide, gap, veil } = kept;
   const sound = { off, asleep: !audible, volume, turnOff, turnTo: (to) => keep({ volume: to }) };
   useEffect(() => setLoudness(volume), [volume]);
   const heard = useMemo(
@@ -132,7 +132,14 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   }, [done, flying]);
 
   const camera = useSeatCamera(room, row, scene);
+  // Whoever is looking at their settings when a question opens needs the pad now.
   const [menu, setMenu] = useState(false);
+  const open = opening.open && state?.phase !== "idle" ? state?.asked : null;
+  useEffect(() => {
+    if (open) setMenu(false);
+  }, [open]);
+  const freeKeys = useFreeKeys();
+  const secret = { hideMine: hide, veiled: veil, onVeil: (yes) => keep({ veil: yes }) };
   const small = useMedia("(width < 640px), (height < 480px)");
   const large = useMedia("(width >= 1600px) and (height >= 850px)");
   const cover = show?.cover ?? null;
@@ -149,7 +156,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   };
   return (
     <>
-      <main className="qn-table relative" data-at={early ? "lobby" : scene}>
+      <main className="qn-table relative" data-at={early ? "lobby" : scene} {...freeKeys}>
         {/* (first of all: the stars look for the first thing on the page that belongs to us) */}
         <SeatTile
           look={look}
@@ -190,7 +197,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
           </Swap>
         </section>
         <section data-part="pad" inert={away} className="flex min-h-0 min-w-0 flex-col">
-          <SeatPad {...seen.current} still={away} blank={blank} look={look} check={check} hideMine={hide} />
+          <SeatPad {...seen.current} still={away} blank={blank} look={look} check={check} secret={secret} />
         </section>
       </main>
       <div className={`absolute inset-0 z-20 ${away ? "" : "pointer-events-none"}`}>

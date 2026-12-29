@@ -67,7 +67,7 @@ export default function SeatMenu({ sound, onTry, hide, onHide, camera = null, pi
             type="range"
             min="0"
             max="100"
-            className="h-8 min-w-0 flex-1 accent-violet-500"
+            className="h-8 min-w-0 flex-1 accent-indigo-500"
             value={Math.round(sound.volume * 100)}
             onChange={(e) => sound.turnTo(+e.target.value / 100)}
           />
