@@ -33,6 +33,7 @@ export function* mountains(s, { peaks, foot, m, seed, snow = 0.3 }) {
   const rnd = seeded(seed);
   const noise = valueNoise(seeded(seed + 1), 32);
   const order = [...peaks].sort((a, b) => a.h - b.h);
+  const white = snow > 0.5; // nearly all the way down: then nothing but light and shade says what a slope looks like
   const rough = Array.from({ length: s.w }, () => (rnd() < 0.3 ? 1 : 0));
   for (const p of order) {
     p.top = (x) => foot - p.h * (1 - Math.abs(x - p.x) / p.w) + rough[x] + noise(x / 9, p.x) * 3;
@@ -49,7 +50,7 @@ export function* mountains(s, { peaks, foot, m, seed, snow = 0.3 }) {
         // snow lies on the upper part, in long folds
         s.px[y * s.w + x] =
           down < snow + (noise(x / 5, 40 + p.x) - 0.5) * 0.26 - (lit ? 0 : 0.05)
-            ? flat(m, clamp((lit ? 0.08 : 0.36) + spur * 0.8, 0, 0.6))
+            ? flat(m, white ? (lit ? 0.1 : 0.54) + spur * 0.44 : clamp((lit ? 0.08 : 0.36) + spur * 0.8, 0, 0.6))
             : tone(m, clamp((lit ? 0.24 : 0.74) + down * 0.2 + spur * 0.34, 0, 1), x, y);
       }
     }

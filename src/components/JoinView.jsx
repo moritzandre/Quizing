@@ -122,13 +122,15 @@ export default function JoinView({ code }) {
   const world = room.state?.round;
   const waiting = world === DEPARTURE; // the first round is still to come
   const launching = waiting && room.state.launch;
+  const ended = !!room.state?.ended;
   const worldRef = useRef(null);
   useEffect(() => {
     if (world == null) return;
-    const atOnce = worldRef.current == null || worldRef.current === DEPARTURE || waiting;
-    emitCue(atOnce ? "here" : "warp", { n: world });
+    const was = worldRef.current;
+    const flies = was != null && was !== DEPARTURE && was !== world && !waiting && !ended;
+    emitCue(flies ? "warp" : "here", { n: world, over: ended });
     worldRef.current = world;
-  }, [world, waiting]);
+  }, [world, waiting, ended]);
   const flew = useRef(false);
   useEffect(() => {
     if (launching) emitCue("launch");
@@ -137,7 +139,6 @@ export default function JoinView({ code }) {
   }, [launching]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The winner's phone celebrates with them.
-  const ended = !!room.state?.ended;
   const won = ended && ranked.length > 1 && leaders.includes(myEntity);
   useEffect(() => {
     if (won) playSound("win");
@@ -215,7 +216,9 @@ export default function JoinView({ code }) {
   // Our avatar: the team's in team mode, else the one we picked.
   const look = { color: myEntity?.color || pickedColor, emoji: needsTeam ? myEntity?.emoji : pickedEmoji };
   // Who travels along: everybody, once the host has gathered them; until then only we, if we are in.
-  const crew = waiting ? crewOf(ranked.length ? ranked : joined ? [{ id: room.deviceId, ...look }] : []) : null;
+  const everybody = room.state?.scores || []; // (not `ranked`: they keep their seats when somebody overtakes them)
+  const onlyMe = joined ? [{ id: room.deviceId, ...look }] : [];
+  const crew = world == null ? null : crewOf(everybody.length ? everybody : onlyMe);
   const crewSig = JSON.stringify(crew);
   useEffect(() => {
     if (crew) emitCue("crew", crew);

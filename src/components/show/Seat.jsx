@@ -82,7 +82,7 @@ function Pages({ room, kept, keep, foot }) {
   useEffect(() => {
     if (!inside) emitCue("crew", id && color && emoji ? crewOf([{ id, color, emoji }]) : []);
   }, [inside, id, color, emoji]);
-  useEffect(() => () => emitCue("here", { n: 0 }), []);
+  useEffect(() => () => emitCue("here", { n: 0, home: true }), []);
 
   const pages = () =>
     shown === "form" ? (

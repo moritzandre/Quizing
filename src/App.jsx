@@ -206,7 +206,8 @@ function App() {
   // The rounds are stops of a journey; between games the scenery is at the first of them. While the players
   // are gathered, it is where the journey starts.
   useEffect(() => {
-    if (AT_HOME.includes(view.name)) emitCue("here", { n: GATHERING.includes(view.name) ? DEPARTURE : 0 });
+    if (AT_HOME.includes(view.name))
+      emitCue("here", GATHERING.includes(view.name) ? { n: DEPARTURE } : { n: 0, home: true });
   }, [view.name]);
   /* navigate: update view state and mirror it to the hash */
   const go = (v) => {

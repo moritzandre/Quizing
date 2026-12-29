@@ -161,4 +161,15 @@ describe("complete", () => {
     }
     expect(seen.size).toBe(8); // seven, and nothing at all in between
   });
+
+  it("has them less often where it is told to, but they don't take longer there", () => {
+    const busy = (more) => {
+      let n = 0;
+      for (let clock = 0; clock < 72; clock += 0.1)
+        n += +!!complete(at(0, { clock, speed: 0, waiting: true, ...more })).going.what;
+      return n;
+    };
+    expect(busy({}) / 720).toBeCloseTo(1 / 2, 1);
+    expect(busy({ every: 9 }) / 720).toBeCloseTo(1 / 5, 1);
+  });
 });

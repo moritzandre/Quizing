@@ -64,8 +64,8 @@ export default function Inside({ room, dock, onLeave }) {
   const remote = useRemote(room);
   // The scenery travels along, and what happens in the game is to be seen in front of it. In a dock there is no scenery,
   // and no raincloud or confetti between somebody and the answers they have to choose from.
-  useLiveCues(dock ? NOTHING : room);
-  useEffect(() => () => emitCue("here", { n: 0 }), []);
+  useLiveCues(dock ? NOTHING : room, { gate: false });
+  useEffect(() => () => emitCue("here", { n: 0, home: true }), []);
 
   const { status, alive, present, live, launching, buzzer, hostAux, sendCtrl } = room;
   const { stage, type, revealed, waiting, qKey, now, guard } = remote;

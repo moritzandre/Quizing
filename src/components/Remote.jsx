@@ -33,7 +33,7 @@ export default function Remote({ room, code }) {
   const { t } = useI18n();
   const { status, present, live, alive, buzzer, sendCtrl } = room;
   useFollowEdition(room.edition); // the host's screen decides
-  useLiveCues(room); // the scenery travels along
+  useLiveCues(room, { gate: false }); // the scenery travels along
   const remote = useRemote(room);
   const { stage, waiting, revealed, guard } = remote;
   const online = status === "connected";
@@ -41,7 +41,7 @@ export default function Remote({ room, code }) {
   const shell = (children) => (
     <div
       onClickCapture={guard}
-      className="qn-app-bg flex min-h-[100dvh] flex-col px-4 pb-6 pt-9 text-stone-900 antialiased dark:text-stone-100"
+      className="qn-app-bg flex min-h-[100dvh] flex-col overflow-x-clip px-4 pb-6 pt-9 text-stone-900 antialiased dark:text-stone-100"
     >
       <Backdrop />
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">

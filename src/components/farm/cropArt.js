@@ -211,6 +211,28 @@ const slant = (letter, h, from, to) =>
     letter.padStart(Math.round(from + ((to - from) * y) / (h - 1)) + 1).padEnd(Math.max(from, to) + 1),
   );
 
+const SUNFLOWER_INK = inks(L, GREEN, F, SUN, "ABCD", SEEDS);
+
+/** What is harvested of it. */
+// prettier-ignore
+const SUNFLOWER_CUT = [
+  "     a   b     ",
+  "  a  ab ab  b  ",
+  "  ba ababb bb  ",
+  "  bbabbbbbbbc  ",
+  "   bbcccccbb   ",
+  "aabbcCBBCCcbbbc",
+  " abbCBABCBCcbb ",
+  "  bcBABCBCDcb  ",
+  " abcBBCBCCDcbb ",
+  "abbbCCBCCDDcbbc",
+  "   bcCCCDDccc  ",
+  "  bbbcccccccb  ",
+  "  bb cbbcbb cc ",
+  "  b  bb cc  c  ",
+  "     b   c     ",
+];
+
 // prettier-ignore
 const SUNFLOWER_HEAD = [
   "    a   b    ",
@@ -227,6 +249,40 @@ const SUNFLOWER_HEAD = [
   "  b bc cc c  ",
   "    c   d    ",
 ];
+
+/** It is about to open. */
+// prettier-ignore
+const SUNFLOWER_BUD = [
+  "  b a b  ",
+  " abbabbb ",
+  " 2bbbbc3 ",
+  "122bbc233",
+  "112232334",
+  " 1223334 ",
+  "  22344  ",
+  "   334   ",
+];
+
+/** The leaves of a sunflower that is taller than a man: [which one, x, how far up on its stalk]. */
+const UP_THE_STALK = [
+  ["left", 2, 6],
+  ["bigRight", 9, 11],
+  ["bigLeft", 0, 15],
+  ["right", 9, 19],
+  ["left", 2, 23],
+  ["bigRight", 9, 30],
+  ["bigLeft", 0, 34],
+];
+
+/** One of those, h pixels high. When it grows, only the stalk gets longer: a leaf stays where it is. */
+const tallSunflower = (h) => ({
+  size: [15, h],
+  parts: [
+    [column("34", h - 12), 7, 12],
+    ...UP_THE_STALK.filter(([, , up]) => up <= h - 12).map(([which, x, up]) => [LEAVES[which], x, h - up]),
+    [SUNFLOWER_HEAD, 1, 0],
+  ],
+});
 
 // prettier-ignore
 const TOMATO_BALL = [
@@ -1265,7 +1321,7 @@ export const ART = {
   /* what stands upright */
 
   sunflower: {
-    ink: inks(L, GREEN, F, SUN, "ABCD", SEEDS),
+    ink: SUNFLOWER_INK,
     stages: [
       [
         "11 12",
@@ -1307,20 +1363,7 @@ export const ART = {
           [LEAVES.bigRight, 9, 13],
           [LEAVES.left, 2, 19],
           [LEAVES.right, 9, 21],
-          [
-            [
-              "  b a b  ",
-              " abbabbb ",
-              " 2bbbbc3 ",
-              "122bbc233",
-              "112232334",
-              " 1223334 ",
-              "  22344  ",
-              "   334   ",
-            ],
-            3,
-            0,
-          ],
+          [SUNFLOWER_BUD, 3, 0],
         ],
       },
       {
@@ -1335,23 +1378,14 @@ export const ART = {
         ],
       },
     ],
-    fruit: [
-      "     a   b     ",
-      "  a  ab ab  b  ",
-      "  ba ababb bb  ",
-      "  bbabbbbbbbc  ",
-      "   bbcccccbb   ",
-      "aabbcCBBCCcbbbc",
-      " abbCBABCBCcbb ",
-      "  bcBABCBCDcb  ",
-      " abcBBCBCCDcbb ",
-      "abbbCCBCCDDcbbc",
-      "   bcCCCDDccc  ",
-      "  bbbcccccccb  ",
-      "  bb cbbcbb cc ",
-      "  b  bb cc  c  ",
-      "     b   c     ",
-    ],
+    fruit: SUNFLOWER_CUT,
+  },
+
+  // For the corners of the valley: they say which season it is, so they are in bloom from the beginning and only get taller.
+  sunflowerTall: {
+    ink: SUNFLOWER_INK,
+    stages: [38, 41, 44, 47, 50].map(tallSunflower),
+    fruit: SUNFLOWER_CUT,
   },
 
   tomato: {

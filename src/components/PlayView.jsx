@@ -812,24 +812,24 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
   }, [buzzerOn, game.stage, game.id]);
 
   // Let the scenery know that the game moved on (a gust of wind at Christmas), and where in
-  // the quiz we are. A round's gate takes it there itself; the phones are told in any case.
+  // the quiz we are, or that it is over. A round's gate takes it there itself; the phones are told in any case.
   useEffect(() => {
     if (game.stage === "question" || game.stage === "board") emitCue("advance");
   }, [game.stage, qKey, reviewing]);
   const flewIn = useRef(false); // … or the flight to the first round has just done so
   useEffect(() => {
     if (atStart ? !launching : game.stage !== "intro" || flewIn.current)
-      emitCue("here", { n: atStart ? DEPARTURE : game.ri });
+      emitCue("here", { n: atStart ? DEPARTURE : game.ri, over: game.stage === "end" });
     flewIn.current = atStart;
     room?.setRound(atStart ? DEPARTURE : game.ri, launching);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game.ri, game.stage === "intro", atStart, launching]);
-  // Who sits in the sleigh, or the rocket.
+  }, [game.ri, game.stage === "intro", game.stage === "end", atStart, launching]);
+  // Who sits in the sleigh, in the rocket, or on the hay wagon, which stays here for the whole quiz.
   const crew = crewOf(game.players);
   const crewSig = JSON.stringify(crew);
   useEffect(() => {
-    if (atStart) emitCue("crew", crew);
-  }, [atStart, crewSig]); // eslint-disable-line react-hooks/exhaustive-deps
+    emitCue("crew", crew);
+  }, [crewSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Every screen counts down and takes off when it hears about `launching`; when the time is over, this one
      says that we have arrived. (Without motion, there is only the countdown; but the picture of a show always
@@ -2704,7 +2704,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
                   className={`relative overflow-hidden rounded-2xl border bg-white px-4 py-3 text-left transition duration-500 dark:bg-stone-900 ${
                     won
                       ? "qn-win border-rose-400 dark:border-rose-500/50"
-                      : `border-stone-200 dark:border-stone-800 ${game.revealed ? "scale-[0.97] opacity-60" : ""}`
+                      : `border-stone-200 dark:border-stone-800 ${game.revealed ? "qn-lost scale-[0.97] opacity-60" : ""}`
                   }`}
                 >
                   <div
@@ -2770,7 +2770,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
                   className={`flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition duration-500 ${
                     isCorrect
                       ? "qn-win border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
-                      : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${game.revealed ? "scale-95 opacity-60" : ""}`
+                      : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${game.revealed ? "qn-lost scale-95 opacity-60" : ""}`
                   }`}
                 >
                   {signed && (
