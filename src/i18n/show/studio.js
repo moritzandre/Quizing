@@ -816,7 +816,7 @@ export const STUDIO = {
       "Rechtsklick auf die Kamera, „Transformieren“, „Transformation bearbeiten“: Begrenzungstyp „Verdecken“, Haken bei „Begrenzungen zuschneiden“.",
     "show.studio.cams.canvas": "Höhe deiner Leinwand in OBS",
     "show.studio.cams.position": "Position",
-    "show.studio.cams.bounds": "Begrenzung",
+    "show.studio.cams.bounds": "Begrenzungen",
     "show.studio.cams.copy": "{n} kopieren",
     "show.studio.cams.copyAll": "Alles als Text kopieren",
 
