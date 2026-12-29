@@ -19,7 +19,21 @@ import Camera from "./Camera.jsx";
 import Mark from "./Mark.jsx";
 import Ring from "./Ring.jsx";
 import Room from "./Room.jsx";
-import { CORNER, DUEL, EDGE, FACED, LOW, NARROW, THEIRS, faceOn, kindOf, plateHas, pointsSize } from "./tiles.js";
+import {
+  CORNER,
+  DUEL,
+  EDGE,
+  FACED,
+  HIGH,
+  LOW,
+  THEIRS,
+  TINY,
+  faceOn,
+  kindOf,
+  narrowOn,
+  plateHas,
+  pointsSize,
+} from "./tiles.js";
 import { useLeaving } from "./useLeaving.js";
 
 const ink = "text-stone-900 dark:text-stone-50";
@@ -164,7 +178,7 @@ function Duel({ person, chat, votes, width }) {
 /** A wide tile: the avatar at the edge, name and score beside it. */
 function Wide({ person, chat, votes, height }) {
   const face = faceOn(height);
-  const big = height > 140;
+  const big = height > HIGH;
   const low = height < LOW; // name and score side by side
   const name = big ? 44 : low ? 34 : 38;
   const score = big ? 64 : low ? 40 : 48;
@@ -187,23 +201,23 @@ function Wide({ person, chat, votes, height }) {
 }
 
 /** A narrow one: the name above, the points below. */
-function Narrow({ person, chat, votes, width }) {
+function Narrow({ person, chat, votes, width, height }) {
   const first = person ?? chat;
   const second = person ? chat : null;
-  const { face, top } = NARROW;
+  const { top, face, gap, chat: theirs, name, points } = narrowOn(height);
   const faced = width >= FACED;
-  const small = faced ? NARROW.chat : NARROW.tiny;
+  const small = faced ? theirs : TINY.face;
   const role = first.asks && (faced || !second);
   const room = width - 2 * PAD - (second ? small + 20 : 0) - (role ? 76 : 0);
-  const size = pointsSize([first.score, second?.score], room, second && !faced ? 34 : 44);
+  const size = pointsSize([first.score, second?.score], room, second && !faced ? TINY.points : points);
   const gains = !second || width >= 400 ? ["right", "left"] : [];
   return (
-    <div className="relative flex h-full flex-col" style={{ padding: `${top}px ${PAD}px 0` }}>
-      <div className="flex items-center gap-2.5" style={{ height: face }}>
+    <div className="relative flex h-full flex-col" style={{ padding: `${top}px ${PAD}px 0`, gap }}>
+      <div className="flex items-center" style={{ height: face, gap: face / 4 }}>
         {faced && <Face who={first} size={face} />}
-        <Name who={first} size={34} className="flex-1 pt-1" />
+        <Name who={first} size={name} className="flex-1 pt-1" />
       </div>
-      <div className="flex h-11 items-center justify-between">
+      <div className="flex items-center justify-between" style={{ height: points }}>
         {role ? <Role size={32} /> : <Score who={first} size={size} gain={gains[0]} />}
         {second ? (
           <span className={`ml-auto flex items-center ${faced ? "gap-2" : "gap-1"}`}>

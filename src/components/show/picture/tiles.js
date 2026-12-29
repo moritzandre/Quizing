@@ -11,8 +11,10 @@ import { FRAME, PAD } from "../../../lib/stream/layouts.js";
 export const ROOMY = 300;
 /** … and for a chat with a score of its own next to that. */
 const ROOMY_FOR_TWO = 480;
-/** Below this height, name and score stand side by side. */
+/** Below this height, name and score stand side by side … */
 export const LOW = 90;
+/** … and above that one, everything is larger. */
+export const HIGH = 140;
 /** Below this width, the name is more important than an avatar. */
 export const FACED = 230;
 
@@ -21,8 +23,14 @@ export const faceOn = (height) => (height < LOW ? 52 : Math.min(108, height - 32
 export const EDGE = 16;
 /** … and on a scoreboard. */
 export const DUEL = { face: 84, edge: 24 };
-/** On a narrow tile the streamer is in the upper left corner, and their chat in the lower right one. */
-export const NARROW = { face: 40, chat: 36, tiny: 30, top: 14 };
+/** On a narrow tile the streamer is in the upper left corner, and their chat in the lower right one: how large all of that is
+    on one of this height, … */
+export const narrowOn = (height) =>
+  height > HIGH
+    ? { top: 20, face: 60, gap: 6, chat: 52, name: 42, points: 60 }
+    : { top: 14, face: 40, gap: 0, chat: 36, name: 34, points: 44 };
+/** … and the chat where there is no room for the streamer's avatar. */
+export const TINY = { face: 30, points: 34 };
 
 /** What there is room for above a camera: a chat with a score of its own (`both`), and an avatar beside the name. */
 export const plateHas = (width, both) => ({ chat: both && width >= ROOMY, avatar: width >= (both ? 380 : ROOMY) });
@@ -70,12 +78,13 @@ export function crownAt(kind, { box, plate }, right) {
   const face = kind === "duel" ? DUEL.face : faceOn(box.h);
   const edge = kind === "duel" ? DUEL.edge : EDGE;
   const faced = box.w >= FACED;
+  const narrow = narrowOn(box.h);
   const [x, y, size] = {
     duel: [edge + face / 2, (box.h - face) / 2, 6],
     wide: [edge + face / 2, (box.h - face) / 2, 6],
     narrow: right
-      ? [PAD + NARROW.chat / 2, NARROW.top + NARROW.face + 6, 4]
-      : [PAD + NARROW.face / 2, faced ? NARROW.top : 4, 4],
+      ? [PAD + narrow.chat / 2, narrow.top + narrow.face + narrow.gap + 6, Math.round(narrow.chat / 10)]
+      : [PAD + narrow.face / 2, faced ? narrow.top : 4, narrow.face / 10],
     plate: !right
       ? [31, 7, 4]
       : plateHas(plate.w, true).chat

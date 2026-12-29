@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EDITIONS } from "../../../lib/edition.js";
 import { layoutOf } from "../../../lib/stream/layouts.js";
 import { ART, shutterOf } from "./shutters.js";
-import { CORNER, cardHeight, crownAt, crownOnCard, kindOf, plateHas, pointsSize } from "./tiles.js";
+import { CORNER, cardHeight, crownAt, crownOnCard, kindOf, narrowOn, plateHas, pointsSize } from "./tiles.js";
 
 const person = { name: "Mara" };
 const chat = { name: "Mara's chat" };
@@ -39,6 +39,20 @@ describe("what a tile looks like", () => {
       }
     expect(pointsSize([null, 7], 200, 44)).toBe(44); // (somebody who only asks takes up no room)
     expect(pointsSize([null, null], 200, 44)).toBe(44);
+  });
+
+  it("fills a narrow tile from top to bottom, however high it is", () => {
+    const narrow = layouts.flatMap(({ people }) =>
+      people.filter((place) => kindOf({ person, chat }, place) === "narrow"),
+    );
+    const heights = new Set(narrow.map(({ box }) => box.h));
+    expect(heights.size).toBeGreaterThan(1);
+    for (const height of heights) {
+      const { top, face, gap, points } = narrowOn(height);
+      const left = height - top - face - gap - points;
+      expect(left).toBeGreaterThanOrEqual(10); // (the coloured line needs some room, too)
+      expect(left).toBeLessThan(height / 5);
+    }
   });
 
   it("leaves the middle of a camera to the face in it, however small it is", () => {
