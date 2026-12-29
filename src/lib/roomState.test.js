@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEPARTURE } from "./launch.js";
-import { answerTo, atBuzzer, isDevice, normalizeState, placeOf } from "./roomState.js";
+import { answerTo, atBuzzer, isDevice, normalizeState } from "./roomState.js";
 
 describe("normalizeState", () => {
   it("reads what the host says", () => {
@@ -81,13 +81,6 @@ describe("answers", () => {
     for (const no of [Infinity, NaN, "12"]) expect(answerTo({ phase: "number" }, no)).toBe(null);
     expect(answerTo({ phase: "text" }, "x".repeat(500))).toHaveLength(200);
     expect(answerTo({ phase: "text" }, 12)).toBe(null);
-  });
-
-  it("counts only places on this planet", () => {
-    expect(placeOf({ lat: 52.5, lng: 13.4, more: 1 })).toEqual({ lat: 52.5, lng: 13.4 });
-    expect(placeOf({ lat: 10, lng: 190 })).toEqual({ lat: 10, lng: 190 }); // (once around the world)
-    for (const no of [null, {}, { lat: "1", lng: 2 }, { lat: 91, lng: 0 }, { lat: 0, lng: 1e9 }])
-      expect(placeOf(no)).toBe(null);
   });
 });
 

@@ -164,6 +164,27 @@ describe("coming in", () => {
     ]);
   });
 
+  it("asks the host again about somebody who comes back under another name, or with another chat", () => {
+    const door = open();
+    const mia = (name, channel) => {
+      door.hear({ type: "leave" }, guest("a"));
+      door.hear(knock(name, { channel }), guest("a"));
+      const { standing, invited, row } = door.get().guests[0];
+      return [standing, invited, row];
+    };
+    mia("Mia", "mia_live");
+    door.admit("a");
+    door.letEverybodyIn(true, anyName);
+    expect(mia("Mia", "mia_live")).toEqual(["in", true, "a"]);
+    // (they are in, with their place at the table: but this chat doesn't play before the host has said so)
+    expect(mia("Mia", "a_big_channel")).toEqual(["in", false, "a"]);
+    expect(mia("Mia", "mia_live")).toEqual(["in", false, "a"]);
+    door.admit("a");
+    expect(mia("Somebody", "mia_live")).toEqual(["in", false, "a"]);
+    door.letEverybodyIn(false);
+    expect(mia("Somebody", "mia_live")).toEqual(["waiting", false, "a"]);
+  });
+
   it("asks the host about names that nobody wants on a stream, and about those that are none", () => {
     const door = open();
     door.hear(knock("Zwiebel"), guest("z"));
@@ -343,6 +364,26 @@ describe("going", () => {
     expect(open().get().guests).toMatchObject([{ id: "a", row: "a", standing: "away", left: true }]);
     door.admit("a");
     expect(door.get().guests[0]).toMatchObject({ row: "a", cam, standing: "in", left: false });
+  });
+
+  it("sends off whoever still waits with an old link, but not those with a link of another kind", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    door.hear({ type: "leave" }, guest("a"));
+    door.hear(knock("Mia"), guest("a"));
+    door.hear(knock("Stranger"), guest("s"));
+    door.hear(knock("Tom"), guest("t"));
+    door.admit("t");
+    door.hear(knock("Mod"), helper("m"));
+    told = [];
+    door.renew("guest");
+    expect(standing(door)).toEqual({ Mia: "away", Tom: "in", Mod: "waiting" }); // (Mia has a place, whenever she comes)
+    expect(told).toHaveLength(1);
+    door.letEverybodyIn(true, anyName);
+    expect(standing(door)).toEqual({ Mia: "away", Tom: "in", Mod: "waiting" });
+    door.renew("helper");
+    expect(standing(door)).toEqual({ Mia: "away", Tom: "in" });
   });
 
   it("forgets everybody after the show, but not its links", () => {

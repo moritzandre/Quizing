@@ -229,18 +229,20 @@ export function useDoor(room) {
   const dismiss = useCallback((id) => doorRef.current?.dismiss(id), []);
   const refuseAll = useCallback(() => doorRef.current?.refuseAll(), []);
   const renew = useCallback((kind) => doorRef.current?.renew(kind), []);
-  // (until the filter is there, nobody knows which names are fine: so everybody waits)
-  const everybody = useRef(false);
-  const letEverybodyIn = useCallback((yes) => {
+  // `words` = what the host never wants to read on a screen. Whoever has something like that for a name waits until the
+  // host has seen it, like everybody whose name is rude or an address. (Until the filter is there, nobody knows which
+  // names are fine: so everybody waits.)
+  const opened = useRef(null);
+  const letEverybodyIn = useCallback(async (yes, words = "") => {
     const door = doorRef.current;
-    everybody.current = yes;
+    const mine = (opened.current = {});
     door?.letEverybodyIn(yes);
-    if (yes)
-      import("../../lib/stream/names.js")
-        .then(({ loadNameFilter }) => loadNameFilter())
-        .then((refuses) => {
-          if (everybody.current && doorRef.current === door) door?.letEverybodyIn(true, refuses);
-        });
+    if (!yes) return;
+    const { leadsAway, loadNameFilter, ownWords } = await import("../../lib/stream/names.js");
+    const isRude = await loadNameFilter();
+    const isOwn = ownWords(words);
+    if (opened.current !== mine || doorRef.current !== door) return;
+    door?.letEverybodyIn(true, (name) => isRude(name) || isOwn(name) || leadsAway(name));
   }, []);
 
   return {

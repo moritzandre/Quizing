@@ -12,6 +12,8 @@ import { rankStandings } from "../model.js";
 
 /** So many of the best viewers: enough for every prize. */
 const BEST = 10;
+/** Somebody may call themselves "@everyone". With something behind the @ that nobody sees, this calls for nobody. */
+const calm = (name) => name.replaceAll("@", "@\u2060");
 
 /**
  * @param {?{quiz: {title: string}, players: {name: string, score: number}[]}} game the show's last one, or none
@@ -22,12 +24,12 @@ const BEST = 10;
 export function resultText(game, viewers, { best }) {
   const standings = rankStandings(game?.players);
   const table = standings.some(({ score }) => score)
-    ? standings.map(({ place, name, score }) => `${place + 1}. ${name}: ${score}`)
+    ? standings.map(({ place, name, score }) => `${place + 1}. ${calm(name)}: ${score}`)
     : [];
   const top = viewers
     .filter(({ hidden, points }) => !hidden && points > 0)
     .slice(0, BEST)
-    .map(({ place, name, points }) => `${place}. ${name}: ${points}`);
+    .map(({ place, name, points }) => `${place}. ${calm(name)}: ${points}`);
   return [table.length ? [game.quiz.title, ...table] : [], top.length ? [best, ...top] : []]
     .filter((part) => part.length)
     .map((part) => part.filter(Boolean).join("\n"))

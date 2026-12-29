@@ -26,9 +26,10 @@ import { EditionContext } from "../EditionProvider.jsx";
 import Seat from "./Seat.jsx";
 import { handsOf, readSeat } from "./seatSteps.js";
 
-/** What this browser remembers, what has been answered on the pad, and what the stage was given. */
-const page = vi.hoisted(() => ({ kept: null, answered: null, stage: null }));
+/** What this browser remembers, what has been answered on the pad, what the stage was given, and if all lasts already. */
+const page = vi.hoisted(() => ({ kept: null, answered: null, stage: null, lasts: false }));
 vi.mock("./useSeatMemory.js", () => ({ useSeatMemory: () => [page.kept, () => {}] }));
+vi.mock("./useLong.js", () => ({ useLong: (what) => page.lasts || what === null })); // (as it is in the first moment)
 vi.mock("../useAnswer.js", async (original) => {
   const { useAnswer } = await original();
   return { useAnswer: (props) => ({ ...useAnswer(props), ...page.answered }) };
@@ -182,7 +183,7 @@ const checked = () => ({ check: { id: "laptop", at: Date.now(), sound: true } })
 
 beforeEach(() => {
   remembers(checked());
-  page.answered = null;
+  Object.assign(page, { answered: null, lasts: false });
 });
 
 describe("a guest's page", () => {
@@ -330,8 +331,10 @@ describe("a guest's page", () => {
     expect(lobby(true)).not.toContain("Their chat plays along");
   });
 
-  it("speaks about their line only if it is slow", () => {
+  it("speaks about their line only if it is slow, and stays so", () => {
     const says = (lag) => words(draw(roomAt("lobby", { lag })));
+    expect(says(400)).not.toContain("Your connection"); // (the page has only just been loaded)
+    page.lasts = true;
     expect(says(400)).toContain("Your connection is slow");
     for (const lag of [undefined, null, 90]) expect(says(lag)).not.toContain("Your connection");
   });

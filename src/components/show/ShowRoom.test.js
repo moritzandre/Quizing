@@ -176,6 +176,61 @@ describe("who is at the table", () => {
     await e.it.leave();
   });
 
+  it("nobody who has only named a chat takes it along when they go: it is somebody else's", async () => {
+    const e = await evening({ game: true, guests: [TOM] });
+    await e.change({ guests: [{ ...TOM, standing: "away", left: true }] });
+    const thief = person("thief", { channel: "tom", invited: false, standing: "waiting" });
+    await e.change({ guests: [{ ...TOM, standing: "away", left: true }, thief] });
+    await e.press("refuse", { id: "thief" });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "tom's chat"]);
+    // (the door was open, so they have come in)
+    await e.change({
+      guests: [
+        { ...TOM, standing: "away", left: true },
+        { ...thief, standing: "in" },
+      ],
+    });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "tom's chat", "thief"]);
+    await e.press("dismiss", { id: "thief" });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "tom's chat"]);
+    // … and once more, but the host has said yes: that makes it the chat of both
+    const friend = person("friend", { channel: "tom" });
+    await e.change({ guests: [{ ...TOM, standing: "away", left: true }, friend] });
+    await e.press("dismiss", { id: "friend" });
+    expect(e.it.now.game.players.map(({ chat }) => chat).filter(Boolean)).toEqual(["mira", "tom"]);
+    await e.press("dismiss", { id: "tom" });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat"]);
+    await e.it.leave();
+  });
+
+  it("a guest who has mistyped their channel comes back with the right chat, and the wrong one goes", async () => {
+    const e = await evening({ game: true, guests: [person("tom", { channel: "tmo" }), EVA] });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "tom's chat", "eva"]);
+    await e.tell({ channels: { tmo: { state: "missing" }, mira: { state: "on" } } });
+    const cast = () => e.heard("pushShow").at(-1)[1].cast;
+    expect(cast().map(({ missing }) => missing)).toEqual([false, false, true, true, false]);
+    const others = (more) => [EVA, person("tom", { channel: "tom", ...more })];
+    await e.change({ guests: others({ standing: "waiting", invited: false }) });
+    expect(e.it.now.game.players.map(({ chat }) => chat)).toContain("tmo");
+    await e.change({ guests: others({ invited: false }) }); // (the door is open)
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "eva"]);
+    await e.change({ guests: others() });
+    expect(e.it.now.game.players.map(({ chat }) => chat).filter(Boolean)).toEqual(["mira", "tom"]);
+    expect(cast().some(({ missing }) => missing)).toBe(false);
+    // … or with none at all
+    await e.change({ guests: others({ channel: null }) });
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "eva"]);
+    await e.it.leave();
+  });
+
+  it("whoever has the link is only in at once with a name that the host would let on screen", async () => {
+    const e = await evening({ settings: { open: true, words: "Maria Weber" } });
+    expect(e.heard("letEverybodyIn").at(-1)).toEqual(["letEverybodyIn", true, "Maria Weber"]);
+    await e.tell({ settings: normalizeStudio({ ...START, open: true, words: "" }) });
+    expect(e.heard("letEverybodyIn").at(-1)).toEqual(["letEverybodyIn", true, ""]);
+    await e.it.leave();
+  });
+
   it("the panel hears whose buzzer works, and not which question they have", async () => {
     const said = ["tried", "0-0|a", ""].map((ready, i) => person(`g${i}`, { ready }));
     const e = await evening({ game: true, guests: said });

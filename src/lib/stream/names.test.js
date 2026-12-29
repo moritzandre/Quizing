@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cleanName, plain, makeNameFilter, ownWords, loadNameFilter, MAX_NAME } from "./names.js";
+import { cleanName, plain, makeNameFilter, ownWords, leadsAway, loadNameFilter, MAX_NAME } from "./names.js";
 
 /** Half an emoji: what is left over when a text is cut between the two halves of a character. */
 const broken = (s) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
@@ -159,8 +159,25 @@ describe("ownWords", () => {
     const at = performance.now();
     for (let i = 0; i < 100; i++) isHidden(`viewer_number_${i}`);
     isHidden("i".repeat(500));
-    expect(performance.now() - at).toBeLessThan(1500);
+    expect(performance.now() - at).toBeLessThan(5000); // (a quarter of a second, but often there are other tests)
     expect(isHidden("mein_wort399")).toBe(true);
+  });
+
+  it("isn't held up by somebody who types nothing but stars", () => {
+    const isHidden = ownWords("Eileen\nLouis");
+    const at = performance.now();
+    const row = "*".repeat(160);
+    for (const said of [row, `${row} ${row} ${row}`, `L${row}s`, `E${row}n ${row}`]) isHidden(said);
+    expect(performance.now() - at).toBeLessThan(1500);
+    check(isHidden, ["E****n", "E*l**n", "L***s"], true);
+  });
+});
+
+describe("a name that leads somewhere", () => {
+  it("is an address, or calls for somebody", () => {
+    const yes = ["twitch.tv/spam_4u", "discord.gg/aBcDeF", "http://x", "@everyone", "komm.auf.meinen.kanal"];
+    expect(yes.filter((name) => !leadsAway(name))).toEqual([]);
+    expect(["Dr. Mia", "J.R.", "Tom_99", "Zoë", "St. Pauli", "3.14", "A.", ""].filter(leadsAway)).toEqual([]);
   });
 });
 

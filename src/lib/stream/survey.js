@@ -37,8 +37,8 @@ const TOO_LONG = 200;
 /** Several answers at once: "salami, mushrooms / ham". (Not at an "and": macaroni and cheese is one thing.) */
 const APART = /[,;|](?!\d)| [/+] /;
 const AND = /^\s*(?:und|and|oder|or)\s+/i;
-/** Nobody types these for an answer, unless they are up to something: code, and somebody's telephone number. */
-const NO_ANSWER = /[<>{}[\]\\]|(?:\d\D*){7}/;
+/** Nobody types these for an answer, unless they are up to something: code, somebody's telephone number, a row of stars. */
+const NO_ANSWER = /[<>{}[\]\\]|(?:\d\D*){7}|\*{4}/;
 /** (with what joins and colours them) */
 const EMOJI = /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200D|\uFE0F|\u20E3/gu;
 /** What people hang onto an answer: "salami lol", "ham KEKW", "olives :D". (Twitch's own emotes are gone already.) */

@@ -194,6 +194,7 @@ const spaced = (s) => s.replace(/[^\p{L}\p{N}*]+/gu, " ");
 /** Next to a letter is no other letter, and next to a figure no other figure: here something begins, or ends. */
 const kindOf = (ch) => (/\d/.test(ch) ? "[0-9]" : "[^0-9 *]");
 const some = (ch, times) => `${VOWELS.includes(ch) ? `[${ch}*]` : ch}{${times},}`;
+const STARS = "*".repeat(6);
 
 /** One of the host's own words, or several that belong together, as an expression (see `ownWords`). */
 function expressionOf(parts, inside) {
@@ -213,7 +214,8 @@ function expressionOf(parts, inside) {
  * @returns {(said: string) => boolean} true = not on a screen, please
  */
 export function ownWords(text, { inside = 3 } = {}) {
-  const read = (s) => [plain(s), withoutFigures(plain(s))].map((look) => spaced(alike(look)));
+  // (a * may be any vowel. In a long row of them, a browser would try every way of sharing them out, for seconds)
+  const read = (s) => [plain(s), withoutFigures(plain(s))].map((look) => spaced(alike(look)).replace(/\*{7,}/g, STARS));
   const known = new Map();
   for (const line of String(text ?? "").split(/[\n,;]+/)) {
     // (an umlaut is written as two letters, or without its dots)
@@ -229,6 +231,9 @@ export function ownWords(text, { inside = 3 } = {}) {
     return expressions.some((one) => looks.some((look) => one.test(look)));
   };
 }
+
+/** Does a name lead somewhere else, or call for somebody? Those are "discord.gg/aBc" and "@everyone", but not "Dr. Mia". */
+export const leadsAway = (name) => /@|:\/\/|[\p{L}\d-]\.\p{L}{2,}/u.test(name);
 
 /** So long (ms) until the list is asked for again, if it couldn't be loaded. */
 const AGAIN = 10_000;

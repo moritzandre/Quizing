@@ -118,6 +118,9 @@ export function createDoor(
   let refuses = () => true; // … unless the host should have a look at the name first
 
   const waiting = () => [...people.values()].filter((one) => one.standing === "waiting");
+  /** Somebody doesn't wait any more. (Whoever has had a place before keeps it.) */
+  const giveUp = (one) =>
+    one.had ? Object.assign(one, { standing: "away", left: true, had: false }) : people.delete(one.id);
   const isInside = (one) => !!one && one.standing !== "waiting" && !one.left;
   const isOpenTo = ({ id, role, name }) => {
     if (!everybody || role !== "guest") return false; // (never a helper: whoever has that link would see all answers)
@@ -209,9 +212,12 @@ export function createDoor(
     const role = kind === "helper" ? "helper" : "guest";
     // (their old place may be somebody else's by now: their own, with another device)
     const isTaken = [...people.values()].some((one) => one.row === id);
-    const { row = isTaken ? toText(random(15)) : id, cam = camera(random), gap = false, invited = false } = was ?? {};
+    const { row = isTaken ? toText(random(15)) : id, cam = camera(random), gap = false } = was ?? {};
+    const says = card(msg);
+    // (what the host has said yes to is this name with this channel, and no other)
+    const invited = !!was?.invited && was.name === says.name && was.channel === says.channel;
     const place = { row, cam, gap, invited, left: false, had: !!(was?.left || was?.had) };
-    const one = { id, key, stage: null, ...place, ...gone, ...card(msg), role, standing: "waiting", at: now() };
+    const one = { id, key, stage: null, ...place, ...gone, ...says, role, standing: "waiting", at: now() };
     people.set(id, one);
     if (isOpenTo(one)) letIn(one, false);
     else if (!was || Object.keys(one).some((k) => k !== "at" && was[k] !== one[k])) changed();
@@ -312,10 +318,16 @@ export function createDoor(
       waiting().forEach((one) => isOpenTo(one) && letIn(one, false));
     },
 
-    /** A new link of this kind: the old one is worth nothing any more. Whoever is in stays in. */
+    /**
+     * A new link of this kind: the old one is worth nothing any more. Whoever is in stays in, and whoever still waits with
+     * the old one is off the list. (Or they would come in as soon as the door is open to everybody with the new one.)
+     */
     renew(kind) {
       if (!KINDS.includes(kind)) return;
       kept.counts[kind] += 1;
+      waiting()
+        .filter(({ role }) => role === kind)
+        .forEach(giveUp);
       if (kind === "picture") {
         pictures.clear();
         seen = null; // (with this link it hasn't been anywhere yet)
@@ -329,10 +341,9 @@ export function createDoor(
     tick() {
       const late = now() - SCREEN_LIFE;
       let news = false;
-      for (const [id, one] of people) {
+      for (const one of [...people.values()]) {
         if (one.at >= late || one.standing === "away") continue;
-        if (one.had) Object.assign(one, { standing: "away", left: true, had: false });
-        else if (one.standing === "waiting") people.delete(id);
+        if (one.standing === "waiting") giveUp(one);
         else one.standing = "away";
         news = true;
       }

@@ -22,6 +22,7 @@ import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { useEdition } from "../EditionProvider.jsx";
 import { useNight } from "../useNight.js";
 import { useStore } from "../useStore.js";
+import { useBrought } from "./useBrought.js";
 import { useShowQuizzes } from "./quizzes.js";
 import { answerLine, hostOf, tableOf } from "./table.js";
 import { useTwitchAccount } from "./useTwitchAccount.js";
@@ -108,6 +109,11 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
   const players = useSame(
     (game?.players ?? comers).map(({ id, name, color, emoji, chat }) => ({ id, name, color, emoji, chat })),
   );
+  /** Rows of the running game go, with their points: all that somebody has, or only the chat that isn't theirs. */
+  const clear = (rows) => {
+    if (running && rows.length) setGame((now) => rows.reduce(withoutPlayer, now));
+  };
+  const chatOf = useBrought(guests, (row, channel) => clear(rowsOf(table, { row, channel }, rules.channel).slice(1)));
 
   // Whose chats are asked: not of those that sit out.
   const chats = useSame(chatsIn(players).filter(({ login }) => !off.includes(login)));
@@ -125,7 +131,8 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
     const cam = settings.cameras === "all" && settings.cams === "ninja" ? guest?.cam : null;
     const own = isChat({ id, chat });
     const look = { name, color, emoji };
-    return { id, ...look, channel, cam, gap: guest?.gap, host: mine, chat: own, together: !!chat && !own };
+    const missing = channels[channel]?.state === "missing";
+    return { id, ...look, channel, missing, cam, gap: guest?.gap, host: mine, chat: own, together: !!chat && !own };
   };
   const host = hostSits(rules) ? [] : [{ ...face(hostOf(rules, { t, edition })), asks: true }];
   // While the host asks the chat something, for a round that is still to be made (SurveyDialog.jsx), that lies on top of
@@ -245,17 +252,16 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
 
   const { letEverybodyIn, onPanel, admit, dismiss, refuseAll } = room;
   useEffect(() => {
-    if (sealed) letEverybodyIn(settings.open);
-  }, [sealed, settings.open, letEverybodyIn]);
+    if (sealed) letEverybodyIn(settings.open, settings.words);
+  }, [sealed, settings.open, settings.words, letEverybodyIn]);
 
   useEffect(() => {
     const roleOf = (id) => guests.find((guest) => guest.id === id)?.role;
     const until = (minutes) => (minutes > 0 ? Date.now() + Math.min(minutes, LONGEST_BREAK) * 60_000 : null);
-    /** Whoever is sent away takes their row with them, and that of their chat. */
+    /** Whoever is sent away takes their row with them, and that of their chat. (Not of the one they have only named.) */
     const clearPlace = (guest) => {
       const others = guests.filter((one) => one !== guest);
-      const rows = rowsOf(tableOf(rules, others, { t, edition }), guest, rules.channel);
-      if (running) setGame((now) => rows.reduce(withoutPlayer, now));
+      clear(rowsOf(tableOf(rules, others, { t, edition }), { ...guest, channel: chatOf(guest.row) }, rules.channel));
     };
     const sendAway = (id) => {
       const guest = guests.find((one) => one.id === id);

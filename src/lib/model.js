@@ -635,7 +635,7 @@ function normalizeHint(h) {
   if (!h || typeof h !== "object") return text(h);
   const type = HINT_TYPES.includes(h.type) ? h.type : "text";
   if (type === "text") return text(h.text);
-  if (type === "map") return { type: "map", lat: numOrNull(h.lat), lng: numOrNull(h.lng), name: str(h.name) };
+  if (type === "map") return { type: "map", ...(spotOf(h) ?? NOWHERE), name: str(h.name) };
   if (type === "image") return { type: "image", url: str(h.url) };
   // audio / video: keep an optional trim window (start/end seconds)
   return { type, url: str(h.url), start: numOrNull(h.start), end: numOrNull(h.end) };
@@ -680,6 +680,16 @@ export const num = (v, d) => (Number.isFinite(+v) ? +v : d);
 
 /** Coerce to finite number, or null for empty/invalid input. */
 export const numOrNull = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(+v) ? null : +v);
+
+const NOWHERE = { lat: null, lng: null };
+/**
+ * A place on a map (untrusted), or null. Whoever has pushed the map all around the world is a lap ahead. But further than
+ * that nobody gets by hand, and a map that is told to go there counts its tiles until the end of time.
+ */
+export function spotOf(raw) {
+  const [lat, lng] = [numOrNull(raw?.lat), numOrNull(raw?.lng)];
+  return lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 540 ? { lat, lng } : null;
+}
 
 /**
  * Build an embeddable Mapillary street-view URL from whatever the author pastes
@@ -1373,8 +1383,7 @@ export function normalizeQuiz(raw) {
             Object.assign(it, {
               q: text(q?.q),
               name: text(q?.name),
-              lat: numOrNull(q?.lat),
-              lng: numOrNull(q?.lng),
+              ...(spotOf(q) ?? NOWHERE),
               points: num(q?.points, 10),
               tileLayer: q?.tileLayer === "satellite" ? "satellite" : "map",
               // separate layer for the players' phone pin-placement map
@@ -1448,8 +1457,8 @@ export function normalizeGame(raw) {
       raw.guesses && typeof raw.guesses === "object"
         ? Object.fromEntries(
             Object.entries(raw.guesses)
-              .filter(([, g]) => g && numOrNull(g.lat) != null && numOrNull(g.lng) != null)
-              .map(([pid, g]) => [pid, { lat: +g.lat, lng: +g.lng }]),
+              .map(([pid, g]) => [pid, spotOf(g)])
+              .filter(([, spot]) => spot),
           )
         : {},
     // Per-entity totals captured at the start of the current round, so the
@@ -1608,8 +1617,7 @@ function normalizeBatch(raw) {
         if (typeof val === "string" || typeof val === "number") answers[str(pid)] = val;
     const pins = {};
     if (v.pins && typeof v.pins === "object" && !Array.isArray(v.pins))
-      for (const [pid, p] of Object.entries(v.pins))
-        if (p && numOrNull(p.lat) != null && numOrNull(p.lng) != null) pins[str(pid)] = { lat: +p.lat, lng: +p.lng };
+      for (const [pid, p] of Object.entries(v.pins)) if (spotOf(p)) pins[str(pid)] = spotOf(p);
     out[k] = { answers, pins };
     // (in a show, how many of a chat were right, and what the crowd has voted for)
     const shares = Object.entries(scoreMap(v.shares)).filter(([, share]) => share >= 0 && share <= 1);
@@ -2338,7 +2346,7 @@ function revealData(type, q) {
     case "fusion":
       return { answer: str(q.a) };
     case "map":
-      return { answer: { lat: numOrNull(q.lat), lng: numOrNull(q.lng), name: str(q.name) } };
+      return { answer: { ...(spotOf(q) ?? NOWHERE), name: str(q.name) } };
     case "choice":
       return { correct: num(q.correct, 0), options: strings(q.options), ...note };
     case "truefalse":
@@ -2755,7 +2763,7 @@ export function normalizeLive(raw) {
     reveal = { results: outcomeRows(r.results) };
     if (typeof r.answer === "string" || typeof r.answer === "number") reveal.answer = r.answer;
     else if (r.answer && typeof r.answer === "object" && !Array.isArray(r.answer))
-      reveal.answer = { lat: numOrNull(r.answer.lat), lng: numOrNull(r.answer.lng), name: str(r.answer.name) };
+      reveal.answer = { ...(spotOf(r.answer) ?? NOWHERE), name: str(r.answer.name) };
     if (r.correct != null) reveal.correct = num(r.correct, 0);
     if (Array.isArray(r.options)) reveal.options = strings(r.options).slice(0, 8);
     if (typeof r.unit === "string") reveal.unit = r.unit;
@@ -2765,14 +2773,8 @@ export function normalizeLive(raw) {
     if (r.band != null) reveal.band = Math.max(1, num(r.band, 15)); // spectrum bullseye half-width
     if (Array.isArray(r.guesses))
       reveal.guesses = r.guesses
-        .filter((g) => g && typeof g === "object")
-        .map((g) => ({
-          lat: numOrNull(g.lat),
-          lng: numOrNull(g.lng),
-          color: typeof g.color === "string" ? g.color : null,
-          label: str(g.label),
-        }))
-        .filter((g) => g.lat != null && g.lng != null)
+        .filter(spotOf)
+        .map((g) => ({ ...spotOf(g), color: typeof g.color === "string" ? g.color : null, label: str(g.label) }))
         .slice(0, 64); // the map round's revealed guess pins
     if (Array.isArray(r.marks))
       reveal.marks = r.marks

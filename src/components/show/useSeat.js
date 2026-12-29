@@ -5,7 +5,7 @@
    what a phone can do, on one page and over one connection.
    ==================================================================== */
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { linkTo } from "../../lib/address.js";
 import { atBuzzer } from "../../lib/roomState.js";
 import { SCREEN_BEAT } from "../../lib/screens.js";
@@ -22,8 +22,9 @@ const CHANNELS = ["state", "present", "live"];
  *   (`state`, `sendPin`, `sendAnswer`, `late`), and besides: `me`, `knock`, `leave` (see useKnock.js), `show` and `signs`
  *   (lib/stream/payload.js), `tell({sound, ready, gap})` = how this page is doing (`ready` is a text: any will do before
  *   the game, and then it says which question we have; `gap` = our picture is to leave room for our camera),
- *   `buzz({opened, step, ms})` = we were quick, `hostNow()` = what the host's clock says, and `pictureLink()` = the address
- *   of a picture for the guest's own stream. What to say in the game, and when: useOpening.js knows
+ *   `buzz({opened, step, ms})` = we were quick, `hostNow()` = what the host's clock says, `lag` = how long a message there
+ *   and back takes (about so many ms; null = nobody knows yet), and `pictureLink()` = the address of a picture for the
+ *   guest's own stream. What to say in the game, and when: useOpening.js knows
  */
 export function useSeat(code) {
   const way = useWay(code, "seat");
@@ -42,13 +43,16 @@ export function useSeat(code) {
   // How we are doing, said after every change and every few seconds. How long a message there and back takes is part of
   // it. (At first we say it a few times in a row: that is how we find out, and what time it is over there.)
   const about = useRef({ sound: false, ready: "" });
+  const [lag, setLag] = useState(null);
   const inside = me.standing === "in";
   const reported = useRef(-Infinity); // when we did so last
   const report = useRef(() => {});
   report.current = () => {
     if (!inside) return;
     reported.current = performance.now();
-    say({ type: "seat", ...about.current, lag: connRef.current?.trip() ?? null }, { life: SCREEN_BEAT });
+    const trip = connRef.current?.trip() ?? null;
+    setLag(trip === null ? null : Math.round(trip / 50) * 50); // (it is never the same twice)
+    say({ type: "seat", ...about.current, lag: trip }, { life: SCREEN_BEAT });
   };
   useEffect(() => {
     if (!inside) return;
@@ -97,6 +101,7 @@ export function useSeat(code) {
     scores: state?.scores ?? [],
     deviceId: me.id,
     hostNow,
+    lag,
     late,
     buzz,
     sendPin,

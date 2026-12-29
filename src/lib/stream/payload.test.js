@@ -29,6 +29,7 @@ const STATE = {
       together: false,
       cam: null,
       gap: false,
+      missing: false,
     },
     {
       id: "chat:mira_plays",
@@ -42,6 +43,7 @@ const STATE = {
       together: false,
       cam: null,
       gap: false,
+      missing: false,
     },
     {
       id: "k3v0",
@@ -55,6 +57,7 @@ const STATE = {
       together: true,
       cam: "a8_Xk2",
       gap: true,
+      missing: true,
     },
   ],
 };

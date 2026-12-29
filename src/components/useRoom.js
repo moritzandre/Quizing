@@ -25,8 +25,9 @@ import {
   normalizeLive,
   normalizeHostAux,
   momentOf,
+  spotOf,
 } from "../lib/model.js";
-import { ANSWER_PHASES, answerTo, atBuzzer, isDevice, normalizeState, placeOf } from "../lib/roomState.js";
+import { ANSWER_PHASES, answerTo, atBuzzer, isDevice, normalizeState } from "../lib/roomState.js";
 import { holdRoom, isRoomHeld } from "../lib/roomTab.js";
 import { canFull, goFull, isFull, onFull } from "../lib/fullscreen.js";
 import { SCREEN_BEAT, SCREEN_LIFE, aboutScreens, withScreen } from "../lib/screens.js";
@@ -423,7 +424,7 @@ export function useHostRoom() {
       } else if (msg.type === "buzz") {
         if (isCurrent) press({ deviceId, name: participantsRef.current[deviceId]?.name || safeName(msg.name) }, msg);
       } else if (msg.type === "pin" && phase === "map" && isCurrent && isOpen) {
-        const place = placeOf(msg);
+        const place = spotOf(msg);
         if (!place) return;
         // Re-insert at the end so a team's LAST-to-act pin wins (mapByEntity keeps the
         // last-inserted device per entity). A plain overwrite would keep the earlier

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMeadow } from "./meadowEngine.js";
 
+vi.setConfig({ testTimeout: 60_000 }); // (they live for minutes, and often there are other tests at the same time)
+
 let night;
 let odd; // calls with a number that isn't one: a browser just draws nothing then, and nobody notices
 

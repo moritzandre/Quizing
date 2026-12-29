@@ -8,6 +8,7 @@ import {
   nextNonEmpty,
   countQuestions,
   moveItem,
+  spotOf,
   haversineKm,
   morphValue,
   morphValueAt,
@@ -355,7 +356,7 @@ describe("normalizeQuiz", () => {
     });
     expect(q.rounds[0].questions[0]).toMatchObject({ q: "", a: "", points: 10 });
     expect(q.rounds[1].questions[0].hints).toEqual([""]);
-    expect(q.rounds[2].questions[0]).toMatchObject({ lat: 12.5, lng: null, points: 10 });
+    expect(q.rounds[2].questions[0]).toMatchObject({ lat: null, lng: null, points: 10 }); // (half a place is none)
     expect(q.rounds[3].categories[0].name).toBe("");
     expect(q.rounds[3].categories[0].questions[0].points).toBe(100);
   });
@@ -728,7 +729,7 @@ describe("normalizeQuiz", () => {
     const hints = q.rounds[0].questions[0].hints;
     expect(hints[0]).toBe("plain");
     expect(hints[1]).toEqual({ type: "image", url: "" });
-    expect(hints[2]).toEqual({ type: "map", lat: 1.5, lng: null, name: "" });
+    expect(hints[2]).toEqual({ type: "map", lat: null, lng: null, name: "" });
     expect(hints[3]).toBe("t"); // unknown type → text → str(h.text)
     expect(hints[4]).toBe(""); // neither a text nor an object
   });
@@ -809,6 +810,38 @@ describe("makeHint / hintHasContent", () => {
     expect(hintHasContent({ type: "map", lat: 1, lng: 2 })).toBe(true);
     expect(hintHasContent({ type: "map", lat: null, lng: 2 })).toBe(false);
     expect(hintHasContent(null)).toBe(false);
+  });
+});
+
+describe("a place on a map", () => {
+  it("is one that somebody could have clicked", () => {
+    expect(spotOf({ lat: 52.5, lng: "13.4", more: 1 })).toEqual({ lat: 52.5, lng: 13.4 });
+    expect(spotOf({ lat: 10, lng: 190 })).toEqual({ lat: 10, lng: 190 }); // (once around the world)
+    for (const no of [null, {}, "52,13", { lat: "x", lng: 2 }, { lat: 91, lng: 0 }, { lat: 0, lng: 1e9 }, { lat: 1 }])
+      expect(spotOf(no)).toBe(null);
+  });
+
+  it("can't be so far away that a map never gets there: not in a quiz, a saved game, or a message", () => {
+    const FAR = { lat: 48, lng: 1e300 };
+    const none = { lat: null, lng: null };
+    const quiz = normalizeQuiz({
+      rounds: [
+        { type: "map", questions: [{ q: "Where?", ...FAR }] },
+        { type: "hints", questions: [{ answer: "Z", hints: [{ type: "map", ...FAR }] }] },
+        { type: "jeopardy", categories: [{ name: "C", questions: [{ clue: "C", media: { type: "map", ...FAR } }] }] },
+      ],
+    });
+    expect(quiz.rounds[0].questions[0]).toMatchObject(none);
+    expect(quiz.rounds[1].questions[0].hints[0]).toMatchObject(none);
+    expect(quiz.rounds[2].categories[0].questions[0].media).toMatchObject(none);
+    const players = [{ id: "a", name: "A", score: 0 }];
+    const game = normalizeGame({ quiz, players, guesses: { a: FAR }, batch: { 0: { pins: { a: FAR } } } });
+    expect([game.guesses, game.batch[0].pins]).toEqual([{}, {}]);
+    const { reveal } = normalizeLive({
+      reveal: { answer: { ...FAR, name: "There" }, guesses: [FAR, { lat: 1, lng: 2 }] },
+    });
+    expect(reveal.answer).toEqual({ ...none, name: "There" });
+    expect(reveal.guesses).toEqual([{ lat: 1, lng: 2, color: null, label: "" }]);
   });
 });
 

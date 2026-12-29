@@ -108,6 +108,7 @@ export const showState = form({
       id,
       name,
       channel: (raw) => login(raw) || null,
+      missing: yes, // … which doesn't exist: they have mistyped it
       color,
       emoji: sprite,
       host: yes, // the host, or the host's own chat

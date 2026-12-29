@@ -28,6 +28,14 @@ describe("the end of a show", () => {
     expect(resultText(null, [], { best: "Best" })).toBe("");
   });
 
+  it("calls for nobody when it is posted somewhere", () => {
+    const loud = { ...game, players: [{ name: "@everyone", score: 5 }] };
+    const best = [{ name: "@here", points: 3, place: 1, hidden: false }];
+    expect(resultText(loud, best, { best: "Best" })).toBe(
+      "Friday Night\n1. @\u2060everyone: 5\n\nBest\n1. @\u2060here: 3",
+    );
+  });
+
   it("has no result as long as nobody has a point", () => {
     const begun = { ...game, players: game.players.map((one) => ({ ...one, score: 0 })) };
     expect(resultText(begun, [], { best: "Best" })).toBe("");

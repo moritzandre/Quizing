@@ -23,10 +23,13 @@ import Glide from "../Glide.jsx";
 import { Avatar, Button, PLATE, Words, cardCls } from "../ui.jsx";
 import CopyPicture from "./CopyPicture.jsx";
 import Lamp from "./Lamp.jsx";
+import { useLong } from "./useLong.js";
 import { useUntil } from "./useUntil.js";
 
-/** If a message there and back takes so long (ms), that isn't only the distance (as in lib/stream/panel.js). */
+/** If a message there and back takes so long (ms), that isn't only the distance (as in lib/stream/panel.js) … */
 const LONG_WAY = 250;
+/** … and only worth a word if it stays like that (ms): while a page is being loaded, everything takes its time. */
+const FOR_A_WHILE = 12_000;
 
 const RULES = [
   ["chat", MessageSquareOff],
@@ -99,6 +102,8 @@ export default function SeatLobby({ room, row, check, camera = null, picture, on
   const me = cast.find(({ id }) => id === row);
   const cover = show?.cover;
   const left = useUntil(cover?.card === "soon" ? cover.until : null, hostNow); // (ads end as well, but nothing starts then)
+  const slow = lag >= LONG_WAY;
+  const isSlow = useLong(slow, FOR_A_WHILE) && slow;
   return (
     <div className="@container flex flex-col items-start pb-4 pt-5 max-sm:pt-0">
       <p className={`text-sm font-semibold ${PLATE}`}>
@@ -132,7 +137,7 @@ export default function SeatLobby({ room, row, check, camera = null, picture, on
             </Button>
           </News>
         )}
-        {lag >= LONG_WAY && <News key="slow" icon={Cable} title={t("show.seat.slow")} why={t("show.seat.slow.why")} />}
+        {isSlow && <News key="slow" icon={Cable} title={t("show.seat.slow")} why={t("show.seat.slow.why")} />}
         <div key="lists" className="grid gap-3 @3xl:grid-cols-2 xmas:gap-y-5">
           <section className={`${cardCls} qn-arrive px-4 py-2`} style={{ "--after": "0.15s" }}>
             <ul className="divide-y divide-stone-200 dark:divide-stone-700">

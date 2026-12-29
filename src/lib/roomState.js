@@ -86,13 +86,6 @@ export function answerTo({ phase, options }, value) {
   return value; // (however large: the number of atoms may be asked for)
 }
 
-/** A place on the map (untrusted), or null. (Whoever has pushed the map all around the world is a lap ahead.) */
-export function placeOf(raw) {
-  const { lat, lng } = raw ?? {};
-  const real = Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 540;
-  return real ? { lat, lng } : null;
-}
-
 /**
  * Who has the buzzer and who has to let the others try first, as players or teams instead of phones.
  * @param {?ReturnType<typeof normalizeState>} state
