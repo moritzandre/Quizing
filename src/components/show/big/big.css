@@ -76,6 +76,12 @@
 [data-names="0"] .qn-names {
   display: none;
 }
+.qn-names:not([data-whole]) .qn-no-room {
+  display: none;
+}
+.qn-names[data-whole] [data-name] {
+  font-size: 2.5rem !important;
+}
 
 /* ---- the editions' own marks on a card, as thick as a stream needs them ----
    (`qn-lifesize` = at a guest's desk, and as large as on any other page: Monitor.jsx) */
