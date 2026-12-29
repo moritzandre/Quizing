@@ -134,6 +134,8 @@ describe("the buzzer", () => {
     expect(ballot.agreement("c", 8)).toMatchObject({ need: 2, agreed: true }); // (one alone never speaks for so many)
     cast(ballot, "d:QUEEN e:queen");
     expect(ballot.agreement("c", 40)).toMatchObject({ agreed: true, since: 2000 }); // (that was the last one it took)
+    for (let i = 1; i <= 40; i++) cast(ballot, `v${i}:Band${i}`); // (more of them answer than usual)
+    expect(ballot.agreement("c", 12)).toMatchObject({ votes: 4, need: 5, agreed: false });
   });
 
   it("doesn't go to a chat that is only guessing: one of its answers is always right", () => {

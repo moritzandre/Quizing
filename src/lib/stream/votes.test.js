@@ -257,7 +257,8 @@ describe("words", () => {
 });
 
 it("reads a line that was sent twice, although some programs have put a sign behind it that nobody sees", () => {
-  for (const unseen of [" \u034F", " \u{E0000}"]) {
+  // (the last one makes the line bold in an IRC program)
+  for (const unseen of [" \u034F", " \u{E0000}", " \u2800", "\u0002"]) {
     const twice = (asked, text) => vote(asked, `${text}${unseen}`);
     expect(twice({ phase: "choice", options: ["Rome", "Paris"] }, "B")).toBe(1);
     expect(twice({ phase: "choice", type: "truefalse", options: ["Wahr", "Falsch"] }, "stimmt nicht")).toBe(1);

@@ -159,7 +159,10 @@ describe("the chats of a show", () => {
     const seen = (behind) => String(numberAt(clock.now() - 2400 - behind * 1000));
     say(`x:${seen(9)} y:${seen(9)} z:${seen(9)}`); // (there is no number in the picture yet)
     show.cover("soon");
-    say(`anna:${seen(4)} ben:${seen(4)} cleo:${seen(5)} dora:hi`);
+    say(`anna:${seen(4)}`);
+    pass(1);
+    expect(show.get().channels.mia).toMatchObject({ delay: 6, measured: 1 }); // (one alone may be wrong)
+    say(`ben:${seen(4)} cleo:${seen(5)} dora:hi`);
     pass(1);
     const { delay, measured } = show.get().channels.mia;
     expect([Math.floor(delay), measured]).toEqual([4, 3]);
@@ -466,12 +469,12 @@ describe("a chat at the buzzer", () => {
   const free = (out = [], fresh = 1) => ({ by: null, out, fresh });
   /** So many of them write the same. */
   const crowd = (many, text, name = "v") => Array.from({ length: many }, (_, i) => `${name}${i}:${text}`).join(" ");
-  /** A question that so many of a chat type something to. */
-  const typeIt = ({ show, pass, say }, key, many) => {
+  /** A question that so many of a chat type something to, and that is over after so many seconds more. */
+  const typeIt = ({ show, pass, say }, key, many, secs = 30) => {
     ask(show, key, typed);
     pass(6);
     if (many) say(crowd(many, "Rome"));
-    pass(30);
+    pass(secs);
     show.over(key, { counts: true });
   };
   /** A song that so many of them know. @returns {number} how often the chat has pressed */
@@ -514,11 +517,38 @@ describe("a chat at the buzzer", () => {
     before.say(crowd(60, "hi"));
     before.pass(5);
     expect([sing(before, "g/0-0", 1), sing(before, "g/0-1", 2)]).toEqual([0, 1]);
-    typeIt(before, "g/0-2", 40);
-    typeIt(before, "g/0-3", 2); // (that hardly anybody has something to say to one doesn't make it a small chat)
+    // (that hardly anybody has something to say to three of them doesn't make it a small chat)
+    for (const [i, many] of [40, 40, 2, 2, 2].entries()) typeIt(before, `g/1-${i}`, many);
     before.show.close(); // (which is still known when the page has been loaded again)
     const at = await open({ ...before, chats: [] });
-    expect([sing(at, "g/1-0", 3), sing(at, "g/1-1", 4)]).toEqual([0, 1]);
+    expect([sing(at, "g/2-0", 3), sing(at, "g/2-1", 4)]).toEqual([0, 1]);
+  });
+
+  it("is as big after a question that was over quickly as after a long one", async () => {
+    for (const [many, secs] of [
+      [6, 9], // (the others were still typing)
+      [8, 30],
+    ]) {
+      const at = await open();
+      typeIt(at, "g/0-0", many, secs);
+      expect([sing(at, "g/0-1", 1), sing(at, "g/0-2", 2)]).toEqual([0, 1]);
+    }
+  });
+
+  it("is no big one because of a crowd that has answered once", async () => {
+    const at = await open();
+    typeIt(at, "g/0-0", 3);
+    at.say(crowd(40, "hi"));
+    at.pass(5);
+    typeIt(at, "g/0-1", 40);
+    at.show.over("g/0-1", { counts: false }); // (the host takes that question back)
+    ask(at.show, "g/0-2", choice);
+    at.pass(6);
+    at.say(crowd(40, "A")); // (many more can choose a letter than know a word)
+    at.pass(20);
+    at.show.over("g/0-2", { counts: true });
+    typeIt(at, "g/0-3", 3);
+    expect(sing(at, "g/0-4", 1)).toBe(1);
   });
 
   it("isn't taken for a small one because it had no time to answer, or couldn't be heard", async () => {
@@ -939,7 +969,9 @@ describe("a rehearsal", () => {
     show.rehearse(true);
     const answer = numberAt(clock.now() + 5000); // (they type what could just as well be the number on the card)
     ask(show, "g/0-0", { type: "number", questions: [{ q: "How many sheep?", answer, points: 10 }] });
-    show.cover("soon"); // (the host tries out all the buttons)
+    pass(8);
+    show.drop("g/0-0");
+    show.cover("soon"); // (the host tries out all the buttons, while the viewers are still typing)
     pass(30);
     expect(show.get().channels.mia).toMatchObject({ delay: 6, measured: 0 });
     show.rehearse(false);
