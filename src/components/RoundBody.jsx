@@ -575,7 +575,12 @@ export default function RoundBody({
         {revealed && reveal?.target != null && (
           <p className={`${answerCls} md:text-3xl`}>{t("play.spectrumTargetAt", { n: reveal.target })}</p>
         )}
-        <Outcome {...how} />
+        {/* (everybody stands on the scale already: where ten rows would make all of it small, chips are enough) */}
+        {fitted && results.length > 6 ? (
+          <OutcomeStrip {...how} brief after="1.4s" className="mt-5" />
+        ) : (
+          <Outcome {...how} />
+        )}
         {aside}
       </Glide>
     );
