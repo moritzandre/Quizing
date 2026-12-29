@@ -16,6 +16,7 @@ import { afterShow, clearLeftovers, clearTab, forgetGuests } from "./lib/stream/
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
 import { beforeForgetting, onForgotten } from "./lib/forget.js";
+import { keepUp } from "./lib/keepUp.js";
 import { DEPARTURE } from "./lib/launch.js";
 import { alwaysMove } from "./lib/still.js";
 import { uid, deepClone, str, normalizeQuiz, normalizeGame, nextNonEmpty, summarizeGame } from "./lib/model.js";
@@ -589,6 +590,7 @@ export default function Root() {
   const [air] = useState(() => {
     const page = airPage();
     if (page === "live") alwaysMove(); // (before anything is drawn, the effects included)
+    if (page) keepUp();
     return page;
   });
   return (
