@@ -1,38 +1,26 @@
 /* ====================================================================
-   A QUIZ FOR THE FIRST SHOW (read-only built-in, offered in the studio)
+   THE QUIZZES FOR SHOWS (read-only built-ins, offered in the studio)
    --------------------------------------------------------------------
    Seven short rounds in about 25 minutes, for a streamer who plays against
    their own chat, perhaps with a guest or two. Every round is one that a chat
    can play by typing: a letter, a number, a word. No clips and no pictures,
    so there is nothing in it that a stream may not show.
 
-   In German and in English: quiz content is not translated by the i18n
-   catalogs, so both live here side by side, and `t(german, english)` picks
-   one while building. The word puzzles differ, of course.
+   Here is the one for the first show, "Chat, Is This Real?". The others have
+   a file each and are as long, as quick and worth as much (a test asks for
+   it); the list at the end puts them in order. How a question is written
+   down, in both languages, and what to look at when changing one:
+   streamQuestions.js.
 
-   Every answer has been looked up twice (12/2026). Whoever changes a question
-   looks at what a chat would type: lib/stream/votes.js reads an option, its
-   letter or its number, and the first word that fits.
+   Every answer has been looked up twice (12/2026).
    ==================================================================== */
 
-const choice = (id, q, options, correct, note) => ({ id, q, options, correct, note });
-/** True or false, more or less: 0 is the first of the two. */
-const statement = (id, q, correct, note) => ({ id, q, correct, note });
-const year = (id, q, answer, note) => ({ id, q, answer, unit: "", note });
-const percent = (id, q, [left, right], target, band, note) => ({ id, q, left, right, target, band, note });
-/** The letters of the answer in another order, and how else it may be written. */
-const puzzle = (id, q, letters, answer, spellings, note) => ({
-  id,
-  q,
-  letters,
-  answer,
-  accept: spellings.split(", "),
-  note,
-});
-const worth = (points, questions) => questions.map((q) => ({ ...q, points }));
+import { amount, bothLanguages, choice, percent, puzzle, statement, worth } from "./streamQuestions.js";
+import { STREAM_EVERYDAY } from "./streamQuizEveryday.js";
+import { STREAM_GAMES } from "./streamQuizGames.js";
 
-const build = (id, t) => ({
-  id,
+const STREAM_FIRST = bothLanguages((t) => ({
+  id: "stream",
   title: t("Chat, stimmt das?", "Chat, Is This Real?"),
   sample: true,
   rounds: [
@@ -43,7 +31,7 @@ const build = (id, t) => ({
       timer: 25,
       questions: worth(10, [
         choice(
-          "s1a",
+          "st1a",
           t(
             "Eines dieser Tiere kommt ganz ohne Gehirn durchs Leben. Welches?",
             "One of these animals gets through life without a brain. Which one?",
@@ -56,7 +44,7 @@ const build = (id, t) => ({
           ),
         ),
         choice(
-          "s1b",
+          "st1b",
           t(
             "Ein Dreifinger-Faultier klettert nur etwa einmal die Woche vom Baum. Was will es da unten?",
             "A three-toed sloth only climbs down from its tree about once a week. What does it do down there?",
@@ -69,7 +57,7 @@ const build = (id, t) => ({
           ),
         ),
         choice(
-          "s1c",
+          "st1c",
           t(
             "Zucker ist an dieses Haustier verschwendet: Es kann Süßes gar nicht schmecken. Welches ist es?",
             "Sugar is wasted on this pet: it can't taste anything sweet. Which one is it?",
@@ -82,7 +70,7 @@ const build = (id, t) => ({
           ),
         ),
         choice(
-          "s1d",
+          "st1d",
           t(
             "Bauern in Afrika schützen ihre Felder mit winzigen Tieren vor Elefanten. Welche sind das?",
             "Which tiny animals do farmers in Africa use to keep elephants off their fields?",
@@ -95,7 +83,7 @@ const build = (id, t) => ({
           ),
         ),
         choice(
-          "s1e",
+          "st1e",
           t(
             "Forscher in Botswana sagen: Wildhunde stimmen ab, ob das Rudel jagen geht. Was zählt als Stimme?",
             "Researchers in Botswana say wild dogs vote on whether to go hunting. What counts as a vote?",
@@ -119,7 +107,7 @@ const build = (id, t) => ({
       timer: 20,
       questions: worth(10, [
         statement(
-          "s2a",
+          "st2a",
           t(
             "Nase zuhalten, Mund zu: Man kann trotzdem zehn Sekunden lang einen Ton summen.",
             "Pinch your nose and shut your mouth: you can still hum a note for ten seconds.",
@@ -131,7 +119,7 @@ const build = (id, t) => ({
           ),
         ),
         statement(
-          "s2b",
+          "st2b",
           t("Ein Mann hatte einmal 68 Jahre lang Schluckauf.", "A man once had the hiccups for 68 years."),
           0,
           t(
@@ -140,7 +128,7 @@ const build = (id, t) => ({
           ),
         ),
         statement(
-          "s2c",
+          "st2c",
           t(
             "Babys haben schon bei der Geburt genauso große Augen wie Erwachsene.",
             "Babies are born with eyes just as big as an adult's.",
@@ -152,7 +140,7 @@ const build = (id, t) => ({
           ),
         ),
         statement(
-          "s2d",
+          "st2d",
           t("Zähne sind Knochen.", "Teeth are bones."),
           1,
           t(
@@ -161,7 +149,7 @@ const build = (id, t) => ({
           ),
         ),
         statement(
-          "s2e",
+          "st2e",
           t(
             "Wer eine neue Niere bekommt, hat danach meistens drei.",
             "After a kidney transplant, you usually have three kidneys.",
@@ -180,8 +168,8 @@ const build = (id, t) => ({
       title: t("Zeitreise für Nerds", "Time Travel for Nerds"),
       timer: 25,
       questions: worth(10, [
-        year(
-          "s3a",
+        amount(
+          "st3a",
           t(
             "Für zwei Pizzen hat jemand mal 10.000 Bitcoin bezahlt. In welchem Jahr war das?",
             "Somebody once paid 10,000 bitcoins for two pizzas. What year was that?",
@@ -192,8 +180,8 @@ const build = (id, t) => ({
             "On 22 May 2010 in Florida. Back then, all those coins were worth about $40.",
           ),
         ),
-        year(
-          "s3b",
+        amount(
+          "st3b",
           t(
             "Über eine Million Leute haben per Twitch-Chat gemeinsam Pokémon durchgespielt. In welchem Jahr war das?",
             "Over a million people in one Twitch chat beat a Pokémon game together. What year was that?",
@@ -204,8 +192,8 @@ const build = (id, t) => ({
             "From February 2014 on, everybody typed commands at once. After 16 days, the game was beaten.",
           ),
         ),
-        year(
-          "s3c",
+        amount(
+          "st3c",
           t(
             "Das Erste, was auf eBay verkauft wurde, war ein kaputter Laserpointer. In welchem Jahr war das?",
             "The first thing ever sold on eBay was a broken laser pointer. What year was that?",
@@ -216,8 +204,8 @@ const build = (id, t) => ({
             "It went for $14.83. And yes, the buyer knew it was broken.",
           ),
         ),
-        year(
-          "s3d",
+        amount(
+          "st3d",
           t(
             "Der allererste Anruf mit einem Handy ging an die Konkurrenz. In welchem Jahr war das?",
             "The very first call from a handheld mobile phone went to a rival company. What year was that?",
@@ -228,8 +216,8 @@ const build = (id, t) => ({
             "On 3 April 1973 in New York. The phone weighed more than a kilo.",
           ),
         ),
-        year(
-          "s3e",
+        amount(
+          "st3e",
           t(
             "Das Fax ist älter als das Telefon. In welchem Jahr wurde das erste Faxgerät patentiert?",
             "The fax is older than the telephone. In which year was the first fax machine patented?",
@@ -249,7 +237,7 @@ const build = (id, t) => ({
       timer: 20,
       questions: worth(10, [
         statement(
-          "s4a",
+          "st4a",
           t(
             "Einer der längsten Ortsnamen der Welt kommt aus Neuseeland. Mehr oder weniger als 40 Buchstaben?",
             "One of the longest place names in the world is in New Zealand. Over or under 40 letters?",
@@ -261,7 +249,7 @@ const build = (id, t) => ({
           ),
         ),
         statement(
-          "s4b",
+          "st4b",
           t(
             "Einmal um die Erde sind es rund 40.000 km. Hat Kanada mehr oder weniger Küste?",
             "Once around the Earth is about 40,000 km (25,000 miles). Does Canada have more or less coastline?",
@@ -273,7 +261,7 @@ const build = (id, t) => ({
           ),
         ),
         statement(
-          "s4c",
+          "st4c",
           t(
             "Der kürzeste Linienflug der Welt verbindet zwei schottische Inseln. Mehr oder weniger als 5 Minuten?",
             "The world's shortest scheduled flight links two Scottish islands. Over or under 5 minutes?",
@@ -285,7 +273,7 @@ const build = (id, t) => ({
           ),
         ),
         statement(
-          "s4d",
+          "st4d",
           t(
             "Frankreich und Brasilien haben eine gemeinsame Grenze, kein Witz. Mehr oder weniger als 300 km?",
             "France shares a border with Brazil, no joke. Is it more or less than 300 km (190 miles) long?",
@@ -297,7 +285,7 @@ const build = (id, t) => ({
           ),
         ),
         statement(
-          "s4e",
+          "st4e",
           t(
             "Der Amazonas fließt quer durch Südamerika. Führen mehr oder weniger als 10 Brücken darüber?",
             "The Amazon runs right across South America. How many bridges cross it: over or under 10?",
@@ -317,7 +305,7 @@ const build = (id, t) => ({
       timer: 25,
       questions: worth(10, [
         percent(
-          "s5a",
+          "st5a",
           t("Wie viel Prozent aller Menschen sind Linkshänder?", "What percentage of people are left-handed?"),
           [t("0 %: niemand", "0%: nobody"), t("100 %: alle", "100%: everybody")],
           10,
@@ -328,7 +316,7 @@ const build = (id, t) => ({
           ),
         ),
         percent(
-          "s5b",
+          "st5b",
           t(
             "Wie viel Prozent einer rohen Kartoffel sind einfach nur Wasser?",
             "What percentage of a raw potato is just plain water?",
@@ -342,7 +330,7 @@ const build = (id, t) => ({
           ),
         ),
         percent(
-          "s5c",
+          "st5c",
           t(
             "Wie viel Prozent deiner Knochen stecken in deinen Händen und Füßen?",
             "What percentage of your bones are in your hands and feet?",
@@ -356,7 +344,7 @@ const build = (id, t) => ({
           ),
         ),
         percent(
-          "s5d",
+          "st5d",
           t(
             "Riesige Städte, Neonlicht, volle Züge. Aber wie viel Prozent von Japan sind Wald?",
             "Giant cities, neon lights, packed trains. But what percentage of Japan is forest?",
@@ -370,7 +358,7 @@ const build = (id, t) => ({
           ),
         ),
         percent(
-          "s5e",
+          "st5e",
           t(
             "50 Leute in einem Chat: Wie hoch ist die Chance, dass mindestens zwei am selben Tag Geburtstag haben?",
             "50 people in a chat: what's the chance that at least two of them share a birthday?",
@@ -392,7 +380,7 @@ const build = (id, t) => ({
       timer: 40,
       questions: worth(15, [
         puzzle(
-          "s6a",
+          "st6a",
           t(
             "Klingt nach einer netten alten Dame, ist aber ein Land in Nordafrika. Welches?",
             "Half cow, half crocodile? No, it's a country in North Africa. Which one?",
@@ -409,7 +397,7 @@ const build = (id, t) => ({
           ),
         ),
         puzzle(
-          "s6b",
+          "st6b",
           t(
             "Davon leben Streamer. Gesucht ist aber ein Urlaubsland an der Adria. Welches?",
             "Elvis has left the building. Now he's on a tiny tropical island. Which country is he in?",
@@ -426,7 +414,7 @@ const build = (id, t) => ({
           ),
         ),
         puzzle(
-          "s6c",
+          "st6c",
           t(
             "So fängt mancher Stream an. Und welches Land in den Anden steckt darin?",
             "Sounds like Japan, but it's a country further south. Which one?",
@@ -443,7 +431,7 @@ const build = (id, t) => ({
           ),
         ),
         puzzle(
-          "s6d",
+          "st6d",
           t(
             "Das braucht jeder Kanal. Aber welches riesige Land mit sehr wenigen Menschen steckt darin?",
             "Don't panic, there are no lions here. It's a huge country with very few people. Which one?",
@@ -457,7 +445,7 @@ const build = (id, t) => ({
           ),
         ),
         puzzle(
-          "s6e",
+          "st6e",
           t(
             "Lieber nicht! Von hier flog der erste Mensch ins All, und nein, es ist nicht Russland. Welches Land?",
             "No rocket needed: this African country is really named after shrimp. Which one is it?",
@@ -482,7 +470,7 @@ const build = (id, t) => ({
       timer: 25,
       questions: worth(20, [
         choice(
-          "s7a",
+          "st7a",
           t(
             "Einer unserer Planeten hätte fast Georgs Stern geheißen. Welcher?",
             "One of our planets was very nearly called George's Star. Which one?",
@@ -495,7 +483,7 @@ const build = (id, t) => ({
           ),
         ),
         choice(
-          "s7b",
+          "st7b",
           t(
             "Was bei einer Sternschnuppe verglüht, ist meistens etwa so groß wie ein …",
             "What burns up in a shooting star is usually about the size of a …",
@@ -508,7 +496,7 @@ const build = (id, t) => ({
           ),
         ),
         choice(
-          "s7c",
+          "st7c",
           t(
             "Ein Astronaut schmuggelte 1965 etwas in seinem Raumanzug ins All. Was war es?",
             "In 1965, an astronaut smuggled something into space in his spacesuit. What was it?",
@@ -524,7 +512,7 @@ const build = (id, t) => ({
           ),
         ),
         choice(
-          "s7d",
+          "st7d",
           t(
             "Auf dem Mars geht die Sonne unter. In welcher Farbe leuchtet der Himmel um sie herum?",
             "The Sun is setting on Mars. What colour is the sky right around it?",
@@ -537,7 +525,7 @@ const build = (id, t) => ({
           ),
         ),
         choice(
-          "s7e",
+          "st7e",
           t(
             "Dein Auto fährt mit Tempo 100 senkrecht nach oben. Wie lange brauchst du bis ins All?",
             "You're driving straight up into the sky at 100 km/h (62 mph). How long until you're in space?",
@@ -552,10 +540,9 @@ const build = (id, t) => ({
       ]),
     },
   ],
-});
+}));
 
-/** One per language of the interface. */
-export const STREAM_QUIZZES = {
-  de: build("stream-de", (de) => de),
-  en: build("stream-en", (de, en) => en),
-};
+const all = [STREAM_FIRST, STREAM_GAMES, STREAM_EVERYDAY];
+
+/** The quizzes for shows, a list for each language of the interface. A new show begins with the first one. */
+export const STREAM_QUIZZES = { de: all.map(({ de }) => de), en: all.map(({ en }) => en) };

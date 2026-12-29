@@ -86,7 +86,7 @@ src/i18n/I18nProvider.jsx    I18nContext + I18nProvider + useI18n() (lang/setLan
 src/data/sampleQuiz.js       built-in "Friday Night Sampler"
 src/data/nerdQuiz.js         built-in "Nexus Nights" (LoL/nerd; demos morph/fusion/picture/media-hints/map/choice/number)
 src/data/xmasQuiz.js         built-in Christmas quiz in twelve rounds, each of another type and all about Christmas (no opinions; phones and buzzers take turns; the finale weighs the most), XMAS_QUIZZES = {de, en} (each language has its own content; listed on the home screen in the Christmas Edition only)
-src/data/streamQuiz.js       a built-in quiz for a first show (STREAM_QUIZZES = {de, en}), offered in the studio only
+src/data/streamQuiz.js       the built-in quizzes for shows, offered in the studio only: STREAM_QUIZZES = {de: [...], en: [...]}. The first one (in this file) is for a first show, then streamQuizGames.js (games, internet) and streamQuizEveryday.js (food, home, inventions). All are equally long, quick and worth as much, only have rounds that a chat plays by typing, and keep their id in both languages; streamQuestions.js = how they are written down, stream.test.js = what a new question has to stand up to
 src/data/showTexts.js        texts a streamer copies (panel, pinned line, bot, invitation, house rules); surveyIdeas.js = questions for a chat
 src/data/legal/              privacy.{en,de}.js, imprint.{en,de}.js, credits.js: every sentence has to be true for the app as it is
 src/data/operator.js         who runs this page (from the VITE_OPERATOR_* variables, never written down in the code) + OPEN_STUDIO (may anybody open a studio here, or only a signed-in host?)

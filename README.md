@@ -118,6 +118,7 @@ A quiz can also be a show on a stream. **For streamers** on the home page opens 
 | I ask, the chat plays        | The streamer reads out the questions and sees the answers, the chat does the guessing.                                                                                             |
 
 - **A chat plays by typing** what people type anyway: `B`, a number, a word, a square on the map (`K7`). What most viewers say is its answer; at the buzzer it is its turn once enough of them have typed the right one. Viewers see a stream some seconds late, so every chat has a clock of its own, which the game measures by itself, and no answer comes out before the last votes are in. With several chats, each earns as many points as its share of right votes, so a small one can beat a big one.
+- **Three quizzes are ready to play**, about 25 minutes each, and every round of them can be played by typing: _Chat, Is This Real?_ for the first show, _Just One More Round!_ about games and the internet, and _Totally Normal, Right?_ about everyday life looked at closely. Any other quiz works as well.
 - **Guests** open a link: no account, nothing to install. They see the game, their buzzer and the answers to choose from on one page. A question opens for everybody at the same moment and clips start together. At the buzzer it counts when somebody has pressed, not how fast their line is.
 - **The picture** is dragged from the studio into OBS (31 or newer), wide or upright, and needs no further care: it follows the game, has a place for everybody's camera or character, and shows cards for the start, breaks and ads. If wanted, OBS changes its scenes along with it. Guests' cameras are sources in OBS, or come by themselves through [VDO.Ninja](https://vdo.ninja).
 - **Mods** get a remote for a phone, or for a dock in OBS: go on, judge, take a break, let guests in, let a chat sit out. They always knock first.
@@ -210,7 +211,7 @@ src/
     nerdQuiz.js             "Nexus Nights" built-in (LoL / nerdy; demos morph, fusion, media hints, picture, map)
     xmasQuiz.js             The Christmas quiz, in German and English
     farmQuiz.js             The quiz of the Farm Edition: a year on the farm, in German and English
-    streamQuiz.js           A quiz for a first show, offered in the studio
+    streamQuiz.js           The quizzes for shows, offered in the studio (a file each: streamQuiz*.js)
     legal/, operator.js     Privacy page and imprint, and who runs the page
     templates.js            Round + quiz starter templates and the AI-authoring schema prompt
   components/
