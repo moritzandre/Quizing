@@ -18,7 +18,10 @@
 import { COUNT, LAUNCH } from "../../lib/launch.js";
 import { clamp, smooth } from "../scene/pixelTools.js";
 
-/** The timetable, in seconds since the start of the countdown. The sounds are composed to it (lib/sound.js). */
+/**
+ * The timetable, in seconds since the start of the countdown. The sounds are composed to the same one, `RIDE` in
+ * lib/farmSounds.js: whoever moves something moves it there as well (a test compares the two).
+ */
 export const TIMES = {
   coughs: [0.5, 1.4],
   engine: 2.2,
