@@ -53,6 +53,14 @@ describe("what the host's panel knows about the game", () => {
     await it.leave();
   });
 
+  it("knows that a round is only gone through once more", async () => {
+    const { it, change } = await page({ game: { ...GAME, stage: "question" } });
+    expect(it.now.review).toBe(false);
+    await change({ reviewing: true });
+    expect(it.now.review).toBe(true);
+    await it.leave();
+  });
+
   it("knows who is in the air, whoever has pressed the button", async () => {
     const start = await page();
     expect(isUnderWay(askedOf(start.it.now))).toBe(false);

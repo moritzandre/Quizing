@@ -11,6 +11,7 @@
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { useEdition } from "./EditionProvider.jsx";
 import Glide from "./Glide.jsx";
+import { counted } from "./show/counted.js";
 import { Avatar, ON_SCENE, Words } from "./ui.jsx";
 import { useQr } from "./useQr.js";
 
@@ -65,7 +66,7 @@ export default function Departure({ code, lobby, title, rounds, crew }) {
           </Glide>
         )}
       </div>
-      {!lobby && <p className="sr-only">{t("start.facts", { rounds, n: crew.length })}</p>}
+      {!lobby && <p className="sr-only">{counted(t, "start.facts", rounds, { rounds, n: crew.length })}</p>}
     </div>
   );
 }

@@ -119,15 +119,19 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
   };
   const host = hostSits(rules) ? [] : [{ ...face(hostOf(settings, { t, edition })), asks: true }];
   // While the host asks the chat something, for a round that is still to be made (SurveyDialog.jsx), that lies on top of
-  // everything else.
+  // everything else. Only a card that somebody puts up meanwhile lies on top of that: it is what they press when
+  // something goes wrong. (The question goes on below.)
   const [survey, setSurvey] = useState(null);
+  const [below, setBelow] = useState(null); // the card that lay there before
+  const theirs = !!cover && !cover.auto; // the host's own word
+  const asks = survey && !(theirs && cover !== below) ? survey : null;
   const frame = useSame(
     showState({
       title,
       lang,
       dark,
       rehearsal,
-      cover: survey,
+      cover: asks,
       sound: settings.sound,
       cameras: settings.cameras,
       names: settings.names,
@@ -190,12 +194,11 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
   // over they are thanked, until another quiz is chosen. (Nobody is told that this very one is about to start.)
   const isOver = !game && !!quiz && last?.quiz.id === quiz.id;
   const byItself = running && page !== "play" ? "break" : isOver ? "thanks" : null;
-  const theirs = cover && !cover.auto; // the host's own word
   const lies = cover?.card ?? null;
   useEffect(() => {
     if (!theirs && lies !== byItself) setCover(byItself && { card: byItself, until: null, auto: true });
   }, [theirs, lies, byItself, setCover]);
-  const card = survey?.card ?? cover?.card ?? (game ? null : "soon");
+  const card = asks?.card ?? cover?.card ?? (game ? null : "soon");
   useEffect(() => void show.cover(card), [show, card]);
 
   /* ---- the helpers, and the host's own panel ---- */
@@ -213,7 +216,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
         ready: !!one.ready, // (their buzzer works. Which question they have is for the host's page only)
         seated: players.some(({ id }) => id === one.row),
       })),
-      cover: survey ?? cover,
+      cover: asks ?? cover,
       picture,
     }),
   );
@@ -276,6 +279,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
       rehearse: ({ on }) => show.rehearse(!!on),
       ask(now) {
         const at = Date.now();
+        if (!survey) setBelow(cover);
         setSurvey((was) => surveyCover(was, now, at));
       },
       // … and what has become of the answers: a round after the next quiz, and after the one that is running

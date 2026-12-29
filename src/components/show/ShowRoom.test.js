@@ -281,6 +281,31 @@ describe("what the viewers see", () => {
     await e.it.leave();
   });
 
+  it("is a break as soon as somebody wants one, also while the chat is asked something", async () => {
+    const e = await evening({ game: true });
+    const asked = { question: "Which game?", seconds: 60, left: 60, people: 0 };
+    const cards = () => {
+      const all = e.heard();
+      const last = (name) => all.findLast(([one]) => one === name)?.[1];
+      const [frame, helpers] = [last("pushShow"), last("pushHostShow")];
+      return [frame && (frame.cover?.card ?? null), last("covered"), helpers?.cover?.card ?? null];
+    };
+    await e.press("cover", { card: "ads", minutes: 3 });
+    await e.press("ask", asked);
+    expect(cards()).toEqual(["survey", "survey", "survey"]); // (the card that lay there has nothing to say about it)
+
+    await e.press("cover", { card: "break" }, false); // (a helper has seen something)
+    expect(e.it.now.cover).toMatchObject({ card: "break" });
+    expect(cards()).toEqual([null, "break", "break"]); // (the frame says nothing, so the card itself is to be seen)
+    await e.press("ask", { ...asked, left: 40, people: 9 });
+    expect(cards()).toEqual([undefined, undefined, null]); // (nobody is told what goes on below)
+    await e.press("cover", { card: null });
+    expect(cards()).toEqual(["survey", "survey", "survey"]);
+    await e.press("ask", { question: null });
+    expect(cards()).toEqual([null, null, null]);
+    await e.it.leave();
+  });
+
   it("before a game, whoever answers the chat's question doesn't type the number of the waiting room", async () => {
     const e = await evening();
     await e.press("ask", { question: "Which game?", seconds: 60, left: 60, people: 0 });

@@ -7,19 +7,23 @@ import { startFx } from "./fxStage.js";
 let frames = [];
 /** The next picture. */
 const draw = (now) => frames.splice(0).forEach((frame) => frame(now));
+/** What stands at the right edge, and is not to be flown over. */
+let panel = null;
+let press = null;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   frames = [];
+  panel = null;
   vi.stubGlobal("window", {
     innerWidth: 1280,
     innerHeight: 720,
-    addEventListener() {},
+    addEventListener: (kind, act) => (press = act),
     removeEventListener() {},
     matchMedia: () => ({ matches: false, addEventListener() {} }),
   });
   vi.stubGlobal("document", {
-    querySelector: () => null,
+    querySelector: (selector) => (selector === "[data-no-fx]" ? panel : null),
     documentElement: { classList: { contains: () => false } },
   });
   vi.stubGlobal("requestAnimationFrame", (frame) => frames.push(frame));
@@ -65,6 +69,33 @@ describe("effects in front of the game", () => {
     expect(problem).toHaveBeenCalledTimes(2);
     expect(screen.style.display).toBe("none");
     expect(frames).toEqual([]);
+    stop();
+  });
+
+  it("end where the panel of a show begins", () => {
+    const screen = canvas();
+    const taps = [];
+    const stop = startFx(screen, { sources: {}, tap: (x) => taps.push(x), react: (kind, detail, fx) => fx.wake() });
+    const width = () => parseInt(screen.style.width);
+    const tapAt = (clientX) => press({ clientX, clientY: 100, target: { closest: () => ({}) } });
+    const wait = () => draw(performance.now()); // (until there is nothing left to be seen)
+
+    emitCue("points");
+    expect(width()).toBeGreaterThanOrEqual(1280);
+    wait();
+    tapAt(1200);
+    expect(taps).toHaveLength(1);
+    wait();
+
+    panel = { getBoundingClientRect: () => ({ left: 928, width: 352 }) };
+    emitCue("points");
+    expect(width()).toBeLessThanOrEqual(928);
+    expect(width()).toBeGreaterThan(920);
+    wait();
+    tapAt(1200); // (a button in there)
+    wait();
+    tapAt(900);
+    expect(taps).toHaveLength(2);
     stop();
   });
 });

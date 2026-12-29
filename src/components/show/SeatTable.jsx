@@ -58,7 +58,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const early = scene === "hello" || scene === "lobby";
   const mine = mineIn(room);
   const row = mine?.id ?? me.row ?? deviceId;
-  const offline = status === "connecting";
+  const offline = status !== "connected";
   const scored = !!present && !beforeStart(present.stage);
   const earned = useEarned(present?.qKey ?? null, mine?.score ?? null);
   const face = mine ?? show?.cast.find(({ id }) => id === row) ?? kept;

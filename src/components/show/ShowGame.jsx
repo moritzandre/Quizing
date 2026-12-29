@@ -67,15 +67,23 @@ export default function ShowGame({ show, room, ...game }) {
         </div>
       )}
     >
-      <div className="flex flex-col gap-3">
-        <TwitchNow
-          twitch={twitch}
-          game={game.game}
-          rehearsal={rehearsal}
-          guests={[...new Set(invited.map(({ channel }) => channel).filter(Boolean))]}
-        />
-        <ShowPanel data={room.hostShow} names={names} act={room.panel} where="host" live={about} />
-      </div>
+      <ShowPanel
+        data={room.hostShow}
+        names={names}
+        act={room.panel}
+        where="host"
+        live={about}
+        status={room.status}
+        question={
+          <TwitchNow
+            key="twitch"
+            twitch={twitch}
+            game={game.game}
+            rehearsal={rehearsal}
+            guests={[...new Set(invited.map(({ channel }) => channel).filter(Boolean))]}
+          />
+        }
+      />
     </ErrorBoundary>
   );
   // Enter goes on, and space buzzes. So a button that was clicked lets go of the keys again: otherwise they would press
@@ -86,9 +94,11 @@ export default function ShowGame({ show, room, ...game }) {
       <div className="min-w-0 flex-1">
         <PlayView {...game} show={show} room={room} parts={PARTS} side={{ open, turn }} />
       </div>
-      {/* (above everything that may lie over the game: a break must always be one click away) */}
+      {/* (above everything that may lie over the game: a break must always be one click away. And the effects of the
+          game end where it begins, see scene/fxStage.js) */}
       {open && beside && (
         <aside
+          data-no-fx
           aria-label={t("show.game.panel")}
           className={`qn-scroll z-60 h-full w-(--side) shrink-0 overflow-y-auto p-3 ${GROUND}`}
         >
@@ -97,13 +107,15 @@ export default function ShowGame({ show, room, ...game }) {
       )}
       {open && !beside && (
         <aside
+          data-no-fx
           aria-label={t("show.game.panel")}
-          className={`qn-arrive fixed inset-y-0 right-0 z-60 flex w-88 max-w-[94vw] flex-col p-2 shadow-2xl ${GROUND}`}
+          className={`qn-arrive fixed inset-y-0 right-0 z-60 flex w-88 max-w-[94vw] flex-col shadow-2xl ${GROUND}`}
         >
-          <IconButton label={t("common.close")} onClick={() => turn(false)} className="mb-1 self-end">
+          <IconButton label={t("common.close")} onClick={() => turn(false)} className="mr-2 mt-2 self-end">
             <X size={18} />
           </IconButton>
-          <div className="qn-scroll min-h-0 flex-1 overflow-y-auto">{panel}</div>
+          {/* (the frames of an edition may stand out from their cards: the room for that has to scroll along) */}
+          <div className="qn-scroll min-h-0 flex-1 overflow-y-auto p-2">{panel}</div>
         </aside>
       )}
     </div>

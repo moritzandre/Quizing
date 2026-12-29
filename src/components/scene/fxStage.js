@@ -6,6 +6,8 @@
    coarse pixels, on a canvas that covers the screen but never takes a tap.
    Sparks are built in;
    anything bigger is an "actor" an edition adds (snowballs, meteors, …).
+   Nothing flies over what stands at the right edge with `data-no-fx`: for
+   the effects, the screen ends there.
    The loop only runs while something is on screen, and never under reduced
    motion.
    ==================================================================== */
@@ -61,7 +63,8 @@ export function startFx(canvas, { sources, react, tap }) {
     if (raf) return;
     px = artPixel(window.innerWidth, window.innerHeight);
     sub = px >= 4 ? 2 : 1; // half pixels on big screens, so things glide
-    fx.W = Math.ceil(window.innerWidth / px);
+    const edge = document.querySelector("[data-no-fx]")?.getBoundingClientRect();
+    fx.W = edge?.width ? Math.floor(edge.left / px) : Math.ceil(window.innerWidth / px);
     fx.H = Math.ceil(window.innerHeight / px);
     canvas.width = fx.W * sub;
     canvas.height = fx.H * sub;
@@ -228,9 +231,12 @@ export function startFx(canvas, { sources, react, tap }) {
   const onPress = (e) => {
     if (wantsStill() || !e.target.closest?.("button:enabled, a[href], [role=button], label")) return;
     wake();
-    if (typeof tap === "function") return tap(e.clientX / px, e.clientY / px, fx);
+    const x = e.clientX / px;
+    const y = e.clientY / px;
+    if (x > fx.W) return;
+    if (typeof tap === "function") return tap(x, y, fx);
     for (let i = 0; i < 9; i++)
-      fx.spark(e.clientX / px, e.clientY / px, (i / 9) * TAU + between(-0.2, 0.2), between(28, 62), tap, {
+      fx.spark(x, y, (i / 9) * TAU + between(-0.2, 0.2), between(28, 62), tap, {
         life: between(0.25, 0.5),
         g: 60,
       });

@@ -347,7 +347,7 @@ describe("in front of the door", () => {
   });
 
   it("a link that has lost its last part is explained", () => {
-    for (const room of [null, roomAt("lobby", { status: "error", me: { standing: null } })])
+    for (const room of [null, roomAt("lobby", { status: "error", me: { id: null, standing: null } })])
       expect(letters(draw(room))).toContain("Openyourinvitationoncemore");
   });
 

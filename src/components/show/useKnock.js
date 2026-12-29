@@ -5,7 +5,7 @@
    in, or not. Whoever is in finds their own way back after a reload.
    ==================================================================== */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SCREEN_BEAT } from "../../lib/screens.js";
 import { ticking } from "../../lib/ticker.js";
 
@@ -24,16 +24,19 @@ import { ticking } from "../../lib/ticker.js";
 export function useKnock({ connRef, lock, door }) {
   const [card, setCard] = useState(null); // how we have introduced ourselves, until somebody answers
   const [left, setLeft] = useState(false); // of our own accord (the door goes on saying for a while that we aren't in)
-  const wasIn = useRef(false);
+  const [wasIn, setWasIn] = useState(false);
+  const [heard, setHeard] = useState(null); // the last answer
   const inside = door?.in === true && !left;
   const old = !!door?.old;
   const refused = door?.in === false;
 
-  // Somebody has answered.
-  useEffect(() => {
-    if (inside) wasIn.current = true;
-    if (inside || refused) setCard(null);
-  }, [inside, refused]);
+  // Somebody has answered. (Done right here, so that nobody ever reads that they wait when they don't any more.)
+  const answer = inside ? "yes" : refused ? "no" : null;
+  if (answer !== heard) {
+    setHeard(answer);
+    if (answer) setCard(null);
+    if (inside) setWasIn(true);
+  }
 
   // We go on knocking until then: it is our sign of life, too.
   useEffect(() => {
@@ -58,7 +61,7 @@ export function useKnock({ connRef, lock, door }) {
   else if (old) standing = "old";
   else if (card) standing = "waiting";
   else if (left) standing = "new";
-  else if (refused) standing = wasIn.current ? "out" : "refused";
+  else if (refused) standing = wasIn ? "out" : "refused";
   else if (door === null) standing = "new";
 
   return {

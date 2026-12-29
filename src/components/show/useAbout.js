@@ -16,7 +16,8 @@ import { useStore } from "../useStore.js";
  * @param {object} page.room what useHostRoom returns
  * @param {object} page.game
  * @param {boolean} [page.takeOff] it starts as soon as this page is open
- * @returns {{stage: string, revealed: boolean, show: ?object, qKey: string, taken: boolean}} `live` of ShowPanel.jsx
+ * @returns {{stage: string, revealed: boolean, show: ?object, qKey: string, taken: boolean, review: boolean}} `live` of
+ *   ShowPanel.jsx
  */
 export function useAbout({ show, room, game, takeOff = false }) {
   const { key, live } = useStore(show);
@@ -35,5 +36,6 @@ export function useAbout({ show, room, game, takeOff = false }) {
     show: key === `${game.id}/${qKey}` ? live : null, // (otherwise it is about the question before this one)
     qKey,
     taken: !!room.buzz,
+    review: !!game.reviewing,
   };
 }

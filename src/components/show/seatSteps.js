@@ -71,15 +71,7 @@ export function placeAfter(standing, was) {
   return was === "in" || was === "out" ? "out" : "refused";
 }
 
-/**
- * @param {?object} room what useSeat returns; null = the link has lost its last part
- * @param {?string} was how far we had got in this show (`placeOf`)
- * @returns {"link"|"connecting"|"back"|"form"|"waiting"|"refused"|"out"|"old"|"left"|"in"} "back" = we were in before
- *   the page was loaded again, and wait for the host to say so; "connecting" = the same after we have asked
- */
-export function pageOf(room, was = null) {
-  if (!room || room.status === "error") return "link";
-  const { standing } = room.me;
+function pageAt(standing, was) {
   if (standing === "old") return "old";
   const now = placeAfter(standing, was);
   if (now === "left") return "left";
@@ -87,6 +79,23 @@ export function pageOf(room, was = null) {
   if (now === "refused" || now === "out") return now;
   if (now === "asked") return "connecting"; // (Seat.jsx asks once more)
   return now === "in" && standing !== "new" ? "back" : "form"; // (nobody has to wait for the host to fill that in)
+}
+
+/** On these pages, we wait for the host. */
+const WAITS = ["connecting", "back", "waiting"];
+
+/**
+ * @param {?object} room what useSeat returns; null = the link has lost its last part
+ * @param {?string} was how far we had got in this show (`placeOf`)
+ * @returns {"link"|"connecting"|"back"|"form"|"waiting"|"refused"|"out"|"old"|"left"|"in"|"offline"} "back" = we were in
+ *   before the page was loaded again, and wait for the host to say so; "connecting" = the same after we have asked;
+ *   "offline" = that can take long, because our own line is down
+ */
+export function pageOf(room, was = null) {
+  const isDead = room?.status === "error";
+  if (!room || (isDead && !room.me.id)) return "link"; // (with a good link, we know at least who we are)
+  const page = pageAt(room.me.standing, was);
+  return isDead && WAITS.includes(page) ? "offline" : page;
 }
 
 /**

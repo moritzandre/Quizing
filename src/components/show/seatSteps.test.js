@@ -74,7 +74,7 @@ describe("what a browser remembers of a guest", () => {
 });
 
 describe("which page there is", () => {
-  const room = (standing) => ({ status: "connected", me: { standing } });
+  const room = (standing) => ({ status: "connected", me: { id: "me", standing } });
 
   it.each([
     // what the host's door says · how far they had got before the page was loaded again
@@ -105,7 +105,18 @@ describe("which page there is", () => {
 
   it("is about the link when that is no good", () => {
     expect(pageOf(null)).toBe("link");
-    expect(pageOf({ ...room(null), status: "error" }, "in")).toBe("link");
+    expect(pageOf({ status: "error", me: { id: null, standing: null } }, "in")).toBe("link");
+  });
+
+  it.each([
+    [null, "in", "offline"],
+    [null, "asked", "offline"],
+    ["waiting", "asked", "offline"],
+    ["in", "in", "in"], // (in the middle of the game: the pad says it)
+    [null, null, "form"],
+    ["refused", "asked", "refused"],
+  ])("without the internet, %s, after %s: %s", (standing, was, page) => {
+    expect(pageOf({ ...room(standing), status: "error" }, was)).toBe(page);
   });
 });
 

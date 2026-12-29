@@ -6,7 +6,7 @@
    to play with.
    ==================================================================== */
 
-import { DoorOpen, Hand, Loader2, Unlink } from "lucide-react";
+import { DoorOpen, Hand, Loader2, Unlink, WifiOff } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { fmtClock } from "../../lib/model.js";
 import LetterTiles from "../LetterTiles.jsx";
@@ -18,7 +18,7 @@ import { useUntil } from "./useUntil.js";
 /** Whoever was turned away isn't heard for so long (ms), see lib/stream/door.js. */
 const PATIENCE = 60_000;
 
-const ICONS = { link: Unlink, old: Unlink, refused: Hand, out: Hand };
+const ICONS = { link: Unlink, old: Unlink, offline: WifiOff, refused: Hand, out: Hand };
 /** Where there is something to do: to come in (again). */
 const BACK_IN = { refused: "askAgain", out: "askAgain", left: "comeBack" };
 
@@ -37,7 +37,8 @@ function AgainButton({ kind, since, busy, onAsk }) {
 
 /**
  * @param {object} props
- * @param {"link"|"connecting"|"back"|"waiting"|"refused"|"out"|"old"|"left"} props.kind See `pageOf` in seatSteps.js.
+ * @param {"link"|"connecting"|"back"|"waiting"|"refused"|"out"|"old"|"left"|"offline"} props.kind See `pageOf` in
+ *   seatSteps.js.
  * @param {number} [props.since] When that has happened (ms since 1970).
  * @param {boolean} [props.long] It has been like that for a while.
  * @param {boolean} [props.busy] They have just asked to come in.

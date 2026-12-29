@@ -14,6 +14,7 @@ import { useEdition } from "./EditionProvider.jsx";
 import Countdown from "./Countdown.jsx";
 import { NoRoom, PcCard, PhonesCard, RemoteCard, TvCard } from "./Devices.jsx";
 import SkipFlight from "./SkipFlight.jsx";
+import { counted } from "./show/counted.js";
 import { Button, ON_SCENE, SetOffIcon, Words, cardCls } from "./ui.jsx";
 
 /** The countdown and the flight, on the host's page. */
@@ -45,7 +46,7 @@ export default function StartView({ quiz, players, room, soundOnTv, setSoundOnTv
         <Words text={quiz.title} />
       </h2>
       <p className={`mt-2 text-sm ${ON_SCENE}`}>
-        {t("start.facts", { rounds: quiz.rounds.length, n: players.length })}
+        {counted(t, "start.facts", quiz.rounds.length, { rounds: quiz.rounds.length, n: players.length })}
       </p>
       {room.enabled ? (
         <div className="mt-5 grid w-full items-start gap-3 sm:grid-cols-2 xl:grid-cols-4 short:mt-3">
