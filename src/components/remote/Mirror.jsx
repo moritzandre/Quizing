@@ -133,7 +133,10 @@ export default function Mirror({ remote, wide = false, lobby, how }) {
         id={asking ? qKey : `${stage}-${present.ri}`}
         box={`mt-2 overflow-hidden transition-[height] duration-500 ease-glide ${asking ? heightOf(type, revealed, wide) : ""}`}
         className={
-          asking ? `h-full overflow-y-auto [&_.qn-answer]:text-2xl [&_h2]:text-xl${wide ? " [&_h2]:max-w-md" : ""}` : ""
+          // (what a wide window does to a question belongs to the TV: here, its answers would be out of sight)
+          asking
+            ? `h-full overflow-y-auto [&_.qn-answer]:text-2xl ${wide ? "[&_h2]:max-w-md! [&_h2]:text-2xl!" : "[&_h2]:text-xl"}`
+            : ""
         }
       >
         {mirror}
