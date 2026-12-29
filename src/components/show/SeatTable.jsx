@@ -132,9 +132,12 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   }, [done, flying]);
 
   const camera = useSeatCamera(room, row, scene);
-  // Whoever is looking at their settings when a question opens needs the pad now.
+  const cover = show?.cover ?? null;
+  const away = !early && scene !== "table";
+  // Whoever is looking at their settings when a question opens needs the pad now. (Or when a break is over that came in
+  // the middle of one.)
   const [menu, setMenu] = useState(false);
-  const open = opening.open && state?.phase !== "idle" ? state?.asked : null;
+  const open = !away && opening.open && state?.phase !== "idle" ? state?.asked : null;
   useEffect(() => {
     if (open) setMenu(false);
   }, [open]);
@@ -142,8 +145,6 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const secret = { hideMine: hide, veiled: veil, onVeil: (yes) => keep({ veil: yes }) };
   const small = useMedia("(width < 640px), (height < 480px)");
   const large = useMedia("(width >= 1600px) and (height >= 850px)");
-  const cover = show?.cover ?? null;
-  const away = !early && scene !== "table";
   // The pad fades away as it was, and then there is nothing on it any more: so whatever comes afterwards flies in.
   const seen = useRef(null);
   if (!away || !seen.current) seen.current = { room, scene, mine, earned, offline, opening };
@@ -151,7 +152,15 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
 
   const layers = {
     flight: () => <Countdown />,
-    pause: () => <SeatPause card={cover.card} until={cover.until} hostNow={room.hostNow} look={look} />,
+    pause: () => (
+      <SeatPause
+        card={cover.card}
+        until={cover.until}
+        hostNow={room.hostNow}
+        look={look}
+        onMenu={() => setMenu(true)}
+      />
+    ),
     thanks: () => <SeatPause card="thanks" look={look} result={result} />,
   };
   return (

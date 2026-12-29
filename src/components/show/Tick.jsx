@@ -18,7 +18,7 @@ export default function Tick({ on, onChange, title, why }) {
         type="checkbox"
         checked={on}
         onChange={(e) => onChange(e.target.checked)}
-        className={`mt-0.5 size-5 shrink-0 cursor-pointer rounded accent-violet-600 ${FOCUS}`}
+        className={`mt-0.5 size-5 shrink-0 cursor-pointer rounded accent-indigo-600 ${FOCUS}`}
       />
       <span>
         <span className="block font-semibold leading-snug">{title}</span>

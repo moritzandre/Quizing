@@ -327,6 +327,18 @@ describe("a guest's page", () => {
     }
   });
 
+  it("has the settings at hand during a break, when there is time for them", () => {
+    // (what stands behind a card can't be pressed: that is the first `inert` part of the page)
+    const inFront = (moment) =>
+      draw(roomAt(moment))
+        .split(/<header[^>]* inert=""/)[1]
+        ?.split("</header>")[1] ?? "";
+    for (const moment of ["break", "ads", "survey"])
+      expect(inFront(moment), moment).toMatch(/<\/svg>Settings<\/button>/);
+    expect(inFront("thanks")).toContain("Thanks");
+    expect(inFront("thanks")).not.toContain("Settings");
+  });
+
   it("lets us hear what happens, but not twice what our own pad has played already", () => {
     const heard = [];
     const stop = onCue((kind) => heard.push(kind));

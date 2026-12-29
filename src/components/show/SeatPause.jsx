@@ -5,11 +5,11 @@
    shouldn't look at a question for five minutes, either.
    ==================================================================== */
 
-import { Clapperboard, Coffee, MessagesSquare, Trophy } from "lucide-react";
+import { Clapperboard, Coffee, MessagesSquare, Settings, Trophy } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { fmtClock } from "../../lib/model.js";
 import { useEdition } from "../EditionProvider.jsx";
-import { ON_SCENE, Words, cardCls } from "../ui.jsx";
+import { Button, ON_SCENE, Words, cardCls } from "../ui.jsx";
 import SeatGlobe from "./SeatGlobe.jsx";
 import { counted } from "./counted.js";
 import { useMedia } from "./useFront.js";
@@ -26,8 +26,9 @@ const CARDS = { ads: ["ads", Clapperboard], thanks: ["thanks", Trophy], survey: 
  * @param {{name: string, color: ?string, emoji: ?string}} props.look
  * @param {?{place: number, of: number, score: number, leads: number}} [props.result] How we did, at the end; `leads` = 1
  *   if we have won.
+ * @param {() => void} [props.onMenu] To their settings: when, if not now?
  */
-export default function SeatPause({ card, until = null, hostNow, look, result = null }) {
+export default function SeatPause({ card, until = null, hostNow, look, result = null, onMenu }) {
   const { t } = useI18n();
   const { edition } = useEdition();
   const low = useMedia("(height < 480px)"); // no room for toys
@@ -59,7 +60,15 @@ export default function SeatPause({ card, until = null, hostNow, look, result = 
           {t(left === 0 ? "show.seat.pause.soon" : `show.seat.pause.${says}.why`)}
         </p>
       </div>
-      {card !== "thanks" && !low && <p className={`shrink-0 text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>}
+      {card !== "thanks" && (
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2">
+          {!low && <p className={`text-sm font-medium ${ON_SCENE}`}>{t(`toy.${edition}`)}</p>}
+          <Button variant="outline" className="px-3 py-2 text-sm" onClick={onMenu}>
+            <Settings size={16} />
+            {t("show.seat.menu")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
