@@ -391,8 +391,9 @@ const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
  * @property {(ctx, ox: number, oy: number, v: object, rise: number) => void} [pasture] Whoever is behind the fence of the
  *   pasture, or on the hills. `rise`: how much lower than usual the land lies, see drawLand().
  * @property {(ctx, ox: number, oy: number, v: object, from: number, to: number) => void} [yard] Whoever is on this side
- *   of it: in the yard and on the path, in front of the houses and behind the beds. If the hay wagon stands there, this
- *   is called twice, for those whose feet are behind its wheels and for those in front of them: from < y <= to.
+ *   of it: in the yard and on the path, in front of the houses and behind the beds. It is called twice, for those whose
+ *   feet are behind the wheels of the hay wagon (or where they would be) and for those in front of them: from < y <= to.
+ *   Between the two come mist, lamplight and the wagon.
  * @property {(ctx, ox: number, oy: number, v: object) => void} [front] Whoever is in the air, or sits on the scarecrow:
  *   in front of everything.
  * @property {(ctx, v: object, now: Now) => void} [wagon] The hay wagon, in its place between those in the yard. It is only
@@ -485,17 +486,16 @@ export function drawLand(ctx, v, now, rise = 0, wagon = null) {
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
   if (v.feast) drawGarlands(ctx, v, now, ox, oy);
+  now.yard?.(ctx, ox, oy, v, -Infinity, parking.y); // <- the residents on roofs, at the doors, behind the wagon, …
+  // mist and lamplight lie on the yard and on them, but not on what is right in front of us
   if (v.fog) drawFog(ctx, v, now, "near", oy);
   if (night) drawHalos(ctx, v, now, ox, oy);
-  if (wagon || v.parked) {
-    now.yard?.(ctx, ox, oy, v, -Infinity, parking.y); // <- the residents behind the wagon, …
-    if (wagon) {
-      ctx.translate(0, -down);
-      wagon(ctx);
-      ctx.translate(0, down);
-    } else now.wagon(ctx, v, now);
-    now.yard?.(ctx, ox, oy, v, parking.y, Infinity); // <- … and those in front of it
-  } else now.yard?.(ctx, ox, oy, v, -Infinity, Infinity); // <- the residents in the yard and on the path
+  if (wagon) {
+    ctx.translate(0, -down);
+    wagon(ctx);
+    ctx.translate(0, down);
+  } else if (v.parked) now.wagon(ctx, v, now);
+  now.yard?.(ctx, ox, oy, v, parking.y, Infinity); // <- … and those in front of it
   drawFront(ctx, v, now, ox, oy);
   for (const [sx, sy] of v.stoves) smoke(ctx, v, now, sx + ox, sy + oy, STOVE);
   now.front?.(ctx, ox, oy, v); // <- the residents in the air

@@ -72,7 +72,7 @@ export function createResidents() {
     if (!screen.picture) return; // that one is drawn by somebody else
     for (let i = first; i < end; i++) {
       const me = line[i];
-      if (me.depth != null) continue;
+      if (me.depth != null || me.away || me.alpha <= 0) continue;
       const l = Math.max(Math.floor(me.x - 20), screen.left);
       const r = Math.min(Math.ceil(me.x + 20), screen.left + screen.picture.width);
       const t = Math.max(Math.floor(me.y - me.lift - 28), screen.top);
