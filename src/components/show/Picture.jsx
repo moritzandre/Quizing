@@ -58,6 +58,9 @@ const ALL_GOING = 800;
 /** What a big moment sounds like, if the picture makes the sounds. */
 const SOUNDS = { buzzer: "sparkle", overtakes: "zap", lead: "levelup", allWrong: "shatter", wins: "sparkle" };
 
+/** What stays true, also if nobody has seen it happen (see lib/cues.js). */
+const LASTING = ["here", "warp", "crew", "launch"];
+
 /** The room on the right of the band that the sign "Rehearsal" needs. */
 const SIGN = 270;
 
@@ -153,6 +156,10 @@ export default function Picture({ room, lost = false }) {
     if (kind) (loud ? playSound : emitCue)(SOUNDS[kind]);
   }, [kind, loud]);
   const moments = useLeaving(moment ? [{ key: `${moment.n}`, moment }] : [], 350);
+  // (While OBS shows another scene, there are no frames. Sparks and rings would wait for the next one, and all fly at once.)
+  const announce = (kind, detail) => {
+    if (!hidden || LASTING.includes(kind)) (loud ? playSound : emitCue)(kind, detail);
+  };
 
   const ended = playing && present.stage === "end";
   const [rolling, setRolling] = useState(false);
@@ -197,7 +204,14 @@ export default function Picture({ room, lost = false }) {
               className={`absolute transition-opacity delay-(--hold) ${stage.away ? "duration-200" : "duration-500"} ${playing && !rolling && !stage.away ? "" : "opacity-0"}`}
               style={{ left: stage.box.x, top: stage.box.y, width: stage.box.w, height: stage.box.h }}
             >
-              <StageFrame room={room} view="picture" className="h-full w-full" loud={loud} covered={opening.covered} />
+              <StageFrame
+                room={room}
+                view="picture"
+                className="h-full w-full"
+                loud={loud}
+                cues={announce}
+                covered={opening.covered}
+              />
             </div>
             {/* (in an order that never changes: a frame loads anew when it is moved, and a guest's camera would be gone) */}
             {people.toSorted(byId).map(({ key, leaving, ...one }) => (

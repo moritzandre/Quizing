@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../../../i18n/I18nProvider.jsx";
 import { LANGS } from "../../../i18n/strings.js";
+import { onCue } from "../../../lib/cues.js";
 import { EDITIONS } from "../../../lib/edition.js";
 import { EditionContext } from "../../EditionProvider.jsx";
 import BroadcastView from "../BroadcastView.jsx";
@@ -16,10 +17,13 @@ const page = vi.hoisted(() => ({
   size: { w: 1920, h: 1080 },
   obs: { inside: true, old: false, hidden: false, onAir: true, scene: null },
   room: null,
+  stage: null,
 }));
 vi.mock("../../useWindowSize.js", () => ({ useWindowSize: () => page.size }));
 vi.mock("../../useRoom.js", () => ({ usePresenterRoom: () => page.room }));
-vi.mock("../StageFrame.jsx", () => ({ default: ({ view, loud }) => <div data-stage={view} data-loud={loud} /> }));
+vi.mock("../StageFrame.jsx", () => ({
+  default: (props) => ((page.stage = props), (<div data-stage={props.view} data-loud={props.loud} />)),
+}));
 vi.mock("../../pixelAvatar.jsx", () => ({ PixelSprite: () => null, Hat: () => null })); // (hundreds of little squares)
 vi.mock("./useObs.js", () => ({ useObs: () => page.obs, showScene() {} }));
 vi.mock("./useSteps.js", () => ({
@@ -216,6 +220,19 @@ describe("the broadcast picture", () => {
     expect(signs("ask:choice", false)).toEqual([]);
     expect(signs("ask:choice", true)).toEqual(["lucide-pause"]);
     expect(signs("wrong:classic", false)).toEqual(["lucide-x"]);
+  });
+
+  it("saves up nothing that happens while OBS shows something else", () => {
+    const heard = [];
+    const stop = onCue((kind) => heard.push(kind));
+    for (const hidden of [false, true]) {
+      page.obs = { ...page.obs, hidden };
+      draw(<Picture room={roomAt("revealed:choice")} />);
+      for (const kind of ["correct", "here"]) page.stage.cues(kind, { n: 1 });
+      heard.push("|");
+    }
+    stop();
+    expect(heard.join(" ")).toBe("correct here | here |");
   });
 
   it("tells of a big moment in place of the chat's line", () => {
