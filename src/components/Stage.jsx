@@ -57,6 +57,7 @@ export default function Stage(props) {
   const ranked = rankStandings(standings);
   const leaders = leadersOf(ranked);
   const asking = present?.stage === "question" && live?.qKey === present.qKey && !live.revealed;
+  const first = present?.stage === "question" && !live?.revealed ? buzzer : null;
   // (at a desk, the clock leaves its room behind when it goes: a question must not jump when its answer comes)
   const hadClock = useRef(false);
   if (asking && !live.closing) hadClock.current = !!live.clock;
@@ -111,7 +112,11 @@ export default function Stage(props) {
         {children}
       </Swap>
       {showScoreStrip && (
-        <Glide className="qn-stagger mt-3 flex shrink-0 flex-wrap items-center justify-center gap-2">
+        <Glide
+          className={`qn-stagger mt-3 flex shrink-0 flex-wrap items-center justify-center gap-2${
+            show ? ` transition-opacity duration-300 ${first ? "opacity-40" : ""}` : ""
+          }`}
+        >
           {ranked.map((s) => (
             <span
               key={s.id}
@@ -154,7 +159,7 @@ export default function Stage(props) {
       {/* who buzzed first, in front of the scores: nobody looks at those now */}
       <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10">
         <Glide className="flex justify-center">
-          {buzzer && present?.stage === "question" && !live?.revealed && (
+          {first && (
             <div
               key={buzzer.id}
               className="qn-first qn-pop flex items-center gap-[0.5em] rounded-full border-4 border-white bg-indigo-600 py-[0.2em] pl-[0.25em] pr-[0.8em] text-[clamp(1.5rem,5vh,3.25rem)] font-bold leading-none text-white shadow-2xl dark:border-stone-900"
