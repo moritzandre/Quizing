@@ -38,6 +38,10 @@
   max-width: 24em;
   font-size: clamp(1.5rem, min(4.2vw, 6.8vh), 4.5rem);
 }
+/* Hints and clues are the question. (What there is to choose from can be smaller: it is on a guest's buttons as well.) */
+.qn-seat .qn-told .qn-read {
+  font-size: clamp(1.25rem, min(2.1vw, 3.6vh), 2rem);
+}
 /* Nobody knows what lies behind it on the page around, so it has a ground of its own. (On the farm it is a board anyway.) */
 .qn-seat .qn-fitted h2:not(.farm .qn-headline) {
   width: fit-content;

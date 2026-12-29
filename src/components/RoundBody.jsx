@@ -151,6 +151,8 @@ export default function RoundBody({
   const { t } = useI18n();
   // Options sit in boxes that grow with the TV; the phone mirror keeps its fixed padding.
   const row = compact ? "px-4 py-3" : "qn-read px-[0.55em] py-[0.4em]";
+  const ladder = `${ladderCls} ${fitted ? "max-w-5xl" : "max-w-3xl xl:max-w-5xl"}`;
+  const told = fitted ? " qn-told" : ""; // (hints and clues are larger, see show/stage.css)
   const answer = revealed && reveal?.answer != null ? reveal.answer : null;
   // Who answered what, and what it earned them. (Only sent once the answer is out.)
   const results = (revealed && reveal?.results) || [];
@@ -215,10 +217,10 @@ export default function RoundBody({
 
   if (type === "hints") {
     return (
-      <Glide className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
+      <Glide className={ladder}>
         <div className="my-auto shrink-0 text-center">
           {heading(t("play.whoOrWhat"))}
-          <div className={`space-y-3 text-left ${compact ? "" : "mt-5"}`}>
+          <div className={`space-y-3 text-left ${compact ? "" : "mt-5"}${told}`}>
             {cards.map((h, i) => (
               <div
                 key={i}
@@ -237,11 +239,11 @@ export default function RoundBody({
 
   if (type === "connect") {
     return (
-      <Glide className={`${ladderCls} max-w-3xl xl:max-w-5xl`}>
+      <Glide className={ladder}>
         {/* the padding keeps the number badges inside the scroll box */}
         <div className="my-auto shrink-0 pl-2 pt-2 text-center">
           {heading(t("play.whatConnects"))}
-          <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${compact ? "" : "mt-6"}`}>
+          <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${compact ? "" : "mt-6"}${told}`}>
             {cards.map((c, i) => (
               <div
                 key={i}
