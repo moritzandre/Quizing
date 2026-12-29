@@ -5,7 +5,7 @@
    shouldn't look at a question for five minutes, either.
    ==================================================================== */
 
-import { Clapperboard, Coffee, Trophy } from "lucide-react";
+import { Clapperboard, Coffee, MessagesSquare, Trophy } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { fmtClock } from "../../lib/model.js";
 import { useEdition } from "../EditionProvider.jsx";
@@ -16,11 +16,11 @@ import { useMedia } from "./useFront.js";
 import { useUntil } from "./useUntil.js";
 
 /** What the host has put up (`cover` in lib/stream/payload.js) → its texts, and a sign. */
-const CARDS = { ads: ["ads", Clapperboard], thanks: ["thanks", Trophy] };
+const CARDS = { ads: ["ads", Clapperboard], thanks: ["thanks", Trophy], survey: ["survey", MessagesSquare] };
 
 /**
  * @param {object} props
- * @param {"soon"|"break"|"ads"|"thanks"} props.card
+ * @param {"soon"|"break"|"ads"|"thanks"|"survey"} props.card
  * @param {?number} [props.until] When it goes on (ms since 1970, by the host's clock).
  * @param {() => number} [props.hostNow] What that clock says.
  * @param {{name: string, color: ?string, emoji: ?string}} props.look

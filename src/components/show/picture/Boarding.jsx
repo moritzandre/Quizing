@@ -137,7 +137,7 @@ export default function Boarding({ room, upright }) {
     most: upright || beside ? 116 : 132,
     least: 60,
   });
-  const until = show.cover?.until;
+  const until = show.cover?.card === "soon" && show.cover.until;
   return (
     <div
       className={`absolute flex flex-col items-center text-center text-stone-900 dark:text-stone-50 ${playing ? "justify-between gap-4" : "justify-center gap-10"}`}

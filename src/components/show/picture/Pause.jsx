@@ -113,7 +113,7 @@ export default function Pause({ room, card, upright }) {
   const { t } = useI18n();
   const { edition } = useEdition();
   const { show, present } = room;
-  const until = card !== "thanks" && show?.cover?.until;
+  const until = card !== "thanks" && show?.cover?.card === card && show.cover.until;
   const waiting = !present || beforeStart(present.stage);
   const place = waiting
     ? PLACE[upright ? "upright" : edition === "classic" ? "beside" : "wide"]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { showHost, showLive, showNames, showSigns, showState } from "./payload.js";
+import { showHost, showLive, showNames, showSigns, showState, surveyCover } from "./payload.js";
 
 const travel = (check, message) => check(JSON.parse(JSON.stringify(message)));
 
@@ -151,6 +151,17 @@ describe("what a show says in its room", () => {
     expect(travel(showNames, NAMES)).toEqual(NAMES);
     expect(travel(showHost, HOST)).toEqual(HOST);
     expect(travel(showSigns, ["A", "B"])).toEqual(["A", "B"]);
+  });
+
+  it("says when a survey ends, and not every second how long that is", () => {
+    const asked = { question: "Which game?", seconds: 60, left: 60, people: 0 };
+    const first = surveyCover(null, asked, 5000);
+    expect(first).toEqual({ card: "survey", question: "Which game?", seconds: 60, people: 0, until: 65_000 });
+    expect(surveyCover(first, { ...asked, left: 41, people: 7 }, 24_900)).toEqual({ ...first, people: 7 });
+    expect(surveyCover(first, { ...asked, left: 0 }, 30_000).until).toBe(30_000); // (that was enough)
+    expect(surveyCover(first, { ...asked, left: 0 }, 66_000).until).toBe(65_000);
+    expect(surveyCover(first, { ...asked, question: "Which film?" }, 90_000).until).toBe(150_000);
+    expect(surveyCover(first, { question: null }, 70_000)).toBeNull();
   });
 
   it("carries nothing else along", () => {

@@ -245,6 +245,40 @@ describe("what the viewers see", () => {
     await e.it.leave();
   });
 
+  it("is what the chat is asked, on top of everything else, and nobody but the host asks it", async () => {
+    const e = await evening({ game: true });
+    await e.change({ page: "studio" });
+    const asked = { question: "Which game?", seconds: 60, left: 60, people: 0 };
+    e.heard();
+    await e.press("ask", asked, false);
+    expect(e.heard()).toEqual([]);
+    const seen = () => e.heard().map(([name, said]) => (name === "covered" ? said : said.cover));
+    await e.press("ask", asked);
+    const survey = { card: "survey", question: "Which game?", seconds: 60, people: 0, until: expect.any(Number) };
+    expect(seen()).toEqual([survey, "survey", survey]); // (all the others, the chats, and the helpers)
+    expect(e.it.now.cover).toMatchObject({ card: "break" }); // (it is still there, below)
+    await e.press("ask", { ...asked, left: 59, people: 3 });
+    expect(seen()).toEqual([
+      { ...survey, people: 3 },
+      { ...survey, people: 3 },
+    ]);
+    await e.press("ask", { question: null });
+    expect(seen()).toEqual([null, "break", { card: "break", until: null }]);
+    await e.it.leave();
+  });
+
+  it("before a game, whoever answers the chat's question doesn't type the number of the waiting room", async () => {
+    const e = await evening();
+    await e.press("ask", { question: "Which game?", seconds: 60, left: 60, people: 0 });
+    await e.press("ask", { question: null });
+    expect(e.heard("covered")).toEqual([
+      ["covered", "soon"],
+      ["covered", "survey"],
+      ["covered", "soon"],
+    ]);
+    await e.it.leave();
+  });
+
   it("says whose names may be on screen", async () => {
     const e = await evening({ settings: { names: "none" } });
     expect(e.heard("pushShow").at(-1)[1]).toMatchObject({ names: "none", cameras: "none" });

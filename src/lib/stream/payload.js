@@ -70,6 +70,21 @@ const cover = (raw) => {
   };
 };
 
+/**
+ * What lies over the picture while the host asks the chat something. The picture hears once when that ends, and counts
+ * down by itself.
+ * @param {?object} was what came out of this the last time
+ * @param {{question: ?string, left: number, seconds: number, people: number}} now how things stand, see `onAsk` of
+ *   components/show/useSurvey.js. Without a question there is nothing to be seen any more
+ * @param {number} at what the host's clock says
+ */
+export function surveyCover(was, { question, left, seconds, people }, at) {
+  if (!question) return null;
+  // (if the host has heard enough, it is over at once)
+  const until = was?.question !== question ? at + left * 1000 : left > 0 ? was.until : Math.min(was.until, at);
+  return { card: "survey", question, seconds, people, until };
+}
+
 /* ---- the messages ---- */
 
 /** `state.show`: the frame of the show, for everybody in the room. */

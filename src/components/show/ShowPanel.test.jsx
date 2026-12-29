@@ -65,6 +65,7 @@ const EVENINGS = {
   ads: evening(TRUTHS[0], { cover: { card: "ads", until: until(-5) } }),
   soon: evening(TRUTHS[0], { cover: { card: "soon", until: null } }),
   thanks: evening(TRUTHS[0], { cover: { card: "thanks", until: null } }),
+  survey: evening(TRUTHS[0], { cover: { card: "survey", question: "Which game?", until: until(40) } }),
   rehearsal: evening(TRUTHS[0], { rehearsal: true, link: "off" }),
   plays: evening(TRUTHS[0], { plays: true }),
   helped: evening(TRUTHS[0], { guests: HELPERS }),

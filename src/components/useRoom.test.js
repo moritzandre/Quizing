@@ -257,6 +257,18 @@ describe("with people at home", () => {
     await page.leave();
   });
 
+  it("what the chat is asked lies on top of a break, which is still there afterwards", async () => {
+    const { page, room } = await evening();
+    const survey = { card: "survey", question: "Which game?" };
+    const rest = { card: "break", until: null };
+    await page.act(() => room.pushShow({ title: "Quiz", cover: survey }));
+    await page.act(() => room.setCover(rest));
+    await page.act(() => room.pushShow({ title: "Quiz", cover: null }));
+    await page.act(() => room.setCover(null));
+    expect(news().map(({ show }) => show.cover)).toEqual([survey, rest, null]); // (nothing is said twice)
+    await page.leave();
+  });
+
   it("after a break the buzzer opens once more, at the same moment for everybody", async () => {
     const { page, room, near, ask } = await evening();
     await ask(() => room.arm("0-0"));

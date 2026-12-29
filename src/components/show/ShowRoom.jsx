@@ -14,7 +14,7 @@ import { emitCue } from "../../lib/cues.js";
 import { DEPARTURE, crewOf } from "../../lib/launch.js";
 import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat, withoutPlayer } from "../../lib/model.js";
 import { behindOf } from "../../lib/stream/channel.js";
-import { COVERS, showHost, showState } from "../../lib/stream/payload.js";
+import { COVERS, showHost, showState, surveyCover } from "../../lib/stream/payload.js";
 import { chatsIn, hostSits, rowsOf, withCast } from "../../lib/stream/studio.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { useEdition } from "../EditionProvider.jsx";
@@ -24,7 +24,7 @@ import { useShowQuizzes } from "./quizzes.js";
 import { answerLine, hostOf, tableOf } from "./table.js";
 import { useTwitchAccount } from "./useTwitchAccount.js";
 
-/** What a helper may do in the panel. Names of viewers, and who else helps, are the host's own business. */
+/** What a helper may do in the panel. Names of viewers, who else helps and what the chat is asked are up to the host. */
 const FOR_HELPERS = ["cover", "admit", "refuse", "dismiss", "refuseAll", "chatDelay", "chatOff"];
 /** So many minutes a break lasts at the most, if somebody says how long. */
 const LONGEST_BREAK = 180;
@@ -117,12 +117,16 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
     return { id, name, color, emoji, channel, cam, host: mine, chat: own, together: !!chat && !own };
   };
   const host = hostSits(rules) ? [] : [{ ...face(hostOf(settings, { t, edition })), asks: true }];
+  // While the host asks the chat something, for a round that is still to be made (SurveyDialog.jsx), that lies on top of
+  // everything else.
+  const [survey, setSurvey] = useState(null);
   const frame = useSame(
     showState({
       title,
       lang,
       dark,
       rehearsal,
+      cover: survey,
       sound: settings.sound,
       cameras: settings.cameras,
       names: settings.names,
@@ -177,7 +181,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
   useEffect(() => {
     if (!theirs && lies !== byItself) setCover(byItself && { card: byItself, until: null, auto: true });
   }, [theirs, lies, byItself, setCover]);
-  const card = cover?.card ?? (game ? null : "soon");
+  const card = survey?.card ?? cover?.card ?? (game ? null : "soon");
   useEffect(() => void show.cover(card), [show, card]);
 
   /* ---- the helpers, and the host's own panel ---- */
@@ -195,7 +199,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
         ready: !!one.ready, // (their buzzer works. Which question they have is for the host's page only)
         seated: players.some(({ id }) => id === one.row),
       })),
-      cover,
+      cover: survey ?? cover,
       picture,
     }),
   );
@@ -256,6 +260,10 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
       hideName: ({ user, yes }) => show.hide(user, yes),
       forgetName: ({ user }) => show.forget(user),
       rehearse: ({ on }) => show.rehearse(!!on),
+      ask(now) {
+        const at = Date.now();
+        setSurvey((was) => surveyCover(was, now, at));
+      },
     };
     return onPanel((action, args, { byHost }) => {
       if (!Object.hasOwn(act, action)) return false; // (it is about the game)

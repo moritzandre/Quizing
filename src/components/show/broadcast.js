@@ -15,7 +15,7 @@
    ==================================================================== */
 
 import { writeNumber } from "../../lib/guess.js";
-import { HOST_RUN_TYPES, beforeStart, boardDone, leadersOf, rankStandings } from "../../lib/model.js";
+import { HOST_DEVICE, HOST_RUN_TYPES, beforeStart, boardDone, leadersOf, rankStandings } from "../../lib/model.js";
 import { partiesOf } from "../../lib/stream/layouts.js";
 
 /** The host is cut off: so long (ms) the last question stays, then it looks like any other break. */
@@ -26,6 +26,13 @@ const GUESSES = ["number", "slider", "map"];
 
 /* ---- the whole picture ---- */
 
+/** Does the host hear the chat that reads along here? (A guest may stream this picture, and their chat sits out.) */
+function isAskedHere({ show, mine }) {
+  if (!mine || mine === HOST_DEVICE) return true;
+  const own = show.cast.find(({ id }) => id === mine)?.channel;
+  return !!own && chatsOf({ show }).some(({ channel }) => channel === own);
+}
+
 /**
  * What the picture is about.
  * @param {object} room what usePresenterRoom returns
@@ -33,10 +40,13 @@ const GUESSES = ["number", "slider", "map"];
  * @returns {"boarding"|"launch"|"game"|"break"|"ads"|"thanks"|"survey"} "boarding" = everybody is getting ready. As
  *   long as nothing is known at all, it looks like that, too. "survey" = the host asks the chat something
  */
-export function sceneOf({ present, live, launching, show }, lost = false) {
-  const card = show?.cover?.card;
+export function sceneOf(room, lost = false) {
+  const { present, live, launching, show } = room;
+  const early = !present || !show || beforeStart(present.stage);
+  let card = show?.cover?.card;
+  if (card === "survey" && !isAskedHere(room)) card = early ? null : "break";
   if (card && card !== "soon") return card;
-  if (!present || !show || beforeStart(present.stage)) {
+  if (early) {
     // (`live` may be the first to know that we have arrived)
     const flying = !!show && present?.stage === "start" && (launching || (!!live && !beforeStart(live.stage)));
     return flying ? "launch" : "boarding";

@@ -56,6 +56,20 @@ function Crew({ cast, row }) {
   );
 }
 
+/** The host asks the chat something, for a round that is played later. Whoever reads the answers now knows them then. */
+function Hush() {
+  const { t } = useI18n();
+  return (
+    <section role="status" className={`${cardCls} qn-arrive flex items-start gap-3 px-4 py-3`}>
+      <MessageSquareOff size={22} className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-300" />
+      <p className="text-pretty leading-snug">
+        <b className="block">{t("show.seat.pause.survey")}</b>
+        {t("show.seat.pause.survey.why")}
+      </p>
+    </section>
+  );
+}
+
 /**
  * @param {object} props
  * @param {object} props.room What useSeat returns.
@@ -79,42 +93,45 @@ export default function SeatLobby({ room, row, check }) {
       </h1>
       {cast.length > 0 && <Crew cast={cast} row={row} />}
 
-      <div className="mt-4 grid w-full max-w-4xl gap-3 lg:grid-cols-2 xmas:gap-y-5">
-        <section className={`${cardCls} qn-arrive px-4 py-2`} style={{ "--after": "0.15s" }}>
-          <ul className="divide-y divide-stone-200 dark:divide-stone-700">
-            <Lamp
-              on={check.tried}
-              icon={Zap}
-              title={t(check.tried ? "show.seat.buzzerWorks" : "show.seat.tryBuzzer")}
-            />
-            <Lamp
-              on={check.heard === true}
-              icon={Volume2}
-              title={t(check.heard ? "show.seat.hearsUs" : "show.seat.hearUs")}
-              why={t("show.seat.headphones")}
-            >
-              {check.tried && (
-                <Button variant="outline" className="px-3 py-2 text-sm" onClick={check.press}>
-                  <Volume2 size={16} />
-                  {t("show.seat.playSound")}
-                </Button>
-              )}
-            </Lamp>
-            <CopyPicture link={pictureLink} />
-          </ul>
-        </section>
-        <section className={`${cardCls} qn-arrive px-4 py-3`} style={{ "--after": "0.25s" }}>
-          <h2 className="font-bold">{t("show.seat.fair")}</h2>
-          <ul className="mt-1.5 flex flex-col gap-2">
-            {RULES.map(([key, Icon]) => (
-              <li key={key} className="flex items-start gap-2.5 text-pretty text-sm leading-snug">
-                <Icon size={18} className="mt-px shrink-0 text-indigo-600 dark:text-indigo-300" />
-                <span className={key === "chat" ? "font-bold" : ""}>{t(`show.seat.fair.${key}`)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <Glide className="mt-4 flex w-full max-w-4xl flex-col gap-3 xmas:gap-y-5">
+        {cover?.card === "survey" && <Hush key="hush" />}
+        <div key="lists" className="grid gap-3 lg:grid-cols-2 xmas:gap-y-5">
+          <section className={`${cardCls} qn-arrive px-4 py-2`} style={{ "--after": "0.15s" }}>
+            <ul className="divide-y divide-stone-200 dark:divide-stone-700">
+              <Lamp
+                on={check.tried}
+                icon={Zap}
+                title={t(check.tried ? "show.seat.buzzerWorks" : "show.seat.tryBuzzer")}
+              />
+              <Lamp
+                on={check.heard === true}
+                icon={Volume2}
+                title={t(check.heard ? "show.seat.hearsUs" : "show.seat.hearUs")}
+                why={t("show.seat.headphones")}
+              >
+                {check.tried && (
+                  <Button variant="outline" className="px-3 py-2 text-sm" onClick={check.press}>
+                    <Volume2 size={16} />
+                    {t("show.seat.playSound")}
+                  </Button>
+                )}
+              </Lamp>
+              <CopyPicture link={pictureLink} />
+            </ul>
+          </section>
+          <section className={`${cardCls} qn-arrive px-4 py-3`} style={{ "--after": "0.25s" }}>
+            <h2 className="font-bold">{t("show.seat.fair")}</h2>
+            <ul className="mt-1.5 flex flex-col gap-2">
+              {RULES.map(([key, Icon]) => (
+                <li key={key} className="flex items-start gap-2.5 text-pretty text-sm leading-snug">
+                  <Icon size={18} className="mt-px shrink-0 text-indigo-600 dark:text-indigo-300" />
+                  <span className={key === "chat" ? "font-bold" : ""}>{t(`show.seat.fair.${key}`)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </Glide>
     </div>
   );
 }

@@ -84,14 +84,24 @@ const PLAYERS = [
 
 /* ---- the moments ---- */
 
-const AROUND = ["hello", "soon", "lobby", "launch", "board", "standings", "recap", "end", "break", "ads", "thanks"];
+const AROUND = [
+  ...["hello", "soon", "lobby", "launch", "board", "standings", "recap", "end", "break", "ads", "thanks"],
+  ...["survey", "surveyBefore"], // (the chat is asked something, in the middle of a game or before it)
+];
 /** While a question is asked, and nobody may know the answer yet. */
 const ASKING = ["ask", "mine", "theirs", "wrong", "sits", "closing", "review", "gone", "offline"];
 const MOMENTS = [
   ...AROUND,
   ...ROUND_TYPES.flatMap((type) => ["intro", ...ASKING, "revealed"].map((what) => `${what}:${type}`)),
 ];
-const STAGES = { soon: "lobby", lobby: "lobby", launch: "start", intro: "intro", board: "board" };
+const STAGES = {
+  ...{ soon: "lobby", lobby: "lobby", surveyBefore: "lobby", launch: "start" },
+  ...{ intro: "intro", board: "board" },
+};
+/** What lies over the picture, if it isn't a card of the same name. */
+const SURVEY = { card: "survey", question: "Which game?", seconds: 60, people: 3 };
+const COVERS = { survey: SURVEY, surveyBefore: SURVEY };
+for (const card of ["soon", "break", "ads", "thanks"]) COVERS[card] = { card };
 const LOCKED = { mine: "laptop", theirs: "ole" };
 /** The key of the picture for the guest's own stream. */
 const KEY = `P${"k3Y".repeat(21)}`;
@@ -123,7 +133,7 @@ function roomAt(moment, { truth = 0, me, ...more } = {}) {
   const chat = { ...CHAT, id: `chat:${CHAT.login}`, name: "Mira's chat", voters: 17, sits: what === "sits" };
   const show = showState({
     ...{ title: "The Friday Show", lang: "en", sound: "host", cameras: "none" },
-    cover: ["soon", "break", "ads", "thanks"].includes(what) ? { card: what, until: Date.now() + 90_000 } : null,
+    cover: COVERS[what] ? { ...COVERS[what], until: Date.now() + 90_000 } : null,
     cast: PLAYERS.map(({ id, chat, ...one }) => ({
       ...{ ...one, id, host: id === "host", chat: !!chat },
       channel: ["mira", chat && id].includes(id) ? CHAT.login : null,
@@ -232,6 +242,16 @@ describe("a guest's page", () => {
     expect(says("ask:choice", { late: true })).toContain("Stillonitsway");
     expect(says("gone:choice")).toContain("Thehostisgoneforamoment");
     expect(says("offline:choice")).toContain("Yourconnectionisgone");
+  });
+
+  it("asks nobody what the chat is asked, only not to read it now, before the game as well", () => {
+    for (const moment of ["survey", "surveyBefore"]) {
+      const says = letters(draw(roomAt(moment)));
+      expect(says, moment).toContain("Pleasedon&#x27;tpeek");
+      expect(says, moment).not.toContain("Whichgame");
+    }
+    expect(letters(draw(roomAt("surveyBefore")))).not.toContain("Offwegoin"); // (nothing starts when it ends)
+    expect(letters(draw(roomAt("lobby")))).not.toContain("peek");
   });
 
   it("knows that we have answered, even if it was loaded again since", () => {

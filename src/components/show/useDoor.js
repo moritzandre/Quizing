@@ -64,22 +64,26 @@ export function useDoor(room) {
   const frame = useRef(null);
   const [cover, setCoverNow] = useState(() => keptCover.read());
   const coverRef = useRef(cover);
-  // (The cover comes by itself.)
+  // (The cover that the host has put up comes by itself. Only one that is part of the frame lies on top of it.)
+  const tellFrame = useCallback(
+    () => tellShow({ ...frame.current, cover: frame.current?.cover ?? coverRef.current }),
+    [tellShow],
+  );
   const pushShow = useCallback(
     (next) => {
       frame.current = next;
-      tellShow({ ...next, cover: coverRef.current });
+      tellFrame();
     },
-    [tellShow],
+    [tellFrame],
   );
   const setCover = useCallback(
     (next) => {
       coverRef.current = next;
       keptCover.write(next);
       setCoverNow(next);
-      if (doorRef.current) tellShow({ ...frame.current, cover: next });
+      if (doorRef.current) tellFrame();
     },
-    [tellShow],
+    [tellFrame],
   );
   const [hostShow, setHostShow] = useState(null);
   const pushHostShow = useCallback(

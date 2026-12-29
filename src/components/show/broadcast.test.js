@@ -30,6 +30,15 @@ describe("what the picture is about", () => {
     expect(sceneOf(roomAt("ask:choice", { show: { cover: { card: "soon" } } }))).toBe("boarding");
   });
 
+  it("asks only those viewers something whose chat is heard", () => {
+    const survey = { card: "survey", question: "Which game?", until: 1 };
+    const seen = (moment, mine) => sceneOf(roomAt(moment, { way: "guests", mine, show: { cover: survey } }));
+    for (const moment of ["lobby", "ask:choice"])
+      for (const mine of ["host", "jonas"]) expect(seen(moment, mine), `${moment}, ${mine}`).toBe("survey");
+    expect(seen("lobby", "ole")).toBe("boarding");
+    expect(seen("ask:choice", "ole")).toBe("break");
+  });
+
   it("knows nothing yet, and shows nobody that", () => {
     const nothing = { present: null, live: null, show: null, launching: false };
     expect(sceneOf(nothing)).toBe("boarding");
