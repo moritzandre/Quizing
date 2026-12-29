@@ -35,6 +35,19 @@ import "./picture/picture.css";
 /** After so long (ms) without a word, the scenery is there alone. (It may be the wrong edition's, so not at once.) */
 const SILENCE = 4000;
 
+/** What everything is written in. */
+const FONTS = ['700 1em "Baloo 2 Variable"', '1em "Press Start 2P"'];
+
+/** Are they there? They are asked for at once, while the page is still looking for the host. */
+function useFonts() {
+  const [there, setThere] = useState(!globalThis.document);
+  useEffect(() => {
+    // (a blank would do, but that is in the files for all the other alphabets, too)
+    Promise.allSettled(FONTS.map((font) => document.fonts.load(font, "Aa1"))).then(() => setThere(true));
+  }, []);
+  return there;
+}
+
 /** Has nobody heard from the host for so long that it can't be a hiccup any more? */
 function useLost(alive) {
   const [lost, setLost] = useState(false);
@@ -156,16 +169,19 @@ function OnAir({ code }) {
     return () => clearTimeout(id);
   }, []);
 
-  // The news come one after the other. The first picture is one of all of them.
-  const known = !!show && !!present && (!!live || beforeStart(present.stage));
+  // The news come one after the other, and so do the letters. There is only the scenery until all of them are there, or
+  // the first words would be wrong for a moment, and then jump.
+  const fonts = useFonts();
+  const known = (fonts || silence) && !!show && !!present && (!!live || beforeStart(present.stage));
   const broken = !code || status === "error";
   const dressed = !look?.edition || look.edition === edition; // (it takes a moment to change)
   // A guest may show the show on their own stream, for as long as they are in it.
   const allowed = mine === HOST_DEVICE || !["refused", "out", "old"].includes(me.standing);
-  const seen = dressed && allowed && (known || silence || broken || !!look);
+  const seen = dressed && allowed && (silence || broken || !!look);
   // There is a new link, and with this one nothing new arrives: for viewers it is a break, too.
   const old = mine === HOST_DEVICE && me.standing === "old";
-  const pictures = useLeaving(seen ? [{ key: "picture", room, lost: lost || old }] : [], 600);
+  const told = known ? room : { ...room, show: null };
+  const pictures = useLeaving(seen ? [{ key: "picture", room: told, lost: lost || old }] : [], 600);
 
   // Somebody has opened the link in a browser, or has let go of it over an address bar.
   const touched = useTouched();

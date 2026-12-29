@@ -288,6 +288,16 @@ describe("the page that OBS shows", () => {
       expect(words(open({ ...nothing, status })).trim()).toBe("");
   });
 
+  it("only shows the scenery until it has heard everything", () => {
+    const room = roomAt("ask:choice");
+    for (const late of ["present", "live"]) {
+      const html = open({ ...room, [late]: null });
+      expect(html).toContain("qn-air");
+      expect(words(html).trim()).toBe("");
+    }
+    expect(words(open(room))).toContain("Chat: type");
+  });
+
   it("says in plain words what is wrong with a link, but not to viewers", () => {
     const broken = () => words(open({ ...nothing, status: "error" }, null));
     const renewed = () => words(open({ ...roomAt("ask:choice"), me: { ...nothing.me, standing: "old" } }));
