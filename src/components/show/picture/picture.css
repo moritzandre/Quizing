@@ -328,6 +328,13 @@
     translate 0.4s cubic-bezier(0.5, 0, 0.9, 0.6),
     opacity 0.3s 0.05s ease-in;
 }
+/* A round's recap counts everybody up from where they were before it. The tiles don't give away how that ends. */
+.qn-air-score {
+  transition: opacity 0.4s;
+}
+[data-recap="true"] .qn-air-score {
+  opacity: 0;
+}
 /* whoever has the buzzer (one with a camera stays as large as it is: the hole in the scenery is) */
 .qn-air-tile[data-buzzes="true"] {
   z-index: 2;

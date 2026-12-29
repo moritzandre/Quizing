@@ -104,6 +104,7 @@ export default function Picture({ room, lost = false }) {
   // While a card comes, whatever has to go for it stays as it was: the room may be about something else already.
   const [game = { room }] = useLeaving(playing ? [{ key: "game", room }] : [], ALL_GOING);
   const { present, show, names } = game.room;
+  const recap = !!game.room.live?.showRecap;
 
   /* ---- where everything lies ---- */
   const wanted = whereAll(game.room, upright);
@@ -172,6 +173,7 @@ export default function Picture({ room, lost = false }) {
     <div className="qn-air fixed inset-0 overflow-hidden text-stone-900 antialiased select-none dark:text-stone-50">
       <Scenery window={{ w, h }} place={place} holes={holes} />
       <div
+        data-recap={recap}
         className="absolute left-0 top-0 origin-top-left"
         style={{
           width: layout.width,
@@ -209,7 +211,7 @@ export default function Picture({ room, lost = false }) {
             {extras.map(({ key, leaving, ...one }) => (
               <Extra key={key} {...one} viewers={viewers} out={out || leaving} />
             ))}
-            <Crowns at={heads} out={out} />
+            <Crowns at={heads} out={out || recap} />
             <ChatLine room={game.room} box={layout.line} out={out || moments.some((one) => !one.leaving)} />
             {moments.map(({ key, moment, leaving }) => (
               <Moment

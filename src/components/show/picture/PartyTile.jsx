@@ -39,7 +39,7 @@ export function Score({ who, size, gain, className = "", style }) {
   return (
     <span
       data-entity={who.id}
-      className={`relative inline-flex font-extrabold leading-none tabular-nums ${ink} ${className}`}
+      className={`qn-air-score relative inline-flex font-extrabold leading-none tabular-nums ${ink} ${className}`}
       style={{ fontSize: size, ...style }}
     >
       <AnimatedNumber value={who.score} pop delay={POINTS_FLIGHT} />
@@ -152,7 +152,9 @@ function Duel({ person, chat, votes, width }) {
     <div className="flex h-full items-center gap-6" style={{ padding: `0 ${DUEL.edge}px` }}>
       <Side who={person} size={size} points={points} />
       {person.score !== null && chat.score !== null && (
-        <span className="pb-3 text-[72px] font-extrabold leading-none text-stone-500 dark:text-stone-400">:</span>
+        <span className="qn-air-score pb-3 text-[72px] font-extrabold leading-none text-stone-500 dark:text-stone-400">
+          :
+        </span>
       )}
       <Side who={chat} votes={votes} size={size} points={points} mirrored />
     </div>

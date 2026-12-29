@@ -197,6 +197,15 @@ describe("the broadcast picture", () => {
     expect(draw(<Picture room={roomAt("ask:choice", { way: "guests" })} />)).not.toContain("vdo.ninja");
   });
 
+  it("leaves the scores to the recap of a round while that counts them", () => {
+    const parts = (moment) => {
+      const html = draw(<Picture room={roomAt(moment)} />);
+      return [html.match(/data-recap="(\w+)"/)[1], html.match(/<[^>]*qn-air-crown[^>]*>/)[0]];
+    };
+    expect(parts("standings")).toEqual(["false", expect.stringContaining('data-out="false"')]);
+    expect(parts("recap")).toEqual(["true", expect.stringContaining('data-out="true"')]);
+  });
+
   it("tells of a big moment in place of the chat's line", () => {
     for (const kind of ["buzzer", "overtakes", "lead", "allWrong", "wins"])
       for (const way of ["chat", "guests"])
