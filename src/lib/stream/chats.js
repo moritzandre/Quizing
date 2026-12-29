@@ -45,10 +45,10 @@ const WRITE = 2000;
 const VERSION = 1;
 
 const LOGIN = /^[a-z0-9_]{1,25}$/;
-/** The chats that play, the way we need to know them. ("The chat of" somebody is longer than a name.) */
+/** The chats that play, every one once, the way we need to know them. ("The chat of" somebody is longer than a name.) */
 const chatsFrom = (list) =>
   list
-    .filter(({ login }) => LOGIN.test(login))
+    .filter(({ login }, i) => LOGIN.test(login) && list.findIndex((one) => one.login === login) === i)
     .map(({ login, name, color }) => ({
       id: chatDevice(login),
       login,
@@ -106,7 +106,9 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   /* ---- the chats ---- */
 
   const channels = openChannels({ message: hear, removed: takeOut, change: changeAtOnce }, parts);
-  const delayOf = (login) => settings.delays[login] ?? channels.behind(login).delay;
+  // (somebody may be called "constructor", and every object has one)
+  const delayOf = (login) =>
+    Object.hasOwn(settings.delays, login) ? settings.delays[login] : channels.behind(login).delay;
   const logins = () => playing.map(({ login }) => login);
   const tuneIn = () => channels.read(logins(), rehearsal ? { delayOf, langOf: () => lang } : null);
 
@@ -273,7 +275,8 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
     },
 
     /**
-     * Whose chats play. One that comes in the middle of a question counts from the next one on.
+     * Whose chats play. One that comes in the middle of a question counts from the next one on, unless its viewers can't
+     * have seen anything of this one yet.
      * @param {Array<{id: string, login: string, name: string, color: ?string}>} chats see `chatsIn` (studio.js)
      */
     cast(chats) {

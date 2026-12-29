@@ -86,6 +86,21 @@ describe("the chats of a show", () => {
     expect(show.get()).toMatchObject({ link: "off", live: null });
   });
 
+  it("play once, however often and whatever they are called", async () => {
+    const { show, cast, pass, say } = await open();
+    const odd = ["constructor", "__proto__"]; // (every object has something of its own under these)
+    cast("mia", ...odd, "mia");
+    const delays = () => Object.values(show.get().channels).map(({ delay }) => delay);
+    expect(delays()).toEqual([6, 6, 6]);
+    show.setDelay("__proto__", 3);
+    expect(delays()).toEqual([6, 6, 3]);
+    ask(show, "g/0-0", choice);
+    pass(6);
+    for (const login of ["mia", ...odd]) say(`${login}-fan:C`, login);
+    pass(1);
+    expect(show.get().live).toMatchObject({ voters: 3, chats: [{ voters: 1 }, { voters: 1 }, { voters: 1 }] });
+  });
+
   it("don't count what streamers, bots and people from next door write", async () => {
     const { show, pass, say } = await open({ chats: ["mia", "tom"] });
     ask(show, "g/0-0", choice);
