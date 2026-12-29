@@ -41,6 +41,7 @@ import { DEPTH, START, drawAir, drawLand, drawSky } from "./farmLife.js";
 import { startValley } from "./farmPainter.js";
 import { createWagon } from "./farmWagon.js";
 import { setGust } from "./farmWind.js";
+import { createResidents } from "./residents.js";
 import { seasonAt } from "./seasons.js";
 import { createFlight } from "./wagonRide.js";
 
@@ -70,6 +71,28 @@ const ride = createFlight(particles, wagon);
 
 /** Everything that moves goes by this, see Now in farmLife.js. */
 const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, gust: null, turned: 0, still: false, wagon: wagon.draw };
+
+const canvases = []; // where the valley is being shown, top-most last
+
+/**
+ * How many rows at the lower edge of the picture are behind the scores? On the host's page the picture moves up for them,
+ * but not all the way if there are many (see "room for the scores" in farm.css).
+ */
+function lookDown() {
+  const canvas = canvases.at(-1);
+  if (!valley || !canvas?.isConnected) return { low: 0 };
+  const foot = parseFloat(canvas.closest(".qn-app-bg")?.style.getPropertyValue("--qn-foot")) || 0;
+  if (!foot) return { low: 0 };
+  const { bottom, height } = canvas.getBoundingClientRect();
+  return { low: Math.max(0, ((bottom - window.innerHeight + foot) / height) * valley.H) };
+}
+
+// and who lives here
+const residents = createResidents(wagon.rig, lookDown);
+let inSight = true; // could one see the valley in the last picture? On the road one can't until the end
+now.pasture = (ctx, ox, oy, v, rise) => residents.drawBack(ctx, now, v, rise);
+now.yard = (ctx, ox, oy, v, from, to) => residents.drawYard(ctx, now, v, from, to);
+now.front = (ctx, ox, oy, v) => residents.drawAir(ctx, now, v);
 
 /* ---- the calendar ---- */
 
@@ -103,6 +126,7 @@ function* rehearse(v) {
     if (++n % 5 === 0) yield;
   }
   yield* wagon.rehearse(ctx, v);
+  yield* residents.explore(v);
 }
 
 /** Goes on with something that is done in portions until a moment (performance.now()). @returns {boolean} It is done. */
@@ -126,12 +150,17 @@ function prepare(n) {
 /** What grows from now on. As long as everybody is still on the road, nothing does. */
 const gardenFor = (how) => newGarden(how, place === "road" ? Infinity : now.t);
 
-/** This is the valley now, and what grows there. */
-function settle(v, garden) {
+/**
+ * This is the valley now, and what grows there.
+ * @param {boolean} [goesOn] Everybody sees how it comes: with a gust, or because the wagon has just arrived.
+ */
+function settle(v, garden, goesOn) {
   valley = v;
   valley.parked = place === "quiz";
+  valley.awaited = place === "road"; // the hay wagon will come
   valley.feast = null;
   sow(valley, garden, now);
+  residents.settle(v, goesOn);
 }
 
 /** The wind brings a valley, and the first leaves come out of the ground behind it. */
@@ -142,6 +171,7 @@ function blow(from, to) {
   settle(
     to,
     newGarden("sown", t, (x) => own.arrival(x) + 0.3),
+    true,
   );
 }
 
@@ -258,7 +288,10 @@ const farm = {
    * @param {(ctx: CanvasRenderingContext2D) => void} [drawWagon] Draws the wagon wherever it is on the screen: this is
    *   called when it is its turn, between those who live in the yard and in front of them the beds.
    */
-  land: (ctx, rise, drawWagon) => drawLand(ctx, farm.valley, now, rise, drawWagon),
+  land(ctx, rise, drawWagon) {
+    inSight = true;
+    drawLand(ctx, farm.valley, now, rise, drawWagon);
+  },
   /** The sparks that the ride has made. */
   sparks: (ctx) => particles.draw(ctx, now.snap),
   /** What the season has in the air, in front of everything. */
@@ -270,7 +303,7 @@ function arrive() {
   const v = farm.valley;
   place = "quiz";
   ride.wait();
-  settle(v, gardenFor("bare"));
+  settle(v, gardenFor("bare"), true);
   wear();
 }
 
@@ -327,7 +360,7 @@ const paintValley = (ctx, v) => {
 };
 
 /** How much harder it blows than usual, for whatever bends in the wind. */
-const blows = (x) => restless + (gust ? gust.blows(now.t, x) : 0);
+const blows = (x) => restless + residents.wind() + (gust ? gust.blows(now.t, x) : 0);
 
 /** Which valley there is around the wagon right now. */
 const aroundTheWagon = () => (gust && now.t < gust.arrival(valley.parking.x - valley.margin) ? gust.from : valley);
@@ -382,8 +415,10 @@ const stage = createStage({
     if (gust?.over(now.t)) gust = null;
     paintAhead();
     restless += ((coming?.windy ? 0.5 : 0) - restless) * (1 - Math.exp(-dt * 4));
-    now.gust = gust || restless > 0.01 ? blows : null;
+    now.gust = gust || restless > 0.01 || residents.wind() ? blows : null;
     setGust(now.gust && ((part) => blows(part * scenery.W)));
+    residents.step(dt, now, inSight || place !== "road");
+    inSight = false;
     if (place === "road") {
       ride.step(scenery, dt, farm);
       if (ride.landed) arrive();
@@ -408,6 +443,7 @@ const stage = createStage({
     if (!gust) drawAir(ctx, valley, now);
   },
   react(kind, detail) {
+    residents.react(kind, detail);
     if (kind === "crew") ride.setCrew(detail);
     else if (kind === "here" || kind === "warp") {
       const goes = travel(detail, kind === "warp");
@@ -444,20 +480,24 @@ const stage = createStage({
   pose() {
     now.still = true;
     if (place === "road") ride.pose(scenery, farm);
-    return () => (now.still = false);
+    const undo = residents.pose();
+    return () => {
+      now.still = false;
+      undo();
+    };
   },
   // it paints the next season or the feast, or shows two seasons at once
   isBusy: () => !!(gust || coming || (next && !next.ready) || party?.job),
 });
 
-let attached = 0;
 /** Paints the valley into a canvas for as long as it is attached; see stage.js. */
 export function attachFarm(canvas) {
-  attached++;
+  canvases.push(canvas);
   const detach = stage.attach(canvas);
   wear();
   return () => {
     detach();
-    if (--attached === 0) delete document.documentElement.dataset.season;
+    canvases.splice(canvases.indexOf(canvas), 1);
+    if (!canvases.length) delete document.documentElement.dataset.season;
   };
 }

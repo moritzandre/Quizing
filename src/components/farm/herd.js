@@ -322,6 +322,24 @@ const SHEEP_BODY = [
   " 3323323333333 ",
   "  333  333 33  ",
 ];
+// in winter, with all its wool on
+// prettier-ignore
+const FLEECE = [
+  "     1111  111    ",
+  "   11111111111111 ",
+  "  1111331111133111",
+  " 11113113111311311",
+  "111111111331111111",
+  "111331111311133111",
+  "113113111111311312",
+  "111111133111111122",
+  "113311311311331222",
+  "231131111113113222",
+  "222222233122222222",
+  "322332223322332233",
+  " 3323323322332233 ",
+  "  333  333  333   ",
+];
 // prettier-ignore
 const SHEEP_HEAD = {
   side: [
@@ -381,12 +399,14 @@ const SHEEP_LEG = {
   ],
 };
 
-function sheep({ head = "side", step, blink, lie, jump, nod = 0, x = 0, dance }) {
+function sheep({ head = "side", step, blink, lie, jump, nod = 0, x = 0, dance, wool }) {
   const face = blink ? shut(SHEEP_HEAD[head]) : SHEEP_HEAD[head];
-  const [hx, hy] = SHEEP_HEAD_AT[head];
+  // whoever has so much wool around the neck carries the head higher, unless there is something to eat down there
+  const [body, bx, by, up] = wool ? [FLEECE, 2, 2, nod > -3 ? 1 : 0] : [SHEEP_BODY, 4, 3, 0];
+  const [hx, hy] = [SHEEP_HEAD_AT[head][0], SHEEP_HEAD_AT[head][1] + up];
   if (lie)
     return [
-      [SHEEP_BODY, 4, 0],
+      [body, bx, 0],
       [face, hx + x, hy + nod, LINE],
     ];
   if (jump)
@@ -395,7 +415,7 @@ function sheep({ head = "side", step, blink, lie, jump, nod = 0, x = 0, dance })
       [SHEEP_LEG.ahead, 16, 1, FAR],
       [SHEEP_LEG.ahead, 2, 0, FLIP],
       [SHEEP_LEG.ahead, 14, 0],
-      [SHEEP_BODY, 4, 3],
+      [body, bx, by],
       [face, hx, hy + 1, LINE],
     ];
   if (dance === "up")
@@ -404,7 +424,7 @@ function sheep({ head = "side", step, blink, lie, jump, nod = 0, x = 0, dance })
       [SHEEP_LEG.ahead, 16, 5, FAR],
       [SHEEP_LEG.stand, 6],
       [SHEEP_LEG.ahead, 14, 3],
-      [tilt(SHEEP_BODY, 3), 4, 3],
+      [tilt(body, 3), bx, by],
       [face, hx, hy + 3, LINE],
     ];
   if (dance === "out")
@@ -413,7 +433,7 @@ function sheep({ head = "side", step, blink, lie, jump, nod = 0, x = 0, dance })
       [SHEEP_LEG.stand, 16, 0, FAR],
       [SHEEP_LEG.ahead, 2, 4, FLIP],
       [SHEEP_LEG.stand, 13],
-      [tilt(SHEEP_BODY, -3), 4, 3],
+      [tilt(body, -3), bx, by],
       [face, hx, hy - 1, LINE],
     ];
   const legs = [
@@ -423,7 +443,7 @@ function sheep({ head = "side", step, blink, lie, jump, nod = 0, x = 0, dance })
     [SHEEP_LEG.stand, 16, FAR],
   ];
   const [nearHind, nearFront, farHind, farFront] = step == null ? standing(legs) : walk(legs, step, STEP.middle);
-  return [farHind, farFront, nearHind, nearFront, [SHEEP_BODY, 4, 3], [face, hx + x, hy + nod, LINE]];
+  return [farHind, farFront, nearHind, nearFront, [body, bx, by], [face, hx + x, hy + nod, LINE]];
 }
 
 /* ---- pig ---- */
@@ -574,7 +594,7 @@ const MUD = [
   "nmmmnnnmmmmmmmmnnnmmmmn",
 ];
 
-function pig({ head = "side", ear = "down", step, blink, nod = 0, x = 0, jump, sit, roll, root, dance }) {
+function pig({ head = "side", ear = "down", step, blink, nod = 0, x = 0, jump, sit, sleep, roll, root, dance }) {
   const face = blink ? shut(PIG_HEAD[head]) : PIG_HEAD[head];
   /** Head and ear, so many pixels away from where they usually are. */
   const headAt = (dx, dy) =>
@@ -598,6 +618,7 @@ function pig({ head = "side", ear = "down", step, blink, nod = 0, x = 0, jump, s
     ];
   }
   if (sit) return [[PIG_TAIL, 2, 1], [PIG_SITTING, 5, 0], ...headAt(-2, 4)];
+  if (sleep) return [[PIG_TAIL, 1, 4], [PIG_BODY, 4, 0], ...headAt(0, nod - 4)];
   if (jump)
     return [
       [PIG_LEG.ahead, 4, 1, FAR | FLIP],
@@ -791,6 +812,49 @@ const PIGS = {
 /** All the pictures of a walk; the head nods twice, once for each front foot. */
 const strolling = ({ length: n }) => pictures(n, (step) => ({ step, nod: step % (n / 2) < n / 4 ? 0 : -1 }));
 
+const SHEEP = {
+  w: 28,
+  build: sheep,
+  poses: {
+    stand: [{}],
+    blink: [{ blink: true }],
+    look: [{ head: "front" }],
+    graze: [{ nod: -4 }, { nod: -3 }],
+    walk: strolling(STEP.middle),
+    jump: [{ jump: true }],
+    dance: [{ dance: "up" }, { nod: -1 }, { dance: "out" }, { nod: -1 }],
+    lie: [{ lie: true, nod: -2 }],
+    // chewing the cud
+    cud: [
+      { lie: true, nod: -2 },
+      { lie: true, nod: -1 },
+    ],
+    // (whoever sleeps breathes)
+    sleep: [
+      { lie: true, blink: true, nod: -4 },
+      { lie: true, blink: true, nod: -3 },
+    ],
+    bleat: [{ head: "bleat" }],
+  },
+  pace: { walk: 1 },
+  coats: [
+    {
+      coat: ["#fffdf4", "#f2e9d8", "#d3c3aa", "#a8957c", "#6a5646"],
+      mark: ["#8a726a", "#5f4b46", "#43332f", "#2b1f1c"],
+      face: { N: "#2b1f1c" },
+    },
+    {
+      coat: ["#fff2cf", "#efd6a4", "#cfae78", "#a08353", "#634a2b"],
+      mark: ["#dba878", "#b9804f", "#8d5a35", "#573319"],
+    },
+    {
+      coat: ["#756a6e", "#524a4e", "#393337", "#2e272b", "#2a2124"],
+      mark: ["#5c5054", "#3e3539", "#2e272b", "#2a2124"],
+      face: { N: "#2a2124" },
+    },
+  ],
+};
+
 export const HERD = {
   cow: {
     w: 36,
@@ -811,7 +875,14 @@ export const HERD = {
         { head: "oh", float: "b" },
       ],
       lie: [{ lie: true, nod: -4 }],
-      sleep: [{ lie: true, blink: true, nod: -7 }],
+      cud: [
+        { lie: true, nod: -4, head: "chew0" },
+        { lie: true, nod: -4, head: "chew1" },
+      ],
+      sleep: [
+        { lie: true, blink: true, nod: -7 },
+        { lie: true, blink: true, nod: -6 },
+      ],
     },
     pace: { walk: 1 },
     coats: [
@@ -835,39 +906,8 @@ export const HERD = {
       },
     ],
   },
-  sheep: {
-    w: 28,
-    build: sheep,
-    poses: {
-      stand: [{}],
-      blink: [{ blink: true }],
-      look: [{ head: "front" }],
-      graze: [{ nod: -4 }, { nod: -3 }],
-      walk: strolling(STEP.middle),
-      jump: [{ jump: true }],
-      dance: [{ dance: "up" }, { nod: -1 }, { dance: "out" }, { nod: -1 }],
-      lie: [{ lie: true, nod: -2 }],
-      sleep: [{ lie: true, blink: true, nod: -4 }],
-      bleat: [{ head: "bleat" }],
-    },
-    pace: { walk: 1 },
-    coats: [
-      {
-        coat: ["#fffdf4", "#f2e9d8", "#d3c3aa", "#a8957c", "#6a5646"],
-        mark: ["#8a726a", "#5f4b46", "#43332f", "#2b1f1c"],
-        face: { N: "#2b1f1c" },
-      },
-      {
-        coat: ["#fff2cf", "#efd6a4", "#cfae78", "#a08353", "#634a2b"],
-        mark: ["#dba878", "#b9804f", "#8d5a35", "#573319"],
-      },
-      {
-        coat: ["#756a6e", "#524a4e", "#393337", "#2e272b", "#2a2124"],
-        mark: ["#5c5054", "#3e3539", "#2e272b", "#2a2124"],
-        face: { N: "#2a2124" },
-      },
-    ],
-  },
+  sheep: SHEEP,
+  sheepInFleece: { ...SHEEP, build: (pose) => sheep({ ...pose, wool: true }) },
   pig: {
     w: 26,
     build: pig,
@@ -888,6 +928,12 @@ export const HERD = {
         { nod: -1, blink: true },
       ],
       sit: [{ sit: true }],
+      doze: [{ sit: true, blink: true }],
+      // (whoever sleeps breathes)
+      sleep: [
+        { sleep: true, blink: true },
+        { sleep: true, blink: true, nod: 1 },
+      ],
       roll: [{ roll: 0 }, { roll: 1 }],
     },
     pace: { walk: 1 },

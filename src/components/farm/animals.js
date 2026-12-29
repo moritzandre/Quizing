@@ -11,6 +11,7 @@
    ==================================================================== */
 
 import { box, makeCanvas } from "../scene/pixelTools.js";
+import { AFAR } from "./afar.js";
 import { HERD } from "./herd.js";
 import { compose, paint } from "./puppet.js";
 import { WILD } from "./wild.js";
@@ -18,7 +19,7 @@ import { TAIL_BELOW, YARD } from "./yard.js";
 
 export { TAIL_BELOW };
 
-const KINDS = { ...HERD, ...YARD, ...WILD };
+const KINDS = { ...HERD, ...YARD, ...WILD, ...AFAR };
 
 /** What everybody can do: `POSES[kind]` = {pose: number of pictures}. */
 export const POSES = Object.fromEntries(

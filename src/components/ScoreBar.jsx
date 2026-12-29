@@ -9,6 +9,7 @@
 
 import { Check, Minus, Plus } from "lucide-react";
 import { FOCUS, POINTS_FLIGHT, Avatar, AnimatedNumber, ScoreGain, colorAt } from "./ui.jsx";
+import { useFoot } from "./useFoot.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 
 const fmtDelta = (n) => `${n < 0 ? "−" : "+"}${Math.abs(n)}`;
@@ -30,6 +31,7 @@ export default function ScoreBar({
   keys = true,
 }) {
   const { t } = useI18n();
+  const rowRef = useFoot();
   const signed = sign * value;
   return (
     <div
@@ -71,7 +73,7 @@ export default function ScoreBar({
             </p>
           </div>
         )}
-        <div className="qn-stagger flex flex-wrap items-center justify-center gap-2">
+        <div ref={rowRef} className="qn-stagger flex flex-wrap items-center justify-center gap-2">
           {players.map((p, i) => {
             const delta = awarded ? awarded[p.id] : undefined;
             const got = delta != null;

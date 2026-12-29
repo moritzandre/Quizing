@@ -2,8 +2,8 @@
    WILD — nobody has invited them, and they feel at home all the same
    --------------------------------------------------------------------
    Framework-free drawings for animals.js: the crow, the mole, the owl under
-   the roof, and everybody who is no bigger than a boot. How a drawing is
-   written down: see puppet.js.
+   the roof, sparrows, bats, and everybody who is no bigger than a boot. How a
+   drawing is written down: see puppet.js.
    ==================================================================== */
 
 import { SOIL } from "./palette.js";
@@ -204,8 +204,8 @@ const CARROT = [
   "  y  ",
 ];
 
-function mole({ rise = 3, head = "right", grab, y = 0 }) {
-  if (rise === 0) return [[HEAP.moving, 2, 0]];
+function mole({ rise = 3, head = "right", grab, still, y = 0 }) {
+  if (rise === 0) return [[still ? HEAP.low : HEAP.moving, 2, 0]];
   if (rise === 1)
     return [
       [HEAP.low, 2, 0],
@@ -373,37 +373,31 @@ const FROG_AT = { sit: 3, croak: 3, leap: 1, land: 1 };
 // prettier-ignore
 const MOUSE = {
   sit: [
-    "  11  11  ",
-    " 1PP1 1P  ",
-    " 1PPP111  ",
-    " 31PP1K1  ",
-    " 13311111P",
-    " 1222118  ",
-    "L12228PP  ",
-    "L 2228PP  ",
-    " LL33 33  ",
+    " 11  11  ",
+    "1PP1 1P  ",
+    " 1PP1K1  ",
+    " 1311111P",
+    " 122118  ",
+    "L1228PP  ",
+    " LL33 33 ",
   ],
   nibble0: [
-    "  11  11  ",
-    " 1PP1 1P  ",
-    " 1PPP111  ",
-    " 31PP1K1  ",
-    " 13311111P",
-    " 122211PYY",
-    "L12228PYYy",
-    "L 2228PPyy",
-    " LL33 33  ",
+    " 11  11  ",
+    "1PP1 1P  ",
+    " 1PP1K1  ",
+    " 1311111P",
+    " 12211PYY",
+    "L1228PPYy",
+    " LL33 33 ",
   ],
   nibble1: [
-    "  11  11  ",
-    " 1PP1 1P  ",
-    " 1PPP111  ",
-    " 31PP1K1  ",
-    " 1331111PY",
-    " 122211PYY",
-    "L12228PYyy",
-    "L 2228PP  ",
-    " LL33 33  ",
+    " 11  11  ",
+    "1PP1 1P  ",
+    " 1PP1K1  ",
+    " 131111PY",
+    " 12211PYy",
+    "L1228PP  ",
+    " LL33 33 ",
   ],
   run0: [
     " LL    11  ",
@@ -425,6 +419,81 @@ const MOUSE = {
   ],
 };
 const MOUSE_AT = { sit: 3, nibble0: 3, nibble1: 3, run0: 2, run1: 2 };
+
+/* ---- sparrow, bat ---- */
+
+// prettier-ignore
+const SPARROW = {
+  sit: [
+    "    111 ",
+    "   11K1Y",
+    "  511888",
+    " 5561889",
+    "5566889 ",
+    "7  LL   ",
+  ],
+  peck: [
+    "7       ",
+    " 55511  ",
+    " 566111 ",
+    "  8811K ",
+    "   LL8Y ",
+  ],
+  // (it hops instead of walking)
+  hop: [
+    "    111 ",
+    "   11K1Y",
+    "  511888",
+    "75661889",
+    " 56 889 ",
+    "    L L ",
+    "        ",
+    "        ",
+  ],
+  up: [
+    " 5      ",
+    " 55     ",
+    " 555 11 ",
+    "7 5511KY",
+    "77211888",
+    "  8889  ",
+    "        ",
+  ],
+  down: [
+    "     11 ",
+    "7 1111KY",
+    "77551888",
+    "  5568  ",
+    "  55    ",
+    "  5     ",
+  ],
+};
+// prettier-ignore
+const BAT = {
+  up: [
+    "1           5",
+    "11   1 1   55",
+    "112  I1I  566",
+    " 21111115556 ",
+    "   221 66    ",
+    "     2 6     ",
+  ],
+  level: [
+    "     1 1     ",
+    "  11 I1I 55  ",
+    "1111111155555",
+    "22 1112666 66",
+    "2    2 6    6",
+  ],
+  down: [
+    "     1 1     ",
+    "     I1I     ",
+    "   1111155   ",
+    " 111122666 6 ",
+    "112  2 6  666",
+    "2           6",
+  ],
+};
 
 /* ---- bee, butterfly, snail, worm ---- */
 
@@ -588,6 +657,8 @@ export const WILD = {
       look: [{ head: "left" }, { head: "right" }],
       grab: [{ head: "grin", grab: true }],
       duck: [{ head: "peek" }],
+      // what he leaves behind
+      heap: [{ rise: 0, still: true }],
     },
     coats: [
       {
@@ -657,6 +728,39 @@ export const WILD = {
         horn: ["#ffd65c", "#df9f2f", "#7d4d14"],
         legs: ["#d98a80", "#b36a62"],
         face: { k: "#b09784" },
+      },
+    ],
+  },
+  sparrow: {
+    w: 10,
+    build: whole(SPARROW, 1),
+    poses: {
+      sit: [{ draw: "sit" }],
+      blink: [{ draw: "sit", blink: true }],
+      peck: [{ draw: "peck" }, { draw: "sit" }],
+      hop: [{ draw: "hop" }],
+      fly: [{ draw: "up" }, { draw: "down" }],
+    },
+    coats: [
+      {
+        coat: ["#c8925c", "#9c673c", "#7a4c2a", "#5b3720", "#38200f"],
+        mark: ["#a06a3c", "#6b4324", "#4d2f1a", "#38200f"],
+        pale: ["#fff3dc", "#dcc39c", "#b89b74", "#5b3f28"],
+        horn: ["#ffc45a", "#c9812a", "#6e4313"],
+        legs: ["#b5713a", "#8a5028"],
+        face: { k: "#6b4324" },
+      },
+    ],
+  },
+  bat: {
+    w: 16,
+    build: whole(BAT, 1),
+    poses: { fly: [{ draw: "up" }, { draw: "level" }, { draw: "down" }] },
+    coats: [
+      {
+        coat: ["#9a86c0", "#75609c", "#54447a", "#3d315c", "#2a2145"],
+        mark: ["#75609c", "#54447a", "#3d315c", "#2a2145"],
+        face: { I: "#ffd873" },
       },
     ],
   },

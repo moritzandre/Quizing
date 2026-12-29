@@ -157,7 +157,8 @@ const NOD = 0.27; // how long he keeps his head on one side
 
 function shrugging(fx, pace) {
   const { W, H } = fx;
-  const side = oneOf([-1, 1]);
+  // (on a wide screen the scarecrow of the valley stands on the left, and nobody needs two of them side by side)
+  const side = W < 240 ? oneOf([-1, 1]) : 1;
   const x = W / 2 + side * W * (W < 240 ? 0.3 : 0.395);
   const things = many(
     12,

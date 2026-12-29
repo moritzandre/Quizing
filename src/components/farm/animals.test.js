@@ -1,35 +1,46 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AFAR } from "./afar.js";
 import { PACE, POSES, TAIL_BELOW, animal, figure } from "./animals.js";
 import { HERD } from "./herd.js";
 import { FACE, FLIP, LETTERS, STEP, compose, shut, tilt, walk } from "./puppet.js";
 import { WILD } from "./wild.js";
 import { YARD } from "./yard.js";
 
-const KINDS = { ...HERD, ...YARD, ...WILD };
+const KINDS = { ...HERD, ...YARD, ...WILD, ...AFAR };
 
 // what the other pieces of the farm count on: at least so many pictures, in at least so many coats
 const PROMISED = {
-  cow: { stand: 1, look: 1, graze: 2, chew: 2, walk: 4, tail: 2, moo: 1, jump: 1, lie: 1, sleep: 1 },
-  sheep: { stand: 1, look: 1, graze: 2, walk: 4, jump: 1, lie: 1, bleat: 1 },
-  pig: { stand: 1, look: 1, root: 2, walk: 4, jump: 1, sit: 1, roll: 2 },
-  hen: { stand: 1, look: 1, peck: 2, scratch: 2, walk: 4, run: 4, flap: 2, sit: 1, sleep: 1 },
+  cow: { stand: 1, look: 1, graze: 2, chew: 2, walk: 4, tail: 2, moo: 1, jump: 1, dance: 4, lie: 1, cud: 2, sleep: 2 },
+  sheep: { stand: 1, look: 1, graze: 2, walk: 4, jump: 1, dance: 4, lie: 1, cud: 2, sleep: 2, bleat: 1 },
+  sheepInFleece: { stand: 1, look: 1, graze: 2, walk: 4, jump: 1, dance: 4, lie: 1, cud: 2, sleep: 2, bleat: 1 },
+  pig: { stand: 1, look: 1, root: 2, walk: 4, jump: 1, sit: 1, doze: 1, roll: 2, sleep: 2 },
+  hen: { stand: 1, look: 1, peck: 2, scratch: 2, walk: 4, run: 4, flap: 2, sit: 1, sleep: 2 },
   rooster: { stand: 1, walk: 4, crow: 3, flap: 2 },
   chick: { stand: 1, hop: 2, peck: 1, egg: 4 },
-  duck: { stand: 1, waddle: 4, swim: 2, dive: 1, flap: 2, slide: 1 },
-  dog: { stand: 1, sit: 1, wag: 2, run: 6, bark: 2, lie: 1, sleep: 1 },
-  cat: { sit: 1, walk: 4, stretch: 1, wash: 2, sleep: 1, lie: 3 },
+  duck: { stand: 1, waddle: 4, swim: 2, dive: 1, flap: 2, slide: 1, sleep: 2 },
+  dog: { stand: 1, sit: 1, wag: 2, run: 6, spin: 4, bark: 2, lie: 1, doze: 1, sleep: 2 },
+  cat: { sit: 1, walk: 4, stretch: 1, wash: 2, sleep: 2, lie: 3, sing: 2 },
   crow: { stand: 1, hop: 2, fly: 3, caw: 1, peck: 1 },
-  mole: { rise: 3, look: 2, grab: 1, duck: 1 },
+  mole: { rise: 3, look: 2, grab: 1, duck: 1, heap: 1 },
   owl: { sit: 1, blink: 1, turn: 1, fly: 3 },
   frog: { sit: 1, croak: 1, jump: 2 },
   mouse: { sit: 1, nibble: 2, run: 2 },
   donkey: { stand: 1, look: 1, walk: 4, bray: 2 },
+  sparrow: { sit: 1, peck: 2, hop: 1, fly: 2 },
+  bat: { fly: 3 },
   bee: { fly: 2 },
   butterfly: { fly: 3, sit: 1 },
   snail: { crawl: 3, hide: 1 },
   worm: { peek: 1, wriggle: 3 },
+  cowAfar: { look: 1, graze: 2, chew: 2, walk: 8, tail: 2, moo: 1, jump: 1, dance: 4, float: 2, cud: 2, sleep: 2 },
+  sheepAfar: { stand: 1, look: 1, graze: 2, walk: 8, jump: 1, dance: 4, bleat: 1, cud: 2, sleep: 2 },
+  sheepInWool: { stand: 1, look: 1, graze: 2, walk: 8, jump: 1, dance: 4, bleat: 1, cud: 2, sleep: 2 },
 };
-const COATS = { cow: 3, sheep: 3, pig: 2, hen: 3, chick: 2, duck: 2, dog: 2, cat: 3, butterfly: 4 };
+// prettier-ignore
+const COATS = {
+  cow: 3, sheep: 3, pig: 2, hen: 3, chick: 2, duck: 2, dog: 3, cat: 3, butterfly: 4,
+  sheepInFleece: 3, cowAfar: 3, sheepAfar: 3, sheepInWool: 3,
+};
 
 /** Every picture there is: [name, kind, pose, number]. */
 const PICTURES = Object.entries(POSES).flatMap(([kind, poses]) =>

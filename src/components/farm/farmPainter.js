@@ -153,6 +153,7 @@ function* paintBack(scene) {
   yield;
   const { air } = look;
   const mist = (_, y) => (air.floor || 0) * clamp((y - (edge - u * 0.12)) / (u * 0.13), 0, 1);
+  scene.farside = s;
   return yield* layer(s, colours, { far: air.back, mist }, Math.ceil(edge + 6));
 }
 
@@ -172,6 +173,8 @@ function* paintHills(scene) {
   yield* hill(s, { top: right, foot, cx: w * 0.97, u, seed: 34, kinds });
   wood(s, { foot: at(right), from: [w * 0.84, w + 6], rows: 3, r: u * 0.022, seed: 33, firs });
   yield;
+
+  scene.hillside = s;
 
   // the river comes through the valley between them; in the mist season it lies somewhere below the mist
   scene.riverGlints = [];
@@ -439,7 +442,7 @@ function* paintNear(scene) {
     else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture, turns, lit: byLantern(scene, t) });
     else {
       const { fence } = scene;
-      const inside = fence && t.x > fence.x && t.x < fence.x + fence.w; // here the pasture is behind it
+      const inside = fence && left + picture.width > fence.x && left < fence.x + fence.w; // here the pasture is behind it
       const over = inside && (t.spot ? t.spot === "well" : head < fence.y && t.y > fence.y);
       (over ? standing : ground).drawImage(picture, left, head);
     }
@@ -502,7 +505,7 @@ function* paintNear(scene) {
 const PLACES = [
   ...["beds", "front", "plants", "crates", "things", "parking", "path", "yard", "lamps"],
   ...["pasture", "fence", "gate", "pond", "jetty", "house", "barn", "tree", "swing", "washing", "pickets", "scarecrow"],
-  ...["mill", "hamletLights", "slopes", "floor", "railing"],
+  ...["mill", "hamletLights", "slopes", "floor", "railing", "hillside", "farside"],
 ];
 
 /** Clouds that are lit up from inside, for a thunderstorm far away. */
@@ -572,11 +575,12 @@ function* paint(scene) {
  *   no fence on a phone, where the pasture is in front of the barn)
  * - `pond` {x, y, rx, ry} and `jetty` [x, y] (on a phone there is no water: rx and ry are 0)
  * - `house` {windows, lanterns, chimneys, roof, sill, sill2, door, steps, nest, post}, `barn` {door, windows, lanterns,
- *   hoist, vane, bell, silo, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
+ *   hoist, vane, bell, silo, nests, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
  * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches}, `swing`, `washing`, `lamps`
  * - on the hills (whose layer moves less, see DEPTH in farmLife.js): `mill` {hub, long, top, windows}, `hamletLights`,
  *   `slopes` [left, right]: where the two nearest hills end, y for every x
- * - `floor` and `railing`: the ground and the fence as sheets of palette numbers (farmBrush.js), to see what is where
+ * - `floor` and `railing`: the ground and the fence as sheets of palette numbers (farmBrush.js), to see what is where;
+ *   the same for the two nearest hills, `hillside`, and the one behind them, `farside`
  * @param {number} W
  * @param {number} H
  * @param {import("./seasons.js").Season} season
