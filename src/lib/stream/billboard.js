@@ -34,6 +34,7 @@ export function createBillboard({ now = Date.now } = {}) {
      * What stands where by now.
      * @param {ReturnType<typeof import("./viewers.js").createViewers>} viewers
      * @param {{names: "all"|"asked"|"none", top: number}} settings whose names may be shown, and how many of the best
+     *   (0 = there are no names in the picture at all)
      * @param {{qKey: string, rows: Array<{user: string, chat: string}>}} last the question that was answered last, and
      *   who has got something for it, the best first
      * @returns {{mine: object[], first: object[], picture: object}} `mine` = the best on the host's page, `first` = the
@@ -61,7 +62,7 @@ export function createBillboard({ now = Date.now } = {}) {
         first,
         picture: {
           qKey: shown.qKey,
-          first: stillThere(shown.first).map(({ name, chat }) => ({ name, chat })),
+          first: top ? stillThere(shown.first).map(({ name, chat }) => ({ name, chat })) : [],
           top: best
             .slice(0, top)
             .map((one) => ({ place: placeOf(one), name: one.name, chat: one.chat, points: one.points })),

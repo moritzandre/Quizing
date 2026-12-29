@@ -691,6 +691,8 @@ describe("the names of viewers", () => {
     at.say("ben:!in");
     at.pass(6);
     expect(seen(at)).toEqual(["BEN"]);
+    at.show.set({ top: 0 }); // (none of the best in the picture: "no names", says the studio)
+    expect(at.show.get().names).toMatchObject({ mine: [{ name: "BEN" }], picture: { top: [], first: [], many: 3 } });
     at.show.set({ names: "none" });
     expect(at.show.get().names).toMatchObject({ mine: [], first: [], picture: { top: [], first: [] } });
   });
