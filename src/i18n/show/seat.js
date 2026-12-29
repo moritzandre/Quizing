@@ -19,7 +19,8 @@ export const SEAT = {
     // ---- in front of the door ----
     "show.seat.notice.moment": "One moment…",
     "show.seat.notice.link": "Open your invitation once more",
-    "show.seat.notice.link.why": "This page has lost what belongs to its address. The link you got brings you back.",
+    "show.seat.notice.link.why":
+      "Something is missing in this page's address. The link you got brings you back. If that one leads here, too, have it sent to you once more.",
     "show.seat.notice.old": "This invitation has expired",
     "show.seat.notice.old.why": "Ask for the new link in your call.",
     "show.seat.notice.back": "The host is gone for a moment",
@@ -249,7 +250,7 @@ export const SEAT = {
     "show.seat.notice.moment": "Einen Moment…",
     "show.seat.notice.link": "Öffne deine Einladung noch einmal",
     "show.seat.notice.link.why":
-      "Diese Seite hat vergessen, was zu ihrer Adresse gehört. Der Link, den du bekommen hast, bringt dich zurück.",
+      "In der Adresse dieser Seite fehlt etwas. Der Link, den du bekommen hast, bringt dich zurück. Führt der auch hierher, lass ihn dir noch einmal schicken.",
     "show.seat.notice.old": "Diese Einladung gilt nicht mehr",
     "show.seat.notice.old.why": "Frag in eurem Call nach dem neuen Link.",
     "show.seat.notice.back": "Der Host ist kurz weg",

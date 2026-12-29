@@ -212,7 +212,8 @@ export const PANEL = {
     "show.panel.door.old": "This invitation has expired",
     "show.panel.door.old.why": "The host has made a new link. Ask for it.",
     "show.panel.door.link": "Open your invitation once more",
-    "show.panel.door.link.why": "This page has lost what belongs to its address. The link you got brings you back.",
+    "show.panel.door.link.why":
+      "Something is missing in this page's address. The link you got brings you back. If that one leads here, too, have it sent to you once more.",
     "show.panel.door.back": "The host is gone for a moment",
     "show.panel.door.back.why": "Stay here, it goes on by itself.",
     "show.panel.door.over": "The show is over",
@@ -432,7 +433,7 @@ export const PANEL = {
     "show.panel.door.old.why": "Der Host hat einen neuen Link gemacht. Frag danach.",
     "show.panel.door.link": "Öffne deine Einladung noch einmal",
     "show.panel.door.link.why":
-      "Diese Seite hat vergessen, was zu ihrer Adresse gehört. Der Link, den du bekommen hast, bringt dich zurück.",
+      "In der Adresse dieser Seite fehlt etwas. Der Link, den du bekommen hast, bringt dich zurück. Führt der auch hierher, lass ihn dir noch einmal schicken.",
     "show.panel.door.back": "Der Host ist kurz weg",
     "show.panel.door.back.why": "Bleib hier, es geht von allein weiter.",
     "show.panel.door.over": "Die Show ist vorbei",

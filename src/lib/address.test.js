@@ -73,6 +73,28 @@ describe("addresses", () => {
     expect(guestPage(noMemory)).toEqual({ name: "live", code: KEY });
   });
 
+  it("still work with something glued to them, and are no code of a room when their end is missing", () => {
+    const pages = Object.entries({ join: "seat", host: "helper", live: "live" });
+    const early = [() => {}, run]; // (with and without what happens before the app is loaded)
+    for (const [seg, name] of pages)
+      for (const first of early) {
+        for (const end of [".", ")", "?", "**", "/", "/#", "%3E", "?x=1", ",and"]) {
+          const win = tab(`#/${seg}/${KEY}${end}`);
+          first(win);
+          expect(guestPage(win), end).toEqual({ name, code: KEY });
+          expect(win.location.hash).toBe(`#/${seg}`);
+        }
+        for (const cut of [KEY.slice(0, 63), `${KEY.slice(0, 63)}.`, KEY.slice(1), KEY.slice(0, 9)]) {
+          const win = tab(`#/${seg}/${cut}`, { memory: { [`quiznight.link.${seg}`]: KEY } });
+          first(win);
+          expect(guestPage(win), cut).toEqual({ name, code: null }); // (and not the show of another evening)
+          expect(win.location.hash).toBe(`#/${seg}`);
+          expect(JSON.stringify(win.memory)).not.toContain(cut.slice(0, 9));
+          expect(guestPage(win), cut).toEqual({ name, code: null }); // (loaded again)
+        }
+      }
+  });
+
   it("have lost their key before the app is loaded", () => {
     for (const [seg, name] of Object.entries({ join: "seat", host: "helper", live: "live" })) {
       const win = tab(`#/${seg}/${KEY}`);

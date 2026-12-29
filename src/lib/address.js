@@ -9,6 +9,10 @@
    shows their screen, and kept in this tab, so that a reload still finds
    its way. Such a page never leads home without its key either: to a guest,
    the host's front door would say nothing at all.
+
+   Links are copied by hand. One with something glued to its end still works,
+   and what is left of one that was cut off is treated like a key as well:
+   it is nearly one.
    Framework-free.
    ==================================================================== */
 
@@ -19,8 +23,12 @@ export const GUESTS = ["join", "present", "host", "live", "stage"];
 const KEYED = { join: "seat", host: "helper", live: "live" };
 const SEGMENT = { seat: "join", helper: "host" };
 
-/** The key in a show's link (lib/seal.js makes them): much longer than the code of any open room. */
-export const isKey = (arg) => typeof arg === "string" && /^[A-Za-z0-9_-]{64}$/.test(arg);
+/** The key in a show's link (lib/seal.js makes them), and maybe a full stop behind it, or a bracket. */
+const KEY = /^[A-Za-z0-9_-]{64}/;
+/** No open room has a code that is longer than this (they have four letters), so that was to be a key. */
+const LONGEST_CODE = 8;
+
+export const isKey = (arg) => typeof arg === "string" && arg.length === 64 && KEY.test(arg);
 
 /** An address behind its #, taken apart: "#/join/ABC123" → {seg: "join", arg: "ABC123"} */
 export function parseHash(hash) {
@@ -45,16 +53,18 @@ const here = {};
  * The pages that stand alone, for whoever isn't the host. A key is moved from the address into this tab's memory.
  * @param {Window} [win]
  * @returns {?{name: string, code?: ?string, at?: string}} null = it is one of the host's pages; `code` = null: the link
- *   has lost its key; `at` = the section of a page
+ *   has lost its key, or a part of it; `at` = the section of a page
  */
 export function guestPage(win = window) {
   const { seg, arg } = parseHash(win.location.hash);
   const name = KEYED[seg];
-  if (name && (!arg || isKey(arg))) {
-    let code = arg || null;
-    if (code) here[seg] = code;
+  if (name && (!arg || arg.length > LONGEST_CODE)) {
+    let code = null;
+    if (arg) here[seg] = code = KEY.exec(arg)?.[0] ?? null;
     try {
       if (code) win.sessionStorage.setItem(kept(seg), code);
+      else if (arg)
+        win.sessionStorage.removeItem(kept(seg)); // (or it would lead to the show of another evening)
       else code = win.sessionStorage.getItem(kept(seg));
     } catch {
       code = here[seg] ?? null; // (without a memory the page works until it is loaded again)

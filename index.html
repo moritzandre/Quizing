@@ -13,9 +13,11 @@
       // people hand such logs around when they ask for help.
       (function () {
         try {
-          var link = /^#\/?(join|host|live)\/([\w-]{64})(?:\/|$)/.exec(location.hash);
+          var link = /^#\/?(join|host|live)\/(.{9,})/.exec(location.hash); // (an open room's code is shorter)
           if (link) {
-            sessionStorage.setItem("quiznight.link." + link[1], link[2]);
+            var key = /^[\w-]{64}/.exec(link[2]);
+            if (key) sessionStorage.setItem("quiznight.link." + link[1], key[0]);
+            else sessionStorage.removeItem("quiznight.link." + link[1]);
             history.replaceState(null, "", "#/" + link[1]);
           }
         } catch (e) {}
