@@ -133,9 +133,16 @@
   height: calc((var(--w) - 5rem) / var(--shape) + 2.875rem);
   container-type: inline-size;
 }
-/* nothing on it to press, and it has a ruler already, which only fits if there is nothing between the two (an edition may
-   put a map in a frame) */
-.qn-atlas-map .leaflet-control-zoom,
+/* Once the ruler has gone, it opens to both sides, and there is more room for names. */
+:not([data-side]) > div > .qn-atlas-place > .qn-atlas[data-free] {
+  width: 100cqw;
+  transition: width 0.9s var(--ease-glide);
+}
+/* The sources of a map stay where they can be read: beside the ruler, and below the plates. */
+.qn-atlas-map .leaflet-right {
+  right: 2.25rem;
+}
+/* it has a ruler already, which only fits if there is nothing between the two (an edition may put a map in a frame) */
 .qn-atlas-map .qn-map-coordinate {
   display: none;
 }
@@ -144,13 +151,10 @@
   border: 0;
   border-radius: 0;
 }
-/* whose map this is has to be readable next to the ruler */
-.qn-atlas-map[data-ruler="true"] .leaflet-control-attribution {
-  margin-right: 2.25rem;
-}
+
 /* A grey map is a good ground for coloured dots. But here one has to tell land from sea on a phone, so the greys (the
-   sea has 0.81 and the land 0.93, at night 0.13 and 0.2) move apart, and get the colour of water. Beside the world, the map
-   goes on in what becomes of its sea. */
+   sea has 0.81 and the land 0.93, at night 0.13 and 0.25) move apart until the land is all but white, and the sea gets the
+   colour of water. Beside the world, the map goes on in what becomes of its sea. */
 .qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container {
   background: #8eb6eb;
 }
@@ -158,10 +162,10 @@
   filter: brightness(0.63) contrast(5.3) sepia(1) hue-rotate(175deg) saturate(1.5);
 }
 .dark .qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container {
-  background: #2d394d;
+  background: #375c9f;
 }
 .dark .qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
-  filter: brightness(2.4) contrast(1.9) sepia(1) hue-rotate(178deg) saturate(1.7);
+  filter: brightness(3.2) contrast(3) sepia(1) hue-rotate(180deg) saturate(3.4) brightness(0.88);
 }
 .qn-picture .qn-atlas-map .qn-map-photo .leaflet-container {
   background: #003a4e;

@@ -14,6 +14,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Search, ExternalLink, Loader2 } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { isStill } from "../lib/still.js";
 import { GRID, cellMiddle } from "../lib/stream/mapGrid.js";
 
 // Keyless on purpose. Carto's basemaps, used here before, now answer every request
@@ -126,6 +127,7 @@ const wrapLng = (lng) => round4(((((lng + 180) % 360) + 360) % 360) - 180);
  *   something is (the viewers of a stream, see lib/stream/mapGrid.js).
  * @param {{top:number,right:number,bottom:number,left:number}} [props.margin] How much room (px) there has to be
  *   around the chessboard, or around what was guessed.
+ * @param {number} [props.flight] It flies to what was guessed, for so many seconds (instead of being there at once).
  * @param {string} [props.className] Sizing classes (must give the map a height).
  */
 export default function LeafletMap({
@@ -140,6 +142,7 @@ export default function LeafletMap({
   mapillary = false,
   grid = false,
   margin = null,
+  flight = 0,
   className = "",
 }) {
   const { t } = useI18n();
@@ -299,7 +302,7 @@ export default function LeafletMap({
             });
         if (showLines && ans) {
           const look = g.face
-            ? { weight: 6, dashArray: "4 14", opacity: 0.95 }
+            ? { weight: 6, dashArray: "4 14", opacity: 0.95, className: "qn-map-way" }
             : { weight: 2, dashArray: "4 6", opacity: 0.6 };
           L.polyline([ll, ans], { color, ...look }).addTo(layer);
         }
@@ -323,13 +326,15 @@ export default function LeafletMap({
       const room = marginRef.current;
       map.options.zoomSnap = room ? 0 : 1; // (with a margin of its own, it can be exact)
       if (room) map.invalidateSize({ pan: false }); // (names that have come below it have made it lower just now)
-      map.fitBounds(L.latLngBounds(pts).pad(room ? 0 : 0.3), { maxZoom: 6, ...(room && clearOf(room)), ...move });
+      const how = { maxZoom: 6, ...(room && clearOf(room)), ...move };
+      if (flight && !isStill()) map.flyToBounds(pts, { ...how, duration: flight });
+      else map.fitBounds(L.latLngBounds(pts).pad(room ? 0 : 0.3), how);
       didCenterRef.current = true;
     } else if (!steady && !didCenterRef.current && pts.length) {
       map.setView(pts[0], Math.max(map.getZoom(), 4), move);
       didCenterRef.current = true;
     }
-  }, [answer, guesses, showLines, steady]);
+  }, [answer, guesses, showLines, steady, flight]);
 
   // Place search via the free OpenStreetMap Nominatim service (submit-driven to
   // respect the ~1 req/s usage policy; the browser sends a Referer for them).

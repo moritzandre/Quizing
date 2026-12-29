@@ -18,7 +18,6 @@ import Ask from "./Ask.jsx";
 import { ROWS, SHAPE } from "./atlas.js";
 import Fit from "./Fit.jsx";
 import Plates from "./Plates.jsx";
-import Solution from "./Solution.jsx";
 import { mapSizes } from "./sizes.js";
 
 /** From here on the question has enough width beside the map. */
@@ -74,7 +73,6 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
   const walk = street && !board && !revealed;
   const place = reveal?.answer?.lat != null ? reveal.answer : null;
   const near = voices.filter((one) => one.off != null);
-  const caption = beside && place?.name;
   return (
     <Fit sizes={mapSizes(beside)} again={again}>
       <div
@@ -86,7 +84,7 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
             key="ask"
             text={q.q}
             labels={labels}
-            answer={beside ? null : place?.name || null}
+            answer={place?.name || null}
             className="min-w-0 flex-1 group-data-side/fit:flex-none"
           />
           {street && board && (
@@ -99,10 +97,10 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
           )}
         </Glide>
         <div className="qn-atlas-place">
-          <div className="qn-atlas relative">
+          <div className="qn-atlas relative" data-free={revealed ? "" : undefined}>
             <div
               data-loose
-              data-ruler={board && !revealed}
+
               className="qn-atlas-map absolute inset-0 isolate overflow-hidden rounded-[1.75rem] border-4 border-white dark:border-stone-700"
             >
               {walk ? (
@@ -117,23 +115,18 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
                   showLines={revealed}
                   tileLayer={q.tileLayer}
                   grid={board && !revealed}
-                  margin={
-                    revealed
-                      ? margin(PIN + (caption ? 6.75 : 0.5), 3, near.length ? 6.5 : 1.5)
-                      : margin(RULER.high, RULER.wide, 0)
-                  }
+                  margin={revealed ? margin(PIN + 0.5, 3, near.length ? 6.75 : 1.5) : margin(RULER.high, RULER.wide, 0)}
                   className="h-full w-full"
                 />
               )}
               {board && <Ruler gone={revealed} />}
             </div>
-            {caption && <Solution text={caption} className="absolute! inset-x-4 top-3 w-fit" />}
             {near.length > 0 && (
               <Plates
                 voices={near}
                 says={(one) => t("show.stage.km", { n: writeNumber(Math.round(one.off), lang) })}
-                faces={!beside}
-                className="absolute! inset-x-3 bottom-6 [--names:1]" // (below them it says whose map this is)
+                after="2s"
+                className="absolute! inset-x-3 bottom-7 [--names:1]"
               />
             )}
           </div>

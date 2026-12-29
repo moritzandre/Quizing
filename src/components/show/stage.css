@@ -70,6 +70,15 @@ html .leaflet-container {
 .qn-seat .leaflet-container img.leaflet-tile {
   mix-blend-mode: normal;
 }
+/* (nobody can press anything on a stage) */
+.qn-stage .leaflet-control-zoom {
+  display: none;
+}
+/* The ways from the guesses to the truth only come with the faces: during the flight, they would get as much thicker as the
+   map gets larger. */
+.qn-map-way {
+  animation: qn-veil 0.5s 1.6s backwards;
+}
 /* (Leaflet gives every picture among its markers the width it comes with, and a hat would no longer fit its head) */
 .qn-stage .leaflet-container .leaflet-marker-pane img {
   width: revert-layer;
