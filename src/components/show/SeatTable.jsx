@@ -74,7 +74,14 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const audible = useAudible();
   const [off, turnOff] = useMute();
   const { volume, hide, gap, veil } = kept;
-  const sound = { off, asleep: !audible, volume, turnOff, turnTo: (to) => keep({ volume: to }) };
+  const asked = present?.qKey;
+  const [mute, setMute] = useState(null); // the question whose clip stays silent here until somebody clicks
+  const isMute = mute !== null && mute === asked;
+  const sound = {
+    ...{ off, asleep: !audible || isMute, volume },
+    turnOff: (yes) => (setMute(null), turnOff(yes)),
+    turnTo: (to) => keep({ volume: to }),
+  };
   useEffect(() => setLoudness(volume), [volume]);
   const heard = useMemo(
     () => (live && volume < 1 ? { ...room, live: { ...live, volume: live.volume * volume } } : room),
@@ -82,7 +89,6 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   );
   // The stage notices what happens in the game, and it is heard here; but not a second time what our own pad has
   // played already: our press of the buzzer, and that we were wrong.
-  const asked = present?.qKey;
   const holder = useRef({}); // whoever has had the buzzer last
   if (state?.lockedBy) holder.current = { id: state.lockedBy, asked };
   const announce = (kind, detail) => {
@@ -111,7 +117,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const check = useSeatCheck(kept, keep, deviceId);
   const [torn, setTorn] = useState(null); // the question whose clip can't be played here
   const isTorn = torn !== null && torn === asked;
-  const hears = audible && !off && volume > 0 && !isTorn && (check.heard ?? !early);
+  const hears = audible && !isMute && !off && volume > 0 && !isTorn && (check.heard ?? !early);
   useEffect(() => {
     const id = setTimeout(() => tell({ sound: hears }), SETTLED);
     return () => clearTimeout(id);
@@ -123,7 +129,8 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const picture = { link: room.pictureLink, gap, onGap: (yes) => keep({ gap: yes }) };
   // (in the game, this one says which question we have)
   const opening = useOpening(room);
-  const failed = (what) => what === "clip" && setTorn(asked ?? null);
+  const failed = (what) => ({ clip: setTorn, click: setMute })[what]?.(asked ?? null);
+  const sounds = () => (setMute(null), opening.heard());
 
   /* ---- how it ended ---- */
   const [result, setResult] = useState(null);
@@ -183,7 +190,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
             loud={!off && !away}
             cues={announce}
             covered={opening.covered}
-            on={{ ...opening, failed }}
+            on={{ ...opening, heard: sounds, failed }}
           />
           <Swap
             id={early ? "lobby" : "stage"}

@@ -129,6 +129,23 @@ describe("what time it is at the host's", () => {
       }
   });
 
+  it("is found again with the next tap, whoever's clock was put right and in whichever direction", () => {
+    for (const whose of ["turnClock", "turnHostsClock"])
+      for (const by of [1500, -1500]) {
+        const guest = meet({ clock: 700, ways: [40, 55, 90, 45] });
+        for (let i = 0; i < 6; i++) {
+          guest.tap();
+          vi.advanceTimersByTime(10_000);
+        }
+        guest[whose](by);
+        vi.advanceTimersByTime(9000);
+        guest.tap();
+        vi.advanceTimersByTime(1000);
+        expect(guest.wrong(), `${whose} ${by}`).toBeLessThanOrEqual(30);
+        vi.clearAllTimers();
+      }
+  });
+
   it("isn't lost when the host's clock was hours ahead and is put right, and nobody waits longer than before", () => {
     const guest = meet({ clock: 0, ways: [20] });
     vi.advanceTimersByTime(10_000);

@@ -45,6 +45,8 @@ const WHO = [1, 1];
 const LONGEST = 60000;
 /** After this long (ms) without a tick the device must have been asleep. */
 const NAP = 5000;
+/** So much (ms) two clocks may drift apart by themselves while we remember what they said. */
+const DRIFT = 20;
 
 /** Adds something to a list that only knows the last so many. */
 const keep = (list, one, most) => list.push(one) > most && list.shift();
@@ -80,7 +82,7 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   // say that). The quickest one is the most exact. (Only the latest count: a clock may be put right in the middle of an
   // evening.)
   const trips = []; // how long the last taps took until they were confirmed (ms)
-  const gaps = []; // our clock minus what the last heartbeats said
+  let gaps = []; // our clock minus what the last heartbeats said
   lock?.lose(); // (it may have been in a room before)
 
   /** One of the ways that are open, another one every time (in a list, which may be empty). */
@@ -126,7 +128,13 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
         const entry = unconfirmed.get(id);
         const lay = Number(msg.lay?.[i]) || 0;
         // (not one that was sent again: which of the two has arrived?)
-        if (entry && entry.saidAt - entry.since < 50) keep(trips, Math.max(0, now - entry.saidAt - lay), 8);
+        if (entry && entry.saidAt - entry.since < 50) {
+          const trip = Math.max(0, now - entry.saidAt - lay);
+          keep(trips, trip, 8);
+          // This heartbeat can't have been on its way for longer than that. So if an earlier one seems to have been quicker by
+          // more, a clock was put right in between, and what it said doesn't count any more.
+          gaps = gaps.filter((gap) => !(gap < now - at - trip - DRIFT));
+        }
         entry?.onArrived?.();
         unconfirmed.delete(id);
       }
