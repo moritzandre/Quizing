@@ -44,7 +44,7 @@ const STEPS = [
 const fromTheMiddle = (list) => list.reduce((row, one, i) => (i % 2 ? [one, ...row] : [...row, one]), []);
 
 /** One of them on their step. */
-function Step({ player, won, up, zoom, head, pixel, width, high, every }) {
+function Step({ player, won, up, zoom, soft, own, head, width, high, every }) {
   const { place, score, name } = player;
   const { metal, edge } = STEPS[place];
   const { type, numbered } = scoreOnStep(score, width, high);
@@ -66,14 +66,14 @@ function Step({ player, won, up, zoom, head, pixel, width, high, every }) {
             }}
           />
           <div
-            className="qn-prize relative flex items-end justify-center"
+            className={`qn-prize relative flex items-end justify-center ${soft ? "[&_canvas]:[image-rendering:auto]!" : ""}`}
             style={{
               width: rem(TROPHY.w * zoom),
               height: rem(TROPHY.h * zoom),
               marginBottom: rem(-TROPHY.foot * zoom),
             }}
           >
-            <AvatarGlobe {...player} zoom={pixel(zoom)} wait={up + 1.1} every={every} />
+            <AvatarGlobe {...player} zoom={zoom * own} wait={up + 1.1} every={every} />
           </div>
         </>
       ) : (
@@ -114,20 +114,19 @@ function Step({ player, won, up, zoom, head, pixel, width, high, every }) {
 /**
  * @param {object} props
  * @param {Array<{id: string, name: string, score: number, color?: string, emoji?: string}>} props.standings
- * @param {{w: number, h: number}} props.space the stage, in pixels on the screen
- * @param {(zoom: number) => number} props.pixel how many of its own pixels the page needs for `zoom` of those (the winner's
- *   trophy is a painting, and doesn't go by the size of the type)
+ * @param {{w: number, h: number}} props.space the stage, in the pixels that viewers have
+ * @param {number} [props.own] one of those, in the page's own (the winner's trophy is a painting, and doesn't go by the
+ *   size of the type)
+ * @param {number} [props.fine] and so many of the screen's (see podium.js)
  */
-export default function Podium({ standings, space, pixel }) {
+export default function Podium({ standings, space, own = 1, fine = 1 }) {
   const { t } = useI18n();
   const [cheering, setCheering] = useState(false);
   const ranked = rankStandings(standings);
   const winners = leadersOf(ranked);
   const draw = ranked.length > 1 && !winners.length;
-  const { count, zoom, head, heights, width, beside, left } = podiumFor(ranked, winners.length, {
-    w: space.w,
-    h: space.h - SIGN,
-  });
+  const room = { w: space.w, h: space.h - SIGN };
+  const { count, zoom, soft, head, heights, width, beside, left } = podiumFor(ranked, winners.length, room, fine);
   const steps = ranked.slice(0, count);
 
   // when whose step comes up (s): the last place first
@@ -156,8 +155,9 @@ export default function Podium({ standings, space, pixel }) {
                   won={winners.includes(one)}
                   up={turn(one.place)}
                   zoom={zoom}
+                  soft={soft}
+                  own={own}
                   head={head}
-                  pixel={pixel}
                   width={width}
                   high={heights[one.place]}
                   every={12 + steps.indexOf(one)}

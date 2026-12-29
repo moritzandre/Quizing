@@ -74,7 +74,7 @@ export default function SeatStage({ room, on, scale, ...more }) {
     fit: (question) => <Fitted again={contentOf(present, now)}>{question}</Fitted>,
     end: (
       <LikeViewers scale={scale}>
-        {(space, pixel) => <Podium standings={room.live?.standings ?? []} space={space} pixel={pixel} />}
+        {(space, fine) => <Podium standings={room.live?.standings ?? []} space={space} fine={fine} />}
       </LikeViewers>
     ),
   };

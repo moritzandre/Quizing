@@ -60,10 +60,7 @@ export default function BigStage({ room, loud, scale, flying, covered, instead }
         </div>,
       ];
     if (stage === "end")
-      return [
-        "end",
-        <Podium key="end" standings={live?.standings ?? []} space={space} pixel={(zoom) => zoom / scale} />,
-      ];
+      return ["end", <Podium key="end" standings={live?.standings ?? []} space={space} own={1 / scale} />];
     if (stage === "board" && present.board) return [`board-${ri}`, <Board key={ri} board={present.board} />];
     if (stage !== "question") return [`intro-${ri}`, <Intro key={ri} room={room} wide={wide} />];
     const at = +qKey.split("-")[2];

@@ -55,10 +55,10 @@ describe("the standings", () => {
 });
 
 describe("the podium", () => {
-  const stand = (places, box) => {
+  const stand = (places, box, fine) => {
     const draw = places.length > 1 && places.every((place) => !place);
     const ranked = places.map((place) => ({ place }));
-    return podiumFor(ranked, draw ? 0 : places.filter((place) => !place).length, room(box));
+    return podiumFor(ranked, draw ? 0 : places.filter((place) => !place).length, room(box), fine);
   };
 
   test("the winner's trophy is a large one, and everybody else can be read", () => {
@@ -83,6 +83,21 @@ describe("the podium", () => {
     const { count, left } = stand([0, 0, 0, 0, 0, 0], WIDE[0]);
     expect(count).toBe(0);
     expect(left).toEqual(room(WIDE[0]));
+  });
+
+  test("a trophy is as large as it is drawn, however fine the screen is: it stays on its step, and below the sign", () => {
+    const box = [1192, 740];
+    // (viewers, and guests at desks and on phones)
+    for (const fine of [1, 0.315, 0.61, 0.63, 0.83, 0.945, 1.22, 1.5, 3])
+      for (const places of [[0], [0, 1, 2], [0, 1, 2, 3, 4, 5, 6], [0, 0, 0, 3, 4]]) {
+        const { zoom, soft, heights, width } = stand(places, box, fine);
+        const at = `${places} at ${fine}`;
+        if (soft) expect(fine, at).not.toBe(1);
+        else expect(zoom * fine, at).toBeCloseTo(Math.round(zoom * fine), 5);
+        expect(zoom, at).toBeGreaterThanOrEqual(1.5);
+        expect(80 * zoom + 76 + heights[0] + 24, at).toBeLessThanOrEqual(room(box).h);
+        if (places[1] === 0) expect(84 * zoom, at).toBeLessThanOrEqual(width + 12);
+      }
   });
 
   test("on a narrow step the score matters more than the place", () => {

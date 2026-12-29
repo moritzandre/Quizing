@@ -21,9 +21,9 @@ const ABOVE = 24 + 56;
 /**
  * @param {object} props
  * @param {number} props.scale see StageFrame.jsx
- * @param {(space: {w: number, h: number}, pixel: (zoom: number) => number, smaller: number) => import("react").ReactNode}
- *   props.children `space` = the stage, and `pixel(zoom)` = a pixel of a painting that would like to be `zoom` of the
- *   stage's: whole ones on the screen, or it wouldn't look right. `smaller` = so many times smaller all of it gets
+ * @param {(space: {w: number, h: number}, fine: number, smaller: number) => import("react").ReactNode} props.children
+ *   `space` = the stage; `fine` = so many pixels of the screen are in one of its own; `smaller` = so many times smaller
+ *   all of it gets
  */
 export default function LikeViewers({ scale, children }) {
   const { w, h } = useWindowSize();
@@ -39,10 +39,10 @@ export default function LikeViewers({ scale, children }) {
     resized.observe(el);
     return () => resized.disconnect();
   }, []);
-  const px = (scale * (window.devicePixelRatio || 1)) / times;
+  const fine = (scale * (window.devicePixelRatio || 1)) / times;
   return (
     <div ref={box} data-page className="qn-picture relative flex min-h-0 flex-1 flex-col" style={{ zoom: 1 / times }}>
-      {children(space, (zoom) => Math.max(1, Math.floor(zoom * px + 0.01)) / px, times)}
+      {children(space, fine, times)}
     </div>
   );
 }
