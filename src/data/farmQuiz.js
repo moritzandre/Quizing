@@ -483,11 +483,7 @@ function build(lang) {
                 ["Würfel", "Hühnerbrühe", "Kartoffel", "Wirbelsturm"],
                 "Augen (in der Brühe sind es Fettaugen)",
               )
-            : linked(
-                "f6d",
-                ["Peacock feather", "Potato", "Needle", "Hurricane"],
-                "Eyes (each of them has at least one)",
-              ),
+            : linked("f6d", ["Peacock feather", "Potato", "Needle", "Hurricane"], "Eyes (each has at least one)"),
           linked(
             "f6e",
             de ? ["Napoleon", "Babe", "Rudi Rüssel", "Miss Piggy"] : ["Napoleon", "Wilbur", "Babe", "Miss Piggy"],
@@ -515,8 +511,8 @@ function build(lang) {
           {
             id: "f7b",
             q: t(
-              "Den Ort gibt es wirklich, und er hat sogar eine eigene U-Bahn-Station: Wo liegt Gorgonzola?",
-              "It's a real town, and it even has its own metro station: Where is Gorgonzola?",
+              "Hier hält sogar die U-Bahn: Wo liegt Gorgonzola?",
+              "You can even get there by metro: Where is Gorgonzola?",
             ),
             name: t("Gorgonzola (bei Mailand)", "Gorgonzola (near Milan)"),
             lat: 45.53,
@@ -526,8 +522,8 @@ function build(lang) {
           {
             id: "f7c",
             q: t(
-              "Nach diesem Dorf heißen die weißen Pferde, die in Wien Ballett tanzen: Wo liegt Lipica?",
-              "Vienna's dancing white horses are named after this village: Where is Lipica?",
+              "Wiens tanzende Pferde heißen nach diesem Dorf: Wo liegt Lipica?",
+              "Vienna's dancing horses are named after this village: Where is Lipica?",
             ),
             name: t("Lipica (Slowenien), Heimat der Lipizzaner", "Lipica (Slovenia), home of the Lipizzaners"),
             lat: 45.67,
@@ -537,8 +533,8 @@ function build(lang) {
           {
             id: "f7d",
             q: t(
-              "Ziege, Kaninchen und Katze heißen nach dieser Stadt. Nur sie selbst heißt heute anders: Wo lag Angora?",
-              "A goat, a rabbit and a cat are named after this city, but the city itself has changed its name: Where was Angora?",
+              "Ziege und Katze heißen noch so, die Stadt nicht mehr: Wo lag Angora?",
+              "Its goats and cats kept the name, the city didn't: Where was Angora?",
             ),
             name: t("Ankara, die Hauptstadt der Türkei", "Ankara, the capital of Turkey"),
             lat: 39.93,
@@ -548,7 +544,7 @@ function build(lang) {
           {
             id: "f7e",
             q: t(
-              "Hier heißt nicht nur der Pfeffer so, sondern auch die Hauptstadt: Wo liegt Cayenne?",
+              "Nicht nur ein Pfeffer, auch eine Hauptstadt: Wo liegt Cayenne?",
               "It isn't only a pepper, it's a capital as well: Where is Cayenne?",
             ),
             name: t("Cayenne (Französisch-Guayana)", "Cayenne (French Guiana)"),
@@ -801,12 +797,12 @@ function build(lang) {
             minPoints: 10,
             hints: [
               t(
-                "1783 flog ich mit einem Heißluftballon über Versailles, und der König sah zu.",
-                "In 1783, I went up over Versailles in a hot-air balloon while the king looked on.",
+                "1783 flog ich im Heißluftballon über Versailles, und der König sah zu.",
+                "In 1783, I flew over Versailles in a balloon while the king looked on.",
               ),
               t(
-                "Man hält mich für dumm. Dabei merke ich mir fünfzig Gesichter, und das zwei Jahre lang.",
-                "People think I'm dim. But I can remember fifty faces, and for two years at that.",
+                "Von wegen dumm: Ich merke mir fünfzig Gesichter zwei Jahre lang.",
+                "People call me dim, but I remember fifty faces for two years.",
               ),
               t("1996 kam ich in Schottland als Kopie zur Welt.", "In 1996, I was born in Scotland as a copy."),
               t(
@@ -827,7 +823,7 @@ function build(lang) {
             hints: [
               t("Mich gab es auch von Porsche.", "Porsche used to make me as well."),
               t(
-                "Ferruccio Lamborghini wurde mit mir reich. Erst danach kamen die Sportwagen.",
+                "Mit mir wurde Ferruccio Lamborghini reich, noch vor den Sportwagen.",
                 "I made Ferruccio Lamborghini rich. The sports cars came later.",
               ),
               t(
@@ -877,15 +873,15 @@ function build(lang) {
                 "In 1995, I grew in space, on board a space shuttle.",
               ),
               t(
-                "Ein König soll Soldaten neben mich gestellt haben, damit man mich für kostbar hält und stiehlt.",
-                "Legend has it that a king put soldiers next to me, so that people would think me precious and steal me.",
+                "Ein König soll Soldaten neben mich gestellt haben, damit man mich stiehlt.",
+                "They say a king put soldiers around me so that people would steal me.",
               ),
               t(
                 "In Frankreich bin ich ein Apfel, dabei hing ich nie an einem Baum.",
                 "In France I'm an apple, though I never hung on a tree.",
               ),
               t(
-                "Die dümmsten Bauern sollen die dicksten von mir haben.",
+                "Wer nur auf dem Sofa liegt, wird nach mir benannt.",
                 "People who never leave the sofa are named after me.",
               ),
               t("Püree, Puffer, Pommes: alles ich.", "Mash, crisps, chips, wedges: all me."),
