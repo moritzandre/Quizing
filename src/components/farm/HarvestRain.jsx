@@ -67,15 +67,19 @@ export default function HarvestRain({ count }) {
     const { sways, turns, side, turn, long, pull = "linear" } = WAYS[way];
     const near = scale > 1.3 ? 1 : scale < 0.9 ? -1 : 0; // what is nearer is bigger, and passes by faster
     const own = 0.8 + ((i * 41) % 13) / 30; // nobody keeps time with anybody else
-    const seconds = [duration * long * (1 - near * 0.14), side * own, turn * own];
+    const [fall, ...rest] = [duration * long * (1 - near * 0.14), side * own, turn * own];
+    const early = [(i % 7) * 0.4, (i % 5) * 0.5]; // … and nobody begins at the beginning
+    // whoever is down has done enough: below the edge a hundred pieces on the move keep the browser as busy as above it
+    const times = rest.map((s, k) => Math.ceil((early[k] + delay + fall) / s));
     return {
       ...falling(fileOf(picture), picture.width, picture.height, Math.max(2, px + near)),
       "--sways": sways,
       "--turns": turns,
       "--around": i % 4 > 1 ? "normal" : "reverse",
       "--pull": pull,
-      animationDuration: seconds.map((s) => `${s.toFixed(2)}s`).join(),
-      animationDelay: `${delay}s,${(i % 7) * -0.4}s,${(i % 5) * -0.5}s`,
+      animationDuration: [fall, ...rest].map((s) => `${s.toFixed(2)}s`).join(),
+      animationDelay: [delay, ...early.map((s) => -s)].map((s) => `${s}s`).join(),
+      animationIterationCount: [1, ...times].join(),
     };
   };
   return <Rain count={count} look={look} />;
