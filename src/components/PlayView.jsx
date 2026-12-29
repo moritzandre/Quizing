@@ -1851,7 +1851,7 @@ export default function PlayView({ game: saved, setGame, onExit, room, show = nu
       )}
 
       {recap && (
-        <Overlay className={`qn-app-bg qn-veil z-50 flex flex-col overflow-y-auto px-6 py-10 ${BESIDE}`}>
+        <Overlay alone className={`qn-app-bg qn-veil z-50 flex flex-col overflow-y-auto px-6 py-10 ${BESIDE}`}>
           <Backdrop />
           <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col">
             <h2 className="qn-headline mb-1 text-center text-3xl font-bold tracking-tight farm:mb-3.5">

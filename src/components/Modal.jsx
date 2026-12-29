@@ -3,7 +3,8 @@
    --------------------------------------------------------------------
    Rises up, closes on Escape and on a tap beside it, and leaves with a move
    as well (ghost.js). What it is about and its buttons stay in sight, only
-   what is in between scrolls. `Overlay` is a whole screen on top of the page.
+   what is in between scrolls. `Overlay` is a whole screen on top of the page;
+   if it is there `alone`, whatever it covers can't be reached.
    ==================================================================== */
 
 import { Component, createRef, useId } from "react";
@@ -15,13 +16,21 @@ import { IconButton, cardCls, prefersReducedMotion } from "./ui.jsx";
 /** Something laid over the page that doesn't just vanish when it is closed. */
 export class Overlay extends Component {
   root = createRef();
+  covered = [];
 
   componentDidMount() {
     window.addEventListener("keydown", this.onKey);
+    if (!this.props.alone) return;
+    // The button that has brought it still has the focus, and Enter would press it again, although nobody can see it
+    const el = this.root.current;
+    this.covered = [...el.parentNode.children].filter((other) => other !== el && !other.inert);
+    for (const other of this.covered) other.inert = true;
   }
 
   componentWillUnmount() {
     window.removeEventListener("keydown", this.onKey);
+    for (const other of this.covered) other.inert = false;
+    this.covered = [];
     const el = this.root.current;
     if (!el || prefersReducedMotion()) return;
     const home = el.parentNode;
