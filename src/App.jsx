@@ -18,6 +18,7 @@ import { emitCue } from "./lib/cues.js";
 import { beforeForgetting, onForgotten } from "./lib/forget.js";
 import { keepUp, startOver } from "./lib/keepUp.js";
 import { DEPARTURE } from "./lib/launch.js";
+import { readQuiz } from "./lib/readQuiz.js";
 import { alwaysMove } from "./lib/still.js";
 import { uid, deepClone, str, normalizeQuiz, normalizeGame, nextNonEmpty, summarizeGame } from "./lib/model.js";
 import { SAMPLE } from "./data/sampleQuiz.js";
@@ -413,20 +414,16 @@ function App() {
     if (draft) go({ name: "builder", draft });
   };
 
-  /** Add a quiz from its JSON (a file, or what an AI wrote). Returns the title or null. */
-  const importQuiz = (json) => {
-    try {
-      const parsed = JSON.parse(json);
-      const quiz = normalizeQuiz(parsed?.quiz ?? parsed);
-      if (!quiz || !quiz.rounds.length) return null;
-      quiz.id = uid();
-      quiz.sample = false;
-      persistQuizzes([...quizzes, quiz]);
-      backupQuiz(quiz);
-      return quiz.title || t("builder.untitledQuiz");
-    } catch {
-      return null;
-    }
+  /** Add a quiz out of a file, or out of what an AI has answered. Returns it, or null if there is none in it. */
+  const importQuiz = (text) => {
+    const { quiz } = readQuiz(text, lang);
+    if (!quiz) return null;
+    quiz.id = uid();
+    quiz.sample = false;
+    quiz.title ||= t("builder.untitledQuiz");
+    persistQuizzes([...quizzes, quiz]);
+    backupQuiz(quiz);
+    return quiz;
   };
 
   // only if it takes a moment
@@ -532,6 +529,7 @@ function App() {
                     <ShowAccount show={show} room={room} quizzes={allQuizzes} />
                   ) : null
                 }
+                onImport={importQuiz}
                 onStart={({ quiz, players, show: asShow }) => startGame(quiz, players, "solo", asShow)}
                 onResume={() => go({ name: "play" })}
                 onBack={home}

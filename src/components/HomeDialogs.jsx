@@ -3,10 +3,11 @@
    host here (sign in, let somebody else in)
    ==================================================================== */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LayoutTemplate, Loader2, LogIn, ShieldCheck, Sparkles, UserPlus } from "lucide-react";
 import { AI_SCHEMA_HELP, QUIZ_TEMPLATES } from "../data/templates.js";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { newsOf, readQuiz } from "../lib/readQuiz.js";
 import Modal from "./Modal.jsx";
 import PromptBox from "./PromptBox.jsx";
 import { Button, FOCUS, inputCls } from "./ui.jsx";
@@ -17,7 +18,7 @@ const introCls = "text-sm text-stone-500 dark:text-stone-400";
 const Outcome = ({ msg }) =>
   msg && (
     <p
-      className={`qn-arrive mt-2 text-sm ${msg.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+      className={`qn-arrive mt-2 text-sm text-pretty ${msg.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
     >
       {msg.text}
     </p>
@@ -48,44 +49,78 @@ export function TemplateModal({ onClose, onPick }) {
 }
 
 /**
- * Copy a generation prompt for an LLM, then paste the returned JSON to import it.
- * @param {{onClose: () => void, onImport: (json: string) => (string|null)}} props `onImport`
- *   returns the new quiz's title, or null when it couldn't use the text.
+ * Copy a prompt for an AI, then paste what it has answered.
+ * @param {object} props
+ * @param {() => void} props.onClose
+ * @param {(text: string) => ?object} props.onImport adds the quiz that is in it and returns it, or null if there is none
+ * @param {() => void} [props.onDone] nothing was missing, so there is nothing more to say. Without it, the dialog stays
+ * @param {string} [props.title]
+ * @param {string} [props.intro] what to do with the prompt
+ * @param {string} [props.prompt]
+ * @param {string} [props.hint] in the field for the answer
+ * @param {boolean} [props.secret] nobody can read the answer here: it is full of solutions
+ * @param {React.ReactNode} [props.children] above the prompt
  */
-export function AiModal({ onClose, onImport }) {
-  const { t } = useI18n();
+export function AiModal({
+  onClose,
+  onImport,
+  onDone,
+  title,
+  intro,
+  prompt = AI_SCHEMA_HELP,
+  hint,
+  secret = false,
+  children,
+}) {
+  const { t, lang } = useI18n();
+  const answer = useRef(null);
   const [text, setText] = useState("");
-  const [msg, setMsg] = useState(null);
+  const [went, setWent] = useState({ added: null, wrong: "" });
   const doImport = () => {
-    const title = onImport(text.trim());
-    setMsg(title ? { ok: true, text: t("ai.added", { title }) } : { ok: false, text: t("ai.invalid") });
+    // (the example in it would become a quiz)
+    const isPrompt = text.includes(prompt.slice(0, prompt.indexOf("\n")));
+    const quiz = isPrompt ? null : onImport(text);
+    const wrong = isPrompt ? t("ai.isPrompt") : newsOf(readQuiz(text, lang), t, lang);
+    if (!wrong && onDone) return onDone();
+    setWent({ added: quiz, wrong });
+    if (quiz) setText("");
+    else answer.current.select(); // (so the next one takes its place)
   };
   return (
     <Modal
-      title={t("ai.title")}
+      title={title ?? t("ai.title")}
       icon={Sparkles}
       onClose={onClose}
       foot={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {t("common.done")}
-          </Button>
-          <Button onClick={doImport} disabled={!text.trim()}>
-            <Sparkles size={16} /> {t("ai.import")}
-          </Button>
-        </>
+        // (what comes of it is said beside the button: below the field, nobody would see it in a low window)
+        <div className="w-full">
+          <div role="status" className="not-empty:-mt-2 not-empty:mb-3">
+            <Outcome msg={went.added && { ok: true, text: t("ai.added", { title: went.added.title }) }} />
+            <Outcome msg={went.wrong && { ok: false, text: went.wrong }} />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              {t("common.done")}
+            </Button>
+            <Button onClick={doImport} disabled={!text.trim()}>
+              <Sparkles size={16} /> {t("ai.import")}
+            </Button>
+          </div>
+        </div>
       }
     >
-      <p className={`mb-2 ${introCls}`}>{t("ai.intro")}</p>
-      <PromptBox text={AI_SCHEMA_HELP} />
+      {children}
+      <p className={`mb-2 ${introCls}`}>{intro ?? t("ai.intro")}</p>
+      <PromptBox text={prompt} />
       <textarea
+        ref={answer}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={t("ai.pastePlaceholder")}
+        placeholder={hint ?? t("ai.pastePlaceholder")}
+        spellCheck={false}
         rows={5}
-        className={`mt-3 block ${inputCls}`}
+        className={`mt-3 block ${inputCls} ${secret && text ? "[-webkit-text-security:disc]" : ""}`}
       />
-      <Outcome msg={msg} />
     </Modal>
   );
 }

@@ -22,6 +22,7 @@ import { LanguageToggle, useI18n } from "../i18n/I18nProvider.jsx";
 import { seasonGreeting } from "../lib/edition.js";
 import { countQuestions, exportQuiz } from "../lib/model.js";
 import { storage } from "../lib/storage.js";
+import { newsOf, readQuiz } from "../lib/readQuiz.js";
 import { useEdition } from "./EditionProvider.jsx";
 import Glide from "./Glide.jsx";
 import { AdminGrantModal, AiModal, TemplateModal } from "./HomeDialogs.jsx";
@@ -162,7 +163,7 @@ function QuizCard({ quiz, n, onPlay, onEdit, onDuplicate, onDelete }) {
  * @param {boolean} props.backendDown The player database can't be reached.
  * @param {boolean} props.showOpen A streamer's show is open.
  * @param {() => void} props.onStudio Into the studio, where a show is prepared.
- * @param {(json: string) => (string|null)} props.onImport Returns the new quiz's title, or null
+ * @param {(text: string) => ?object} props.onImport Returns the new quiz, or null
  *   when the text isn't a quiz.
  */
 export default function HomeView({
@@ -184,15 +185,15 @@ export default function HomeView({
   onLeaderboard,
   onAdmin,
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const fileRef = useRef(null);
-  const [badFile, setBadFile] = useState(false);
+  const [badFile, setBadFile] = useState(""); // what is wrong with it, or missing in it
   const [dialog, setDialog] = useState(null); // "template" | "ai" | "grant"
   const close = () => setDialog(null);
 
   useEffect(() => {
     if (!badFile) return;
-    const id = setTimeout(() => setBadFile(false), 5000);
+    const id = setTimeout(() => setBadFile(""), 10_000);
     return () => clearTimeout(id);
   }, [badFile]);
 
@@ -209,10 +210,10 @@ export default function HomeView({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setBadFile(!onImport(String(reader.result)));
-    reader.onerror = () => setBadFile(true);
-    reader.readAsText(file);
+    file.text().then(
+      (text) => setBadFile(onImport(text) ? newsOf(readQuiz(text, lang), t, lang) : t("home.importError")),
+      () => setBadFile(t("home.importError")),
+    );
   };
 
   return (
@@ -269,7 +270,7 @@ export default function HomeView({
             role="alert"
             className="qn-arrive mt-2 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-600 dark:bg-red-500/10 dark:text-red-400"
           >
-            {t("home.importError")}
+            {badFile}
           </p>
         )}
 
