@@ -361,6 +361,23 @@ describe("what has come of a question", () => {
     ).toEqual(["more"]);
   });
 
+  it("names the chat that came closest", () => {
+    const closest = (type, offs, mine = "host") => {
+      const results = offs.map(([login, said, off]) => ({ id: `chat:${login}`, pts: 0, said, off, ms: null }));
+      const room = roomAt(`revealed:${type}`, { way: "guests", mine, live: { reveal: { results } } });
+      return lineOf(room, { lang: "de" }).says.find((one) => one.id === "closestChat")?.vars;
+    };
+    const guesses = [
+      ["mara_plays", 80417, 10000],
+      ["jonas_live", 92000, 1583],
+    ];
+    expect(closest("number", guesses)).toEqual({ name: "Jonas's chat", value: "92.000 km" });
+    expect(closest("number", guesses, "ole")).toEqual({ name: "Jonas's chat", value: "92.000 km" }); // (who only watches)
+    expect(closest("map", [["elif_live", "", 141.01], ...guesses])).toEqual({ name: "Elif's chat", value: "141 km" });
+    expect(closest("number", guesses.slice(1))).toBeUndefined(); // (the only one is no news, nor are two alike)
+    expect(closest("number", [...guesses, ["elif_live", 88834, 1583]])).toBeUndefined();
+  });
+
   it("repeats a guess, and doesn't call it right or wrong", () => {
     const said = [{ value: 12000, share: null, counts: null }];
     const line = (lang) => lineOf(roomAt("revealed:number", { said }), { lang }).says[0];

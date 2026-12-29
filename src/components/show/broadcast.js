@@ -157,34 +157,45 @@ function bestChat({ ask, chats }) {
   return [say("bestChat", { name: best.name, share: String(best.share) }, { tone: "good" })];
 }
 
+/** … or which one came closest. (A chat that shares a row with its streamer hasn't guessed for itself.) */
+function closestChat({ reveal, show: { ask, chats } }, write) {
+  const [best, second] = (reveal?.results ?? [])
+    .filter(({ id, off }) => off !== null && chats.some((chat) => chat.id === id))
+    .sort((a, b) => a.off - b.off);
+  if (!second || best.off === second.off) return [];
+  const { name } = chats.find((chat) => chat.id === best.id);
+  const value = ask.phase === "map" ? write(Math.round(best.off), "km") : write(best.said, ask.unit);
+  return [say("closestChat", { name, value }, { tone: "good" })];
+}
+
 /** What has come of a question, one thing after the other. */
 function results(room, lang) {
   const { present, live, names } = room;
   const { ask, chats, late, voters, struck } = live.show;
   if (struck) return [say("struck")];
-  const write = (n) => writeNumber(n, lang);
+  const write = (n, unit) => [writeNumber(n, lang), unit].filter(Boolean).join(" ");
   const tooLate = !late ? [] : [late === 1 ? say("lateOne") : say("late", { n: write(late) })];
-  // (all the rest is said to those who have voted)
-  if (!chats.some(({ login }) => login === channelHere(room))) return voters ? bestChat(live.show) : [];
-  if (!voters) return tooLate;
+  const isOurs = chats.some(({ login }) => login === channelHere(room));
+  if (!voters) return isOurs ? tooLate : [];
   const guessed = GUESSES.includes(ask?.phase);
+  const best = guessed ? closestChat(live, write) : bestChat(live.show);
+  if (!isOurs) return best; // (all the rest is said to those who have voted)
   const only = chats.length === 1 ? chats[0].value : null;
   const measured = chats.filter((chat) => chat.share !== null);
   const right = measured.reduce((n, chat) => n + Math.round(chat.share * chat.voters), 0);
 
   const said = [];
   if (ask?.type === "crowdsays") said.push(say("voted", { n: write(voters) }));
-  else if (guessed && only !== null) {
-    const value = typeof only === "number" ? write(only) : only;
-    said.push(say("said", { value: [value, ask.unit].filter(Boolean).join(" ") }));
-  } else if (measured.length) {
+  else if (guessed && only !== null)
+    said.push(say("said", { value: typeof only === "number" ? write(only, ask.unit) : only }));
+  else if (measured.length) {
     // (the most votes may be right although most votes were wrong)
     const few = right < voters / 2 && !chats.some(knewIt);
     if (!right) said.push(say("rightNone", {}, { tone: "bad" }));
     else if (right === 1) said.push(say("rightOne", {}, { tone: "good" }));
     else said.push(say(few ? "rightFew" : "right", { n: write(right) }, { tone: few ? "bad" : "good" }));
-    said.push(...bestChat(live.show));
   }
+  said.push(...best);
   if (names?.qKey === present.qKey && names.first.length) {
     // (nobody is called the first who may not be it: somebody quicker may not want to be named)
     const id = guessed ? "closest" : "first";
