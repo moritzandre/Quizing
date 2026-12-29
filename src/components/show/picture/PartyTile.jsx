@@ -19,13 +19,22 @@ import Camera from "./Camera.jsx";
 import Mark from "./Mark.jsx";
 import Ring from "./Ring.jsx";
 import Room from "./Room.jsx";
-import { DUEL, EDGE, FACED, LOW, NARROW, ROOMY, STICKER, faceOn, kindOf, pointsSize } from "./tiles.js";
+import { CORNER, DUEL, EDGE, FACED, LOW, NARROW, THEIRS, faceOn, kindOf, plateHas, pointsSize } from "./tiles.js";
 import { useLeaving } from "./useLeaving.js";
 
 const ink = "text-stone-900 dark:text-stone-50";
 
-/** Points, wherever they are: the stars fly to it, and it counts up when they land. */
-export function Score({ who, size, className = "", style }) {
+const GAINS = {
+  above: "bottom-full left-1/2 -translate-x-1/2",
+  right: "left-full top-1/2 ml-2 -translate-y-1/2",
+  left: "right-full top-1/2 mr-2 -translate-y-1/2",
+};
+
+/**
+ * Points, wherever they are: the stars fly to it, and it counts up when they land. `gain` = on which side "+15" comes up
+ * (without one it doesn't, because there it would hide a name, a face or what the chat is to do).
+ */
+export function Score({ who, size, gain, className = "", style }) {
   if (who?.score == null) return null;
   return (
     <span
@@ -34,11 +43,13 @@ export function Score({ who, size, className = "", style }) {
       style={{ fontSize: size, ...style }}
     >
       <AnimatedNumber value={who.score} pop delay={POINTS_FLIGHT} />
-      <ScoreGain
-        value={who.score}
-        delay={POINTS_FLIGHT}
-        className="bottom-full left-1/2 -translate-x-1/2 text-[32px] [text-shadow:0_4px_0_rgb(0_0_0/0.35)]"
-      />
+      {gain && (
+        <ScoreGain
+          value={who.score}
+          delay={POINTS_FLIGHT}
+          className={`text-[32px] [text-shadow:0_4px_0_rgb(0_0_0/0.35)] ${GAINS[gain]}`}
+        />
+      )}
     </span>
   );
 }
@@ -128,7 +139,7 @@ function Side({ who, votes, size, points, mirrored }) {
         <Name who={who} size={size} className="max-w-full" />
         {who.asks && <Role size={34} />}
       </div>
-      <Score who={who} size={points} className="min-w-[1.1em] justify-center" />
+      <Score who={who} size={points} gain="above" className="min-w-[1.1em] justify-center" />
     </div>
   );
 }
@@ -162,10 +173,10 @@ function Wide({ person, chat, votes, height }) {
       <Face who={first} size={face} />
       <div className={`flex min-w-0 flex-1 ${low ? "items-center justify-between gap-3" : "flex-col items-start"}`}>
         <Name who={first} size={name} className="max-w-full" />
-        {first.asks ? <Role size={32} /> : <Score who={first} size={score} />}
+        {first.asks ? <Role size={32} /> : <Score who={first} size={score} gain={low ? null : "right"} />}
       </div>
       <div className={`flex shrink-0 ${low ? "items-center gap-3" : "flex-col items-end gap-1"}`}>
-        {second && <Score who={second} size={score} />}
+        {second && <Score who={second} size={score} gain={low ? null : "left"} />}
         <Said votes={votes} />
       </div>
       {second && <Face who={second} size={Math.round(face * 0.8)} />}
@@ -173,23 +184,17 @@ function Wide({ person, chat, votes, height }) {
   );
 }
 
-/** The points of a chat in a speech bubble: this is how they fit where its face doesn't. */
-const Bubble = ({ who, size }) => (
-  <span className="relative ml-auto inline-flex rounded-xl border-4 border-(--who) px-1 pt-0.5">
-    <Score who={who} size={size} />
-    <Stuck who={who} size={28} style={{ right: -12, bottom: -14 }} />
-  </span>
-);
-
 /** A narrow one: the name above, the points below. */
 function Narrow({ person, chat, votes, width }) {
   const first = person ?? chat;
   const second = person ? chat : null;
-  const { face, chat: small, top } = NARROW;
+  const { face, top } = NARROW;
   const faced = width >= FACED;
+  const small = faced ? NARROW.chat : NARROW.tiny;
   const role = first.asks && (faced || !second);
-  const room = width - 2 * PAD - (second ? (faced ? small + 24 : 28) : 0) - (role ? 76 : 0);
+  const room = width - 2 * PAD - (second ? small + 20 : 0) - (role ? 76 : 0);
   const size = pointsSize([first.score, second?.score], room, second && !faced ? 34 : 44);
+  const gains = !second || width >= 400 ? ["right", "left"] : [];
   return (
     <div className="relative flex h-full flex-col" style={{ padding: `${top}px ${PAD}px 0` }}>
       <div className="flex items-center gap-2.5" style={{ height: face }}>
@@ -197,15 +202,15 @@ function Narrow({ person, chat, votes, width }) {
         <Name who={first} size={34} className="flex-1 pt-1" />
       </div>
       <div className="flex h-11 items-center justify-between">
-        {role ? <Role size={32} /> : <Score who={first} size={size} />}
-        {second && faced && (
-          <span className="flex items-center gap-2">
-            <Score who={second} size={size} />
+        {role ? <Role size={32} /> : <Score who={first} size={size} gain={gains[0]} />}
+        {second ? (
+          <span className={`ml-auto flex items-center ${faced ? "gap-2" : "gap-1"}`}>
+            <Score who={second} size={size} gain={gains[1]} />
             <Face who={second} size={small} />
           </span>
+        ) : (
+          <Said votes={votes} />
         )}
-        {second && !faced && <Bubble who={second} size={size} />}
-        {!second && <Said votes={votes} />}
       </div>
       {!faced && <Stuck who={first} size={34} style={{ right: -6, top: -12 }} />}
       {second && <Tab votes={votes} short className="right-3" />}
@@ -216,29 +221,45 @@ function Narrow({ person, chat, votes, width }) {
 /** Above a camera: what has to be read, in one row. (Above a small one there is only room for a name and the points.) */
 function Plate({ person, chat, votes, width }) {
   const who = person ?? chat;
-  const roomy = width >= ROOMY;
+  const both = !!person && !!chat;
+  const has = plateHas(width, both);
+  const size = both ? 36 : 40;
   return (
     <div className="flex h-full items-center gap-3 [--gap:12px]" style={{ padding: `0 ${PAD}px` }}>
-      {roomy && <Portrait who={who} size={38} />}
-      <Name who={who} size={roomy ? 36 : 32} className="flex-1" />
-      <Room id={who.waits ? "waits" : "answered"}>{roomy && isMarked(who) && <Mark who={who} size={34} />}</Room>
-      {!(person && chat) && <Said votes={votes} />}
-      {who.asks ? roomy && <Role size={32} /> : <Score who={who} size={roomy ? 40 : 34} />}
+      {has.avatar && <Portrait who={who} size={38} />}
+      <Name who={who} size={has.avatar ? 36 : 32} className="flex-1" />
+      <Room id={who.waits ? "waits" : "answered"}>{has.avatar && isMarked(who) && <Mark who={who} size={34} />}</Room>
+      {!both && <Said votes={votes} />}
+      {who.asks ? has.avatar && <Role size={32} /> : <Score who={who} size={has.chat || has.avatar ? size : 34} />}
+      {has.chat && (
+        <span className="flex shrink-0 items-center" style={{ gap: THEIRS.gap }}>
+          <Face who={chat} size={THEIRS.face} />
+          <Score who={chat} size={size} className="justify-end" style={{ minWidth: THEIRS.points }} />
+        </span>
+      )}
     </div>
   );
 }
 
-/** In the corner of a streamer's camera: their chat, which plays for itself. What it has said hangs below, if need be. */
-function Sticker({ who, votes, top, roomy }) {
+/**
+ * In the corner of a streamer's camera, beside their face: what their chat has said, and below the plate that has no room
+ * for it (`who`) the chat itself, with its points.
+ */
+function Corner({ who, votes, top }) {
   return (
-    <span className="absolute flex flex-col items-end gap-1.5" style={{ top, right: STICKER.right }}>
-      <span className="flex items-center gap-2 rounded-xl border-4 border-white bg-white py-0.5 pl-2 pr-2.5 shadow-lg [--gap:8px] dark:border-stone-700 dark:bg-stone-900">
-        {roomy && <Said votes={votes} />}
-        <Room id="waits">{who.waits && <Mark who={who} size={34} />}</Room>
-        <Portrait who={who} size={STICKER.face} />
-        <Score who={who} size={36} className="justify-end" style={{ minWidth: STICKER.points }} />
+    <span className="absolute flex flex-col items-end gap-1" style={{ top, right: FRAME }}>
+      {who && (
+        <span
+          className="flex flex-col items-center gap-0.5 rounded-bl-xl border-b-4 border-l-4 border-(--who) bg-white dark:bg-stone-900"
+          style={{ minWidth: CORNER.width, paddingTop: CORNER.top }}
+        >
+          <Face who={who} size={CORNER.face} />
+          <Score who={who} size={32} />
+        </span>
+      )}
+      <span className={who ? "mr-1" : "m-1"}>
+        <Said votes={votes} short />
       </span>
-      {!roomy && <Said votes={votes} short />}
     </span>
   );
 }
@@ -273,7 +294,8 @@ export default function PartyTile({ tile, place, i, out, open, alone, apart }) {
   const { person, votes } = tile;
   const chat = apart ? null : tile.chat;
   const { box, plate, cam } = place;
-  const roomy = box.w >= ROOMY;
+  const both = !!person && !!chat;
+  const has = plateHas(plate.w, both);
   const who = person ?? chat;
   const here = [person, chat].filter(Boolean);
   const holder = here.find((one) => one.buzzes);
@@ -307,8 +329,8 @@ export default function PartyTile({ tile, place, i, out, open, alone, apart }) {
       {cam && (
         <>
           <Camera who={who} i={i} width={cam.w} height={cam.h} open={open} />
-          {!roomy && <Stuck who={who} size={40} style={{ left: FRAME + 8, top: plate.h + FRAME + 8 }} />}
-          {person && chat && <Sticker who={chat} votes={votes} top={plate.h + STICKER.top} roomy={roomy} />}
+          {!has.avatar && <Stuck who={who} size={40} style={{ left: FRAME + 8, top: plate.h + FRAME + 8 }} />}
+          {both && <Corner who={has.chat ? null : chat} votes={votes} top={plate.h + FRAME} />}
           {/* (Without a camera, the chat's line says so right beside the tile.) */}
           <AtBuzzer on={!!holder} />
         </>

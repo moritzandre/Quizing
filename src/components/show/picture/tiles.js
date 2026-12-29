@@ -5,7 +5,7 @@
    head has to know where that is.
    ==================================================================== */
 
-import { PAD } from "../../../lib/stream/layouts.js";
+import { FRAME, PAD } from "../../../lib/stream/layouts.js";
 
 /** From this width on there is room for a name beside an avatar. */
 export const ROOMY = 300;
@@ -22,10 +22,14 @@ export const EDGE = 16;
 /** … and on a scoreboard. */
 export const DUEL = { face: 84, edge: 24 };
 /** On a narrow tile the streamer is in the upper left corner, and their chat in the lower right one. */
-export const NARROW = { face: 40, chat: 36, top: 14 };
+export const NARROW = { face: 40, chat: 36, tiny: 30, top: 14 };
 
-/** The chat's sticker in the upper right corner of a camera: its place, its avatar, and the room for the points. */
-export const STICKER = { right: 12, top: 14, face: 36, points: 66 };
+/** What there is room for above a camera: a chat with a score of its own (`both`), and an avatar beside the name. */
+export const plateHas = (width, both) => ({ chat: both && width >= ROOMY, avatar: width >= (both ? 380 : ROOMY) });
+/** The chat's face on that plate, and the room for its points … */
+export const THEIRS = { face: 34, gap: 8, points: 62 };
+/** … or both of them in the upper right corner of a small camera, where nobody has their face. */
+export const CORNER = { face: 30, top: 6, width: 72 };
 
 /** So wide is a digit of the scores, for each pixel of its size. */
 const DIGIT = 0.6;
@@ -72,7 +76,11 @@ export function crownAt(kind, { box, plate }, right) {
     narrow: right
       ? [PAD + NARROW.chat / 2, NARROW.top + NARROW.face + 6, 4]
       : [PAD + NARROW.face / 2, faced ? NARROW.top : 4, 4],
-    plate: right ? [STICKER.right + STICKER.points + 40, plate.h + STICKER.top + 6, 4] : [31, 7, 4],
+    plate: !right
+      ? [31, 7, 4]
+      : plateHas(plate.w, true).chat
+        ? [PAD + THEIRS.points + THEIRS.gap + THEIRS.face / 2, (plate.h - THEIRS.face) / 2, 4]
+        : [FRAME + CORNER.width / 2, plate.h + FRAME + CORNER.top, 4],
   }[kind];
   return { x: right ? box.x + box.w - x : box.x + x, y: box.y + y, size };
 }

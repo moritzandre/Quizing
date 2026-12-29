@@ -76,7 +76,7 @@ export default function Extra({ box, chat, viewers, out }) {
             className={chat.buzzes ? "qn-hop" : ""}
           />
           <span className={`min-w-0 flex-1 truncate text-[44px] ${ink}`}>{chat.name}</span>
-          <Score who={chat} size={84} />
+          <Score who={chat} size={84} gain="above" />
           <span className="absolute inset-x-3 bottom-0 h-1.5 rounded-t-full bg-(--who)" />
         </div>
       )}

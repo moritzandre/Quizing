@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EDITIONS } from "../../../lib/edition.js";
 import { layoutOf } from "../../../lib/stream/layouts.js";
 import { ART, shutterOf } from "./shutters.js";
-import { cardHeight, crownAt, crownOnCard, kindOf, pointsSize } from "./tiles.js";
+import { CORNER, cardHeight, crownAt, crownOnCard, kindOf, plateHas, pointsSize } from "./tiles.js";
 
 const person = { name: "Mara" };
 const chat = { name: "Mara's chat" };
@@ -39,6 +39,13 @@ describe("what a tile looks like", () => {
       }
     expect(pointsSize([null, 7], 200, 44)).toBe(44); // (somebody who only asks takes up no room)
     expect(pointsSize([null, null], 200, 44)).toBe(44);
+  });
+
+  it("leaves the middle of a camera to the face in it, however small it is", () => {
+    const places = layouts.flatMap((layout) => layout.people).filter(({ cam }) => cam);
+    const cornered = places.filter(({ plate }) => !plateHas(plate.w, true).chat);
+    expect(cornered.length).toBeGreaterThan(0);
+    for (const { cam } of cornered) expect(CORNER.width).toBeLessThan(cam.w * 0.4);
   });
 });
 
