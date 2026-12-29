@@ -161,7 +161,7 @@ export function createRig(crew) {
     const bump = jolt(s.way - (crew.plan.long - x) - 40) * s.gait;
     const startled = [
       bump * 0.5,
-      going.what === "hens" && k ? Math.sin(going.f * Math.PI) * 0.6 : 0,
+      going.what === "hens" && k ? Math.abs(Math.sin(going.f * Math.PI * 3)) * (0.62 - going.f * 0.3) : 0, // three hops
       s.speed < 5 && !s.waiting ? s.power * Math.abs(Math.sin(s.strokes * Math.PI)) * 0.4 : 0,
       k && s.farmer === "horn" ? 0.55 + Math.sin(clock * 9) * 0.12 : 0, // it is blown right at her
     ];
@@ -282,8 +282,8 @@ export function createRig(crew) {
       const picture = wagon(plan, name, night);
       if (!picture) return;
       ctx.drawImage(picture, -MARGIN.left, -MARGIN.top);
-      // in front of the faces there must not be much
-      if (s.snow) drawSnow(ctx, s, picture, -MARGIN.left, -MARGIN.top, 0, name === "front" ? 2 : 4);
+      // in front of the faces, of either row, there must not be much
+      if (s.snow) drawSnow(ctx, s, picture, -MARGIN.left, -MARGIN.top, 0, name === "back" ? 4 : 2);
     };
     const onSprings = (draw) =>
       inside(ctx, cart, snap, () => {
@@ -448,13 +448,19 @@ export function createRig(crew) {
     });
   };
 
-  /** The shadow lies on the road, over hill and dale. It gets fainter and shorter the higher up they are. */
+  /**
+   * The shadow lies on the road, over hill and dale, from the wheels on the far side to a little in front of the near
+   * ones. In the air tractor and wagon each have their own, which gets fainter and shorter the higher up they are.
+   */
   const drawShades = (ctx, s, { cart, tractor }, snap) => {
     ctx.fillStyle = "#0b1a24";
-    for (const [{ x, y }, from, to] of [
-      [cart, 1, crew.plan.long + 3],
-      [tractor, -18, 47],
-    ]) {
+    const { long } = crew.plan;
+    for (const [{ x, y }, from, to] of s.flight
+      ? [
+          [cart, 1, long + 3],
+          [tractor, -18, 47],
+        ]
+      : [[cart, 1, long + GAP + 47]]) {
       const middle = x + (from + to) / 2;
       const near = s.flight || s.lift > 0 ? clamp(1 - (s.road(middle) - y) / 95, 0, 1) : 1;
       if (near < 0.05) continue;
@@ -463,10 +469,10 @@ export function createRig(crew) {
       let run = null; // columns side by side that are equally high are drawn as one
       for (let i = -half; i < half; i++) {
         const edge = half - Math.abs(i + 0.5);
-        const thick = edge < 3 ? 1 : edge < 9 ? 3 : 5;
+        const thick = edge < 2 ? 3 : edge < 6 ? 6 : 9;
         const at = Math.round(middle) + i;
         if (at > s.edge) break;
-        const top = snap(s.road(at + 0.5)) - (thick > 3 ? 2 : 1);
+        const top = snap(s.road(at + 0.5)) - (thick - 2);
         if (run?.top !== top || run.thick !== thick) {
           if (run) ctx.fillRect(run.at, run.top, run.wide, run.thick);
           run = { at, top, thick, wide: 0 };
