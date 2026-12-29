@@ -470,6 +470,22 @@ describe("what happens in the game", () => {
     expect(wrong()).toEqual([]);
   });
 
+  it.each(["fanfare", "win"])("brings nobody behind the crates of the harvest, and nobody stays there: %s", (kind) => {
+    for (const season of [sunflower, snow]) {
+      const { live, residents, wrong } = observe(TELEVISION, season);
+      live(6);
+      residents.react(kind);
+      const { everybody, places } = live(6);
+      const hidden = everybody.filter((me) => {
+        const isOnFoot = me.layer === "yard" && !me.perch && !me.guest && !me.tiny && !me.act?.way;
+        return isOnFoot && places.hidden(me.x, me.y, me.half, me.high) > 0.5;
+      });
+      expect(hidden.map((me) => me.kind)).toEqual([]);
+      live(20);
+      expect(wrong()).toEqual([]);
+    }
+  });
+
   it("lets those who were there stay where they are when a gust brings another season", () => {
     const { live, residents, wrong } = observe(TELEVISION, blossom);
     const before = live(8);

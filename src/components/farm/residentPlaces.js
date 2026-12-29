@@ -205,13 +205,20 @@ const WAGON = 184;
 /** What the hay wagon hides from us, or will hide when it is there: `{y, left, top, wide, high}`. */
 const wagonOf = ({ parking: { x, y, high } }) => ({ y, left: x - WAGON / 2, top: y - high, wide: WAGON, high });
 
+/** The same for a crate of the harvest, with what is piled up in it. */
+const crateOf = ({ x, y, picture: { width, height } }) => {
+  const high = height + 6;
+  return { y, left: x - width / 2, top: y - high, wide: width, high };
+};
+
 /**
- * Everything somebody can walk behind, from back to front: `{y, left, top, wide, high, picture}`. The hay wagon has no
- * picture here: it is drawn by somebody else.
+ * Everything somebody can walk behind, from back to front: `{y, left, top, wide, high, picture}`. The hay wagon and the
+ * crates have no picture here: they are drawn by somebody else.
  */
-function screensOf(v) {
+function screensOf(v, isHarvest) {
   const list = v.things.filter((t) => !t.spot && !t.front);
   if (v.parked) list.push(wagonOf(v));
+  if (isHarvest) list.push(...v.crates.map(crateOf));
   return list.sort((a, b) => a.y - b.y);
 }
 
@@ -399,10 +406,10 @@ export function createPlaces(v) {
     /** Is it behind the hay wagon, whether that is there or not? `row` is where whatever it belongs to stands. */
     isBehindWagon: (x, y, row = y) => row < wagon.y && y > wagon.top && x > wagon.left && x < wagon.left + wagon.wide,
     roomFor: surveyor(ground, w, hidden),
-    /** The hay wagon has come or gone, and one sees more or less of what is behind it. */
-    lookAgain() {
+    /** The hay wagon has come or gone, or the crates of the harvest: one sees more or less of what is behind them. */
+    lookAgain(isHarvest = false) {
       /** What somebody can be behind, from back to front. */
-      places.screens = screensOf(v);
+      places.screens = screensOf(v, isHarvest);
       /** Where the herd is: from x0 to x1, y0 is further away. `open`: with what is behind the wagon, `free`: without. */
       places.pasture = pastureOf(v);
     },

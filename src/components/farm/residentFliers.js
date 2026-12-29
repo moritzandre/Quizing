@@ -78,8 +78,7 @@ function* hopping(me) {
   }
 }
 /** Off to another edge. */
-function* moving(me, w) {
-  const next = w.edgeFor(me);
+function* moving(me, w, next = w.edgeFor(me)) {
   if (!next) {
     yield be("sit", 2);
     return;
@@ -109,9 +108,12 @@ export function* comingBack(me, w, secs) {
   w.leave(me);
   me.alpha = 0;
   yield be("fly", secs);
+  let edge = w.edgeFor(me);
+  // (as long as there isn't one free it stays away)
+  for (; !edge; edge = w.edgeFor(me)) yield be("fly", 2);
   [me.x, me.y] = [me.x < w.mid ? w.left - 10 : w.right + 10, between(0.1, 0.4) * w.v.H];
   me.alpha = 1;
-  yield* moving(me, w);
+  yield* moving(me, w, edge);
 }
 
 /** Out of the loft, a few turns around the roof, and back in. */

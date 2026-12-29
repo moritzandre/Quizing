@@ -153,7 +153,8 @@ export function createWorld(v) {
   /** Would somebody get in the way of others there? Or hide them: whoever is `deep` pixels behind them can be seen. */
   const taken = (me, x, y, far = 1.5, deep = 7) =>
     w.everybody.some((o) => {
-      if (o === me || o.layer !== me.layer || o.depth != null || o.away) return false;
+      // (whoever is still to come has a place of their own already, but a guest hasn't)
+      if (o === me || o.layer !== me.layer || o.depth != null || (o.away && o.guest)) return false;
       const goal = o.act?.way?.at(-1);
       const apart = (me.half + o.half) * far;
       const isClose = (ox, oy) => ((ox - x) / apart) ** 2 + ((oy - y) / deep) ** 2 < 1;
@@ -196,6 +197,7 @@ export function createWorld(v) {
     places.hidden(x, y, me.half, me.high) < 0.35 &&
     !taken(me, x, y);
   w.isGood = isGood;
+  w.taken = taken;
   /** In the pasture there is only room side by side, or it would be a cow with eight legs. */
   w.crowded = (me, x, y) => taken(me, x, y, 1.6, 14);
   /** Is there more to be seen of somebody than a back? Without feet it would look as if they stood on the greenhouse. */

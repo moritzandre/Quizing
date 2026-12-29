@@ -533,7 +533,9 @@ function* parading(duck, w, i, goal) {
   else yield be("stand", between(1.2, 2.2), 0, { dir: side });
   yield be("flap", 0.7, 10);
   yield be("stand", between(0.6, 1.6));
-  const back = w.way(duck, x, y);
+  // (there may be a hen where it has been standing)
+  const home = w.isGood(duck, x, y) ? [x, y] : w.around(duck, x, y, 18, 5);
+  const back = home && w.way(duck, ...home);
   if (back) yield go(back, "waddle", 1.5);
 }
 

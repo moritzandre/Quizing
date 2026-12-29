@@ -159,6 +159,7 @@ export function createCues(w, teller) {
   let cloud = null; // {t, x, y}, the one over the scarecrow
   let pressed = -9;
   let crew = 0;
+  let harvest = false; // are the crates there?
   let mocked = chance(0.5); // was it the crow last time when an answer was wrong?
 
   /** Everybody who can be seen, but not the small fry. */
@@ -200,6 +201,23 @@ export function createCues(w, teller) {
       if (me.kind !== "crow" && (!me.tiny || chance(0.4))) w.heart(me, delay + between(0.1, 0.5));
     });
 
+  /** From now on one can't see any more (or can see again) who is behind the crates. */
+  const bringCrates = (there) => {
+    if (harvest === there) return;
+    harvest = there;
+    w.places.lookAgain(there);
+  };
+  /** A way to a place around there that nothing hides. `chosen`: the places that have been given away already. */
+  const wayTo = (me, x, y, wide, deep, chosen) => {
+    const isFine = (px, py) =>
+      w.places.hidden(px, py, me.half, me.high) < 0.12 &&
+      chosen.every(([cx, cy]) => Math.abs(cx - px) > 19 || Math.abs(cy - py) > 8);
+    const spot = w.around(me, x, y, wide * w.k, deep * w.k, isFine);
+    const way = spot && w.way(me, ...spot);
+    if (way) chosen.push(spot);
+    return way;
+  };
+
   /** Somebody crosses the picture while the next question comes in. */
   const cross = () => {
     if (w.night) {
@@ -227,17 +245,17 @@ export function createCues(w, teller) {
       if (COMING[me.kind] && !me.perch && !me.wet) coming.push(me);
       else interrupt(me, between(0.2, 0.7), alert(me, 1.4, w.toward(me, x)), joy(me, 1.5), alert(me, 1));
     });
-    const spots = [];
-    const isFine = (px, py) =>
-      w.places.hidden(px, py, 6, 13) < 0.12 &&
-      spots.every(([sx, sy]) => Math.abs(sx - px) > 19 || Math.abs(sy - py) > 8);
-    coming.sort((a, b) => b.high - a.high || a.x - b.x);
-    for (const [i, me] of coming.entries()) {
-      const side = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 26 * k;
-      const spot = w.around(me, x + side, y + (me.kind === "hen" ? 5 : -4) * k, 17 * k, 6 * k, isFine);
-      const way = spot && w.way(me, ...spot);
+    const chosen = [];
+    coming.sort((a, b) => b.high - a.high || Math.abs(a.x - x) - Math.abs(b.x - x));
+    for (const me of coming) {
+      // as near as possible, and rather on the side where somebody comes from
+      const own = me.x < x ? -1 : 1;
+      let way = null;
+      for (let i = 0; i < 7 && !way; i++) {
+        const side = own * (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 22 * k;
+        way = wayTo(me, x + side, y + (me.kind === "hen" ? 5 : -4) * k, 14, 6, chosen);
+      }
       if (!way) continue;
-      spots.push(spot);
       const [gait, pace, back] = COMING[me.kind];
       cast(
         me,
@@ -247,7 +265,10 @@ export function createCues(w, teller) {
           yield alert(me, between(0.3, 0.7), w.toward(me, x));
           yield joy(me, between(1.2, 1.7));
           yield alert(me, between(0.6, 1.4));
-          if (back) yield* w.goHome(me, gait === "run" ? "walk" : gait, back);
+          // (whoever lives where there are crates now stays where they are)
+          const [hx, hy] = me.home;
+          if (back && w.places.hidden(hx, hy, me.half, me.high) < 0.5)
+            yield* w.goHome(me, gait === "run" ? "walk" : gait, back);
         })(),
       );
     }
@@ -271,16 +292,18 @@ export function createCues(w, teller) {
     });
     for (const me of w.sparrows) startle(me, w, between(0, 0.2));
     crow(1);
-    const side = dog.x < x ? -1 : 1;
-    const spot = isFree(dog) && w.around(dog, x + side * 40 * k, y + 8, 30 * k, 8);
+    if (dog.away) return;
+    const beside = (side) => w.around(dog, x + side * 40 * k, y + 8, 30 * k, 8);
+    const near = dog.x < x ? -1 : 1;
+    const spot = beside(near) || beside(-near);
     const way = spot && w.way(dog, ...spot);
     if (!way) return;
     cast(
       dog,
       (function* () {
-        yield be("look", 0.3, 0, { dir: -side });
+        yield be("look", 0.3, 0, { dir: -near });
         yield go(way, "run");
-        yield be("bark", 0.38, 6, { dir: -side });
+        yield be("bark", 0.38, 6, { dir: w.toward(dog, x) });
         yield be("wag", 2.2, 10, { hop: 36 });
         yield be("sit", between(2, 4));
         yield* w.goHome(dog);
@@ -332,6 +355,7 @@ export function createCues(w, teller) {
     },
     advance() {
       breeze = 0.55;
+      bringCrates(false);
       cross();
     },
     fanfare() {
@@ -339,6 +363,7 @@ export function createCues(w, teller) {
       quiet(8);
       toll(0.9);
       crow(1.8);
+      bringCrates(true);
       gather();
     },
     win() {
@@ -347,7 +372,17 @@ export function createCues(w, teller) {
       hideMole(w);
       w.saucer.caught();
       for (let i = 0; i < 5; i++) w.later(i * 2, () => toll(1));
-      all((me) => interrupt(me, between(0, 0.6), ...dance(me, w, between(8.6, 9.8))));
+      bringCrates(true);
+      const chosen = [];
+      all((me) => {
+        const steps = dance(me, w, between(8.6, 9.8));
+        const isBehind = me.layer === "yard" && !me.perch && !me.wet && !me.tiny;
+        // whoever stands behind the crates now comes forward first
+        const way =
+          isBehind && w.places.hidden(me.x, me.y, me.half, me.high) > 0.3 && wayTo(me, me.x, me.y, 46, 8, chosen);
+        if (way) cast(me, [go(way, ...(COMING[me.kind] || ["walk", 2])), ...steps].values());
+        else interrupt(me, between(0, 0.6), ...steps);
+      });
       if (w.crow && !w.crow.away) interrupt(w.crow, 0.4, ...dance(w.crow, w, 8));
       w.later(1.2, () => moleParty(w, 7));
       for (let i = 0; i < 24; i++)

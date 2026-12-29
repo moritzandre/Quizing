@@ -390,14 +390,15 @@ const DUCK_ON_FOOT = {
     },
   ],
 };
-/** Down it goes, on and on, slower and slower. */
+/** Down it goes, on and on, slower and slower, until there is somebody in the way. */
 export function* slipping(me, w) {
   let v = 34;
   const glide = (_, __, dt) => {
     v *= Math.exp(-1.9 * dt);
     const x = me.x + me.dir * v * dt;
     // (behind the greenhouse nobody would see how it gets up again)
-    if (w.places.holds(me, x, me.y, 6) && w.places.hidden(x, me.y, me.half, me.high) < 0.4) me.x = x;
+    const isSeen = w.places.holds(me, x, me.y, 6) && w.places.hidden(x, me.y, me.half, me.high) < 0.4;
+    if (isSeen && !w.taken(me, x, me.y, 1)) me.x = x;
     else v = 0;
   };
   yield be("slide", between(1.2, 1.7), 0, { each: glide });

@@ -307,26 +307,31 @@ export function arrange(w) {
 
 const appear = (me, t) => (me.alpha = clamp(t * 2.4, 0, 1));
 
-/** Where somebody comes from who walks: out of the barn, or in from the edge of the picture. */
+/** Where somebody comes from who walks: round the tractor, out of the barn, or in from the edge of the picture. */
 function entrance(w, me) {
-  const { v, left, right, places } = w;
-  const { door } = v.barn;
+  const { v, left, right, parked, places } = w;
+  const { barn, parking } = v;
+  const { door } = barn;
   const ways = [
+    ...(parked && v.wide ? [[parking.x + 66, parking.y - 9]] : []),
     [door.x + door.w * 0.3, door.y + 1],
     [left - me.half - 2, me.y],
     [right + me.half + 2, me.y],
     [v.path[0][0], v.H + me.high],
   ].map(([x, y]) => [x, y, Math.abs(x - me.x) + Math.abs(y - me.y)]);
-  for (const [x, y, far] of ways.sort((a, b) => a[2] - b[2])) {
-    if (far < 24) continue;
-    const from = places.fits(x, y, 2) ? [x, y] : w.ashore(x, y, 3);
-    const way = from && w.way({ ...me, x: from[0], y: from[1] }, me.x, me.y);
-    if (way)
-      return [
-        [x, y],
-        [from, ...way],
-      ];
-  }
+  ways.sort((a, b) => a[2] - b[2]);
+  // a cow can squeeze through where there is less room than it would like
+  for (const half of [me.half, 5])
+    for (const [x, y, far] of ways) {
+      if (far < 24) continue;
+      const from = places.fits(x, y, 2) ? [x, y] : w.ashore(x, y, 3);
+      const way = from && w.way({ ...me, half, x: from[0], y: from[1] }, me.x, me.y);
+      if (way)
+        return [
+          [x, y],
+          [from, ...way],
+        ];
+    }
   return null;
 }
 
