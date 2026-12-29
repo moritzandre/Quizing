@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  FACE_DOWN,
   anyTurnOrder,
   buildLive,
   buildPresentQ,
@@ -126,6 +127,10 @@ describe("a game for an audience", () => {
     const [one, two] = sent({}, {});
     expect(sent({}, { careful: true })).toEqual([one, "…", "…"]);
     expect(sent({ hintsShown: 2 }, { careful: true })).toEqual([one, two, "…"]);
+    // (somebody has written one that says just that: it can be seen, and nobody waits for what it really is)
+    const dots = game({ ...HINTS, questions: [{ hints: ["…", "red"], answer: "x" }] });
+    const [open, closed] = normalizePresent(travel(buildPresentQ(dots, { careful: true }))).q.hints;
+    expect([open.startsWith("…"), open === FACE_DOWN, closed === FACE_DOWN]).toEqual([true, false, true]);
     // everybody still sees how many there are
     expect(openCards("hints", { hints: sent({}, { careful: true }) }, Infinity)).toHaveLength(3);
     // and when the answers are gone through at the end, all of them lie open

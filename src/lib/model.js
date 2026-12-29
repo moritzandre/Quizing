@@ -2116,8 +2116,9 @@ const memberNames = (raw) =>
 /** A list of player ids (untrusted). */
 const idList = (raw) => strings(raw).filter(Boolean).slice(0, 50);
 
-/** A hint, clue or medium as it is shown first: which place a map is about is what they have to find out. */
-const unnamed = (card) => (card?.type === "map" ? { ...card, name: "" } : card);
+/** A hint, clue or medium as it is shown first: which place a map is about is what they have to find out. (And whoever writes
+    "…" as a hint means it: something that can't be seen stands behind it, so that nobody takes it for one that is closed.) */
+const unnamed = (card) => (card === FACE_DOWN ? `${card}\u200b` : card?.type === "map" ? { ...card, name: "" } : card);
 
 /** The names of the places on the maps among a question's cards, in their order (see openCards). */
 const placeNames = (type, q) => {
