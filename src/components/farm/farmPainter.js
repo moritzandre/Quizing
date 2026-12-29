@@ -436,7 +436,7 @@ function* paintNear(scene) {
     else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture, turns });
     else {
       const { fence } = scene;
-      const inside = fence && t.x > fence.x && t.x < fence.x + fence.w; // here the pasture is behind it
+      const inside = fence && left + picture.width > fence.x && left < fence.x + fence.w; // here the pasture is behind it
       const over = inside && (t.spot ? t.spot === "well" : head < fence.y && t.y > fence.y);
       (over ? standing : ground).drawImage(picture, left, head);
     }
