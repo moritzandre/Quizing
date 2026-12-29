@@ -97,7 +97,8 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
           const el = numbers.current[i];
           if (!el) return;
           el.textContent = score;
-          el.animate([{ transform: "scale(1.4)" }, { transform: "none" }], { duration: 280, easing: "ease-out" });
+          // (not so large that it bumps into the name beside it)
+          el.animate([{ transform: "scale(1.25)" }, { transform: "none" }], { duration: 280, easing: "ease-out" });
         },
         onSound() {}, // (the host's page makes them)
       }),
@@ -109,12 +110,13 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
   const lanes = cabinet.games[game].layout === "lanes";
   const lane = (space.h - edge * smaller - line) / ranked.length;
   const [least, name, score] = LANES.find(([from]) => lane >= from);
-  const below = COLUMNS[space.w > 1100 ? "wide" : "narrow"].find(([most]) => ranked.length <= most);
+  const wide = space.w > 1100;
+  const below = COLUMNS[wide ? "wide" : "narrow"].find(([most]) => ranked.length <= most);
   const stacked = least === LANES[0][0];
 
   /** Whose place this is. (There isn't room for much: next to its face, "Mara's chat" gets by with a sign and "Mara".) */
-  const label = ({ name: full, streamer }, most, className) => (
-    <Name text={streamer ?? full} chat={!!streamer} most={most} className={className} />
+  const label = ({ name: full, streamer }, most, className, sign = true) => (
+    <Name text={streamer ?? full} chat={!!streamer && sign} most={most} className={className} />
   );
   const count = (from, i, size) => (
     <span className={`shrink-0 pt-[0.1em] font-pixel leading-[1.1] ${cabinet.ink}`} style={{ fontSize: rem(size) }}>
@@ -138,7 +140,8 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
       {caption ? (
         <Name text={caption} most={44} className={`text-center ${voice}`} />
       ) : (
-        <p className={`m-auto pt-1 font-pixel text-[2rem] leading-none ${cabinet.ink}`}>
+        // (at Christmas, there is snow hanging down from the edge)
+        <p className={`m-auto pt-1 font-pixel text-[2rem] leading-none xmas:pt-3.5 ${cabinet.ink}`}>
           {titleOf(t(`recap.${game}`), space.w * (Case === Screen ? 0.95 : 0.52))}
         </p>
       )}
@@ -161,11 +164,14 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
       ))}
     </div>
   ) : (
-    <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-x-3" style={{ zoom }}>
+    <div
+      className={`grid shrink-0 auto-cols-fr grid-flow-col ${ranked.length > 8 ? "gap-x-1" : "gap-x-3"}`}
+      style={{ zoom }}
+    >
       {ranked.map((one, i) => (
         <div key={one.id} className="flex min-w-0 flex-col items-center text-center">
           <span className="flex flex-col self-stretch" style={{ height: rem(below[2]) }}>
-            {label(one, below[1])}
+            {label(one, below[1], "", wide || "above")}
           </span>
           {count(one.from, i, below[3])}
         </div>
