@@ -7,8 +7,8 @@
    habit works: see residentHabits.js.
    ==================================================================== */
 
-import { between, oneOf } from "../scene/pixelTools.js";
-import { be, cast, flight, fly } from "./residentBody.js";
+import { between, clamp, oneOf } from "../scene/pixelTools.js";
+import { be, cast, createBody, flight, fly } from "./residentBody.js";
 import { a, chance } from "./residentHabits.js";
 
 /** From flower to flower, and never straight ahead. As long as there are none, any place in the sun will do. */
@@ -102,6 +102,31 @@ export function startle(me, w, delay) {
       yield* comingBack(me, w, between(6, 15));
     })(),
   );
+}
+/** So long it takes until they have all come back into the tree, one by one, when nobody was looking. */
+const SETTLED = 14;
+/** That was loud: a whole flock comes out of the crown of the tree, up and away. In the winter fewer of them are here. */
+export function startleTree(w) {
+  if (w.t - (w.flushed ?? -SETTLED) < SETTLED) return;
+  w.flushed = w.t;
+  const { x, y, rx, ry } = w.v.tree.crown;
+  const [l, r] = [Math.max(w.left + 3, x - rx * 0.7), x + rx * 0.8];
+  for (let i = w.v.white ? 6 : 11; i > 0; i--) {
+    const at = { x: between(l, r), y: y + between(-0.5, 0.6) * ry };
+    const me = createBody("sparrow", { ...at, night: w.night, layer: "air", tiny: true, guest: true, alpha: 0 });
+    // over the house, and out at the top
+    const goal = [at.x + between(20, 130) * w.k, -between(8, 24)];
+    cast(
+      me,
+      (function* () {
+        yield be("fly", between(0, 0.5));
+        me.alpha = 1;
+        yield fly(...goal, clamp(flight(me, ...goal, 105), 1.1, 2.4), between(4, 16), { rate: 15 });
+        me.over = true;
+      })(),
+    );
+    w.everybody.push(me);
+  }
 }
 /** Here again, after so many seconds, from above. */
 export function* comingBack(me, w, secs) {

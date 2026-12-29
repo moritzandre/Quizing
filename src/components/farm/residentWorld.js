@@ -175,6 +175,15 @@ export function createWorld(v, places) {
     }
     return null;
   };
+  /** Good places around somebody where hardly anything hides them, the nearest first. */
+  w.clearings = function* (me) {
+    // prettier-ignore
+    for (const [wide, deep, most] of [[46, 10, 0.12], [80, 14, 0.12], [130, 18, 0.12], [130, 18, 0.25]]) {
+      const isOpen = (x, y) => places.hidden(x, y, me.half, me.high) < most;
+      const spot = w.around(me, me.x, me.y, wide * k, deep * k, isOpen);
+      if (spot) yield spot;
+    }
+  };
 
   /**
    * After a lot of running about, two of them may have stopped in the same place, or a crate has come down in front of

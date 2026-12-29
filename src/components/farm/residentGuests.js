@@ -289,18 +289,17 @@ const crowHabit = (w) =>
       yield* visiting(me, w);
     }
   };
-/** On the arm, on the hat, on the other arm; and now and then a straw. `hurry`: there is something to laugh about. */
-function* visiting(me, w, hurry = false) {
+/** On the arm, on the hat, on the other arm; and now and then a straw. */
+function* visiting(me, w) {
   const posts = w.places.perches.filter((p) => p.on === "arm" || p.on === "hat");
   let post = oneOf(posts);
   [me.x, me.y] = [w.left - 18, post.at(post.x) - between(50, 90)];
   me.away = false;
   me.alpha = 1;
   w.leave(me);
-  yield fly(post.x, post.at(post.x), hurry ? 1.5 : 2.8, -8, { rate: 8, glide: 0.74 });
+  yield fly(post.x, post.at(post.x), 2.8, -8, { rate: 8, glide: 0.74 });
   w.mount(me, post);
-  if (hurry) for (const n of [1, 2]) yield* n === 1 ? cawing() : [be("stand", 0.4), ...cawing()];
-  for (let n = oneOf(hurry ? [1, 2, 3] : [4, 5, 6, 8]); n > 0; n--) {
+  for (let n = oneOf([4, 5, 6, 8]); n > 0; n--) {
     yield be("stand", between(1, 3), 0, chance(0.4) ? { dir: -me.dir } : undefined);
     yield be("blink", 0.13);
     const what = Math.random();
@@ -326,11 +325,18 @@ export function* cawing() {
     yield be("stand", 0.14);
   }
 }
-/** Somebody has got something wrong? It comes over just for that. */
-export function mock(w) {
+/** It is needed somewhere else, and quickly. @returns {boolean} whether it was here at all */
+export function callAway(w) {
   const { crow } = w;
-  if (crow.away) cast(crow, visiting(crow, w, true));
-  else interrupt(crow, 0.15, ...cawing(), be("stand", 0.4), ...cawing(), be("stand", 0.6));
+  if (!crow || crow.away) return false;
+  cast(
+    crow,
+    (function* () {
+      w.leave(crow);
+      yield fly(w.left - 30, crow.y - 70, 0.9, 0, { rate: 12 });
+    })(),
+  );
+  return true;
 }
 
 /* ---- the herds on the hills ---- */

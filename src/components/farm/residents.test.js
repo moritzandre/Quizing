@@ -643,6 +643,22 @@ describe("life in the valley", () => {
     // he has something else in every season
     expect(props.size).toBeGreaterThan(4);
   });
+
+  it("has nobody behind the crates of the harvest in that picture either", () => {
+    for (const plan of [TELEVISION, PHONE])
+      for (const season of SEASONS) {
+        const { live, residents } = observe(plan, season);
+        const { v, everybody, places } = live(3);
+        v.garden = { harvest: 1 };
+        residents.pose();
+        const onFoot = everybody.filter((me) => me.layer === "yard" && !me.perch && !me.wet && !me.guest);
+        // (in the rain some hens stand under the hay wagon, where one sees them between its wheels)
+        const buried = onFoot.filter(
+          (me) => !me.sheltered && me.kind !== "chick" && places.hidden(me.x, me.y, me.half, me.high) > 0.3,
+        );
+        expect(buried.map((me) => me.kind)).toEqual([]);
+      }
+  });
 });
 
 describe("what happens in the game", () => {
@@ -668,6 +684,44 @@ describe("what happens in the game", () => {
     expect(everybody.filter((me) => me.aside).map((me) => me.kind)).toEqual([]);
   });
 
+  it("startles a flock out of the tree at the buzzer, but not again and again, and at night only the owl", () => {
+    const { live, residents, wrong } = observe(TELEVISION, sunflower);
+    const w = live(4);
+    const flock = () => w.everybody.filter((me) => me.kind === "sparrow" && !w.sparrows.includes(me));
+    residents.react("buzz");
+    live(0.7);
+    expect(flock().filter((me) => me.alpha === 1).length).toBeGreaterThan(8);
+    live(3);
+    expect(flock()).toEqual([]);
+    residents.react("buzz");
+    expect(flock()).toEqual([]);
+    live(12);
+    residents.react("buzz");
+    expect(flock().length).toBeGreaterThan(8);
+    expect(wrong()).toEqual([]);
+
+    const night = observe(TELEVISION, sunflower, true);
+    const { owl, everybody } = night.live(21);
+    let isUp = false;
+    for (let tries = 0; tries < 24 && !isUp; tries++) {
+      if (tries % 4 === 0) night.residents.react("buzz");
+      night.live(1);
+      isUp = owl.layer === "air";
+    }
+    expect(isUp).toBe(true);
+    expect(everybody.some((me) => me.kind === "sparrow")).toBe(false);
+  });
+
+  it("calls the crow away when an answer was wrong: it is needed in front of the game", () => {
+    const { live, residents } = observe(TELEVISION, sunflower);
+    const w = live(1);
+    for (let secs = 0; secs < 300 && !w.crow.perch; secs++) live(1);
+    expect(w.crow).toMatchObject({ away: false, alpha: 1 });
+    residents.react("wrong");
+    live(1.5);
+    expect(w.crow.away).toBe(true);
+  });
+
   it("lets everybody dance when somebody has won, and then it is calm again", () => {
     const { live, residents, wrong } = observe(TELEVISION, sunflower);
     live(3);
@@ -681,15 +735,15 @@ describe("what happens in the game", () => {
   });
 
   it.each(["fanfare", "win"])("brings nobody behind the crates of the harvest, and nobody stays there: %s", (kind) => {
-    for (const season of [sunflower, snow]) {
+    for (const season of SEASONS) {
       const { live, residents, wrong } = observe(TELEVISION, season);
       live(6);
       residents.react(kind);
       const { everybody, places } = live(6);
       const hidden = () => {
         const isOnFoot = (me) => me.layer === "yard" && !me.perch && !me.guest && !me.tiny && !me.act?.way;
-        const isUnseen = (me) => isOnFoot(me) && places.hidden(me.x, me.y, me.half, me.high) > 0.5;
-        return everybody.filter(isUnseen).map((me) => me.kind);
+        const isUnseen = (me) => isOnFoot(me) && !me.sheltered && places.hidden(me.x, me.y, me.half, me.high) > 0.4;
+        return everybody.filter(isUnseen).map((me) => `${me.kind} in ${season.key}`);
       };
       // (whoever hasn't found any room at first moves over a little later)
       for (let secs = 0; secs < 6 && hidden().length; secs++) live(1);

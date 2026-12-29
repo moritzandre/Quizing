@@ -13,14 +13,11 @@
 
 import { between, clamp, oneOf } from "../scene/pixelTools.js";
 import { be, cast, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
-import { comingBack, startle } from "./residentFliers.js";
-import { cawing, hideMole, mock, moleParty, peek } from "./residentGuests.js";
+import { comingBack, startle, startleTree } from "./residentFliers.js";
+import { callAway, cawing, hideMole, moleParty, peek } from "./residentGuests.js";
 import { alert, chance } from "./residentHabits.js";
 import { panic } from "./residentStories.js";
 import { seasonAt } from "./seasons.js";
-
-/** So long it rains on the scarecrow. */
-export const SHOWER = 3.6;
 
 /** Something that happens only once during an act. */
 const once = (what) => {
@@ -136,6 +133,7 @@ function* blownAway(me, w) {
 const isLight = (me) => ["butterfly", "bee", "bat", "sparrow", "crow"].includes(me.kind);
 /** How somebody comes when they are called: gait, how fast, and how fast they go home again. */
 const COMING = { hen: ["run", 1], dog: ["run", 1, 1], pig: ["walk", 3, 1.8], duck: ["waddle", 2.6, 1.3] };
+const SLOWLY = ["walk", 2];
 
 /**
  * @param {object} w The world they live in.
@@ -145,26 +143,20 @@ export function createCues(w, teller) {
   let ring = 0; // how far the bell in the barn swings
   let rung = 0;
   let breeze = 0;
-  let cloud = null; // {t, x, y}, the one over the scarecrow
   let pressed = -9;
   let crew = 0;
-  let mocked = chance(0.5); // was it the crow last time when an answer was wrong?
 
   /** Everybody who can be seen, but not the small fry. */
   const all = (what) => {
     for (const me of w.everybody) if (!me.away && !me.guest && me.alpha === 1) what(me);
   };
   const quiet = (secs) => (w.hush = Math.max(w.hush, w.t + secs));
-  /** One drop, onto the hat, onto its brim, or right past it. */
-  const drip = ({ x, y }) => {
-    const dx = between(-9, 9);
-    const far = Math.abs(dx) < 4 ? 7 : Math.abs(dx) < 7 ? 12 : 28;
-    w.mark("rain", x + dx, y + 5, { vy: 70, life: far / 70 });
-    if (far < 28) w.mark("rain", x + dx, y + 5 + far, { i: 1, vx: dx * 4, vy: -30, fall: 170, life: 0.36, delay: far / 70 }); // prettier-ignore
-  };
-  const toll = (far) => {
+  /** The bell in the barn: how far it swings, and how many notes rise from it (one has to see from the sofa that it rings). */
+  const toll = (far, notes = 0) => {
     ring = Math.max(ring, far);
     rung = 0;
+    const [x, y] = w.v.barn.bell;
+    if (notes) w.notes(x - 5, y, -1, notes);
   };
   const crow = (delay) => {
     const { rooster } = w;
@@ -199,6 +191,16 @@ export function createCues(w, teller) {
     const spot = w.around(me, x, y, wide * w.k, deep * w.k, isOpen);
     return spot && w.way(me, ...spot);
   };
+  /** Out from behind the crates, however far that may be. Whoever stands in the open doesn't need a way. */
+  const comeForward = (me) => {
+    const isOnFoot = me.layer === "yard" && !me.perch && !me.wet && !me.tiny;
+    if (!isOnFoot || w.places.hidden(me.x, me.y, me.half, me.high) < 0.25) return null;
+    for (const spot of w.clearings(me)) {
+      const way = w.way(me, ...spot);
+      if (way) return way;
+    }
+    return null;
+  };
 
   /** Somebody crosses the picture while the next question comes in. */
   const cross = () => {
@@ -223,26 +225,28 @@ export function createCues(w, teller) {
     const { k } = w;
     const [x, y] = w.ashore(w.mid, w.v.yard + 20 * k, 6) || [w.mid, w.v.yard + 20 * k];
     const coming = [];
-    const rejoice = (me) =>
-      interrupt(me, between(0.2, 0.7), alert(me, 1.4, w.toward(me, x)), joy(me, 1.5), alert(me, 1));
+    const rejoice = (me) => {
+      const way = comeForward(me);
+      if (!way) return interrupt(me, between(0.2, 0.7), alert(me, 1.4, w.toward(me, x)), joy(me, 1.5), alert(me, 1));
+      const steps = [alert(me, between(0.1, 0.4)), go(way, ...(COMING[me.kind] || SLOWLY)), joy(me, 1.5), alert(me, 1)];
+      return cast(me, steps.values(), true, way.at(-1));
+    };
     all((me) => {
       if (COMING[me.kind] && !me.perch && !me.wet) coming.push(me);
       else rejoice(me);
     });
     coming.sort((a, b) => b.high - a.high || Math.abs(a.x - x) - Math.abs(b.x - x));
     for (const me of coming) {
-      // as near as possible, and rather on the side where somebody comes from
-      const own = me.x < x ? -1 : 1;
+      const [gait, pace, back] = COMING[me.kind];
+      // as near as possible, and rather on the side where somebody comes from; whoever is slow doesn't come that far
+      const own = (me.x < x ? -1 : 1) * 22 * k;
       let way = null;
-      for (let i = 0; i < 7 && !way; i++) {
-        const side = own * (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 22 * k;
-        way = wayTo(me, x + side, y + (me.kind === "hen" ? 5 : -4) * k, 14, 6);
-      }
+      for (const i of pace > 1.5 ? [2, 3, 4, 1, 5, 0] : [0, 1, -1, 2, -2, 3, -3])
+        way ||= wayTo(me, x + own * i, y + (me.kind === "hen" ? 5 : -4) * k, 14, 6);
       if (!way) {
         rejoice(me);
         continue;
       }
-      const [gait, pace, back] = COMING[me.kind];
       cast(
         me,
         (function* () {
@@ -253,7 +257,7 @@ export function createCues(w, teller) {
           yield alert(me, between(0.6, 1.4));
           // (whoever lives where there are crates now stays where they are)
           const [hx, hy] = me.home;
-          if (back && !me.swims && w.places.hidden(hx, hy, me.half, me.high) < 0.5)
+          if (back && !me.swims && w.places.hidden(hx, hy, me.half, me.high) < 0.3)
             yield* w.goHome(me, gait === "run" ? "walk" : gait, back);
         })(),
         true,
@@ -307,6 +311,9 @@ export function createCues(w, teller) {
       crow(0.04);
       hideMole(w);
       w.saucer.caught();
+      // there were more birds in that tree than one would have thought; at night it is the owl who doesn't like the noise
+      if (!w.night) startleTree(w);
+      else if (!w.telling && chance(0.7)) teller.tell("gliding");
       const { dog, rooster } = w;
       all((me) => {
         if (me === dog) interrupt(me, 0.1, be("bark", 0.38, 6), alert(me, between(0.9, 1.4)));
@@ -318,7 +325,7 @@ export function createCues(w, teller) {
     },
     first: () => MOMENTS.buzz(),
     reveal() {
-      toll(0.75);
+      toll(1.6, 2);
       if (chance(0.3)) peek(w, "telescope");
       all((me) => chance(0.35) && interrupt(me, between(0.1, 0.5), alert(me, 1, w.toward(me, w.v.barn.bell[0]))));
     },
@@ -328,16 +335,13 @@ export function createCues(w, teller) {
     },
     wrong() {
       quiet(2);
-      mocked = !mocked;
-      const { scarecrow } = w.v;
-      if (w.crow && (mocked || !w.crow.away)) mock(w);
-      else if (cloud) cloud.t = Math.min(cloud.t, 0.6);
-      else if (scarecrow) cloud = { t: 0, x: scarecrow.x, y: scarecrow.y - scarecrow.high - 9 };
-      else peek(w, "umbrella"); // he has seen it coming
+      // The crow, the cloud and the scarecrow are to be seen large in front of the game (farmMishaps.js). If the crow is
+      // sitting here right now, it is the same one, and the mole has seen it all coming.
+      if (!callAway(w) && chance(w.v.scarecrow ? 0.3 : 0.7)) peek(w, "umbrella");
       all((me) => chance(0.4) && interrupt(me, between(0.2, 0.7), alert(me, between(0.8, 1.3))));
     },
     timeup() {
-      toll(1.3);
+      toll(1.8, 3);
       const x = w.v.house.door.x + w.v.house.door.w / 2;
       all((me) => interrupt(me, between(0.05, 0.4), alert(me, between(1.4, 2), w.toward(me, x))));
     },
@@ -363,10 +367,9 @@ export function createCues(w, teller) {
       bringCrates(true);
       all((me) => {
         const steps = dance(me, w, between(8.6, 9.8));
-        const isOnFoot = me.layer === "yard" && !me.perch && !me.wet && !me.tiny;
         // whoever stands behind the crates now comes forward first
-        const way = isOnFoot && w.places.hidden(me.x, me.y, me.half, me.high) > 0.3 && wayTo(me, me.x, me.y, 46, 8);
-        if (way) cast(me, [go(way, ...(COMING[me.kind] || ["walk", 2])), ...steps].values(), true, way.at(-1));
+        const way = comeForward(me);
+        if (way) cast(me, [go(way, ...(COMING[me.kind] || SLOWLY)), ...steps].values(), true, way.at(-1));
         else interrupt(me, between(0, 0.6), ...steps);
       });
       if (w.crow && !w.crow.away) interrupt(w.crow, 0.4, ...dance(w.crow, w, 8));
@@ -430,11 +433,6 @@ export function createCues(w, teller) {
       breeze = breeze > 0.01 ? breeze * Math.exp(-1.1 * dt) : 0;
       rung += dt;
       ring = ring > 0.05 ? ring * Math.exp(-0.75 * dt) : 0;
-      if (!cloud) return;
-      const was = cloud.t;
-      cloud.t += dt;
-      if (was > 0.6 && was < SHOWER - 0.7 && Math.floor(cloud.t * 20) !== Math.floor(was * 20)) drip(cloud);
-      if (cloud.t > SHOWER) cloud = null;
     },
     /** How much wind there is because of them. */
     wind: () => breeze,
@@ -443,7 +441,5 @@ export function createCues(w, teller) {
       const swing = Math.sin(rung * 7.4) * ring;
       return swing > 0.3 ? "bellRight" : swing < -0.3 ? "bellLeft" : "bell";
     },
-    /** Weather for one: `{x, y, t}`, or null. It lasts for SHOWER seconds. */
-    cloud: () => cloud,
   };
 }

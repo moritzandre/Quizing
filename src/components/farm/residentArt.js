@@ -2,10 +2,10 @@
    RESIDENT ART — the small things in the lives of the animals
    --------------------------------------------------------------------
    Framework-free. What the mole has brought along this time, hearts and
-   notes, a cloud that rains on the scarecrow, somebody from very far away,
-   and the sheep on the hills, of which there is not much more to be seen than
-   that they are sheep. `bit("umbrella", 1)` is a canvas: painted once and then
-   kept, so only ever copy from it.
+   notes, somebody from very far away, and the sheep on the hills, of which
+   there is not much more to be seen than that they are sheep.
+   `bit("umbrella", 1)` is a canvas: painted once and then kept, so only ever
+   copy from it.
    ==================================================================== */
 
 import { makeCanvas } from "../scene/pixelTools.js";
@@ -24,7 +24,6 @@ const GLINT = pens(["#e6f4ff"]);
 const HULL = pens([...TIN, "#435a68"], "#22333f");
 const DOME = pens(["#effcff", "#bfe9f2", "#86c5d8"], "#2f5f74");
 const PILOT = pens(["#b7f07a", "#7cc64a", "#3f8a35"]);
-const GLOOM = pens(["#dbe4ee", "#a9b8ca", "#7b8ca6"], "#3a4763");
 
 /**
  * Pictures by name. `hangs` = nothing stands on the ground, so there is a line all around it; `plain` = no line at all;
@@ -207,8 +206,7 @@ const ART = {
     art: [["  aa", "aab ", "b   "], ["a   ", "aaa ", " bbb"]],
   },
   drop: { ink: inks("ab", pens([WATER[0], WATER[2]])), plain: true, art: [["a", "a", "b"]] },
-  // from the cloud over the scarecrow, and what jumps off its hat
-  rain: { ink: inks("ab", pens(["#e6f6fd", "#93cbe6"])), plain: true, shines: "ab", art: [["b", "a", "a", "a"], ["a"]] },
+
   crumb: { ink: inks("ab", pens([SOIL[1], SOIL[2]])), plain: true, art: [["a"], ["ab"]] },
   straw: { ink: inks("ab", pens([STRAW[0], STRAW[2]])), plain: true, art: [["a  ", " ab", "  b"], ["aab ", "   b"]] },
   // what one sees after chasing one's own tail
@@ -218,22 +216,6 @@ const ART = {
     art: [[" a ", "aab", " b "]],
   },
 
-  /* weather for one */
-  cloud: {
-    ink: inks("abc", GLOOM, "K", pens(["#2c3650"])),
-    hangs: true,
-    art: [[
-      "        aaaa          ",
-      "      aaaabbb  aab    ",
-      "  aaa aaabbbbbaabbb   ",
-      " aaabbbbbbbbbbbbbbbb  ",
-      "aabbbKKbbbbbbKKbbbbbb ",
-      "abbbbbKKbbbbKKbbbbbbcc",
-      "bbbbbbbbbKKbbbbbbbbccc",
-      " cbbbbbbKbbKbbbbbbccc ",
-      "  cccccccccccccccccc  ",
-    ]],
-  },
 
   /* from very far away */
   saucer: {

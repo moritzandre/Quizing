@@ -296,13 +296,18 @@ const AWAKE = ["cat", "owl"];
 export function arrange(w) {
   const before = w.everybody.map((me) => [me, { ...me }]);
   const seen = {};
-  w.places.lookAgain(!!w.v.garden?.harvest);
+  const { places } = w;
+  places.lookAgain(!!w.v.garden?.harvest);
   for (const me of w.everybody) {
     if (me.kind === "bee" || me.kind === "bat" || me.kind === "crow") continue;
     me.alpha = 1;
     // (the crates of the harvest may be in the way)
     const isOnFoot = me.layer === "yard" && !me.perch && !me.wet && !me.guest;
-    if (isOnFoot && !w.isInSight(me)) [me.x, me.y] = w.around(me, me.x, me.y, 60, 12) || [me.x, me.y];
+    if (isOnFoot && me.kind === "chick") [me.x, me.y] = w.behind(w.mother, seen.chick + 1 || 0);
+    else if (isOnFoot && places.hidden(me.x, me.y, me.half, me.high) > 0.25) {
+      const [spot = [me.x, me.y]] = w.clearings(me);
+      [me.x, me.y] = spot;
+    }
     if (me.kind === "mole") {
       poseMole(w, me);
       continue;

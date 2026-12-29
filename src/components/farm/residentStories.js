@@ -69,9 +69,8 @@ const STORIES = {
       w.hens.filter(isFree).length > 1 &&
       w.t - (w.chased ?? -30) > 100,
     *tell(w) {
-      const { dog, haunt } = w;
+      const { dog, haunt, places } = w;
       const flock = w.hens.filter(isFree);
-      const side = dog.x < haunt.x ? -1 : 1;
       /** Room for a dog on one side of the flock, and there may be others who don't make way. */
       const beside = (s) => {
         for (const far of [36, 54, 76, 100]) {
@@ -80,9 +79,25 @@ const STORIES = {
         }
         return null;
       };
-      const [from, beyond] = [beside(side), beside(-side)];
-      const way = from && beyond && w.way(dog, ...from);
-      if (!way) return false;
+      /** Right in the middle of them (they won't stay there). */
+      const among = (s) => {
+        for (let tries = 0; tries < 12; tries++) {
+          const [x, y] = [haunt.x + s * between(2, 26), haunt.y + between(-4, 7)].map(Math.round);
+          if (places.fits(x, y, dog.half) && places.hidden(x, y, dog.half, dog.high) < 0.35) return [x, y];
+        }
+        return null;
+      };
+      let side = dog.x < haunt.x ? -1 : 1;
+      let from = beside(side);
+      let way = from && w.way(dog, ...from);
+      if (!way) {
+        side = -side;
+        from = beside(side);
+        way = from && w.way(dog, ...from);
+      }
+      // through them to the other side; if there is no room there, at least into the middle
+      const beyond = way && (beside(-side) || among(-side));
+      if (!beyond) return false;
       w.chased = w.t;
       let scene = "coming";
       cast(

@@ -24,10 +24,10 @@
 
 import { makeCanvas } from "../scene/pixelTools.js";
 import { DEPTH, RISE, nearAt } from "./farmLife.js";
-import { bit, mud } from "./residentArt.js";
+import { mud } from "./residentArt.js";
 import { drawBody, stepBody } from "./residentBody.js";
 import { arrange, gather, makeMoreWay, makeWay, welcome } from "./residentCast.js";
-import { SHOWER, createCues } from "./residentCues.js";
+import { createCues } from "./residentCues.js";
 import { firstVisit } from "./residentGuests.js";
 import { findHomes } from "./residentHomes.js";
 import { createPlaces, isWall, survey } from "./residentPlaces.js";
@@ -296,21 +296,12 @@ export function createResidents(wagon, look = () => ({ low: 0 })) {
     /** Whoever flies, and what rises from the others. */
     drawAir(ctx, at, v) {
       if (!now) return;
-      const { w, cues } = of(v);
+      const { w } = of(v);
       const { snap } = at;
       const [ox, oy] = nearAt(w.v, at);
       if (w.saucer.guest()?.layer === "yard") w.saucer.draw(ctx, ox, oy, snap);
       lineUp(w, "air");
       for (const me of line) drawBody(ctx, me, ox, oy, snap);
-      const cloud = cues.cloud();
-      if (cloud) {
-        const picture = bit("cloud", 0, w.night);
-        const { t, x, y } = cloud;
-        ctx.globalAlpha = Math.min(1, t * 3, (SHOWER - t) * 2.5);
-        const drift = snap(x + Math.sin(t * 2) * 1.5);
-        ctx.drawImage(picture, drift - (picture.width >> 1) + ox, snap(y - picture.height + 3) + oy);
-        ctx.globalAlpha = 1;
-      }
       w.drawMarks(ctx, ox, oy, snap);
     },
 
