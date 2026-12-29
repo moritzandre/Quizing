@@ -6,17 +6,14 @@
    answer is out, it goes, and the map flies to where everybody had guessed.
    ==================================================================== */
 
-import { Fragment, useMemo, useRef } from "react";
-import { createPortal } from "react-dom";
-import { MapPin } from "lucide-react";
+import { Fragment } from "react";
 import { writeNumber } from "../../../lib/guess.js";
 import { mapillaryEmbedUrl } from "../../../lib/model.js";
 import { GRID } from "../../../lib/stream/mapGrid.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
-import { Avatar } from "../../ui.jsx";
 import Glide from "../../Glide.jsx";
-import LeafletMap from "../../LeafletMap.jsx";
 import MapillaryEmbed from "../../MapillaryEmbed.jsx";
+import FaceMap from "../FaceMap.jsx";
 import Ask from "./Ask.jsx";
 import { ROWS, SHAPE } from "./atlas.js";
 import Fit from "./Fit.jsx";
@@ -26,15 +23,6 @@ import { mapSizes } from "./sizes.js";
 
 /** From here on the question has enough width beside the map. */
 const BESIDE = 2.3;
-
-/** The same object as before, as long as the same is in it. (Every message of the host brings new ones.) */
-function useSame(value) {
-  const kept = useRef(value);
-  if (JSON.stringify(kept.current) !== JSON.stringify(value)) kept.current = value;
-  return kept.current;
-}
-
-const spot = () => document.createElement("div");
 
 /** Room around what there is on the map, in rem. (Leaflet counts in pixels of this window.) */
 const margin = (top, side, bottom) => {
@@ -84,12 +72,7 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
   const street = mapillaryEmbedUrl(q.street) ? q.street : "";
   // whoever plays without a chat has a map on the phone: for them, the street is what counts
   const walk = street && !board && !revealed;
-  const place = useSame(reveal?.answer?.lat != null ? reveal.answer : null);
-  const tips = useSame(reveal?.guesses ?? []);
-  // Leaflet says where they are, React draws them.
-  const [pin, faces] = useMemo(() => [place && spot(), tips.map(spot)], [place, tips]);
-  const answer = useMemo(() => (place ? { lat: place.lat, lng: place.lng, face: pin } : undefined), [place, pin]);
-  const guesses = useMemo(() => tips.map((tip, i) => ({ ...tip, face: faces[i] })), [tips, faces]);
+  const place = reveal?.answer?.lat != null ? reveal.answer : null;
   const near = voices.filter((one) => one.off != null);
   const caption = beside && place?.name;
   return (
@@ -124,10 +107,12 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
               {walk ? (
                 <MapillaryEmbed street={street} className="absolute inset-0 h-full" />
               ) : (
-                <LeafletMap
+                <FaceMap
                   key={qKey}
-                  answer={answer}
-                  guesses={guesses}
+                  answer={place}
+                  guesses={reveal?.guesses ?? []}
+                  players={voices}
+                  size="3.25rem"
                   showLines={revealed}
                   tileLayer={q.tileLayer}
                   grid={board && !revealed}
@@ -153,31 +138,6 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
           </div>
         </div>
       </div>
-      {pin &&
-        createPortal(
-          <span className="qn-drop absolute bottom-0 left-0 -translate-x-1/2" style={{ "--after": "0.5s" }}>
-            <MapPin
-              className="size-20 fill-emerald-500 text-white drop-shadow-[0_3px_3px_rgb(0_0_0/0.6)]"
-              strokeWidth={1.6}
-            />
-          </span>,
-          pin,
-        )}
-      {faces.map((el, i) => {
-        const tip = tips[i];
-        const who = voices.find((one) => one.name === tip.label) ?? { name: tip.label ?? "" };
-        return createPortal(
-          <span
-            className="qn-drop absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center"
-            style={{ "--i": i, "--after": "1s" }}
-          >
-            <Avatar name={who.name} emoji={who.emoji} color={tip.color} size="3.25rem" />
-            <span className="h-3 w-1.5 rounded-b-full" style={{ background: tip.color || "#78716c" }} />
-          </span>,
-          el,
-          i,
-        );
-      })}
     </Fit>
   );
 }

@@ -108,6 +108,7 @@ const Letter = ({ on = false, children }) => (
  * @param {?number[]} [props.votes] What the chats of a show have voted for, in percent per option. Empty as long as
  *   nobody may know: there is room for it already, so that no words have to make way then.
  * @param {boolean} [props.grid] The map is a chessboard: a chat can only write where something is.
+ * @param {import("react").ComponentType} [props.World] Draws the map; gets `players`, and everything LeafletMap does.
  * @param {boolean} [props.fitted] What doesn't fit gets smaller as a whole. So a map asks for some height, and isn't
  *   just as high as what everything else has left of the room. And an option keeps its room for its words: who has
  *   chosen it, and that it was right, sticks to its edge.
@@ -137,6 +138,7 @@ export default function RoundBody({
   value = 0,
   votes = null,
   grid = false,
+  World = LeafletMap,
   fitted = false,
   note = null,
   hostNow = Date.now,
@@ -368,8 +370,9 @@ export default function RoundBody({
           {showStreet ? (
             <MapillaryEmbed street={q.street} className="h-full w-full" />
           ) : (
-            <LeafletMap
+            <World
               key={qKey}
+              players={players}
               answer={
                 ans && ans.lat != null && ans.lng != null ? { lat: ans.lat, lng: ans.lng, label: ans.name } : undefined
               }

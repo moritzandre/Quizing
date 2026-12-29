@@ -154,10 +154,7 @@
 .qn-atlas-map .qn-map-board {
   stroke-width: 2;
 }
-/* (Leaflet gives every picture among its markers the width it comes with, and a hat would no longer fit its head) */
-.qn-atlas-map .leaflet-container .leaflet-marker-pane img {
-  width: revert-layer;
-}
+
 /* below a clip that is only to be heard */
 .qn-media .qn-read {
   font-size: 2.5rem;

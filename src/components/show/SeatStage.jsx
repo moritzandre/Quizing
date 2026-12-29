@@ -11,6 +11,7 @@ import { MessagesSquare } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import Stage from "../Stage.jsx";
 import { PLATE, optionsFor, prefersReducedMotion } from "../ui.jsx";
+import FaceMap from "./FaceMap.jsx";
 import Fitted from "./Fitted.jsx";
 import LikeViewers from "./LikeViewers.jsx";
 import Intro from "./big/Intro.jsx";
@@ -67,6 +68,7 @@ export default function SeatStage({ room, on, scale, ...more }) {
       votes: chats && q ? (now?.revealed && votesFor(now.show, optionsFor(type, q, t).length)) || [] : null,
       grid: !now?.revealed && now?.show?.ask?.phase === "map",
       fitted: true,
+      World: FaceMap,
       note: t("show.stage.soundOff"),
       hostNow: room.hostNow,
       on, // (the page around wants to know how far the question has got, see useThere.js)
