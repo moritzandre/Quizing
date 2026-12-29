@@ -469,6 +469,19 @@ describe("life in the valley", () => {
     expect(seen.size).toBeGreaterThan(1);
   });
 
+  it("has a pig that doesn't lie down in front of the dog, however little room is left", () => {
+    let lying = 0;
+    for (let from = 150; from < 330; from += 10) {
+      // hedges on both sides: all the ground there is lies around the door
+      const walls = [...TELEVISION.walls, [0, 236, 112, 40], [from, 212, 512 - from, 64]];
+      const { dog, pig } = observe({ ...TELEVISION, walls }, sunflower).live(0);
+      if (!pig || pig.away) continue; // it would rather stay at home
+      lying++;
+      expect(Math.hypot(dog.home[0] - pig.home[0], dog.home[1] - pig.home[1])).toBeGreaterThan(20);
+    }
+    expect(lying).toBeGreaterThan(5);
+  });
+
   it("isn't the same picture in every season", () => {
     const at = ({ lawn, haunt }) => [lawn.x, haunt.x];
     const [one, other] = [blossom, sunflower].map((season) => at(observe(TELEVISION, season).live(0)));

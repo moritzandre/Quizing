@@ -59,8 +59,10 @@ export function* findHomes(v, places, when = whenIsIt(v)) {
   const size = Math.round(34 * clamp(k, 0.85, 1.2));
   const mire = places.roomFor(size, 6, 15, { x: mid, y: v.yard + 14 * k, across: 0 }, (x, y) => {
     if (x - size / 2 < left + 2 || x + size / 2 > right - 2 || places.isBehindWagon(x, y)) return Infinity;
+    // (right in front of the dog it would hide it)
+    if (tooNear(threshold, x, y, wide ? 26 : 30)) return Infinity;
     // (on a phone there isn't always room for a pig)
-    if (!wide && (isWet(x, y) || tooNear(lawn, x, y, 40) || tooNear(threshold, x, y, 30))) return Infinity;
+    if (!wide && (isWet(x, y) || tooNear(lawn, x, y, 40))) return Infinity;
     const others = tooNear(threshold, x, y, 36) * 3 + tooNear(lawn, x, y, 48) * 2 + tooNear(shore, x, y, 48) * 2;
     const middle = Math.max(0, W * 0.24 - Math.abs(x - mid));
     return others + middle + (isWet(x, y) ? 60 : 0);
