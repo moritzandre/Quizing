@@ -22,6 +22,7 @@ export const PANEL = {
     "show.panel.card.break.auto":
       "The page with the game isn't open right now. As soon as it is, the quiz goes on by itself.",
     "show.panel.card.thanks.auto": "It stays up until another quiz has been chosen in the studio.",
+    "show.panel.away": "The page with the game isn't open right now. Until it is, the buttons for it don't work.",
     "show.panel.countdown": "Countdown to the start",
     "show.panel.howLong": "How long?",
     "show.panel.min": "{n} min",
@@ -264,6 +265,7 @@ export const PANEL = {
     "show.panel.card.break.auto":
       "Die Seite mit dem Spiel ist gerade nicht offen. Sobald sie es ist, geht es von allein weiter.",
     "show.panel.card.thanks.auto": "Er bleibt stehen, bis im Studio ein anderes Quiz ausgesucht ist.",
+    "show.panel.away": "Die Seite mit dem Spiel ist gerade nicht offen. So lange gehen die Knöpfe dafür nicht.",
     "show.panel.countdown": "Countdown bis zum Start",
     "show.panel.howLong": "Wie lange?",
     "show.panel.min": "{n} min",

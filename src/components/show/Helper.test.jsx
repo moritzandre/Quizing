@@ -148,7 +148,7 @@ const words = (html) =>
 /** The same without gaps: a headline comes word by word, and the two words of a helper letter by letter. */
 const letters = (html) => words(html).replaceAll(" ", "");
 const NONSENSE = /\b(?:show|play|round|host|start|rule)\.[a-z]\w*|\{\w+\}|undefined|\bNaN\b|\[object/;
-/** What can be pressed: every button that isn't within something `inert`. */
+/** What can be pressed: every button that isn't disabled, nor within something `inert`. */
 function pressable(html) {
   const inert = [false]; // for every element that is still open
   let names = "";
@@ -158,7 +158,7 @@ function pressable(html) {
     if (closes) inert.pop();
     else if (!alone) {
       inert.push(inert.at(-1) || about.includes(' inert=""'));
-      if (tag === "button" && !inert.at(-1))
+      if (tag === "button" && !inert.at(-1) && !about.includes(' disabled=""'))
         names += ` | ${words(html.slice(index, html.indexOf("</button>", index))).trim()}`;
     }
   }
@@ -254,12 +254,25 @@ describe("a helper who is in", () => {
   it("can't press anything for the game while the host has another page open, but let people in", () => {
     const cover = { card: "break", until: null };
     for (const place of Object.keys(PLACES)) {
-      const can = (cover) => pressable(drawIn(place, roomAt("ask:choice", { host: { cover, guests: [KNOCKS] } })));
-      expect(can(cover), place).toMatch(/\| Reveal answer/);
-      expect(can(cover), place).toMatch(/\| Let in/);
-      expect(can({ ...cover, auto: true }), place).not.toContain("Reveal answer");
-      expect(can({ ...cover, auto: true }), place).toMatch(/\| Let in/);
+      const at = (away) => drawIn(place, roomAt("ask:typeit", { host: { cover, away, guests: [KNOCKS] } }));
+      const [there, away] = [at(false), at(true)];
+      const can = (name) => [there, away].map((html) => pressable(html).includes(`| ${name}`));
+      expect(can("Reveal answer"), place).toEqual([true, false]);
+      expect(can("Let in"), place).toEqual([true, true]);
+      const says = (text) => [there, away].map((html) => words(html).includes(text));
+      expect(says("Until it is, the buttons for it don't work."), place).toEqual([false, true]);
+      // (and the clock stands still)
+      expect([there, away].map((html) => html.includes('aria-label="Resume timer"'))).toEqual([false, true]);
     }
+  });
+
+  it("can't let another answer count, either, or take one back, while nobody is at the game", () => {
+    const can = (moment, away) => pressable(draw(roomAt(moment, { host: { away } })));
+    for (const [moment, name] of [
+      ["ask:typeit", "| Counts, too"],
+      ["revealed:typeit", "| This question doesn't count"],
+    ])
+      expect([can(moment, false).includes(name), can(moment, true).includes(name)], name).toEqual([true, false]);
   });
 
   it("can press nothing while the line is cut, or the host's", () => {

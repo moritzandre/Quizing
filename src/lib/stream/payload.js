@@ -177,6 +177,7 @@ const link = oneOf("off", "connecting", "on", "lost", "refused");
 export const showHost = form({
   answer: text(300),
   plays: yes, // the host plays along, so the host's own page keeps the answer to itself
+  away: yes, // the host has another page open than the game: whatever is pressed for that gets lost
   link,
   rehearsal: yes,
   qKey: text(40), // the question that all of this about the chats belongs to: the last one that they were asked …

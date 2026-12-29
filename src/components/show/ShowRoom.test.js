@@ -357,8 +357,13 @@ describe("what the viewers see", () => {
     await e.change({ page: "play" });
     expect(e.it.now.cover).toBe(null);
     await e.press("cover", { card: "ads" });
+    // (the helpers hear in any case that nobody is at the game)
+    const isAway = () => e.heard("pushHostShow").at(-1)[1].away;
+    expect(isAway()).toBe(false);
     await e.change({ page: "studio" });
+    expect(isAway()).toBe(true);
     await e.change({ page: "play" });
+    expect(isAway()).toBe(false);
     expect(e.it.now.cover).toEqual({ card: "ads", until: null });
     await e.press("cover", { card: "a picture of a cat" });
     expect(e.it.now.cover).toBe(null);

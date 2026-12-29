@@ -192,7 +192,8 @@ export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
       for (const list of [people, wrote]) list.delete(user);
     },
     /**
-     * Everybody whose name has this in it: for somebody who asks what is known about them.
+     * Everybody whose name has this in it, the shortest first: for somebody who asks what is known about them. (So whoever
+     * is called exactly this comes before all who have only added something to it.)
      * @returns {Array<{user: string, name: string, chat: ?string, points: number, hidden: boolean}>}
      */
     find(text) {
@@ -200,7 +201,9 @@ export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
         .trim()
         .toLowerCase();
       if (!part) return [];
-      const found = [...people].filter(([, who]) => who.name.toLowerCase().includes(part));
+      const found = [...people]
+        .filter(([, who]) => who.name.toLowerCase().includes(part))
+        .sort(([, a], [, b]) => a.name.length - b.name.length);
       return found.slice(0, FOUND).map(card);
     },
 

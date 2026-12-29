@@ -9,7 +9,9 @@
    within the panel, where it belongs.
 
    When the line is cut, or the host's, nothing can be pressed: it would be
-   lost, or arrive at a moment for which nobody meant it.
+   lost, or arrive at a moment for which nobody meant it. While the host has
+   another page open than the game, that goes for the remote. Everything else
+   goes on: somebody may knock, for one.
    ==================================================================== */
 
 import { useEffect } from "react";
@@ -50,6 +52,11 @@ const LEAD = `sticky bottom-0 z-30 border-t border-stone-200 pt-2.5 pb-[max(0.62
 
 /** A room in which nothing ever happens. */
 const NOTHING = {};
+/** The same room, but the clock of the question stands still. */
+const halted = ({ live, ...room }) => ({
+  ...room,
+  live: live?.clock ? { ...live, clock: { ...live.clock, run: false } } : live,
+});
 
 /** What can be pressed, as long as somebody hears it. (It can still be read, also in front of the scenery.) */
 const Pressable = ({ cut, className = "", ...props }) => (
@@ -69,21 +76,20 @@ const Pressable = ({ cut, className = "", ...props }) => (
 export default function Inside({ room, dock, onLeave }) {
   const { t } = useI18n();
   const { w } = useWindowSize();
-  const remote = useRemote(room);
   // The scenery travels along, and what happens in the game is to be seen in front of it. In a dock there is no scenery,
   // and no raincloud or confetti between somebody and the answers they have to choose from.
   useLiveCues(dock ? NOTHING : room, { gate: false });
   useEffect(() => () => emitCue("here", { n: 0, home: true }), []);
 
   const { status, alive, present, live, launching, buzzer, hostAux, sendCtrl } = room;
-  const { stage, type, revealed, waiting, qKey, now, guard } = remote;
   const data = hostAux?.show ?? null;
   const where = dock ? "dock" : "helper";
   const online = status === "connected";
   const cut = !online ? "lost" : alive ? null : "gone";
-  // While the host has another page open than the game, nobody hears what is pressed for it. (Everything else goes on:
-  // somebody may knock, for one.)
-  const rests = !!data?.cover?.auto;
+  // (With nobody at the game, its clock doesn't run, and nobody is there who could say so.)
+  const rests = !cut && !!data?.away;
+  const remote = useRemote(rests ? halted(room) : room);
+  const { stage, type, revealed, waiting, qKey, now, guard } = remote;
   const flies = stage === "start" && !!live?.launch;
   const isBeside = w >= (dock ? TWO_IN_DOCK : TWO);
 
@@ -146,10 +152,12 @@ export default function Inside({ room, dock, onLeave }) {
       <LoaderCircle size={16} className="motion-safe:animate-spin" /> {t("show.panel.door.moment")}
     </p>
   ) : dock ? (
-    <Asked key="asked" remote={remote} />
+    <Pressable key="asked" cut={rests}>
+      <Asked remote={remote} />
+    </Pressable>
   ) : (
     // (the parts of the remote bring a margin along. And its first line is as high without the clock as with it)
-    <div key="mirror" className="-mb-3 [&>*>:first-child]:min-h-6.75">
+    <Pressable key="mirror" cut={rests} className="-mb-3 [&>*>:first-child]:min-h-6.75">
       <Mirror
         remote={remote}
         wide={isBeside}
@@ -160,11 +168,11 @@ export default function Inside({ room, dock, onLeave }) {
             chats={chatsPlay(room)}
             people={peoplePlay(room)}
             rules={present.rules}
-            className="mt-1 text-sm text-stone-600 dark:text-stone-300"
+            className="mt-1 text-balance text-sm text-stone-600 dark:text-stone-300"
           />
         }
       />
-    </div>
+    </Pressable>
   );
   const skip = <SkipFlight className={dock || isBeside ? "w-full" : ""} onSkip={() => sendCtrl("start")} />;
   const countdown = launching && <Countdown />;

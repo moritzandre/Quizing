@@ -110,6 +110,7 @@ const NAMES = {
 const HOST = {
   answer: "Eiffelturm",
   plays: true,
+  away: true,
   link: "on",
   rehearsal: false,
   qKey: "2-0",

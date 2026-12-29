@@ -12,6 +12,7 @@ import Glide from "../Glide.jsx";
 import LiveClock from "../LiveClock.jsx";
 import RoundBody from "../RoundBody.jsx";
 import RoundRules from "../RoundRules.jsx";
+import { counted } from "../show/counted.js";
 import Swap from "../Swap.jsx";
 import { Avatar, FOCUS, TYPES, Words, cardCls } from "../ui.jsx";
 
@@ -72,7 +73,7 @@ export default function Mirror({ remote, wide = false, lobby, how }) {
       <p className="mt-1 text-sm text-stone-600 dark:text-stone-300">
         {stage === "lobby"
           ? (lobby ?? t("start.lobby"))
-          : t("start.facts", { rounds: present.total, n: standings.length })}
+          : counted(t, "start.facts", present.total, { rounds: present.total, n: standings.length })}
       </p>
       <Glide className="mt-3 flex flex-wrap justify-center gap-2 xmas:gap-y-3 farm:gap-y-3">
         {standings.map((s) => (

@@ -108,7 +108,9 @@ function Panel({ data, names, find, act, where, live, status, now, question, ans
           {data.chats.length > 0 && (
             <Chats key="chats" data={answered} where={where} asked={asked} later={later} question={key} act={act} />
           )}
-          {canStrike && <Strike key="strike" struck={!!answered.struck} may={asked.out !== false} act={act} />}
+          {canStrike && (
+            <Strike key="strike" struck={!!answered.struck} may={asked.out !== false && !data.away} act={act} />
+          )}
           {points}
           {guests.length > 0 && <People key="guests" kind="guests" people={guests} act={door} />}
           {mods.length > 0 && <People key="mods" kind="mods" people={mods} act={door} />}

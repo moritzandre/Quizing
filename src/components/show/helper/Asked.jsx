@@ -5,19 +5,23 @@
    picture itself is right beside it.
    ==================================================================== */
 
+import "../../../i18n/show/stage.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import LiveClock from "../../LiveClock.jsx";
 import { FOCUS, TYPES, cardCls } from "../../ui.jsx";
+import { counted } from "../counted.js";
+import { howTo } from "../onStage.js";
 import { SIDES, SMALL } from "../panel/looks.js";
 
 /** Where it is, and what is being asked, or comes next. */
 function linesOf({ present, stage, type, asking, waiting, standings }, t) {
   if (stage === "lobby") return [present.quizTitle, t("show.panel.helper.lobbyDock")];
-  if (waiting) return [t("start.facts", { rounds: present.total, n: standings.length }), present.quizTitle];
-  const round = t("play.roundProgress", { n: (present.ri || 0) + 1, total: present.total || 1 });
+  const { total } = present;
+  if (waiting) return [counted(t, "start.facts", total, { rounds: total, n: standings.length }), present.quizTitle];
+  const round = t("play.roundProgress", { n: (present.ri || 0) + 1, total: total || 1 });
   if (stage === "end") return [present.quizTitle, t("play.finalScores")];
   // (a few rounds have a picture or a sound instead of a question)
-  const words = (asking && (present.q.clue || present.q.q)) || present.roundTitle || t(`round.${type}.desc`);
+  const words = (asking && (present.q.clue || present.q.q)) || present.roundTitle || t(howTo(present, false)[0]);
   return [`${round} · ${t(`round.${type}.label`)}`, words];
 }
 

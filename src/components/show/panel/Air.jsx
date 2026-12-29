@@ -53,13 +53,14 @@ function HowLong({ minutes, open, label, onPick }) {
   );
 }
 
-/** What there is to do while a card is up: how long, and going on. */
-function Covered({ cover: { card, until, question, auto }, act, now }) {
+/** What there is to do while a card is up: how long, and going on. (`away` = nothing goes on in the game.) */
+function Covered({ cover: { card, until, question, auto }, away, act, now }) {
   const { t } = useI18n();
   const secs = useUntil(until, now);
   const isBreak = CARDS.some((one) => one.card === card);
   const isSurvey = card === "survey"; // (it ends by itself, or the host ends it)
   const minutes = MINUTES[card];
+  const why = auto ? `card.${card}.auto` : away ? "away" : null;
   return (
     <>
       <div className="flex min-h-8 items-center justify-between gap-2">
@@ -74,12 +75,12 @@ function Covered({ cover: { card, until, question, auto }, act, now }) {
         )}
       </div>
       {isSurvey && <p className="mt-1 text-balance text-sm font-semibold leading-snug wrap-anywhere">{question}</p>}
-      <p className={`mt-0.5 text-xs leading-snug text-amber-900 dark:text-amber-200 ${isSurvey || auto ? "" : "mb-2"}`}>
+      <p className={`mt-0.5 text-xs leading-snug text-amber-900 dark:text-amber-200 ${isSurvey || why ? "" : "mb-2"}`}>
         {t(isBreak ? "show.panel.card.how" : "show.panel.card.howSoon")}
       </p>
-      {auto && (
+      {why && (
         <p className={`mt-1 text-[13px] font-semibold leading-snug ${minutes ? "mb-2" : ""}`}>
-          {t(`show.panel.card.${card}.auto`)}
+          {t(`show.panel.${why}`)}
         </p>
       )}
       {minutes && (
@@ -168,7 +169,7 @@ export default function Air({ data, stage, status, act, now, children }) {
         })}
       </div>
       <Fold open={!!cover} className="pt-2.5 short:[&>p.text-xs]:hidden">
-        {cover && <Covered key={cover.card} cover={cover} act={act} now={now} />}
+        {cover && <Covered key={cover.card} cover={cover} away={data.away} act={act} now={now} />}
       </Fold>
       <Fold open={sets} className="pt-2.5">
         <p className={`mb-1.5 ${SMALL}`}>{t("show.panel.countdown")}</p>

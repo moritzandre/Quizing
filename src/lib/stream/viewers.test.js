@@ -141,6 +141,9 @@ describe("the viewers of a show", () => {
     expect(viewers.find("")).toEqual([]);
     viewers.forget("anna_99");
     expect(viewers.find("anna")).toEqual([]);
+    // whoever is called exactly that is found among all who have something behind it
+    for (const user of [...Array.from({ length: 30 }, (_, i) => `ben_${i}`), "ben"]) viewers.mayVote(says(user), "c");
+    expect(viewers.find("ben")[0].user).toBe("ben");
   });
 
   it("are counted while they write", () => {

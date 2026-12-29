@@ -183,7 +183,7 @@ export default function Sayings({ data, asked, later, covered, question, act }) 
               {...{ chat, rows, isAccepted }}
               several={!!chat && data.chats.length > 1}
               taken={asked.taken}
-              over={!!data.struck}
+              over={!!data.struck || !!data.away}
               told={!!chat || !covered || asked.out === null} // (null = we'll never hear that it is out)
               onAccept={(said) => {
                 accept(said);

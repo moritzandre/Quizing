@@ -215,7 +215,8 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
   // What the viewers see if the host says nothing: whoever leaves the game for another page has a break, and when it is
   // over they are thanked, until another quiz is chosen. (Nobody is told that this very one is about to start.)
   const isOver = !game && !!quiz && last?.quiz.id === quiz.id;
-  const byItself = running && page !== "play" ? "break" : isOver ? "thanks" : null;
+  const away = running && page !== "play";
+  const byItself = away ? "break" : isOver ? "thanks" : null;
   const lies = cover?.card ?? null;
   useEffect(() => {
     if (!theirs && lies !== byItself) setCover(byItself && { card: byItself, until: null, auto: true });
@@ -238,6 +239,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
       ],
       answer,
       plays: hostSits(rules),
+      away,
       guests: guests.map((one) => ({
         ...one,
         ready: !!one.ready, // (their buzzer works. Which question they have is for the host's page only)
