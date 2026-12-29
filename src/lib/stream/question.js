@@ -195,8 +195,8 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
       const { delay } = voting.get(login) ?? { delay: 0 };
       return time() < seenAfter(delay) ? "nobody" : time() < closesAfter(0, delay) ? "some" : "all";
     },
-    /** Does a vote of this chat count right now? */
-    isOpen: (login) => voting.has(login) && time() < endOf(voting.get(login)),
+    /** Does a vote of this chat count right now? (What has ended stays so, also if somebody puts the clock back.) */
+    isOpen: (login) => voting.get(login)?.endedAt === null && time() < endOf(voting.get(login)),
     /** … or did it until just now? */
     isFresh: (login) => voting.has(login) && time() < endOf(voting.get(login)) + LATE,
     /**

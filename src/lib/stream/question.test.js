@@ -63,6 +63,18 @@ describe("a question for a chat", () => {
     expect(one).toMatchObject({ late: 1, ready: { answers: { "chat:mia": 2 }, right: { "chat:mia": 2 / 3 } } });
   });
 
+  it("isn't open once more if somebody sets the computer's clock back", () => {
+    const { one, time, vote } = table(choice);
+    time(6);
+    vote("anna:C");
+    time(20.4);
+    time(10);
+    vote("ben:C");
+    one.end(true);
+    one.pay({ credit() {}, takeBack() {} });
+    expect(one.paid.map(({ user }) => user)).toEqual(["anna"]);
+  });
+
   it("waits for the slowest chat, but not for one that can't be heard", () => {
     const { one, time, vote, gone } = table(choice, { delays: { mia: 2, tom: 10 } });
     time(7);
