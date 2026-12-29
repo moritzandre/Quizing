@@ -5,13 +5,13 @@
    Framework-free; components call playSound(kind) and toggle via setMuted.
    Every other edition swaps in its own set via setSoundEdition: struck bells,
    sleigh bells and carol fanfares at Christmas, what is to be heard on a farm
-   (farmSounds.js). Every call is also announced as a cue (lib/cues.js), so the
-   scenery reacts even when the sound is muted.
+   (farmSounds.js, which only the farm has to load: fetchSounds). Every call is
+   also announced as a cue (lib/cues.js), so the scenery reacts even when the
+   sound is muted.
    ==================================================================== */
 
 import { emitCue } from "./cues.js";
 import { carolNotes, noteHz } from "../data/carols.js";
-import { FARM_SEQUENCES, RINGS } from "./farmSounds.js";
 
 const MUTE_KEY = "quiznight.muted";
 
@@ -161,6 +161,7 @@ function noise(ac, out, step) {
   hiss(ac, { at, dur }).connect(f).connect(loudness(ac, { at, gain, dur, swell, hold, shape })).connect(out);
 }
 
+let rings = {}; // how things ring when they are struck: RINGS in farmSounds.js
 const ringing = {}; // what a thing sounds like, as soon as it has been heard once
 /**
  * The sound of something that has been struck or plucked: the knock itself, all its partials (RINGS in
@@ -170,7 +171,7 @@ const ringing = {}; // what a thing sounds like, as soon as it has been heard on
 function ringOf(ac, thing) {
   const rate = ac.sampleRate;
   if (ringing[thing]?.sampleRate === rate) return ringing[thing];
-  const { hz, partials, knock } = RINGS[thing];
+  const { hz, partials, knock } = rings[thing];
   const GONE = 7; // times as long as it takes to fall to a third: 60 dB
   const longest = Math.max(...partials.map(([, , ring]) => ring));
   const buffer = ac.createBuffer(1, Math.ceil(longest * GONE * rate), rate);
@@ -209,7 +210,7 @@ function ringOf(ac, thing) {
 
 /** Something is struck or plucked (`of` what: see RINGS) and damped after `dur`. A string can be bent `to` a note. */
 function struck(ac, out, { of: thing, freq, to, at, dur = 0.4, gain = 0.12 }) {
-  const { hz } = RINGS[thing];
+  const { hz } = rings[thing];
   const src = ac.createBufferSource();
   src.buffer = ringOf(ac, thing);
   src.playbackRate.value = freq / hz;
@@ -535,11 +536,26 @@ const XMAS_SEQUENCES = {
   ],
 };
 
-const SETS = { classic: SEQUENCES, xmas: XMAS_SEQUENCES, farm: FARM_SEQUENCES };
+const SETS = { classic: SEQUENCES, xmas: XMAS_SEQUENCES };
+let on = "classic";
 let set = SEQUENCES;
 /** Pick the sound set of an edition (driven by EditionProvider). */
 export function setSoundEdition(edition) {
+  on = edition;
   set = SETS[edition] || SEQUENCES;
+}
+
+/** Load the sounds of an edition, if not everybody has them anyway. Until they are there, the usual ones are heard. */
+export async function fetchSounds(edition) {
+  if (edition !== "farm" || SETS.farm) return;
+  try {
+    const { FARM_SEQUENCES, RINGS } = await import("./farmSounds.js");
+    rings = RINGS;
+    SETS.farm = FARM_SEQUENCES;
+    setSoundEdition(on);
+  } catch (problem) {
+    console.error(problem);
+  }
 }
 
 const turns = {};

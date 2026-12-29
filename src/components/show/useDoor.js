@@ -10,7 +10,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { memory } from "../../lib/memory.js";
 import { isRoomHeld } from "../../lib/roomTab.js";
-import { loadNameFilter } from "../../lib/stream/names.js";
 import { ticking } from "../../lib/ticker.js";
 
 /** The room's keys and who has a place in it: for all tabs of this browser, and its links for the next evening, too. */
@@ -233,9 +232,11 @@ export function useDoor(room) {
     everybody.current = yes;
     door?.letEverybodyIn(yes);
     if (yes)
-      loadNameFilter().then((refuses) => {
-        if (everybody.current && doorRef.current === door) door?.letEverybodyIn(true, refuses);
-      });
+      import("../../lib/stream/names.js")
+        .then(({ loadNameFilter }) => loadNameFilter())
+        .then((refuses) => {
+          if (everybody.current && doorRef.current === door) door?.letEverybodyIn(true, refuses);
+        });
   }, []);
 
   return {

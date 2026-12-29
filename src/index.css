@@ -6,7 +6,7 @@
 @import "./scene.css";
 @import "./space.css";
 @import "./xmas.css";
-@import "./farm.css";
+/* (farm.css comes along with the farm: components/wardrobe.js) */
 
 /* Manual (class-based) dark mode: `dark:` applies under <html class="dark">
    instead of following the OS preference, so the in-app toggle controls it. */

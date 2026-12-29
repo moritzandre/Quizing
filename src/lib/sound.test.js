@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { noteHz, parseBars } from "../data/carols.js";
 import { EDITIONS } from "./edition.js";
 import { DANCE, FARM_SEQUENCES, RIDE } from "./farmSounds.js";
@@ -96,6 +96,7 @@ describe("sounds", () => {
   beforeAll(async () => {
     globalThis.window = { AudioContext: FakeAudio };
     sound = await import("./sound.js");
+    await sound.fetchSounds("farm");
   });
   afterAll(() => {
     delete globalThis.window;
@@ -127,6 +128,22 @@ describe("sounds", () => {
       // (a step that goes wrong is skipped in silence, together with all that come after it)
       expect(made.sources.length, kind).toBeGreaterThanOrEqual(steps.flat().length);
     }
+  });
+
+  it("of the farm have to be fetched: until they are there, the usual ones are heard", async () => {
+    vi.resetModules();
+    const fresh = await import("./sound.js");
+    const heard = () => {
+      made.sources = [];
+      fresh.playSound("coin");
+      return JSON.stringify(made.sources.map(({ from, to, frequency }) => [from, to, frequency.steps]));
+    };
+    const usual = heard();
+    fresh.setSoundEdition("farm");
+    expect(heard()).toBe(usual);
+    await fresh.fetchSounds("farm"); // (it is on already: they are heard from now on)
+    expect(heard()).not.toBe(usual);
+    expect(made.wrong).toEqual([]);
   });
 
   it("take turns if there are several versions", () => {

@@ -33,7 +33,12 @@ export default defineConfig({
   // machine's LAN IP (Vite prints the Network URL) — needed for the buzzer QR.
   server: { host: true },
   preview: { host: true },
-  build: { license: { fileName: LICENCES } },
+  build: {
+    license: { fileName: LICENCES },
+    // Small files go right into the sheet or script that needs them. Not the fonts: a browser only loads those of the
+    // alphabets that are on the page, but what is in the style sheet everybody has to load.
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+  },
   plugins: [react(), tailwindcss(), otherLicences],
   // A test that loads its modules on the way may take a while on a busy machine.
   test: { testTimeout: 20_000, hookTimeout: 20_000 },
