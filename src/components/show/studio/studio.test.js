@@ -140,7 +140,11 @@ const STATES = {
   "with the picture on air": picture({ there: true, onAir: true, seen: now }),
   "with two pictures": picture({ there: true, seen: now, inObs: 2 }),
   "with two pictures that make a sound": {
-    ...picture({ there: true, seen: now, inObs: 2 }),
+    ...picture({ there: true, seen: now, inObs: 2, loud: 2 }),
+    settings: { sound: "picture" },
+  },
+  "with a wide and an upright picture": {
+    ...picture({ there: true, seen: now, inObs: 2, loud: 1 }),
     settings: { sound: "picture" },
   },
   "with the picture in a window": picture({ there: true, inObs: 0 }),
@@ -331,6 +335,7 @@ describe("the studio", { timeout: 60_000 }, () => {
       return textOf(render(StudioView, given)).includes("Alles bereit.");
     };
     for (const way of ["chat", "host"]) expect(isReady({}, way)).toBe(true);
+    expect(isReady(STATES["with a wide and an upright picture"])).toBe(true);
     expect(isReady({ room: { guests: [guest("Jonas", { channel: null })] } }, "guests")).toBe(true);
     const wrong = [
       "without such a channel",
@@ -343,6 +348,7 @@ describe("the studio", { timeout: 60_000 }, () => {
       "without a connection",
       "when its room can't be opened",
       "with two pictures",
+      "with two pictures that make a sound",
       "with the picture in a window",
       "with a picture that has never been anywhere",
       "with an OBS that isn't allowed to change scenes",
@@ -399,6 +405,13 @@ describe("the studio", { timeout: 60_000 }, () => {
     expect(html).toContain("Auf eigenes Risiko zeigen");
     expect(html).not.toContain("Das darf ich zeigen");
     expect(html).not.toContain("Alles aus Runde"); // (there is only one of them in each round)
+  });
+
+  it("says that there are two pictures in OBS, unless they belong together", () => {
+    const says = (state) => textOf(render(StudioView, setUp(STATES[state], "chat")));
+    expect(says("with two pictures")).toContain("2-mal in OBS");
+    expect(says("with two pictures that make a sound")).toContain("Sonst hört man jeden Ton doppelt");
+    expect(says("with a wide and an upright picture")).not.toContain("2-mal in OBS");
   });
 
   it("calls a picture back that OBS already has, instead of asking for another one", () => {

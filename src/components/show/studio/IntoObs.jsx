@@ -310,7 +310,10 @@ export default function IntoObs({ studio, i }) {
   const { key, mood } = pictureNews(picture);
 
   const off = door === "elsewhere" || door === "failed";
-  const twice = picture.inObs > 1;
+  // (A wide one and an upright one belong together, and only one of them is loud. The room may not know that.)
+  const { inObs, loud = inObs } = picture;
+  const heard = settings.sound === "picture";
+  const twice = (heard ? loud : inObs) > 1;
   const carried = step === "drop" || step === "asks";
   const known = key === "before" || key === "gone"; // (it is a source in OBS, but that isn't open)
   const is = mood === "good" ? "there" : mood === "busy" ? "wait" : known ? "before" : "drag";
@@ -388,10 +391,7 @@ export default function IntoObs({ studio, i }) {
         </Fold>
         <Fold open={twice} className="pb-4">
           {twice && (
-            <Notice>
-              {t("show.studio.picture.twice", { n: picture.inObs })}{" "}
-              {settings.sound === "picture" && t("show.studio.picture.twice.sound")}
-            </Notice>
+            <Notice>{t(heard ? "show.studio.picture.twice.sound" : "show.studio.picture.twice", { n: inObs })}</Notice>
           )}
         </Fold>
       </div>

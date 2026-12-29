@@ -206,7 +206,8 @@ export const STUDIO = {
     "show.studio.picture.before": "Not there right now. Is OBS open?",
     "show.studio.picture.twice":
       "The picture is in OBS {n} times. Once wide and once upright is fine. Otherwise remove the source that is too many.",
-    "show.studio.picture.twice.sound": "Every sound is heard twice like this.",
+    "show.studio.picture.twice.sound":
+      "The picture is in OBS {n} times. Once wide and once upright is fine. Otherwise every sound is heard twice: remove the source that is too many.",
     "show.studio.help": "Step by step",
     "show.studio.help.scene": "In OBS, click the scene that the quiz belongs in.",
     "show.studio.help.drag": "Drag the picture from here onto the OBS window, let go, and say yes.",
@@ -736,7 +737,8 @@ export const STUDIO = {
     "show.studio.picture.before": "Gerade nicht da. Ist OBS offen?",
     "show.studio.picture.twice":
       "Das Bild ist {n}-mal in OBS. Einmal quer und einmal hochkant ist in Ordnung. Sonst lösch die Quelle, die zu viel ist.",
-    "show.studio.picture.twice.sound": "So hört man jeden Ton doppelt.",
+    "show.studio.picture.twice.sound":
+      "Das Bild ist {n}-mal in OBS. Einmal quer und einmal hochkant ist in Ordnung. Sonst hört man jeden Ton doppelt: Lösch die Quelle, die zu viel ist.",
     "show.studio.help": "Schritt für Schritt",
     "show.studio.help.scene": "Klick in OBS die Szene an, in die das Quiz soll.",
     "show.studio.help.drag": "Zieh das Bild von hier auf das OBS-Fenster, lass los und sag Ja.",

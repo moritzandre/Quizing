@@ -173,6 +173,9 @@ describe("before a show", () => {
       { key: "twice", card: "obs" },
     ]);
     expect(all({ muted: true }, { sound: "picture" }).look).toEqual([]);
+    // (a wide one and an upright one belong together, and only one of them is loud)
+    const twice = (loud) => all({ picture: { ...HERE, inObs: 2, loud } }, { sound: "picture" }).look;
+    expect([twice(1), twice(2)]).toEqual([[], [{ key: "twice", card: "obs" }]]);
     expect(all({ players: [{ id: "host" }] }, { way: "guests", hostPlays: true }).look).toEqual([
       { key: "alone", card: "guests" },
     ]);
