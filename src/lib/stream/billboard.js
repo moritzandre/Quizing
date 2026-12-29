@@ -21,7 +21,7 @@ const LISTED = 15;
 const FIRST = 5;
 
 export function createBillboard({ now = Date.now } = {}) {
-  let shown = { qKey: "", first: [], top: [], many: 0 }; // what the picture has, apart from those who are gone since
+  let shown = { qKey: "", first: [], top: [] }; // what the picture has, apart from those who are gone since
   let news = shown; // the latest
   const coming = []; // { since, list }: what the picture gets next, and since when the host has seen it
 
@@ -34,7 +34,7 @@ export function createBillboard({ now = Date.now } = {}) {
      * What stands where by now.
      * @param {ReturnType<typeof import("./viewers.js").createViewers>} viewers
      * @param {{names: "all"|"asked"|"none", top: number}} settings whose names may be shown, and how many of the best
-     *   (0 = there are no names in the picture at all)
+     *   (0 = only those who were right first)
      * @param {{qKey: string, rows: Array<{user: string, chat: string}>}} last the question that was answered last, and
      *   who has got something for it, the best first
      * @returns {{mine: object[], first: object[], picture: object}} `mine` = the best on the host's page, `first` = the
@@ -49,7 +49,7 @@ export function createBillboard({ now = Date.now } = {}) {
         if (name) first.push({ user, name, chat: chatDevice(chat) });
         if (first.length === FIRST) break;
       }
-      const list = { qKey, first, top: mine, many: rows.length };
+      const list = { qKey, first, top: mine };
       if (JSON.stringify(list) !== JSON.stringify(news)) coming.push({ since: now(), list: (news = list) });
       while (billboard.isDue) shown = coming.shift().list;
 
@@ -62,11 +62,10 @@ export function createBillboard({ now = Date.now } = {}) {
         first,
         picture: {
           qKey: shown.qKey,
-          first: top ? stillThere(shown.first).map(({ name, chat }) => ({ name, chat })) : [],
+          first: stillThere(shown.first).map(({ name, chat }) => ({ name, chat })),
           top: best
             .slice(0, top)
             .map((one) => ({ place: placeOf(one), name: one.name, chat: one.chat, points: one.points })),
-          many: shown.many,
         },
       };
     },

@@ -95,7 +95,6 @@ const NAMES = {
   qKey: "2-0",
   first: [{ name: "Kaffeefuchs", chat: "chat:mira_plays" }],
   top: [{ place: 1, name: "Kaffeefuchs", chat: "chat:mira_plays", points: 120 }],
-  many: 88,
 };
 
 const HOST = {

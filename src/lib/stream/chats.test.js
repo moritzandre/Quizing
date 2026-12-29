@@ -342,7 +342,7 @@ describe("a question in front of an audience", () => {
     expect(show.get()).toMatchObject({ key: null, live: null, names: { mine: [{ points: 15 }], first: [] } });
     expect(show.get().ready).toEqual({});
     pass(6);
-    expect(show.get().names.picture).toMatchObject({ qKey: "", first: [], many: 0 });
+    expect(show.get().names.picture).toMatchObject({ qKey: "", first: [] });
     show.rehearse(true);
     expect(show.get().live).toBeNull();
   });
@@ -647,7 +647,7 @@ describe("the names of viewers", () => {
       { user: "ben", name: "BEN", chat: "chat:mia" },
     ]);
     at.pass(4.5);
-    expect(at.show.get().names.picture).toEqual({ qKey: "", first: [], top: [], many: 0 });
+    expect(at.show.get().names.picture).toEqual({ qKey: "", first: [], top: [] });
     at.show.hide("anna", true);
     at.pass(1);
     const { picture } = at.show.get().names;
@@ -655,7 +655,6 @@ describe("the names of viewers", () => {
       qKey: "0-0",
       first: [{ name: "BEN", chat: "chat:mia" }],
       top: [{ place: 1, name: "BEN", chat: "chat:mia", points: 15 }],
-      many: 2,
     });
     expect(showNames(picture)).toEqual(picture);
     at.show.hide("anna", false);
@@ -696,7 +695,7 @@ describe("the names of viewers", () => {
     at.news("removed", { channel: "mia" });
     at.pass(6);
     expect(at.show.get().aux.chats[0].voters).toBe(0);
-    expect(at.show.get().names).toMatchObject({ mine: [{ name: "DORA" }], picture: { many: 1 } }); // (that was before)
+    expect(at.show.get().names.mine).toMatchObject([{ name: "DORA" }]); // (what was before, stands)
     // whoever comes back is somebody nobody has ever heard of
     at.say("cleo:!in");
     expect(at.show.find("cleo")).toMatchObject([{ points: 0, hidden: false }]);
@@ -716,7 +715,7 @@ describe("the names of viewers", () => {
     pass(6);
     const { mine, picture } = show.get().names;
     expect(mine.map(({ user }) => user)).toEqual(["cleo", "dora"]);
-    expect(picture).toMatchObject({ first: [{ name: "CLEO" }, { name: "DORA" }], many: 2 });
+    expect(picture.first).toMatchObject([{ name: "CLEO" }, { name: "DORA" }]);
   });
 
   it("are only shown if the host wants to, and never with words the host doesn't like", async () => {
@@ -734,8 +733,11 @@ describe("the names of viewers", () => {
     at.say("ben:!in");
     at.pass(6);
     expect(seen(at)).toEqual(["BEN"]);
-    at.show.set({ top: 0 }); // (none of the best in the picture: "no names", says the studio)
-    expect(at.show.get().names).toMatchObject({ mine: [{ name: "BEN" }], picture: { top: [], first: [], many: 3 } });
+    at.show.set({ top: 0 }); // (no list of the best; who was right first is named all the same)
+    expect(at.show.get().names).toMatchObject({
+      mine: [{ name: "BEN" }],
+      picture: { top: [], first: [{ name: "BEN" }] },
+    });
     at.show.set({ names: "none" });
     expect(at.show.get().names).toMatchObject({ mine: [], first: [], picture: { top: [], first: [] } });
   });
@@ -887,7 +889,7 @@ describe("a reload of the page", () => {
     show.over("g/0-0", { counts: true });
     pass(6);
     expect(show.get()).toMatchObject({
-      names: { mine: [], picture: { many: 0 } },
+      names: { mine: [], picture: { first: [] } },
       ready: { "g/0-0": { right: { "chat:mia": 1 } } }, // (that was accepted all the same)
     });
   });

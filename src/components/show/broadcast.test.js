@@ -16,7 +16,7 @@ import {
 import { MOMENTS, SECRET, WAYS, isOut, roomAt } from "./picture/testRoom.js";
 
 const ids = (room, more) => lineOf(room, more).says.map((one) => one.id);
-const names = (more) => ({ qKey: "", first: [], top: [], many: 0, ...more });
+const names = (more) => ({ qKey: "", first: [], top: [], ...more });
 const top = [{ place: 1, name: "Pixelpeter", chat: "chat:mara_plays", points: 120 }];
 
 describe("what the picture is about", () => {

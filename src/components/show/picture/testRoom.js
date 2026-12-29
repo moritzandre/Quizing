@@ -179,7 +179,7 @@ export function roomAt(moment, { way = "chat", leaky = false, votes = {}, said =
       }),
     ),
     signs,
-    names: showNames({ qKey: present.qKey, first: [], top: [], many: 0 }),
+    names: showNames({ qKey: present.qKey, first: [], top: [] }),
     buzzer: holder,
     out: what === "wrong" ? [(chats[0] ?? cast[0]).id] : [],
     misses: 0,

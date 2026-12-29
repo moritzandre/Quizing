@@ -164,7 +164,6 @@ export const showNames = form({
   qKey: text(40),
   first: listOf(5, form({ name, chat: id })),
   top: listOf(10, form({ place: count, name, chat: id, points: count })),
-  many: count,
 });
 
 const link = oneOf("off", "connecting", "on", "lost", "refused");

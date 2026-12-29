@@ -189,7 +189,7 @@ describe("the broadcast picture", () => {
       { place: 2, name: "zugvogel", chat: "chat:mara_plays", points: 90 },
     ];
     const { present, show } = roomAt("end");
-    const names = { qKey: present.qKey, first: [], top, many: 40 };
+    const names = { qKey: present.qKey, first: [], top };
     const box = { x: 0, y: 0, w: 1200, h: 600 };
     const credits = (list) =>
       words(draw(<Credits show={show} names={list} box={box} leaving={false} onOver={() => {}} />));
