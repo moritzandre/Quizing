@@ -73,6 +73,7 @@ const MELTS = {
  * @property {boolean} wide two things fit side by side
  * @property {number} shape the stage is so many times as wide as it is high
  * @property {boolean} loud clips are to be heard here
+ * @property {() => number} hostNow what time it is at the host's: that is what a clip goes by
  * @property {string} again changes when there is more to see (see useFit.js)
  */
 
@@ -150,6 +151,7 @@ export default function BigQuestion({ room, loud, category = "", shape, wide }) 
         wide={wide}
         shape={shape}
         loud={loud}
+        hostNow={room.hostNow}
         again={`${wide} ${contentOf(present, now)}`}
       />
     </Resized>

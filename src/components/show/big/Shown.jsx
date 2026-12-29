@@ -20,7 +20,7 @@ import Solution from "./Solution.jsx";
 import { shownSizes } from "./sizes.js";
 
 /** What there is to see, as large as its parent. */
-function Exhibit({ type, q, now, cards, revealed, loud }) {
+function Exhibit({ type, q, now, cards, revealed, loud, hostNow }) {
   const step = now?.step ?? 0;
   if (type === "image") return <QuizPicture url={q.url} revealed={revealed} />;
   if (type === "morph") {
@@ -29,12 +29,13 @@ function Exhibit({ type, q, now, cards, revealed, loud }) {
   }
   if (type === "fusion")
     return <FusionImage urlA={q.urlA} urlB={q.urlB} steps={q.steps} step={step} revealed={revealed} />;
-  if (type === "jeopardy") return <Medium medium={cards[0]} n={0} now={now} loud={loud} />;
+  if (type === "jeopardy") return <Medium medium={cards[0]} n={0} now={now} loud={loud} hostNow={hostNow} />;
   const parts = clipLadderActive(q) ? q.steps + 1 : 0;
   return (
     <MediaPlayer
       fill
       stage={loud}
+      hostNow={hostNow}
       url={q.url}
       audioOnly={!!q.audioOnly}
       reverse={!!q.reverse}
@@ -53,7 +54,7 @@ function Exhibit({ type, q, now, cards, revealed, loud }) {
 const WHAT = { video: "show.stage.watch", fusion: "play.whoOrWhat" };
 
 /** @param {import("./BigQuestion.jsx").Body} props */
-export default function Shown({ type, q, qKey, now, cards, revealed, reveal, labels, wide, loud, again }) {
+export default function Shown({ type, q, qKey, now, cards, revealed, reveal, labels, wide, loud, hostNow, again }) {
   const { t } = useI18n();
   const asked = type === "jeopardy" ? q.clue : ["morph", "fusion"].includes(type) ? "" : q.q;
   const clip = type === "video" || type === "clip";
@@ -79,7 +80,7 @@ export default function Shown({ type, q, qKey, now, cards, revealed, reveal, lab
             data-loose
             className={`qn-media qn-arrive absolute inset-x-0 top-0 [container-type:size] ${over ? "bottom-10" : "bottom-0"} ${over && answer ? "qn-under" : ""}`}
           >
-            <Exhibit type={type} q={q} now={now} cards={cards} revealed={revealed} loud={loud} />
+            <Exhibit {...{ type, q, now, cards, revealed, loud, hostNow }} />
           </div>
           {over && answer && (
             <Solution text={answer} className="absolute bottom-0 left-1/2 w-max max-w-[94%] -translate-x-1/2" />

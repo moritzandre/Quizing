@@ -15,8 +15,17 @@ const at = (clock, act) => {
   }
 };
 
+/** The locks of a closed room, made of glass: what matters here is only that there are some. */
+const GLASS = {
+  host: { open: (text) => ({ text: `${text}`, from: { id: "me" } }), seal: (_, text) => text, watch() {}, tick() {} },
+  guest: {
+    ...{ id: "me", mute: false, doubtful: false, lose() {}, reads: () => true },
+    ...{ ask: (text) => text, seal: (text) => text, open: (channel, text) => [{ channel, text: `${text}` }] },
+  },
+};
+
 /** A guest whose clock is wrong by `clock`, and to whom every message takes one of `ways` (ms), in turns. */
-function meet({ clock, ways, isLost = () => false }) {
+function meet({ clock, ways, isLost = () => false, locks = {} }) {
   const topics = Object.fromEntries(["state", "beat", "up"].map((name) => [name, `q/${name}`]));
   let turn = 0;
   const line = (hear) => ({
@@ -28,9 +37,15 @@ function meet({ clock, ways, isLost = () => false }) {
   });
   const toHost = line((...news) => host.hear(toGuest, ...news));
   const toGuest = line((...news) => at(clock, () => guest.hear(toHost, ...news)));
-  const host = hostSide({ topics, links: [toGuest], onMessage() {} });
+  // (what goes through a lock is sealed at the last moment)
+  const last = (text) => (typeof text === "function" ? text() : text);
+  for (const way of [toHost, toGuest]) {
+    const { send } = way;
+    way.send = (topic, text) => send(topic, last(text));
+  }
+  const host = hostSide({ topics, links: [toGuest], lock: locks.host, onMessage() {} });
   const guest = at(clock, () =>
-    guestSide({ topics, links: [toHost], listen: ["state", "beat"], me: "me", onMessage() {} }),
+    guestSide({ topics, links: [toHost], listen: ["state", "beat"], me: "me", lock: locks.guest, onMessage() {} }),
   );
   setInterval(() => {
     host.tick();
@@ -126,6 +141,19 @@ describe("what time it is at the host's", () => {
       vi.advanceTimersByTime(4700);
     }
     expect(guest.wrong()).toBeLessThanOrEqual(20);
+  });
+
+  it("is known after the first tap in a closed room, although the host doesn't confirm everything at once", () => {
+    for (const locks of [{}, GLASS]) {
+      const guest = meet({ clock: 5000, ways: [150], locks });
+      vi.advanceTimersByTime(1000);
+      guest.tap();
+      vi.advanceTimersByTime(100);
+      guest.tap(); // (it takes the place of the first one, and lies there until the next heartbeat)
+      vi.advanceTimersByTime(1000);
+      expect([guest.trip(), guest.wrong()]).toEqual(locks === GLASS ? [300, 0] : [450, 75]);
+      vi.clearAllTimers();
+    }
   });
 
   it("isn't learnt from a tap that had to be said twice", () => {

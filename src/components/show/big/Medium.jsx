@@ -5,6 +5,7 @@
    positioned parent.
    ==================================================================== */
 
+import { transportOf } from "../../../lib/clipTime.js";
 import LeafletMap from "../../LeafletMap.jsx";
 import MediaPlayer from "../../MediaPlayer.jsx";
 
@@ -14,15 +15,13 @@ import MediaPlayer from "../../MediaPlayer.jsx";
  * @param {number} props.n its place among the others
  * @param {?object} props.now what `live` says about the question
  * @param {boolean} props.loud clips are to be heard here
+ * @param {() => number} [props.hostNow] what time it is at the host's
  */
-export default function Medium({ medium, n, now, loud }) {
+export default function Medium({ medium, n, now, loud, hostNow }) {
   const { type, url, start, end, lat, lng } = medium;
   if (type === "image")
     return url ? <img src={url} alt="" className="absolute inset-0 size-full object-contain" /> : null;
-  if (type === "audio" || type === "video") {
-    const transport = now?.transport ?? null;
-    // when another clip starts, this one stops
-    const mine = !transport || transport.at == null || transport.at === n;
+  if (type === "audio" || type === "video")
     return url ? (
       <MediaPlayer
         fill
@@ -32,12 +31,12 @@ export default function Medium({ medium, n, now, loud }) {
         start={start}
         end={end}
         stage={loud}
-        transport={mine ? transport : { ...transport, action: "pause" }}
+        transport={transportOf(now?.transport ?? null, n)}
+        hostNow={hostNow}
         controls={false}
         volume={now?.volume ?? 100}
       />
     ) : null;
-  }
   if (type !== "map" || lat == null || lng == null) return null;
   const place = (now?.revealed && now.reveal?.places?.[n]) || "";
   return (

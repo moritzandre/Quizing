@@ -96,8 +96,10 @@ export function hostSide({ topics, links, lock, onMessage }) {
     const got = [...arrived.keys()].slice(-MOST_CONFIRMED);
     const n = next();
     const now = Date.now();
+    // (Whoever wants to know how long the way is doesn't count the time that a tap has been lying here.)
+    const lay = lock && got.map((id) => now - arrived.get(id));
     // (Its number is the time as well. But if the clock was put back, it takes a while until that is true again.)
-    const text = JSON.stringify({ n, ...(n - now > 1000 && { at: now }), has, got, ...more });
+    const text = JSON.stringify({ n, ...(n - now > 1000 && { at: now }), has, got, ...(lay && { lay }), ...more });
     to.forEach((link) => send(link, "beat", text));
   };
   const beat = () => {

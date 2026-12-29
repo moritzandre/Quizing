@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 /**
  * In the place of a clip that can't be played: why not, and for the host where to find it instead.
  * @param {object} props
- * @param {React.ReactNode} props.children What is wrong.
+ * @param {React.ReactNode} props.children What is wrong. (What can be done about it only helps the host.)
  * @param {?string} [props.href] Where the clip can be opened. Only for the host: its title is the answer.
  * @param {string} [props.link] What that link says.
  * @param {(what: "clip") => void} [props.onFailed]

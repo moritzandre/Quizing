@@ -38,6 +38,7 @@ export default function Mirror({ remote }) {
       morphProgress={remote.morphProgress}
       reveal={now?.reveal || null}
       transport={now?.transport || null}
+      hostNow={remote.hostNow}
       compact
       qKey={qKey}
       whoknows={now?.whoknows || null}

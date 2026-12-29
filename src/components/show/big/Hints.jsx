@@ -15,7 +15,7 @@ import Medium from "./Medium.jsx";
 import { hintSizes } from "./sizes.js";
 
 /** @param {import("./BigQuestion.jsx").Body} props */
-export default function Hints({ qKey, now, cards, revealed, reveal, labels, wide, loud, again }) {
+export default function Hints({ qKey, now, cards, revealed, reveal, labels, wide, loud, hostNow, again }) {
   const { t } = useI18n();
   return (
     <Fit sizes={hintSizes(wide)} again={again}>
@@ -43,7 +43,7 @@ export default function Hints({ qKey, now, cards, revealed, reveal, labels, wide
                     </p>
                   ) : (
                     <div data-loose className="relative h-(--pic) min-w-0 flex-1 overflow-hidden rounded-xl">
-                      <Medium medium={card} n={i} now={now} loud={loud} />
+                      <Medium medium={card} n={i} now={now} loud={loud} hostNow={hostNow} />
                     </div>
                   )}
                 </div>

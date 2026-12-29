@@ -103,7 +103,9 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
 
   /* ---- how we are doing, for the host ---- */
   const check = useSeatCheck(kept, keep, deviceId);
-  const hears = audible && !off && volume > 0 && (check.heard ?? !early);
+  const [torn, setTorn] = useState(null); // the question whose clip can't be played here
+  const isTorn = torn !== null && torn === asked;
+  const hears = audible && !off && volume > 0 && !isTorn && (check.heard ?? !early);
   useEffect(() => {
     const id = setTimeout(() => tell({ sound: hears }), SETTLED);
     return () => clearTimeout(id);
@@ -113,6 +115,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   }, [check.tried, tell]);
   // (in the game, this one says which question we have)
   const opening = useOpening(room);
+  const failed = (what) => what === "clip" && setTorn(asked ?? null);
 
   /* ---- how it ended ---- */
   const [result, setResult] = useState(null);
@@ -160,7 +163,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
             loud={!off && !away}
             cues={announce}
             covered={opening.covered}
-            on={opening}
+            on={{ ...opening, failed }}
           />
           <Swap
             id={early ? "lobby" : "stage"}

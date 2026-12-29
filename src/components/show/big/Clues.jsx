@@ -14,7 +14,7 @@ import Medium from "./Medium.jsx";
 import { clueSizes } from "./sizes.js";
 
 /** @param {import("./BigQuestion.jsx").Body} props */
-export default function Clues({ q, qKey, now, cards, revealed, reveal, labels, wide, loud, again }) {
+export default function Clues({ q, qKey, now, cards, revealed, reveal, labels, wide, loud, hostNow, again }) {
   const { t } = useI18n();
   const all = Math.max(cards.length, q.clues?.length ?? 0);
   return (
@@ -54,7 +54,7 @@ export default function Clues({ q, qKey, now, cards, revealed, reveal, labels, w
                     </div>
                   ) : (
                     <div data-loose className="relative size-full">
-                      <Medium medium={card} n={i} now={now} loud={loud} />
+                      <Medium medium={card} n={i} now={now} loud={loud} hostNow={hostNow} />
                     </div>
                   )}
                 </div>

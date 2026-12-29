@@ -76,8 +76,9 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
   const askedAt = new Map(); // channel -> when we have asked for it last
   const mayAskWho = allowance(...WHO);
   // Every heartbeat says what time it is, but it has been on its way for a while. One that confirms a tap shows for how
-  // long: half of the time since the tap was sent. The quickest one is the most exact. (Only the latest count: a clock
-  // may be put right in the middle of an evening.)
+  // long: half of the time since the tap was sent, without what it has been lying at the host's (`lay`; open rooms don't
+  // say that). The quickest one is the most exact. (Only the latest count: a clock may be put right in the middle of an
+  // evening.)
   const trips = []; // how long the last taps took until they were confirmed (ms)
   const gaps = []; // our clock minus what the last heartbeats said
   lock?.lose(); // (it may have been in a room before)
@@ -121,10 +122,11 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
     const { n, at = n } = msg;
     if (Number.isFinite(at)) keep(gaps, now - at, 12);
     if (Array.isArray(msg.got))
-      for (const id of msg.got) {
+      for (const [i, id] of msg.got.entries()) {
         const entry = unconfirmed.get(id);
+        const lay = Number(msg.lay?.[i]) || 0;
         // (not one that was sent again: which of the two has arrived?)
-        if (entry && entry.saidAt - entry.since < 50) keep(trips, now - entry.saidAt, 8);
+        if (entry && entry.saidAt - entry.since < 50) keep(trips, Math.max(0, now - entry.saidAt - lay), 8);
         entry?.onArrived?.();
         unconfirmed.delete(id);
       }

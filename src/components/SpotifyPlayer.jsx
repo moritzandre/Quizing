@@ -251,7 +251,10 @@ export default function SpotifyPlayer({
     }
   }, [volume, ready]);
 
-  if (failed) return <ClipProblem onFailed={about.onFailed}>{t("play.spotifyFailed")}</ClipProblem>;
+  if (failed)
+    return (
+      <ClipProblem onFailed={about.onFailed}>{t(onTransport ? "play.spotifyFailed" : "play.clipNotHere")}</ClipProblem>
+    );
 
   return (
     <div className="relative flex h-full w-full flex-col">

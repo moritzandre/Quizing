@@ -300,7 +300,7 @@ export default function YouTubePlayer({
         link={t("play.openOnYoutube")}
         onFailed={about.onFailed}
       >
-        {t("play.clipBlocked")}
+        {t(onTransport ? "play.clipBlocked" : "play.clipNotHere")}
       </ClipProblem>
     );
 

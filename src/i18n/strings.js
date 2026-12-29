@@ -97,6 +97,7 @@ const en = {
   "play.noVideo": "No valid video link",
   "play.clipBlocked":
     "This clip can't play here — the video likely blocks embedding (common for music). Pick a different upload, or open it on YouTube.",
+  "play.clipNotHere": "This clip can't be played here.",
   "play.openOnYoutube": "Open on YouTube",
   "play.openLink": "Open link",
   "play.audioReversed": "Played backwards",
@@ -947,6 +948,7 @@ const de = {
   "play.noVideo": "Kein gültiger Video-Link",
   "play.clipBlocked":
     "Dieser Clip lässt sich hier nicht abspielen — das Video blockiert vermutlich das Einbetten (oft bei Musik). Nimm einen anderen Upload oder öffne es auf YouTube.",
+  "play.clipNotHere": "Dieser Clip lässt sich hier nicht abspielen.",
   "play.openOnYoutube": "Auf YouTube öffnen",
   "play.openLink": "Link öffnen",
   "play.audioReversed": "Läuft rückwärts",
