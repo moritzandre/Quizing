@@ -7,6 +7,7 @@ import { I18nProvider } from "../../i18n/I18nProvider.jsx";
 import { LANGS } from "../../i18n/strings.js";
 import { camerasOf, senderUrl } from "../../lib/stream/camera.js";
 import CameraLine from "./CameraLine.jsx";
+import CameraNote from "./CameraNote.jsx";
 import CameraSign from "./CameraSign.jsx";
 import SeatCamera from "./SeatCamera.jsx";
 
@@ -23,12 +24,13 @@ const OFF = {
 const LOOKING = { ...OFF, at: "looking", open: true, list: LIST, one: LIST[0], stream: {} };
 const ON = { ...OFF, at: "on", live: true, list: LIST, one: LIST[0], frame: { n: 1, src: senderUrl("Mira1", "BRIO") } };
 
-const draw = (camera, { lang = "en", asks = false, away = false } = {}) =>
+const draw = (camera, { lang = "en", asks = false, scene = "lobby" } = {}) =>
   renderToStaticMarkup(
     <I18nProvider lang={lang}>
       <CameraLine camera={camera} />
       <CameraSign camera={camera} />
-      <SeatCamera camera={camera} asks={asks} away={away} />
+      <CameraNote camera={camera} scene={scene} />
+      <SeatCamera camera={camera} asks={asks} />
     </I18nProvider>,
   );
 /** Only what can be read. */
@@ -113,10 +115,31 @@ describe("a guest's camera", () => {
     };
     for (const [at, says] of Object.entries(signs)) expect(draw({ ...ON, at })).toContain(`aria-label="${says}`);
     expect(draw(OFF)).not.toContain('role="img"');
-    const chip = (camera, more) => /<p role="status"[^>]*>.*<\/p>/.exec(draw(camera, more))?.[0];
-    expect(chip(ON)).toBeUndefined();
-    expect(words(chip(ON, { away: true }))).toMatch(/Your camera is on.*Switch off/); // (their own place isn't there)
-    expect(words(chip({ ...OFF, wanted: false, ended: true }))).toMatch(/Your camera is off again/);
+  });
+
+  it("they read what they don't expect: what has happened to it, and that they aren't to be seen any more", () => {
+    const note = (camera, scene) => words(/<p role="status"[^>]*>.*?<\/p>/.exec(draw(camera, { scene }))?.[0] ?? "");
+    expect(note(ON, "pause")).toMatch(/Your camera is on.*Switch off/); // (their own place isn't there)
+    expect(note({ ...ON, at: "stuck", why: "gone" }, "table")).toMatch(/doesn&#x27;t work right now.*Have a look/);
+    const over = { ...OFF, ended: true };
+    expect(note({ ...over, wanted: false }, "thanks")).toMatch(/Your camera is off $/);
+    expect(note(over, "table")).toMatch(/Your camera is off.*Switch on/); // (the host wants it once more)
+    expect(note(over, "lobby")).toBe(""); // (there the line about it stands on the page itself)
+    expect(note({ ...over, open: true }, "table")).toBe("");
+    expect(note(ON, "flight")).toBe("");
+  });
+
+  it("while they are on air, they see another camera first, and have to say yes to it", () => {
+    const trying = { ...ON, open: true, next: LIST[1] };
+    const desk = draw({ ...trying, stream: {} });
+    expect(words(desk)).toMatch(/Only you see this.*OBS Virtual Camera.*still see you through the old one/);
+    expect(desk.indexOf("<video")).toBeGreaterThan(desk.indexOf("<iframe")); // (it lies on top of what the viewers see)
+    const buttons = (html) => [...html.matchAll(/<button(?=[^>]*px-4)([^>]*)>(.*?)<\/button>/g)];
+    const [no, yes, ...more] = buttons(desk);
+    expect(words(no[2] + yes[2])).toMatch(/Never mind.*Take this one/);
+    expect(more).toEqual([]);
+    expect(yes[1]).not.toContain(' disabled=""');
+    expect(buttons(draw(trying))[1][1]).toContain(' disabled=""'); // (it isn't there yet)
   });
 
   it("no question opens behind the dialog without a word", () => {

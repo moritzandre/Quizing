@@ -16,6 +16,7 @@ import { ChevronDown, Eye, Smartphone, TriangleAlert, Video, VideoOff, X, Zap } 
 import "../../i18n/show/camera.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { Button, FOCUS, IconButton, cardCls, inputCls } from "../ui.jsx";
+import { useClickGuard } from "../useClickGuard.js";
 import CameraTerms from "./CameraTerms.jsx";
 import { Fold } from "./studio/pieces.jsx";
 import { useDesk } from "./useFront.js";
@@ -35,7 +36,7 @@ const BAR = 54;
 /** Behind the picture, and in front of it as long as there is none. */
 const DARK = "bg-stone-900 dark:bg-stone-950";
 
-/** They see themselves. Not mirrored: it is how the others will see them. */
+/** They see themselves, in front of what the viewers see. Not mirrored: it is how the others will see them. */
 function Own({ stream, onShape }) {
   const play = useCallback(
     (video) => {
@@ -52,7 +53,7 @@ function Own({ stream, onShape }) {
       playsInline
       onLoadedMetadata={measure}
       onResize={measure}
-      className="absolute inset-0 h-full w-full object-contain"
+      className={`absolute inset-0 h-full w-full object-contain ${DARK}`}
     />
   );
 }
@@ -72,8 +73,8 @@ const Cover = ({ icon: Icon, waits, late = false, children }) => (
   </div>
 );
 
-/** Which camera? */
-function Which({ list, one, next, change }) {
+/** Which camera? `leave` = nobody has to do with this any more: with the keys, they would only choose another one. */
+function Which({ list, one, next, change, leave }) {
   const { t } = useI18n();
   if (!list.length) return null;
   const at = list.findIndex(({ id }) => id === (next ?? one)?.id);
@@ -87,7 +88,10 @@ function Which({ list, one, next, change }) {
       <span className="mb-1 block text-sm font-semibold">{t("show.camera.which")}</span>
       <select
         value={at}
-        onChange={(e) => change(list[+e.target.value])}
+        onChange={({ target }) => {
+          change(list[+target.value]);
+          if (!target.matches(":focus-visible")) leave(); // (whoever goes through them with the keys stays)
+        }}
         className={`${inputCls} cursor-pointer py-2.5 focus-visible:ring-2 focus-visible:ring-indigo-500`}
       >
         {at < 0 && (
@@ -163,7 +167,7 @@ const ON_PHONES = ["busy", "system"];
 function Says({ camera, tall }) {
   const { t } = useI18n();
   const desk = useDesk();
-  const { at, why, live, stream } = camera;
+  const { at, why, live, next, stream } = camera;
   const slow = useLong(at, SLOW) && at === "starting";
   const text = "text-pretty text-sm leading-snug";
   if (at === "stuck")
@@ -202,7 +206,8 @@ function Says({ camera, tall }) {
           {t("show.camera.kept")}
         </p>
       )}
-      {at === "on" && !why && (
+      {at === "on" && next && <p className="qn-arrive">{t(`show.camera.trying${desk ? "" : ".phone"}`)}</p>}
+      {at === "on" && !next && !why && (
         <p>
           <b className="block text-base">{t("show.camera.isOn")}</b>
           {t("show.camera.blurred")}
@@ -217,11 +222,13 @@ function Says({ camera, tall }) {
  * @param {object} props
  * @param {ReturnType<typeof import("./useSeatCamera.js").useSeatCamera>} props.camera
  * @param {boolean} props.asks a question is open, or about to
- * @param {boolean} props.away there is a break: their settings are out of reach
  */
-export default function SeatCamera({ camera, asks, away }) {
+export default function SeatCamera({ camera, asks }) {
   const { t } = useI18n();
-  const { wanted, open, ended, at, why, live, stream, frame, frameRef, close, off, retry, show } = camera;
+  const desk = useDesk();
+  const { wanted, open, at, why, live, one, next, stream, frame, frameRef, close, off, change, retry, show } = camera;
+  const trying = at === "on" && !!next; // another one, and the viewers still see the old one
+  const guard = useClickGuard(`${open} ${live} ${at === "stuck"} ${trying}`); // (where "yes" was, there is "off" now)
   const title = useId();
   const sheet = useRef(null);
   const [tall, setTall] = useState(false); // a phone that is held upright
@@ -244,16 +251,19 @@ export default function SeatCamera({ camera, asks, away }) {
     onClick: (e) => e.target === e.currentTarget && pressed.current === e.target && close(),
   };
 
-  const silent = why === "silent"; // maybe there is something to press in there
-  const note = ended || (away && live && !open);
+  const silent = why === "silent" && !!frame; // maybe there is something to press in there
   return (
     <>
       {(wanted || frame) && (
         <div
           inert={!open}
+          onClickCapture={guard}
           {...beside}
-          className={`fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 text-left transition-[opacity,visibility] duration-200 motion-reduce:transition-none sm:items-center ${
-            open ? "qn-veil" : "invisible opacity-0"
+          className={`fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 text-left sm:items-center ${
+            // (it has to be there at once: nothing can be focused in something that is still about to be seen)
+            open
+              ? "qn-veil"
+              : "invisible opacity-0 transition-[opacity,visibility] duration-200 motion-reduce:transition-none"
           }`}
         >
           <div
@@ -283,6 +293,7 @@ export default function SeatCamera({ camera, asks, away }) {
                   {t("show.camera.question")}
                 </span>
                 <button
+                  autoFocus // (whatever they were about to do: the keys are for the question now)
                   onClick={close}
                   className={`rounded-lg bg-amber-950 px-3 py-1.5 text-amber-50 transition active:scale-95 ${FOCUS}`}
                 >
@@ -292,7 +303,6 @@ export default function SeatCamera({ camera, asks, away }) {
             )}
             <div className="qn-scroll -mx-2 grid min-h-0 gap-4 overflow-y-auto px-2 py-1 sm:grid-cols-[1.25fr_1fr]">
               <div className={`relative aspect-video self-start overflow-hidden rounded-2xl text-white ${DARK}`}>
-                {stream && <Own stream={stream} onShape={setTall} />}
                 {frame && (
                   <iframe
                     key={frame.n}
@@ -307,6 +317,7 @@ export default function SeatCamera({ camera, asks, away }) {
                     style={{ height: `calc(100% + ${silent ? 0 : BAR}px)` }}
                   />
                 )}
+                {stream && <Own stream={stream} onShape={setTall} />}
                 {at === "asking" && (
                   <Cover icon={Video} waits late>
                     {t("show.camera.asking")}
@@ -322,16 +333,16 @@ export default function SeatCamera({ camera, asks, away }) {
                 {(at === "on" || stream) && (
                   <span
                     className={`absolute left-2 top-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
-                      at === "on" ? "bg-red-600" : "bg-black/70"
+                      stream ? "bg-black/70" : "bg-red-600"
                     }`}
                   >
-                    {at === "on" ? <Video size={14} /> : <Eye size={14} />}
-                    {t(at === "on" ? "show.camera.everybody" : "show.camera.onlyYou")}
+                    {stream ? <Eye size={14} /> : <Video size={14} />}
+                    {t(stream ? "show.camera.onlyYou" : "show.camera.everybody")}
                   </span>
                 )}
               </div>
               <div className="flex min-w-0 flex-col gap-3">
-                <Which {...camera} />
+                <Which {...camera} leave={() => sheet.current.focus({ preventScroll: true })} />
                 <Says camera={camera} tall={tall} />
               </div>
             </div>
@@ -340,46 +351,31 @@ export default function SeatCamera({ camera, asks, away }) {
                 variant="outline"
                 className="px-4 py-2 text-sm"
                 onClick={() => {
+                  if (trying) return change(one);
                   off();
                   close();
                 }}
               >
-                {t(live ? "show.camera.off" : "show.camera.never")}
+                {t(live && !trying ? "show.camera.off" : "show.camera.never")}
               </Button>
               {at === "stuck" && why !== "insecure" && (
                 <Button className="px-4 py-2 text-sm" onClick={retry}>
                   {t("show.camera.again")}
                 </Button>
               )}
-              {live && at !== "stuck" && (
+              {live && at !== "stuck" && !trying && (
                 <Button className="px-4 py-2 text-sm" onClick={close}>
                   {t("common.done")}
                 </Button>
               )}
-              {!live && at !== "stuck" && (
-                <Button className="px-4 py-2 text-sm" disabled={!stream} onClick={show}>
+              {(trying || (!live && at !== "stuck")) && (
+                <Button className="px-4 py-2 text-sm" disabled={!stream && (desk || !trying)} onClick={show}>
                   <Video size={16} />
-                  {t("show.camera.show")}
+                  {t(trying ? "show.camera.take" : "show.camera.show")}
                 </Button>
               )}
             </div>
           </div>
-        </div>
-      )}
-      {note && (
-        <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-4">
-          <p
-            role="status"
-            className={`qn-arrive pointer-events-auto flex items-center gap-2.5 px-3 py-1.5 text-sm font-semibold shadow-lg ${cardCls}`}
-          >
-            {ended ? <VideoOff size={18} /> : <span className="size-2.5 shrink-0 rounded-full bg-red-600" />}
-            {t(ended ? "show.camera.isOff" : `show.camera.${at}`)}
-            {!ended && (
-              <Button variant="outline" className="px-3 py-2 text-xs" onClick={off}>
-                {t("show.camera.off")}
-              </Button>
-            )}
-          </p>
         </div>
       )}
     </>

@@ -19,7 +19,8 @@ export const CAMERA = {
     "show.camera.see": "Have a look",
     "show.camera.change": "Change",
     "show.camera.off": "Switch off",
-    "show.camera.isOff": "Your camera is off again",
+    "show.camera.isOff": "Your camera is off",
+    "show.camera.onAgain": "Switch on",
     // ---- the dialog ----
     "show.camera.title": "Your camera",
     "show.camera.asking":
@@ -42,6 +43,10 @@ export const CAMERA = {
     "show.camera.isOn": "You're in the show!",
     "show.camera.blurred": "For the first few seconds, the viewers see you blurred. That goes away by itself.",
     "show.camera.kept": "That camera can't be had right now. The viewers still see you through the old one.",
+    "show.camera.trying": "The viewers still see you through the old one. Do you want this one?",
+    "show.camera.trying.phone":
+      "A phone can only open one camera at a time. So you don't see this one before the viewers do, too.",
+    "show.camera.take": "Take this one",
     // ---- it doesn't work ----
     "show.camera.why.refused": "Your browser doesn't let us use the camera",
     "show.camera.help.refused":
@@ -60,6 +65,9 @@ export const CAMERA = {
       "Browsers only let a page use the camera if its address begins with https. Tell the host that yours doesn't.",
     "show.camera.why.gone": "Your camera is gone",
     "show.camera.help.gone": "Is the plug loose? As soon as it's back, it goes on by itself. Or take another one.",
+    "show.camera.why.still": "No picture comes from your camera any more",
+    "show.camera.help.still":
+      "Maybe it has come loose, or the program that its picture comes from isn't running any more. As soon as there is one again, it goes on by itself.",
     "show.camera.why.silent": "VDO.Ninja doesn't get your camera",
     "show.camera.help.silent":
       "Is your browser asking for the camera once more? Say yes again, this time it's for VDO.Ninja. If it isn't asking: try again.",
@@ -68,9 +76,9 @@ export const CAMERA = {
       "Often it's an ad blocker. Allow vdo.ninja there, or switch it off for this page. Then try again.",
     "show.camera.why.lost": "VDO.Ninja can't be reached right now",
     "show.camera.help.lost": "We keep trying. You don't have to do anything.",
-    "show.camera.why.taken": "Your camera is on in another window already",
+    "show.camera.why.taken": "Your camera seems to be on somewhere else already",
     "show.camera.help.taken":
-      "Is this page open there as well? Then switch the camera off there, or close that window.",
+      "Is this page still open in another window? Then switch the camera off there, or close that window. If it isn't, tell the host about it.",
     "show.camera.goOn": "The quiz goes on as usual. In the picture, everybody sees your character meanwhile.",
     // ---- two programs, one camera ----
     "show.camera.obs": "Is your OBS using the camera?",
@@ -100,7 +108,8 @@ export const CAMERA = {
     "show.camera.see": "Nachsehen",
     "show.camera.change": "Ändern",
     "show.camera.off": "Ausschalten",
-    "show.camera.isOff": "Deine Kamera ist wieder aus",
+    "show.camera.isOff": "Deine Kamera ist aus",
+    "show.camera.onAgain": "Einschalten",
     // ---- the dialog ----
     "show.camera.title": "Deine Kamera",
     "show.camera.asking":
@@ -122,6 +131,10 @@ export const CAMERA = {
     "show.camera.isOn": "Du bist in der Show zu sehen!",
     "show.camera.blurred": "In den ersten Sekunden sehen dich die Zuschauer unscharf. Das gibt sich von allein.",
     "show.camera.kept": "Die Kamera ist gerade nicht zu haben. Die Zuschauer sehen dich weiter durch die alte.",
+    "show.camera.trying": "Die Zuschauer sehen dich noch durch die alte. Soll es diese sein?",
+    "show.camera.trying.phone":
+      "Ein Handy kann nur eine Kamera auf einmal öffnen. Deshalb siehst du diese erst, wenn die Zuschauer sie auch sehen.",
+    "show.camera.take": "Diese nehmen",
     // ---- it doesn't work ----
     "show.camera.why.refused": "Dein Browser gibt uns die Kamera nicht",
     "show.camera.help.refused":
@@ -142,6 +155,9 @@ export const CAMERA = {
     "show.camera.why.gone": "Deine Kamera ist weg",
     "show.camera.help.gone":
       "Ist der Stecker locker? Sobald sie wieder da ist, geht es von allein weiter. Oder nimm eine andere.",
+    "show.camera.why.still": "Von deiner Kamera kommt kein Bild mehr",
+    "show.camera.help.still":
+      "Vielleicht hat sie sich gelöst, oder das Programm, aus dem ihr Bild kommt, läuft nicht mehr. Sobald wieder eins kommt, geht es von allein weiter.",
     "show.camera.why.silent": "VDO.Ninja bekommt deine Kamera nicht",
     "show.camera.help.silent":
       "Fragt dein Browser noch mal nach der Kamera? Sag noch mal Ja, diesmal ist es für VDO.Ninja. Fragt er nicht: Versuch es noch mal.",
@@ -150,9 +166,9 @@ export const CAMERA = {
       "Oft liegt es an einem Werbeblocker. Erlaub dort vdo.ninja, oder schalte ihn für diese Seite aus. Dann versuch es noch mal.",
     "show.camera.why.lost": "VDO.Ninja ist gerade nicht zu erreichen",
     "show.camera.help.lost": "Wir versuchen es weiter. Du musst nichts tun.",
-    "show.camera.why.taken": "Deine Kamera ist schon in einem anderen Fenster an",
+    "show.camera.why.taken": "Deine Kamera läuft wohl schon woanders",
     "show.camera.help.taken":
-      "Hast du diese Seite dort auch offen? Dann schalte die Kamera da aus, oder mach das Fenster zu.",
+      "Ist diese Seite noch in einem anderen Fenster offen? Dann schalte die Kamera dort aus, oder mach das Fenster zu. Wenn nicht, sag dem Host Bescheid.",
     "show.camera.goOn": "Das Quiz geht ganz normal weiter. Im Bild ist solange deine Figur zu sehen.",
     // ---- two programs, one camera ----
     "show.camera.obs": "Benutzt dein OBS die Kamera schon?",

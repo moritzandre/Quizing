@@ -12,9 +12,11 @@ const OBS = "OBS Virtual Camera";
 /**
  * A guest's desk: cameras, a browser that may be asked for them, and VDO.Ninja's page in its frame.
  * @param {object} [how] `asks` = the browser asks them, and `answer` says what they say, `names` = it says how the cameras
- *   are called before that
+ *   are called before that, `kept` = what they have said yes to before this page was there, `reloaded` = it has only been
+ *   loaded again
  */
-function desk({ cameras = [BRIO, OBS], asks = false, names = true, kept = null, single, media = true } = {}) {
+function desk(how = {}) {
+  const { cameras = [BRIO, OBS], asks = false, names = true, kept = null, reloaded = true, single, media = true } = how;
   const plugged = cameras.map((label, i) => ({ id: `ours${i}`, label, busy: false }));
   const lit = new Set(); // cameras whose light is on
   const permission = Object.assign(new EventTarget(), { state: "granted" });
@@ -45,6 +47,7 @@ function desk({ cameras = [BRIO, OBS], asks = false, names = true, kept = null, 
     media: media ? box : undefined,
     permission: () => Promise.resolve(permission),
     kept: { read: () => me.kept, write: (value) => (me.kept = value) },
+    reloaded: () => reloaded,
     tell: (message) => told.push(message),
     single,
   });
@@ -191,6 +194,20 @@ describe("on air", () => {
     expect(mira.now).toMatchObject({ at: "on", why: null });
   });
 
+  it("if whoever sends there stays, nothing goes on by itself any more: maybe it is their own other window", async () => {
+    const mira = desk();
+    await mira.onAir();
+    mira.camera.hear({ action: "alert", value: "Stream ID is already in use." });
+    mira.camera.hear({ action: "hungup", value: true }); // (their page has tried three times)
+    expect(mira.now).toMatchObject({ at: "stuck", why: "taken", live: false, ended: true, frame: null });
+    expect(mira.kept).toBeNull();
+    await pass(60_000);
+    expect(mira.now).toMatchObject({ at: "stuck", frame: null });
+    mira.camera.retry();
+    await pass();
+    expect(mira.now).toMatchObject({ at: "looking", frame: null });
+  });
+
   it("they read what is wrong with VDO.Ninja, and are on air as soon as it works", async () => {
     const says = {
       blocked: [],
@@ -255,6 +272,25 @@ describe("on air", () => {
     expect(mira.now).toMatchObject({ at: "on", one: { id: "another port" } });
   });
 
+  it("nothing comes from the camera any more, and nobody says so: nor then", async () => {
+    const mira = desk();
+    await mira.onAir();
+    /** So much (kbit/s) has got through to whoever is looking. */
+    const sent = async (...rates) => {
+      await pass(5000);
+      expect(mira.told.at(-1)).toEqual({ getStats: true });
+      mira.camera.hear({ stats: { outbound: rates.map((kbps) => ({ video_bitrate_kbps: kbps })) } });
+    };
+    for (const rates of [[800, 0], [0, 0], [0, 0], [12], [0], [], [0], [0]]) await sent(...rates);
+    expect(mira.now.at).toBe("on");
+    await sent(0);
+    expect(mira.now).toMatchObject({ at: "stuck", why: "still", live: true, frame: { n: 1 } });
+    await sent(); // (nobody is looking)
+    expect(mira.now.at).toBe("stuck");
+    await sent(12);
+    expect(mira.now).toMatchObject({ at: "on", why: null, frame: { n: 1 } });
+  });
+
   it("they switch it off in the browser itself: nobody looks at a frozen picture either", async () => {
     for (const state of ["denied", "prompt"]) {
       const mira = desk();
@@ -306,20 +342,55 @@ describe("another camera while on air", () => {
     ],
   });
 
-  it("the page stays, only the camera changes", async () => {
-    const mira = desk();
+  /** They look at it, and the viewers don't. */
+  async function trying(how) {
+    const mira = desk(how);
     await mira.onAir();
     mira.camera.change(mira.now.list[1]);
-    expect(mira.now).toMatchObject({ at: "on", one: { label: BRIO }, next: { label: OBS } });
     await pass();
-    expect(mira.lit.size).toBe(0); // (we have only tried whether it is to be had)
+    expect(mira.now).toMatchObject({ at: "on", one: mira.now.list[0], next: mira.now.list[1], frame: { n: 1 } });
+    expect(mira.told).toEqual([]);
+    return mira;
+  }
+
+  it("they see it before the viewers do; then the page stays, and only the camera changes", async () => {
+    const mira = await trying();
+    expect(mira.now.stream).not.toBeNull();
+    expect([...mira.lit]).toEqual([OBS]);
+    mira.camera.show();
+    expect(mira.lit.size).toBe(0); // (their page wants it now)
     mira.camera.hear(theirs(OBS, BRIO));
     expect(mira.told.at(-1)).toEqual({ changeVideoDevice: 0 });
     mira.camera.hear({ action: "local-camera-event" });
-    expect(mira.now).toMatchObject({ at: "on", one: { label: OBS }, next: null, frame: { n: 1 } });
+    expect(mira.now).toMatchObject({ at: "on", one: { label: OBS }, next: null, stream: null });
     expect(mira.kept.label).toBe(OBS);
     await pass(10_000);
     expect(mira.now.frame.n).toBe(1);
+  });
+
+  it("whoever changes their mind, or pulls it out again, stays with the old one", async () => {
+    for (const no of [(mira) => mira.camera.change(mira.now.one), (mira) => mira.plugged.pop() && mira.change()]) {
+      const mira = await trying();
+      no(mira);
+      await pass(3000);
+      expect(mira.now).toMatchObject({ at: "on", one: { label: BRIO }, next: null, stream: null, frame: { n: 1 } });
+      expect(mira.lit.size).toBe(0);
+      expect(mira.told).toEqual([]);
+      expect(mira.kept.label).toBe(BRIO);
+    }
+  });
+
+  it("not even one that doesn't work is replaced before they have seen the other one", async () => {
+    const mira = desk();
+    await mira.onAir();
+    mira.plugged.shift();
+    mira.change();
+    await pass(500);
+    expect(mira.now).toMatchObject({ at: "stuck", why: "gone", live: true });
+    mira.camera.change(mira.now.list[0]);
+    await pass(5000);
+    expect(mira.now).toMatchObject({ at: "looking", one: { label: OBS }, live: false, frame: null });
+    expect(mira.kept).toBeNull();
   });
 
   it("if it isn't to be had, the old one stays on", async () => {
@@ -333,24 +404,27 @@ describe("another camera while on air", () => {
     expect(mira.kept.label).toBe(BRIO);
   });
 
-  it("a phone can't open two at once, so its page is told right away", async () => {
-    const mira = desk({ cameras: ["camera2 1, facing front", "camera2 0, facing back"], single: () => true });
-    await mira.onAir();
-    mira.camera.change(mira.now.list[1]);
-    expect(mira.told.at(-1)).toMatchObject({ getDeviceList: true });
+  it("a phone can't open two at once, so there they have to say yes unseen", async () => {
+    const mira = await trying({
+      cameras: ["camera2 1, facing front", "camera2 0, facing back"],
+      single: () => true,
+    });
+    expect(mira.now.stream).toBeNull();
     expect(mira.lit.size).toBe(0);
+    mira.camera.show();
+    expect(mira.told.at(-1)).toMatchObject({ getDeviceList: true });
   });
 
   it("if nothing comes of it, we begin anew, with the one they want", async () => {
-    const mira = desk();
-    await mira.onAir();
-    mira.camera.change(mira.now.list[1]);
+    const mira = await trying();
+    mira.camera.show();
     await pass(5200);
     await pass(500);
     expect(mira.now).toMatchObject({ at: "starting", one: { label: OBS }, next: null, frame: { n: 2 } });
   });
 
-  it("of two that are called the same, it is the right one", async () => {
+  /** Two cameras that their page can't tell apart by the name, and they have chosen the second one. */
+  async function twins() {
     const mira = desk({ cameras: [BRIO, BRIO] });
     mira.camera.want("Mira1");
     mira.camera.look();
@@ -358,14 +432,30 @@ describe("another camera while on air", () => {
     mira.camera.change(mira.now.list[1]);
     await pass();
     mira.camera.show();
+    return mira;
+  }
+
+  it("of two that are called the same, it is the right one, and nobody gets to see the wrong one", async () => {
+    const mira = await twins();
     mira.camera.hear({ action: "local-camera-event" }); // (it has taken the first one)
+    mira.camera.hear({ action: "hss-connection", value: "connected" });
+    await pass(3000);
+    expect(mira.now.at).toBe("starting");
     mira.camera.hear(theirs(BRIO, BRIO));
     expect(mira.told.at(-1)).toEqual({ changeVideoDevice: 1 });
     mira.camera.hear({ action: "local-camera-event" });
-    mira.camera.hear({ action: "hss-connection", value: "connected" });
     await pass(1600);
     expect(mira.now).toMatchObject({ at: "on", one: { nth: 1 } });
     expect(mira.told.filter((message) => "changeVideoDevice" in message)).toHaveLength(1);
+  });
+
+  it("if their page never opens the right one, that comes to an end, too", async () => {
+    const mira = await twins();
+    for (let i = 0; i < 10; i++) {
+      mira.camera.hear({ action: "local-camera-event" });
+      await pass(6000);
+    }
+    expect(mira.now).toMatchObject({ at: "stuck", why: "silent", live: true, frame: null });
   });
 });
 
@@ -384,12 +474,18 @@ describe("the page is loaded again", () => {
     expect(mira.now).toMatchObject({ at: "on", one: { label: OBS } });
   });
 
-  it("not under an id that the host has made since", async () => {
-    const mira = desk({ kept });
-    mira.camera.want("Mira2");
-    await pass(3000);
-    expect(mira.now).toMatchObject({ at: "off", frame: null });
-    expect(mira.kept).toBeNull();
+  it("not under an id that the host has made since, nor in a tab that was closed: they read that it is off", async () => {
+    for (const [cam, reloaded] of [
+      ["Mira2", true],
+      ["Mira1", false],
+    ]) {
+      const mira = desk({ kept, reloaded });
+      mira.camera.want(cam);
+      await pass(3000);
+      expect(mira.now).toMatchObject({ at: "off", frame: null, ended: true });
+      expect(mira.kept).toBeNull();
+      expect(mira.lit.size).toBe(0);
+    }
   });
 
   it("the same camera, or none, whatever its id is today", async () => {
@@ -454,14 +550,38 @@ describe("off", () => {
     await expectOff(mira);
   });
 
-  it("the host doesn't want it any more, or has made a new id", async () => {
-    for (const next of [null, "Mira2"]) {
-      const mira = desk();
-      await mira.onAir();
-      mira.camera.want(next);
-      expect(mira.kept).toBeNull();
-      await expectOff(mira);
-    }
+  it("the host doesn't want it any more: they know, and nothing goes on by itself when it is wanted again", async () => {
+    const mira = desk();
+    await mira.onAir();
+    mira.camera.want(null);
+    expect(mira.kept).toBeNull();
+    await expectOff(mira);
+    mira.camera.want("Mira2");
+    await pass(3000);
+    expect(mira.now).toMatchObject({ at: "off", ended: true });
+    mira.camera.off(); // (that is fine with them)
+    expect(mira.now.ended).toBe(false);
+  });
+
+  it("but not when somebody else has left, and the host has made new ids for all who stay", async () => {
+    const mira = desk();
+    await mira.onAir();
+    mira.camera.want("Mira2");
+    expect(mira.told.at(-1)).toEqual({ close: true });
+    expect(mira.kept).toMatchObject({ cam: "Mira2", label: BRIO });
+    await pass(600);
+    expect(mira.now).toMatchObject({ at: "starting", live: true, ended: false });
+    expect(mira.now.frame.src).toMatch(/#push=Mira2&/);
+    await mira.ninja();
+    expect(mira.now.at).toBe("on");
+
+    const looks = desk(); // (and whoever hasn't said yes yet isn't taken by surprise)
+    looks.camera.want("Mira1");
+    looks.camera.look();
+    await pass();
+    looks.camera.want("Mira2");
+    await pass(3000);
+    expect(looks.now).toMatchObject({ at: "looking", live: false, frame: null });
   });
 
   it("wherever they are at that moment", async () => {
@@ -487,7 +607,7 @@ describe("off", () => {
     await mira.onAir();
     mira.camera.off();
     mira.camera.look();
-    await pass(50);
+    await pass(500);
     mira.camera.show();
     await pass(1000);
     expect(mira.now.frame).toMatchObject({ n: 2 }); // (the old page takes its leave, not the new one)

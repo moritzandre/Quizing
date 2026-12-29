@@ -16,25 +16,38 @@ import { useLong } from "./useLong.js";
 
 /** So long (ms) we may be missing among those who are there: the host's page may just have been loaded again. */
 const MISSING = 5000;
-/** So long (ms) there is to read that the camera is off, if that wasn't the guest's own doing. */
-const NOTE = 8000;
+/**
+ * So long (ms) a camera stays on without a host. Whoever closes the studio doesn't say that the show is over. (The
+ * privacy page says how long it is.)
+ */
+const ALONE = 2 * 60_000;
+/** So long (ms) after this page has been loaded again, the camera may still come back by itself. */
+const BACK = 2 * 60_000;
+
+const agreed = memory("sessionStorage", "quiznight.camera");
+/** Whoever isn't at the table any more has to say yes anew when they are back. */
+export const forgetCamera = () => agreed.write(null);
+
+/** (A tab that has been closed, or copied, may have the same storage; but it hasn't been loaded *again*.) */
+const reloaded = () => performance.getEntriesByType("navigation")[0]?.type === "reload" && performance.now() < BACK;
 
 /**
- * @param {{show: ?object}} room what useSeat returns
+ * @param {{show: ?object, alive: boolean}} room what useSeat returns
  * @param {?string} row our place in it
  * @param {string} scene `sceneOf` in seatSteps.js
  * @returns an OwnCamera (see ownCamera.js), and besides: `wanted` = the host gets the cameras of the guests this way,
- *   `open` = the dialog, `ended` = the camera has just gone off, and they haven't done that themselves, `frameRef` = for
- *   the frame with VDO.Ninja's page. `look()` opens the dialog, `close()` closes it (whoever hasn't said yes until then
- *   has changed their mind), `leave(then)` switches off and calls `then` as soon as nobody can see them any more.
+ *   `open` = the dialog, `frameRef` = for the frame with VDO.Ninja's page. `look()` opens the dialog, `close()` closes it
+ *   (whoever hasn't said yes until then has changed their mind), `leave(then)` switches off and calls `then` as soon as
+ *   nobody can see them any more.
  */
-export function useSeatCamera({ show }, row, scene) {
+export function useSeatCamera({ show, alive }, row, scene) {
   const frameRef = useRef(null);
   const [camera] = useState(() =>
     createOwnCamera({
       media: globalThis.navigator?.mediaDevices,
       permission: () => navigator.permissions?.query({ name: "camera" }),
-      kept: memory("sessionStorage", "quiznight.camera"),
+      kept: agreed,
+      reloaded,
       tell: (message) => frameRef.current?.contentWindow?.postMessage(message, NINJA),
       single: () => !window.matchMedia("(pointer: fine)").matches, // (a phone)
     }),
@@ -45,7 +58,8 @@ export function useSeatCamera({ show }, row, scene) {
   const own = show?.cast.find(({ id }) => id === row);
   const missing = !!show && !own;
   const lost = useLong(missing, MISSING) && missing;
-  const cam = scene === "thanks" || lost ? null : own && (own.cam ?? null); // (undefined = we don't know)
+  const alone = useLong(!alive, ALONE) && !alive;
+  const cam = scene === "thanks" || lost || alone ? null : own && (own.cam ?? null); // (undefined = we don't know)
   useEffect(() => camera.want(cam), [camera, cam]);
   const wanted = !!(cam === undefined ? now.cam : cam);
 
@@ -68,22 +82,19 @@ export function useSeatCamera({ show }, row, scene) {
   const [isOpen, setOpen] = useState(false);
   const open = isOpen && wanted;
   if (isOpen && !wanted) setOpen(false);
-  const ours = useRef(false); // it is us who switch it off
-  const off = () => {
-    ours.current = true;
-    camera.off();
-  };
   const look = () => {
     setOpen(true);
     if (camera.get().at === "off") camera.look();
   };
   const close = () => {
     setOpen(false);
-    if (!camera.get().live) off();
+    const { live, next, one } = camera.get();
+    if (!live) camera.off();
+    else if (next) camera.change(one);
   };
   const leave = (then) => {
     const { frame } = camera.get();
-    off();
+    camera.off();
     if (frame) after(GOODBYE, then);
     else then();
   };
@@ -105,23 +116,6 @@ export function useSeatCamera({ show }, row, scene) {
     return () => clearInterval(id);
   }, [there, theirs]);
 
-  /* ---- it went off by itself ---- */
-  const [ended, setEnded] = useState(false);
-  const was = useRef(false);
-  useEffect(() => {
-    if (was.current && !now.live) setEnded(!ours.current);
-    if (now.live) {
-      ours.current = false;
-      setEnded(false);
-    }
-    was.current = now.live;
-  }, [now.live]);
-  useEffect(() => {
-    if (!ended) return;
-    const id = setTimeout(() => setEnded(false), NOTE);
-    return () => clearTimeout(id);
-  }, [ended]);
-
-  const { show: go, change, retry } = camera;
-  return { ...now, wanted, open, ended, frameRef, look, close, off, leave, change, retry, show: go };
+  const { show: go, change, retry, off } = camera;
+  return { ...now, wanted, open, frameRef, look, close, off, leave, change, retry, show: go };
 }

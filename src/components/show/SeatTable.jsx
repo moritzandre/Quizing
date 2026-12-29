@@ -13,6 +13,7 @@ import Countdown from "../Countdown.jsx";
 import Swap from "../Swap.jsx";
 import { POINTS_FLIGHT } from "../ui.jsx";
 import CameraLine from "./CameraLine.jsx";
+import CameraNote from "./CameraNote.jsx";
 import CameraSign from "./CameraSign.jsx";
 import SeatCamera from "./SeatCamera.jsx";
 import SeatLobby from "./SeatLobby.jsx";
@@ -141,6 +142,11 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   }, [done, flying]);
 
   const camera = useSeatCamera(room, row, scene);
+  const onAir = camera.at === "on";
+  useEffect(() => {
+    tell({ camOn: onAir }); // (the picture only shows a camera of which we say so)
+  }, [onAir, tell]);
+  const answered = !!mine && live?.qKey === state?.qKey && !!live?.answered.includes(mine.id);
   const cover = show?.cover ?? null;
   const away = !early && scene !== "table";
   // Whoever is looking at their settings when a question opens needs the pad now. (Or when a break is over that came in
@@ -212,13 +218,14 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
         <section data-part="pad" inert={away} className="flex min-h-0 min-w-0 flex-col">
           <SeatPad {...seen.current} still={away} blank={blank} look={look} check={check} secret={secret} />
         </section>
+        <CameraNote camera={camera} scene={scene} />
       </main>
       <div className={`absolute inset-0 z-20 ${away ? "" : "pointer-events-none"}`}>
         <Swap id={away ? scene : "none"} box="h-full" className="h-full">
           {layers[scene]?.()}
         </Swap>
       </div>
-      <SeatCamera camera={camera} asks={opening.covered || opening.open} away={away && !flying} />
+      <SeatCamera camera={camera} asks={(opening.covered || opening.open) && !answered} />
       {menu && (
         <SeatMenu
           {...menu}

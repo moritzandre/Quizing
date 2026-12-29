@@ -23,6 +23,7 @@ import SeatTable from "./SeatTable.jsx";
 import "./seat.css";
 import { pageOf, placeAfter, placeOf, sceneOf } from "./seatSteps.js";
 import { useLong } from "./useLong.js";
+import { forgetCamera } from "./useSeatCamera.js";
 import { useSeatMemory } from "./useSeatMemory.js";
 
 /** So long (ms) the host may take to say something before we explain why nothing happens. */
@@ -38,6 +39,11 @@ function Pages({ room, onHere, kept, keep, foot }) {
   const place = placeOf(kept, id);
   const was = place?.was ?? null;
   const at = onHere ? "taken" : pageOf(room, was);
+  // (until the host has spoken, we may still be in, and have only been loaded again)
+  const outside = !!id && !["in", "connecting", "back", "offline"].includes(at);
+  useEffect(() => {
+    if (outside) forgetCamera();
+  }, [outside]);
 
   /* ---- how far we have got, for when this page is loaded again ---- */
   const goTo = useCallback((next, more) => keep({ ...more, place: { id, was: next, at: Date.now() } }), [id, keep]);
