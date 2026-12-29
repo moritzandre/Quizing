@@ -435,6 +435,8 @@ describe("the guests' cameras", () => {
     expect(isOn(door)).toEqual(["Mia"]);
     door.hear({ type: "seat", gone: true }, guest("Mia"));
     expect(isOn(door)).toEqual([]);
+    door.hear({ type: "stage", key: "s" }, guest("Mia")); // (her page has been loaded again, and says something else first)
+    expect(isOn(door)).toEqual([]);
     door.hear(says(true), guest("Mia"));
     expect(isOn(door)).toEqual(["Mia"]);
     const again = open(); // (the host's page is loaded anew: it has to hear it once more)

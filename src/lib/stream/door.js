@@ -303,7 +303,7 @@ export function createDoor(
         const theirs = { gap: msg.gap ?? gap, camOn: !!msg.camOn };
         update(one, { standing, sound: !!msg.sound, ready: str(msg.ready), lag, ...theirs });
         if (one.gap !== gap) remember();
-      } else update(one, { standing });
+      } else update(one, { standing, camOn: one.camOn && !msg.gone }); // (after a goodbye it is another page that comes)
       if (msg.type === "stage" && one.stage !== msg.key) {
         one.stage = msg.key;
         remember();
