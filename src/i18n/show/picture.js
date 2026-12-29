@@ -44,9 +44,9 @@ export const PICTURE = {
     "show.picture.said": "The chat says {value}",
     "show.picture.voted": "{n} of you have voted",
     "show.picture.bestChat": "Best: {name}, {share} %",
-    "show.picture.closestChat": "Closest: {name}, {value}",
+    "show.picture.closestChat": "Best chat: {name}, {value}", // (somebody else may have been closer)
     "show.picture.struck": "This question doesn't count, the points are back",
-    "show.picture.closestChats": "Closest: {n} chats at once",
+    "show.picture.closestChats": "Best chats: a {n}-way tie",
     "show.picture.first": "First",
     "show.picture.firstNamed": "Quick and right", // (only of those who want to be named)
     "show.picture.closest": "Closest",
@@ -136,9 +136,9 @@ export const PICTURE = {
     "show.picture.said": "Der Chat sagt {value}",
     "show.picture.voted": "{n} von euch haben abgestimmt",
     "show.picture.bestChat": "Am besten: {name}, {share} %",
-    "show.picture.closestChat": "Am nächsten dran: {name}, {value}",
+    "show.picture.closestChat": "Bester Chat: {name}, {value}",
     "show.picture.struck": "Diese Frage zählt nicht, die Punkte sind zurück",
-    "show.picture.closestChats": "Am nächsten dran: gleich {n} Chats",
+    "show.picture.closestChats": "Beste Chats: {n} gleichauf",
     "show.picture.first": "Zuerst",
     "show.picture.firstNamed": "Schnell und richtig",
     "show.picture.closest": "Am nächsten dran",
