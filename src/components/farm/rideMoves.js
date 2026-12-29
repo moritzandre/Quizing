@@ -25,8 +25,8 @@ const { engine: STARTS, go: GO, summer: SUMMER, autumn: AUTUMN, winter: WINTER, 
 const { coughs, slips, seeds: SEEDS } = TIMES;
 const [BRAKE, STOP] = TIMES.brake;
 
-/** From when on the valley can be seen, coming up from below. */
-export const IN_SIGHT = 9.95;
+/** From when on the valley can be seen, coming up from below: until then nothing takes the eye off the giant sun. */
+export const IN_SIGHT = 10.05;
 /** So long after the landing nothing of the ride is left, apart from a lantern that still swings a little. */
 export const AT_REST = 4;
 
@@ -111,7 +111,8 @@ const FARMER = [
   [BRAKE - 0.04, "brake"],
   [11.1, "lift"],
   [SEEDS, "throw"],
-  [11.95, "idle"],
+  [11.8, "wave"], // here we are! Then he sits down
+  [12.9, "idle"],
 ];
 
 /** Where the dog waits: so far behind the wagon. */
@@ -178,10 +179,13 @@ export function arrivalAt(s, W) {
   };
 }
 
-/** How much lower than usual the land lies: it comes up from below, and shakes when the wagon hits it. */
+/**
+ * How much lower than usual the land lies: it comes up from below, at first with nothing but the tips of its mountains,
+ * and shakes when the wagon hits it.
+ */
 export const risen = (t, H) =>
   t < LAND
-    ? (1 - smooth(IN_SIGHT, LAND, t)) * H * 0.62
+    ? (1 - smooth(IN_SIGHT, LAND, t)) * H * 0.9
     : 2.4 * Math.abs(Math.sin((t - LAND) * 21)) * Math.exp((LAND - t) * 9);
 
 /* ---- from the station to there ---- */
@@ -223,8 +227,9 @@ export function layDrive({ W, H }, road, sun) {
     const [x0, x1] = [rearAt(JUMP, length), goal.x - far];
     const [v0, v1] = [rate((t) => rearAt(t, length), JUMP) * aloft, v * aloft];
     const curve = (f) => (1 - f) ** 2 * ((1 + 2 * f) * x0 + f * v0) + f * f * ((3 - 2 * f) * x1 - (1 - f) * v1);
-    // (it leans back, so all faces are farther to the left than the wheels; and the tractor's nose has to stay in sight)
-    const middle = upright ? Math.min(W * 0.54 - length / 2, W - 3 - length * 0.95) : W * 0.47 - length / 2;
+    // (it leans back, so all faces are farther to the left than the wheels. And where a phone is too narrow for the whole
+    // of it, it is better to miss the tip of the daisy than the ones who sit at the back)
+    const middle = upright ? Math.min(W * 0.54 - length / 2, W + 10 - length * 0.95) : W * 0.52 - length / 2;
     return curve(u) + (middle - curve(0.5)) * 16 * (u * (1 - u)) ** 2;
   };
 

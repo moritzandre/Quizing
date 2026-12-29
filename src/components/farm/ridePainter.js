@@ -78,9 +78,13 @@ import { createVeil } from "./rideVeil.js";
 const PACES = { far: 0.2, middle: 0.5 };
 /** How wide a piece of the road is; the first one is as wide as the screen. */
 const PIECE = 256;
-/** When the sky turns into the one behind the hilltop, and when the winter's sun goes down before that. */
+/**
+ * When the sky turns into the one behind the hilltop, when the winter's sun goes down before that, and when the giant one
+ * comes up: it has to be there when they take off, because then there is a long breath in front of it, and nothing else.
+ */
 const TURN = [8.55, 9.55];
 const SUNSET = [8.1, 8.95];
+const SUNRISE = [TIMES.slips[0] - 0.3, TIMES.jump + 0.1];
 /** So many seconds before something comes into the picture it is time to get it painted (`late`). */
 const SOON = 2.5;
 
@@ -192,7 +196,7 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     geese: () => paintGeese(night),
   });
   /** By when everything up to a picture has to be there. */
-  const due = [...YEAR.slice(1).map((season) => [`middle ${season}`, comes(season)]), ["geese", TIMES.slips[0]]];
+  const due = [...YEAR.slice(1).map((season) => [`middle ${season}`, comes(season)]), ["geese", SUNRISE[0]]];
   const stars = twinkles(home, "spring");
 
   /* ---- drawing ---- */
@@ -264,7 +268,7 @@ export function createCountry(home, { long = VEHICLE } = {}) {
 
   /** Where the giant sun is: it comes up behind the last hill while the wagon climbs it. */
   const sunAt = (t) => {
-    const up = smooth(TIMES.slips[0], TIMES.jump + 0.5, t);
+    const up = smooth(...SUNRISE, t);
     return { x: giant.x + W * 0.1 * (1 - up), y: giant.y + H * 0.95 * (1 - up), r: giant.r };
   };
 
@@ -279,11 +283,16 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     r: giant.r * (to.r / giant.r) ** f,
   });
 
-  /** The sun (or the moon) of the jump at any size; x/y = its middle. */
+  /**
+   * The sun (or the moon) of the jump at any size; x/y = its middle. In between two of its pictures the nearest one is
+   * drawn a little smaller or bigger than it is: when it shrinks, that is a matter of a few frames.
+   */
   const drawSun = (ctx, { x, y, r }, snap = Math.round) => {
     const { list } = art.get("suns");
     const own = list.reduce((best, sun) => (Math.abs(sun.r - r) < Math.abs(best.r - r) ? sun : best));
-    ctx.drawImage(own.canvas, snap(x - own.half), snap(y - own.half));
+    const half = (own.half * r) / own.r;
+    const size = Math.round((own.canvas.width * r) / own.r);
+    ctx.drawImage(own.canvas, snap(x - half), snap(y - half), size, size);
   };
 
   /** How high up the wagon is during the jump, 0 … 1 … 0. */
@@ -391,7 +400,7 @@ export function createCountry(home, { long = VEHICLE } = {}) {
       const camera = road.cameraAt(t);
       drawSkies(ctx, full, camera);
       if (view.sky) veil.fade(ctx, view.sky.f, view.sky.draw);
-      if (t > TIMES.slips[0]) {
+      if (t > SUNRISE[0]) {
         const sun = view.sun === undefined ? sunAt(t) : view.sun;
         if (sun) drawSun(ctx, sun, snap);
       }

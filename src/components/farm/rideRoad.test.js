@@ -11,8 +11,11 @@ const SCREENS = {
   smallPhone: { W: 180, H: 320 },
   lyingPhone: { W: 422, H: 195 },
 };
-/** Shorter than usual, as usual, and the real one with up to three, with eight and with twelve players. */
-const LENGTHS = [134, VEHICLE, 162, 182, 207];
+/**
+ * Shorter than usual, as usual, and the real one: with up to three players, with eight and with twelve on a phone, and
+ * with twelve on a television.
+ */
+const LENGTHS = [134, VEHICLE, 162, 182, 207, 221];
 const STEP = 1 / 120;
 const seconds = (from, to) => Array.from({ length: Math.round((to - from) / STEP) + 1 }, (_, i) => from + i * STEP);
 const slipping = (t) => TIMES.slips.some((at) => t > at - STEP && t < at + 0.2 + STEP);
@@ -79,8 +82,19 @@ describe.each(Object.entries(SCREENS))("the road on a %s", (_, home) => {
       const camera = road.cameraAt(t);
       expect(Math.abs(camera.x - last.x)).toBeLessThan(road.v * STEP * 1.4 + 1);
       expect(Math.abs(camera.y - last.y)).toBeLessThan(home.H * STEP * 1.2);
+      expect(camera.x).toBeGreaterThanOrEqual(0); // to the left of the station there is no world
       last = camera;
     }
+  });
+
+  it("never lets a wheel sink below the lower edge of the screen, not even at the end of a long wagon uphill", () => {
+    for (const long of LENGTHS)
+      for (const t of seconds(0, TIMES.jump))
+        for (const axle of [20, long / 2, long - 24]) {
+          const x = Math.min(road.at.lip, road.wayAt(t, long) - long / 2 + axle);
+          const foot = road.base - road.height(x) + road.cameraAt(t).y;
+          if (foot > home.H) expect.fail(`a wheel at row ${foot} at ${t} s, ${long} px long`);
+        }
   });
 
   it("shows the whole vehicle until it jumps, and at least the tractor of one that is too long", () => {

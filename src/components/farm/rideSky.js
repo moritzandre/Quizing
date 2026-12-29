@@ -559,18 +559,8 @@ function moonTone(noise, nx, ny, d, fine) {
 }
 
 /** The same for the giant sun: it boils a little, and gets deeper in colour towards its edge. */
-function sunTone(noise, nx, ny, d, fine) {
-  let f = 0.03 + d ** 3 * 0.5 + (ny + 0.4) * 0.2 + (fractal(noise, nx * 4 + 9, ny * 5 + 9, 4) - 0.5) * 0.36;
-  if (fine)
-    for (const [cx, cy, cr] of [
-      [-0.3, 0.12, 0.05],
-      [-0.22, 0.17, 0.03],
-      [0.38, 0.3, 0.06],
-      [0.3, 0.34, 0.03],
-    ])
-      f += 0.4 * smooth(cr * 1.5, cr * 0.5, Math.hypot(nx - cx, (ny - cy) * 1.5));
-  return f;
-}
+const sunTone = (noise, nx, ny, d) =>
+  0.03 + d ** 3 * 0.5 + (ny + 0.4) * 0.2 + (fractal(noise, nx * 4 + 9, ny * 5 + 9, 4) - 0.5) * 0.36;
 
 /**
  * The giant sun (or moon) as a picture of its own, its middle in the middle.

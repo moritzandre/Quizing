@@ -44,6 +44,9 @@ const NOSE = 45;
 /** How far its nose stays away from the right edge of the screen, however long it is. */
 const ROOM = 3;
 
+/** Whether a screen is a phone's: there everybody stands in front of the wagon, because next to it is no room for them. */
+export const isUpright = ({ W, H }) => W < H || W < 280;
+
 /** How far something gets that sets off at `a` and is at full speed (1 per second) from `b` on. */
 const run = (a, b, t) => {
   if (t <= a) return 0;
@@ -86,7 +89,7 @@ const BUMPS = {
  *   height: (x: number) => number, slope: (x: number, span?: number) => number,
  *   wayAt: (t: number, length?: number) => number, cameraAt: (t: number) => {x: number, y: number, dip: number},
  * }}
- *   `upright` = a phone: the wagon stands at the very left and the crew in front of it; `base` = the row the wheels
+ *   `upright` = `isUpright`: the wagon stands at the very left and the crew in front of it; `base` = the row the wheels
  *   stand on; `v` = the speed on the open road, in art pixels per second; `end` = as far as the camera ever sees
  *   along the road; `dip` = how far the land moves up on the way (upright only, so that there is ground in front of the
  *   road); `hill` = how high the last edge is.
@@ -102,7 +105,7 @@ const BUMPS = {
  *   of the land can be seen any more.
  */
 export function layRoad({ W, H }, long = VEHICLE) {
-  const upright = W < H || W < 280;
+  const upright = isUpright({ W, H });
   const base = Math.round(H * 0.945);
   const rest = (upright ? 4 : Math.round(W * 0.32)) + VEHICLE / 2;
   // fast enough that summer can't be seen from the station yet, even on a very wide screen
@@ -181,7 +184,8 @@ export function layRoad({ W, H }, long = VEHICLE) {
   // Uphill, all heads are farther back than the wheels. A phone has no room for that behind the wagon, but in front.
   const lean = upright ? clamp(W - ROOM - VEHICLE / 2 - 2 - seat, 0, 20) : 0;
   const dip = upright ? Math.round(H * 0.12) : 0;
-  const lift = Math.round(hill * 0.62);
+  // (it climbs less than the wagon does, or the rear wheels would sink below the lower edge of the screen)
+  const lift = Math.round(hill * 0.18);
   const cameraAt = (t) => {
     const place =
       rest +
@@ -194,7 +198,8 @@ export function layRoad({ W, H }, long = VEHICLE) {
     // (not before the wheels are in the air: the wagon would sink together with the ground)
     const up =
       lift * smooth(TIMES.winter - 0.1, TIMES.jump, t) + (dip + H * 1.1) * smooth(TIMES.jump, TIMES.jump + 0.85, t);
-    return { x: t <= TIMES.go ? 0 : x, y: up - down, dip: down };
+    // (and to the left of the station there is no world)
+    return { x: t <= TIMES.go ? 0 : Math.max(0, x), y: up - down, dip: down };
   };
 
   return {
