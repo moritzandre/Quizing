@@ -15,7 +15,8 @@ import { DEPARTURE, crewOf } from "../../lib/launch.js";
 import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat, withoutPlayer } from "../../lib/model.js";
 import { behindOf } from "../../lib/stream/channel.js";
 import { COVERS, showHost, showState, surveyCover } from "../../lib/stream/payload.js";
-import { chatsIn, hostSits, rowsOf, withCast } from "../../lib/stream/studio.js";
+import { rundownOf } from "../../lib/stream/rundown.js";
+import { chatsIn, hostSits, rowsOf, withCast, withRound, withoutRound } from "../../lib/stream/studio.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { useEdition } from "../EditionProvider.jsx";
 import { useNight } from "../useNight.js";
@@ -24,7 +25,7 @@ import { useShowQuizzes } from "./quizzes.js";
 import { answerLine, hostOf, tableOf } from "./table.js";
 import { useTwitchAccount } from "./useTwitchAccount.js";
 
-/** What a helper may do in the panel. Names of viewers, who else helps and what the chat is asked are up to the host. */
+/** What a helper may do in the panel. Names of viewers, who else helps and what a chat is asked are up to the host. */
 const FOR_HELPERS = ["cover", "admit", "refuse", "dismiss", "refuseAll", "chatDelay", "chatOff"];
 /** So many minutes a break lasts at the most, if somebody says how long. */
 const LONGEST_BREAK = 180;
@@ -151,14 +152,27 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
     lastGame.current = gameId;
   }, [show, gameId]);
 
+  // What the chat was asked is good for one game: once it is played, everybody knows the answers. (A rehearsal uses
+  // nothing up, but what its made-up viewers have said isn't for a real game.)
+  const { extra } = settings;
+  const onNow = game?.stage === "question" ? game.quiz.rounds[game.ri]?.id : null;
+  useEffect(() => {
+    const left = extra.filter(({ id, madeUp }) => rehearsal || (!madeUp && id !== onNow));
+    if (left.length < extra.length) show.set({ extra: left });
+  }, [show, extra, onNow, rehearsal]);
+
   // Between games: who is there, and where the journey starts.
   const waiting = !game;
+  const rounds = useMemo(
+    () => (waiting && quiz ? rundownOf(quiz, settings).quiz.rounds : []), // (not all of a quiz can be played on a stream)
+    [waiting, quiz, settings],
+  );
   useEffect(() => {
     if (!waiting) return;
     if (page === "studio") emitCue("crew", crewOf(players));
     if (!sealed) return;
     const lobby = {
-      quiz: { title, rounds: quiz?.rounds ?? [] },
+      quiz: { title, rounds },
       players: players.map((one) => ({ ...one, score: 0 })),
       stage: "lobby",
       ri: 0,
@@ -170,7 +184,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
     room.setRound(DEPARTURE);
     room.pushPresent(buildPresentQ(lobby));
     room.pushLive(buildLive(lobby));
-  }, [waiting, page, sealed, players, title, quiz?.rounds?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [waiting, page, sealed, players, title, rounds.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the viewers see if the host says nothing: whoever leaves the game for another page has a break, and when it is
   // over they are thanked, until another quiz is chosen. (Nobody is told that this very one is about to start.)
@@ -263,6 +277,16 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
       ask(now) {
         const at = Date.now();
         setSurvey((was) => surveyCover(was, now, at));
+      },
+      // … and what has become of the answers: a round after the next quiz, and after the one that is running
+      addRound({ round }) {
+        show.set({ extra: [...extra, { ...round, madeUp: rehearsal }] });
+        const added = show.get().settings.extra.find(({ id }) => id === round.id); // (not if there is nothing to guess)
+        if (running) setGame((now) => withRound(now, added));
+      },
+      dropRound({ id }) {
+        show.set({ extra: extra.filter((round) => round.id !== id) });
+        if (running) setGame((now) => withoutRound(now, id));
       },
     };
     return onPanel((action, args, { byHost }) => {

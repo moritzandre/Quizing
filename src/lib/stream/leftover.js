@@ -46,14 +46,15 @@ export function clearLeftovers(now = Date.now()) {
 
 /**
  * What the end of a show changes in the settings of the studio, for they are kept: how far a chat is behind stays only
- * for the host's own (the others belong to guests), and next time everybody has to knock again, because the links are
- * still the same.
+ * for the host's own (the others belong to guests), next time everybody has to knock again, because the links are still
+ * the same, and what the chat has answered was for this evening.
  * @param {{channel: string, delays: Record<string, number>}} settings see normalizeStudio
- * @returns {{delays: Record<string, number>, open: boolean}}
+ * @returns {{delays: Record<string, number>, open: boolean, extra: object[]}}
  */
 export const afterShow = ({ channel, delays }) => ({
   delays: Object.fromEntries(Object.entries(delays ?? {}).filter(([login]) => login === channel)),
   open: false,
+  extra: [],
 });
 
 /** The same for a show that nobody has ended. */

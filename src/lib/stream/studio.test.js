@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { normalizeGame, normalizeQuiz } from "../model.js";
-import { castOf, chatsIn, hostSits, normalizeStudio, ownChat, rowsOf, showQuiz, withCast } from "./studio.js";
+import {
+  MOST_EXTRA,
+  castOf,
+  chatsIn,
+  hostSits,
+  normalizeStudio,
+  ownChat,
+  rowsOf,
+  showQuiz,
+  withCast,
+  withRound,
+  withoutRound,
+} from "./studio.js";
+import { openSurvey, toRound } from "./survey.js";
 
 const guest = (id, more = {}) => ({
   id,
@@ -57,6 +70,41 @@ describe("the studio", () => {
       channel: "",
       delays: { eva: 9 },
     });
+  });
+
+  it("keeps the rounds that a chat's answers have become, the latest ones, and nothing else", () => {
+    const survey = openSurvey();
+    ["Apfel", "apfel!", "Birne", "eine Kirsche"].forEach((text, i) =>
+      survey.take({ user: `u${i}`, name: `Name${i}`, text, words: text, key: `k${i}`, bot: false }, i),
+    );
+    const how = { title: "Was hat mein Chat gesagt?", question: "Nenne eine Frucht", value: (n) => `${n}×` };
+    const round = toRound(survey, how);
+    const kept = (extra) => normalizeStudio(JSON.parse(JSON.stringify({ extra }))).extra;
+    expect(kept([round])).toEqual([round]);
+    expect(kept([{ ...round, madeUp: true, more: "x" }])).toEqual([{ ...round, madeUp: true }]); // (of a rehearsal)
+    expect(JSON.stringify(kept([round]))).not.toMatch(/Name|"u\d/); // (what was said, not by whom)
+
+    const [entry] = round.questions[0].entries;
+    const choice = { type: "choice", questions: [{ q: "?", options: ["a", "b"], correct: 0 }] };
+    const nothing = { ...round, questions: [{ ...round.questions[0], entries: [entry] }] }; // (what is there to guess?)
+    expect(kept([null, "x", 5, {}, choice, nothing, { ...round, questions: [] }, round])).toEqual([round]);
+    for (const rubbish of [null, "x", 5, {}, { 0: round, length: 1 }]) expect(kept(rubbish)).toEqual([]);
+
+    const many = Array.from({ length: MOST_EXTRA + 2 }, (_, i) => ({ ...round, id: `r${i}` }));
+    expect(kept(many).map(({ id }) => id)).toEqual(many.slice(2).map(({ id }) => id));
+  });
+
+  it("takes one more round into a running game, and out again as long as it hasn't begun", () => {
+    const rounds = ["a", "b"].map((id) => ({ id, type: "choice" }));
+    const game = (ri, way = "guests") => ({ ri, quiz: { id: "q", rounds }, show: { way }, players: [] });
+    const extra = { id: "x", type: "toplist" };
+    const ids = ({ quiz }) => quiz.rounds.map(({ id }) => id).join("");
+    const longer = withRound(game(1), extra);
+    expect(ids(longer)).toBe("abx");
+    expect(ids(withoutRound(longer, "x"))).toBe("ab");
+    expect(ids(withoutRound({ ...longer, ri: 2 }, "x"))).toBe("abx");
+    for (const same of [withRound(game(1, "chat"), extra), withRound(game(1), null), withoutRound(game(1), "x")])
+      expect(ids(same)).toBe("ab");
   });
 
   it("knows who sits at the table", () => {

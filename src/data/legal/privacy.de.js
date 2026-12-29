@@ -111,10 +111,10 @@ export function privacy({ operator, database, login }) {
               {
                 group: "studio",
                 name: "Als Host einer Show: das Studio",
-                more: "Einstellungen, Links, die [Gäste](#/privacy/shows), die du reingelassen hast, und zufällige Nummern derer, die du rausgeschickt hast",
+                more: "Einstellungen, Links, die [Gäste](#/privacy/shows), die du reingelassen hast, zufällige Nummern derer, die du rausgeschickt hast, und Runden aus [Antworten deines Chats](#/privacy/viewers)",
                 cells: [
                   "damit du OBS nur einmal einrichtest und deine Gäste nach einem Neuladen noch drin sind",
-                  "bis du es löschst, die Gäste bis zum Ende der Show; beendet sie niemand, verfallen sie nach 12 Stunden",
+                  "bis du es löschst, Gäste und solche Runden bis zum Ende der Show; beendet sie niemand, verfallen sie nach 12 Stunden",
                 ],
               },
               {
@@ -234,7 +234,7 @@ export function privacy({ operator, database, login }) {
                 more: "wenn der Host seinen Chat etwas fragt",
                 cells: [
                   "Aus den häufigsten Antworten wird eine Quizrunde",
-                  "deine Twitch-Nummer, bis der Host die Umfrage schließt; die Antworten bleiben im Quiz, aber ohne Namen",
+                  "deine Twitch-Nummer, bis der Host die Umfrage schließt; die Antworten bis zum Ende der Show, aber ohne Namen",
                 ],
               },
             ],

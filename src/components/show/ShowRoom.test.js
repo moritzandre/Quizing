@@ -2,6 +2,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE } from "../../data/sampleQuiz.js";
 import { translate } from "../../i18n/strings.js";
+import { rundownOf } from "../../lib/stream/rundown.js";
 import { normalizeStudio } from "../../lib/stream/studio.js";
 import { using } from "../noPage.js";
 import ShowRoom from "./ShowRoom.jsx";
@@ -22,21 +23,31 @@ const person = (id, more) => ({
 const TOM = person("tom");
 const EVA = person("eva", { channel: null });
 const page = { t: (...of) => translate("en", ...of), edition: "classic" };
+const START = { way: "guests", channel: "mira", name: "Mira", hostPlays: true };
 
 /** An evening at some moment: `change` goes on from there, `press` is what somebody does in the panel. */
 async function evening({ settings, game, ...start } = {}) {
   let said = [];
   const notes = (names) =>
     Object.fromEntries(names.split(" ").map((name) => [name, (...args) => void said.push([name, ...args])]));
-  const snapshot = {
-    settings: normalizeStudio({ way: "guests", channel: "mira", name: "Mira", hostPlays: true, ...settings }),
+  let snapshot = {
+    settings: normalizeStudio({ ...START, ...settings }),
     ...{ rehearsal: false, key: null, channels: {}, aux: { chats: [], link: "on" }, names: { picture: null } },
+  };
+  const ears = new Set();
+  const tell = (more) => {
+    snapshot = { ...snapshot, ...more };
+    ears.forEach((hear) => hear());
   };
   const show = {
     ...notes("cast drop hide forget rehearse setDelay"),
     cover: (card) => void said.push(["covered", card]),
+    set: (patch) => tell({ settings: normalizeStudio({ ...snapshot.settings, ...patch }) }),
     get: () => snapshot,
-    subscribe: () => () => {},
+    subscribe(hear) {
+      ears.add(hear);
+      return () => ears.delete(hear);
+    },
   };
   let handle = null;
   let set;
@@ -85,7 +96,10 @@ async function evening({ settings, game, ...start } = {}) {
   const change = (more) => it.act(() => patch(() => more));
   if (game) await change({ page: "play", game: begin(game === true ? "g" : game) });
   return {
-    ...{ it, change, begin, snapshot },
+    ...{ it, change, begin },
+    /** Something is new with the conductor: `extra()` = the rounds of what the chat was asked, by their ids. */
+    tell: (more) => it.act(() => tell(more)),
+    extra: () => snapshot.settings.extra.map(({ id }) => id),
     press: (action, args = {}, byHost = true) => it.act(() => void handle(action, args, { byHost })),
     rows: () => it.now.game.players.map(({ name }) => name),
     /** What the room and the conductor have heard since the last time. */
@@ -314,11 +328,77 @@ describe("what the viewers see", () => {
 
   it("isn't a question of a game that was left for another one", async () => {
     const e = await evening({ game: "one" });
-    e.snapshot.key = "one/0-0";
+    await e.tell({ key: "one/0-0" });
     await e.change({ game: { ...e.it.now.game, stage: "standings" } });
     expect(e.heard("drop")).toEqual([]);
     await e.change({ game: e.begin("two") });
     expect(e.heard("drop")).toEqual([["drop", "one/0-0"]]);
+    await e.it.leave();
+  });
+});
+
+describe("what the chat was asked", () => {
+  const entries = [{ name: "Apple" }, { name: "Pear" }];
+  const asked = (id, more) => ({ id, type: "toplist", questions: [{ q: "A fruit?", entries }], ...more });
+  const total = (e) => e.heard("pushPresent").at(-1)?.[1].total;
+
+  it("is one round more, and none that a stream can't play is counted", async () => {
+    const e = await evening({ settings: { quizId: SAMPLE.id } });
+    const change = (more) => e.tell({ settings: normalizeStudio({ ...START, quizId: SAMPLE.id, ...more }) });
+    const all = total(e);
+    expect(all).toBe(SAMPLE.rounds.length - 1); // (one has nothing but a song)
+    await change({ extra: [asked("a"), asked("b")] });
+    expect(total(e)).toBe(all + 2);
+    await change({ way: "chat", extra: [asked("a")] }); // (it knows its own answers)
+    expect(total(e)).toBe(rundownOf(SAMPLE, normalizeStudio({ way: "chat" })).many);
+    await e.it.leave();
+  });
+
+  it("is played once: from then on everybody knows the answers", async () => {
+    const e = await evening({ game: true, settings: { extra: [asked("a"), asked("b")] } });
+    const at = (ri, stage) => ({ game: { ...e.it.now.game, ri, stage, quiz: { ...SAMPLE, rounds } } });
+    const rounds = [...SAMPLE.rounds, asked("a"), asked("b")];
+    const first = SAMPLE.rounds.length;
+    await e.change(at(first - 1, "question"));
+    await e.change(at(first, "intro"));
+    expect(e.extra()).toEqual(["a", "b"]); // (who leaves the game now can still ask it in the next one)
+    await e.change(at(first, "question"));
+    expect(e.extra()).toEqual(["b"]);
+    expect(e.it.now.game.quiz.rounds[first].id).toBe("a"); // (in the game it stays where it is)
+    await e.it.leave();
+  });
+
+  it("comes at the end of the running game if it is asked in a break, and only the host has a say in it", async () => {
+    const e = await evening({ game: true });
+    const last = () => e.it.now.game.quiz.rounds.at(-1).id;
+    const before = last();
+    await e.press("addRound", { round: asked("a") }, false);
+    expect([last(), e.extra()]).toEqual([before, []]);
+    await e.press("addRound", { round: asked("a") });
+    expect([last(), e.extra()]).toEqual(["a", ["a"]]);
+    await e.press("addRound", { round: { id: "b", type: "toplist", questions: [] } }); // (nothing to guess in it)
+    expect([last(), e.extra()]).toEqual(["a", ["a"]]);
+    await e.press("dropRound", { id: "a" }, false);
+    expect([last(), e.extra()]).toEqual(["a", ["a"]]);
+    await e.press("dropRound", { id: "a" });
+    expect([last(), e.extra()]).toEqual([before, []]);
+    // when no game is running, it waits for the next one
+    await e.change({ game: null, page: "studio" });
+    await e.press("addRound", { round: asked("c") });
+    expect(e.extra()).toEqual(["c"]);
+    await e.it.leave();
+  });
+
+  it("isn't used up by a rehearsal, and what the made-up chat has said stays in there", async () => {
+    const e = await evening({ settings: { extra: [asked("a")] } });
+    await e.tell({ rehearsal: true });
+    await e.press("addRound", { round: asked("b") });
+    const quiz = { ...SAMPLE, rounds: [asked("a"), asked("b")] };
+    await e.change({ page: "play", game: e.begin("one", { quiz }) });
+    expect(e.extra()).toEqual(["a", "b"]);
+    await e.change({ game: null });
+    await e.tell({ rehearsal: false });
+    expect(e.extra()).toEqual(["a"]);
     await e.it.leave();
   });
 });

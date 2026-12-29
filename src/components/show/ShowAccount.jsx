@@ -28,9 +28,8 @@ export default function ShowAccount({ show, room, quizzes: given }) {
   const { settings } = useStore(show);
   const quizzes = useShowQuizzes(given);
   const twitch = useTwitchAccount({ extras: settings.twitch });
-  const { quizId, way, seconds, rights } = settings;
-  const quiz = quizzes.find(({ id }) => id === quizId);
-  const played = useMemo(() => quiz && rundownOf(quiz, { way, seconds, rights }).quiz, [quiz, way, seconds, rights]);
+  const quiz = quizzes.find(({ id }) => id === settings.quizId);
+  const played = useMemo(() => quiz && rundownOf(quiz, settings).quiz, [quiz, settings]);
   return (
     <TwitchAccount
       twitch={twitch}

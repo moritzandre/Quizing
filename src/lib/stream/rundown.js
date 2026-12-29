@@ -96,9 +96,13 @@ export const allow = (rights, server, yes) => change(rights, [server], yes);
 
 /* ---- what is played ---- */
 
+/** The same quiz for a real show: without what the made-up chat of a rehearsal was asked. */
+export const forReal = (quiz) => ({ ...quiz, rounds: quiz.rounds.filter(({ madeUp }) => !madeUp) });
+
 /**
  * @param {object} quiz a valid one
- * @param {{way: string, seconds: number, rights: string[]}} settings of the studio
+ * @param {{way: string, seconds: number, rights: string[], extra?: object[]}} settings of the studio. What a chat was
+ *   asked (`extra`) comes after the quiz, and only with guests: they haven't seen the answers, all others have
  * @returns {{quiz: object, minutes: number, many: number, forChat: number, lost: {clips: number, pictures: number},
  *   pictures: number, servers: {from: string, n: number, yes: boolean}[], rounds: {id: string, n: number, type: string,
  *   part: "votes"|"buzzer"|"crowd"|"out", gone: null|"table"|"media", clips: object[]}[]}}
@@ -109,7 +113,7 @@ export const allow = (rights, server, yes) => change(rights, [server], yes);
  *   conversation between people), `clips` = the foreign ones in it as `foreignMedia` lists them, each with `yes` = the
  *   streamer may show it
  */
-export function rundownOf(quiz, { way, seconds, rights }) {
+export function rundownOf(quiz, { way, seconds, rights, extra = [] }) {
   const cleared = clearedIn(quiz, rights);
   const isKnown = (server) => KNOWN.includes(server);
   const media = foreignMedia(quiz).map((one) => {
@@ -128,9 +132,11 @@ export function rundownOf(quiz, { way, seconds, rights }) {
   const off = media.filter(({ yes }) => !yes);
   const left = without(off);
   // (whatever is still in there may be shown)
-  const played = showQuiz(left, { way, seconds, rights: foreignMedia(left).map(({ key }) => key) });
+  const own = showQuiz(left, { way, seconds, rights: foreignMedia(left).map(({ key }) => key) });
+  const asked = way === "guests" ? extra : [];
+  const played = { ...own, rounds: [...own.rounds, ...asked] };
 
-  const rounds = quiz.rounds.map((round, ri) => {
+  const rounds = [...quiz.rounds, ...asked].map((round, ri) => {
     const part = chatPart(round);
     const isIn = played.rounds.some(({ id }) => id === round.id);
     return {

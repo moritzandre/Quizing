@@ -62,14 +62,16 @@ describe("what is left of a show that nobody has ended", () => {
     expect(JSON.parse(localStorage.getItem("quiznight.show"))).toEqual(show(NOW));
   });
 
-  it("is nothing about the guests in the settings, and their link lets nobody in by itself next time", async () => {
-    saveJSON("studio", { channel: "mira", name: "Mira", delays: { tom: 9, mira: 12, eva: 3 }, open: true });
+  it("is nothing about the guests in the settings, nor what a chat has answered, and their link lets nobody in by itself next time", async () => {
+    const mine = { channel: "mira", name: "Mira" };
+    const extra = [{ type: "toplist", questions: [] }];
+    saveJSON("studio", { ...mine, delays: { tom: 9, mira: 12, eva: 3 }, open: true, extra });
     await forgetGuests();
-    expect(await loadJSON("studio")).toEqual({ channel: "mira", name: "Mira", delays: { mira: 12 }, open: false });
-    for (const settings of [{}, { delays: 7, open: "yes" }, { delays: null }]) {
+    expect(await loadJSON("studio")).toEqual({ ...mine, delays: { mira: 12 }, open: false, extra: [] });
+    for (const settings of [{}, { delays: 7, open: "yes", extra: "x" }, { delays: null }]) {
       saveJSON("studio", settings);
       await forgetGuests();
-      expect(await loadJSON("studio")).toEqual({ delays: {}, open: false });
+      expect(await loadJSON("studio")).toEqual({ delays: {}, open: false, extra: [] });
     }
     saveJSON("studio", null);
     await forgetGuests();

@@ -8,7 +8,17 @@
    Pure and framework-free.
    ==================================================================== */
 
-import { HOST_DEVICE, answersTogether, chatDevice, isChat, num, str, strings, withoutPlayer } from "../model.js";
+import {
+  HOST_DEVICE,
+  answersTogether,
+  chatDevice,
+  isChat,
+  num,
+  roundsFromImport,
+  str,
+  strings,
+  withoutPlayer,
+} from "../model.js";
 import { chatPart } from "./chatRound.js";
 import { normalizeExtras } from "./herald.js";
 import { cleanName } from "./names.js";
@@ -23,6 +33,15 @@ const LOGIN = /^[a-z0-9_]{1,25}$/;
 export const WAYS = ["chat", "guests", "host"];
 /** Seconds for a question where everybody answers at once and the quiz says nothing. 0 = the host decides. */
 export const PACES = [30, 0, 15, 20, 45, 60];
+/** So many rounds that a chat's answers have become are kept: the latest. */
+export const MOST_EXTRA = 5;
+
+/** What a chat has answered, as rounds (`toRound` in survey.js), if there is something to guess in them. */
+const extraRounds = (raw) =>
+  (Array.isArray(raw) ? raw : [])
+    .flatMap((one) => roundsFromImport(one).map((round) => (one.madeUp === true ? { ...round, madeUp: true } : round)))
+    .filter(({ type, questions }) => type === "toplist" && questions.some(({ entries }) => entries.length > 1))
+    .slice(-MOST_EXTRA);
 
 /**
  * The settings of the studio (from the browser's storage, so they may be anything).
@@ -30,12 +49,13 @@ export const PACES = [30, 0, 15, 20, 45, 60];
  *   hostPlays: boolean, myChat: boolean, guestChats: "own"|"team"|"off", quizId: string, rights: string[],
  *   seconds: number, auto: boolean, pay: "auto"|"full"|"share", names: "asked"|"none"|"all", top: number, words: string,
  *   regulars: boolean, cameras: "none"|"mine"|"all", cams: "obs"|"ninja", scenes: {on: boolean, game: string, cover:
- *   string}, sound: "host"|"picture", delays: Record<string, number>, open: boolean, twitch: {on: string[], texts:
- *   Record<string, string>}}}
+ *   string}, sound: "host"|"picture", delays: Record<string, number>, open: boolean, extra: object[], twitch: {on:
+ *   string[], texts: Record<string, string>}}}
  *   `hostPlays` and `myChat` are only asked when there are guests, see `hostSits` and `ownChat`; a guest's chat is a row
  *   of its own, one with its streamer (`team`), or stays out; `rights` = the clips the streamer may play, as keys of
  *   `foreignMedia`; `auto` = the answer comes by itself once everybody is done; `open` = whoever has the link is in;
- *   `twitch` = what happens in the host's own channel by itself, see herald.js
+ *   `extra` = what the chat was asked tonight, as rounds that come after the quiz (`madeUp` = in a rehearsal, so that is
+ *   where they stay); `twitch` = what happens in the host's own channel by itself, see herald.js
  */
 export function normalizeStudio(raw) {
   const s = raw && typeof raw === "object" ? raw : {};
@@ -71,6 +91,7 @@ export function normalizeStudio(raw) {
         .slice(0, 30),
     ),
     open: s.open === true,
+    extra: extraRounds(s.extra),
     twitch: normalizeExtras(s.twitch),
   };
 }
@@ -220,6 +241,24 @@ export function withCast(game, cast) {
     players,
     roundStartScores: { ...next.roundStartScores, ...Object.fromEntries(joined.map(({ id }) => [id, 0])) },
   };
+}
+
+/**
+ * A running game with one more round at the end: what the chat was asked in a break. (It knows the answers, so without
+ * guests nobody could play it.)
+ * @param {object} game
+ * @param {?object} round one of `extra`
+ */
+export const withRound = (game, round) =>
+  round && game.show?.way === "guests"
+    ? { ...game, quiz: { ...game.quiz, rounds: [...game.quiz.rounds, round] } }
+    : game;
+
+/** The same without a round, unless it has begun: somebody may have points from it. */
+export function withoutRound(game, id) {
+  const { rounds } = game.quiz;
+  const at = rounds.findIndex((round) => round.id === id);
+  return at > game.ri ? { ...game, quiz: { ...game.quiz, rounds: rounds.filter((_, ri) => ri !== at) } } : game;
 }
 
 /**

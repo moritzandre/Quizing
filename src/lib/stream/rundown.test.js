@@ -4,7 +4,7 @@ import { NFL_QUIZ } from "../../data/nflQuiz.js";
 import { SAMPLE } from "../../data/sampleQuiz.js";
 import { XMAS_QUIZZES } from "../../data/xmasQuiz.js";
 import { deepClone, normalizeQuiz } from "../model.js";
-import { allow, clear, clearedIn, minutesOf, rundownOf } from "./rundown.js";
+import { allow, clear, clearedIn, forReal, minutesOf, rundownOf } from "./rundown.js";
 import { normalizeStudio } from "./studio.js";
 
 const YT = "https://www.youtube.com/watch?v=abcdefghijk";
@@ -43,6 +43,27 @@ describe("what a quiz becomes on a stream", () => {
     const table = about({ way: "guests" });
     expect(table.rounds[2]).toMatchObject({ part: "out", gone: null });
     expect([table.many, table.forChat]).toEqual([4, 3]);
+  });
+
+  it("puts what the chat was asked behind the quiz, if there are guests who haven't seen the answers", () => {
+    const entries = [{ name: "Apple" }, { name: "Pear" }];
+    const { extra } = normalizeStudio({ extra: [{ type: "toplist", questions: [{ q: "A fruit?", entries }] }] });
+    const rights = clear(quiz, [], ["1//0/url"], true);
+    const before = about({ way: "guests", rights });
+    const after = about({ way: "guests", rights, extra });
+    expect(after.quiz).toEqual({ ...before.quiz, rounds: [...before.quiz.rounds, extra[0]] });
+    expect(after.rounds).toEqual([
+      ...before.rounds, // (and what somebody may show is still cleared)
+      { id: extra[0].id, n: 6, type: "toplist", part: "out", gone: null, clips: [] },
+    ]);
+    expect([after.many, after.forChat, after.lost]).toEqual([before.many + 1, before.forChat, before.lost]);
+    expect(minutesOf(after.quiz)).toBeGreaterThanOrEqual(before.minutes);
+    expect(quiz.rounds).toHaveLength(5);
+    for (const way of ["chat", "host"]) expect(about({ way, extra })).toEqual(about({ way }));
+    // whoever starts for real in the middle of a rehearsal leaves behind what was made up
+    const tried = about({ way: "guests", extra: [{ ...extra[0], madeUp: true }] });
+    expect(forReal(tried.quiz)).toEqual(about({ way: "guests" }).quiz);
+    expect(forReal(after.quiz)).toEqual(after.quiz);
   });
 
   it("lists every clip on its own, and brings back what somebody may show", () => {

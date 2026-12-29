@@ -113,10 +113,10 @@ export function privacy({ operator, database, login }) {
               {
                 group: "studio",
                 name: "As the host of a show: the studio",
-                more: "settings, links, the [guests](#/privacy/shows) you have let in, and random numbers of those you have sent away",
+                more: "settings, links, the [guests](#/privacy/shows) you have let in, random numbers of those you have sent away, and rounds made of [your chat's answers](#/privacy/viewers)",
                 cells: [
                   "so that you set up OBS only once, and your guests are still in after a reload",
-                  "until you delete it, the guests until the show is over; if nobody ends it, they expire after 12 hours",
+                  "until you delete it, guests and such rounds until the show is over; if nobody ends it, they expire after 12 hours",
                 ],
               },
               {
@@ -233,7 +233,7 @@ export function privacy({ operator, database, login }) {
                 more: "when the host asks their chat something",
                 cells: [
                   "The most frequent answers become a round of a quiz",
-                  "your Twitch id until the host closes the survey; the answers stay in the quiz, but without names",
+                  "your Twitch id until the host closes the survey; the answers until the show is over, but without names",
                 ],
               },
             ],
