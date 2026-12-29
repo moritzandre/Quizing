@@ -9,38 +9,40 @@
    if it were meant to be like that.
    ==================================================================== */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { NINJA, viewerUrl, watched } from "../../../lib/stream/camera.js";
 import { FRAME } from "../../../lib/stream/layouts.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import { Avatar } from "../../ui.jsx";
+import { useLong } from "../useLong.js";
 import { shutterOf } from "./shutters.js";
 
-const NINJA = "https://vdo.ninja";
+/** So long (ms) after a line has come about there is a picture, even if we don't hear of it. */
+const LATE = 3000;
 
-/**
- * What a guest's camera is asked for: small and without sound (the voices come from their call), and by way of a server
- * in between, or everybody in the show could find out where the others are at home.
- */
-const SMALL = "solo&noaudio&cleanoutput&transparent&relay&qos=0&videobitrate=800";
-
-/** A guest's camera. */
+/** A guest's camera. `onSeen` = whether there is anything to see of it. */
 function Ninja({ id, onSeen }) {
   const frame = useRef(null);
+  const [lines, hear] = useReducer(watched, {});
   useEffect(() => {
-    const hear = (e) => {
-      if (e.origin !== NINJA || e.source !== frame.current?.contentWindow) return;
-      if (e.data?.action === "view-connection") onSeen(e.data.value === true);
+    const listen = ({ origin, source, data }) => {
+      if (origin !== NINJA || source !== frame.current?.contentWindow) return;
+      if (data && typeof data === "object") hear(data);
     };
-    window.addEventListener("message", hear);
-    return () => {
-      window.removeEventListener("message", hear);
-      onSeen(false);
-    };
-  }, [id, onSeen]);
+    window.addEventListener("message", listen);
+    return () => window.removeEventListener("message", listen);
+  }, []);
+  const all = Object.values(lines);
+  const late = useLong(all.length > 0, LATE);
+  const seen = all.some(({ picture, covered }) => (picture || late) && !covered);
+  useEffect(() => {
+    onSeen(seen);
+    return () => onSeen(false);
+  }, [seen, onSeen]);
   return (
     <iframe
       ref={frame}
-      src={`${NINJA}/?view=${encodeURIComponent(id)}&${SMALL}`}
+      src={viewerUrl(id)}
       title=""
       inert
       tabIndex={-1}
@@ -48,6 +50,30 @@ function Ninja({ id, onSeen }) {
       referrerPolicy="no-referrer"
       className="absolute inset-0 h-full w-full border-0"
     />
+  );
+}
+
+/** Both shutters, and who is behind them. */
+function Shutters({ who, width, height, shown, i = 0 }) {
+  const { edition } = useEdition();
+  const half = { backgroundImage: `url("${shutterOf(edition, width, height)}")` };
+  const door =
+    "qn-air-shutter absolute inset-y-0 w-1/2 bg-[length:100%_100%] bg-no-repeat [image-rendering:pixelated] will-change-[translate]";
+  return (
+    <>
+      <span data-open={shown} className={`${door} left-0`} style={{ ...half, "--aside": "-101%", "--i": i }} />
+      <span data-open={shown} className={`${door} left-1/2`} style={{ "--aside": "101%", "--i": i }}>
+        <span className="absolute inset-0 -scale-x-100 bg-[length:100%_100%] bg-no-repeat" style={half} />
+      </span>
+      <span
+        className={`absolute inset-x-0 bottom-0 top-[10%] flex items-center justify-center transition duration-300 ${
+          shown ? "translate-y-1/2 scale-50 opacity-0 delay-[calc(var(--i)*80ms)] ease-in" : "delay-150 ease-spring"
+        }`}
+        style={{ "--i": i }}
+      >
+        <Avatar color={who.color} emoji={who.emoji} name={who.name} size={Math.round(height * 0.52)} />
+      </span>
+    </>
   );
 }
 
@@ -60,28 +86,17 @@ function Ninja({ id, onSeen }) {
  * @param {boolean} props.open the scenery has a hole here, or a guest's picture may be seen
  */
 export default function Camera({ who, i, width, height, open }) {
-  const { edition } = useEdition();
   const [seen, setSeen] = useState(false);
-  const shown = open && (!who.cam || seen);
-  const half = { backgroundImage: `url("${shutterOf(edition, width, height)}")` };
-  const door =
-    "qn-air-shutter absolute inset-y-0 w-1/2 bg-[length:100%_100%] bg-no-repeat [image-rendering:pixelated] will-change-[translate]";
+  const { cam } = who;
   return (
     <div className="relative" style={{ width: width + 2 * FRAME, height: height + 2 * FRAME }}>
       <div className="absolute overflow-hidden" style={{ left: FRAME, top: FRAME, width, height }}>
-        {who.cam && <Ninja id={who.cam} onSeen={setSeen} />}
-        <span data-open={shown} className={`${door} left-0`} style={{ ...half, "--aside": "-101%", "--i": i }} />
-        <span data-open={shown} className={`${door} left-1/2`} style={{ "--aside": "101%", "--i": i }}>
-          <span className="absolute inset-0 -scale-x-100 bg-[length:100%_100%] bg-no-repeat" style={half} />
-        </span>
-        <span
-          className={`absolute inset-x-0 bottom-0 top-[10%] flex items-center justify-center transition duration-300 ${
-            shown ? "translate-y-1/2 scale-50 opacity-0 delay-[calc(var(--i)*80ms)] ease-in" : "delay-150 ease-spring"
-          }`}
-          style={{ "--i": i }}
-        >
-          <Avatar color={who.color} emoji={who.emoji} name={who.name} size={Math.round(height * 0.52)} />
-        </span>
+        {/* (behind a phone that is held upright there is room on both sides, and a line that breaks leaves nothing at all
+            for a few seconds before we hear of it) */}
+        {cam && <Shutters who={who} width={width} height={height} shown={false} />}
+        {/* (what stands behind the # of an address doesn't load a frame again, so another id needs another one) */}
+        {cam && <Ninja key={cam} id={cam} onSeen={setSeen} />}
+        <Shutters who={who} width={width} height={height} shown={open && (!cam || seen)} i={i} />
       </div>
       <span className="qn-air-frame absolute inset-0" />
     </div>

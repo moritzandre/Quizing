@@ -192,7 +192,7 @@ describe("the broadcast picture", () => {
     const html = draw(<Picture room={roomAt("ask:choice", { way: "guests", show: { cameras: "all" } })} />);
     const frames = html.match(/https:\/\/vdo\.ninja\/[^"]*/g) ?? [];
     expect(frames).toHaveLength(1);
-    expect(frames[0]).toMatch(/[?;&]view=jonasCam1(&|$)/);
+    expect(frames[0]).toMatch(/[#;&]view=jonasCam1(&|$)/);
     expect(frames[0]).toMatch(/noaudio/);
     expect(draw(<Picture room={roomAt("ask:choice", { way: "guests" })} />)).not.toContain("vdo.ninja");
   });
