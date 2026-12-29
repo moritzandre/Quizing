@@ -76,7 +76,7 @@ const crew = [{ id: "a", color: "#ef4444", emoji: "cow" }];
 beforeEach(() => {
   vi.resetModules(); // (the valley remembers where the quiz is, and every test is another one)
   [now, next, night, still, odd] = [1000, null, false, false, []];
-  html = { dataset: {}, classList: { contains: (name) => name === "dark" && night } };
+  html = { dataset: {}, classList: { contains: (name) => ({ dark: night, still })[name] ?? false } };
   class Watcher {
     observe() {}
     disconnect() {}
