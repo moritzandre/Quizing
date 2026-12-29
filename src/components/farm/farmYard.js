@@ -8,8 +8,9 @@
    fence, a kite hangs in the tree, a snow hen wears a bonnet.
 
    In the middle of the yard there is nothing: that is where the hay wagon
-   stands while a quiz is running (PARKING). Things are behind it as far down
-   as row 238, or in front of it from row 248 on.
+   stands while a quiz is running (parkingOf). Things are behind it as far
+   down as row 238, or in front of it from row 248 on. Its nose is at about
+   r320, and what stands to the right of it is to be seen beside it.
 
    Places are written as on a television, 480 × 270 art pixels: `l` counts
    from the left edge, `r` from the right one, `c` from the middle, and `v`
@@ -32,7 +33,7 @@ const ALWAYS = [
   ["bench", "l141", 234],
   ["rainbarrel", "l181", 234],
   ["letterbox", "l206", 259, { front: true }],
-  ["well", "r322", 233],
+  ["well", "r340", 232],
   ["lanternHanging", "well", 0],
   ["bale", "r396", 235],
   ["churn", "r465", 236],
@@ -80,7 +81,7 @@ const STORIES = {
     ["stack", "c196", 229],
     ["leafheap", "l126", 240],
     ["rake", "l144", 238],
-    ["cartPumpkins", "r359", 241],
+    ["cartPumpkins", "r376", 241],
     ["sack", "r394", 236],
     ["sack", "r401", 238],
     ["jack", "hoist", 0],
@@ -93,7 +94,7 @@ const STORIES = {
     ["shovel", "l103", 236],
     ["feeder", "swing", 0],
     ["snowhen", "l58", 243],
-    ["glasshouse", "r359", 240],
+    ["glasshouse", "r382", 240],
     ["bale", "hoist", 0],
     ["snowballs", "l195", 264, { front: true }],
     ["icelamp", "r404", 264, { front: true }],
@@ -105,7 +106,7 @@ const STORIES = {
     ["tulips", "l53", 244],
     ["tulips", "l126", 238],
     ["tulips", "sill", 5],
-    ["boat", "c226", 259, { front: true }],
+    ["boat", "c214", 263, { front: true }],
     ["can", "l185", 264, { front: true }],
     ["basketCarrots", "r275", 266, { front: true }],
   ],
@@ -116,7 +117,6 @@ const STORIES = {
     ["blanket", "r364", 244],
     ["hat", "l143", 230],
     ["bale", "c194", 227],
-    ["bale", "r347", 222],
     ["fork", "r410", 237],
     ["sack", "hoist", 0],
     ["can", "l185", 264, { front: true }],
@@ -129,12 +129,12 @@ const STORIES = {
     ["leafheap", "l128", 240],
     ["boletus", "l40", 243],
     ["boletus", "l47", 245],
-    ["cartBarrels", "r359", 241],
+    ["cartBarrels", "r376", 241],
     ["crateGrapes", "r275", 266, { front: true }],
     ["barrel", "hoist", 0],
     ["lantern", "c199", 237],
     ["lantern", "c205", 219],
-    ["lantern", "c243", 252, { front: true }],
+    ["lantern", "c219", 254, { front: true }],
     ["lantern", "r404", 264, { front: true }],
     ["pumpkins", "l196", 265, { front: true }],
   ],
@@ -142,7 +142,7 @@ const STORIES = {
     ["mug", "sill", 8, { hot: true }],
     ["skates", "l103", 236],
     ["sledge", "r370", 246],
-    ["glasshouse", "r359", 240],
+    ["glasshouse", "r382", 240],
     ["sack", "hoist", 0],
     ["can", "l185", 264, { front: true }],
     ["mitten", "r278", 265, { front: true }],
@@ -192,6 +192,7 @@ const APART = {
   leek: 0.8,
   carrot: 0.78,
   corn: 0.74,
+  sunflowerTall: 0.72,
   wheat: 0.58,
 };
 /** How the beds lie: [side, from, to, row], row 0 in front. */
@@ -204,25 +205,42 @@ const BEDS = [
   ["r", 288, 398, 0],
   ["r", 410, 488, 0],
 ];
-/** On a phone there is only room in the corners: behind the left ones lies the pond. */
+/** On a phone the wagon takes up all of the yard: there is only room in the corners in front of it. */
 const SMALL_BEDS = [
   ["l", -6, 80, 1],
   ["l", -6, 92, 0],
-  ["r", 414, 488, 2],
-  ["r", 396, 488, 1],
+  ["r", 412, 488, 1],
   ["r", 388, 488, 0],
+];
+/** In the season of the sunflowers some that are taller than a man grow in both corners: [side, from, to, y], one each. */
+const CORNERS = [
+  ["l", 23, 35, 238],
+  ["l", 35, 47, 246],
+  ["r", 452, 464, 246],
+  ["r", 465, 477, 238],
 ];
 
 /**
- * Where the hay wagon stands while a quiz is running: `x` = its middle, `y` = the row of its wheels, and how much room it
- * takes, with everybody on board (see wagonRig.js; on a phone it is wider than the screen).
+ * How big everything is on a screen of W × H art pixels.
+ * @returns {{u: number, wide: boolean, k: number}} `u` = its shorter side, `wide` = there is a yard between house and
+ *   barn; if not, it is a phone held upright. `k` = how big things are, 1 = as on a television
  */
-export const parkingOf = ({ W, H, margin }) => ({
-  x: Math.round(margin + W / 2),
-  y: Math.round(H * 0.911),
-  w: 208,
-  high: 74,
-});
+export function sizeOf(W, H) {
+  const u = Math.min(W, H);
+  const wide = W > u * 1.25;
+  // on a wide screen the buildings leave the middle free, however high the window is
+  return { u, wide, k: clamp(wide ? Math.min(u / 270, W / 480) : u / 270, 0.72, 1.6) };
+}
+
+/**
+ * Where the hay wagon stands while a quiz is running: `x` = its middle, `y` = the row of its wheels, and how much room it
+ * takes, with everybody on board (see wagonRig.js). On a phone it is wider than the screen, and stands as near as the beds
+ * allow: so one still sees house and barn over the hats.
+ */
+export function parkingOf({ W, H, margin }) {
+  const { wide, k } = sizeOf(W, H);
+  return { x: Math.round(margin + W / 2), y: Math.round(wide ? H * 0.911 : H - 25 * k), w: 208, high: 74 };
+}
 
 /** Where on this screen a place of the television is. */
 export function ruler({ W, H, k, margin }) {
@@ -245,19 +263,18 @@ function layBeds(scene) {
   const high = TALL.includes(a) ? a : TALL.includes(b) ? b : null;
   const low = high === a ? b : a;
   const beds = [];
-  const bed = (side, from, to, row, crop) => {
+  const bed = (side, from, to, y, crop, tall) => {
     const [x0, x1] = [Math.round(place[side](from)), Math.round(place[side](to))];
     const apart = apartOf(scene, crop);
-    if (x1 - x0 > apart * 0.8)
-      beds.push({ x: x0, y: Math.round(H - 3 * k - row * 13 * k), w: x1 - x0, tall: crop === high, crop, apart });
+    if (x1 - x0 > apart * 0.8) beds.push({ x: x0, y: Math.round(y), w: x1 - x0, tall, crop, apart });
   };
-  const list = wide ? BEDS : SMALL_BEDS;
-  const back = { l: 1, r: wide ? 1 : 2 };
-  for (const [side, from, to, row] of list) {
+  for (const [side, from, to, row] of wide ? BEDS : SMALL_BEDS) {
     const plain = high || side === "l" ? low : b; // two low ones: one on each side
-    const isHigh = high && row === back[side] && (side === "r" || (high === "sunflower" && from < 0));
-    bed(side, from, to, row, isHigh ? high : plain);
+    const isHigh = !!high && row === 1 && (side === "r" || (high === "sunflower" && from < 0));
+    bed(side, from, to, H - 3 * k - row * 13 * k, isHigh ? high : plain, isHigh);
   }
+  if (high === "sunflower" && wide)
+    for (const [side, from, to, y] of CORNERS) bed(side, from, to, place.v(y), "sunflowerTall", true);
   return beds.sort((p, q) => p.y - q.y);
 }
 
@@ -387,12 +404,13 @@ const CRACKS = [
   [-0.2, 0.3, -0.05, 0.62],
 ];
 
+/** On a phone it would lie below the hay wagon. So there is none, and nobody can swim in it. */
+const NO_POND = { pond: { x: 0, y: 0, rx: 0, ry: 0 }, jetty: null };
+
 function paintPond(s, rail, scene, place) {
-  const { white, season, wide } = scene;
+  const { white, season, k } = scene;
   const { key, time } = season;
-  const k = scene.k * (wide ? 1 : 0.76);
-  const [x0, y0] = wide ? [place.c(267), place.v(225.5)] : [place.l(70), place.v(251.5)];
-  const [cx, cy, rx, ry] = [Math.round(x0), Math.round(y0), Math.round(43 * k), Math.round(9 * k)];
+  const [cx, cy, rx, ry] = [Math.round(place.c(267)), place.v(225.5), Math.round(43 * k), Math.round(9 * k)];
   scene.pond = { x: cx, y: cy, rx, ry };
   scene.glints = pond(s, { cx, cy, rx, ry, seed: 6, frozen: white });
   const rnd = seeded(66);
@@ -400,9 +418,6 @@ function paintPond(s, rail, scene, place) {
     // the evening moon is so big that it colours the water
     const [stroke, shine] = key === "harvest" ? [6, M.lamp + 3] : [3.4, white ? M.water : M.lamp];
     mirrored(s, cx + rx * 0.06, Math.round(cy - ry * 0.7), stroke * k, Math.round(ry * 1.4), shine, rnd);
-    // and the lantern at the well, if that stands near enough
-    if (wide && place.r(314) - cx < rx * 1.6)
-      mirrored(s, cx + rx * 0.76, Math.round(cy - ry * 0.4), 2.6 * k, Math.round(ry * 0.9), M.lamp + 2, rnd);
   }
   if (!white && time !== "autumn")
     for (const [fx, fy, r] of LILIES) {
@@ -461,7 +476,7 @@ function steps(s, [x0, y0], [x1, y1], bend, k, rnd) {
 
 /** Where, how big, and the light it mirrors at night: the moon, or a lantern. */
 const PUDDLES = [
-  ["c226", 258, 18, 3.6, M.lamp],
+  ["c214", 262, 17, 3.4, M.lamp],
   ["l136", 240, 10, 2.1, M.lamp + 2],
   ["c206", 243, 9, 1.9, M.lamp + 2],
   ["r428", 242, 15, 2.6, M.lamp + 2],
@@ -565,7 +580,8 @@ export function* paintGround(s, rail, scene) {
     const [from, to] = [place.c(262), place.r(476)];
     scene.pasture = { x: Math.round(from), y: place.v(252), w: Math.round(to - from), deep: Math.round(9 * k) };
   }
-  paintPond(s, rail, scene, place);
+  if (wide) paintPond(s, rail, scene, place);
+  else Object.assign(scene, NO_POND, { glints: [] }); // (puddles add theirs to it)
   yield;
 
   /* what has fallen from the tree, been trodden into the snow, or been left by the rain */
@@ -661,7 +677,7 @@ export function furnish(scene) {
     crown: () => [tree.crown.x + 26 * k, tree.crown.y - 14 * k],
     swing: () => tree.swing,
     hoist: () => barn.hoist,
-    well: () => [place.x("r308"), place.v(212)],
+    well: () => [place.x("r326"), place.v(211)],
   };
   const list = [];
   const scarecrow = [SCARECROW[season.key] || "scarecrow", "l83", 263, { front: true, scarecrow: true }];

@@ -241,7 +241,8 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
   /** A canvas that puts up with everything and shows nothing. It only knows where on it something is drawn. */
   class Canvas {
     constructor() {
-      Object.assign(this, { width: 1, height: 1, style: {} });
+      // (the wagon in the yard is painted on a canvas of its own, and that is copied: `faces` = who is on this one)
+      Object.assign(this, { width: 1, height: 1, style: {}, faces: [] });
     }
     getContext() {
       if (this.ctx) return this.ctx;
@@ -252,23 +253,35 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
         m = [a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f];
       };
       const empty = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
-      const known = {
-        canvas: this,
-        save: () => kept.push(m),
-        restore: () => (m = kept.pop()),
-        setTransform: (...to) => (m = to),
-        translate: (x, y) => times(1, 0, 0, 1, x, y),
-        scale: (x, y) => times(x, 0, 0, y, 0, 0),
-        rotate: (a) => times(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0),
-        at: (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]],
-        getImageData: (x, y, w, h) => empty(w, h),
-        createImageData: empty,
-      };
       const call =
         (name) =>
         (...args) => {
           if (args.some((v) => typeof v === "number" && !Number.isFinite(v))) odd.push(`${name}(${args.join()})`);
         };
+      const known = {
+        canvas: this,
+        save: () => kept.push(m),
+        restore: () => (m = kept.pop()),
+        setTransform: (...to) => (m = to),
+        getTransform: () => ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
+        translate: (x, y) => times(1, 0, 0, 1, x, y),
+        scale: (x, y) => times(x, 0, 0, y, 0, 0),
+        rotate: (a) => times(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0),
+        getImageData: (x, y, w, h) => empty(w, h),
+        createImageData: empty,
+        clearRect: () => (this.faces = []),
+        drawImage: (picture, ...at) => {
+          call("drawImage")(...at);
+          const [x, y, wide] = at;
+          const size = wide / picture.width;
+          if (this === sheet) for (const [who, u, v] of picture.faces) known.face(who, x + u * size, y + v * size);
+        },
+        /** Somebody's face is drawn here. */
+        face: (color, x, y) => {
+          const who = [color, m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+          (this === sheet ? seen : this.faces).push(who);
+        },
+      };
       this.ctx = new Proxy(known, { get: (_, name) => (name in known ? known[name] : call(name)) });
       return this.ctx;
     }
@@ -354,7 +367,7 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
     vi.resetModules();
     vi.doMock("../pixelFace.js", async (load) => ({
       ...(await load()),
-      faceOf: (color) => (ctx, x, y) => ctx === sheet.ctx && seen.push([color, ...ctx.at(x, y)]),
+      faceOf: (color) => (ctx, x, y) => ctx.face(color, x, y),
     }));
     ({ emitCue: cue } = await import("../../lib/cues.js"));
     ({ attachFarm: attach } = await import("./farmScene.js"));

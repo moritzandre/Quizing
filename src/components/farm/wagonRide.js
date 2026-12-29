@@ -288,6 +288,11 @@ export function createFlight(fx, wagon) {
       return time();
     },
 
+    /** There is something to paint. */
+    get busy() {
+      return !!trip?.jobs.length;
+    },
+
     /** From now on there is only the valley, with the wagon parked in it, and the scene goes on by itself. */
     get landed() {
       return time() >= HOME;

@@ -203,8 +203,8 @@ const lookAt = (picture) => {
   return topsOf(width, height, (x, y) => data[(y * width + x) * 4 + 3] > 127);
 };
 
-/** The tones of snow: the line around it, lit, and in its own shadow. */
-const SNOW = ["#8aa3c4", "#ffffff", "#c3d5e8"];
+/** The tones of snow: the line around it, lit, and in its own shadow. By night it is as blue as on the roofs. */
+const SNOW = { day: ["#8aa3c4", "#ffffff", "#c3d5e8"], night: ["#4a66a0", "#bcd0f4", "#8ea9dc"] };
 const snows = new WeakMap();
 /** How far the picture of the snow reaches up above what it lies on. */
 export const SNOW_UP = 4;
@@ -218,7 +218,7 @@ export const SNOW_UP = 4;
 export function snowOn(picture, much, night) {
   let made = snows.get(picture);
   if (!made) snows.set(picture, (made = []));
-  return (made[much] ??= paintSnow(picture, much, night ? SNOW.map(byNight) : SNOW));
+  return (made[much] ??= paintSnow(picture, much, night ? SNOW.night : SNOW.day));
 }
 
 function paintSnow(picture, much, [line, white, shade]) {

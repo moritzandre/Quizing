@@ -16,8 +16,9 @@
  *   the shorter side) and its `power`.
  * @property {object[]} [veils] High, thin clouds: colour, how much of it, how long and how flat, from where to where.
  * @property {object} [clouds] Those that drift: tones from the lit side to the foot, `dim` = how much of their light they
- *   lose, shapes [width, height in art pixels, kind (farmClouds.js)], `at` = [shape, its middle, its foot (parts of the
- *   screen), how fast it is compared with the others], `speed`.
+ *   lose, shapes [width, height in art pixels, kind (farmClouds.js), its seed, if it isn't to be left to chance what it
+ *   looks like], `at` = [shape, its middle, its foot (parts of the screen), how fast it is compared with the others],
+ *   `speed`.
  * @property {string} haze What the distance is veiled in.
  * @property {string[]} [mist] Banks of mist lie in the valley: their tones, from the lit edge down.
  * @property {string} [glint] The light on the water. @property {string} [birds] Birds against the sky.
@@ -409,7 +410,7 @@ const LOOKS = {
           [2, 0.39, 0.2, 1.2],
           [1, 0.98, 0.27, 1.1],
         ],
-        speed: 2,
+        speed: 1.3,
       },
       rainbow: true,
       haze: "#cfe0dc",
@@ -492,7 +493,7 @@ const LOOKS = {
         tones: ["#fff6da", "#ffdfae", "#fdbb90", "#dd9690", "#ad7f9c", "#81759f"],
         dim: 0.06,
         shapes: [
-          [220, 34, "band"],
+          [220, 34, "band", 80],
           [160, 19, "band"],
           [110, 17, "band"],
           [170, 50, "low"],
@@ -527,10 +528,11 @@ const LOOKS = {
       },
       veils: [{ color: "#8f5474", amount: 0.4, wide: 130, flat: 7, from: 0.3, to: 0.72, seed: 54 }],
       clouds: {
-        tones: ["#b57a88", "#8f5f7c", "#6a4870", "#4f3a64", "#3a2e55", "#2b244a"],
-        dim: 0.24,
+        // far away, so in the tones of its sky; when it lightens, the storm is lit up from inside
+        tones: ["#8a5c7c", "#6f4c73", "#594167", "#48365e", "#392d54", "#2e254b"],
+        dim: 0.12,
         shapes: [
-          [250, 152, "anvil"],
+          [205, 128, "tower", 70],
           [130, 34, "low"],
           [90, 15, "band"],
         ],

@@ -15,7 +15,7 @@
 
 import { createCrew } from "../scene/journey.js";
 import { createParticles } from "../scene/particles.js";
-import { between, oneOf } from "../scene/pixelTools.js";
+import { between, makeCanvas, oneOf } from "../scene/pixelTools.js";
 import { DEPTH } from "./farmLife.js";
 import { isSeen } from "./farmWind.js";
 import { parkingOf } from "./farmYard.js";
@@ -26,7 +26,7 @@ import { TIMES } from "./rideRoad.js";
 import { riderOf } from "./riderArt.js";
 import { thing } from "./things.js";
 import { wagonPlan } from "./wagonArt.js";
-import { surprise } from "./wagonPose.js";
+import { SURPRISES, surprise } from "./wagonPose.js";
 import { createRig } from "./wagonRig.js";
 
 /** How high the snow lies on the hay, the bonnet and all hats, 0 … 1. */
@@ -38,13 +38,55 @@ const THROWN = TIMES.seeds - TIMES.land;
 const OPEN = THROWN + THROW * OPENS;
 const GRAINS = ["#ffe9a0", "#f7cb55", "#d99a2b"];
 
-/** Whoever waits on it does something else every few seconds. After so many of them everything has happened once. */
-const REPERTOIRE = 25.2;
+/**
+ * Every so many seconds somebody on it is up to something. At the station that is all there is to see; in the yard
+ * people are reading a question in front of it, so there it happens much less often.
+ */
+const EVERY = 9;
+
+/** A picture of the wagon in the yard is good for so long (seconds): at 60 frames a second that is three of them. */
+const LASTS = 0.045;
+/**
+ * How far it reaches in there: above and below its wheels, and to the left of its rear end and the right of the daisy.
+ * At night the lantern shines to one side, and the headlamps to the other.
+ */
+const REACH = { up: 84, down: 10, day: [16, 4], night: [30, 112] };
+
+/**
+ * Draws the wagon while it stands in the yard. It is put together from more pieces than all the rest of the valley, and
+ * hardly anything on it moves. So that happens on a canvas of its own, some twenty times a second, and is copied.
+ * @param {ReturnType<typeof createRig>} rig
+ * @returns {(ctx: CanvasRenderingContext2D, state: object, snap: (v: number) => number) => void} Like `rig.draw`, for a
+ *   state in which it stands still on level ground.
+ */
+function onFilm(rig) {
+  const films = new Map(); // one for every depth of snow: while the season changes, two of them are to be seen
+  return (ctx, state, snap) => {
+    const { snow, night, clock } = state;
+    const { up, down } = REACH;
+    const [left, right] = night ? REACH.night : REACH.day;
+    const sub = ctx.getTransform().a;
+    const [wide, high] = [Math.ceil(left + rig.length + right), up + down];
+    const [w, h] = [wide * sub, high * sub];
+    let film = films.get(snow);
+    if (film?.canvas.width !== w || film.canvas.height !== h) films.set(snow, (film = { canvas: makeCanvas(w, h) }));
+    if (film.night !== night || !(Math.abs(clock - film.clock) < LASTS)) {
+      const own = film.canvas.getContext("2d");
+      own.setTransform(sub, 0, 0, sub, 0, 0);
+      own.imageSmoothingEnabled = false;
+      own.clearRect(0, 0, wide, high);
+      rig.draw(own, { ...state, x: left, road: () => up }, snap);
+      Object.assign(film, { night, clock });
+    }
+    ctx.drawImage(film.canvas, state.x - left, state.road(state.x) - up, wide, high);
+  };
+}
 
 /** The one vehicle of the scenery. */
 export function createWagon() {
   const crew = createCrew(riderOf, wagonPlan);
   const rig = createRig(crew);
+  const film = onFilm(rig);
   let behind = createParticles([]); // the smoke, and whatever else flies about behind it
   let down = null; // when it lands here at the end of a ride (ms, see `lands`); null = it has been here for a while
   let calm = -Infinity; // the clock's time when it had just come to rest
@@ -75,7 +117,7 @@ export function createWagon() {
   const resting = (v, now) => {
     const { x, y } = standsAt(v, now);
     return {
-      ...{ x, road: () => y, way: 0, speed: 0, clock: now.t, night: v.night, waiting: !now.still },
+      ...{ x, road: () => y, way: 0, speed: 0, clock: now.t, night: v.night, waiting: !now.still, every: EVERY },
       ...{ farmer: "idle", dog: { behind: 0 }, snow: SNOW[v.season.key] || 0 },
       acts: (i) => (now.still ? AT_EASE : restAt(now.t, i, { calm, joy })),
     };
@@ -87,7 +129,7 @@ export function createWagon() {
     const s = landed();
     if (s === null) {
       // (it needs a moment before the next surprise)
-      if (surprise(now.t).since < calm) state.waiting = false;
+      if (surprise(now.t, EVERY).since < calm) state.waiting = false;
       return state;
     }
     calm = now.t;
@@ -155,8 +197,9 @@ export function createWagon() {
       const { snap } = now;
       const state = parked(v, now);
       if (!isSeen(now, state.x - 16, rig.length + 20)) return;
-      show(ctx, state, snap);
       const s = landed();
+      behind.draw(ctx, snap);
+      (now.still || s !== null ? rig.draw : film)(ctx, state, snap); // (as long as it moves, it has to be drawn anew)
       const flying = s !== null && bag(v, now, s);
       if (!flying) return;
       if (flying.seed) drawTurned(ctx, seedOf(1, v.night), flying.seed, snap);
@@ -188,8 +231,9 @@ export function createWagon() {
         farmer(pose, { shut: true, night: v.night }); // (he blinks so rarely that it could be missed)
         yield;
       }
-      for (let t = 0; t < REPERTOIRE; t += 0.3) {
-        rig.draw(ctx, resting(v, { ...now, t }), Math.round);
+      const every = 3; // here one thing may come right after the other
+      for (let t = 0; t < every * SURPRISES.length; t += 0.3) {
+        rig.draw(ctx, { ...resting(v, { ...now, t }), every }, Math.round);
         yield;
       }
       for (const paint of rig.clouds(v.night)) {

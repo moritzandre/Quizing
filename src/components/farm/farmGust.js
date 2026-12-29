@@ -26,14 +26,24 @@ import { gustAt } from "./farmWind.js";
 const RISE = 0.35;
 /** How long the front takes from one edge of a television to the other one; on a phone it isn't that far. */
 const CROSS = [1.3, 1.75];
-/** How long it takes after that until everything has come down. */
+/** How long it takes after that until everything has come down, and how long the last leaves lie there before they fade. */
 const CALM = 1.7;
+const REST = 0.6;
+/** How long a streak of dust hangs in the air at the most. */
+const LINGER = 0.95;
 
-/** Where the lumps of the bank are, from back to front: how far behind its edge, how big, and whose dust it is. */
+/**
+ * Where the rolls of the bank are, from back to front: how far behind its edge their heads are, how big they are (the
+ * smallest number is the biggest), how far apart, whose dust it is, and how much they stray. The first ones cover the seam
+ * between the two valleys without a gap; in front of them the old season's dust runs ahead, and both get mixed up.
+ */
 const BANK = [
-  { behind: 32, size: 1, of: "to" },
-  { behind: 13, size: 0, of: "to" },
-  { behind: -5, size: 1, of: "from" },
+  { behind: -9, size: 2, apart: 9, of: "to", strays: 0.15 },
+  { behind: 52, size: 1, apart: 16, of: "to" },
+  { behind: -2, size: 1, apart: 17, of: "from" },
+  { behind: 24, size: 0, apart: 19, of: "to" },
+  { behind: -12, size: 2, apart: 21, of: "from" },
+  { behind: 44, size: 2, apart: 34, of: "to" },
 ];
 
 /** Where the front is, and when. */
@@ -59,36 +69,42 @@ function frontOf({ W, H, k }, t0) {
   };
 }
 
-/** The bank of dust, and what it leaves behind: a function that draws it. */
+/** The bank of dust, what it leaves behind and what runs ahead of it: a function that draws it. */
 function bankOf(from, to, { edge, start, end, speed }, rnd) {
   const { W, H, k } = to;
   const pick = (list) => list[Math.floor(rnd() * list.length)];
-  const step = 15 * k;
-  const lumps = BANK.flatMap(({ behind, size, of }) =>
-    Array.from({ length: Math.ceil(H / step) + 2 }, (_, j) => ({
-      picture: pick((of === "to" ? to : from).storm.lumps[size + Math.floor(rnd() * 2)]),
-      dx: (rnd() * 14 - 7 - behind) * k,
-      y: (j - 0.5 + rnd() * 0.7) * step,
+  const rolls = BANK.flatMap(({ behind, size, apart, of, strays = 1 }) =>
+    Array.from({ length: Math.ceil(H / (apart * k)) + 2 }, (_, j) => ({
+      picture: pick((of === "to" ? to : from).storm.rolls[size + Math.floor(rnd() * 2)]),
+      dx: ((rnd() + rnd() - 1) * 24 * strays - behind) * k,
+      y: (j - 0.5 + rnd() * 0.7 * strays) * apart * k,
       turn: rnd() * TAU,
       spin: 4 + rnd() * 4,
-      far: (3 + rnd() * 6) * k,
+      far: (3 + rnd() * 5) * k * strays,
     })),
   );
-  // puffs stay behind and get smaller and smaller until they are gone
-  const puffs = Array.from({ length: Math.round((140 * H) / 270) }, () => {
-    const size = 1 + Math.floor(rnd() * 3);
+  // streaks of dust stay behind, and get thinner and thinner until they are gone …
+  const behind = Array.from({ length: Math.round((130 * H) / 270) }, () => {
     const born = start + rnd() * (end - start + 0.1);
     const y = rnd() * (H + 10) - 5;
     return {
       born,
-      x: edge(born, y) - 20 * k,
+      x: edge(born, y) - (24 + rnd() * 40) * k,
       y,
-      life: 0.35 + rnd() * 0.45,
-      stages: to.storm.lumps.slice(size).map(pick),
+      life: LINGER * (0.45 + rnd() * 0.55),
+      stages: pick(to.storm.streaks),
       drift: speed * (0.15 + rnd() * 0.25),
     };
   });
-  // and single specks of dust, or threads that are drawn out by the wind
+  // … others run ahead, again and again …
+  const ahead = Array.from({ length: Math.round((26 * H) / 270) }, () => ({
+    y: rnd() * H,
+    every: 0.45 + rnd() * 0.45,
+    late: rnd(),
+    stages: pick(from.storm.streaks),
+    far: (40 + rnd() * 50) * k,
+  }));
+  // … and so do single specks, or threads that are drawn out by the wind
   const threads = Array.from({ length: Math.round((80 * H) / 270) }, (_, i) => ({
     y: rnd() * H,
     every: 0.5 + rnd() * 0.5,
@@ -98,19 +114,25 @@ function bankOf(from, to, { edge, start, end, speed }, rnd) {
   }));
 
   return (ctx, t, snap) => {
-    for (const p of puffs) {
+    for (const p of behind) {
       const age = t - p.born;
       if (age < 0 || age >= p.life) continue;
       const picture = p.stages[Math.floor((age / p.life) * p.stages.length)];
       const x = p.x + (p.drift * (1 - Math.exp(-3 * age))) / 3;
-      ctx.drawImage(picture, snap(x - picture.width / 2), snap(p.y - age * 16 * k - picture.height / 2));
+      ctx.drawImage(picture, snap(x - picture.width / 2), snap(p.y - age * 10 * k - picture.height / 2));
     }
-    for (const l of lumps) {
+    for (const p of ahead) {
+      const s = t / p.every + p.late;
+      const f = s - Math.floor(s);
+      const picture = p.stages[1 + Math.floor(f * (p.stages.length - 1))];
+      const x = edge(t, p.y) + p.far * f - picture.width / 2;
+      if (x < W && x > -picture.width) ctx.drawImage(picture, snap(x), snap(p.y - picture.height / 2));
+    }
+    for (const l of rolls) {
       const a = l.turn + t * l.spin;
       const { width, height } = l.picture;
-      const x = edge(t, l.y) + l.dx + Math.cos(a) * l.far - width / 2;
-      if (x > W || x < -width) continue;
-      ctx.drawImage(l.picture, snap(x), snap(l.y + Math.sin(a) * l.far - height / 2));
+      const x = edge(t, l.y) + l.dx + Math.cos(a) * l.far - width + height / 2; // (their heads are on the right)
+      if (x < W && x > -width) ctx.drawImage(l.picture, snap(x), snap(l.y + Math.sin(a) * l.far - height / 2));
     }
     for (const d of threads) {
       const s = t / d.every + d.late;
@@ -126,7 +148,7 @@ function bankOf(from, to, { edge, start, end, speed }, rnd) {
 }
 
 /** Everything light that flies through the picture: a function that draws it. */
-function thingsOf(from, to, { edge, arrival, speed }, t0, rnd) {
+function thingsOf(from, to, { edge, arrival, speed, end }, t0, rnd) {
   const { W, H, k } = to;
   const pick = (list) => list[Math.floor(rnd() * list.length)];
   const flying = []; // `at(s)` = where it is s seconds after it has set out, null = gone
@@ -178,25 +200,26 @@ function thingsOf(from, to, { edge, arrival, speed }, t0, rnd) {
         },
       };
     });
-  // the front lets go of them, and they sink to the ground of the new valley
+  // the front lets go of them, they sink to the ground of the new valley, lie there for a moment and fade
   crowd(from === to ? 50 : 96, () => {
-    const y0 = H * (0.02 + 0.9 * rnd() ** 0.8);
+    const y0 = H * (0.4 + 0.52 * rnd() ** 0.8);
+    const ground = H * (0.87 + 0.11 * rnd());
     const behind = (6 + rnd() * 34) * k;
     const freed = arrival(rnd() * (W + 20) - 20 + behind, y0); // when it does
     const x0 = edge(freed, y0) - behind;
     const one = some(to.storm, 6, 12);
-    const life = 0.9 + rnd() * 0.8;
-    const fall = (26 + rnd() * 40) * k;
     const before = 0.5;
+    const life = Math.min(0.9 + rnd() * 0.8, end + CALM - REST - freed); // it is in the air for so long
+    const fall = Math.max(6 * k, (ground - y0) / life);
     return {
       ...one,
       since: freed - before,
-      leaves: before + life,
+      lands: before + life,
+      leaves: before + life + REST,
       at(s) {
-        const [dx, dy] = whirl(s, one);
-        const free = s - before;
+        const [dx, dy] = whirl(Math.min(s, before + life), one);
+        const free = Math.min(s - before, life);
         if (free < 0) return [edge(freed + free, y0) - behind + dx, y0 + dy];
-        if (free > life) return null;
         const loose = Math.exp(-2.2 * free);
         const x = x0 + (speed * 0.85 * (1 - Math.exp(-3.4 * free))) / 3.4;
         return [x + dx * loose + Math.sin(free * 4 + one.turn) * 5 * k * (1 - loose), y0 + fall * free + dy * loose];
@@ -207,11 +230,14 @@ function thingsOf(from, to, { edge, arrival, speed }, t0, rnd) {
   return (ctx, t, snap) => {
     for (const one of flying) {
       const s = t - one.since;
-      if (s < 0 || (one.leaves && one.leaves - s < 0.3 && Math.floor(s * 18) % 2)) continue;
+      if (s < 0 || s > one.leaves) continue;
       const at = one.at(s);
       if (!at || at[0] < -14 || at[0] > W + 14) continue;
-      const picture = one.turns[Math.floor(one.turn + s * one.beat) % one.turns.length];
+      const tumbled = one.lands ? Math.min(s, one.lands) : s;
+      const picture = one.turns[Math.floor(one.turn + tumbled * one.beat) % one.turns.length];
+      if (one.leaves) ctx.globalAlpha = Math.min(1, (one.leaves - s) / 0.35);
       ctx.drawImage(picture, snap(at[0] - picture.width / 2), snap(at[1] - picture.height / 2));
+      ctx.globalAlpha = 1;
     }
   };
 }
@@ -283,10 +309,10 @@ const ROW = 6;
  * @param {number} [seed] So that no two rounds have the same gust.
  */
 export function startGust(from, to, t0, seed = 0) {
-  const { W, H, k } = to;
+  const { W, H } = to;
   const stays = from === to;
   const front = frontOf(to, t0);
-  const { edge, arrival, start, end } = front;
+  const { edge, arrival, end } = front;
   const drawBank = !stays && bankOf(from, to, front, seeded(77 + seed));
   const drawThings = thingsOf(from, to, front, t0, seeded(78 + seed));
   const thaws = !stays && from.weather.snow && !to.weather.snow;
@@ -337,7 +363,7 @@ export function startGust(from, to, t0, seed = 0) {
         });
         now.thaw = null;
       }
-      if (t > start && first < W + 160 * k) drawBank(ctx, t, snap);
+      if (t < end + 0.1 + LINGER) drawBank(ctx, t, snap);
       drawThings(ctx, t, snap);
     },
   };

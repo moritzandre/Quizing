@@ -56,7 +56,8 @@ import { AXLES } from "./wagonArt.js";
  *   (it is gone).
  * @property {{behind: number, pose?: string}|null} [dog] How far it is behind the wagon. From DOG_LEAP down to 0 it is
  *   flying, at 0 it sits in the hay. null = it isn't there.
- * @property {boolean} [waiting] Everybody is at the station: there is a little surprise every few seconds.
+ * @property {boolean} [waiting] Everybody is at the station: there is a little surprise every few seconds, …
+ * @property {number} [every] … so many of them from one to the next: 3.6, where nothing else is to be seen.
  * @property {"dust"|"petals"|"leaves"|"snow"|"mud"|null} [ground] What flies up behind the wheels.
  * @property {number} [snow] 0 … 1: how high the snow lies on the hay, the bonnet and all hats. If it is gone all at
  *   once (at the landing), it flies off in all directions.
@@ -216,18 +217,21 @@ export function jolt(way) {
   return s > 0 && s < 40 ? Math.sin((s / 40) * Math.PI) : 0;
 }
 
-/** What happens while everybody waits, and how often. */
-const SURPRISES = ["hiccup", "cat", "wave", "mouse", "hens", "bark", "back"];
-const EVERY = 3.6;
+/** What happens while everybody waits, and how long it takes. After as many turns all of it has happened. */
+export const SURPRISES = ["hiccup", "cat", "wave", "mouse", "hens", "bark", "back"];
+const TAKES = 1.8;
+/** So many seconds there are from one to the next at the station, where nothing else is to be seen. */
+const OFTEN = 3.6;
 /**
  * What is going on while the wagon waits: `what`, how far it has got, `f` = 0 … 1, and `since` when.
  * @param {number} clock
+ * @param {number} [every] See RideState.
  */
-export function surprise(clock) {
-  const slot = Math.floor(clock / EVERY);
-  const f = (clock / EVERY - slot) * 2;
+export function surprise(clock, every = OFTEN) {
+  const slot = Math.floor(clock / every);
+  const f = (clock - slot * every) / TAKES;
   const what = f < 1 ? SURPRISES[turnOf(slot * 3 + Math.floor(slot / 7), 7)] : null;
-  return { what, f: what ? f : 0, since: slot * EVERY };
+  return { what, f: what ? f : 0, since: slot * every };
 }
 
 /**
@@ -252,6 +256,7 @@ export function complete(state) {
     farmer: "drive",
     dog: null,
     waiting: false,
+    every: OFTEN,
     ground: null,
     snow: 0,
     ...state,
@@ -261,7 +266,7 @@ export function complete(state) {
   // what was in the air comes down in a moment
   s.air = s.landed >= 0 ? clamp(1 - s.landed / 0.1, 0, 1) : s.flight ? s.flight.air : 0;
   if (s.waiting) {
-    s.going = surprise(s.clock);
+    s.going = surprise(s.clock, s.every);
     if (s.going.what === "hiccup") {
       s.strokes = s.going.f * 4;
       s.power = 0.75 * (1 - s.going.f);
