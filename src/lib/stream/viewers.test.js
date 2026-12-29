@@ -171,17 +171,20 @@ describe("the viewers of a show", () => {
     expect(next.restore(written)).toBe(true);
     expect(next.top(5)).toMatchObject([{ name: "A", chat: "c", points: 10, hidden: true }]);
     expect(next.mayVote(says("gone"), "c")).toBe(false);
-    expect(next.mayVote(says("a"), "other")).toBe(false);
+    // … and nobody plays for another chat now, points or not
+    for (const user of ["a", "b"]) expect(next.mayVote(says(user), "other")).toBe(false);
     // somebody who was there before the show still is a regular, and nobody is new who has only been there since the start
     const all = ["b", "late", "new"];
     for (const user of all) next.hear(says(user), "c");
     expect(all.map((user) => next.isNew(user, clock - 1000))).toEqual([false, false, true]);
     expect(all.map((user) => next.mayVote(says(user), "c", { regulars: true }))).toEqual([true, false, false]);
-    // … and a vote from before may earn somebody their first points
-    next.credit([{ user: "x", chat: "c", points: 20, right: true }]);
-    next.hear(says("x", "hey"), "c");
-    next.mayVote(says("x"), "c");
-    expect(next.top(1)).toMatchObject([{ name: "X", points: 20 }]);
+    // … and a vote from before may earn somebody their first points, though nobody knows their name any more
+    const back = createViewers({ now: () => clock });
+    back.restore(written);
+    back.credit([{ user: "b", points: 20, right: true }]);
+    expect(back.top(5)).toMatchObject([{ name: "A" }]);
+    back.mayVote(says("b"), "c");
+    expect(back.top(1)).toMatchObject([{ name: "B", chat: "c", points: 20 }]);
     clock += KEPT;
     expect(createViewers({ now: () => clock }).restore(written)).toBe(false);
     for (const rubbish of [null, 5, {}, { at: "x" }, { at: clock + KEPT }]) expect(next.restore(rubbish)).toBe(false);

@@ -129,12 +129,11 @@ export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
       return many;
     },
 
-    /** What a question has brought (the rows of `rateViewers`). */
+    /** What a question has brought (the rows of `rateViewers`), to everybody who is still part of it. */
     credit(rows) {
-      for (const { user, chat, points, right } of rows) {
-        if (out.has(user)) continue;
-        const who = people.get(user) ?? meet({ user }); // (after a reload, whoever had no points is a stranger)
-        who.chat ??= chat;
+      for (const { user, points, right } of rows) {
+        const who = people.get(user);
+        if (!who) continue;
         who.points += points;
         who.right += right ? 1 : 0;
       }
@@ -205,9 +204,12 @@ export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
       return found.slice(0, FOUND).map(card);
     },
 
-    /** What has to survive a reload: names only of those who have points, or have asked for something. */
+    /**
+     * What has to survive a reload: names only of those who have points, or have asked for something. Of the others it is
+     * known which chat they belong to.
+     */
     dump() {
-      const kept = [...people].filter(([, who]) => who.points > 0 || who.wants);
+      const kept = [...people].map(([user, who]) => [user, who.points > 0 || who.wants ? who : { chat: who.chat }]);
       const all = [...wrote.keys()];
       const regulars = all.filter(wasThereBefore);
       const others = all.filter((user) => !wasThereBefore(user)); // (at the next question they aren't new any more, either)
