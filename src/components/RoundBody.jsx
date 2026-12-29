@@ -362,7 +362,7 @@ export default function RoundBody({
             <Q>{q.q}</Q>
           </div>
         )}
-        <div className={`mt-4 flex-1 ${fitted ? "min-h-44" : "min-h-0"}`}>
+        <div className={`mt-4 ${fitted ? "min-h-44" : "min-h-0"} flex-1`}>
           {showStreet ? (
             <MapillaryEmbed street={q.street} className="h-full w-full" />
           ) : (
