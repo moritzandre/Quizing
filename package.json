@@ -12,7 +12,8 @@
     "test": "vitest run",
     "nfl:refresh": "node scripts/nfl-refresh.mjs",
     "xmas:assets": "node scripts/xmas-assets.mjs",
-    "farm:assets": "node scripts/farm-assets.mjs"
+    "farm:assets": "node scripts/farm-assets.mjs",
+    "farm:quiz": "node scripts/farm-quiz-assets.mjs"
   },
   "dependencies": {
     "@fontsource-variable/baloo-2": "^6.0.1",
