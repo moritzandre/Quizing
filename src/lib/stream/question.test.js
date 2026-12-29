@@ -29,11 +29,11 @@ function table(round, { delays = { mia: 6 }, key = "g/0-0", clock = { now: 1_000
       return at.one;
     },
     /** Everybody says something: "anna:B ben:A". */
-    vote(all, login = "mia", newcomer = false) {
+    vote(all, login = "mia", newcomer = false, raider = false) {
       for (const [user, text] of all.split(" ").map((one) => one.split(":"))) {
         const message = says(user, text.replaceAll("_", " "));
         const value = at.one.read(message);
-        if (at.one.isVote(login, value)) at.one.take(message, login, { value, newcomer });
+        if (at.one.isVote(login, value)) at.one.take(message, login, { value, newcomer, raider });
       }
     },
     /** The page is loaded again, and that takes so many seconds. */
@@ -206,6 +206,62 @@ describe("a question for a chat", () => {
     one.end(false); // … or the question was nonsense
     one.pay(viewers);
     expect([...paid.values()]).toEqual([0, 0, 0]);
+  });
+});
+
+describe("a raid in the middle of a question", () => {
+  it("is known from the moment it comes until the next question, in that chat alone", () => {
+    const at = table(typed, { delays: { mia: 6, tom: 6 } });
+    expect([at.one.raidedAt("mia"), at.one.raidRule("mia")]).toEqual([null, null]);
+    at.time(8).raid("mia");
+    at.time(9).raid("mia"); // (another one, right behind the first)
+    expect([at.one.raidedAt("mia"), at.one.raidRule("mia")]).toEqual([1_008_000, "right"]);
+    expect(at.one.raidRule("tom")).toBe(null);
+    expect(at.reload(3).raidedAt("mia")).toBe(1_008_000);
+    at.one.end(true); // (now it says why only so few of them were counted)
+    expect(at.one.raidRule("mia")).toBe("right");
+  });
+
+  it("is nothing to speak of once the time of that chat is up", () => {
+    const { one, time } = table(choice, { delays: { mia: 2, tom: 10 } });
+    time(15).raid("mia"); // (Tom's viewers still have some)
+    expect(one.raidRule("mia")).toBe(null);
+    one.raid("nobody");
+    expect(one.raidRule("nobody")).toBe(null);
+  });
+
+  it("doesn't count anybody who can only be right by chance, or isn't asked for what is right", () => {
+    const rule = (round) => {
+      const { time } = table(round);
+      time(8).raid("mia");
+      return time(8).raidRule("mia");
+    };
+    const number = { type: "number", questions: [{ q: "How many?", answer: 42, points: 10 }] };
+    expect([typed, choice, number, buzzer].map(rule)).toEqual(["right", "none", "none", "none"]);
+  });
+
+  it("gives nothing away as long as the question is open", () => {
+    const { one, time, vote } = table(typed);
+    time(8);
+    vote("anna:Paris ben:Rome");
+    one.raid("mia");
+    vote("r1:TOM_ARMY r2:Madrid r3:paris", "mia", true, true);
+    // (if somebody's word didn't count here, everybody could see that it is wrong)
+    expect(one.look("mia").voters).toBe(5);
+    one.end(true);
+    expect(one.look("mia")).toMatchObject({ voters: 3, share: 2 / 3, value: "Paris" });
+    expect(one.ready).toMatchObject({ voters: { "chat:mia": 3 }, right: { "chat:mia": 2 / 3 } });
+  });
+
+  it("doesn't make a big chat of a small one", () => {
+    const { one, time, vote } = table(typed);
+    time(8);
+    vote("anna:Paris ben:Rome");
+    one.raid("mia");
+    vote("r1:Madrid r2:Madrid r3:Madrid r4:Paris", "mia", true, true);
+    time(30);
+    one.end(true);
+    expect(one.turnout("mia", true)).toEqual({ many: 2, sure: true });
   });
 });
 

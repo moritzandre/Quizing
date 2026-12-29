@@ -206,6 +206,84 @@ describe("the buzzer", () => {
   });
 });
 
+describe("viewers who have come with a raid, in the middle of the question", () => {
+  /** So many people say the same. */
+  const crowd = (ballot, many, text, name, how) => {
+    for (let i = 0; i < many; i++) ballot.take(says(`${name}${i}`, text), "c", 1000 + i, how);
+  };
+  const RAIDER = { newcomer: true, raider: true };
+
+  it("don't outvote those who were there, but whoever types what is right helps", () => {
+    const ballot = openBallot({ phase: "text", answers: ["Paris"] });
+    crowd(ballot, 31, "Paris", "v");
+    crowd(ballot, 9, "Rome", "w");
+    const before = ballot.tally("c");
+    crowd(ballot, 250, "TOM ARMY", "r", RAIDER);
+    expect(ballot.tally("c")).toEqual(before);
+    expect(before).toMatchObject({ voters: 40, value: "Paris", share: 31 / 40 });
+    crowd(ballot, 9, "paris", "clever", RAIDER);
+    expect(ballot.take(says("r0", "Paris"), "c", 9000, RAIDER)).toBe("changed"); // (… and also after their battle cry)
+    expect(ballot.tally("c")).toMatchObject({ voters: 50, share: 41 / 50 });
+    expect(ballot.tally("c").top.map(({ said, votes }) => `${said} ${votes}`)).toEqual(["Paris 41", "Rome 9"]);
+    // how many have said something, and how many of those are at home here
+    expect([ballot.voters("c"), ballot.locals("c")]).toEqual([299, 40]);
+  });
+
+  it("change nothing where every fourth of them would be right by chance", () => {
+    const ballot = openBallot(cities);
+    cast(ballot, "a:A b:A c:B");
+    for (const [text, many] of [
+      ["A", 60],
+      ["B", 80],
+      ["C", 60],
+    ])
+      crowd(ballot, many, text, text, RAIDER);
+    expect(ballot.tally("c")).toMatchObject({ voters: 3, value: 0, counts: [2, 1, 0], share: 1 / 3 });
+  });
+
+  it("don't move the guess in the middle either", () => {
+    const ballot = openBallot({ phase: "number", unit: "" });
+    cast(ballot, "a:1960 b:1969 c:1975");
+    crowd(ballot, 50, "1", "r", RAIDER);
+    expect(ballot.tally("c")).toMatchObject({ voters: 3, value: 1969 });
+  });
+
+  it("are the chat, if nobody else has said anything", () => {
+    const ballot = openBallot(cities);
+    crowd(ballot, 3, "C", "r", RAIDER);
+    crowd(ballot, 2, "B", "s", RAIDER);
+    expect(ballot.tally("c")).toMatchObject({ voters: 5, value: 2 });
+    cast(ballot, "anna:B");
+    expect(ballot.tally("c")).toMatchObject({ voters: 1, value: 1 });
+  });
+
+  it("get their own points for what is right, and take nobody's place with a guess", () => {
+    const whose = (ballot) => ballot.people().map(({ user }) => user);
+    const choice = openBallot(cities);
+    cast(choice, "anna:A");
+    crowd(choice, 1, "B", "right", RAIDER);
+    crowd(choice, 1, "C", "wrong", RAIDER);
+    expect(whose(choice)).toEqual(["anna", "right0"]);
+    const guess = openBallot({ phase: "number", unit: "" });
+    cast(guess, "anna:1960");
+    crowd(guess, 5, "1961", "r", RAIDER);
+    expect(whose(guess)).toEqual(["anna"]);
+  });
+
+  it("are still the ones who have just come when the page has been loaded again", () => {
+    const ballot = openBallot({ phase: "text", answers: ["Paris"] });
+    crowd(ballot, 4, "Paris", "v");
+    crowd(ballot, 9, "TOM ARMY", "r", RAIDER);
+    const { asked, saved } = JSON.parse(JSON.stringify({ asked: ballot.asked, saved: ballot.dump() }));
+    const again = openBallot(asked, saved);
+    expect(again.tally("c")).toEqual(ballot.tally("c"));
+    expect(again.tally("c").value).toBe("Paris");
+    // (what was written down before there were raids knows of none)
+    const old = { ...saved, votes: saved.votes.map((row) => row.slice(0, 4)) };
+    expect(openBallot(asked, old).tally("c")).toMatchObject({ voters: 13 });
+  });
+});
+
 describe("a reload of the page", () => {
   it("costs nobody their vote, and writes no names down", () => {
     const ballot = openBallot({ phase: "buzz", answers: ["Queen"] });

@@ -19,6 +19,13 @@
    words are typed, everybody has three tries. When votes count is not
    decided here (question.js), nor who may vote (viewers.js).
 
+   In the middle of a question another streamer may send all their viewers
+   over. Two hundred who haven't read it, and shout their battle cry, would
+   outvote forty who know the answer. So in this one question they leave the
+   chat as it is, but for a right word: nobody has that by chance, and who
+   has it helps. Of four options, every fourth of them would have the right
+   one, and the chat that was raided would get the point for that.
+
    A ballot can be written down, so that a reload of the page doesn't cost
    anybody their vote: ids and what they have said, no names.
 
@@ -84,7 +91,7 @@ const different = (votes) => votes.filter(({ key }, i) => votes.findIndex((v) =>
  */
 export function openBallot(asked, saved = { votes: [], struck: [] }) {
   const words = asked.phase === "text" || asked.phase === "buzz";
-  const people = new Map(); // user → { chat, newcomer, votes: [{ value, key, at, message }] }
+  const people = new Map(); // user → { chat, newcomer, raider, votes: [{ value, key, at, message }] }
   const struck = new Set(saved.struck); // "<chat> <key>"
 
   const keyOf = (value) => (!words ? value : isRight(value, asked.answers) ? RIGHT : answerKey(value));
@@ -92,15 +99,25 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
   const nameOf = ({ key, value }) => (key === RIGHT ? asked.answers[0] : value);
   const right = ({ key }) => (words ? key === RIGHT : key === asked.correct);
   const isStruck = (chat, key) => struck.has(`${chat} ${key}`);
-  /** @param {boolean} [strangers] also those who have dropped in only just now? */
-  const votersOf = (chat, strangers = true) =>
+  /** Everybody in a chat who has said something. @param {boolean} [strangers] also who has dropped in only just now? */
+  const speakersOf = (chat, strangers = true) =>
     [...people.values()].filter((who) => who.chat === chat && (strangers || !who.newcomer));
-  const votesOf = (voters) => voters.flatMap((who) => who.votes);
+  /**
+   * What counts of it for the answer of their chat: a list of votes for each of those who have a say in it. (If those who
+   * have come with a raid are the only ones, they are the chat.)
+   */
+  function voicesOf(chat) {
+    const all = speakersOf(chat);
+    const helps = (vote) => words && right(vote);
+    const counted = all
+      .map(({ raider, votes }) => (raider ? votes.filter(helps) : votes))
+      .filter(({ length }) => length);
+    return counted.length ? counted : all.map(({ votes }) => votes);
+  }
 
-  for (const [user, chat, newcomer, votes] of saved.votes)
+  for (const [user, chat, newcomer, votes, raider = false] of saved.votes)
     people.set(user, {
-      chat,
-      newcomer,
+      ...{ chat, newcomer, raider },
       votes: votes.map(([value, at]) => ({ value, key: keyOf(value), at, message: "" })),
     });
 
@@ -117,18 +134,19 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
      * @param {{user: string, text: string, words: string, key: string}} message see `chatMessage`
      * @param {string} chat the login of the channel this person belongs to
      * @param {number} at
-     * @param {{value?: any, newcomer?: boolean}} [more] `value` = what it means, if somebody has read it already;
-     *   `newcomer` = this person has turned up only after the question was put, and can't help to take the buzzer
+     * @param {{value?: any, newcomer?: boolean, raider?: boolean}} [more] `value` = what it means, if somebody has read
+     *   it already; `newcomer` = this person has turned up only after the question was put, and can't help to take the
+     *   buzzer; `raider` = and has come over with a whole channel
      * @returns {"new"|"changed"|"same"|null} null = that was no answer; same = nothing is new: they have said that
      *   already, or have no tries left
      */
-    take(message, chat, at, { value = readVote(message, asked), newcomer = false } = {}) {
+    take(message, chat, at, { value = readVote(message, asked), newcomer = false, raider = false } = {}) {
       if (value == null) return null;
       const key = keyOf(value);
       const vote = { value, key, at, message: message.key };
       const who = people.get(message.user);
       if (!who) {
-        people.set(message.user, { chat, newcomer, votes: [vote] });
+        people.set(message.user, { chat, newcomer, raider, votes: [vote] });
         return "new";
       }
       // (whoever says it once more keeps the time of the first time)
@@ -160,20 +178,22 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
     },
 
     /** How many people of a chat have said something. @param {boolean} [strangers] false = newcomers don't count */
-    voters: (chat, strangers) => votersOf(chat, strangers).length,
+    voters: (chat, strangers) => speakersOf(chat, strangers).length,
+    /** … without those who have come with a raid: how many of its own viewers were it? */
+    locals: (chat, strangers) => speakersOf(chat, strangers).filter(({ raider }) => !raider).length,
 
     /**
      * What a chat says.
      * @param {string} chat
      * @returns {{voters: number, value: any, counts: number[]|null, share: number|null, top: Array<{said: string, votes:
-     *   number, right: boolean, struck: boolean}>}} `value` = its answer as a phone would send it (null: nobody has
-     *   voted); `counts` = votes per option; `share` = how many of the voters are right (0…1; null: that can't be said
-     *   here); `top` = typed answers
+     *   number, right: boolean, struck: boolean}>}} `voters` = those who have a say in it; `value` = its answer as a
+     *   phone would send it (null: nobody has voted); `counts` = votes per option; `share` = how many of the voters are
+     *   right (0…1; null: that can't be said here); `top` = typed answers
      */
     tally(chat) {
-      const all = votersOf(chat);
+      const all = voicesOf(chat);
       const voters = all.length;
-      const votes = votesOf(all);
+      const votes = all.flat();
       const found = count(votes, right);
       const nothing = { voters, value: null, counts: null, share: null, top: [] };
       if (asked.phase === "choice") {
@@ -208,10 +228,10 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
      *   when there were enough of them
      */
     agreement(chat, usual) {
-      const voters = votersOf(chat, false);
+      const voters = speakersOf(chat, false);
       const many = Math.max(usual, voters.length);
       const small = many < SMALL_CHAT;
-      const votes = votesOf(voters);
+      const votes = voters.flatMap((who) => who.votes);
       const found = count(votes).filter(({ key }) => !isStruck(chat, key) && (!small || key === RIGHT));
       const [first, second] = found;
       const most = first?.votes ?? 0;
@@ -227,21 +247,27 @@ export function openBallot(asked, saved = { votes: [], struck: [] }) {
       };
     },
 
-    /** Everybody who has said something: for the viewers' own points (ranking.js). */
+    /**
+     * Everybody who has said something: for the viewers' own points (ranking.js). Whoever has come with a raid gets theirs
+     * for a right answer, but takes nobody's place where the closest guess wins.
+     */
     people: () =>
-      [...people].map(([user, { chat, votes }]) => ({
-        user,
-        chat,
-        votes: votes.map((v) => ({ value: v.value, at: v.at, right: right(v) })),
-      })),
+      [...people]
+        .filter(([, { raider, votes }]) => !raider || votes.some(right))
+        .map(([user, { chat, votes }]) => ({
+          user,
+          chat,
+          votes: votes.map((v) => ({ value: v.value, at: v.at, right: right(v) })),
+        })),
 
     /** What `openBallot` needs to go on after a reload (along with `asked`, as it is now). */
     dump: () => ({
-      votes: [...people].map(([user, { chat, newcomer, votes }]) => [
+      votes: [...people].map(([user, { chat, newcomer, raider, votes }]) => [
         user,
         chat,
         newcomer,
         votes.map(({ value, at }) => [value, at]),
+        raider,
       ]),
       struck: [...struck],
     }),

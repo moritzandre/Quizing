@@ -105,10 +105,16 @@ export function createAudience({ unwanted, isGone, now }, saved = null) {
       // (who is only chatting doesn't belong to a chat yet)
       if (!one?.isVote(login, value)) return "talk";
       if (!viewers.mayVote(message, login, only)) return "hush";
+      // (whoever has been there all evening and never said a word can't be told from somebody who comes with a raid)
+      const raid = one.raidedAt(login);
+      const raider = raid != null && !message.known && viewers.cameAfter(message.user, raid);
       // (hardly anybody writes before the start: at a chat's first question, all of them may be new)
-      one.take(message, login, { value, newcomer: wasAsked.has(login) && viewers.isNew(message.user, one.since) });
+      const newcomer = raider || (wasAsked.has(login) && viewers.isNew(message.user, one.since));
+      one.take(message, login, { value, newcomer, raider });
       return "vote";
     },
+    /** Another streamer's viewers have come into this chat. */
+    raid: (login) => questions.forEach((one) => one.raid(login)),
     /** That was no vote: something for the host to read, see talk.js. */
     note: (message, login) => talk.add(message, login, isSecret(front) ? front : null),
     /** Gone: a person, one message, or all that a chat has written. (Once the answer is out, only a person can go.) */

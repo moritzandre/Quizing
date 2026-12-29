@@ -121,6 +121,8 @@ export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
     },
     /** Has this person turned up only after that moment? (Nobody has, as far as we know, if we came later ourselves.) */
     isNew: (user, moment) => moment >= listening && wrote.get(user)?.first > moment,
+    /** The same for a moment that we have seen ourselves: did they write for the first time from then on? */
+    cameAfter: (user, moment) => wrote.get(user)?.first >= moment,
 
     /** How many people have written in a chat in the last minutes. */
     here(chat) {

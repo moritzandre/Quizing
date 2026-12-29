@@ -19,6 +19,9 @@
      repeated it.
    - While a card lies over the picture, or the host's page is gone, the
      clock stands still.
+   - Whoever comes with a raid in the middle of it plays along, but doesn't
+     outvote anybody (ballot.js). From the next question on, they are viewers
+     like all the others.
 
    Pure and framework-free. Who is connected and who may vote is known to
    others (chats.js). Moments are ms after the question was put.
@@ -85,6 +88,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
   const seconds = saved?.seconds ?? chatClock(phase, { timer: put.timer, delays: chats.map((c) => c.delay) }).seconds;
   const prices = saved?.prices ?? [[0, put.points]]; // [since when, how much]
   const late = new Set(); // ids of people
+  const raided = new Map(saved?.raided); // login → since when: a raid has come into this chat while it could vote
 
   let { askedAt, coveredAt, closed, overAt, counts, table, freeAt, buzzedAt, taken } = saved ?? {
     askedAt: now(), // (this one and the next are by the clock on the wall)
@@ -229,7 +233,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
      * Somebody has answered.
      * @param {object} message
      * @param {string} login
-     * @param {{value: any, newcomer: boolean}} vote a value that `isVote`, see `take` in ballot.js
+     * @param {{value: any, newcomer: boolean, raider: boolean}} vote a value that `isVote`, see `take` in ballot.js
      */
     take(message, login, vote) {
       const chat = voting.get(login);
@@ -259,6 +263,17 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
       ballot.accept(said);
       recount();
     },
+    /** Another streamer's viewers have come into this chat. Once its time is up, they can't change anything any more. */
+    raid(login) {
+      if (question.isOpen(login) && !raided.has(login)) raided.set(login, now());
+    },
+    /** Since when (by the clock on the wall) that is so. null = nobody has come. */
+    raidedAt: (login) => raided.get(login) ?? null,
+    /**
+     * What those who have come with a raid can do for this chat in this question: "right" = only right words of theirs
+     * count, "none" = nothing. null = there was none, so there is nothing to say about it
+     */
+    raidRule: (login) => (!raided.has(login) ? null : phase === "text" ? "right" : "none"),
 
     /* ---- time ---- */
 
@@ -330,7 +345,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
       if (!chat?.tally) return null;
       const had = Math.min(chat.endedAt, secretUntil(chat)) / 1000 - chat.delay;
       const part = Math.min(1, had / CHAT_SECONDS.text);
-      const many = Math.round(ballot.voters(login, strangers) / Math.max(HARDLY, part));
+      const many = Math.round(ballot.locals(login, strangers) / Math.max(HARDLY, part));
       return { many, sure: part > HARDLY };
     },
 
@@ -400,12 +415,15 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
     get late() {
       return late.size;
     },
-    /** How a chat is doing. What it has answered is only said once the answer is out. */
+    /**
+     * How a chat is doing. What it has answered is only said once the answer is out. Until then, everybody is counted who
+     * has said something: if a wrong word of somebody who has come with a raid wasn't, everybody could see that it is wrong.
+     */
     look(login) {
       const chat = voting.get(login);
       const { voters, value, counts: votes, share, top } = chat?.tally ?? ballot.tally(login);
       const looks = {
-        voters,
+        voters: question.over ? voters : ballot.voters(login),
         sits: table.out.includes(chatDevice(login)),
         gone: isGone(login),
         left: !chat || atBuzzer || chat.endedAt != null ? 0 : Math.max(0, Math.round(endOf(chat) - time())),
@@ -441,6 +459,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
       ballot: ballot.dump(),
       chats: [...voting].map(([login, { delay, endedAt, tally }]) => [login, delay, endedAt, !!tally]),
       ...{ seconds, prices, askedAt, coveredAt, closed, overAt, counts, table, freeAt, buzzedAt, taken },
+      raided: [...raided],
     }),
   };
   return question;
