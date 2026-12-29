@@ -8,8 +8,9 @@ const silent = () => ({ cue: vi.fn(), ready: vi.fn(), rain: vi.fn() });
 
 describe("the feed of the stage in a frame", () => {
   it("hands on what is to be seen of a room, and nothing else", () => {
-    const seen = seenOf(roomOf({ deviceId: "d1", names: { first: [] }, me: { word: "KIWI 42" } }));
+    const seen = seenOf(roomOf({ deviceId: "d1", mine: "jonas", names: { first: [] }, me: { word: "KIWI 42" } }));
     expect(seen.present).toBe(present);
+    expect(seen.mine).toBe("jonas");
     expect(seen).not.toHaveProperty("sendAnswer");
     expect(seen).not.toHaveProperty("names");
     expect(seen).not.toHaveProperty("me");

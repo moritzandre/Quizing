@@ -18,6 +18,7 @@
 const SEEN = [
   ...["present", "live", "launching", "alive", "buzzer", "lockedBy", "out", "misses", "show", "signs"],
   "hostNow", // (a clip starts everywhere at the same moment by the host's clock)
+  "mine", // (whose picture it is: on a guest's stream, another chat reads along)
 ];
 
 /** That part of what usePresenterRoom or useSeat returns. */

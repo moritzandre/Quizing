@@ -293,6 +293,20 @@ describe("a guest's page", () => {
     expect(letters(draw(roomAt("lobby")))).toContain("Allset!");
   });
 
+  it("leaves room for their own camera in the picture for their stream, once they have taken that", () => {
+    const lobby = () => words(draw(roomAt("lobby")));
+    expect(lobby()).toContain("Do you stream, too?");
+    expect(lobby()).not.toContain("Leave room for my camera");
+    remembers({ ...checked(), gap: true });
+    expect(lobby()).toMatch(/Leave room for my camera.*1304.*192.*512.*288/); // (where it belongs)
+  });
+
+  it("says so when there is no chair for them", () => {
+    const room = roomAt("ask:choice");
+    const live = { ...room.live, standings: room.live.standings.filter(({ id }) => id !== "mira") };
+    expect(letters(draw({ ...room, live, me: { ...room.me, row: "nobody" } }))).toContain("Thetableisfull");
+  });
+
   it("tells the stage how loud it is, and keeps it quiet behind a break", () => {
     remembers({ ...checked(), volume: 0.5 });
     draw(roomAt("ask:video"));

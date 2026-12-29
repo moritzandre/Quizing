@@ -17,7 +17,7 @@ import { numberAt } from "../../../lib/stream/delay.js";
 import { partiesOf } from "../../../lib/stream/layouts.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import { Avatar, Words } from "../../ui.jsx";
-import { chatsOf, chatsPlay } from "../broadcast.js";
+import { chatsOf, isInvited } from "../onStage.js";
 import { PLACE } from "./cards.js";
 import { useFit } from "./useFit.js";
 import { useNow } from "./useNow.js";
@@ -132,7 +132,7 @@ export default function Boarding({ room, upright }) {
   const { show, present, hostNow } = room;
   const title = show.title || present?.quizTitle || "";
   const beside = !upright && edition === "classic";
-  const playing = chatsPlay(room);
+  const playing = isInvited(room);
   const heading = useFit(`${title} ${upright} ${beside} ${playing}`, {
     most: upright || beside ? 116 : 132,
     least: 60,

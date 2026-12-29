@@ -95,6 +95,7 @@ export const showState = form({
   rehearsal: yes, // the chats are made up
   cover,
   sound: oneOf("host", "picture"),
+  upright: yes, // there are only upright pictures in OBS, so they make the sounds
   cameras: oneOf("none", "mine", "all"),
   names: oneOf("none", "asked", "all"), // which viewers may be named: nobody, whoever has asked for it, or everybody
   // OBS changes to these scenes by itself
@@ -112,6 +113,7 @@ export const showState = form({
       chat: yes, // nobody but a chat
       together: yes, // a streamer whose chat plays along, both in one row
       cam: like(/^[A-Za-z0-9_]{1,64}$/), // an id of VDO.Ninja, never an address: null = the camera lies under the page
+      gap: yes, // a guest whose own picture leaves room for their camera
     }),
   ),
 });
@@ -215,12 +217,13 @@ export const showHost = form({
     }),
   ),
   cover,
-  // `there` = it is open somewhere, `inObs` = in so many OBS, `lacks` = what it takes to change their scenes, `seen` =
-  // when one of those last spoke up
+  // `there` = it is open somewhere, `inObs` = in so many OBS, `loud` = and so many of those make sounds, `lacks` = what it
+  // takes to change their scenes, `seen` = when one of them last spoke up
   picture: (raw) => ({
     there: !!raw?.there,
     onAir: !!raw?.onAir,
     inObs: count(raw?.inObs),
+    loud: count(raw?.loud),
     lacks: oneOf(null, "rights", "scenes")(raw?.lacks),
     seen: numOrNull(raw?.seen),
   }),

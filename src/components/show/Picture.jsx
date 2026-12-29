@@ -27,7 +27,7 @@ import { useWindowSize } from "../useWindowSize.js";
 import ChatLine from "./ChatLine.jsx";
 import StageFrame from "./StageFrame.jsx";
 import SurveyCard from "./SurveyCard.jsx";
-import { camerasOf, sceneOf, tilesOf } from "./broadcast.js";
+import { camOf, camerasOf, isLoud, liesBelow, sceneOf, tilesOf } from "./broadcast.js";
 import Boarding from "./picture/Boarding.jsx";
 import Credits, { AFTER } from "./picture/Credits.jsx";
 import Crowns from "./picture/Crowns.jsx";
@@ -119,10 +119,10 @@ export default function Picture({ room, lost = false }) {
   const out = !playing && !cameras.done;
   const place = fitInto(layout, { width: w, height: h });
   const seated = tiles.slice(0, layout.people.length).map((tile, i) => ({ tile, place: layout.people[i], i }));
-  const holes =
-    cameras.done && inside
-      ? seated.filter(({ tile, place }) => place.cam && !camOf(tile)).map(({ place }) => place.cam)
-      : [];
+  const isBelow = (tile) => inside && liesBelow(room, tile);
+  const holes = cameras.done
+    ? seated.filter(({ tile, place }) => place.cam && isBelow(tile)).map(({ place }) => place.cam)
+    : [];
 
   /* ---- who has a card of their own, who wears the crown ---- */
   const viewers = names?.top ?? [];
@@ -145,7 +145,7 @@ export default function Picture({ room, lost = false }) {
   const extras = useLeaving(layout.extra ? [{ key: "extra", box: layout.extra, chat: card }] : [], GOING);
 
   /* ---- big moments, and the end ---- */
-  const loud = show?.sound === "picture" && !upright;
+  const loud = isLoud(room, upright);
   const moment = useMoment(room, hidden || !playing);
   const kind = moment?.kind;
   useEffect(() => {
@@ -195,13 +195,7 @@ export default function Picture({ room, lost = false }) {
               className={`absolute transition-opacity delay-(--hold) ${stage.away ? "duration-200" : "duration-500"} ${playing && !rolling && !stage.away ? "" : "opacity-0"}`}
               style={{ left: stage.box.x, top: stage.box.y, width: stage.box.w, height: stage.box.h }}
             >
-              <StageFrame
-                room={room}
-                view="picture"
-                className="h-full w-full"
-                loud={upright ? false : undefined}
-                covered={opening.covered}
-              />
+              <StageFrame room={room} view="picture" className="h-full w-full" loud={loud} covered={opening.covered} />
             </div>
             {/* (in an order that never changes: a frame loads anew when it is moved, and a guest's camera would be gone) */}
             {people.toSorted(byId).map(({ key, leaving, ...one }) => (
@@ -209,7 +203,7 @@ export default function Picture({ room, lost = false }) {
                 key={key}
                 {...one}
                 out={out || leaving}
-                open={open && !leaving && (inside || !!camOf(one.tile))}
+                open={open && !leaving && (isBelow(one.tile) || !!camOf(one.tile))}
               />
             ))}
             {extras.map(({ key, leaving, ...one }) => (
@@ -271,8 +265,5 @@ function whereAll(room, upright) {
   });
   return { tiles, layout };
 }
-
-/** The camera that a guest sends by themselves; null = theirs lies under the page. */
-const camOf = ({ person, chat }) => (person ?? chat)?.cam ?? null;
 
 const byId = (a, b) => (a.tile.id < b.tile.id ? -1 : 1);

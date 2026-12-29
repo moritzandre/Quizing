@@ -15,8 +15,9 @@
    ==================================================================== */
 
 import { writeNumber } from "../../lib/guess.js";
-import { HOST_DEVICE, HOST_RUN_TYPES, beforeStart, boardDone, leadersOf, rankStandings } from "../../lib/model.js";
+import { HOST_RUN_TYPES, beforeStart, boardDone, leadersOf, rankStandings } from "../../lib/model.js";
 import { partiesOf } from "../../lib/stream/layouts.js";
+import { chatsOf, isAskedHere, isHosts, isInvited } from "./onStage.js";
 
 /** The host is cut off: so long (ms) the last question stays, then it looks like any other break. */
 export const PATIENCE = 20_000;
@@ -26,12 +27,12 @@ const GUESSES = ["number", "slider", "map"];
 
 /* ---- the whole picture ---- */
 
-/** Does the host hear the chat that reads along here? (A guest may stream this picture, and their chat sits out.) */
-function isAskedHere({ show, mine }) {
-  if (!mine || mine === HOST_DEVICE) return true;
-  const own = show.cast.find(({ id }) => id === mine)?.channel;
-  return !!own && chatsOf({ show }).some(({ channel }) => channel === own);
-}
+/**
+ * Does this picture make the sounds? A guest's never does: whoever watches them hears what they hear. And of the host's,
+ * the wide one does. An upright one stays silent beside it, unless there is no other in OBS (`show.upright`).
+ */
+export const isLoud = (room, upright) =>
+  isHosts(room) && room.show?.sound === "picture" && upright === !!room.show.upright;
 
 /**
  * What the picture is about.
@@ -77,14 +78,9 @@ const nowOf = ({ present, live }) => (!live?.qKey || live.qKey === present?.qKey
 /** Is somebody still to answer? */
 const isAsking = (room) => room.present?.stage === "question" && !!nowOf(room) && !nowOf(room).revealed;
 
-/** Those in the cast whose chats play: a chat with a row of its own, or a streamer who shares one with it (`together`). */
-export const chatsOf = ({ show }) => show?.cast.filter((one) => one.chat || one.together) ?? [];
-
-/** Does any chat play in this show? */
-export const chatsPlay = (room) => !!room.live?.show || chatsOf(room).length > 0;
-
 /** The only chat there is (it may speak for itself), or null. */
 export function onlyChat(room) {
+  if (!isAskedHere(room)) return null; // (it isn't the one that reads this)
   const asked = room.live?.show?.chats ?? [];
   const chats = asked.length ? asked : chatsOf(room);
   return chats.length === 1 ? chats[0] : null;
@@ -133,10 +129,19 @@ function invitation({ phase, type, signs }, question = "") {
   return say({ number: "typeNumber", slider: "typeScale", map: "typeField" }[phase] ?? "typeWords");
 }
 
+/** Which of several chats knew it best, if that can be measured. */
+function bestChat(chats) {
+  const [best, second] = chats.filter((chat) => chat.share !== null).sort((a, b) => b.share - a.share);
+  if (!second || !best.share) return [];
+  return [say("bestChat", { name: best.name, share: String(Math.round(best.share * 100)) }, { tone: "good" })];
+}
+
 /** What has come of a question, one thing after the other. */
-function results({ present, live, names }, lang) {
+function results(room, lang) {
+  const { present, live, names } = room;
   const { ask, chats, late, voters } = live.show;
   if (!voters) return [];
+  if (!isAskedHere(room)) return bestChat(chats); // (all the rest is said to those who have voted)
   const write = (n) => writeNumber(n, lang);
   const guessed = GUESSES.includes(ask?.phase);
   const only = chats.length === 1 ? chats[0].value : null;
@@ -154,9 +159,7 @@ function results({ present, live, names }, lang) {
     if (!right) said.push(say("rightNone", {}, { tone: "bad" }));
     else if (right === 1) said.push(say("rightOne", {}, { tone: "good" }));
     else said.push(say(few ? "rightFew" : "right", { n: write(right) }, { tone: few ? "bad" : "good" }));
-    const [best] = [...measured].sort((a, b) => b.share - a.share);
-    if (measured.length > 1 && best.share > 0)
-      said.push(say("bestChat", { name: best.name, share: String(Math.round(best.share * 100)) }, { tone: "good" }));
+    said.push(...bestChat(chats));
   }
   if (names?.qKey === present.qKey && names.first.length)
     said.push(say(guessed ? "closest" : "first", {}, { names: names.first, tone: "good" }));
@@ -165,7 +168,8 @@ function results({ present, live, names }, lang) {
 }
 
 /**
- * What the chat's line says.
+ * What the chat's line says. It only ever invites a chat that is in the show: on the stream of a guest whose chat isn't,
+ * it speaks to people who watch.
  * @param {object} room what usePresenterRoom returns; `present` and `show` have to be there
  * @param {{left?: ?number, lang?: string}} [more] `left` = seconds on the clock of `clockOf`, null = there is none
  * @returns {{mood: "ask"|"wait"|"buzz"|"news"|"quiet", says: Said[], voters: number}} `mood` = what it looks like;
@@ -177,13 +181,14 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
   if (!alive) return line("quiet", [say("moment")]);
   const live = nowOf(room);
   const best = bestOf(names);
+  const invited = isInvited(room);
   // What comes next for the chats, or something else if none seems to play. (Between two questions, news about them may
   // take a moment longer than the question itself.)
   const ahead = HOST_RUN_TYPES.includes(present.roundType)
     ? () => withoutChats(show.cast.filter((one) => !one.chat && !one.asks))
-    : (otherwise) => say(chatsPlay(room) ? "upNext" : otherwise);
+    : (otherwise) => say(invited ? "upNext" : otherwise);
 
-  if (present.stage === "end") return line("quiet", [say("thanksChat"), ...best]);
+  if (present.stage === "end") return line("quiet", [say(invited ? "thanksChat" : "thanksAll"), ...best]);
   if (live?.showRecap) return line("quiet", [say(live.recapRound < live.recapTotal ? "goesOn" : "whoWins"), ...best]);
   // (whether another question follows in this round, only a board says)
   if (live?.showStandings) return line("quiet", [say("more"), ...best]);
@@ -192,12 +197,12 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
 
   const chat = live?.show;
   if (live?.revealed) {
-    const news = chat ? results({ present, live, names }, lang) : [];
+    const news = chat ? results({ ...room, live }, lang) : [];
     return line(news.length ? "news" : "quiet", [...news, ...best, say("more")]);
   }
   if (live?.review) return line("quiet", [say("answers"), ...best]); // (the same questions once more: all votes are in)
   if (buzzer) return line("buzz", [say("buzzed", { name: buzzer.name }, { who: buzzer })]);
-  if (chat?.ask) {
+  if (chat?.ask && invited) {
     if (chat.chats.length && chat.chats.every((one) => one.sits)) return line("wait", [say("waits")]);
     const over = left === null ? live.closing : left <= 0;
     if (over) return line("wait", [say("counting")], chat.voters);
@@ -217,7 +222,7 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
  *   once the answer is out and until something else comes
  */
 export function tilesOf(room) {
-  const { live, show, buzzer, out } = room;
+  const { live, show, mine, buzzer, out } = room;
   const standings = live?.standings ?? [];
   const scores = new Map(standings.map((one) => [one.id, one.score]));
   const leaders = new Set(leadersOf(rankStandings(standings)).map((one) => one.id));
@@ -242,7 +247,9 @@ export function tilesOf(room) {
     const value = phase === "choice" ? (signs?.[votes.value] ?? null) : votes.value; // (B, not the second one)
     return { ...votes, value, knew: knewIt(votes) };
   };
-  return partiesOf(show.cast).map((party) => ({
+  // (Whoever has their own camera below their own picture needn't get it back from the net.)
+  const cast = show.cast.map((one) => (one.gap && one.id === mine ? { ...one, cam: null } : one));
+  return partiesOf(cast).map((party) => ({
     ...party,
     person: news(party.person),
     chat: news(party.chat),
@@ -250,16 +257,26 @@ export function tilesOf(room) {
   }));
 }
 
+/** The camera on a tile that somebody sends by themselves: its id. null = there is none, or it lies under the page. */
+export const camOf = ({ person, chat }) => (person ?? chat)?.cam ?? null;
+
+/** May a camera lie under the page here? The host has everybody's in OBS, a guest only their own. */
+export const liesBelow = (room, tile) => !camOf(tile) && (isHosts(room) || tile.person?.id === room.mine);
+
 /**
- * Whose cameras are in the picture, the way `layoutOf` wants to know it.
+ * Whose cameras are in the picture, the way `layoutOf` wants to know it. In the host's, the host has said so in the
+ * studio. In a guest's there is their own if they have left a place for it (`gap`), else those that others send.
  * @param {object} room `mine` = whose picture this is
  * @param {ReturnType<typeof tilesOf>} tiles
  * @returns {{cameras: "none"|"mine"|"all", mine: number}}
  */
-export function camerasOf({ show, mine }, tiles) {
-  if (show.cameras !== "mine") return { cameras: show.cameras, mine: 0 };
-  const at = tiles.findIndex(({ person }) => (mine && mine !== "host" ? person?.id === mine : person?.host));
-  return at < 0 ? { cameras: "none", mine: 0 } : { cameras: "mine", mine: at };
+export function camerasOf(room, tiles) {
+  const { show, mine } = room;
+  const at = tiles.findIndex(({ person }) => (isHosts(room) ? person?.host : person?.id === mine));
+  const theirs = () => (tiles[at]?.person.gap ? "mine" : tiles.some(camOf) ? "all" : "none");
+  const cameras = isHosts(room) ? show.cameras : theirs();
+  if (cameras !== "mine") return { cameras, mine: 0 };
+  return at < 0 ? { cameras: "none", mine: 0 } : { cameras, mine: at };
 }
 
 /* ---- big moments ---- */

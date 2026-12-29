@@ -336,6 +336,17 @@ describe("what the viewers see", () => {
     expect(await cast("off")).toEqual(["Mira", "Mira's chat (chat)", "tom", "eva"]);
   });
 
+  it("knows who wants room for their camera on their own stream, and whether there are only upright pictures", async () => {
+    const e = await evening({ guests: [{ ...TOM, gap: true }, EVA] });
+    const frame = () => e.heard("pushShow").at(-1)[1];
+    const { cast, upright } = frame();
+    expect(cast.filter(({ gap }) => gap).map(({ name }) => name)).toEqual(["tom"]);
+    expect(upright).toBeFalsy();
+    await e.change({ picture: { there: true, upright: true } });
+    expect(frame().upright).toBe(true);
+    await e.it.leave();
+  });
+
   it("is everybody who is there, before the game begins", async () => {
     const e = await evening();
     const [, lobby] = e.heard("pushPresent").at(-1);

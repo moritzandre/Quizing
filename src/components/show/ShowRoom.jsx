@@ -111,11 +111,13 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
   const guestAt = (row) => guests.find((guest) => guest.row === row);
   const face = ({ id, name, color, emoji, chat }) => {
     const mine = id === HOST_DEVICE || chat === settings.channel;
-    const theirs = guestAt(id)?.channel;
+    const guest = guestAt(id);
+    const theirs = guest?.channel;
     const channel = chat || (mine ? settings.channel : theirs === settings.channel ? null : theirs);
-    const cam = settings.cameras === "all" && settings.cams === "ninja" ? guestAt(id)?.cam : null;
+    const cam = settings.cameras === "all" && settings.cams === "ninja" ? guest?.cam : null;
     const own = isChat({ id, chat });
-    return { id, name, color, emoji, channel, cam, host: mine, chat: own, together: !!chat && !own };
+    const look = { name, color, emoji };
+    return { id, ...look, channel, cam, gap: guest?.gap, host: mine, chat: own, together: !!chat && !own };
   };
   const host = hostSits(rules) ? [] : [{ ...face(hostOf(settings, { t, edition })), asks: true }];
   // While the host asks the chat something, for a round that is still to be made (SurveyDialog.jsx), that lies on top of
@@ -133,6 +135,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
       rehearsal,
       cover: asks,
       sound: settings.sound,
+      upright: picture.upright,
       cameras: settings.cameras,
       names: settings.names,
       scenes: settings.scenes.on ? settings.scenes : null,

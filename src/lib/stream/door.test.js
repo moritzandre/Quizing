@@ -218,6 +218,24 @@ describe("coming in", () => {
     expect(said.at(-1)).toEqual(["admit", "new", { role: "guest", name: "Mia", row: "old" }]);
   });
 
+  it("knows who wants room for their own camera, also after a goodbye and when the page is loaded again", () => {
+    const door = open();
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    const both = () => [door, open()].map((one) => one.get().guests[0].gap);
+    const says = (more) => door.hear({ type: "seat", sound: true, ready: "", lag: null, ...more }, guest("a"));
+    expect(both()).toEqual([false, false]);
+    says({ gap: true });
+    says({}); // (nobody has to say it again and again)
+    expect(both()).toEqual([true, true]);
+    door.hear({ type: "leave" }, guest("a"));
+    door.hear(knock("Mia"), guest("a"));
+    door.admit("a");
+    expect(both()).toEqual([true, true]);
+    says({ gap: false });
+    expect(both()).toEqual([false, false]);
+  });
+
   it("doesn't give the same place to two devices", () => {
     const door = open();
     door.hear(knock("Mia"), guest("phone"));
@@ -353,6 +371,7 @@ describe("going", () => {
 
 describe("pictures in OBS", () => {
   const obs = (id) => ({ id, kind: "picture" });
+  const nothing = { onAir: false, inObs: 0, loud: 0, upright: false, lacks: null, seen: null };
 
   it("are there as long as they say so, and only news is told", () => {
     const door = open();
@@ -370,7 +389,7 @@ describe("pictures in OBS", () => {
   it("are counted, and not mixed up with one that is open in some other browser", () => {
     const door = open();
     door.hear({ type: "screen", inside: false }, obs("window"));
-    expect(door.get().picture).toEqual({ there: true, onAir: false, inObs: 0, lacks: null, seen: null });
+    expect(door.get().picture).toEqual({ ...nothing, there: true });
     door.hear({ type: "screen", inside: true }, obs("a"));
     door.hear({ type: "screen", inside: true }, obs("b"));
     expect(door.get().picture).toMatchObject({ inObs: 2, seen: clock });
@@ -380,7 +399,24 @@ describe("pictures in OBS", () => {
     clock += SCREEN_LIFE + 1;
     door.hear({ type: "screen", inside: false }, obs("window"));
     door.tick();
-    expect(door.get().picture).toEqual({ there: true, onAir: false, inObs: 0, lacks: null, seen: then });
+    expect(door.get().picture).toEqual({ ...nothing, there: true, seen: then });
+  });
+
+  it("say whether they can be heard, and we know when there are only upright ones", () => {
+    const door = open();
+    const hear = (id, more) => {
+      door.hear({ type: "screen", inside: true, ...more }, obs(id));
+      const { loud, upright } = door.get().picture;
+      return [loud, upright];
+    };
+    expect(hear("window", { inside: false, sound: true })).toEqual([0, false]); // (nobody streams that one)
+    expect(hear("tall", { upright: true })).toEqual([0, true]); // (so it is its turn to make the sounds)
+    expect(hear("tall", { upright: true, sound: true })).toEqual([1, true]);
+    expect(hear("wide", { sound: true })).toEqual([2, false]);
+    expect(hear("tall", { upright: true })).toEqual([1, false]);
+    const before = told.length;
+    hear("tall", { upright: true });
+    expect(told).toHaveLength(before);
   });
 
   it("say why OBS can't change its scenes, as long as none of them can", () => {

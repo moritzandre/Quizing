@@ -7,6 +7,7 @@ import {
   chatsPlay,
   contentOf,
   howTo,
+  isInvited,
   nowOf,
   numbered,
   peoplePlay,
@@ -60,6 +61,20 @@ describe("who plays", () => {
     expect(chatsPlay({ show: { cast: [{ ...cast[0], together: true }] }, live: null })).toBe(true);
     expect(chatsPlay({ show: { cast }, live: { show: { chats: [{ id: "chat:mara" }] } } })).toBe(true);
     expect(chatsPlay({ show: null, live: null })).toBe(false);
+  });
+
+  it("knows whether the chat that reads along is one of those that play", () => {
+    const cast = [
+      { id: "host", channel: "mara_plays", asks: true },
+      { id: "chat:mara_plays", channel: "mara_plays", chat: true },
+      { id: "tom", channel: "tom_tv", together: true },
+      { id: "ole", channel: "ole_live" },
+      { id: "eva", channel: null },
+    ];
+    const invited = (mine, all = cast) => isInvited({ show: { cast: all }, live: null, mine });
+    expect([undefined, null, "host", "tom"].map((mine) => invited(mine))).toEqual([true, true, true, true]);
+    expect(["ole", "eva", "gone"].map((mine) => invited(mine))).toEqual([false, false, false]);
+    expect(invited("host", [cast[0]])).toBe(false); // (none of them plays)
   });
 
   it("knows when only a chat answers", () => {

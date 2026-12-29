@@ -11,10 +11,11 @@
    and can make it fill its screen, from the computer or the remote.
    ==================================================================== */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { BellRing, Maximize, Minimize, Wifi, WifiOff, Tv, Volume2 } from "lucide-react";
 import { usePresenterRoom, useTvFull } from "./useRoom.js";
 import { useLiveCues } from "./useLiveCues.js";
+import { useTvTest } from "./useTvTest.js";
 import { useFollowEdition } from "./EditionProvider.jsx";
 import { ThemeToggle, IconButton, Words, FOCUS, ON_SCENE } from "./ui.jsx";
 import { useI18n } from "../i18n/I18nProvider.jsx";
@@ -33,7 +34,7 @@ import { Backdrop } from "./kit.jsx";
 export default function PresenterView({ code }) {
   const { t } = useI18n();
   const room = usePresenterRoom(code);
-  const { status, present, live, alive, tellHost, tvTest } = room;
+  const { status, present, live, alive, tellHost } = room;
   useFollowEdition(room.edition); // the host decides what the TV wears
   const online = status === "connected";
   // Browsers block audio autoplay until the page is interacted with (or if it was opened from one that
@@ -58,17 +59,12 @@ export default function PresenterView({ code }) {
 
   // The host wants to hear whether that works.
   const [ringing, setRinging] = useState(false);
-  const tested = useRef(null); // the last test (null: we haven't heard from the host yet)
-  useEffect(() => {
-    if (!present) return;
-    const old = tested.current == null || tested.current === tvTest;
-    tested.current = tvTest;
-    if (old) return;
+  useTvTest(room, () => {
     playSound("fanfare");
     setRinging(true);
     const id = setTimeout(() => setRinging(false), 2600);
     return () => clearTimeout(id);
-  }, [!present, tvTest]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
 
   // Full screen: the button up here, F, or OK on a television's remote control. (Or from the host's side.)
   const tv = useTvFull(room);

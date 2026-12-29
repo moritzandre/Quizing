@@ -67,7 +67,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   /* ---- what there is to hear ---- */
   const audible = useAudible();
   const [off, turnOff] = useMute();
-  const { volume, hide } = kept;
+  const { volume, hide, gap } = kept;
   const sound = { off, asleep: !audible, volume, turnOff, turnTo: (to) => keep({ volume: to }) };
   useEffect(() => setLoudness(volume), [volume]);
   const heard = useMemo(
@@ -113,6 +113,8 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   useEffect(() => {
     if (check.tried) tell({ ready: "tried" });
   }, [check.tried, tell]);
+  useEffect(() => tell({ gap }), [gap, tell]);
+  const picture = { link: room.pictureLink, gap, onGap: (yes) => keep({ gap: yes }) };
   // (in the game, this one says which question we have)
   const opening = useOpening(room);
   const failed = (what) => what === "clip" && setTorn(asked ?? null);
@@ -170,7 +172,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
             box="relative h-full"
             className={early ? "qn-scroll h-full overflow-y-auto overflow-x-hidden" : "hidden"}
           >
-            {early && <SeatLobby room={room} row={row} check={check} />}
+            {early && <SeatLobby room={room} row={row} check={check} picture={picture} />}
           </Swap>
         </section>
         <section data-part="pad" inert={away} className="flex min-h-0 min-w-0 flex-col">
@@ -188,7 +190,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
           onTry={() => playSound("first")}
           hide={hide}
           onHide={(yes) => keep({ hide: yes })}
-          link={room.pictureLink}
+          picture={picture}
           onLeave={onLeave}
           onClose={() => setMenu(false)}
         />

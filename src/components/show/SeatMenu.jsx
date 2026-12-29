@@ -6,8 +6,9 @@ import { useId, useState } from "react";
 import { LogOut, Settings, Volume2 } from "lucide-react";
 import { LanguageToggle, useI18n } from "../../i18n/I18nProvider.jsx";
 import Modal from "../Modal.jsx";
-import { Button, FOCUS, ThemeToggle } from "../ui.jsx";
+import { Button, ThemeToggle } from "../ui.jsx";
 import CopyPicture from "./CopyPicture.jsx";
+import Tick from "./Tick.jsx";
 import { useDesk } from "./useFront.js";
 
 /**
@@ -16,11 +17,11 @@ import { useDesk } from "./useFront.js";
  * @param {() => void} props.onTry Play a sound, so that they hear whether they do.
  * @param {boolean} props.hide Nobody is to see what they answer.
  * @param {(yes: boolean) => void} props.onHide
- * @param {() => string} props.link See CopyPicture.jsx.
+ * @param {object} props.picture The one for their own stream, see CopyPicture.jsx.
  * @param {() => void} props.onLeave
  * @param {() => void} props.onClose
  */
-export default function SeatMenu({ sound, onTry, hide, onHide, link, onLeave, onClose }) {
+export default function SeatMenu({ sound, onTry, hide, onHide, picture, onLeave, onClose }) {
   const { t } = useI18n();
   const desk = useDesk();
   const id = useId();
@@ -75,23 +76,14 @@ export default function SeatMenu({ sound, onTry, hide, onHide, link, onLeave, on
           </Button>
         </li>
         <li className="py-3">
-          <label className="flex cursor-pointer items-start gap-3">
-            <input
-              type="checkbox"
-              checked={hide}
-              onChange={(e) => onHide(e.target.checked)}
-              className={`mt-0.5 size-5 shrink-0 cursor-pointer rounded accent-violet-600 ${FOCUS}`}
-            />
-            <span>
-              <span className="block font-semibold leading-snug">{t("show.seat.hide")}</span>
-              <span className="block text-pretty text-sm leading-snug text-stone-600 dark:text-stone-300">
-                {t("show.seat.hide.why")}
-                {desk && ` ${t("show.seat.hide.mouse")}`}
-              </span>
-            </span>
-          </label>
+          <Tick
+            on={hide}
+            onChange={onHide}
+            title={t("show.seat.hide")}
+            why={[t("show.seat.hide.why"), desk && t("show.seat.hide.mouse")].filter(Boolean).join(" ")}
+          />
         </li>
-        <CopyPicture link={link} />
+        <CopyPicture {...picture} />
       </ul>
     </Modal>
   );

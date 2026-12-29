@@ -17,16 +17,17 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import "../../i18n/show/picture.js";
 import { HOST_DEVICE, beforeStart } from "../../lib/model.js";
-
+import { ignoreMute, playSound } from "../../lib/sound.js";
 import { isUpright } from "../../lib/stream/layouts.js";
 import { ticking } from "../../lib/ticker.js";
 import { useEdition } from "../EditionProvider.jsx";
 import { Button } from "../ui.jsx";
 import { usePresenterRoom } from "../useRoom.js";
+import { useTvTest } from "../useTvTest.js";
 import { useWindowSize } from "../useWindowSize.js";
 import HostLook from "./HostLook.jsx";
 import Picture from "./Picture.jsx";
-import { PATIENCE, noteOf, sceneOf } from "./broadcast.js";
+import { PATIENCE, isLoud, noteOf, sceneOf } from "./broadcast.js";
 import { useLeaving } from "./picture/useLeaving.js";
 import { showScene, useObs, watchScenes } from "./picture/useObs.js";
 import "./picture/picture.css";
@@ -132,7 +133,7 @@ function Note({ id, way, leaving }) {
 function OnAir({ code }) {
   const room = usePresenterRoom(code);
   const { show, present, live, alive, status, mine, me, tellHost } = room;
-  const { inside, onAir, hidden } = useObs();
+  const { inside, onAir } = useObs();
   const { w, h } = useWindowSize();
   const { edition } = useEdition();
   const look = useLook(room);
@@ -140,8 +141,14 @@ function OnAir({ code }) {
   const lacks = useScenes(room);
 
   // The host's lamp says how this picture is doing. (`inside` = in OBS: it may also be open in any other browser.)
-  const sound = show?.sound === "picture" && !isUpright(w, h);
-  useEffect(() => tellHost({ inside, onAir, hidden, sound, lacks }), [tellHost, inside, onAir, hidden, sound, lacks]);
+  const upright = isUpright(w, h);
+  const sound = isLoud(room, upright);
+  useEffect(() => tellHost({ inside, onAir, upright, sound, lacks }), [tellHost, inside, onAir, upright, sound, lacks]);
+  useTvTest(room, () => {
+    if (!sound) return;
+    ignoreMute(); // (that switch is for the host's own page)
+    playSound("reveal");
+  });
 
   const [silence, setSilence] = useState(false);
   useEffect(() => {

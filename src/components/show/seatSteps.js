@@ -26,14 +26,14 @@ const PLACES = ["asked", "in", "left", "refused", "out"];
 /**
  * How somebody has introduced themselves the last time, and how they like this page.
  * @param {unknown} raw as it was stored
- * @returns {{name: string, channel: string, color: ?string, emoji: ?string, hide: boolean, volume: number, place: ?{id:
- *   string, was: string, at: number}, check: ?{id: string, at: number, sound: boolean}}} `hide` = nobody is to see what
- *   they answer, `volume` = of this page (0 to 1), `place` = how far they have got in which show (one of PLACES), `check`
- *   = that they have tried the buzzer there, and whether they heard it. The `id` is the one that this browser has in
- *   that show, `at` = when that was.
+ * @returns {{name: string, channel: string, color: ?string, emoji: ?string, hide: boolean, gap: boolean, volume: number,
+ *   place: ?{id: string, was: string, at: number}, check: ?{id: string, at: number, sound: boolean}}} `hide` = nobody is
+ *   to see what they answer, `gap` = the picture for their own stream leaves room for their camera, `volume` = of this
+ *   page (0 to 1), `place` = how far they have got in which show (one of PLACES), `check` = that they have tried the
+ *   buzzer there, and whether they heard it. The `id` is the one that this browser has in that show, `at` = when that was.
  */
 export function readSeat(raw) {
-  const { name, channel, color, emoji, hide, volume, place, check } = raw && typeof raw === "object" ? raw : {};
+  const { name, channel, color, emoji, hide, gap, volume, place, check } = raw && typeof raw === "object" ? raw : {};
   const stamp = (one) => ({ id: str(one.id), at: num(one.at, 0) });
   return {
     name: str(name).trim().slice(0, MAX_NAME),
@@ -41,6 +41,7 @@ export function readSeat(raw) {
     color: /^#[0-9a-f]{6}$/i.test(str(color)) ? color : null,
     emoji: emoji !== "chat" && Object.hasOwn(ALL_DRAWINGS, str(emoji)) ? emoji : null,
     hide: hide !== false,
+    gap: gap === true,
     volume: Math.max(0, Math.min(1, num(volume, 1))),
     place: PLACES.includes(place?.was) ? { ...stamp(place), was: place.was } : null,
     check: check ? { ...stamp(check), sound: check.sound === true } : null,
@@ -176,6 +177,9 @@ function rankOf({ place, score, leads, above, below, level }) {
   return leads && below ? { kind: "lead", vars: { name: below.name, n: score - below.score } } : { kind: "even" };
 }
 
+/** We are in, but not at the table: it is full, or this isn't a game for guests. */
+const watching = (show) => (show?.cast.some((one) => !one.host && !one.chat) ? "full" : "watch");
+
 /** What this question has brought us. `earned` = by how much our score has changed since it was put. */
 function resultOf(present, reveal, { mine, earned }) {
   const hands = handsOf(present);
@@ -197,10 +201,10 @@ function resultOf(present, reveal, { mine, earned }) {
  *   our score has changed since this question was put, `offline` = our own line is down
  * @returns {{kind: string, vars?: object}} the key of the text below "show.seat.rest."
  */
-export function restOf({ present, live, alive }, { mine, earned = 0, offline = false }) {
+export function restOf({ present, live, alive, show }, { mine, earned = 0, offline = false }) {
   if (offline) return { kind: "offline" };
   if (!alive) return { kind: "gone" };
-  if (!mine) return { kind: "watch" };
+  if (!mine) return { kind: watching(show) };
   const { stage } = present;
   if (stage === "end") {
     if (mine.leads) return { kind: mine.level ? "wonToo" : "won", vars: { name: mine.level?.name } };

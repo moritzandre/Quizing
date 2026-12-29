@@ -10,6 +10,7 @@ const STATE = {
   rehearsal: true,
   cover: { card: "break", until: 1_798_000_000_000 },
   sound: "picture",
+  upright: true,
   cameras: "all",
   names: "asked",
   scenes: { game: "Quiz", cover: "Quiz break" },
@@ -25,6 +26,7 @@ const STATE = {
       chat: false,
       together: false,
       cam: null,
+      gap: false,
     },
     {
       id: "chat:mira_plays",
@@ -37,6 +39,7 @@ const STATE = {
       chat: true,
       together: false,
       cam: null,
+      gap: false,
     },
     {
       id: "k3v0",
@@ -49,6 +52,7 @@ const STATE = {
       chat: false,
       together: true,
       cam: "a8_Xk2",
+      gap: true,
     },
   ],
 };
@@ -139,7 +143,7 @@ const HOST = {
     },
   ],
   cover: null,
-  picture: { there: true, onAir: true, inObs: 1, lacks: "rights", seen: 1_798_000_000_000 },
+  picture: { there: true, onAir: true, inObs: 2, loud: 1, lacks: "rights", seen: 1_798_000_000_000 },
 };
 
 describe("what a show says in its room", () => {

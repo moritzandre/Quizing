@@ -18,7 +18,7 @@ const EVERYTHING = {
   sound: false,
   inside: true,
   onAir: true,
-  hidden: false,
+  upright: false,
   gone: true,
   qKey: "k3x9a/2-0",
   lat: -33.9,
@@ -29,6 +29,7 @@ const EVERYTHING = {
   ms: 540,
   ready: "k3x9a/2-0|m0oxism",
   lag: 40,
+  gap: true,
   key: "abcdefghijklmnopqrst-_",
   lacks: "rights",
   action: "adjust",
@@ -46,7 +47,11 @@ const become = (from, type, field, values) =>
 
 describe("who may say what", () => {
   it.each([
-    ["a picture in OBS", { kind: "picture", known: null }, { screen: "full can sound inside onAir hidden lacks gone" }],
+    [
+      "a picture in OBS",
+      { kind: "picture", known: null },
+      { screen: "full can sound inside onAir upright lacks gone" },
+    ],
     ["the picture on a guest's own stream", { kind: "stage", known: null }, {}],
     ["a guest at the door", { kind: "guest", known: null }, { knock: "name channel color emoji", leave: "" }],
     ["a helper at the door", { kind: "helper", known: null }, { knock: "name", leave: "" }],
@@ -58,7 +63,7 @@ describe("who may say what", () => {
         buzz: "qKey opened step ms",
         pin: "qKey lat lng",
         answer: "qKey value",
-        seat: "sound ready lag gone",
+        seat: "sound ready lag gap gone",
         stage: "key",
         leave: "",
       },
@@ -84,7 +89,7 @@ describe("what is left of a message", () => {
     expect(become(guest, "buzz", "qKey", ["0-0", "2-0-4", "k3x9a/2-0-4"])).toEqual(["0-0", "2-0-4", "k3x9a/2-0-4"]);
     const press = { type: "buzz", qKey: "0-0", opened: "m0oxism", step: 0, ms: 540.5 };
     expect(mayPass(guest, press)).toEqual(press);
-    const seat = { type: "seat", sound: true, ready: "0-0|m0oxism", lag: 300 };
+    const seat = { type: "seat", sound: true, ready: "0-0|m0oxism", lag: 300, gap: false };
     expect(mayPass(guest, seat)).toEqual(seat);
     const args = { on: false, id: null, value: 0.4, name: "Mario & Luigi" };
     expect(become(helper, "ctrl", "args", [args])).toEqual([args]);

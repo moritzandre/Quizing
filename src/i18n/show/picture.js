@@ -75,7 +75,7 @@ export const PICTURE = {
     "show.picture.chats": "Chats",
     // for the streamer
     "show.picture.rehearsal": "Rehearsal",
-    "show.picture.linkBroken": "Something is missing in this link. Drag it into OBS once more, out of the studio.",
+    "show.picture.linkBroken": "Something is missing in this link. Take it once more from where you got it.",
     "show.picture.linkOld": "This picture has a new link. Drag it into OBS, out of the studio.",
     "show.picture.waiting": "This is the picture for OBS. You'll see the show here as soon as it's open.",
     "show.picture.toStudio": "To the studio",
@@ -146,7 +146,7 @@ export const PICTURE = {
     "show.picture.guestsNames": "Gäste",
     "show.picture.chats": "Chats",
     "show.picture.rehearsal": "Probe",
-    "show.picture.linkBroken": "Diesem Link fehlt etwas. Zieh ihn noch einmal aus dem Studio in OBS.",
+    "show.picture.linkBroken": "Diesem Link fehlt etwas. Hol ihn dir noch einmal da, wo du ihn herhast.",
     "show.picture.linkOld": "Für dieses Bild gibt es einen neuen Link. Zieh ihn aus dem Studio in OBS.",
     "show.picture.waiting": "Das ist das Bild für OBS. Sobald die Show offen ist, siehst du sie hier.",
     "show.picture.toStudio": "Zum Studio",

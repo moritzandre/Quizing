@@ -8,6 +8,7 @@
    ==================================================================== */
 
 import {
+  Armchair,
   Check,
   CloudOff,
   Crown,
@@ -47,6 +48,7 @@ const LINES = {
   offline: ["wait", Loader2],
   gone: ["wait", Loader2],
   watch: ["calm", Eye],
+  full: ["calm", Armchair],
   board: ["calm", LayoutGrid],
   talk: ["go", Mic],
   soon: ["calm", Hourglass],

@@ -256,6 +256,17 @@ describe("the stage in the picture of a stream", () => {
     }
   });
 
+  it("tells the viewers of a guest what a chat does only if theirs is in the show", () => {
+    const intro = (mine) => {
+      const room = { ...roomAt("intro:choice"), mine };
+      return letters(
+        renderToStaticMarkup(within(<BigStage room={room} loud={false} scale={1} flying={false} instead={null} />)),
+      );
+    };
+    expect(intro("host")).toContain("Thechattypes");
+    expect(intro("jonas")).not.toContain("Thechattypes");
+  });
+
   it("puts in front of an option what a viewer types for it", () => {
     const { signs } = roomAt("ask:choice");
     expect(letters(draw("picture", "ask:choice"))).toContain(`${signs[0]}red${signs[1]}green${signs[2]}blue`);

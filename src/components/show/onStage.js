@@ -8,7 +8,7 @@
    Pure. Texts come out as the names they have in i18n/show/stage.js.
    ==================================================================== */
 
-import { BATCH_NATIVE_INPUT, chatDevice, FACE_DOWN, openCards } from "../../lib/model.js";
+import { BATCH_NATIVE_INPUT, FACE_DOWN, HOST_DEVICE, chatDevice, openCards } from "../../lib/model.js";
 import { chatPart } from "../../lib/stream/chatRound.js";
 
 /** What `live` says about the question that is on. (It can be a moment behind `present`, or ahead of it.) */
@@ -34,9 +34,24 @@ export function contentOf(present, now) {
   ]);
 }
 
-/** Does any chat play in this show: with a row of its own, or in one with its streamer? */
-export const chatsPlay = ({ show, live }) =>
-  !!live?.show?.chats.length || !!show?.cast.some((one) => one.chat || one.together);
+/** Those in the cast whose chats play: a chat with a row of its own, or a streamer who shares one with it (`together`). */
+export const chatsOf = ({ show }) => show?.cast.filter((one) => one.chat || one.together) ?? [];
+
+/** Does any chat play in this show? */
+export const chatsPlay = (room) => !!room.live?.show?.chats.length || chatsOf(room).length > 0;
+
+/** Is this picture the host's? A guest who streams, too, has one of their own (then `mine` says whose it is). */
+export const isHosts = ({ mine }) => !mine || mine === HOST_DEVICE;
+
+/** Does the host hear the chat that reads along here? (On a guest's stream, it may be one that sits out.) */
+export function isAskedHere(room) {
+  if (isHosts(room)) return true;
+  const own = room.show?.cast.find(({ id }) => id === room.mine)?.channel;
+  return !!own && chatsOf(room).some(({ channel }) => channel === own);
+}
+
+/** Has the chat that reads along here anything to do in this show? */
+export const isInvited = (room) => chatsPlay(room) && isAskedHere(room);
 
 /** Is there anybody who answers by themselves, and not only a chat? */
 export const peoplePlay = ({ show }) => !!show?.cast.some((one) => !one.chat && !one.asks);

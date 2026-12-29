@@ -20,10 +20,10 @@ const CHANNELS = ["state", "present", "live"];
  * @param {?string} code the key out of the link
  * @returns what `usePresenterRoom` gives a TV (`present`, `live`, `buzzer`, `opens`, …) and `usePlayerRoom` a phone
  *   (`state`, `sendPin`, `sendAnswer`, `late`), and besides: `me`, `knock`, `leave` (see useKnock.js), `show` and `signs`
- *   (lib/stream/payload.js), `tell({sound, ready})` = how this page is doing (`ready` is a text: any will do before the
- *   game, and then it says which question we have), `buzz({opened, step, ms})` = we were quick, `hostNow()` = what the
- *   host's clock says, and `pictureLink()` = the address of a picture for the guest's own stream. What to say in the game,
- *   and when: useOpening.js knows
+ *   (lib/stream/payload.js), `tell({sound, ready, gap})` = how this page is doing (`ready` is a text: any will do before
+ *   the game, and then it says which question we have; `gap` = our picture is to leave room for our camera),
+ *   `buzz({opened, step, ms})` = we were quick, `hostNow()` = what the host's clock says, and `pictureLink()` = the address
+ *   of a picture for the guest's own stream. What to say in the game, and when: useOpening.js knows
  */
 export function useSeat(code) {
   const way = useWay(code, "seat");

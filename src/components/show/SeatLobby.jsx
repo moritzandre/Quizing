@@ -26,7 +26,7 @@ const RULES = [
 function Crew({ cast, row }) {
   const { t } = useI18n();
   const chats = cast.filter(({ chat }) => chat);
-  const hasChat = ({ channel }) => !!channel && chats.some((chat) => chat.channel === channel);
+  const hasChat = ({ channel, together }) => together || (!!channel && chats.some((chat) => chat.channel === channel));
   const people = cast.filter((one) => !one.chat);
   const alone = chats.filter(({ channel }) => !people.some((one) => one.channel === channel)); // (their streamer only asks)
   return (
@@ -75,10 +75,11 @@ function Hush() {
  * @param {object} props.room What useSeat returns.
  * @param {?string} props.row Our place in it.
  * @param {ReturnType<typeof import("./useSeatCheck.js").useSeatCheck>} props.check
+ * @param {object} props.picture The one for our own stream, see CopyPicture.jsx.
  */
-export default function SeatLobby({ room, row, check }) {
+export default function SeatLobby({ room, row, check, picture }) {
   const { t } = useI18n();
-  const { present, show, hostNow, pictureLink } = room;
+  const { present, show, hostNow } = room;
   const cast = show?.cast ?? [];
   const cover = show?.cover;
   const left = useUntil(cover?.card === "soon" ? cover.until : null, hostNow); // (ads end as well, but nothing starts then)
@@ -116,7 +117,7 @@ export default function SeatLobby({ room, row, check }) {
                   </Button>
                 )}
               </Lamp>
-              <CopyPicture link={pictureLink} />
+              <CopyPicture {...picture} />
             </ul>
           </section>
           <section className={`${cardCls} qn-arrive px-4 py-3`} style={{ "--after": "0.25s" }}>

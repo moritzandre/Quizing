@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { HOST_RUN_TYPES, ROUND_TYPES } from "../../lib/model.js";
-import { camerasOf, clockOf, lineOf, momentOf, noteOf, onlyChat, sceneOf, tilesOf } from "./broadcast.js";
+import {
+  camOf,
+  camerasOf,
+  clockOf,
+  isLoud,
+  liesBelow,
+  lineOf,
+  momentOf,
+  noteOf,
+  onlyChat,
+  sceneOf,
+  tilesOf,
+} from "./broadcast.js";
 import { MOMENTS, SECRET, WAYS, isOut, roomAt } from "./picture/testRoom.js";
 
 const ids = (room, more) => lineOf(room, more).says.map((one) => one.id);
@@ -171,12 +183,40 @@ describe("the chat's line", () => {
     expect(ids(roomAt("recap"))).toEqual(["goesOn"]);
     expect(ids(roomAt("recap", { live: { recapRound: 20 } }))).toEqual(["whoWins"]);
     expect(ids(roomAt("end", { names: best }))).toEqual(["thanksChat", "best"]);
+    expect(ids(roomAt("end", { way: "table" }))).toEqual(["thanksAll"]); // (no chat has played)
     expect(ids(roomAt("gone:choice"))).toEqual(["moment"]); // (and nobody is told to vote for nothing)
   });
 
   it("goes by the question that is on, not by news about another one", () => {
     const { live } = roomAt("revealed:choice", { live: { qKey: "0-9" } });
     expect(ids({ ...roomAt("ask:choice"), live })).toEqual(["upNext"]);
+  });
+});
+
+describe("on the stream of a guest whose chat isn't in the show", () => {
+  const theirs = (moment, more) => roomAt(moment, { way: "guests", mine: "ole", ...more });
+
+  it("nobody is told to type anything, or thanked for what they haven't done", () => {
+    for (const moment of MOMENTS) {
+      const room = theirs(moment, { votes: { late: 7 } });
+      const first = [{ name: "Pixelpeter", chat: "" }];
+      const said = ids({ ...room, names: names({ qKey: room.present.qKey, first }) }, { left: 9 });
+      expect(said.filter((id) => /^(type|up|thanksChat|count|wait|right|said|voted|first|clos|late)/.test(id))).toEqual(
+        [],
+      );
+    }
+  });
+
+  it("they are told what happens", () => {
+    expect(ids(theirs("intro:choice"))).toEqual(["next"]);
+    expect(ids(theirs("ask:choice"), { left: 13 })).toEqual(["guess"]);
+    expect(ids(theirs("closing:choice"), { left: 0 })).toEqual(["guess"]);
+    expect(ids(theirs("chatbuzz:classic"))).toEqual(["buzzed"]);
+    expect(ids(theirs("revealed:choice", { said: [{ share: 0.2 }, { share: 0.75 }] }))).toEqual(["bestChat", "more"]);
+    expect(ids(theirs("end"))).toEqual(["thanksAll"]);
+    expect(onlyChat(theirs("ask:choice", { way: "chat" }))).toBeNull(); // (it isn't the one that reads this)
+    // … while the chat of somebody else among the guests plays along
+    expect(ids(theirs("ask:choice", { mine: "jonas" }), { left: 13 })).toEqual(["typeSigns"]);
   });
 });
 
@@ -333,12 +373,51 @@ describe("the cameras", () => {
     return camerasOf(room, tilesOf(room));
   };
 
-  it("are nobody's, everybody's, or that of whoever shows this picture", () => {
+  it("are nobody's, everybody's, or the host's", () => {
     expect(cameras({}).cameras).toBe("none");
     expect(cameras({ show: { cameras: "all" } }).cameras).toBe("all");
     expect(cameras({ show: { cameras: "mine" } })).toEqual({ cameras: "mine", mine: 0 });
-    expect(cameras({ show: { cameras: "mine" }, mine: "elif" })).toEqual({ cameras: "mine", mine: 2 });
-    expect(cameras({ show: { cameras: "mine" }, mine: "gone" }).cameras).toBe("none"); // (out of the show)
+  });
+
+  /** Everybody, and `more` about one of them. */
+  const with_ = (id, more) => WAYS.guests.map((one) => (one.id === id ? { ...one, ...more } : one));
+
+  it("are on a guest's own picture theirs if they want that, or else those that somebody sends", () => {
+    for (const set of ["none", "mine", "all"]) {
+      // (what the host has in OBS is none of a guest's business)
+      const on = (mine, cast) => cameras({ mine, show: { cameras: set, cast } });
+      expect(on("elif", with_("elif", { gap: true })), set).toEqual({ cameras: "mine", mine: 2 });
+      expect(on("elif", WAYS.guests).cameras, set).toBe("all"); // (Jonas sends one)
+      expect(on("ole", with_("elif", { gap: true })).cameras, set).toBe("all"); // (that room is on Elif's picture)
+      expect(on("elif", with_("jonas", { cam: null })).cameras, set).toBe("none");
+      expect(on("gone", with_("elif", { gap: true })).cameras, set).toBe("all"); // (out of the show)
+    }
+  });
+
+  it("lie under the host's page unless they come over the net, and under a guest's there is only their own", () => {
+    const at = (mine, cast = WAYS.guests) => {
+      const room = roomAt("ask:choice", { way: "guests", mine, show: { cast } });
+      const list = (test) => tilesOf(room).flatMap((tile) => (test(tile) ? [tile.person.name] : []));
+      return { below: list((tile) => liesBelow(room, tile)), sent: list(camOf) };
+    };
+    expect(at("host")).toEqual({ below: ["Mara", "Elif", "Ole"], sent: ["Jonas"] });
+    expect(at("elif")).toEqual({ below: ["Elif"], sent: ["Jonas"] });
+    expect(at("jonas")).toEqual({ below: [], sent: ["Jonas"] });
+    // (whoever has their own camera in OBS needn't get it back from the net)
+    expect(at("jonas", with_("jonas", { gap: true }))).toEqual({ below: ["Jonas"], sent: [] });
+    expect(at("host", with_("jonas", { gap: true })).sent).toEqual(["Jonas"]);
+  });
+});
+
+describe("the sounds", () => {
+  it("come from one picture: the host's wide one, or an upright one if there is no other", () => {
+    const loud = (show, mine = "host") =>
+      [false, true].map((upright) => isLoud(roomAt("ask:choice", { way: "guests", mine, show }), upright));
+    expect(loud({ sound: "host" })).toEqual([false, false]);
+    expect(loud({ sound: "picture" })).toEqual([true, false]);
+    expect(loud({ sound: "picture", upright: true })).toEqual([false, true]);
+    for (const upright of [true, false]) expect(loud({ sound: "picture", upright }, "jonas")).toEqual([false, false]); // (their viewers hear what they hear)
+    expect(isLoud({ mine: "host", show: null }, false)).toBe(false);
   });
 });
 

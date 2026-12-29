@@ -71,6 +71,7 @@ function recall(raw, { now, random }) {
         stage: like(seat.stage, /^[\w-]{22}$/),
         row: str(seat.row) || seat.id,
         cam: like(seat.cam, CAMERA) ?? camera(random),
+        gap: seat.gap === true,
         role: seat.role === "helper" ? "helper" : "guest",
         invited: seat.invited === true,
         left: seat.left === true,
@@ -85,8 +86,9 @@ function recall(raw, { now, random }) {
  * @param {{createHostLock: Function, mayPass: Function, now?: () => number, random?: (n: number) => Uint8Array}} parts
  * @returns what is explained below; `lock` = what the room is opened with, `get()` = {links, guests, picture}, see
  *   `host.show` in payload.js. A guest's `row` is their place at the table, whichever device they come with, `cam` the
- *   id under which they may show their camera, `invited` = the host has let them in in person, `left` = they have said
- *   goodbye (their place is kept: they may come back, with another device as well)
+ *   id under which they may show their camera, `gap` = the picture on their own stream leaves room for it, `invited` =
+ *   the host has let them in in person, `left` = they have said goodbye (their place is kept: they may come back, with
+ *   another device as well). `picture.upright` = there are only upright ones
  */
 export function createDoor(
   { memory, onChange },
@@ -101,7 +103,8 @@ export function createDoor(
   const gone = { sound: false, ready: "", lag: null, at: -Infinity };
   const people = new Map(kept.seats.map((seat) => [seat.id, { ...seat, ...gone, standing: "away" }]));
   const turnedAway = new Map(kept.refused.map((id) => [id, now()])); // id -> when
-  // The pages with the picture: id -> { inside, onAir, lacks, at }. `inside` = in OBS, `lacks` = why it can't change scenes
+  // The pages with the picture: id -> { inside, onAir, upright, sound, lacks, at }. `inside` = in OBS, `sound` = it makes
+  // the sounds, `lacks` = why it can't change scenes
   const pictures = new Map();
   let seen = null; // when one of those in OBS last spoke up
   let everybody = false; // whoever has the link comes in right away …
@@ -115,19 +118,28 @@ export function createDoor(
     return [...people.values()].filter((one) => one.role === "guest" && isInside(one)).length < MOST_BY_THEMSELVES;
   };
   const about = (one) => {
-    const { id, row, cam, role, standing, name, channel, color, emoji, sound, ready, lag, invited, left } = one;
+    const { id, row, cam, gap, role, standing, name, channel, color, emoji, sound, ready, lag, invited, left } = one;
     const face = { name, channel, color, emoji };
-    return { id, row, cam, role, standing, ...face, sound, ready, lag, invited, left, word: lock.word(id) };
+    return { id, row, cam, gap, role, standing, ...face, sound, ready, lag, invited, left, word: lock.word(id) };
   };
   const look = () => {
     const open = [...pictures.values()];
     const sources = open.filter((one) => one.inside);
     // (It is enough if one of them can. If not, the latest knows best: one before it may be gone without a goodbye.)
     const lacks = sources.every((one) => one.lacks) ? (sources.at(-1)?.lacks ?? null) : null;
+    const shapes = sources.length ? sources : open;
     return {
       links: lock.links,
       guests: [...people.values()].map(about),
-      picture: { there: open.length > 0, onAir: open.some((one) => one.onAir), inObs: sources.length, lacks, seen },
+      picture: {
+        there: open.length > 0,
+        onAir: open.some((one) => one.onAir),
+        inObs: sources.length,
+        loud: sources.filter((one) => one.sound).length,
+        upright: shapes.length > 0 && shapes.every((one) => one.upright),
+        lacks,
+        seen,
+      },
     };
   };
   let snapshot = look();
@@ -142,8 +154,8 @@ export function createDoor(
       // (who has a place and knocks again is remembered as they were before)
       seats: [...people.values()]
         .filter((one) => one.standing !== "waiting" || one.had)
-        .map(({ id, key, stage, row, cam, role, invited, left, had, name, channel, color, emoji }) => {
-          return { id, key, stage, row, cam, role, invited, left: left || !!had, name, channel, color, emoji };
+        .map(({ id, key, stage, row, cam, gap, role, invited, left, had, name, channel, color, emoji }) => {
+          return { id, key, stage, row, cam, gap, role, invited, left: left || !!had, name, channel, color, emoji };
         }),
       refused: [...turnedAway.keys()].slice(-MOST_TURNED_AWAY),
     });
@@ -189,8 +201,8 @@ export function createDoor(
     const role = kind === "helper" ? "helper" : "guest";
     // (their old place may be somebody else's by now: their own, with another device)
     const isTaken = [...people.values()].some((one) => one.row === id);
-    const { row = isTaken ? toText(random(15)) : id, cam = camera(random), invited = false } = was ?? {};
-    const place = { row, cam, invited, left: false, had: !!(was?.left || was?.had) };
+    const { row = isTaken ? toText(random(15)) : id, cam = camera(random), gap = false, invited = false } = was ?? {};
+    const place = { row, cam, gap, invited, left: false, had: !!(was?.left || was?.had) };
     const one = { id, key, stage: null, ...place, ...gone, ...card(msg), role, standing: "waiting", at: now() };
     people.set(id, one);
     if (isOpenTo(one)) letIn(one, false);
@@ -221,10 +233,12 @@ export function createDoor(
     if (msg.gone) pictures.delete(id);
     else {
       if (msg.inside) seen = now();
-      pictures.set(id, { inside: !!msg.inside, onAir: !!msg.onAir, lacks: msg.lacks ?? null, at: now() });
+      const { inside, onAir, upright, sound } = msg;
+      const is = { inside: !!inside, onAir: !!onAir, upright: !!upright, sound: !!sound };
+      pictures.set(id, { ...is, lacks: msg.lacks ?? null, at: now() });
     }
-    const { picture } = look();
-    if (["there", "onAir", "inObs", "lacks"].some((what) => picture[what] !== was[what])) changed();
+    const { seen: _, ...is } = look().picture; // (that is no news)
+    if (Object.keys(is).some((what) => is[what] !== was[what])) changed();
   };
 
   return {
@@ -253,9 +267,12 @@ export function createDoor(
         return null;
       }
       const standing = msg.gone ? "away" : "in";
-      if (msg.type === "seat" && standing === "in")
-        update(one, { standing, sound: !!msg.sound, ready: str(msg.ready), lag: roughly(numOrNull(msg.lag)) });
-      else update(one, { standing });
+      if (msg.type === "seat" && standing === "in") {
+        const { gap } = one;
+        const lag = roughly(numOrNull(msg.lag));
+        update(one, { standing, sound: !!msg.sound, ready: str(msg.ready), lag, gap: msg.gap ?? gap });
+        if (one.gap !== gap) remember();
+      } else update(one, { standing });
       if (msg.type === "stage" && one.stage !== msg.key) {
         one.stage = msg.key;
         remember();

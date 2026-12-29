@@ -19,7 +19,7 @@ const page = vi.hoisted(() => ({
 }));
 vi.mock("../../useWindowSize.js", () => ({ useWindowSize: () => page.size }));
 vi.mock("../../useRoom.js", () => ({ usePresenterRoom: () => page.room }));
-vi.mock("../StageFrame.jsx", () => ({ default: ({ view }) => <div data-stage={view} /> }));
+vi.mock("../StageFrame.jsx", () => ({ default: ({ view, loud }) => <div data-stage={view} data-loud={loud} /> }));
 vi.mock("../../pixelAvatar.jsx", () => ({ PixelSprite: () => null, Hat: () => null })); // (hundreds of little squares)
 vi.mock("./useObs.js", () => ({ useObs: () => page.obs, showScene() {} }));
 vi.mock("./useSteps.js", () => ({
@@ -53,6 +53,8 @@ const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 const SECRETS = new RegExp(`${SECRET}|${NUMBER}|${NUMBER.toLocaleString("en")}|${NUMBER.toLocaleString("de")}`);
 const NOTHING_COUNTED = /(^|\D)0 (votes?|Stimmen?|of you|von euch)/;
+/** How many cameras can be seen through the page. */
+const holes = (html) => (html.match(/clip-path:\s*path\(evenodd[^)]*/)?.[0].match(/M/g)?.length ?? 1) - 1;
 const KEY = `P${"k3Y".repeat(21)}`;
 
 beforeEach(() => {
@@ -110,6 +112,9 @@ describe("the broadcast picture", () => {
     expect(first("guests")).toMatch(/Every chat scores for itself.*Type this number in the chat/);
     expect(first("table", true)).toMatch(/You score for your channel.*Type this number in the chat/); // (both in one row)
     expect(first("table")).not.toMatch(/in the chat/);
+    const theirs = (mine) => words(draw(<Picture room={roomAt("soon", { way: "guests", mine })} />));
+    expect(theirs("jonas")).toMatch(/Type this number in the chat/);
+    expect(theirs("ole")).not.toMatch(/in the chat/); // (a guest's stream, and their chat isn't in the show)
   });
 
   it("keeps the stage behind a card, so that nothing on it starts anew", () => {
@@ -125,11 +130,34 @@ describe("the broadcast picture", () => {
   it("opens a hole for a camera only where OBS lies behind it, and only while the game is on", () => {
     const at = (moment, more) =>
       draw(<Picture room={roomAt(moment, { way: "guests", show: { cameras: "all" }, ...more })} />);
-    const holes = (html) => (html.match(/clip-path:\s*path\(evenodd/g) ?? []).length;
-    expect(holes(at("ask:choice"))).toBe(1); // (one path with all of them)
+    expect(holes(at("ask:choice"))).toBe(3); // (and one comes over the net)
     expect(holes(at("ask:choice", { show: { cameras: "all", cover: { card: "break" } } }))).toBe(0);
     page.obs = { ...page.obs, inside: false };
     expect(holes(at("ask:choice"))).toBe(0);
+  });
+
+  it("leaves room for a guest's own camera on their own stream, and for nobody else's", () => {
+    const at = (mine, gap) => {
+      const cast = WAYS.guests.map((one) => (one.id === "elif" ? { ...one, gap } : one));
+      const html = draw(
+        <Picture room={roomAt("ask:choice", { way: "guests", mine, show: { cast, cameras: "all" } })} />,
+      );
+      return [holes(html), html.includes("vdo.ninja")];
+    };
+    expect(at("elif", true)).toEqual([1, false]);
+    expect(at("elif", false)).toEqual([1, true]); // (one of the others sends theirs: everybody gets a place then)
+    expect(at("jonas", true)).toEqual([0, true]);
+  });
+
+  it("makes the sounds if it is the host's and the only one that does", () => {
+    const loud = (show, size = "wide", mine = "host") => {
+      page.size = SIZES[size];
+      return draw(<Picture room={roomAt("ask:choice", { way: "guests", mine, show })} />).includes('data-loud="true"');
+    };
+    expect([loud({ sound: "host" }), loud({ sound: "picture" })]).toEqual([false, true]);
+    expect(loud({ sound: "picture" }, "upright")).toBe(false);
+    expect(loud({ sound: "picture", upright: true }, "upright")).toBe(true);
+    expect(loud({ sound: "picture" }, "wide", "jonas")).toBe(false);
   });
 
   it("loads a guest's own camera by its id, without a sound, and only then", () => {
