@@ -175,8 +175,8 @@ export const STUDIO = {
     "show.studio.ask.rounds": "{n} rounds ready",
     "show.studio.ask.rounds.one": "one round ready",
     "show.studio.ask.how":
-      "Your chat gets a question, and what it answers most often becomes one more round at the end: your guests have to guess it.",
-    "show.studio.ask.running": "It is added to the game that is running, too.",
+      "Your chat gets a question, and your guests have to guess its most common answers, in one more round at the end.",
+    "show.studio.ask.running": "The game that is running gets this round as well.",
     "show.studio.ask.careful": "You see the answers here, so don't show your screen meanwhile.",
     "show.studio.ask.now": "Ask now",
     "show.studio.ask.another": "Ask another one",
@@ -712,8 +712,8 @@ export const STUDIO = {
     "show.studio.ask.rounds": "{n} Runden fertig",
     "show.studio.ask.rounds.one": "eine Runde fertig",
     "show.studio.ask.how":
-      "Dein Chat bekommt eine Frage, und was er am häufigsten antwortet, wird noch eine Runde am Ende: Deine Gäste müssen es erraten.",
-    "show.studio.ask.running": "Sie kommt auch ans Ende des Spiels, das gerade läuft.",
+      "Dein Chat bekommt eine Frage. Was er am häufigsten antwortet, müssen deine Gäste erraten, in einer Runde mehr am Ende.",
+    "show.studio.ask.running": "Auch das Spiel, das gerade läuft, bekommt diese Runde.",
     "show.studio.ask.careful": "Die Antworten siehst du hier, also zeig solange nicht deinen Bildschirm.",
     "show.studio.ask.now": "Jetzt fragen",
     "show.studio.ask.another": "Noch eine Frage",

@@ -562,8 +562,9 @@ describe("the studio", { timeout: 60_000 }, () => {
     expect(one).toContain("Was liegt in jeder Küche (a)?");
     expect(one).toContain("3 Antworten zu erraten");
     expect(one).toContain('aria-label="„Was liegt in jeder Küche (a)?“ weglassen"');
-    expect(one).not.toContain("ans Ende des Spiels, das gerade läuft");
-    expect(page("with such a round in the middle of the show")).toContain("ans Ende des Spiels, das gerade läuft");
+    const joins = "Auch das Spiel, das gerade läuft, bekommt diese Runde.";
+    expect(one).not.toContain(joins);
+    expect(page("with such a round in the middle of the show")).toContain(joins);
 
     expect(STATES["with as many of them as there can be"].settings.extra).toHaveLength(MOST_EXTRA);
     const full = page("with as many of them as there can be");
