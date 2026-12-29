@@ -134,6 +134,10 @@
   border: 0;
   border-radius: 0;
 }
+/* whose map this is has to be readable next to the ruler */
+.qn-atlas-map[data-ruler="true"] .leaflet-control-attribution {
+  margin-right: 2.25rem;
+}
 /* A grey map is a good ground for coloured dots. But here one has to tell land from sea on a phone, so the greys (the
    sea has 0.81 and the land 0.93, at night 0.13 and 0.2) move apart, and get the colour of water. Beside the world, the map
    goes on in what becomes of its sea. */

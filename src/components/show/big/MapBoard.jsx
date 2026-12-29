@@ -102,6 +102,7 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
           <div className="qn-atlas relative">
             <div
               data-loose
+              data-ruler={board && !revealed}
               className="qn-atlas-map absolute inset-0 isolate overflow-hidden rounded-[1.75rem] border-4 border-white dark:border-stone-700"
             >
               {walk ? (
@@ -118,7 +119,7 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
                   grid={board && !revealed}
                   margin={
                     revealed
-                      ? margin(PIN + (caption ? 6.75 : 0.5), 3, near.length ? 5.75 : 1.5)
+                      ? margin(PIN + (caption ? 6.75 : 0.5), 3, near.length ? 6.5 : 1.5)
                       : margin(RULER.high, RULER.wide, 0)
                   }
                   className="h-full w-full"
@@ -132,7 +133,7 @@ export default function MapBoard({ q, qKey, now, revealed, reveal, voices, chats
                 voices={near}
                 says={(one) => t("show.stage.km", { n: writeNumber(Math.round(one.off), lang) })}
                 faces={!beside}
-                className="absolute! inset-x-3 bottom-3 [--names:1]"
+                className="absolute! inset-x-3 bottom-6 [--names:1]" // (below them it says whose map this is)
               />
             )}
           </div>
