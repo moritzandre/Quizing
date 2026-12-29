@@ -141,11 +141,12 @@ const STORIES = {
     can: (w) => !w.night && isFree(w.dog),
     *tell(w) {
       const { dog, places } = w;
-      let room = null;
-      for (let tries = 0; tries < 6 && !room; tries++) {
-        room = w.around(dog, dog.x, dog.y + 10, 46, 12);
-        if (room && !places.fits(...room, 15)) room = null;
-      }
+      /** Is there ground for the whole circle, and does one see it? (It lies on this side of the dog, see roundAndRound.) */
+      const isWide = (x, y) => {
+        const isGround = places.fits(x, y, 15) && places.fits(x - 5, y + 5, 9);
+        return isGround && places.hidden(x - 5, y + 2, dog.half + 5, dog.high) < 0.35;
+      };
+      const room = w.around(dog, dog.x, dog.y + 10, 46, 12, isWide);
       const way = room && w.way(dog, ...room);
       if (!way) return false;
       cast(
