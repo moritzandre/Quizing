@@ -478,6 +478,17 @@ describe("what the viewers see", () => {
     await e.it.leave();
   });
 
+  it("says whose chat sits out until further notice", async () => {
+    const e = await evening({ game: true });
+    const out = () => (e.heard("pushShow").at(-1)?.[1].cast ?? []).filter((one) => one.off).map(({ id }) => id);
+    expect(out()).toEqual([]);
+    await e.press("chatOff", { id: "chat:tom", off: true });
+    expect(out()).toEqual(["chat:tom"]);
+    await e.press("chatOff", { id: "chat:tom", off: false });
+    expect(out()).toEqual([]);
+    await e.it.leave();
+  });
+
   it("is everybody who is there, before the game begins", async () => {
     const e = await evening();
     const [, lobby] = e.heard("pushPresent").at(-1);

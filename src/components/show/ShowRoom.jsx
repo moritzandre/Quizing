@@ -130,9 +130,11 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
     const channel = chat || (mine ? rules.channel : theirs === rules.channel ? null : theirs);
     const cam = settings.cameras === "all" && settings.cams === "ninja" ? guest?.cam : null;
     const own = isChat({ id, chat });
-    const look = { name, color, emoji };
-    const missing = channels[channel]?.state === "missing";
-    return { id, ...look, channel, missing, cam, gap: guest?.gap, host: mine, chat: own, together: !!chat && !own };
+    return {
+      ...{ id, name, color, emoji, channel, cam, gap: guest?.gap },
+      ...{ missing: channels[channel]?.state === "missing", off: off.includes(chat) },
+      ...{ host: mine, chat: own, together: !!chat && !own },
+    };
   };
   const host = hostSits(rules) ? [] : [{ ...face(hostOf(rules, { t, edition })), asks: true }];
   // While the host asks the chat something, for a round that is still to be made (SurveyDialog.jsx), that lies on top of

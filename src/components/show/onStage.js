@@ -35,7 +35,7 @@ export function contentOf(present, now) {
 }
 
 /** Those in the cast whose chats play: a chat with a row of its own, or a streamer who shares one with it (`together`). */
-export const chatsOf = ({ show }) => show?.cast.filter((one) => one.chat || one.together) ?? [];
+export const chatsOf = ({ show }) => show?.cast.filter((one) => (one.chat || one.together) && !one.off) ?? [];
 
 /** Does any chat play in this show? */
 export const chatsPlay = (room) => !!room.live?.show?.chats.length || chatsOf(room).length > 0;
@@ -43,15 +43,12 @@ export const chatsPlay = (room) => !!room.live?.show?.chats.length || chatsOf(ro
 /** Is this picture the host's? A guest who streams, too, has one of their own (then `mine` says whose it is). */
 export const isHosts = ({ mine }) => !mine || mine === HOST_DEVICE;
 
-/** Does the host hear the chat that reads along here? (On a guest's stream, it may be one that sits out.) */
-export function isAskedHere(room) {
-  if (isHosts(room)) return true;
-  const own = room.show?.cast.find(({ id }) => id === room.mine)?.channel;
-  return !!own && chatsOf(room).some(({ channel }) => channel === own);
-}
+/** The channel whose viewers read along here: the host's, or on the stream of a guest, theirs. */
+export const channelHere = (room) =>
+  room.show?.cast.find((one) => (isHosts(room) ? one.host : one.id === room.mine))?.channel ?? null;
 
-/** Has the chat that reads along here anything to do in this show? */
-export const isInvited = (room) => chatsPlay(room) && isAskedHere(room);
+/** Does the chat that reads along here play? It may also be one that only watches, while others play. */
+export const isInvited = (room) => chatsOf(room).some(({ channel }) => channel && channel === channelHere(room));
 
 /** Is there anybody who answers by themselves, and not only a chat? */
 export const peoplePlay = ({ show }) => !!show?.cast.some((one) => !one.chat && !one.asks);

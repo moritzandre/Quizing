@@ -6,9 +6,10 @@
    what has come of it? Who is ahead, who has answered?
 
    The chat's line is what a viewer looks for who has just come in. So it
-   goes by what the chats are asked (`live.show.ask`), never by the kind of
-   round, and by their own clock: as long as there is time on it, a vote
-   counts. Before the answer is out, it never says who or what is ahead.
+   goes by what the chat that reads it is asked (`live.show`), never by the
+   kind of round, and by the chats' own clock: as long as there is time on it,
+   a vote counts. Before the answer is out, it never says who or what is
+   ahead. And whoever isn't heard is never asked to type anything.
 
    Pure: what comes out are the names of texts (i18n/show/picture.js), and
    what stands in them.
@@ -17,7 +18,7 @@
 import { writeNumber } from "../../lib/guess.js";
 import { HOST_RUN_TYPES, beforeStart, boardDone, leadersOf, rankStandings } from "../../lib/model.js";
 import { partiesOf } from "../../lib/stream/layouts.js";
-import { chatsOf, isAskedHere, isHosts, isInvited } from "./onStage.js";
+import { channelHere, chatsOf, isHosts, isInvited, nowOf } from "./onStage.js";
 
 /** The host is cut off: so long (ms) the last question stays, then it looks like any other break. */
 export const PATIENCE = 20_000;
@@ -45,7 +46,7 @@ export function sceneOf(room, lost = false) {
   const { present, live, launching, show } = room;
   const early = !present || !show || beforeStart(present.stage);
   let card = show?.cover?.card;
-  if (card === "survey" && !isAskedHere(room)) card = early ? null : "break";
+  if (card === "survey" && !isInvited(room)) card = early ? null : "break";
   if (card && card !== "soon") return card;
   if (early) {
     // (`live` may be the first to know that we have arrived)
@@ -72,28 +73,40 @@ export function noteOf({ broken, old, inside, onAir, empty, touched }) {
   return empty && touched && !inside ? "waiting" : null;
 }
 
-/** What `live` says about the question that is on. (It can be a moment behind `present`, or ahead of it.) */
-const nowOf = ({ present, live }) => (!live?.qKey || live.qKey === present?.qKey ? live : null);
-
 /** Is somebody still to answer? */
 const isAsking = (room) => room.present?.stage === "question" && !!nowOf(room) && !nowOf(room).revealed;
 
 /** The only chat there is (it may speak for itself), or null. */
 export function onlyChat(room) {
-  if (!isAskedHere(room)) return null; // (it isn't the one that reads this)
-  const asked = room.live?.show?.chats ?? [];
-  const chats = asked.length ? asked : chatsOf(room);
+  const chats = isInvited(room) ? chatsOf(room) : [];
   return chats.length === 1 ? chats[0] : null;
 }
 
 /**
- * The countdown to be seen: the chats' own if they are asked, else the table's.
+ * What the chat that reads along here has to do with the question that is on.
+ * @returns {"asked"|"waits"|"unheard"|"sitsOut"|"soon"|null} asked = its answers count; waits = it was wrong, and others
+ *   may try first; unheard = nothing arrives that is typed there; sitsOut = until further notice; soon = it plays, but
+ *   isn't asked (yet); null = it only watches
+ */
+function partOf(room) {
+  const own = channelHere(room);
+  const asked = nowOf(room)?.show?.chats.find(({ login }) => login === own);
+  if (asked) return asked.gone ? "unheard" : asked.sits ? "waits" : "asked";
+  if (isInvited(room)) return "soon";
+  return own && room.show.cast.some((one) => one.off && one.channel === own) ? "sitsOut" : null;
+}
+
+/**
+ * The countdown to be seen: the chats' own, and at the buzzer, or for a chat that only watches, the table's. A chat that
+ * waits for something else sees none: it would look as if it was meant for them.
  * @returns {?{secs: number, left: number, run: boolean}}
  */
 export function clockOf(room) {
   if (!isAsking(room) || !room.alive) return null;
   const { show, clock } = nowOf(room);
-  return show?.ask ? show.clock : clock;
+  const part = partOf(room);
+  if (part === "asked") return show.clock ?? clock;
+  return part && !HOST_RUN_TYPES.includes(room.present.roundType) ? null : clock;
 }
 
 /* ---- the chat's line ---- */
@@ -141,7 +154,8 @@ function results(room, lang) {
   const { present, live, names } = room;
   const { ask, chats, late, voters } = live.show;
   if (!voters) return [];
-  if (!isAskedHere(room)) return bestChat(chats); // (all the rest is said to those who have voted)
+  // (all the rest is said to those who have voted)
+  if (!chats.some(({ login }) => login === channelHere(room))) return bestChat(chats);
   const write = (n) => writeNumber(n, lang);
   const guessed = GUESSES.includes(ask?.phase);
   const only = chats.length === 1 ? chats[0].value : null;
@@ -168,8 +182,7 @@ function results(room, lang) {
 }
 
 /**
- * What the chat's line says. It only ever invites a chat that is in the show: on the stream of a guest whose chat isn't,
- * it speaks to people who watch.
+ * What the chat's line says. It speaks to the viewers of one channel, so it only ever invites those whose chat plays.
  * @param {object} room what usePresenterRoom returns; `present` and `show` have to be there
  * @param {{left?: ?number, lang?: string}} [more] `left` = seconds on the clock of `clockOf`, null = there is none
  * @returns {{mood: "ask"|"wait"|"buzz"|"news"|"quiet", says: Said[], voters: number}} `mood` = what it looks like;
@@ -181,14 +194,14 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
   if (!alive) return line("quiet", [say("moment")]);
   const live = nowOf(room);
   const best = bestOf(names);
-  const invited = isInvited(room);
-  // What comes next for the chats, or something else if none seems to play. (Between two questions, news about them may
+  const part = partOf(room);
+  // What comes next for this chat, or something else if it only watches. (Between two questions, news about the chats may
   // take a moment longer than the question itself.)
   const ahead = HOST_RUN_TYPES.includes(present.roundType)
     ? () => withoutChats(show.cast.filter((one) => !one.chat && !one.asks))
-    : (otherwise) => say(invited ? "upNext" : otherwise);
+    : (otherwise) => say(part === "sitsOut" ? part : part ? "upNext" : otherwise);
 
-  if (present.stage === "end") return line("quiet", [say(invited ? "thanksChat" : "thanksAll"), ...best]);
+  if (present.stage === "end") return line("quiet", [say(part ? "thanksChat" : "thanksAll"), ...best]);
   if (live?.showRecap) return line("quiet", [say(live.recapRound < live.recapTotal ? "goesOn" : "whoWins"), ...best]);
   // (whether another question follows in this round, only a board says)
   if (live?.showStandings) return line("quiet", [say("more"), ...best]);
@@ -197,18 +210,18 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
 
   const chat = live?.show;
   if (live?.revealed) {
-    const news = chat ? results({ ...room, live }, lang) : [];
+    const news = chat ? results(room, lang) : [];
     return line(news.length ? "news" : "quiet", [...news, ...best, say("more")]);
   }
   if (live?.review) return line("quiet", [say("answers"), ...best]); // (the same questions once more: all votes are in)
   if (buzzer) return line("buzz", [say("buzzed", { name: buzzer.name }, { who: buzzer })]);
-  if (chat?.ask && invited) {
-    if (chat.chats.length && chat.chats.every((one) => one.sits)) return line("wait", [say("waits")]);
-    const over = left === null ? live.closing : left <= 0;
-    if (over) return line("wait", [say("counting")], chat.voters);
-    return line("ask", [invitation(chat.ask, present.q?.q)], chat.voters);
-  }
-  return line("quiet", [ahead("guess")]);
+  if (part === "unheard") return line("quiet", [say(part, {}, { tone: "bad" })]);
+  if (part === "waits") return line("wait", [say(part)]);
+  if (part !== "asked") return line("quiet", [ahead("guess")]);
+  const over = left === null ? live.closing : left <= 0;
+  if (!over) return line("ask", [invitation(chat.ask, present.q?.q)], chat.voters);
+  // (at the buzzer, there is nothing to count)
+  return line("wait", [say(chat.voters && chat.ask.phase !== "buzz" ? "counting" : "timeUp")], chat.voters);
 }
 
 /* ---- the tiles ---- */
@@ -222,7 +235,7 @@ export function lineOf(room, { left = null, lang = "en" } = {}) {
  *   once the answer is out and until something else comes
  */
 export function tilesOf(room) {
-  const { live, show, mine, buzzer, out } = room;
+  const { present, live, show, mine, buzzer, out } = room;
   const standings = live?.standings ?? [];
   const scores = new Map(standings.map((one) => [one.id, one.score]));
   const leaders = new Set(leadersOf(rankStandings(standings)).map((one) => one.id));
@@ -231,7 +244,9 @@ export function tilesOf(room) {
   const now = nowOf(room);
   const chats = now?.show?.chats ?? [];
   const { phase, signs } = now?.show?.ask ?? {};
-  const told = now?.revealed && !now.showStandings && !now.showRecap;
+  const told = present?.stage === "question" && now?.revealed && !now.showStandings && !now.showRecap;
+  const sits = ({ id, chat, off }) =>
+    out.includes(id) || (chat && off) || chats.some((other) => other.id === id && other.sits);
   const news = (one) =>
     one && {
       ...one,
@@ -239,7 +254,7 @@ export function tilesOf(room) {
       leads: contested && leaders.has(one.id),
       answered: asking && now.answered.includes(one.id),
       buzzes: asking && buzzer?.id === one.id,
-      waits: asking && (out.includes(one.id) || chats.some((chat) => chat.id === one.id && chat.sits)),
+      waits: asking && sits(one),
     };
   const votesOf = (channel) => {
     const votes = told && chats.find((chat) => chat.login === channel);

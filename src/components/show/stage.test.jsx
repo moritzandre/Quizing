@@ -80,9 +80,10 @@ const QUIZZES = TRUTHS.map((truth) =>
 
 /* ---- who takes part ---- */
 
-const MARA = { id: "host", name: "Mara", color: "#6366f1", emoji: "ghost" };
+const HERS = { color: "#6366f1", channel: "mara_plays", host: true };
+const MARA = { id: "host", name: "Mara", emoji: "ghost", ...HERS };
 const JONAS = { id: "jonas", name: "Jonas", color: "#0ea5e9", emoji: "robot" };
-const CHAT = { id: "chat:mara_plays", name: "Mara's chat", color: "#6366f1", emoji: "chat", chat: "mara_plays" };
+const CHAT = { id: "chat:mara_plays", name: "Mara's chat", emoji: "chat", chat: "mara_plays", ...HERS };
 const WAYS = { table: [MARA, JONAS], guests: [MARA, JONAS, CHAT], chat: [CHAT] };
 
 /** What somebody has typed that wasn't right. */
@@ -111,8 +112,9 @@ const sent = (message) => JSON.parse(JSON.stringify(message));
  * @param {boolean} [more.show] it is a show, not a living room
  * @param {boolean} [more.leaky] the answer has arrived already, although it isn't out yet
  * @param {?number} [more.left] so many seconds are left to vote (null: the chats have no clock)
+ * @param {object} [more.chat] what is different about each chat in `live.show`
  */
-function roomAt(moment, { truth = 0, way = "guests", show = true, leaky = false, left } = {}) {
+function roomAt(moment, { truth = 0, way = "guests", show = true, leaky = false, left, chat } = {}) {
   const [what, type = "choice"] = moment.split(":");
   if (left === undefined) left = { ask: 13, closing: 0 }[what] ?? null;
   const out = !ASKING.includes(what);
@@ -146,7 +148,8 @@ function roomAt(moment, { truth = 0, way = "guests", show = true, leaky = false,
   const votes = { value: SAID[type] ?? at, share: truth ? 0.7 : 0.2, counts: truth ? [10, 30, 0] : [30, 10, 0] };
   const chats = players
     .filter((one) => one.chat)
-    .map((one) => ({ ...one, login: one.chat, voters: 40, sits: what === "wrong", ...(out || leaky ? votes : {}) }));
+    .map((one) => ({ ...one, login: one.chat, voters: 40, sits: what === "wrong", ...(out || leaky ? votes : {}) }))
+    .map((one) => ({ ...one, ...chat }));
   const asked = show && q && chats.length ? chatAsked(game.quiz.rounds[game.ri], q, { options }) : null;
   const live = {
     ...normalizeLive(sent({ ...news, revealed: out })),
@@ -250,6 +253,9 @@ describe("the stage in the picture of a stream", () => {
         expect(over, type).toContain("Whatisit?");
         expect(over, type).toMatch(/counting/i);
       }
+      // (nobody has voted, or nothing arrives from there: then there is nothing to count)
+      for (const chat of [{ voters: 0 }, { gone: true }])
+        expect(letters(draw("picture", `closing:${type}`, { chat })), type).not.toMatch(/counting/i);
       // (the table is done, and whoever types something now still has a say)
       for (const open of [text("ask"), text("closing", 4), text("review", 0)])
         expect(open, type).not.toMatch(/counting/i);

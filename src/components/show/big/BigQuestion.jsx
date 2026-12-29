@@ -92,7 +92,7 @@ export default function BigQuestion({ room, loud, category = "", shape, wide }) 
   const { roundType: type, roundTitle, qKey, q = {} } = present;
   const now = nowOf(room);
   const revealed = !!now?.revealed;
-  const counting = useVotesIn(now);
+  const counting = useVotesIn(now, room.alive);
   const cards = cardsOf(present, now);
   const Scene = type === "jeopardy" && cards.length ? Shown : (SCENES[type] ?? Spoken);
 

@@ -18,10 +18,11 @@ const CLOSE = 1000;
 
 /**
  * @param {?object} now what `live` says about the question that is on
- * @returns {boolean} no vote can come any more, and the answer isn't out yet
+ * @param {boolean} alive is the host there? Otherwise nobody is counting
+ * @returns {boolean} there are votes, no other one can come any more, and the answer isn't out yet
  */
-export function useVotesIn(now) {
-  const open = !!now && !now.revealed && !now.review;
+export function useVotesIn(now, alive) {
+  const open = alive && !!now?.show?.chats.some((one) => one.voters && !one.gone) && !now.revealed && !now.review;
   const clock = (open && now.show?.clock) || null;
   const [over, setOver] = useState(clock?.left === 0);
   const end = useRef(null);

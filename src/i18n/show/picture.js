@@ -17,6 +17,7 @@ export const PICTURE = {
     "show.picture.votes": "votes",
     "show.picture.vote": "vote",
     "show.picture.counting": "Votes are in. Counting", // (three dots follow, which hop)
+    "show.picture.timeUp": "Time's up",
     "show.picture.waits": "That wasn't it. Now it's the others' turn",
     "show.picture.buzzed": "{name} has the buzzer",
     // … and when there is nothing to do
@@ -26,6 +27,8 @@ export const PICTURE = {
     "show.picture.more": "More in a moment",
     "show.picture.guess": "What do you think?",
     "show.picture.upNext": "{who}, you're up in a moment",
+    "show.picture.sitsOut": "The chat is sitting out for now",
+    "show.picture.unheard": "We can't read the chat right now",
     "show.picture.answers": "Now for the answers",
     "show.picture.goesOn": "Next round in a moment",
     "show.picture.whoWins": "In a moment we know who wins",
@@ -100,6 +103,7 @@ export const PICTURE = {
     "show.picture.votes": "Stimmen",
     "show.picture.vote": "Stimme",
     "show.picture.counting": "Stimmen sind drin. Wir zählen",
+    "show.picture.timeUp": "Die Zeit ist um",
     "show.picture.waits": "Das war's leider nicht. Jetzt sind die anderen dran",
     "show.picture.buzzed": "{name} ist am Buzzer",
     "show.picture.guests": "Diese Runde spielen die Gäste",
@@ -108,6 +112,8 @@ export const PICTURE = {
     "show.picture.more": "Gleich geht es weiter",
     "show.picture.guess": "Was meint ihr?",
     "show.picture.upNext": "{who}, ihr seid gleich dran",
+    "show.picture.sitsOut": "Der Chat setzt gerade aus",
+    "show.picture.unheard": "Wir können den Chat gerade nicht lesen",
     "show.picture.answers": "Jetzt kommen die Antworten",
     "show.picture.goesOn": "Gleich kommt die nächste Runde",
     "show.picture.whoWins": "Gleich wissen wir, wer gewinnt",

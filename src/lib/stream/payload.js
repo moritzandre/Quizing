@@ -115,6 +115,7 @@ export const showState = form({
       asks: yes, // the host only asks, and isn't among those who score
       chat: yes, // nobody but a chat
       together: yes, // a streamer whose chat plays along, both in one row
+      off: yes, // this chat sits out until further notice
       cam: like(/^[A-Za-z0-9_]{1,64}$/), // an id of VDO.Ninja, never an address: null = the camera lies under the page
       gap: yes, // a guest whose own picture leaves room for their camera
     }),
@@ -142,7 +143,8 @@ export const showLive = form({
       name,
       color,
       voters: count,
-      sits: yes,
+      sits: yes, // it was wrong, and others may try first
+      gone: yes, // it can't be heard: nothing that is typed there arrives
       // the host only fills these in once the answer is out
       value: answer,
       share,

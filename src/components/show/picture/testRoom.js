@@ -70,6 +70,7 @@ export const WAYS = {
   crowd: [{ ...MARA, asks: true }, chatOf(MARA)],
   guests: [{ ...MARA, asks: true }, chatOf(MARA), JONAS, chatOf(JONAS), ELIF, chatOf(ELIF), OLE],
   table: [MARA, JONAS, ELIF], // (no chat plays)
+  others: [{ ...MARA, asks: true }, JONAS, chatOf(JONAS), OLE], // (the host's own chat only watches)
 };
 
 /* ---- the moments ---- */

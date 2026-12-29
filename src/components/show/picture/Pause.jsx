@@ -14,6 +14,7 @@ import { useEdition } from "../../EditionProvider.jsx";
 import { AvatarGlobe } from "../../kit.jsx";
 import { Avatar, Words } from "../../ui.jsx";
 import { tilesOf } from "../broadcast.js";
+import { isInvited } from "../onStage.js";
 import { Until } from "./Boarding.jsx";
 import { PLACE } from "./cards.js";
 import { useFit } from "./useFit.js";
@@ -131,7 +132,7 @@ export default function Pause({ room, card, upright }) {
         style={{ height: high }}
       >
         <span className="max-w-full text-balance">
-          <Words text={t(`show.picture.${card}`)} />
+          <Words text={t(`show.picture.${card === "thanks" && !isInvited(room) ? "thanksAll" : card}`)} />
         </span>
       </h1>
       {(until || card === "thanks") && (

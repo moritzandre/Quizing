@@ -64,17 +64,20 @@ describe("who plays", () => {
   });
 
   it("knows whether the chat that reads along is one of those that play", () => {
-    const cast = [
-      { id: "host", channel: "mara_plays", asks: true },
-      { id: "chat:mara_plays", channel: "mara_plays", chat: true },
+    const host = { id: "host", channel: "mara_plays", host: true, asks: true };
+    const chat = { id: "chat:mara_plays", channel: "mara_plays", host: true, chat: true };
+    const guests = [
       { id: "tom", channel: "tom_tv", together: true },
       { id: "ole", channel: "ole_live" },
       { id: "eva", channel: null },
     ];
-    const invited = (mine, all = cast) => isInvited({ show: { cast: all }, live: null, mine });
-    expect([undefined, null, "host", "tom"].map((mine) => invited(mine))).toEqual([true, true, true, true]);
-    expect(["ole", "eva", "gone"].map((mine) => invited(mine))).toEqual([false, false, false]);
-    expect(invited("host", [cast[0]])).toBe(false); // (none of them plays)
+    const invited = (mine, all) => isInvited({ show: { cast: all }, live: null, mine });
+    const all = [host, chat, ...guests];
+    expect([undefined, "host", null, "tom"].map((mine) => invited(mine, all))).toEqual([true, true, true, true]);
+    expect(["ole", "eva", "gone"].map((mine) => invited(mine, all))).toEqual([false, false, false]);
+    expect(invited("host", [host, ...guests])).toBe(false); // (the host's chat only watches, …)
+    expect(invited("host", [host, { ...chat, off: true }, ...guests])).toBe(false); // (… or sits out for now)
+    expect(isInvited({ show: null, live: null })).toBe(false);
   });
 
   it("knows when only a chat answers", () => {

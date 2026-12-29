@@ -47,10 +47,12 @@ export function lookAt({ settings, rehearsal, playing, delayOf, channels, audien
   const live = one && {
     ask: one.ask,
     clock: one.clock,
-    chats: chats.map(({ chat, voters, sits, value, share, counts, right }) => ({
-      ...chat,
-      ...{ voters, sits, value, share, counts, right },
-    })),
+    chats: chats
+      .filter(({ chat }) => one.isAsked(chat.login))
+      .map(({ chat, voters, sits, gone, value, share, counts, right }) => ({
+        ...chat,
+        ...{ voters, sits, gone, value, share, counts, right },
+      })),
     voters: chats.reduce((sum, { voters }) => sum + voters, 0),
     late: one.late,
     moment: null, // (that is for the game to say, see moments.js)

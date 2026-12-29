@@ -133,7 +133,7 @@ function HowTo({ room, most }) {
 /** One of the crew, a streamer and their chat together. */
 function Mate({ party: { person, chat: own }, large }) {
   const who = person ?? own;
-  const chat = own ?? (person.together ? { ...person, emoji: "chat" } : null);
+  const chat = own ?? (person.together && !person.off ? { ...person, emoji: "chat" } : null);
   return (
     <span
       className={`flex items-center gap-3 rounded-full border-2 border-stone-200 pl-1.5 pr-6 dark:border-stone-700 ${plate}`}

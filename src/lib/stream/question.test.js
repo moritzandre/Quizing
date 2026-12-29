@@ -89,6 +89,20 @@ describe("a question for a chat", () => {
     expect(time(26).ready.answers).toEqual({ "chat:mia": 2, "chat:tom": 1 });
   });
 
+  it("says at once when a chat can't be heard any more, and when it can, also at the buzzer", () => {
+    for (const round of [choice, buzzer]) {
+      const { one, time, gone } = table(round, { delays: { mia: 2, tom: 10 } });
+      time(7);
+      expect(one.settle()).toBe(false);
+      gone.add("tom");
+      expect([one.settle(), one.settle()]).toEqual([true, false]);
+      expect([one.look("mia").gone, one.look("tom").gone]).toEqual([false, true]);
+      gone.delete("tom");
+      expect(one.settle()).toBe(true);
+      expect(one.look("tom").gone).toBe(false);
+    }
+  });
+
   it("is over at once when the host doesn't want to wait", () => {
     const { one, time, vote } = table(choice);
     time(6);

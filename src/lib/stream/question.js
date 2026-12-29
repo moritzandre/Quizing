@@ -99,6 +99,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
   let isTold = false; // has the table said who has the buzzer, since this page was loaded?
   let refusedAt = -Infinity;
   let waiting = []; // what may only be a repetition: { message, login, at, vote }
+  let silent = ""; // the chats that couldn't be heard when we looked last
   let isStale = false; // do the chats that are done have to be counted once more?
   let ready = null;
 
@@ -257,13 +258,17 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
 
     /* ---- time ---- */
 
+    /** Is this chat asked? One that has come too late for this question isn't. */
+    isAsked: (login) => voting.has(login),
     /** One chat more. As long as its viewers can't have seen the question, they haven't missed anything. */
     join({ login, delay }) {
       if (!voting.has(login) && time() < seenAfter(delay)) voting.set(login, { delay, endedAt: null, tally: null });
     },
     /** Time has passed, or a connection is gone, or back. @returns {boolean} does that change anything? */
     settle() {
-      let news = isStale;
+      const lost = [...voting.keys()].filter((login) => isGone(login)).join();
+      let news = isStale || lost !== silent;
+      silent = lost;
       if (isStale) recount();
       for (const [login, chat] of voting) {
         if (chat.endedAt != null || (time() < endOf(chat) && !closed)) continue;
@@ -398,6 +403,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
       const looks = {
         voters,
         sits: table.out.includes(chatDevice(login)),
+        gone: isGone(login),
         left: !chat || atBuzzer || chat.endedAt != null ? 0 : Math.max(0, Math.round(endOf(chat) - time())),
         top: top.slice(0, LISTED).map((one) => ({ ...one, said: one.said.slice(0, LONGEST) })),
       };
