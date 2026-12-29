@@ -73,7 +73,11 @@ async function seat(show, letter, kind = "guest", listen) {
   await show.admit(page, { name: letter });
   return page;
 }
-const vanish = (page) => page.ways.forEach((way) => way.end(true));
+/** The tab is gone, without a goodbye. (Cut off first, so nobody hears what it still says.) */
+const vanish = (page) => {
+  page.ways.forEach((way) => way.end(true));
+  page.close();
+};
 const steps = (page) => page.got.map(([, content]) => content?.step);
 /** How often a page has said something on a channel. */
 const times = (page, channel) => page.ways.flatMap(({ said }) => said.filter(([name]) => name === channel)).length;
