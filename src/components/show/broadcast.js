@@ -159,12 +159,13 @@ function bestChat({ ask, chats }) {
 
 /** … or which one came closest. (A chat that shares a row with its streamer hasn't guessed for itself.) */
 function closestChat({ reveal, show: { ask, chats } }, write) {
-  const [best, second] = (reveal?.results ?? [])
-    .filter(({ id, off }) => off !== null && chats.some((chat) => chat.id === id))
-    .sort((a, b) => a.off - b.off);
-  if (!second || best.off === second.off) return [];
+  const guesses = (reveal?.results ?? []).filter(({ id, off }) => off !== null && chats.some((chat) => chat.id === id));
+  if (guesses.length < 2) return [];
+  const off = Math.min(...guesses.map((one) => one.off));
+  const [best, ...level] = guesses.filter((one) => one.off === off);
+  if (level.length) return [say("closestChats", { n: String(level.length + 1) }, { tone: "good" })];
   const { name } = chats.find((chat) => chat.id === best.id);
-  const value = ask.phase === "map" ? write(Math.round(best.off), "km") : write(best.said, ask.unit);
+  const value = ask.phase === "map" ? write(Math.round(off), "km") : write(best.said, ask.unit);
   return [say("closestChat", { name, value }, { tone: "good" })];
 }
 

@@ -46,6 +46,7 @@ export const PICTURE = {
     "show.picture.bestChat": "Best: {name}, {share} %",
     "show.picture.closestChat": "Closest: {name}, {value}",
     "show.picture.struck": "This question doesn't count, the points are back",
+    "show.picture.closestChats": "Closest: {n} chats at once",
     "show.picture.first": "First",
     "show.picture.firstNamed": "Quick and right", // (only of those who want to be named)
     "show.picture.closest": "Closest",
@@ -137,6 +138,7 @@ export const PICTURE = {
     "show.picture.bestChat": "Am besten: {name}, {share} %",
     "show.picture.closestChat": "Am nächsten dran: {name}, {value}",
     "show.picture.struck": "Diese Frage zählt nicht, die Punkte sind zurück",
+    "show.picture.closestChats": "Am nächsten dran: gleich {n} Chats",
     "show.picture.first": "Zuerst",
     "show.picture.firstNamed": "Schnell und richtig",
     "show.picture.closest": "Am nächsten dran",
