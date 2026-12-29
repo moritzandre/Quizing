@@ -14,38 +14,14 @@
 
 import { HOST_DEVICE, isChat } from "../model.js";
 import { behindOf, chatNews, chatRules } from "./channel.js";
+import { knownAs } from "./namesakes.js";
 import { ownChat } from "./studio.js";
 
 /* A guest here is what the show's room knows of them, and whether they have a place at the table (`seated`): there are
    ten, and more people may have come in. */
 
-/** Do two people go by the same name? (Capitals are a matter of taste.) */
-const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 /** Does somebody belong to the show? (Whoever has said goodbye doesn't, although their place is kept for them.) */
 const isInside = ({ standing, left }) => standing !== "waiting" && !left;
-
-/**
- * Somebody has a place already, or has had one, and is back: probably with another device.
- * @param {object[]} guests of the room, as in `host.show` (payload.js)
- * @param {object} one of them, who knocks, or has come in by themselves (then the other one has to be away)
- * @returns {?object} the one they may be
- */
-export const knownAs = (guests, one) =>
-  guests.find(
-    ({ id, role, standing, name }) =>
-      id !== one.id &&
-      role === one.role &&
-      (one.standing === "waiting" ? standing !== "waiting" : standing === "away") &&
-      same(name, one.name),
-  ) ?? null;
-
-/**
- * … and is there no doubt about it? Anybody can type a name they have read somewhere. Whoever is still here would be
- * thrown out, so the host should ask first; and it isn't the same person who comes with the chat of another channel.
- * @param {object} other the one that `knownAs` has found
- */
-export const isSurely = (other, one) => other.standing === "away" && other.channel === one.channel;
 
 /**
  * Somebody who has come in by themselves brings a chat along. It doesn't play until the host says so, because anybody

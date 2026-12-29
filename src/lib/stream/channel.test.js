@@ -101,7 +101,7 @@ describe("how a chat is doing", () => {
     expect(at(2)).toEqual({ how: "unknown", seconds: null });
     expect(at(3)).toEqual({ how: "measured", seconds: 8 });
     expect(at(3, { mara: 0 })).toEqual({ how: "hand", seconds: 0 });
-    for (const login of ["ben", "constructor"])
-      expect(behindOf(login, { settings: { delays: {} }, channels: {} }).how).toBe("unknown");
+    for (const nobody of ["ben", "constructor", "__proto__"])
+      expect(behindOf(nobody, { settings: { delays: {} }, channels: {} })).toEqual({ how: "unknown", seconds: null });
   });
 });

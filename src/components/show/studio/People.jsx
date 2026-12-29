@@ -16,7 +16,8 @@ import { useState } from "react";
 import { Check, DoorOpen, UserX, X } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { behindOf, chatNews, chatRules, timeSpan } from "../../../lib/stream/channel.js";
-import { CROWD, bringsChat, guestNews, isSurely, knownAs } from "../../../lib/stream/ready.js";
+import { isSurely, knownAs } from "../../../lib/stream/namesakes.js";
+import { CROWD, bringsChat, guestNews } from "../../../lib/stream/ready.js";
 import Glide from "../../Glide.jsx";
 import { Avatar, colorAt } from "../../ui.jsx";
 import { useClickGuard } from "../../useClickGuard.js";
@@ -224,8 +225,9 @@ export default function People({ all, studio, onGone }) {
   // shape under the mouse.)
   const [crowd, setCrowd] = useState(false);
   if (crowd ? !waiting.length : waiting.length >= CROWD) setCrowd(!crowd);
-  // … and the second half of a double click doesn't let in whoever comes next.
-  const guard = useClickGuard(waiting.map(({ id }) => id).join());
+  // … and the second half of a double click doesn't let in whoever comes next, or press what has just taken a button's
+  // place, because the one with the same name has gone.
+  const guard = useClickGuard(waiting.map((one) => [one.id, knownAs(studio.guests, one)?.standing]).join());
   return (
     <>
       <Fold open={crowd && waiting.length > 1} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-2">

@@ -5,9 +5,7 @@ import {
   chatsToPlay,
   farApart,
   guestNews,
-  isSurely,
   isUntouched,
-  knownAs,
   pictureNews,
   sentenceFor,
 } from "./ready.js";
@@ -275,34 +273,6 @@ describe("somebody who only has a look at the studio", () => {
 });
 
 describe("the guests", () => {
-  it("are recognised when they come with another device", () => {
-    const mia = guest("old", { name: "Mia", standing: "away" });
-    const again = guest("new", { name: " mia", standing: "waiting" });
-    expect(knownAs([mia, again], again)).toBe(mia);
-    expect(knownAs([{ ...mia, role: "helper" }, again], again)).toBe(null);
-    // two who knock with the same name are both unknown
-    expect(knownAs([{ ...mia, standing: "waiting" }, again], again)).toBe(null);
-  });
-
-  it("may also be the same when they have come in by themselves, but not while the other one is here", () => {
-    const mia = guest("old", { name: "Mia", standing: "away", left: true });
-    const again = guest("new", { name: "Mia", invited: false });
-    expect(knownAs([mia, again], again)).toBe(mia);
-    expect(knownAs([{ ...mia, standing: "in", left: false }, again], again)).toBe(null);
-    expect(knownAs([mia, again], mia)).toBe(null);
-  });
-
-  it("are only taken for the same without a doubt if nobody would lose their place, and it is the same channel", () => {
-    const mia = guest("old", { name: "Mia", standing: "away", channel: "mia_live" });
-    const again = guest("new", { name: "Mia", standing: "waiting", channel: "mia_live" });
-    expect(isSurely(mia, again)).toBe(true);
-    expect(isSurely({ ...mia, left: true }, again)).toBe(true);
-    expect(isSurely({ ...mia, channel: null }, { ...again, channel: null })).toBe(true);
-    expect(isSurely({ ...mia, standing: "in" }, again)).toBe(false);
-    expect(isSurely(mia, { ...again, channel: "somebody_else" })).toBe(false);
-    expect(isSurely(mia, { ...again, channel: null })).toBe(false);
-  });
-
   it("bring a chat along that waits for the host's yes if nobody has let them in", () => {
     const settings = normalizeStudio({ way: "guests", channel: "mara" });
     const brings = (more, others) => bringsChat(guest("Kim", { channel: "kim", ...more }), { ...settings, ...others });
