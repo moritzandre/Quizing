@@ -89,6 +89,15 @@ const clearOf = ({ top, right, bottom, left }) => ({
   paddingBottomRight: [right, bottom],
 });
 
+/** A wide map goes on beside the world, with the same continents again. Next to a chessboard they would only be in the way. */
+const ONE_WORLD = {
+  noWrap: true,
+  bounds: [
+    [-90, -179.9],
+    [90, 179.9],
+  ],
+};
+
 /** Something that is drawn by somebody else, and only has to be in the right place. */
 const guest = (face, place, zIndexOffset) =>
   L.marker(place, {
@@ -143,6 +152,8 @@ export default function LeafletMap({
   const didCenterRef = useRef(false); // center once on mount; don't yank the view while picking
   const freshRef = useRef(true); // a new map is where it should be at once, only later moves are to be seen
   const boardRef = useRef(null); // the chessboard, while it is on
+  const onceRef = useRef(false); // it has been on: this map shows the world only once
+  onceRef.current ||= grid;
   const marginRef = useRef(margin);
   marginRef.current = margin;
 
@@ -154,13 +165,15 @@ export default function LeafletMap({
   const applyTile = () => {
     const map = mapRef.current;
     if (!map) return;
-    const key = tileLayerRef.current === "satellite" ? "satellite" : isDark() ? "dark" : "light";
+    const kind = tileLayerRef.current === "satellite" ? "satellite" : isDark() ? "dark" : "light";
+    const key = onceRef.current ? `${kind}, once` : kind;
     // Re-add even when the key matches if the tile isn't actually on THIS map
     // (StrictMode/remount leaves a stale ref pointing at a removed map's layer).
     if (tileRef.current && tileRef.current._qnKey === key && map.hasLayer(tileRef.current)) return;
     if (tileRef.current) tileRef.current.remove();
-    const { urls, options } = TILES[key];
-    const layer = L.layerGroup(urls.map((url, i) => L.tileLayer(url, { ...options, zIndex: i + 1 })));
+    const { urls, options } = TILES[kind];
+    const once = onceRef.current && ONE_WORLD;
+    const layer = L.layerGroup(urls.map((url, i) => L.tileLayer(url, { ...options, ...once, zIndex: i + 1 })));
     layer._qnKey = key;
     layer.addTo(map);
     tileRef.current = layer;
@@ -238,6 +251,7 @@ export default function LeafletMap({
     if (!grid || !map) return;
     map.options.zoomSnap = 0;
     map.zoomControl.remove();
+    applyTile(); // (unless it was on from the beginning)
     boardRef.current = chessboard().addTo(map);
     fitBoard();
     return () => {

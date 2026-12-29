@@ -52,6 +52,16 @@
 .qn-double .qn-seek {
   display: none;
 }
+/* Beside the world, a map goes on in the colour of its sea. (index.css says so already, but by day Leaflet's own stylesheet,
+   which comes later, has a different grey.) */
+html .leaflet-container {
+  background: #cfcfd4;
+}
+/* (Where two of its pictures meet, Leaflet adds up their light. On a guest's map they may overlap by a hair, and that would
+   be a white line.) */
+.qn-seat .leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal;
+}
 /* (Leaflet gives every picture among its markers the width it comes with, and a hat would no longer fit its head) */
 .qn-stage .leaflet-container .leaflet-marker-pane img {
   width: revert-layer;
