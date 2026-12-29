@@ -7,14 +7,14 @@
    foot in its own shade. First its shape is made, i.e. how much light arrives
    where; then it is dressed in the tones of a season, as often as needed.
 
-   Five kinds: `heap` (fair weather), `tower` (a hot day), `low` (a row of
-   them above the horizon), `band` (long and flat, frayed by the wind) and
-   `anvil` (a storm that has run into the ceiling of the sky). And one that is
-   no cloud at all: `billow`, a lump of dust in a gust, round on all sides.
+   Four kinds: `heap` (fair weather), `tower` (a hot day), `low` (a row of
+   them above the horizon) and `band` (long and flat, frayed by the wind). And
+   one that is no cloud at all: `roll`, the dust at the front of a gust, which
+   tumbles along to the right with a long tail behind it.
    ==================================================================== */
 
 import { bayer } from "../pixelArt.js";
-import { TAU, clamp, makeCanvas, ramp, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
+import { clamp, makeCanvas, ramp, seeded, smooth, valueNoise } from "../scene/pixelTools.js";
 
 /** Where the light comes from: left, above, and a little from our side. */
 const LIGHT = [-0.62, -0.62, 0.48];
@@ -48,16 +48,9 @@ const COLUMNS = {
     [0.83, 0.62, 0.18, 2],
     [0.13, 0.7, 0.16, 2],
   ],
-  anvil: [
-    [0.52, 0.1, 0.24, 7],
-    [0.66, 0.2, 0.22, 6],
-    [0.38, 0.36, 0.2, 4],
-    [0.8, 0.52, 0.18, 3],
-    [0.25, 0.64, 0.16, 2],
-  ],
 };
 /** How dark it gets towards the foot. */
-const GLOOM = { heap: 0.34, tower: 0.34, low: 0.36, band: 0.4, anvil: 0.46, billow: 0.16 };
+const GLOOM = { heap: 0.34, tower: 0.34, low: 0.36, band: 0.4, roll: 0.16 };
 
 /** The big balls: `{x, y, z, r, wide}`, `wide` = how much wider than high. z grows towards us. */
 function pile(w, h, foot, kind, rnd) {
@@ -84,12 +77,20 @@ function pile(w, h, foot, kind, rnd) {
     }
     return balls;
   }
-  if (kind === "billow") {
-    add(w / 2, h / 2, 0, h * 0.32);
-    for (let i = 0; i < 8; i++) {
-      const a = ((i + rnd() * 0.7) / 8) * TAU;
-      const r = h * (0.13 + rnd() * 0.1);
-      add(w / 2 + Math.cos(a) * (w / 2 - r * 1.4), h / 2 + Math.sin(a) * (h / 2 - r * 1.4), (rnd() - 0.5) * r, r);
+  if (kind === "roll") {
+    // from its head to the end of its tail the wind has drawn it out more and more, upwards or downwards …
+    const tail = 0.28 + rnd() * 0.48;
+    for (let i = 0; i < 15; i++) {
+      const f = i / 14;
+      const r = h * (0.08 + 0.24 * f ** 1.3) * (0.84 + rnd() * 0.32);
+      const y = h * (tail + (0.5 - tail) * smooth(0, 0.9, f)) + (rnd() - 0.5) * h * 0.24 * (1 - f * 0.5);
+      add(w * 0.05 + (w * 0.95 - h * 0.6) * f, y, (rnd() - 0.5) * r, r, 3.2 - 1.8 * f);
+    }
+    // … and the head is about to turn over
+    for (let i = 0; i < 6; i++) {
+      const a = -2.2 + (i / 5) * 3.3;
+      const r = h * (0.12 + rnd() * 0.08);
+      add(w - h * 0.5 + Math.cos(a) * h * 0.28, h * 0.5 + Math.sin(a) * h * 0.3, r * 0.4, r, 1.25);
     }
     return balls;
   }
@@ -110,15 +111,6 @@ function pile(w, h, foot, kind, rnd) {
         (rnd() - 0.4) * r * 0.6,
         r,
       );
-    }
-  if (kind === "anvil")
-    // up there it can't rise any further, and spreads to both sides
-    for (let i = 0; i < 17; i++) {
-      const f = i / 16;
-      const x = w * (0.1 + 0.82 * f);
-      const lens = Math.sin(f * Math.PI) ** 0.6;
-      add(x, h * (0.12 + 0.02 * rnd()), h * (0.02 - Math.abs(f - 0.55) * 0.1), h * (0.022 + 0.042 * lens), 3);
-      if (f > 0.26 && f < 0.86) add(x, h * (0.2 + 0.02 * rnd()), -h * 0.02, h * 0.05 * lens, 2);
     }
   return balls;
 }
@@ -176,7 +168,7 @@ const NEIGHBOURS = [
  * The shape of a cloud, a few balls at a time.
  * @param {number} w
  * @param {number} h
- * @param {"heap" | "tower" | "low" | "band" | "anvil" | "billow"} kind
+ * @param {"heap" | "tower" | "low" | "band" | "roll"} kind
  * @param {number} seed
  * @returns {Generator<void, {w: number, h: number, light: Float32Array}>} How much light every pixel gets, 0 … 1, and
  *   −1 where there is only sky.
@@ -185,7 +177,7 @@ export function* shapeCloud(w, h, kind, seed) {
   const rnd = seeded(seed);
   w = Math.max(12, Math.round(w));
   h = Math.max(8, Math.round(h));
-  const round = kind === "billow";
+  const round = kind === "roll";
   const foot = round ? h : Math.round(h * 0.88);
   const depth = new Float32Array(w * h).fill(-1e9);
   const light = new Float32Array(w * h).fill(-1);
@@ -244,6 +236,22 @@ export function* shapeCloud(w, h, kind, seed) {
     }
     if (y % 40 === 39) yield;
   }
+  return { w, h, light: out };
+}
+
+/**
+ * The wind eats a cloud up, streak by streak.
+ * @param {{w: number, h: number, light: Float32Array}} shape
+ * @param {(f: number) => number} left How much of it is still there, 1 = everything … 0.2 = hardly anything, for a
+ *   place f = 0 (its left end) … 1 (its right one).
+ * @param {number} seed
+ * @returns {{w: number, h: number, light: Float32Array}}
+ */
+export function eaten({ w, h, light }, left, seed) {
+  const noise = valueNoise(seeded(seed), 32);
+  const out = light.slice();
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) if (noise(x / 9, y / 3.2) * 0.72 + bayer(x, y) * 0.28 > left(x / w)) out[i] = -1;
   return { w, h, light: out };
 }
 

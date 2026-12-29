@@ -3,15 +3,16 @@
    --------------------------------------------------------------------
    Framework-free. When the season changes, a bank of dust rolls through the
    valley (farmGust.js). Whatever it is made of is painted together with the
-   valley, long before it is needed: billowing lumps in the colours of the
-   season, the light things that whirl in them, and after a winter the snow
-   that is going to come down from the roofs.
+   valley, long before it is needed: the rolls at its front and the streaks
+   that it leaves behind, in the colours of the season, the light things that
+   whirl in them, and after a winter the snow that is going to come down from
+   the roofs.
    ==================================================================== */
 
-import { makeCanvas } from "../scene/pixelTools.js";
+import { makeCanvas, smooth } from "../scene/pixelTools.js";
 import { flakes, turned } from "./farmBits.js";
 import { LINE, M, develop, lampLight } from "./farmBrush.js";
-import { dressCloud, shapeCloud } from "./farmClouds.js";
+import { dressCloud, eaten, shapeCloud } from "./farmClouds.js";
 import { sides } from "./flyArt.js";
 import { mix } from "./tones.js";
 
@@ -53,31 +54,58 @@ const STORMS = {
     things: ["frost", "flake", "tinyWhite", "frost", "flake"],
   },
 };
-/** At night only the edges of the dust catch some light: so much of the dark goes into each of its tones. */
-const DARK = [0.5, 0.64, 0.75, 0.84, 0.91];
-
-/** How big the lumps of dust are, and how many different ones there are of each size. */
-const SIZES = [
-  [58, 3],
-  [47, 3],
-  [37, 2],
-  [28, 2],
-  [20, 2],
-  [13, 2],
+/**
+ * At night the dust is as dark as the sky it whirls in front of, and only its edges catch some light: which tone of the
+ * sky (farmLooks.js) goes into each of its own, and how much is left of that one.
+ */
+const NIGHT = [
+  [5, 0.34],
+  [4, 0.2],
+  [3, 0.1],
+  [2, 0.05],
+  [1, 0],
 ];
-const shapes = new Map(); // their shapes, for every scale: the light on them doesn't depend on the season
 
-function* lumpsFor(k) {
+/** How long and how high the rolls at the front are, from big to small, and how many different ones there are of each. */
+const ROLLS = [
+  [112, 40, 4],
+  [90, 31, 4],
+  [70, 23, 4],
+  [52, 16, 3],
+];
+/** How long and how high the streaks are that stay behind it. */
+const STREAKS = [
+  [84, 22],
+  [66, 17],
+  [58, 13],
+  [52, 14],
+  [40, 11],
+];
+/** How much there is still of a streak, from one stage to the next. */
+const FADING = [0.95, 0.72, 0.6, 0.5, 0.4, 0.3];
+
+const shapes = new Map(); // all of them, for every scale: the light on them doesn't depend on the season
+
+/** @returns {Generator<void, {rolls: object[][], streaks: object[][]}>} Shapes, see farmClouds.js. */
+function* shapesFor(k) {
   const key = Math.round(k * 20);
   if (!shapes.has(key)) {
-    const list = [];
-    for (const [size, n] of SIZES) {
+    const rolls = [];
+    for (const [long, high, n] of ROLLS) {
       const same = [];
-      for (let i = 0; i < n; i++)
-        same.push(yield* shapeCloud(size * k, size * (0.84 + (i % 2) * 0.12) * k, "billow", 40 + size + i));
-      list.push(same);
+      for (let i = 0; i < n; i++) {
+        const whole = yield* shapeCloud(long * k, high * k, "roll", 40 + high + i);
+        same.push(eaten(whole, (f) => 0.3 + 0.75 * smooth(0, 0.6, f), 70 + i));
+      }
+      rolls.push(same);
     }
-    shapes.set(key, list);
+    const streaks = [];
+    for (const [i, [long, high]] of STREAKS.entries()) {
+      const whole = yield* shapeCloud(long * k, high * k, "band", 91 + i);
+      streaks.push(FADING.map((left) => eaten(whole, () => left, 1 + i)));
+      yield;
+    }
+    shapes.set(key, { rolls, streaks });
   }
   return shapes.get(key);
 }
@@ -139,18 +167,27 @@ function* snowOf({ night, lamps, look, colours }, { piece, x, y }) {
 /**
  * What this valley gives to the wind, when it comes and when it goes.
  * @param {object} scene From farmPainter.js.
- * @returns {Generator<void, {lumps: HTMLCanvasElement[][], near: HTMLCanvasElement[][], far: HTMLCanvasElement[][],
- *   dust: string[], roofs: object[], melting: string[]}>} `lumps` of dust, from big to small; `near` and `far` = light
- *   things as one sees them close by and from afar, each of them in all its turns; `roofs` = the snow on them, and what
- *   colours it has when it is `melting`
+ * @returns {Generator<void, {rolls: HTMLCanvasElement[][], streaks: HTMLCanvasElement[][], near: HTMLCanvasElement[][],
+ *   far: HTMLCanvasElement[][], dust: string[], roofs: object[], melting: string[]}>} `rolls` of dust, from big to small,
+ *   their heads on the right; `streaks`, each of them from whole to almost gone; `near` and `far` = light things as one
+ *   sees them close by and from afar, each of them in all its turns; `roofs` = the snow on them, and what colours it has
+ *   when it is `melting`
  */
 export function* gatherStorm(scene) {
   const { season, night, look, k, white, colours } = scene;
   const { dust: byDay, things } = STORMS[season.key];
-  const dust = night ? byDay.map((tone, i) => mix(tone, look.dark.tint, DARK[i])) : byDay;
-  const lumps = [];
-  for (const same of yield* lumpsFor(k)) {
-    lumps.push(same.map((shape) => dressCloud(shape, dust, night ? 0.3 : 0.2)));
+  const dust = night ? NIGHT.map(([j, own], i) => mix(look.sky[j], byDay[i], own)) : byDay;
+  const shape = yield* shapesFor(k);
+  const rolls = [];
+  for (const same of shape.rolls) {
+    rolls.push(same.map((one) => dressCloud(one, dust, night ? 0.3 : 0.2)));
+    yield;
+  }
+  // (only the light tones: a dark streak in front of a lit window looks like dirt)
+  const pale = [0, 0, 1, 1, 2].map((i) => dust[i]);
+  const streaks = [];
+  for (const stages of shape.streaks) {
+    streaks.push(stages.map((one) => dressCloud(one, pale, night ? 0.2 : 0.1)));
     yield;
   }
   const near = [];
@@ -162,7 +199,8 @@ export function* gatherStorm(scene) {
   const roofs = [];
   for (const roof of scene.roofs || []) roofs.push(yield* snowOf(scene, roof));
   return {
-    lumps,
+    rolls,
+    streaks,
     near,
     far: white ? grains() : flakes(scene),
     dust: dust.slice(0, 3),
