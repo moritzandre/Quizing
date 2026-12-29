@@ -202,8 +202,9 @@ function putHens(w) {
       const hen = somewhere("hen", "yard", x - 26 * k, x + 26 * k, y - 9 * k, y + 4 * k, more);
       if (hen) w.hens.push(hen);
     }
-    // (on a phone the hay wagon hides the ridge of the house)
-    w.rooster = upOn("rooster", [...out.rooster, "barn"], 0.3, { habit: habitOf("rooster", w) });
+    // close to the chimney: further to the right it would stand in front of a long question (and on a phone the hay
+    // wagon hides the ridge of the house)
+    w.rooster = upOn("rooster", [...out.rooster, "barn"], 0.12, { habit: habitOf("rooster", w) });
   }
   const [mother] = w.hens;
   chicksOf(mother, (i) => chickHabit(w, i));
@@ -385,13 +386,11 @@ function* following(w, me, n) {
 
 /** They aren't there yet, and come out one after the other. */
 function letCome(w, late, after) {
-  let turn = 0;
+  let [turn, small] = [0, 0];
   for (const me of late) {
     me.away = true;
     me.alpha = 0;
-    const isChick = me.kind === "chick";
-    cast(me, isChick ? following(w, me, turn % 3) : comingOut(w, me, after + turn * 0.6));
-    if (!isChick) turn++;
+    cast(me, me.kind === "chick" ? following(w, me, small++) : comingOut(w, me, after + turn++ * 0.6));
   }
 }
 
@@ -399,19 +398,32 @@ function letCome(w, late, after) {
 
 /**
  * The hay wagon has stopped in the yard, and most of what is behind it can't be seen any more. So one of the herd comes
- * round to this side, and the ducks fly over.
+ * round to this side, the ducks fly over, and whoever was right behind it runs around the tractor.
  */
 export function makeWay(w) {
   w.park();
-  w.dog.home = [w.doorstep.x, w.doorstep.y];
-  if (!w.v.wide) return;
-  const { x0, x1 } = w.places.pasture;
-  const isHidden = (me) => me.kind === "duck" || (me.layer === "back" && (me.x < x0 || me.x > x1));
+  const { v, places, dog, doorstep, haunt, mother, k } = w;
+  const { x0, x1 } = places.pasture;
+  dog.home = [doorstep.x, doorstep.y];
+  // (on a phone pasture and pond are in front of it)
+  const isHidden = (me) => v.wide && (me.kind === "duck" || (me.layer === "back" && (me.x < x0 || me.x > x1)));
   const there = w.everybody.filter((me) => !isHidden(me));
+  // Whoever is shut in there is somewhere else all of a sudden, and nobody sees it. (Chicks are where their mother is.)
+  const shutIn = there.filter((me) => {
+    const { kind, layer, perch, guest, x, y } = me;
+    if (kind === "chick" || layer !== "yard" || perch || guest || !places.isBehindWagon(x, y)) return false;
+    const goal = kind === "hen" ? w.around(me, haunt.x, haunt.y, 26 * k, 8 * k) || [haunt.x, haunt.y] : me.home;
+    if (w.way(me, ...goal)) return false;
+    [me.x, me.y] = me.home = goal;
+    return true;
+  });
+  if (shutIn.includes(mother)) shutIn.push(...there.filter((me) => me.kind === "chick"));
   w.everybody = [...there];
-  putHerd(w);
-  putDucks(w);
-  letCome(w, w.everybody.slice(there.length), 0.8);
+  if (v.wide) {
+    putHerd(w);
+    putDucks(w);
+  }
+  letCome(w, [...shutIn, ...w.everybody.slice(there.length)], 0.4);
 }
 
 /* ---- another season ---- */

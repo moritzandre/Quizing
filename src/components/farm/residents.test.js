@@ -184,7 +184,9 @@ function observe(plan, season, night, parked) {
     const isSeen = !me.away && me.alpha > 0;
     const y = me.y - me.lift;
     if (!Number.isFinite(me.x + y + me.alpha + me.i)) note("is nowhere");
-    if (isSeen && was.isSeen && Math.hypot(me.x - was.x, y - was.y) > 12) note("jumps");
+    // (a gust carries off a butterfly almost as fast as it is itself)
+    const most = me.layer === "air" ? 14 : 12;
+    if (isSeen && was.isSeen && Math.hypot(me.x - was.x, y - was.y) > most) note("jumps");
 
     const inside = me.x > MARGIN && me.x < MARGIN + v.W && me.y < v.H - 1; // (they come in from below as well)
     // (a doorstep or the ground under the hay wagon will do for whoever lives there, and for her chicks)
@@ -407,6 +409,17 @@ describe("life in the valley", () => {
     expect(ducks.every((duck) => duck.wet)).toBe(true);
   });
 
+  it("has its flock beside the list of quizzes between two games, and in the way of the hay wagon before the first round", () => {
+    const flockOf = (more) => {
+      const residents = createResidents();
+      residents.settle({ ...cardboard(TELEVISION, blossom, false, false), ...more });
+      const { hens, left, v } = residents.world();
+      return hens.map((hen) => (hen.x - left) / v.W);
+    };
+    expect(Math.min(...flockOf())).toBeGreaterThan(0.72);
+    expect(Math.max(...flockOf({ awaited: true }))).toBeLessThan(0.6);
+  });
+
   it("is full of stories, and every one of them comes to an end", () => {
     const told = new Set();
     let names = [];
@@ -491,11 +504,14 @@ describe("what happens in the game", () => {
       live(6);
       residents.react(kind);
       const { everybody, places } = live(6);
-      const hidden = everybody.filter((me) => {
-        const isOnFoot = me.layer === "yard" && !me.perch && !me.guest && !me.tiny && !me.act?.way;
-        return isOnFoot && places.hidden(me.x, me.y, me.half, me.high) > 0.5;
-      });
-      expect(hidden.map((me) => me.kind)).toEqual([]);
+      const hidden = () => {
+        const isOnFoot = (me) => me.layer === "yard" && !me.perch && !me.guest && !me.tiny && !me.act?.way;
+        const isUnseen = (me) => isOnFoot(me) && places.hidden(me.x, me.y, me.half, me.high) > 0.5;
+        return everybody.filter(isUnseen).map((me) => me.kind);
+      };
+      // (whoever hasn't found any room at first moves over a little later)
+      for (let secs = 0; secs < 6 && hidden().length; secs++) live(1);
+      expect(hidden()).toEqual([]);
       live(20);
       expect(wrong()).toEqual([]);
     }
@@ -550,6 +566,43 @@ describe("what happens in the game", () => {
     expect(dog.aside || dog.soon).toBe(null);
   });
 
+  it("shuts nobody in behind the hay wagon", () => {
+    // with a wall on either side there is no way out from between the fence and the wagon
+    const walls = [...TELEVISION.walls, [156, 205, 8, 44], [348, 205, 8, 44]];
+    const { live, residents, wrong } = observe({ ...TELEVISION, walls }, blossom, false, false);
+    const w = residents.world();
+    const { v, places, dog, hens } = w;
+    const chicks = w.everybody.filter((me) => me.kind === "chick");
+    expect(chicks).toHaveLength(3);
+    for (const [i, me] of [dog, ...hens].entries()) {
+      cast(me, [be("look", 9)].values());
+      [me.x, me.y] = [312 - i * 26, 238];
+      expect(places.fits(me.x, me.y, 4)).toBe(true);
+    }
+    live(1);
+    v.parked = true;
+    residents.settle(v, true);
+    expect([dog, ...hens].every((me) => me.away)).toBe(true);
+    live(16);
+    for (const me of [dog, ...hens, ...chicks]) {
+      expect(me).toMatchObject({ away: false, alpha: 1 });
+      expect(places.isBehindWagon(me.x, me.y), `${me.kind} at ${me.x}:${me.y}`).toBe(false);
+    }
+    expect(wrong()).toEqual([]);
+
+    // on a phone it stands right in front of the door, from one edge of the screen to the other
+    const edges = [...PHONE.walls, [0, 340, 24, 50], [204, 340, 23, 50]];
+    const phone = observe({ ...PHONE, walls: edges }, blossom, false, false);
+    const small = phone.live(3);
+    small.v.parked = true;
+    phone.residents.settle(small.v, true);
+    expect(small.dog.away).toBe(true);
+    phone.live(16);
+    expect(small.dog.away).toBe(false);
+    expect(small.places.hidden(small.dog.x, small.dog.y, small.dog.half, small.dog.high)).toBeLessThan(0.5);
+    expect(phone.wrong()).toEqual([]);
+  });
+
   it("leaves nobody where they don't belong", () => {
     const { live, residents } = observe(TELEVISION, blossom);
     const { rooster, hens, ducks } = live(4);
@@ -557,7 +610,7 @@ describe("what happens in the game", () => {
       residents.teller().stop();
       live(1);
     }
-    for (let secs = 0; secs < 20 && (rooster.perch || rooster.act?.to); secs++) live(1);
+    for (let secs = 0; secs < 20 && (rooster.perch || rooster.layer === "air"); secs++) live(1);
     expect(rooster.layer).toBe("yard");
     // it is called away while it is down here, and somebody runs into a duck
     cast(rooster, [be("stand", 1)].values());

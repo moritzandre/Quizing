@@ -89,14 +89,15 @@ const TRICKS = {
 function digging(w, me) {
   const { v, left, right, mid, places } = w;
   const spot = (x, y, layer) => ({ x: Math.round(x), y, layer });
-  /** Everybody has to see him, or it would be no fun. */
-  const seen = (at) => (at && places.hidden(...at, 9, 12) < 0.08 ? spot(...at, "yard") : null);
+  /** Everybody has to see him, or it would be no fun. (Between two games there is a list in the middle.) */
+  const isOpen = (x) => !w.isIdle || Math.abs(x - mid) > v.W * 0.26;
+  const seen = (at) => (at && isOpen(at[0]) && places.hidden(...at, 9, 12) < 0.08 ? spot(...at, "yard") : null);
   const inBed = () => {
     const lowest = Math.max(...v.beds.map((b) => b.y));
     const bed = oneOf(v.beds.filter((b) => b.y === lowest));
     const [x, y] = [between(bed.x + 9, bed.x + bed.w - 9), bed.y + 1];
     const taken = v.front.some((p) => p.picture && Math.abs(p.x - x) < p.picture.width / 2 + 9 && p.y > y - 12);
-    return x > left + 12 && x < right - 12 && !taken ? spot(x, y, "air") : null;
+    return x > left + 12 && x < right - 12 && isOpen(x) && !taken ? spot(x, y, "air") : null;
   };
   const inYard = () => {
     const at = w.around({ ...me, layer: "yard" }, mid, v.yard + 16 * w.k, v.W * 0.46, 20 * w.k);
@@ -106,7 +107,7 @@ function digging(w, me) {
     const one = oneOf([w.dog, ...w.hens].filter((o) => o && !o.away));
     return one ? seen(w.around({ ...me, layer: "yard" }, one.x + oneOf([-20, 20]), one.y + 2, 5, 3)) : null;
   };
-  for (let tries = 0; tries < 12; tries++) {
+  for (let tries = 0; tries < 24; tries++) {
     const found = oneOf([inBed, inBed, inYard, inYard, beside])();
     if (found) return found;
   }

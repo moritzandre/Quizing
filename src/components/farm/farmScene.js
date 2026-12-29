@@ -133,6 +133,7 @@ const gardenFor = (how) => newGarden(how, place === "road" ? Infinity : now.t);
 function settle(v, garden, goesOn) {
   valley = v;
   valley.parked = place === "quiz";
+  valley.awaited = place === "road"; // the hay wagon will come
   valley.feast = null;
   sow(valley, garden, now);
   residents.settle(v, goesOn);

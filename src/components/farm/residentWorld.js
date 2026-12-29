@@ -74,29 +74,35 @@ export function createWorld(v) {
   /** Where everybody is at home. The hay wagon changes a few things about that. */
   const homes = () => {
     const parked = !!v.parked;
-    const atDoor = places.hidden(threshold.x, threshold.y, 8, 14) < 0.5;
+    const isIdle = wide && !parked && !v.awaited; // between two games: there is a list in the middle of the picture
+    const step = isIdle ? { x: Math.round(steps.x + steps.w * 0.12), y: threshold.y } : threshold;
+    const atDoor = places.hidden(step.x, step.y, 8, 14) < 0.5;
     const outside = () =>
       places.roomFor(20, 4, 14, (x, y) => {
         if (y < parking.y + 3 || isWet(x, y)) return Infinity;
         const others = tooNear(lawn, x, y, 40) + tooNear(mire, x, y, 48);
         return Math.abs(x - threshold.x) + Math.abs(y - parking.y - 8) * 1.2 + others;
       });
-    const doorstep = (!atDoor && outside()) || threshold;
-    // the flock has a few places it likes, spread over the yard, but none right under the nose of the dog
+    const doorstep = (!atDoor && outside()) || step;
+    // the flock has a few places it likes, spread over the yard, but none right under the nose of the dog. As long as
+    // the hay wagon is still to come, it is right in its way, but nowhere where the wagon would shut it in
     const haunts = [];
-    for (const f of !wide ? [0.7, 0.3] : parked ? [0.9, 0.42, 0.24, 0.6] : [0.4, 0.88, 0.24, 0.62]) {
+    for (const f of !wide ? [0.7, 0.3] : v.awaited ? [0.4, 0.88, 0.24, 0.62] : [0.9, 0.42, 0.24, 0.6]) {
       const x0 = left + W * f;
       const spot = places.roomFor(Math.round(38 * Math.max(0.8, k)), 7, 13, (x, y) =>
         isNear(doorstep, x, y, wide ? 46 : 30) ||
         haunts.some((h) => isNear(h, x, y, 44)) ||
+        (v.awaited && wide && places.isBehindWagon(x, y)) ||
         (parked && wide && (isNear(lawn, x, y, 38) || isNear(shore, x, y, 38)))
           ? Infinity
           : Math.abs(x - x0) + Math.abs(y - v.yard - 14 * k) * 0.7 + tooNear(mire, x, y, 48) * 2,
       );
       if (spot && Math.abs(spot.x - x0) < W * 0.2) haunts.push(spot);
     }
+    if (isIdle) haunts.length = Math.min(1, haunts.length);
     return {
       parked,
+      isIdle,
       doorstep,
       haunts,
       haunt: haunts[0] || { x: mid, y: H - 8 },
