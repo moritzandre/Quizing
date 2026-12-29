@@ -38,14 +38,22 @@ const SILENCE = 4000;
 /** What everything is written in. */
 const FONTS = ['700 1em "Baloo 2 Variable"', '1em "Press Start 2P"'];
 
-/** Are they there? They are asked for at once, while the page is still looking for the host. */
-function useFonts() {
-  const [there, setThere] = useState(!globalThis.document);
+/**
+ * Are they there? They are asked for at once, while the page is still looking for the host, and again when another edition
+ * has been put on: with a new style sheet, the browser fetches them once more.
+ */
+function useFonts(edition) {
+  const [there, setThere] = useState(globalThis.document ? null : edition);
   useEffect(() => {
+    let still = true;
     // (a blank would do, but that is in the files for all the other alphabets, too)
-    Promise.allSettled(FONTS.map((font) => document.fonts.load(font, "Aa1"))).then(() => setThere(true));
-  }, []);
-  return there;
+    const all = FONTS.map((font) => document.fonts.load(font, "Aa1"));
+    Promise.allSettled(all).then(() => still && setThere(edition));
+    return () => {
+      still = false;
+    };
+  }, [edition]);
+  return there === edition;
 }
 
 /** Has nobody heard from the host for so long that it can't be a hiccup any more? */
@@ -171,7 +179,7 @@ function OnAir({ code }) {
 
   // The news come one after the other, and so do the letters. There is only the scenery until all of them are there, or
   // the first words would be wrong for a moment, and then jump.
-  const fonts = useFonts();
+  const fonts = useFonts(edition);
   const known = (fonts || silence) && !!show && !!present && (!!live || beforeStart(present.stage));
   const broken = !code || status === "error";
   const dressed = !look?.edition || look.edition === edition; // (it takes a moment to change)
