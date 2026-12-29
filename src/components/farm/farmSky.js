@@ -243,7 +243,9 @@ function rainbow({ x: cx, y: cy, r, u }) {
     if (band >= n + 2) return to([255, 255, 255], 0.1 * (1 - band / 90)); // it is lighter inside
     const edge = band < 0 ? 1 + band / 2 : band > n ? 1 - (band - n) / 2 : 1;
     const down = clamp((y - cy + r) / r, 0, 1);
-    to(RAINBOW[clamp(Math.floor(band), 0, n - 1)], edge * (0.36 + 0.2 * smooth(0, 0.6, down)));
+    // (it is gone before it gets to the mountains, which are so pale that it would seem to be cut off there)
+    const much = (0.36 + 0.2 * smooth(0, 0.6, down)) * (1 - smooth(0.4, 0.56, down));
+    to(RAINBOW[clamp(Math.floor(band), 0, n - 1)], edge * much);
   };
 }
 

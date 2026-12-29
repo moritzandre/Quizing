@@ -409,7 +409,7 @@ const LOOKS = {
           [2, 0.39, 0.2, 1.2],
           [1, 0.98, 0.27, 1.1],
         ],
-        speed: 2,
+        speed: 1.3,
       },
       rainbow: true,
       haze: "#cfe0dc",
@@ -527,10 +527,11 @@ const LOOKS = {
       },
       veils: [{ color: "#8f5474", amount: 0.4, wide: 130, flat: 7, from: 0.3, to: 0.72, seed: 54 }],
       clouds: {
-        tones: ["#b57a88", "#8f5f7c", "#6a4870", "#4f3a64", "#3a2e55", "#2b244a"],
-        dim: 0.24,
+        // far away, so in the tones of its sky; when it lightens, the storm is lit up from inside
+        tones: ["#8a5c7c", "#6f4c73", "#594167", "#48365e", "#392d54", "#2e254b"],
+        dim: 0.12,
         shapes: [
-          [250, 152, "anvil"],
+          [205, 128, "tower"],
           [130, 34, "low"],
           [90, 15, "band"],
         ],
