@@ -182,6 +182,7 @@ export function beforeShow({ settings, snapshot, door, offline, picture, guests,
     stuck && { key: guestNews(stuck).key, card: "guests", name: stuck.name },
     chat.mood === "busy" && { key: chat.key, card: "channel" },
     pictureNews(picture).mood !== "good" && { key: "picture", card: "obs" },
+    settings.scenes.on && picture.lacks && { key: "scenes", card: "more" },
   ].filter(Boolean);
   return { missing, look };
 }

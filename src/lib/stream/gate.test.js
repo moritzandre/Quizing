@@ -30,6 +30,7 @@ const EVERYTHING = {
   ready: "k3x9a/2-0|m0oxism",
   lag: 40,
   key: "abcdefghijklmnopqrst-_",
+  lacks: "rights",
   action: "adjust",
   args: { id: "chat:kim_live", delta: -1 },
   seen: "2-0|question|false",
@@ -45,7 +46,7 @@ const become = (from, type, field, values) =>
 
 describe("who may say what", () => {
   it.each([
-    ["a picture in OBS", { kind: "picture", known: null }, { screen: "full can sound inside onAir hidden gone" }],
+    ["a picture in OBS", { kind: "picture", known: null }, { screen: "full can sound inside onAir hidden lacks gone" }],
     ["the picture on a guest's own stream", { kind: "stage", known: null }, {}],
     ["a guest at the door", { kind: "guest", known: null }, { knock: "name channel color emoji", leave: "" }],
     ["a helper at the door", { kind: "helper", known: null }, { knock: "name", leave: "" }],
@@ -115,6 +116,8 @@ describe("what is left of a message", () => {
     expect(become(guest, "answer", "value", [long])[0]).toHaveLength(200);
     expect(become(guest, "seat", "lag", [1e9, "40", NaN])).toEqual([undefined, undefined, undefined]);
     expect(become(guest, "seat", "ready", [true, long])).toEqual([undefined, long.slice(0, 80)]);
+    const lacks = become({ kind: "picture", known: null }, "screen", "lacks", ["scenes", null, "a crew", long]);
+    expect(lacks).toEqual(["scenes", undefined, undefined, undefined]);
     // (a press counts as well without a word about how it came to be)
     const boast = { type: "buzz", qKey: "0-0", opened: 7, step: "0", ms: Infinity };
     expect(mayPass(guest, boast)).toEqual({ type: "buzz", qKey: "0-0" });

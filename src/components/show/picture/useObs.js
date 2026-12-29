@@ -13,3 +13,5 @@ export const useObs = () => useStore(own());
 
 /** Change OBS to another scene, if this page may do that. */
 export const showScene = (name) => own().showScene(name);
+/** … and what is missing if it doesn't work. */
+export const watchScenes = (names, tell) => own().watchScenes(names, tell);

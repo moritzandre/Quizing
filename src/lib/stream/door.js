@@ -101,7 +101,8 @@ export function createDoor(
   const gone = { sound: false, ready: "", lag: null, at: -Infinity };
   const people = new Map(kept.seats.map((seat) => [seat.id, { ...seat, ...gone, standing: "away" }]));
   const turnedAway = new Map(kept.refused.map((id) => [id, now()])); // id -> when
-  const pictures = new Map(); // the pages with the picture: id -> { inside, onAir, at }, `inside` = in OBS
+  // The pages with the picture: id -> { inside, onAir, lacks, at }. `inside` = in OBS, `lacks` = why it can't change scenes
+  const pictures = new Map();
   let seen = null; // when one of those in OBS last spoke up
   let everybody = false; // whoever has the link comes in right away …
   let refuses = () => true; // … unless the host should have a look at the name first
@@ -120,11 +121,13 @@ export function createDoor(
   };
   const look = () => {
     const open = [...pictures.values()];
-    const inObs = open.filter((one) => one.inside).length;
+    const sources = open.filter((one) => one.inside);
+    // (It is enough if one of them can. If not, the latest knows best: one before it may be gone without a goodbye.)
+    const lacks = sources.every((one) => one.lacks) ? (sources.at(-1)?.lacks ?? null) : null;
     return {
       links: lock.links,
       guests: [...people.values()].map(about),
-      picture: { there: open.length > 0, onAir: open.some((one) => one.onAir), inObs, seen },
+      picture: { there: open.length > 0, onAir: open.some((one) => one.onAir), inObs: sources.length, lacks, seen },
     };
   };
   let snapshot = look();
@@ -218,10 +221,10 @@ export function createDoor(
     if (msg.gone) pictures.delete(id);
     else {
       if (msg.inside) seen = now();
-      pictures.set(id, { inside: !!msg.inside, onAir: !!msg.onAir, at: now() });
+      pictures.set(id, { inside: !!msg.inside, onAir: !!msg.onAir, lacks: msg.lacks ?? null, at: now() });
     }
     const { picture } = look();
-    if (["there", "onAir", "inObs"].some((what) => picture[what] !== was[what])) changed();
+    if (["there", "onAir", "inObs", "lacks"].some((what) => picture[what] !== was[what])) changed();
   };
 
   return {

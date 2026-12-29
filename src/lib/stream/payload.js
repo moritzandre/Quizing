@@ -215,11 +215,13 @@ export const showHost = form({
     }),
   ),
   cover,
-  // `there` = it is open somewhere, `inObs` = in so many OBS, `seen` = when one of those last spoke up
+  // `there` = it is open somewhere, `inObs` = in so many OBS, `lacks` = what it takes to change their scenes, `seen` =
+  // when one of those last spoke up
   picture: (raw) => ({
     there: !!raw?.there,
     onAir: !!raw?.onAir,
     inObs: count(raw?.inObs),
+    lacks: oneOf(null, "rights", "scenes")(raw?.lacks),
     seen: numOrNull(raw?.seen),
   }),
 });

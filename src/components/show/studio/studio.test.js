@@ -130,6 +130,14 @@ const STATES = {
   "with the picture on air": picture({ there: true, onAir: true, seen: now }),
   "with two pictures": { ...picture({ there: true, seen: now, inObs: 2 }), settings: { sound: "picture" } },
   "with the picture in a window": picture({ there: true, seen: now, inObs: 0 }),
+  "with an OBS that isn't allowed to change scenes": {
+    ...picture({ there: true, seen: now, inObs: 1, lacks: "rights" }),
+    settings: { scenes: { on: true, game: "Quiz", cover: "Pause" } },
+  },
+  "with an OBS that has other scenes": {
+    ...picture({ there: true, seen: now, inObs: 1, lacks: "scenes" }),
+    settings: { scenes: { on: true, game: "Quiz", cover: "Pause" } },
+  },
   "just after the picture has gone": picture({ seen: now }),
   "a while after the picture has gone": picture({ seen: now - 5 * 60_000 }),
   "days after the picture has gone": picture({ seen: now - 3 * 86_400_000 }),
@@ -280,6 +288,19 @@ describe("the studio", { timeout: 60_000 }, () => {
     // ten of twelve have one
     expect(text(crowd, "guests").match(/hat keinen Platz am Tisch</g)).toHaveLength(2);
     expect(text(crowd, "chat")).not.toContain("hat keinen Platz am Tisch");
+  });
+
+  it("says why OBS doesn't change its scenes, where nobody would find out otherwise", () => {
+    const text = (state) => live(render(StudioView, setUp(STATES[state], "chat")));
+    const [forbidden, others] = [
+      "with an OBS that isn't allowed to change scenes",
+      "with an OBS that has other scenes",
+    ];
+    for (const state of [forbidden, others]) {
+      expect(text(state)).toContain("wechseln noch nicht");
+      expect(text(state)).toContain("OBS wechselt die Szenen noch nicht von allein.");
+    }
+    expect(text("with everything set differently")).toContain("wechseln von allein");
   });
 
   it("leaves a show alone that another tab has", () => {

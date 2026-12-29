@@ -15,6 +15,8 @@ function windowOf({ level = 1, streaming = false, scenes = ["Quiz", "Break"], sc
     navigator: { userAgent: OBS_33 },
     document: Object.assign(new EventTarget(), { hidden: false }),
     setTimeout: (...args) => setTimeout(...args),
+    setInterval: (...args) => setInterval(...args),
+    clearInterval: (id) => clearInterval(id),
     orders: [],
   });
   const answers = (least, what) => (done) => {
@@ -150,6 +152,42 @@ describe("changing the scene", () => {
   it("says when OBS hasn't done it: a source has the same name", async () => {
     const win = windowOf({ level: 4, sources: ["Break"] });
     expect(await show(win, "Break")).toBe(false);
+  });
+});
+
+describe("whether changing the scene would work", () => {
+  /** `lacks()` = what was said last, a while later. */
+  const watch = (win) => {
+    let said = "nothing yet";
+    const stop = watchObs(win).watchScenes(["Quiz", "Break"], (lacks) => (said = lacks));
+    const lacks = async () => {
+      await pass(6000);
+      return said;
+    };
+    return { lacks, stop };
+  };
+
+  it("names the right that only the streamer can give", async () => {
+    for (const level of [0, 1, 2, 3]) expect(await watch(windowOf({ level })).lacks()).toBe("rights");
+    for (const level of [4, 5]) expect(await watch(windowOf({ level })).lacks()).toBe(null);
+  });
+
+  it("knows whether there are such scenes, also after they have got another name", async () => {
+    const scenes = ["Quiz", "break"]; // (capitals count)
+    const { lacks, stop } = watch(windowOf({ level: 4, scenes }));
+    expect(await lacks()).toBe("scenes");
+    scenes[1] = "Break";
+    expect(await lacks()).toBe(null);
+    scenes.pop();
+    stop();
+    expect(await lacks()).toBe(null);
+  });
+
+  it("says nothing as long as OBS doesn't: that is a dock, or an ordinary browser", async () => {
+    expect(await watch(windowOf({ level: null })).lacks()).toBe("nothing yet");
+    const win = windowOf();
+    delete win.obsstudio;
+    expect(await watch(win).lacks()).toBe("nothing yet");
   });
 });
 

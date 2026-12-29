@@ -13,6 +13,7 @@
    - `setCurrentScene` never answers. It has worked when `obsSceneChanged` comes.
    - Scenes and sources share their names. An order for a scene that is called
      like a source does nothing.
+   - When a scene gets another name, nobody hears of it.
    - In a dock everything is there, but nothing ever answers.
    - At its start nobody tells a page whether it is on air, only when that
      changes.
@@ -26,6 +27,8 @@ const OLDEST = 111;
 const MAY_SWITCH = 4;
 /** How long (ms) an answer may take. */
 const PATIENCE = 1500;
+/** So often (ms) we have a look whether changing the scene would work. */
+const LOOK = 5000;
 
 /**
  * Which browser this is.
@@ -42,7 +45,8 @@ export function aboutBrowser(agent) {
  * How OBS is doing, for `useStore`. It is only listened to as long as somebody is subscribed.
  * @param {Window} [win]
  * @returns {{get: () => {inside: boolean, version: ?string, old: boolean, hidden: boolean, onAir: boolean},
- *   subscribe: (changed: () => void) => () => void, showScene: (name: string) => Promise<boolean>}}
+ *   subscribe: (changed: () => void) => () => void, showScene: (name: string) => Promise<boolean>,
+ *   watchScenes: (names: string[], tell: (lacks: ?string) => void) => () => void}}
  *   `inside` = this page is in OBS, `hidden` = nobody can see it, not even in the preview, `onAir` = a stream is running,
  *   and this page is in its picture
  */
@@ -126,6 +130,26 @@ export function watchObs(win = window) {
         win.setTimeout(over, PATIENCE, false);
         obs.setCurrentScene(name);
       });
+    },
+    /**
+     * Would it work with these scenes? `tell` hears every few seconds what is missing: the "rights" that only the
+     * streamer can give, one of the "scenes", or null = nothing. As long as OBS says nothing about it, neither do we.
+     * @returns {() => void} enough of it
+     */
+    watchScenes(names, tell) {
+      let on = true;
+      const look = async () => {
+        const level = await ask("getControlLevel");
+        const there = level >= MAY_SWITCH ? await ask("getScenes") : [];
+        if (!on || level === null || !there) return;
+        tell(level < MAY_SWITCH ? "rights" : names.every((name) => there.includes(name)) ? null : "scenes");
+      };
+      const id = win.setInterval(look, LOOK);
+      look();
+      return () => {
+        on = false;
+        win.clearInterval(id);
+      };
     },
   };
 }

@@ -28,7 +28,7 @@ import HostLook from "./HostLook.jsx";
 import Picture from "./Picture.jsx";
 import { PATIENCE, noteOf, sceneOf } from "./broadcast.js";
 import { useLeaving } from "./picture/useLeaving.js";
-import { showScene, useObs } from "./picture/useObs.js";
+import { showScene, useObs, watchScenes } from "./picture/useObs.js";
 import "./picture/picture.css";
 
 /** After so long (ms) without a word, the scenery is there alone. (It may be the wrong edition's, so not at once.) */
@@ -62,6 +62,7 @@ function useLook({ show, edition }) {
 /**
  * OBS changes its scene along with the cards, if the host wants it to. Only when that happens before our eyes: a page
  * that has just been loaded, or that has lost the host, leaves everything as the streamer has it.
+ * @returns {?("rights"|"scenes")} what it takes for that, and isn't there: OBS drops such an order without a word
  */
 function useScenes(room) {
   const { show, present, mine } = room;
@@ -76,6 +77,14 @@ function useScenes(room) {
     before.current = covered;
     if (isNews && wanted.current) showScene(covered ? wanted.current.cover : wanted.current.game);
   }, [covered]);
+
+  const [lacks, setLacks] = useState(null);
+  const { game, cover } = scenes ?? {};
+  useEffect(() => {
+    const names = [game, cover].filter(Boolean);
+    return names.length ? watchScenes(names, setLacks) : setLacks(null);
+  }, [game, cover]);
+  return lacks;
 }
 
 /** Does somebody sit in front of this very page? In a picture that only goes on to viewers, nobody touches anything. */
@@ -128,11 +137,11 @@ function OnAir({ code }) {
   const { edition } = useEdition();
   const look = useLook(room);
   const lost = useLost(alive);
-  useScenes(room);
+  const lacks = useScenes(room);
 
   // The host's lamp says how this picture is doing. (`inside` = in OBS: it may also be open in any other browser.)
   const sound = show?.sound === "picture" && !isUpright(w, h);
-  useEffect(() => tellHost({ inside, onAir, hidden, sound }), [tellHost, inside, onAir, hidden, sound]);
+  useEffect(() => tellHost({ inside, onAir, hidden, sound, lacks }), [tellHost, inside, onAir, hidden, sound, lacks]);
 
   const [silence, setSilence] = useState(false);
   useEffect(() => {

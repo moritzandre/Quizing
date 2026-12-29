@@ -211,15 +211,15 @@ function SceneName({ label, name, onTake }) {
   );
 }
 
-/** OBS changes to another scene when a break begins, and back. */
-function Scenes({ settings, set }) {
+/** OBS changes to another scene when a break begins, and back. If it can't, the picture says why (`lacks`). */
+function Scenes({ settings, set, lacks }) {
   const { t } = useI18n();
   const { scenes } = settings;
   return (
     <Row
       icon={MonitorPlay}
       title={t("show.studio.scenes")}
-      value={t(scenes.on ? "show.studio.scenes.value" : "show.studio.scenes.off")}
+      value={t(`show.studio.scenes.${!scenes.on ? "off" : lacks ? "stuck" : "value"}`)}
     >
       <Switch
         title={t("show.studio.scenes.on")}
@@ -238,7 +238,8 @@ function Scenes({ settings, set }) {
             />
           ))}
         </div>
-        <p className={HOW}>{t("show.studio.scenes.allow")}</p>
+        <div role="status">{lacks && <Notice>{t(`show.studio.scenes.no.${lacks}`)}</Notice>}</div>
+        {lacks !== "rights" && <p className={HOW}>{t("show.studio.scenes.allow")}</p>}
         <p className={HOW}>{t("show.studio.scenes.once")}</p>
       </Fold>
     </Row>
@@ -318,7 +319,7 @@ function Reset({ set, room }) {
  */
 export default function More({ studio, i, slim = false }) {
   const { t } = useI18n();
-  const { settings, set, snapshot, show, room, chats } = studio;
+  const { settings, set, snapshot, show, room, chats, picture } = studio;
   return (
     <Card id="more" i={i} title={t("show.studio.more")}>
       <div className={`grid gap-x-8 ${slim ? "" : "md:grid-cols-2"}`}>
@@ -329,7 +330,7 @@ export default function More({ studio, i, slim = false }) {
           <Delays chats={chats} snapshot={snapshot} show={show} />
         </div>
         <div>
-          <Scenes settings={settings} set={set} />
+          <Scenes settings={settings} set={set} lacks={picture.lacks} />
           <Style />
           <Links room={room} />
           <Reset set={set} room={room} />

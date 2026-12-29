@@ -374,13 +374,17 @@ export const STUDIO = {
     "show.studio.scenes": "Scenes in OBS",
     "show.studio.scenes.off": "by hand",
     "show.studio.scenes.value": "change by themselves",
+    "show.studio.scenes.stuck": "don't change yet",
     "show.studio.scenes.on": "OBS changes scenes by itself",
     "show.studio.scenes.how":
       "One for the game, one for breaks and ads. The names have to be the same as in OBS, and no source may be called like a scene.",
     "show.studio.scenes.game": "Scene for the game",
     "show.studio.scenes.cover": "Scene for breaks",
     "show.studio.scenes.allow":
-      "For that, OBS has to give the picture “Advanced access”: “Properties” of the source, “Page permissions”.",
+      "The picture needs a permission for that: “Properties” of the source, “Page permissions”, “Advanced access to OBS”.",
+    "show.studio.scenes.no.rights":
+      "OBS doesn't let the picture change scenes yet: “Properties” of the source, “Page permissions”, “Advanced access to OBS”.",
+    "show.studio.scenes.no.scenes": "There is no scene with one of these names in OBS. Capitals count as well.",
     "show.studio.scenes.once": "Such a change goes on air at once, in Studio Mode as well.",
     "show.studio.style": "Look and language",
     "show.studio.style.how": "The picture looks like this page and speaks its language.",
@@ -430,6 +434,7 @@ export const STUDIO = {
     "show.studio.notice.silent": "{name} doesn't hear us yet.",
     "show.studio.notice.notReady": "{name} hasn't tried the buzzer yet.",
     "show.studio.notice.picture": "The picture isn't in OBS yet. You can start anyway.",
+    "show.studio.notice.scenes": "OBS doesn't change its scenes by itself yet.",
 
     "show.studio.over": "End the show?",
     "show.studio.over.how":
@@ -820,13 +825,18 @@ export const STUDIO = {
     "show.studio.scenes": "Szenen in OBS",
     "show.studio.scenes.off": "von Hand",
     "show.studio.scenes.value": "wechseln von allein",
+    "show.studio.scenes.stuck": "wechseln noch nicht",
     "show.studio.scenes.on": "OBS wechselt die Szenen von allein",
     "show.studio.scenes.how":
       "Eine fürs Spiel, eine für Pausen und Werbung. Die Namen müssen genauso heißen wie in OBS, und keine Quelle darf heißen wie eine Szene.",
     "show.studio.scenes.game": "Szene fürs Spiel",
     "show.studio.scenes.cover": "Szene für Pausen",
     "show.studio.scenes.allow":
-      "Dafür muss OBS dem Bild „Erweiterten Zugriff“ geben: „Eigenschaften“ der Quelle, „Seitenberechtigungen“.",
+      "Dafür braucht das Bild eine Erlaubnis: „Eigenschaften“ der Quelle, „Seitenberechtigungen“, „Erweiterter Zugriff auf OBS“.",
+    "show.studio.scenes.no.rights":
+      "OBS lässt das Bild noch keine Szenen wechseln: „Eigenschaften“ der Quelle, „Seitenberechtigungen“, „Erweiterter Zugriff auf OBS“.",
+    "show.studio.scenes.no.scenes":
+      "Eine Szene, die so heißt, gibt es in OBS nicht. Auch Groß- und Kleinschreibung zählt.",
     "show.studio.scenes.once": "So ein Wechsel geht sofort auf Sendung, auch im Studio-Modus.",
     "show.studio.style": "Aussehen und Sprache",
     "show.studio.style.how": "Das Bild sieht aus wie diese Seite und spricht ihre Sprache.",
@@ -876,6 +886,7 @@ export const STUDIO = {
     "show.studio.notice.silent": "{name} hört uns noch nicht.",
     "show.studio.notice.notReady": "{name} hat den Buzzer noch nicht probiert.",
     "show.studio.notice.picture": "Das Bild ist noch nicht in OBS. Starten geht trotzdem.",
+    "show.studio.notice.scenes": "OBS wechselt die Szenen noch nicht von allein.",
 
     "show.studio.over": "Show beenden?",
     "show.studio.over.how":

@@ -370,7 +370,7 @@ describe("pictures in OBS", () => {
   it("are counted, and not mixed up with one that is open in some other browser", () => {
     const door = open();
     door.hear({ type: "screen", inside: false }, obs("window"));
-    expect(door.get().picture).toEqual({ there: true, onAir: false, inObs: 0, seen: null });
+    expect(door.get().picture).toEqual({ there: true, onAir: false, inObs: 0, lacks: null, seen: null });
     door.hear({ type: "screen", inside: true }, obs("a"));
     door.hear({ type: "screen", inside: true }, obs("b"));
     expect(door.get().picture).toMatchObject({ inObs: 2, seen: clock });
@@ -380,7 +380,22 @@ describe("pictures in OBS", () => {
     clock += SCREEN_LIFE + 1;
     door.hear({ type: "screen", inside: false }, obs("window"));
     door.tick();
-    expect(door.get().picture).toEqual({ there: true, onAir: false, inObs: 0, seen: then });
+    expect(door.get().picture).toEqual({ there: true, onAir: false, inObs: 0, lacks: null, seen: then });
+  });
+
+  it("say why OBS can't change its scenes, as long as none of them can", () => {
+    const door = open();
+    const hear = (id, lacks) => {
+      door.hear({ type: "screen", inside: true, lacks }, obs(id));
+      return door.get().picture.lacks;
+    };
+    expect(hear("a", "rights")).toBe("rights");
+    expect(told).toHaveLength(1);
+    expect(hear("a", "scenes")).toBe("scenes");
+    expect(told).toHaveLength(2);
+    expect(hear("b", null)).toBe(null); // (a second one, and this one may)
+    expect(hear("b", "rights")).toBe("rights"); // (the latest knows best)
+    expect(hear("b", undefined)).toBe(null);
   });
 
   it("can't say anything else", () => {

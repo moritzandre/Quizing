@@ -60,7 +60,10 @@ const message =
 
 /** What somebody may say who isn't in, by the kind of their link. (Pictures needn't be let in.) */
 const OUTSIDE = {
-  picture: { screen: message({ ...SCREEN, inside: yesNo, onAir: yesNo, hidden: yesNo }) }, // (`inside` = in OBS)
+  // (`inside` = in OBS, `lacks` = what it takes to change its scenes)
+  picture: {
+    screen: message({ ...SCREEN, inside: yesNo, onAir: yesNo, hidden: yesNo, lacks: like(/^(rights|scenes)$/) }),
+  },
   stage: {}, // the picture on a guest's own stream only looks on
   guest: { knock: message(CARD), leave: message({}) },
   helper: { knock: message({ name: CARD.name }), leave: message({}) },
