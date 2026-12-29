@@ -539,7 +539,7 @@ const LOOKS = {
         at: [
           [0, 0.93, 0.64, 0.1],
           [1, 0.42, 0.6, 0.2],
-          [1, 0.04, 0.6, 0.2],
+          [1, 0.04, 0.67, 0.2], // (lower than its twin: on a phone they meet, and would look like a hedge)
           [2, 0.46, 0.18],
         ],
         speed: 0.8,
