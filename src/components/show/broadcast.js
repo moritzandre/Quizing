@@ -30,8 +30,8 @@ const GUESSES = ["number", "slider", "map"];
  * What the picture is about.
  * @param {object} room what usePresenterRoom returns
  * @param {boolean} [lost] the host has been gone for longer than `PATIENCE`
- * @returns {"boarding"|"launch"|"game"|"break"|"ads"|"thanks"} "boarding" = everybody is getting ready. As long as
- *   nothing is known at all, it looks like that, too
+ * @returns {"boarding"|"launch"|"game"|"break"|"ads"|"thanks"|"survey"} "boarding" = everybody is getting ready. As
+ *   long as nothing is known at all, it looks like that, too. "survey" = the host asks the chat something
  */
 export function sceneOf({ present, live, launching, show }, lost = false) {
   const card = show?.cover?.card;

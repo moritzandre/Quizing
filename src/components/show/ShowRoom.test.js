@@ -251,6 +251,18 @@ describe("what the viewers see", () => {
     await e.it.leave();
   });
 
+  it("says whose chat plays along, for itself or together with its streamer", async () => {
+    const cast = async (guestChats) => {
+      const e = await evening({ settings: { guestChats } });
+      const [, frame] = e.heard("pushShow").at(-1);
+      await e.it.leave();
+      return frame.cast.map(({ name, chat, together }) => name + (chat ? " (chat)" : "") + (together ? " + chat" : ""));
+    };
+    expect(await cast("own")).toEqual(["Mira", "Mira's chat (chat)", "tom", "tom's chat (chat)", "eva"]);
+    expect(await cast("team")).toEqual(["Mira + chat", "tom + chat", "eva"]);
+    expect(await cast("off")).toEqual(["Mira", "Mira's chat (chat)", "tom", "eva"]);
+  });
+
   it("is everybody who is there, before the game begins", async () => {
     const e = await evening();
     const [, lobby] = e.heard("pushPresent").at(-1);

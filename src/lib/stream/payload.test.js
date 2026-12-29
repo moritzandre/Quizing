@@ -23,6 +23,7 @@ const STATE = {
       host: true,
       asks: true,
       chat: false,
+      together: false,
       cam: null,
     },
     {
@@ -34,17 +35,19 @@ const STATE = {
       host: true,
       asks: false,
       chat: true,
+      together: false,
       cam: null,
     },
     {
       id: "k3v0",
       name: "Tom",
-      channel: null,
+      channel: "tom",
       color: "#f43f5e",
       emoji: "cow",
       host: false,
       asks: false,
       chat: false,
+      together: true,
       cam: "a8_Xk2",
     },
   ],
@@ -142,6 +145,8 @@ const HOST = {
 describe("what a show says in its room", () => {
   it("arrives as it was sent, every field of it", () => {
     expect(travel(showState, STATE)).toEqual(STATE);
+    const survey = { card: "survey", until: 1798000000000, question: "Which game?", seconds: 60, people: 12 };
+    expect(travel(showState, { ...STATE, cover: { ...survey, top: ["rude"] } }).cover).toEqual(survey);
     expect(travel(showLive, LIVE)).toEqual(LIVE);
     expect(travel(showNames, NAMES)).toEqual(NAMES);
     expect(travel(showHost, HOST)).toEqual(HOST);

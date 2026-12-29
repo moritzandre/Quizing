@@ -113,7 +113,8 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
     const theirs = guestAt(id)?.channel;
     const channel = chat || (mine ? settings.channel : theirs === settings.channel ? null : theirs);
     const cam = settings.cameras === "all" && settings.cams === "ninja" ? guestAt(id)?.cam : null;
-    return { id, name, color, emoji, channel, cam, host: mine, chat: isChat({ id, chat }) };
+    const own = isChat({ id, chat });
+    return { id, name, color, emoji, channel, cam, host: mine, chat: own, together: !!chat && !own };
   };
   const host = hostSits(rules) ? [] : [{ ...face(hostOf(settings, { t, edition })), asks: true }];
   const frame = useSame(

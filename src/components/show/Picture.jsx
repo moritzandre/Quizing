@@ -26,6 +26,7 @@ import Countdown from "../Countdown.jsx";
 import { useWindowSize } from "../useWindowSize.js";
 import ChatLine from "./ChatLine.jsx";
 import StageFrame from "./StageFrame.jsx";
+import SurveyCard from "./SurveyCard.jsx";
 import { camerasOf, sceneOf, tilesOf } from "./broadcast.js";
 import Boarding from "./picture/Boarding.jsx";
 import Credits, { AFTER } from "./picture/Credits.jsx";
@@ -36,10 +37,12 @@ import PartyTile from "./picture/PartyTile.jsx";
 import Pause from "./picture/Pause.jsx";
 import Scenery from "./picture/Scenery.jsx";
 import TopBand from "./picture/TopBand.jsx";
+import { PLACE } from "./picture/cards.js";
 import { crownAt, crownOnCard, kindOf } from "./picture/tiles.js";
 import { useLeaving } from "./picture/useLeaving.js";
 import { useMoment } from "./picture/useMoment.js";
 import { useNewPlace } from "./picture/useNewPlace.js";
+import { useNow } from "./picture/useNow.js";
 import { useObs } from "./picture/useObs.js";
 import { useSteps } from "./picture/useSteps.js";
 import "./picture/picture.css";
@@ -71,6 +74,17 @@ function RehearsalSign({ right }) {
       </span>
       <span className="qn-air-tape w-7" />
     </p>
+  );
+}
+
+/** The host asks the chat something, for a round that is still to be made. */
+function Survey({ room: { show, hostNow }, upright }) {
+  const { question, until, seconds, people } = show.cover;
+  const left = Math.max(0, Math.ceil((until - useNow(hostNow)) / 1000));
+  return (
+    <div className="absolute" style={PLACE[upright ? "upright" : "wide"]}>
+      <SurveyCard question={question} left={left} seconds={seconds} people={people} />
+    </div>
   );
 }
 
@@ -220,6 +234,8 @@ export default function Picture({ room, lost = false }) {
           <div key={key} data-leaving={leaving} className="qn-air-card absolute inset-0">
             {key === "boarding" ? (
               <Boarding room={room} upright={upright} />
+            ) : key === "survey" ? (
+              <Survey room={room} upright={upright} />
             ) : (
               <Pause room={room} card={key} upright={upright} />
             )}

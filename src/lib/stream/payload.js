@@ -57,7 +57,18 @@ const signs = (raw) => (Array.isArray(raw) ? raw.slice(0, 8).map((sign) => str(s
 /** What a chat has answered: an option, a number, a field of the map, or words that were right. */
 const answer = (raw) => (typeof raw === "number" && Number.isFinite(raw) ? raw : str(raw).slice(0, 60) || null);
 
-const cover = (raw) => (COVERS.includes(raw?.card) ? { card: raw.card, until: numOrNull(raw.until) } : null);
+/** What lies over the picture: one of the cards, or what the host asks the chat right now (components/show/SurveyCard.jsx). */
+const cover = (raw) => {
+  const until = numOrNull(raw?.until);
+  if (raw?.card !== "survey") return COVERS.includes(raw?.card) ? { card: raw.card, until } : null;
+  return {
+    card: "survey",
+    until,
+    question: text(90)(raw.question),
+    seconds: count(raw.seconds),
+    people: count(raw.people),
+  };
+};
 
 /* ---- the messages ---- */
 
@@ -83,7 +94,8 @@ export const showState = form({
       emoji: sprite,
       host: yes, // the host, or the host's own chat
       asks: yes, // the host only asks, and isn't among those who score
-      chat: yes,
+      chat: yes, // nobody but a chat
+      together: yes, // a streamer whose chat plays along, both in one row
       cam: like(/^[A-Za-z0-9_]{1,64}$/), // an id of VDO.Ninja, never an address: null = the camera lies under the page
     }),
   ),

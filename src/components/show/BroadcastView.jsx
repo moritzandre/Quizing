@@ -67,7 +67,8 @@ function useLook({ show, edition }) {
  */
 function useScenes(room) {
   const { show, present, mine } = room;
-  const covered = show && present ? !["game", "launch"].includes(sceneOf(room)) : null;
+  // (what the chat is asked in between has to be seen as well)
+  const covered = show && present ? !["game", "launch", "survey"].includes(sceneOf(room)) : null;
   const before = useRef(null);
   const scenes = mine === HOST_DEVICE ? show?.scenes : null; // (a guest who streams has scenes of their own)
   const wanted = useRef(scenes);
