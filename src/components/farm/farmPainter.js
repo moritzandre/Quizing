@@ -55,16 +55,13 @@ import { portrait } from "./farmProps.js";
 import { bathe, paintSky, scatterStars } from "./farmSky.js";
 import { gatherStorm } from "./farmStorm.js";
 import { appleTree } from "./farmTree.js";
-import { furnish, lampsOf, paintGround, parkingOf, ruler, washingDay, yardFence } from "./farmYard.js";
+import { furnish, lampsOf, paintGround, parkingOf, ruler, sizeOf, washingDay, yardFence } from "./farmYard.js";
 
 const MARGIN = 16;
 
 /** Sizes and lines everything else goes by. */
 function plan(W, H, season, night) {
-  const u = Math.min(W, H);
-  const wide = W > u * 1.25;
-  // on a wide screen the buildings leave the middle free, however high the window is
-  const k = clamp(wide ? Math.min(u / 270, W / 480) : u / 270, 0.72, 1.6);
+  const { u, wide, k } = sizeOf(W, H);
   const w = W + MARGIN * 2;
   const noise = valueNoise(seeded(12), 64);
   const part = (x) => (x - MARGIN) / W;
@@ -237,7 +234,7 @@ function* paintMill(scene) {
   const tower = mill({ ...scene, k });
   const to = ruler(scene);
   const [left, top] = wide
-    ? [to.x("r434") - tower.ox, to.v(167) - tower.oy]
+    ? [to.x("r442") - tower.ox, to.v(170) - tower.oy] // (with the sky behind the weathercock on the barn)
     : [to.x("r438") - tower.ox, to.v(214) - tower.oy];
   const far = (look.air.hills || 0) * (wide ? 0.75 : 0.55);
   const lamps = tower.places.windows.map((p) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2, r: 12 * k, power: 0.6 }));
@@ -518,8 +515,8 @@ function* paint(scene) {
   scene.stars = night ? scatterStars(scene, look.stars || 0) : [];
   scene.clouds = [];
   const thunder = night && season.key === "wheat";
-  for (const [i, [cw, ch, kind]] of (look.clouds?.shapes || []).entries()) {
-    const shape = yield* shapeCloud(cw * k, ch * k, kind, 60 + i * 7 + season.key.length);
+  for (const [i, [cw, ch, kind, seed = 60 + i * 7 + season.key.length]] of (look.clouds?.shapes || []).entries()) {
+    const shape = yield* shapeCloud(cw * k, ch * k, kind, seed);
     const { tones, dim } = look.clouds;
     scene.clouds.push({ picture: dressCloud(shape, tones, dim), lit: thunder && dressCloud(shape, FLASH) });
     yield;
@@ -572,7 +569,7 @@ function* paint(scene) {
  * - `yard`: the row house and barn stand on; `path` [[x, y] …] from the lower edge to the gate
  * - `pasture` {x, y, w, deep}: free ground for grazing, behind `fence` {x, y, w, high} with its `gate` [x, y] (there is
  *   no fence on a phone, where the pasture is in front of the barn)
- * - `pond` {x, y, rx, ry} and `jetty` [x, y]
+ * - `pond` {x, y, rx, ry} and `jetty` [x, y] (on a phone there is no water: rx and ry are 0)
  * - `house` {windows, lanterns, chimneys, roof, sill, sill2, door, steps, nest, post}, `barn` {door, windows, lanterns,
  *   hoist, vane, bell, silo, nests, perches}, `tree` {crown {x, y, rx, ry}, trunk, hole, swing, branch, ladder, perches}
  * - `pickets` [[x, y] …] the heads of the white fence, `scarecrow` {x, y, high, perches}, `swing`, `washing`, `lamps`

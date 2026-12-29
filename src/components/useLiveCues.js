@@ -63,7 +63,7 @@ export function useLiveCues({ present, live, launching, lockedBy, misses }, { lo
     before.current = now;
     // (An intro flies there itself, but it can be cut short; and to the first one, everybody has just flown.)
     if (now.at !== was?.at && (now.stage !== "intro" || (was && beforeStart(was.stage))))
-      emitCue("here", { n: waiting ? DEPARTURE : now.ri });
+      emitCue("here", { n: waiting ? DEPARTURE : now.ri, over: now.stage === "end" });
     else if (!gate && now.stage === "intro" && now.at !== was?.at) emitCue(was ? "warp" : "here", { n: now.ri });
     if (!was) return; // tuning in is not an event
 

@@ -11,7 +11,8 @@
 
    Art is painted in fat pixels, but the canvas is finer than that: a show
    may place things on `1 / sub` of an art pixel, so they glide instead of
-   hopping. A device that can't keep up gets a coarser canvas.
+   hopping. A device that can't keep up gets a coarser canvas. If it was only
+   busy with something else for a while, it gets the finer one back.
    ==================================================================== */
 
 import { onCue } from "../../lib/cues.js";
@@ -21,7 +22,11 @@ import { clamp, makeCanvas } from "./pixelTools.js";
 export const MIN_FRAME = 9;
 /** Slower than this (ms per frame, over a whole sample) and the canvas gets coarser. */
 const TOO_SLOW = 25;
+/** As fast as this, and it may be worth trying the finer one again (a television in Europe has a frame every 20 ms). */
+const FAST = 21;
 const SAMPLE = 80; // frames
+/** So much later a frame may come while the show has something else to do as well: that is one frame missed. */
+const EXCUSED = 16;
 
 const isNight = () => document.documentElement.classList.contains("dark");
 export const wantsStill = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -43,6 +48,8 @@ export const artPixel = (w, h) => clamp(Math.round(Math.min(w, h) / 270), 2, 5);
  *   nothing is painted yet, or motion is reduced. True when the picture has to be another one now.
  * @param {(scenery: object) => () => void} [show.pose] Reduced motion: arrange one good
  *   still picture; returns the undo.
+ * @param {() => boolean} [show.isBusy] It has something else to do right now that will soon be over, so its frames may
+ *   take a little longer than usual.
  * @returns {{ attach: (canvas: HTMLCanvasElement) => () => void, repaint: () => void, dissolve: (seconds?: number) => void }}
  *   `dissolve` = the show is somewhere else from the next frame on: that comes up through the picture of now.
  */
@@ -57,6 +64,8 @@ export function createStage(show) {
   let coarser = 0; // how often the canvas had to get coarser
   let frames = 0;
   let spent = 0;
+  let easy = 0; // how many samples in a row were fast …
+  let patience = 2; // … and how many it takes until the finer canvas gets another chance
 
   const top = () => layers[layers.length - 1];
 
@@ -121,14 +130,23 @@ export function createStage(show) {
     });
   };
 
-  /** Give up some finesse when whole samples of frames come too late. */
+  /** Give up some finesse when whole samples of frames come too late, and get it back when they don't any more. */
   const watchSpeed = (ms) => {
     if (ms > 250) return; // the tab was asleep
-    spent += ms;
-    if (++frames < SAMPLE) return;
-    if (spent / frames > TOO_SLOW && top().sub > 1) coarser += 1;
+    spent += show.isBusy?.() ? ms - EXCUSED : ms;
+    if (++frames < SAMPLE && spent < SAMPLE * TOO_SLOW) return;
+    const mean = spent / frames;
     frames = 0;
     spent = 0;
+    easy = mean < FAST ? easy + 1 : 0;
+    if (mean > TOO_SLOW && top().sub > 1) {
+      coarser += 1;
+      // a device that is nowhere near isn't asked again, and any other less and less often
+      patience = mean > TOO_SLOW * 2 ? Infinity : patience * 3;
+    } else if (coarser && easy >= patience) {
+      coarser -= 1;
+      easy = 0;
+    }
   };
 
   const tick = (now) => {

@@ -125,7 +125,7 @@ export function* plantBeds(scene) {
     const kinds = new Map(own.map(({ crop }) => [crop, null]));
     for (const crop of kinds.keys()) kinds.set(crop, inLight(fruitPicture(crop), colours, light + 0.12));
     const heap = own.length ? HEAP.map(([dx, up], i) => ({ dx, up, fruit: kinds.get(own[i % own.length].crop) })) : [];
-    scene.crates.push({ x, y, picture, heap, n: own.length, got: 0, last: -9 });
+    scene.crates.push({ x, y, picture, heap, n: own.length, got: 0, last: -9, late: side * 0.12 });
     yield;
   }
   // and on their way there they fly through the light of the lanterns
@@ -160,6 +160,8 @@ const BEST = [
   ["pumpkin", "radish", "cabbage", "strawberry", "melon", "hellebore", "carrot", "mushroom"],
   ["corn", "grape", "sunflower", "leek", "tomato", "wheat", "pea", "sprouts"],
 ];
+/** By night the lanterns on the garlands shine on all of it, at least so much (of LIGHTS). */
+const LANTERNS = 2;
 
 /**
  * The beds as they are at the harvest festival: with one of everything next to each other, all of it ripe.
@@ -168,22 +170,21 @@ const BEST = [
  * @returns {Generator<void, {plants: object[], front: object[]}>} See plantBeds(), and `front` in farmPainter.js.
  */
 export function* plantFeast(v) {
-  const { beds, W, margin, weather, colours, front } = v;
+  const { beds, W, H, k, margin, weather, colours, front, night } = v;
   const rnd = seeded(98);
   const grown = new Map();
   const plants = [];
   let n = 0;
   for (const bed of beds) {
-    const aside = bed.x + bed.w / 2 - margin - W / 2; // how far to the right of the middle
-    const back = beds.every((b) => b.y >= bed.y || Math.sign(b.x - margin - W / 2) !== Math.sign(aside));
-    const kinds = BEST[+(back && Math.abs(aside) > W * 0.3)]; // high ones only where they don't hide the houses
+    const aside = Math.abs(bed.x + bed.w / 2 - margin - W / 2) > W * 0.3;
+    const kinds = BEST[+(aside && bed.y < H - 9 * k)]; // high ones behind the others, and where they don't hide the houses
     let x = bed.x;
     for (;;) {
       const crop = kinds[n++ % kinds.length];
       const apart = apartOf(v, crop);
       if (x + apart > bed.x + bed.w + apart * 0.3) break;
       const y = bed.y + Math.floor(rnd() * 2.6);
-      const light = lightStep(v, x + apart / 2, y);
+      const light = Math.max(night ? LANTERNS : 0, lightStep(v, x + apart / 2, y));
       const key = `${crop} ${light}`;
       if (!grown.has(key)) {
         const ripe = inLight(cropPicture(crop, RIPE, weather), colours, light / LIGHTS);
@@ -315,25 +316,25 @@ function drawPlant(ctx, v, g, p, now, ox, oy) {
   if (!still) crumbs(ctx, v, x, y, t - p.since, snap);
 }
 
-/** The harvest: the crates come down from somewhere, and what is ripe jumps in. */
-function drawHarvest(ctx, v, { t, snap }, ox, oy) {
-  const { garden: g, crates: all, plants, fruits, k } = v;
-  if (!g.harvest) return;
-  const age = t - g.harvest;
-  for (const [side, c] of all.entries()) {
-    const fall = clamp((age - side * 0.12) / 0.3, 0, 1);
-    if (!fall) continue;
-    const y =
-      c.y + oy - snap((1 - fall * fall) * 46 * k + hop(age - side * 0.12 - 0.3, 0.2) * 4 + hop(t - c.last, 0.1));
-    const x = c.x + ox;
-    for (const { dx, up, fruit } of c.heap.slice(0, Math.ceil((c.got / c.n) * c.heap.length)))
-      ctx.drawImage(fruit, x + dx - (fruit.width >> 1), y - up - (fruit.height >> 1));
-    ctx.drawImage(c.picture, x - (c.picture.width >> 1), y - c.picture.height + 1);
-  }
+/** A crate: when the harvest begins, it comes down from somewhere, and then it fills up. */
+function drawCrate(ctx, v, c, { t, snap }, ox, oy) {
+  const age = t - v.garden.harvest - c.late;
+  const fall = clamp(age / 0.3, 0, 1);
+  if (!fall) return;
+  const x = c.x + ox;
+  const y = c.y + oy - snap((1 - fall * fall) * 46 * v.k + hop(age - 0.3, 0.2) * 4 + hop(t - c.last, 0.1));
+  for (const { dx, up, fruit } of c.heap.slice(0, Math.ceil((c.got / c.n) * c.heap.length)))
+    ctx.drawImage(fruit, x + dx - (fruit.width >> 1), y - up - (fruit.height >> 1));
+  ctx.drawImage(c.picture, x - (c.picture.width >> 1), y - c.picture.height + 1);
+}
+
+/** Whatever is ripe jumps into them. */
+function drawFruits(ctx, v, { t, snap }, ox, oy) {
+  const { garden: g, crates, plants, fruits, k } = v;
   for (const p of plants) {
     const f = (t - leavesAt(g, p)) / FLIGHT;
     if (f < 0 || f > 1) continue;
-    const { x, y } = all[p.crate];
+    const { x, y } = crates[p.crate];
     const picture = fruits[p.crop][Math.floor(f * 5) % 4];
     const from = p.y - 6;
     const px = p.x + (x - p.x) * f;
@@ -346,7 +347,9 @@ function drawHarvest(ctx, v, { t, snap }, ox, oy) {
 export function drawFront(ctx, v, now, ox, oy) {
   const turn = now.t * 0.7 + Math.sin(now.t * 0.31) * 0.6 + now.turned * 2;
   const { front, garden } = v.feast || v;
+  const crates = v.garden.harvest ? [...v.crates].sort((a, b) => a.y - b.y) : [];
   for (const p of front) {
+    while (crates[0]?.y < p.y) drawCrate(ctx, v, crates.shift(), now, ox, oy);
     if (!isSeen(now, p.left + ox, (p.picture || p.sway[0]).width)) continue;
     if (p.crop) drawPlant(ctx, v, garden, p, now, ox, oy);
     else {
@@ -354,5 +357,6 @@ export function drawFront(ctx, v, now, ox, oy) {
       ctx.drawImage(picture, p.left + ox, p.top + oy);
     }
   }
-  drawHarvest(ctx, v, now, ox, oy);
+  for (const c of crates) drawCrate(ctx, v, c, now, ox, oy);
+  if (v.garden.harvest) drawFruits(ctx, v, now, ox, oy);
 }
