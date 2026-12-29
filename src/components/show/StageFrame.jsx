@@ -45,6 +45,9 @@ const CLOCK = ["qn-beat", ".qn-beat"];
     and lists, and on a phone there is no room for one that is so long. */
 const LEAST = 648;
 
+/** So long (ms) it may take until there is something to see in there. Then it is loaded once more, and has twice as long. */
+const PATIENCE = 10_000;
+
 /** Where something in the frame is on this page, however much that is scaled. */
 function placeIn(frame, selector) {
   const it = frame?.contentDocument?.querySelector(selector)?.getBoundingClientRect();
@@ -92,6 +95,7 @@ export default function StageFrame(props) {
   const dark = useNight();
   const frame = useRef(null);
   const [ready, setReady] = useState(false);
+  const [tries, setTries] = useState(0);
   const [rain, setRain] = useState(0);
   const [box, width] = useElementWidth();
 
@@ -126,8 +130,16 @@ export default function StageFrame(props) {
       failed: (what) => asks.current?.failed?.(what),
     }),
   );
-  useLayoutEffect(() => feedFrame(frame.current, feed), [feed]);
+  useLayoutEffect(() => feedFrame(frame.current, feed), [feed, tries]);
   useLayoutEffect(() => feed.set(shown));
+
+  // A page stays without a part of it that hasn't come through, and a picture that goes on to viewers has nobody who loads
+  // it again. (While this page is hidden, nothing is painted in there either: that is no reason to.)
+  useEffect(() => {
+    if (ready) return;
+    const id = setInterval(() => document.hidden || setTries(tries + 1), PATIENCE * 2 ** Math.min(tries, 3));
+    return () => clearInterval(id);
+  }, [ready, tries]);
 
   useEffect(() => {
     if (sounds) ignoreMute();
@@ -144,6 +156,7 @@ export default function StageFrame(props) {
       <div ref={box} className="relative h-full w-full overflow-hidden">
         {/* (its ground is transparent as soon as it is ready, and also when it is sent off: see ghost.js) */}
         <iframe
+          key={tries}
           ref={frame}
           src={ADDRESS}
           inert
