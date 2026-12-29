@@ -3,7 +3,7 @@
    ==================================================================== */
 
 import { useState, useEffect } from "react";
-import { X, Plus, Play, UserRound, Shield, Smartphone } from "lucide-react";
+import { X, Plus, Play, RadioTower, UserRound, Shield, Smartphone } from "lucide-react";
 import {
   Avatar,
   BackButton,
@@ -29,16 +29,19 @@ import { useEdition } from "./EditionProvider.jsx";
 
 const blank = (name = "") => ({ id: uid(), name });
 const addCls = `inline-flex items-center gap-1 self-start rounded-lg px-2 py-1.5 text-sm font-medium text-stone-500 transition hover:bg-stone-100 active:scale-95 dark:text-stone-300 dark:hover:bg-stone-800 ${FOCUS}`;
+/** Does a show wait for its host meanwhile? (A rehearsal doesn't: it is over as soon as somebody leaves it.) */
+const rests = (game) => !!game?.show && !game.show.rehearsal && game.stage !== "end";
 
 /**
  * Player-entry screen shown before a game starts.
  * @param {object} props
  * @param {object} props.quiz
  * @param {number} props.n Its place on the home screen, for its picture.
+ * @param {?object} [props.game] The one that is in progress, if there is one.
  * @param {string[]} props.defaults Who played last time.
  * @param {object} props.room The useHostRoom() handle.
  */
-export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) {
+export default function SetupView({ quiz, n, game = null, defaults, room, onStart, onBack }) {
   const { t } = useI18n();
   const { edition } = useEdition();
   const [mode, setMode] = useState("solo");
@@ -167,6 +170,13 @@ export default function SetupView({ quiz, n, defaults, room, onStart, onBack }) 
   return (
     <div className="mx-auto max-w-5xl px-5 pb-16 pt-10">
       <BackButton onClick={onBack} />
+
+      {rests(game) && (
+        <p className="qn-arrive mt-4 flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-snug text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-950 dark:text-amber-100">
+          <RadioTower size={18} className="shrink-0" />
+          <span className="text-pretty">{t("setup.showRests")}</span>
+        </p>
+      )}
 
       <div
         className={`${cardCls} qn-arrive mt-4 grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-4 p-5 shadow-sm md:grid-cols-[auto_1fr_auto]`}

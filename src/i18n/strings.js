@@ -47,6 +47,8 @@ const en = {
   "setup.removePhone": "Remove {name} (a phone that is still there joins again by itself)",
   "setup.addPlayer": "Add player",
   "setup.startGame": "Start game",
+  "setup.showRests":
+    "Your show is paused while you are here. “Resume” on the home page brings it back. “Start game” ends it.",
 
   "buzzer.enable": "Enable phone buzzers",
   "buzzer.about": "Everyone plays along on their own phone: buzz in, tap answers, drop pins on the map.",
@@ -907,6 +909,8 @@ const de = {
   "setup.removePhone": "{name} entfernen (ein Handy, das noch da ist, tritt von selbst wieder bei)",
   "setup.addPlayer": "Spieler hinzufügen",
   "setup.startGame": "Spiel starten",
+  "setup.showRests":
+    "Deine Show ruht, solange du hier bist. „Fortsetzen“ auf der Startseite holt sie zurück. „Spiel starten“ beendet sie.",
 
   "buzzer.enable": "Handy-Buzzer aktivieren",
   "buzzer.about": "Alle spielen am eigenen Handy mit: buzzern, Antworten tippen, Pins auf die Karte setzen.",

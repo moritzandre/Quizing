@@ -513,6 +513,7 @@ function App() {
             <SetupView
               quiz={view.quiz}
               n={allQuizzes.findIndex((q) => q.id === view.quiz.id)}
+              game={game}
               defaults={lastPlayers}
               room={room}
               onBack={home}
