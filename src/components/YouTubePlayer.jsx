@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Film, Play, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
 import { isTimed } from "../lib/clipTime.js";
+import { ticking } from "../lib/ticker.js";
 import ClipControls from "./ClipControls.jsx";
 import ClipProblem from "./ClipProblem.jsx";
 import SongCover from "./SongCover.jsx";
@@ -46,6 +47,8 @@ function loadYouTubeAPI() {
   });
   return apiPromise;
 }
+
+const hush = (on) => import("./show/silence.js").then(({ silence }) => silence(on), console.error);
 
 /**
  * @param {object} props What MediaPlayer hands to every player, and:
@@ -83,6 +86,13 @@ export default function YouTubePlayer({
     const now = typeof p?.getCurrentTime === "function" ? p.getCurrentTime() || 0 : 0;
     return Math.max(0, now - (startRef.current || 0));
   }, []);
+  /** Trim: stop at the out-point so only the chosen clip plays (only when `end` is a real point past the start). */
+  const stopAtEnd = useCallback(() => {
+    const p = playerRef.current;
+    const out = endRef.current;
+    if (out == null || out <= (startRef.current || 0) || typeof p?.getPlayerState !== "function") return;
+    if (p.getCurrentTime() >= out && p.getPlayerState() === window.YT?.PlayerState?.PLAYING) p.pauseVideo();
+  }, []);
 
   // Everybody at once, where people play from home
   const timed = isTimed(transport);
@@ -91,8 +101,8 @@ export default function YouTubePlayer({
   const restsRef = useRef(null); // where it has been put while it is silent (it takes a while until it says so itself)
   const length = () => playerRef.current?.getDuration?.() || Infinity;
   const at = () => (playerRef.current?.getCurrentTime?.() || 0) - lo;
-  const { look, there, heard } = useClipTime({
-    ...{ ...about, transport, at, needs, slack: CLOSE, settle: 300 },
+  const { look, there, heard, refused, moved } = useClipTime({
+    ...{ ...about, transport: failed ? null : transport, at, needs, slack: CLOSE, settle: 300 },
     long: () => Math.min(end != null && end > lo ? end : Infinity, length()) - lo,
     whole: () => length() - lo,
     sounds: () => goesRef.current,
@@ -102,21 +112,22 @@ export default function YouTubePlayer({
       const is = p?.getPlayerState?.();
       const goes = goesRef.current || is !== PAUSED;
       wantedRef.current = goesRef.current = false;
-      // (a jump would make it play if it hasn't begun yet, or has come to its very end)
-      if (failed || ![PLAYING, PAUSED, BUFFERING].includes(is)) return null;
+      // (a jump would make it play if it hasn't begun yet, or has come to its very end. And as long as YouTube's script is
+      // on its way, there is no player, and none of these states has a number)
+      if (is == null || ![PLAYING, PAUSED, BUFFERING].includes(is)) return null;
       const far = Math.abs(at() - place) > CLOSE;
       restsRef.current = far ? place : at();
       if (goes) p.pauseVideo();
       if (far) p.seekTo(lo + place, true);
       return restsRef.current;
     },
-    run(place) {
+    run(place, jump) {
       const p = playerRef.current;
-      if (failed || typeof p?.playVideo !== "function") return false;
+      if (typeof p?.playVideo !== "function") return false;
       const { UNSTARTED, CUED } = window.YT.PlayerState;
       const fresh = [UNSTARTED, CUED].includes(p.getPlayerState());
       const from = restsRef.current ?? at();
-      const far = !fresh && Math.abs(from - place) > CLOSE; // (a jump before it has begun can leave it stuck)
+      const far = !fresh && (jump || Math.abs(from - place) > CLOSE); // (a jump before it has begun can leave it stuck)
       restsRef.current = null;
       goesRef.current = true;
       if (far) p.seekTo(lo + place, true);
@@ -128,6 +139,7 @@ export default function YouTubePlayer({
   useEffect(() => {
     let cancelled = false;
     let poll = null;
+    let names = null;
     const host = hostRef.current;
     retriesRef.current = 0; // fresh recovery budget whenever the source changes
     wantedRef.current = false;
@@ -173,22 +185,9 @@ export default function YouTubePlayer({
               poll = setInterval(() => {
                 const p = playerRef.current;
                 if (!p || typeof p.getCurrentTime !== "function") return;
-                const now = p.getCurrentTime() || 0;
                 setDur(p.getDuration() || 0);
                 setMuted(typeof p.isMuted === "function" ? p.isMuted() : false);
-                // Trim: stop at the out-point so only the chosen clip plays
-                // (only when `end` is a real point past the start).
-                const out = endRef.current;
-                if (
-                  out != null &&
-                  out > (startRef.current || 0) &&
-                  now >= out &&
-                  window.YT?.PlayerState &&
-                  typeof p.getPlayerState === "function" &&
-                  p.getPlayerState() === window.YT.PlayerState.PLAYING
-                ) {
-                  p.pauseVideo();
-                }
+                stopAtEnd();
               }, 60);
             },
             onStateChange: (e) => {
@@ -204,6 +203,7 @@ export default function YouTubePlayer({
               if (e.data === YTP.PLAYING) heard();
               if ([YTP.PLAYING, YTP.PAUSED, YTP.ENDED].includes(e.data)) goesRef.current = e.data === YTP.PLAYING;
             },
+            onAutoplayBlocked: () => !cancelled && refused(),
             onError: () => {
               if (cancelled) return;
               // Recover once before giving up: a clip whose start point sits past
@@ -225,11 +225,19 @@ export default function YouTubePlayer({
             },
           },
         });
+        // As soon as YouTube's script knows the video's title, it writes it on the frame, for screen readers: that's the
+        // answer, long before anybody has heard a note. So whatever it writes there goes away again.
+        const frame = playerRef.current.getIframe();
+        const untitle = () => frame.title && frame.removeAttribute("title");
+        names = new MutationObserver(untitle);
+        names.observe(frame, { attributeFilter: ["title"] });
+        untitle();
       })
       .catch(() => !cancelled && setFailed(true));
 
     return () => {
       cancelled = true;
+      names?.disconnect();
       if (poll) clearInterval(poll);
       const p = playerRef.current;
       playerRef.current = null;
@@ -242,7 +250,7 @@ export default function YouTubePlayer({
       }
       if (host) host.innerHTML = "";
     };
-  }, [videoId, start, look, there, heard]);
+  }, [videoId, start, look, there, heard, refused, stopAtEnd]);
 
   /** Go on from here, or start `again`; so does a clip that has been played to its end. */
   const play = (again = false) => {
@@ -283,8 +291,25 @@ export default function YouTubePlayer({
   }, [volume, ready]);
 
   const playing = state === "playing";
+  // (Behind other windows a page is slow to notice that. Where people play from home, a slice ends for all of them at once.)
+  useEffect(() => {
+    if (playing && timed) return ticking(60, stopAtEnd);
+  }, [playing, timed, stopAtEnd]);
+  // Nor is the browser to tell somebody at home what they hear (see show/silence.js): from when the host starts it.
+  const secret = timed && !onTransport;
+  useEffect(() => {
+    if (secret) hush(true);
+  }, [secret, playing]);
+  useEffect(() => {
+    if (secret) return () => hush(false);
+  }, [secret]);
+
   // operated here, or by way of the transport, so that other screens follow
   const toggle = () => (onTransport ? onTransport(playing ? "pause" : "play") : playing ? pause() : play());
+  const seek = (s) => {
+    playerRef.current?.seekTo(lo + s, true);
+    moved(s);
+  };
   const toggleMute = () => {
     const p = playerRef.current;
     if (!p) return;
@@ -312,7 +337,7 @@ export default function YouTubePlayer({
       length={Math.max(0, (end && end > lo ? end : dur) - lo)}
       onToggle={toggle}
       onRestart={() => (onTransport ? onTransport("restart") : play(true))}
-      onSeek={timed ? undefined : (s) => playerRef.current?.seekTo(lo + s, true)} // (nobody else would jump along)
+      onSeek={timed ? undefined : seek} // (nobody else would jump along)
       muted={muted}
       onMute={toggleMute}
     />
@@ -337,7 +362,7 @@ export default function YouTubePlayer({
   return (
     <div className="overflow-hidden rounded-2xl border border-stone-200 bg-black shadow-sm dark:border-stone-800">
       <div className="relative aspect-video w-full">
-        <div ref={hostRef} className="absolute inset-0" />
+        <div ref={hostRef} className="absolute inset-0" aria-hidden />
 
         {/* Mask YouTube's title bar (top-left, shown for the first seconds of
             playback and can't be disabled) whenever the frame is visible. A
