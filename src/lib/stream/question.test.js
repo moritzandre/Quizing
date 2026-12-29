@@ -262,6 +262,16 @@ describe("a chat at the buzzer", () => {
     expect(press(time(40))).toBeNull();
   });
 
+  it("is counted with everything that had to wait, also if nobody waits for its votes any longer", () => {
+    const { one, time, vote } = table(buzzer);
+    one.buzzer(by("tom"));
+    time(14);
+    vote("a:queen");
+    one.close();
+    one.buzzer(by(null, ["tom"]));
+    expect(time(14.25).look("mia").voters).toBe(1);
+  });
+
   it("gets what the question was worth on its viewers' screens", () => {
     const { one, time, vote } = table(buzzer, { points: 40 });
     one.buzzer(by(null));
@@ -371,6 +381,18 @@ describe("a reload in the middle of a question", () => {
     expect(at.one.press("mia", 5)).toBeNull();
     at.one.buzzer({ by: null, out: [], fresh: 1 });
     expect(at.one.press("mia", 5)).toMatchObject({ said: "Queen" });
+  });
+
+  it("robs nobody at the table of the buzzer: they can press once more before a chat does", () => {
+    const at = table(buzzer);
+    at.one.buzzer({ by: null, out: [], fresh: 1 });
+    at.time(5);
+    at.vote("a:Queen");
+    at.one.buzzer({ by: "tom", out: [], fresh: 1 });
+    at.reload();
+    at.time(8).buzzer({ by: null, out: [], fresh: 1 });
+    expect(at.time(11.9).press("mia", 5)).toBeNull(); // (its viewers don't see before that it is free again)
+    expect(at.time(12).press("mia", 5)).toMatchObject({ said: "Queen" });
   });
 });
 

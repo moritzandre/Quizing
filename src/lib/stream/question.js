@@ -99,7 +99,7 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
   let isTold = false; // has the table said who has the buzzer, since this page was loaded?
   let refusedAt = -Infinity;
   let waiting = []; // what may only be a repetition: { message, login, at, vote }
-  let isStale = false; // has somebody gone whose vote has been counted already?
+  let isStale = false; // do the chats that are done have to be counted once more?
   let ready = null;
 
   for (const [login, delay, endedAt, heard] of saved?.chats ?? [])
@@ -337,14 +337,15 @@ export function openQuestion(put, chats, { isGone = () => false, now = Date.now,
      */
     buzzer({ by = null, said = null, out = [], fresh = 0, misses = null }) {
       const news = table.fresh != null && fresh > table.fresh;
-      // (a page that was loaded again has forgotten who had it, and nobody has lost it then)
-      const isFree = isTold && table.by != null && by !== table.by;
+      // (a page that was loaded again has only forgotten who had it: a chat that did gets it back at once)
+      const isFree = table.by != null && by !== table.by && (isTold || !taken);
       const wasWrong = isFree && (misses == null || misses > table.misses);
       isTold = true;
       if (wasWrong && taken) ballot.strike(taken.login, taken.said);
-      if (isFree) {
+      if (isFree && waiting.length) {
         for (const { message, login, at, vote } of waiting) ballot.take(message, login, at, vote);
         waiting = [];
+        isStale = true;
       }
       if (isFree || news) freeAt = time();
       if (by !== table.by) {
