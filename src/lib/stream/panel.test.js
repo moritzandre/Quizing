@@ -268,6 +268,13 @@ describe("the question", () => {
     expect(mayStrike(askedOf(null))).toBe(true); // (the game knows, if this page doesn't)
   });
 
+  it("is over when the podium stands, although the last one is still all that is known", () => {
+    const last = live(true, "text");
+    const end = askedOf({ ...last, stage: "end" }, askedOf(last));
+    expect(end).toMatchObject({ phase: null, put: false });
+    expect([mayStrike(end), listsSayings(show(), "host", end)]).toEqual([false, false]);
+  });
+
   it("waits for the chats before it is answered, unless somebody insists", () => {
     expect(revealWord({ closing: false, secs: 0 })).toBe("now");
     expect(revealWord({ closing: false, secs: 9 })).toBe("chatHas");

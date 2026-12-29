@@ -234,9 +234,11 @@ export const knowsAnswer = ({ plays }, where) => where === "helper" || !plays;
 export function askedOf(live, before = null) {
   if (!live) return { stage: null, phase: null, out: null, taken: false, put: true };
   const { stage = null, revealed, show, taken } = live;
-  const phase = show?.ask?.phase ?? null;
+  // (at the end of the game, all that is known of the chats is still about its last question)
+  const isAsking = stage === "question";
+  const phase = (isAsking && show?.ask?.phase) || null;
   // (within a round, all questions are answered in the same way: that is known before the chats have got the next one)
-  const usual = stage === "question" && before?.stage === stage ? before.phase : null;
+  const usual = isAsking && before?.stage === stage ? before.phase : null;
   return { stage, phase: phase ?? usual, out: !!revealed, taken: !!taken, put: phase !== null };
 }
 

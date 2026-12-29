@@ -144,6 +144,13 @@ describe("the panel of a show", () => {
           for (const live of [at("start"), question("text")]) isFine(where, data, live, lang);
   });
 
+  it("has done with the last question when the podium stands, although the page still hears about it", () => {
+    for (const where of PLACES) {
+      const page = draw(where, EVENINGS.good, { ...question("text", true), stage: "end" });
+      expect(differ(page, draw(where, EVENINGS.good, at("end"))), where).toBe(null);
+    }
+  });
+
   it("says that it is still being connected, whoever looks at it", () => {
     for (const where of PLACES) expect(words(draw(where, null, null))).toContain("connecting…");
   });
