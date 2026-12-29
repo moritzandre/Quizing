@@ -57,15 +57,17 @@ export function readChannel(raw) {
  * @param {string} login
  * @param {{link: string, rehearsal: boolean, channels: Record<string, {state: string}>}} now what the conductor knows
  *   (chats.js); of a chat that doesn't play it knows nothing, since nobody reads it
- * @param {{plays?: boolean, rests?: boolean}} [part] `plays: false` = the chat has none in this show; `rests` = it has
- *   been told to sit out until further notice
+ * @param {{plays?: boolean, rests?: boolean, later?: boolean}} [part] `plays: false` = the chat has none in this show;
+ *   `rests` = it has been told to sit out until further notice; `later` = it isn't in the game that is running, but it
+ *   will be in the next one
  * @returns {{key: string, mood: "good"|"busy"|"bad"|"idle"}} "busy" = give it a moment
  */
-export function chatNews(login, { link, rehearsal, channels }, { plays = true, rests = false } = {}) {
+export function chatNews(login, { link, rehearsal, channels }, { plays = true, rests = false, later = false } = {}) {
   if (login && !plays) return { key: "off", mood: "idle" };
   if (login && rests) return { key: "rests", mood: "idle" };
   if (rehearsal) return { key: "rehearsal", mood: "good" };
   if (!login) return { key: "none", mood: "idle" };
+  if (later) return { key: "later", mood: "idle" };
   const state = channels[login]?.state;
   if (state === "missing" || state === "suspended") return { key: state, mood: "bad" };
   if (link === "lost" || link === "refused") return { key: link, mood: "bad" };

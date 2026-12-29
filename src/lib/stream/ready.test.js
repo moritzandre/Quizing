@@ -50,6 +50,12 @@ describe("before a show", () => {
     expect(all({ guests: [guest("Tim", { channel: null })] }, { way: "guests" })).toEqual(fine);
   });
 
+  it("has nothing against a chat that plays from the next start on", () => {
+    const partOf = () => ({ plays: true, rests: false, later: true });
+    const alone = { players: [{ id: "host" }], ...lamps({}) };
+    expect(all({ partOf, ...alone }, { way: "guests", hostPlays: true })).toMatchObject({ missing: [], doubt: null });
+  });
+
   it("is only kept from starting by what a show can't do without", () => {
     expect(all({}, { channel: "" }).missing).toEqual([{ key: "channel", card: "channel" }]);
     expect(keys(all({}, { channel: "", way: "host" }).missing)).toEqual(["channel"]);

@@ -67,6 +67,10 @@ describe("how a chat is doing", () => {
     const part = (more, ...args) => chatNews("mara", now(...args), more);
     expect(part({ plays: false })).toEqual({ key: "off", mood: "idle" });
     expect(part({ rests: true }, null, "lost")).toEqual({ key: "rests", mood: "idle" });
+    // (it is read as soon as it plays)
+    expect(part({ later: true }, null)).toEqual({ key: "later", mood: "idle" });
+    expect(part({ later: true, rests: true }, null).key).toBe("rests");
+    expect(chatNews("", now(), { later: true }).key).toBe("none");
     // (nobody is made up for it either, and whoever doesn't play can't sit out)
     expect(part({ plays: false, rests: true }, null, "on", true).key).toBe("off");
     expect(chatNews("", now(), { plays: false }).key).toBe("none");

@@ -84,7 +84,13 @@ export function useStudio({ quizzes: all, show, room, game: given, last, onEnd }
   const chats = chatsToPlay(settings, guests);
   // (whoever was told to sit out in the last game does so in the next one, too)
   const resting = (room.hostShow?.chats ?? []).filter(({ state }) => state === "off").map(({ login }) => login);
-  const partOf = (login) => ({ plays: table.some(({ chat }) => chat === login), rests: resting.includes(login) });
+  const has = (players, login) => players.some(({ chat }) => chat === login);
+  // (who plays was settled when the game started: what is set here is for the next one)
+  const partOf = (login) => ({
+    plays: has(table, login),
+    rests: resting.includes(login),
+    later: !!game && !has(game.players, login),
+  });
   const players = table.filter((one) => !(isChat(one) && resting.includes(one.chat)));
 
   // Everybody in the picture, the way ShowRoom tells it.

@@ -20,7 +20,8 @@ import { useState } from "react";
 import { FlaskConical, Power, RadioTower } from "lucide-react";
 import { LanguageToggle, useI18n } from "../../i18n/I18nProvider.jsx";
 import { sentenceFor } from "../../lib/stream/ready.js";
-import { hostSits } from "../../lib/stream/studio.js";
+import { forReal } from "../../lib/stream/rundown.js";
+import { asStarted } from "../../lib/stream/studio.js";
 import Glide from "../Glide.jsx";
 import { BackButton, Button, PANE, ThemeToggle } from "../ui.jsx";
 import { useWindowSize } from "../useWindowSize.js";
@@ -51,8 +52,8 @@ const COLUMN = "flex min-w-0 flex-col gap-5";
  * @param {?object} props.game a show that has been started already
  * @param {?object} [props.last] the show's last game if it is over: its result can be copied at the end
  * @param {React.ReactNode} [props.account] a card of its own below the others (the streamer's Twitch account)
- * @param {(show: {quiz: object, players: object[], show: {way: string, hostPlays: boolean, rehearsal?: true}}) => void}
- *   props.onStart `rehearsal` = this game is over as soon as the rehearsal is
+ * @param {(show: {quiz: object, players: object[], show: object}) => void} props.onStart `show` = what is settled by that
+ *   (`asStarted` in lib/stream/studio.js). With `rehearsal` in it, this game is over as soon as the rehearsal is
  * @param {() => void} props.onResume
  * @param {() => void} props.onBack the studio stays open
  * @param {() => void} props.onEnd nobody is to come any more
@@ -67,14 +68,14 @@ export default function StudioView(props) {
   const [ending, setEnding] = useState(false);
   const [fresh, setFresh] = useState(false); // everything has just been forgotten
 
-  const how = { way: settings.way, hostPlays: hostSits(settings) };
+  const how = asStarted(settings);
   const { missing, doubt } = studio.ready;
   const lead = ({ card }) => goTo(card, { shake: true });
   /** Off we go; or to the card where something is missing without which there is no show. */
   const begin = () => {
     if (missing.length) return lead(missing[0]);
     if (rehearsal) show.rehearse(false); // (nobody goes live with made-up viewers)
-    onStart({ quiz: rundown.quiz, players, show: how });
+    onStart({ quiz: forReal(rundown.quiz), players, show: how });
   };
   // As things stand nobody could play along, or see anything? Then the first press shows that, and the second one counts.
   const [told, setTold] = useState(null);

@@ -304,7 +304,8 @@ function App() {
    * @param {object} quiz
    * @param {Array<object>} players solo players or team descriptors
    * @param {"solo"|"teams"} [mode="solo"]
-   * @param {?object} [asShow] how it is played for an audience: { way, hostPlays }
+   * @param {?object} [asShow] how it is played for an audience: what is settled by the start (`asStarted` in
+   *   lib/stream/studio.js), and `rehearsal`
    */
   const startGame = (quiz, players, mode = "solo", asShow = null) => {
     const teams = mode === "teams";
@@ -351,6 +352,14 @@ function App() {
       ...(asShow ? { show: { id: uid(), off: [], ...asShow } } : {}),
     });
     go({ name: "play" });
+  };
+
+  /** A rehearsal is over, and with it whatever was played in it: the points were made up. */
+  const afterRehearsal = () => {
+    setLastOfShow((was) => (was?.show.rehearsal ? null : was));
+    if (!gameRef.current?.show?.rehearsal) return;
+    persistGame(null);
+    if (viewRef.current.name === "play") go({ name: "studio" });
   };
 
   /** The show is over: everybody goes home, and nothing is left of the viewers. */
@@ -567,6 +576,7 @@ function App() {
             game={game?.show && (game.stage !== "end" || view.name === "play") ? game : null}
             last={ended}
             setGame={changeGame}
+            onRehearsed={afterRehearsal}
             quizzes={allQuizzes}
             page={view.name}
           />

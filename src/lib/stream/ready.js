@@ -152,7 +152,8 @@ const IN_SHORT = { anyFollower: "followers", verySlow: "slow" };
  * @param {object} now.picture see `pictureNews`; `loud` = so many of those in OBS make sounds, if the room knows
  * @param {object[]} now.guests
  * @param {object[]} now.players everybody who would score (table.js)
- * @param {(login: string) => {plays: boolean, rests: boolean}} now.partOf what a chat has to do with it, see `chatNews`
+ * @param {(login: string) => {plays: boolean, rests: boolean, later?: boolean}} now.partOf what a chat has to do with it,
+ *   see `chatNews`
  * @param {number} now.rounds how many of the quiz are left
  * @param {boolean} [now.races] there is a round in it where the chats are at the buzzer
  * @returns {{missing: Point[], look: Point[], doubt: ?Point}} `missing` = without that there is no show; `look` = worth a
@@ -230,7 +231,8 @@ export function beforeShow(now) {
   ];
 
   const canPlay = ({ login }) =>
-    ["on", "joining", "rehearsal"].includes(newsOf(login).key) && !rulesOf(login).some(({ key }) => key === "emotes");
+    ["on", "joining", "later", "rehearsal"].includes(newsOf(login).key) &&
+    !rulesOf(login).some(({ key }) => key === "emotes");
   const hasRivals = players.some((one) => !isChat(one) && one.id !== HOST_DEVICE) || chats.some(canPlay);
   const doubt = look.find(({ card }) => (cut ? card === "top" : !hasRivals && ["channel", "guests"].includes(card)));
   return { missing, look, doubt: doubt ?? null };

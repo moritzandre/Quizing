@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeGame, normalizeQuiz } from "../model.js";
 import {
   MOST_EXTRA,
+  asStarted,
   castOf,
   chatsIn,
   hostSits,
@@ -132,6 +133,19 @@ describe("the studio", () => {
       false,
       false,
     ]);
+  });
+
+  it("settles who plays when a game starts, and the game remembers it", () => {
+    const table = { way: "guests", channel: "mira", hostPlays: true, myChat: false, guestChats: "team" };
+    const settings = normalizeStudio({ ...table, name: "Mira", pay: "share", rights: ["a"] });
+    expect(asStarted(settings)).toEqual(table);
+    expect(asStarted({ ...settings, way: "host" })).toMatchObject({ way: "host", hostPlays: false });
+    const show = { id: "s", ...asStarted(settings) };
+    const quiz = { id: "q", title: "x", rounds: [] };
+    const game = normalizeGame({ id: "g", quiz, players: [{ name: "Mira" }], show });
+    const later = normalizeStudio({ name: "Mara", channel: "mara", guestChats: "off" });
+    expect(names(castOf({ ...later, ...game.show }, [guest("tom")]))).toEqual(["Mara", "TOM"]);
+    expect(castOf({ ...later, ...game.show }, [guest("tom")])[1]).toMatchObject({ id: "tom", chat: "tom" });
   });
 
   it("pays several chats for every right answer, and a single one for what most of it says", () => {

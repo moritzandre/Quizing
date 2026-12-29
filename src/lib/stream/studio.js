@@ -101,6 +101,15 @@ export const hostSits = ({ way, hostPlays }) => way === "chat" || (way === "gues
 /** Does the host's own chat play? */
 export const ownChat = ({ way, myChat, channel }) => !!channel && (way !== "guests" || myChat);
 /**
+ * What is settled when a game starts, and goes for all of it: what kind of show it is, and whose chats play. Whatever is
+ * changed in the studio meanwhile is for the next one, or people would lose their chairs in the middle of a round.
+ * @param {ReturnType<typeof normalizeStudio>} settings
+ */
+export const asStarted = (settings) => {
+  const { way, myChat, guestChats, channel } = settings;
+  return { way, hostPlays: hostSits(settings), myChat, guestChats, channel };
+};
+/**
  * Does every right answer in a chat count, and not only the one that is given most often?
  * @param {{pay: "auto"|"full"|"share"}} settings
  * @param {number} chats how many of them play

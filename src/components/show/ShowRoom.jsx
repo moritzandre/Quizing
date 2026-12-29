@@ -43,22 +43,32 @@ function useSame(thing) {
  * @param {?object} props.game the show's; null = everybody is still getting ready, or it is over
  * @param {?object} [props.last] the one that was over last
  * @param {(update: (game: object) => object) => void} props.setGame
+ * @param {() => void} props.onRehearsed a rehearsal is over: whatever was played in it goes as well
  * @param {object[]} props.quizzes the ones that this browser has
  * @param {string} props.page the one that is open: "studio", "play", or another one
  */
-export default function ShowRoom({ show, room, game, last = null, setGame, quizzes: given, page }) {
+export default function ShowRoom({ show, room, game, last = null, setGame, onRehearsed, quizzes: given, page }) {
   const { t, lang } = useI18n();
   const quizzes = useShowQuizzes(given);
   const { edition } = useEdition();
   const dark = useNight();
   const { settings, rehearsal, aux, names, channels } = useStore(show);
   const { sealed, guests, picture, cover, setCover, openShow } = room;
+  // (what was settled when a game started goes for all of it, whatever is changed in the studio meanwhile)
+  const rules = { ...settings, ...game?.show };
+
+  // What was played in a rehearsal is over with it: whoever has won there hasn't won.
+  const wasTried = [game, last].some((one) => one?.show?.rehearsal);
+  useEffect(() => {
+    if (wasTried && !rehearsal) onRehearsed();
+  }, [wasTried, rehearsal, onRehearsed]);
 
   // What the app posts in the host's chat, and the bets there, go by what happens in the game. (Only if the host has
-  // logged in, and switched it on.)
+  // logged in, and switched it on; and nothing of a rehearsal, not even in the moment when it ends.)
   const { watch } = useTwitchAccount({ extras: settings.twitch });
-  const { seconds: behind } = behindOf(settings.channel, { settings, channels });
-  useEffect(() => watch(game, { behind, rehearsal }), [watch, game, behind, rehearsal]);
+  const { seconds: behind } = behindOf(rules.channel, { settings, channels });
+  const isTrial = rehearsal || !!game?.show?.rehearsal;
+  useEffect(() => watch(game, { behind, rehearsal: isTrial }), [watch, game, behind, isTrial]);
 
   const here = page === "studio" || page === "play";
   useEffect(() => {
@@ -76,8 +86,6 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
   }, [here, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---- who is at the table ---- */
-  // (what kind of show it is can't be changed in the middle of it)
-  const { way, hostPlays } = game?.show ?? settings;
   // Which chats sit out: until further notice, so also in the next game. (That one has to be told first, and nobody may
   // get a chair in the meantime.)
   const [benched, setBenched] = useState([]);
@@ -90,7 +98,6 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
   useEffect(() => {
     if (written) setBenched(written);
   }, [written]);
-  const rules = { ...settings, way, hostPlays };
   const table = useSame(tableOf(rules, guests, { t, edition }));
   const comers = useSame(table.filter((one) => !(isChat(one) && off.includes(one.chat))));
   const running = !!game && game.stage !== "end";
@@ -110,16 +117,16 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
   const title = quiz?.title ?? "";
   const guestAt = (row) => guests.find((guest) => guest.row === row);
   const face = ({ id, name, color, emoji, chat }) => {
-    const mine = id === HOST_DEVICE || chat === settings.channel;
+    const mine = id === HOST_DEVICE || chat === rules.channel;
     const guest = guestAt(id);
     const theirs = guest?.channel;
-    const channel = chat || (mine ? settings.channel : theirs === settings.channel ? null : theirs);
+    const channel = chat || (mine ? rules.channel : theirs === rules.channel ? null : theirs);
     const cam = settings.cameras === "all" && settings.cams === "ninja" ? guest?.cam : null;
     const own = isChat({ id, chat });
     const look = { name, color, emoji };
     return { id, ...look, channel, cam, gap: guest?.gap, host: mine, chat: own, together: !!chat && !own };
   };
-  const host = hostSits(rules) ? [] : [{ ...face(hostOf(settings, { t, edition })), asks: true }];
+  const host = hostSits(rules) ? [] : [{ ...face(hostOf(rules, { t, edition })), asks: true }];
   // While the host asks the chat something, for a round that is still to be made (SurveyDialog.jsx), that lies on top of
   // everything else. Only a card that somebody puts up meanwhile lies on top of that: it is what they press when
   // something goes wrong. (The question goes on below.)
@@ -240,7 +247,7 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
     /** Whoever is sent away takes their row with them, and that of their chat. */
     const clearPlace = (guest) => {
       const others = guests.filter((one) => one !== guest);
-      const rows = rowsOf(tableOf(rules, others, { t, edition }), guest, settings.channel);
+      const rows = rowsOf(tableOf(rules, others, { t, edition }), guest, rules.channel);
       if (running) setGame((now) => rows.reduce(withoutPlayer, now));
     };
     const sendAway = (id) => {
@@ -281,7 +288,11 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
       chatDelay: ({ login, seconds }) => show.setDelay(login, seconds ?? null),
       hideName: ({ user, yes }) => show.hide(user, yes),
       forgetName: ({ user }) => show.forget(user),
-      rehearse: ({ on }) => show.rehearse(!!on),
+      rehearse({ on }) {
+        show.rehearse(!!on);
+        // (a game that hasn't begun yet can become one of the rehearsal's; none ever becomes a real one again)
+        if (on && game) setGame((now) => now && { ...now, show: { ...now.show, rehearsal: true } });
+      },
       ask(now) {
         const at = Date.now();
         if (!survey) setBelow(cover);

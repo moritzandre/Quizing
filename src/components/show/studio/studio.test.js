@@ -449,6 +449,16 @@ describe("the studio", { timeout: 60_000 }, () => {
     expect(says("after a rehearsal")).not.toContain("Zurück zur");
   });
 
+  it("says which chats only play from the next start on", () => {
+    const says = (state) => textOf(render(StudioView, setUp(state, "guests")));
+    const text = says(STATES["while the show runs"]);
+    expect(text).toContain("jonas · Chat spielt ab dem nächsten Start mit");
+    expect(text).toContain("Chat verbunden"); // (mine is in the game)
+    const other = says({ ...STATES["while the show runs"], settings: { channel: "mara_neu" } });
+    expect(other).not.toContain("Chat verbunden");
+    expect(other).not.toContain("Chat wird verbunden");
+  });
+
   it("says which chats sit out, and who hasn't got a place", () => {
     const text = (state, way) => render(StudioView, setUp(STATES[state], way));
     const [rests, crowd] = ["with chats that sit out", "with more people than places"];

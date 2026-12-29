@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SAMPLE } from "../../data/sampleQuiz.js";
 import { translate } from "../../i18n/strings.js";
 import { rundownOf } from "../../lib/stream/rundown.js";
-import { normalizeStudio } from "../../lib/stream/studio.js";
+import { asStarted, normalizeStudio } from "../../lib/stream/studio.js";
 import { using } from "../noPage.js";
 import ShowRoom from "./ShowRoom.jsx";
 import { tableOf } from "./table.js";
@@ -15,6 +15,9 @@ vi.mock("../../i18n/I18nProvider.jsx", () => ({
 }));
 vi.mock("../EditionProvider.jsx", () => ({ useEdition: () => ({ edition: "classic" }) }));
 vi.mock("../useNight.js", () => ({ useNight: () => true }));
+/** What the app posts in the host's chat goes by this. */
+const { watch } = vi.hoisted(() => ({ watch: vi.fn() }));
+vi.mock("./useTwitchAccount.js", () => ({ useTwitchAccount: () => ({ watch }) }));
 
 const person = (id, more) => ({
   ...{ id, row: id, name: id, role: "guest", standing: "in", invited: true, left: false, channel: id },
@@ -40,8 +43,12 @@ async function evening({ settings, game, ...start } = {}) {
     ears.forEach((hear) => hear());
   };
   const show = {
-    ...notes("cast drop hide forget rehearse setDelay"),
+    ...notes("cast drop hide forget setDelay"),
     cover: (card) => void said.push(["covered", card]),
+    rehearse(yes) {
+      said.push(["rehearse", yes]);
+      tell({ rehearsal: yes });
+    },
     set: (patch) => tell({ settings: normalizeStudio({ ...snapshot.settings, ...patch }) }),
     get: () => snapshot,
     subscribe(hear) {
@@ -84,12 +91,15 @@ async function evening({ settings, game, ...start } = {}) {
     const [now, setNow] = useState({ ...first, game: null, ...start });
     set = setNow;
     const { page, game, last, ...rest } = now;
-    ShowRoom({ show, setGame, game, last, page, quizzes: [SAMPLE], room: { ...room, ...rest } });
+    // (what App.jsx does then)
+    const onRehearsed = () => patch(({ game }) => ({ last: null, game: game?.show.rehearsal ? null : game }));
+    ShowRoom({ show, setGame, onRehearsed, game, last, page, quizzes: [SAMPLE], room: { ...room, ...rest } });
     return now;
   });
   const begin = (id, more) => ({
     ...{ id, quiz: SAMPLE, mode: "solo", stage: "question", ri: 0, qi: 0, revealed: false, hintsShown: 1 },
-    ...{ awarded: {}, used: {}, tile: null, guesses: {}, show: { id: "s", way: "guests", hostPlays: true, off: [] } },
+    ...{ awarded: {}, used: {}, tile: null, guesses: {} },
+    show: { id: "s", off: [], ...asStarted(snapshot.settings) },
     players: tableOf(snapshot.settings, it.now.guests, page).map((one) => ({ ...one, score: 10 })),
     ...more,
   });
@@ -111,7 +121,10 @@ async function evening({ settings, game, ...start } = {}) {
   };
 }
 
-beforeEach(() => void vi.stubGlobal("document", { title: "Quiz Night" }));
+beforeEach(() => {
+  vi.stubGlobal("document", { title: "Quiz Night" });
+  watch.mockClear();
+});
 afterEach(() => void vi.unstubAllGlobals());
 
 describe("who is at the table", () => {
@@ -163,6 +176,30 @@ describe("who is at the table", () => {
     const e = await evening({ game: true, guests: said });
     const [, { guests }] = e.heard("pushHostShow").at(-1);
     expect(guests.map(({ ready }) => ready)).toEqual([true, true, false]);
+    await e.it.leave();
+  });
+
+  it("was settled when the game started: what is changed in the studio is for the next one", async () => {
+    const e = await evening({ game: "one", settings: { guestChats: "off" } });
+    const channels = () =>
+      e
+        .heard("pushShow")
+        .at(-1)[1]
+        .cast.map(({ channel }) => channel);
+    expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "eva"]);
+    e.heard();
+    const change = { guestChats: "own", hostPlays: false, channel: "mara", name: "Mara" };
+    await e.tell({ settings: normalizeStudio({ ...START, ...change }) });
+    expect(e.rows()).toEqual(["Mara", "Mara's chat", "tom", "eva"]); // (a better name counts at once)
+    expect(channels()).toEqual(["mira", "mira", "tom", null]);
+    await e.change({ guests: [TOM, EVA, person("ben")] });
+    expect(e.rows()).toEqual(["Mara", "Mara's chat", "tom", "eva", "ben"]);
+    await e.press("dismiss", { id: "ben" });
+    expect(e.rows()).toEqual(["Mara", "Mara's chat", "tom", "eva"]);
+
+    await e.change({ game: e.begin("two") });
+    expect(e.rows()).toEqual(["Mara's chat", "tom", "tom's chat", "eva"]);
+    expect(channels()).toEqual(["mara", "mara", "tom", "tom", null]); // (the host only asks)
     await e.it.leave();
   });
 
@@ -440,6 +477,57 @@ describe("what the chat was asked", () => {
     await e.change({ game: null });
     await e.tell({ rehearsal: false });
     expect(e.extra()).toEqual(["a"]);
+    await e.it.leave();
+  });
+});
+
+describe("a rehearsal", () => {
+  const REHEARSED = { rehearsal: true };
+  const onAir = (e) => e.it.now.cover?.card ?? null;
+
+  it("takes the game that was played in it along, wherever that has got to", async () => {
+    const e = await evening({ settings: { quizId: SAMPLE.id } });
+    const play = (stage, id = "one") => {
+      const { show, ...game } = e.begin(id, { stage });
+      return e.change({ page: "play", game: { ...game, show: { ...show, ...REHEARSED } } });
+    };
+    for (const stage of ["start", "question", "end"]) {
+      await e.tell(REHEARSED);
+      await play(stage);
+      expect(e.it.now.game).toMatchObject({ stage });
+      await e.tell({ rehearsal: false });
+      expect(e.it.now.game).toBe(null);
+    }
+    // the host's chat doesn't hear a word of it, not even in the last moment
+    const heard = watch.mock.calls.filter(([game]) => game);
+    expect(heard.map(([{ stage }]) => stage)).toEqual(["start", "question", "end"]);
+    expect(heard.every(([, how]) => how.rehearsal)).toBe(true);
+    await e.it.leave();
+  });
+
+  it("thanks nobody once it is over", async () => {
+    const e = await evening({ settings: { quizId: SAMPLE.id } });
+    await e.tell(REHEARSED);
+    const { show, ...game } = e.begin("one", { stage: "end" });
+    await e.change({ last: { ...game, show: { ...show, ...REHEARSED } } });
+    expect(onAir(e)).toBe("thanks"); // (that is how it would be)
+    await e.tell({ rehearsal: false });
+    expect(onAir(e)).toBe(null);
+    await e.it.leave();
+  });
+
+  it("leaves a real game alone, and one that is rehearsed from its start on doesn't become a real one", async () => {
+    const e = await evening();
+    await e.change({ page: "play", game: e.begin("one", { stage: "start" }) });
+    await e.tell({ settings: normalizeStudio(START) });
+    expect(e.it.now.game.id).toBe("one");
+    expect(watch.mock.calls.at(-1)[1].rehearsal).toBe(false);
+
+    await e.press("rehearse", { on: true });
+    expect(e.it.now.game).toMatchObject({ id: "one", show: REHEARSED });
+    await e.press("rehearse", { on: false });
+    expect(e.it.now.game).toBe(null);
+    expect(e.heard("rehearse").map(([, yes]) => yes)).toEqual([true, false]);
     await e.it.leave();
   });
 });

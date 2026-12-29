@@ -413,12 +413,15 @@ export const isChat = (player) => !!player?.chat && player.id === chatDevice(pla
  * watches these rounds, and a host who runs them sees all the answers.
  */
 export const takesTurns = (player) => !isChat(player) && player?.id !== HOST_DEVICE;
+/** What a channel is called in its address. */
+const LOGIN = /^[a-z0-9_]{1,25}$/;
 /** Ids that only the host's page gives away. Whoever goes by one of them in the network is lying. */
 export const isReserved = (deviceId) => deviceId === HOST_DEVICE || str(deviceId).startsWith(chatDevice(""));
 
 /**
- * How a show is played (untrusted). null = this is a game in somebody's living room. `off` = the chats that sit out until
- * further notice (their logins).
+ * How a show is played (untrusted). null = this is a game in somebody's living room. What was settled when it started
+ * goes for all of it (`asStarted` in lib/stream/studio.js). `off` = the chats that sit out until further notice (their
+ * logins); `rehearsal` = it is over as soon as the rehearsal is.
  */
 const normalizeShow = (raw) =>
   raw && typeof raw === "object" && str(raw.id)
@@ -426,7 +429,11 @@ const normalizeShow = (raw) =>
         id: raw.id,
         way: ["guests", "host"].includes(raw.way) ? raw.way : "chat",
         hostPlays: !!raw.hostPlays,
+        myChat: raw.myChat !== false,
+        guestChats: ["team", "off"].includes(raw.guestChats) ? raw.guestChats : "own",
+        channel: LOGIN.test(str(raw.channel)) ? raw.channel : "",
         off: strings(raw.off).filter(Boolean).slice(0, 20),
+        ...(raw.rehearsal === true ? { rehearsal: true } : {}),
       }
     : null;
 
@@ -1423,7 +1430,7 @@ export function normalizeGame(raw) {
       if (p?.color) player.color = str(p.color);
       if (p?.emoji) player.emoji = str(p.emoji);
       if (p?.profileId) player.profileId = str(p.profileId); // links the entity to a persistent player profile
-      if (/^[a-z0-9_]{1,25}$/.test(str(p?.chat))) player.chat = p.chat; // the channel whose chat plays for it
+      if (LOGIN.test(str(p?.chat))) player.chat = p.chat; // the channel whose chat plays for it
       return player;
     }),
     ri: num(raw.ri, 0),
