@@ -168,15 +168,14 @@ const BEST = [
  * @returns {Generator<void, {plants: object[], front: object[]}>} See plantBeds(), and `front` in farmPainter.js.
  */
 export function* plantFeast(v) {
-  const { beds, W, margin, weather, colours, front } = v;
+  const { beds, W, H, k, margin, weather, colours, front } = v;
   const rnd = seeded(98);
   const grown = new Map();
   const plants = [];
   let n = 0;
   for (const bed of beds) {
-    const aside = bed.x + bed.w / 2 - margin - W / 2; // how far to the right of the middle
-    const back = beds.every((b) => b.y >= bed.y || Math.sign(b.x - margin - W / 2) !== Math.sign(aside));
-    const kinds = BEST[+(back && Math.abs(aside) > W * 0.3)]; // high ones only where they don't hide the houses
+    const aside = Math.abs(bed.x + bed.w / 2 - margin - W / 2) > W * 0.3;
+    const kinds = BEST[+(aside && bed.y < H - 9 * k)]; // high ones behind the others, and where they don't hide the houses
     let x = bed.x;
     for (;;) {
       const crop = kinds[n++ % kinds.length];

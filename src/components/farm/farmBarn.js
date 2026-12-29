@@ -36,7 +36,20 @@ import { glazed, icicles, lanternAt, workshop } from "./farmHouse.js";
 /** How many pictures of the sails there are for a quarter of a turn (after that they look the same again). */
 export const SAIL_STEPS = 45;
 
-const VANE = ["    r    ", " r rr    ", "rr rrr  r", "rrrrrrrrr", " rrrrrr r", "  rrrr   ", "   y     ", "   y     "];
+/** The weathercock looks to where the wind comes from. */
+const VANE = [
+  "  c       k  ",
+  " ccc    kkkk ",
+  " kkk   kk  kk",
+  "ykkkk kkk k k",
+  "  kkkkkkkkk  ",
+  "  kkkkkkkk   ",
+  "   kkkkkk    ",
+  "    kkkk     ",
+  "      y      ",
+  " yyyyyyyyyyy ",
+  "      y      ",
+];
 
 /** Somebody has painted the pride of the farm on the silo … */
 const CARROT = [
@@ -317,7 +330,7 @@ export function* barn({ k, night, season, white }) {
   outline(bent.sheet, true);
   // the vane goes on afterwards, it is thin
   const [vx, vy] = places.vane;
-  print(bent.sheet, VANE, vx - 4, vy - 7, { r: M.coal + 1, y: M.yellow + 2 });
+  print(bent.sheet, VANE, vx - 6, vy - 10, { k: M.coal + 3, c: M.red + 2, y: M.yellow + 2 });
   return { ...shop, sheet: bent.sheet, places };
 }
 
