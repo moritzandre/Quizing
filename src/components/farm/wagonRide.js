@@ -40,12 +40,14 @@ const DAWN = 10.12;
 const HOME = LAND + 0.4;
 
 /**
- * How long painting in advance may hold up a frame (ms): while everybody waits, when they are on their way already, and
- * when a slow device gets into difficulties. (Many frames that take a bit longer are better than one that stands still.)
+ * How long painting in advance may hold up a frame: while everybody waits, when they are on their way already, and when a
+ * slow device gets into difficulties. (Many frames that take a bit longer are better than one that stands still.)
+ * So many ms, or such a part of the time between two frames if that is more: a device with few frames also takes longest
+ * to paint, and a few ms in each of them would never be enough.
  */
-const ASIDE = 4;
-const SOON = 8;
-const LATE = 24;
+const ASIDE = [4, 0.25];
+const SOON = [8, 0.25];
+const LATE = [24, 0.5];
 /** How much of it is done in one go (ms). */
 const PORTION = 2;
 
@@ -142,9 +144,9 @@ export function createFlight(fx, wagon) {
     while (jobs.length && performance.now() < until) if (jobs[0].next().done) jobs.shift();
   };
 
-  const patience = ({ country }, t) => {
-    if (since === null) return ASIDE;
-    return country.late(t) ? LATE : SOON;
+  const patience = ({ country }, t, dt) => {
+    const [least, part] = since === null ? ASIDE : country.late(t) ? LATE : SOON;
+    return Math.max(least, dt * 1000 * part);
   };
 
   /** The country, the way through it, and what still has to be painted: for this size and theme. */
@@ -289,7 +291,10 @@ export function createFlight(fx, wagon) {
       wagon.lands(since + LAND * 1000);
     },
 
-    /** They have arrived, and the wagon comes to rest by itself. The country is let go until the next game. */
+    /**
+     * They have arrived, and the wagon comes to rest by itself; or the quiz goes on somewhere else, and nobody rides at
+     * all. The country is let go until the next game.
+     */
     leave() {
       since = slot = trip = ahead = null;
     },
@@ -333,7 +338,7 @@ export function createFlight(fx, wagon) {
       if (t < LAND) wagon.stir(fx, stateAt(t, own, now), dt, scenery);
       else wagon.emit(fx, farm.valley, now, dt);
       if (t < TIMES.slips[0]) tryLanding(own, farm);
-      if (t < IN_SIGHT && !ahead) work(own, performance.now() + patience(own, t));
+      if (t < IN_SIGHT && !ahead) work(own, performance.now() + patience(own, t, dt));
     },
 
     /**

@@ -485,6 +485,18 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
     expect(worst).toBeLessThan(45);
   });
 
+  it("and where frames are rare, painting takes its part of the time, so that it is finished before they set off", () => {
+    goHome();
+    effort = 1;
+    show(SCREENS.phone);
+    gather(8);
+    play(50, 6);
+    cue("launch");
+    let worst = 0;
+    play(IN_SIGHT, 6, () => (worst = Math.max(worst, spent)));
+    expect(worst).toBeLessThan(10); // (that is only what it takes to look at the clock now and then)
+  });
+
   it("the ride begins again if the host comes back, and can be cut short", () => {
     show(UPRIGHT);
     goHome();
@@ -545,6 +557,21 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
     expect(far(play(3), parked)).toBeLessThan(SAME);
     cue("warp", { n: 4 });
     expect(far(play(4), parked)).toBeLessThan(SAME);
+  });
+
+  it("whoever goes on with a game doesn't wait for a season because of a station that nobody will see", () => {
+    goHome();
+    effort = 6;
+    show(WIDE);
+    play(20); // (now the station for the next game is being painted once more)
+    resume(5);
+    play(40);
+    const { dataset } = document.documentElement;
+    const before = dataset.season;
+    let waited = 0;
+    cue("warp", { n: 1 });
+    for (; dataset.season === before && waited < 20; waited += 0.1) play(0.1);
+    expect(waited).toBeLessThan(2); // (a gust that can begin at once is in the middle of the picture by then)
   });
 
   it("the ride goes on in another size and by night, but not after a visit to another edition", () => {

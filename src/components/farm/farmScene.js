@@ -45,9 +45,12 @@ import { TIMES } from "./rideRoad.js";
 import { seasonAt } from "./seasons.js";
 import { createFlight } from "./wagonRide.js";
 
-/** How long the painting may hold up a frame (ms): while nobody waits for it, and when it is needed now. */
-const ASIDE = 3;
-const URGENT = 9;
+/**
+ * How long the painting may hold up a frame: while nobody waits for it, and when it is needed now. So many ms, or such a
+ * part of the time between two frames if that is more (a device with few frames also takes longest to paint).
+ */
+const ASIDE = [3, 0.18];
+const URGENT = [9, 0.35];
 /** How long there are fireworks when somebody has won (seconds). */
 const FIREWORKS = 9;
 
@@ -65,6 +68,7 @@ let late = null; // the rehearsal of a valley that had to be there at once
 let gust = null;
 let restless = 0; // how hard the wind blows while it waits for a picture
 let party = null; // somebody has won: {feast, job, since}, see celebrate()
+let pace = 0; // ms from the last frame to this one
 
 // what fireworks are made of on a farm: petals, straw and leaves
 const particles = createParticles(["#ffb9d1", "#fff3dc", "#ffd76a", "#fda048", "#ee5445", "#96d352", "#c49bee"]);
@@ -107,6 +111,9 @@ function* rehearse(v) {
   }
   yield* wagon.rehearse(ctx, v);
 }
+
+/** Until when something may be painted in this frame (performance.now()). */
+const within = ([least, part]) => performance.now() + Math.max(least, pace * part);
 
 /** Goes on with something that is done in portions until a moment (performance.now()). @returns {boolean} It is done. */
 function goOn(job, until) {
@@ -189,10 +196,10 @@ function travel({ n = 0, home, over } = {}, opens = false) {
   if (was === "road" || goal === "road") {
     stage.dissolve();
     ride.wait(); // if they are on their way, they don't get any further
-    if (goal !== "road") ride.leave();
     way = scenery;
     gust = null;
   }
+  if (goal !== "road") ride.leave(); // nobody needs it before the next game
   let how = "midway"; // somebody tunes in
   if (goal === "home") how = "home";
   else if (goal === "road" || (was === "road" && !n))
@@ -212,17 +219,18 @@ function paintAhead(atOnce) {
   if (coming && valley?.night === wanted().night && coming.round === round && !gust) return change(valley);
   if (!coming && (gust || ride.flying)) return; // nothing may hold up the gust, or the ride
   if (!coming && late) {
-    if (goOn(late, performance.now() + ASIDE)) late = null;
+    if (goOn(late, within(ASIDE))) late = null;
     return;
   }
   if (!coming && party) return celebrate();
-  if (!coming && place === "home") return ride.prepare(scenery, performance.now() + ASIDE); // the next quiz begins there
+  if (!coming && place === "home") return ride.prepare(scenery, within(ASIDE)); // the next quiz begins there
+  if (!coming && ride.busy) return; // the way to the first round comes before the second round
   prepare(coming ? coming.round : round + 1);
   if (atOnce) next.ready = next.finish();
   else if (!next.ready) {
     // (while everybody waits for the ride, there is time enough for the end of it)
     const waited = coming && !gust && (place !== "road" || ride.flying);
-    next.ready = next.work(performance.now() + (waited ? URGENT : ASIDE));
+    next.ready = next.work(within(waited ? URGENT : ASIDE));
   }
   // (a gust has to be over before the next one comes, and before night falls)
   if (!coming || !next.ready || (gust && (coming.windy || !coming.how))) return;
@@ -285,7 +293,7 @@ function depart() {
 
 /** Night falls at the station, or day breaks, as soon as it is painted that way. (On the way there nobody has time.) */
 function dusk() {
-  if (!ride.prepare(scenery, performance.now() + URGENT)) return;
+  if (!ride.prepare(scenery, within(URGENT))) return;
   stage.dissolve(0.9);
   way = scenery;
   // and it is another valley that they will come to
@@ -315,7 +323,7 @@ function invite() {
 
 /** One step further with the preparations. When all is ready, and the harvest is in, the feast begins. */
 function celebrate() {
-  if (party.job && goOn(party.job, performance.now() + ASIDE)) party.job = null;
+  if (party.job && goOn(party.job, within(ASIDE))) party.job = null;
   if (party.job || party.since || !isHarvested(valley, now.t)) return;
   party.since = now.t;
   openFeast(valley, party.feast, now);
@@ -413,12 +421,13 @@ const stage = createStage({
   },
   step(_, dt) {
     now.t += dt;
+    pace = dt * 1000;
     // a slow look around: what is near moves more than what is far away
     now.cam.x = Math.sin(now.t * 0.11) * 0.55;
     now.cam.y = Math.sin(now.t * 0.07) * 0.12 - 0.12;
     if (gust?.over(now.t)) gust = null;
     if (!leaving) paintAhead();
-    else if (ride.prepare(scenery, performance.now() + URGENT)) depart();
+    else if (ride.prepare(scenery, within(URGENT))) depart();
     restless += ((coming?.windy ? 0.5 : 0) - restless) * (1 - Math.exp(-dt * 4));
     now.gust = gust || restless > 0.01 ? blows : null;
     setGust(now.gust && ((part) => blows(part * scenery.W)));
