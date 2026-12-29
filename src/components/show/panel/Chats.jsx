@@ -21,6 +21,7 @@ import Sayings from "./Sayings.jsx";
 import { useLeft } from "./clocks.js";
 import { KEY, SMALL, TONES } from "./looks.js";
 import { Careful, Dot, Fold, Part, Small } from "./pieces.jsx";
+import { useCover } from "./useCover.js";
 import { useKept } from "./useKept.js";
 
 /** Nobody is further behind than this (s). */
@@ -96,7 +97,7 @@ function Delay({ chat: { login, delay, measured }, act }) {
   );
 }
 
-/** @param {{chat: object, data: object, only: boolean, asked: boolean, act: Function}} props `only` = there is no other */
+/** @param {{chat: object, data: object, only: boolean, asked: boolean, act: Function}} props `only` = the only one */
 function Chat({ chat, data, only, asked, act }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
@@ -155,7 +156,7 @@ function Chat({ chat, data, only, asked, act }) {
   );
 }
 
-/** Nobody gets anything for this question. That is said once more afterwards, because it can't be seen anywhere else. */
+/** Nobody gets anything for this question. That is said once more afterwards: it can't be seen anywhere else. */
 function Strike({ asked, act }) {
   const { t } = useI18n();
   const [struck, setStruck] = useState(false);
@@ -199,6 +200,7 @@ export default function Chats({ data, where, asked, question, act }) {
   const isAsked = asked.phase !== null || asked.stage === null; // (or we don't know)
   const only = chats.length === 1;
   const hasSayings = listsSayings(data, where, asked);
+  const { covered } = useCover(where, asked);
   return (
     <Part
       icon={MessagesSquare}
@@ -206,6 +208,7 @@ export default function Chats({ data, where, asked, question, act }) {
       aside={
         <>
           <span
+            aria-hidden={!secs}
             className={`tabular-nums text-stone-500 transition-opacity duration-300 dark:text-stone-400 ${secs ? "" : "opacity-0"}`}
           >
             {t("show.panel.secs", { n: secs })}
@@ -233,7 +236,7 @@ export default function Chats({ data, where, asked, question, act }) {
           <Chat key={chat.id} chat={chat} data={data} only={only} asked={isAsked} act={act} />
         ))}
       </ul>
-      <Fold open={hasSayings}>{hasSayings && <Sayings data={data} asked={asked} act={act} />}</Fold>
+      <Fold open={hasSayings}>{hasSayings && <Sayings {...{ data, asked, covered, question, act }} />}</Fold>
       <Strike asked={asked} act={act} />
     </Part>
   );

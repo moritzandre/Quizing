@@ -17,7 +17,7 @@ import { FlaskConical, LoaderCircle } from "lucide-react";
 import "../../i18n/show/panel.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { beforeStart } from "../../lib/model.js";
-import { askedOf, isUnderWay, knocksOf, peopleOf } from "../../lib/stream/panel.js";
+import { isUnderWay, knocksOf, peopleOf } from "../../lib/stream/panel.js";
 import Glide from "../Glide.jsx";
 import { Button, cardCls } from "../ui.jsx";
 import { useClickGuard } from "../useClickGuard.js";
@@ -31,6 +31,7 @@ import Troubles from "./panel/Troubles.jsx";
 import Viewers from "./panel/Viewers.jsx";
 import { BOXES, KEY } from "./panel/looks.js";
 import { Careful } from "./panel/pieces.jsx";
+import { useAsked } from "./panel/useAsked.js";
 import { useTroubles } from "./panel/useTroubles.js";
 
 /** So many things that aren't pressing are said at once. */
@@ -39,15 +40,15 @@ const NOTES = 2;
 function Panel({ data, names, act, where, live, status, now, question, answer, controls, points }) {
   const { t } = useI18n();
   const isHost = where === "host";
-  const asked = askedOf(live);
+  const { asked, data: answered } = useAsked(live, data);
   const { bad, others, putAway } = useTroubles(data, { status, where });
   const knocks = knocksOf(data, where);
   const people = peopleOf(data, where);
   const guests = people.filter(({ role }) => role === "guest");
   const mods = people.filter(({ role }) => role === "helper");
 
-  // Whenever something comes or goes, everything below it moves: a click that is on its way was meant for something else.
-  // (The box with the breaks doesn't move, so it isn't in here.)
+  // Whenever something comes or goes, everything below it moves: a click that is on its way was meant for something
+  // else. (The box with the breaks doesn't move, so it isn't in here.)
   const guard = useClickGuard(
     [...bad, ...others, ...knocks].map(({ id }) => id).join() +
       [people.length, asked.phase, asked.out, data.rehearsal, names?.first?.length],
@@ -85,7 +86,14 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
           )}
           {controls}
           {data.chats.length > 0 && (
-            <Chats key="chats" data={data} where={where} asked={asked} question={live?.qKey || data.answer} act={act} />
+            <Chats
+              key="chats"
+              data={answered}
+              where={where}
+              asked={asked}
+              question={live?.qKey || data.answer}
+              act={act}
+            />
           )}
           {points}
           {guests.length > 0 && <People key="guests" kind="guests" people={guests} act={act} />}
@@ -106,17 +114,17 @@ function Panel({ data, names, act, where, live, status, now, question, answer, c
 /**
  * @param {object} props
  * @param {?object} props.data `host.show` (lib/stream/payload.js); null = the show is still being opened
- * @param {?{mine: object[], first: object[], talk?: object[]}} [props.names] the conductor's, only on the host's own page
+ * @param {?{mine: object[], first: object[], talk?: object[]}} [props.names] the conductor's, only on the host's page
  * @param {(action: string, args: object) => void} props.act does it, see the table in the design: "cover", "admit", …
  * @param {"host"|"helper"|"dock"} props.where beside the host's game, on a helper's page, or in the host's own OBS
  * @param {?{stage: string, revealed: boolean, show: ?object, qKey?: string, taken?: boolean}} [props.live] what is said
- *   about the question in the message `live`, and whether somebody has the buzzer (`taken`). Without it, some things are
- *   there that only make sense at another moment
+ *   about the question in the message `live`, and whether somebody has the buzzer (`taken`). Without it, some things
+ *   are there that only make sense at another moment
  * @param {string} [props.status] of this page's connection to the room
  * @param {() => number} [props.now] the host's clock
  * @param {boolean} [props.answer] false = the page has it somewhere else
- * @param {React.ReactNode} [props.question] What a page has besides, in the places where it belongs if there is only room
- *   for one column: the question,
+ * @param {React.ReactNode} [props.question] What a page has besides, in the places where it belongs if there is only
+ *   room for one column: the question,
  * @param {React.ReactNode} [props.controls] the buttons that lead on,
  * @param {React.ReactNode} [props.points] and the scores
  */

@@ -29,7 +29,7 @@ const LISTED_EACH = 2;
 
 const isOff = ({ state }) => state === "off";
 const isLost = ({ link }) => link === "lost" || link === "refused";
-/** So many minutes somebody must have followed a channel before they can write there; 0 = just follow it, -1 = no such rule. */
+/** So many minutes somebody must have followed a channel to write there; 0 = just follow it, -1 = no such rule. */
 const isForFollowers = ({ followers }) => followers >= 0;
 const shutsOut = (chat) => chat.emotesOnly || chat.subsOnly || isForFollowers(chat);
 
@@ -95,9 +95,9 @@ function spanOf(minutes) {
  * @param {{status?: string, where?: "host"|"helper"|"dock"}} [at] `where` = who is told: a helper can't get at the OBS
  *   of the host. (That a helper's own page is cut off, it says itself: see Helper.jsx.)
  * @returns {Array<{id: string, tone: "bad"|"warn"|"note", text: string, span: ?{unit: string, n: number}, n: number,
- *   who: string[], all: boolean, command: ?string}>} `text` = the last part of its key; `who` = which chats it is about,
- *   `all` = there are no others; `command` = what ends it, typed in that chat; `id` stays the same until there is
- *   something new about it
+ *   who: string[], all: boolean, command: ?string}>} `text` = the last part of its key; `who` = which chats it is
+ *   about, `all` = there are no others; `command` = what ends it, typed in that chat; `id` stays the same until there
+ *   is something new about it
  */
 export function troublesOf(data, { status = "connected", where = "host" } = {}) {
   const { chats, rehearsal, picture } = data;
@@ -148,8 +148,8 @@ const mayKnowOf = (where) => (one) => where === "host" || one.role === "guest";
 
 /**
  * Somebody of the same name who is in already, or has been: "that's Mia again", with another device. (Rather the one
- * who is gone at the moment, if there are several. Whoever has got past the door by themselves has a place of their own,
- * so then the other one has to be gone.)
+ * who is gone at the moment, if there are several. Whoever has got past the door by themselves has a place of their
+ * own, so then the other one has to be gone.)
  */
 function beforeOf(one, guests) {
   const same = guests.filter(
@@ -176,7 +176,7 @@ export const knocksOf = ({ guests }, where) =>
  * @param {object} data `host.show`
  * @param {string} where
  * @returns {object[]} Whoever has come in by themselves, because the door is open, has something to ask of the host:
- *   `before` as above, and `bringsChat` = the chat that they name doesn't play yet, because anybody can name any channel
+ *   `before` as above, and `bringsChat` = the chat that they name doesn't play yet: anybody can name any channel
  */
 export function peopleOf({ guests, chats }, where) {
   const inside = guests.filter((one) => !isWaiting(one)).filter(mayKnowOf(where));
@@ -216,16 +216,61 @@ export function newsOf({ role, standing, sound, ready, lag, left = false, seated
 export const knowsAnswer = ({ plays }, where) => where === "helper" || !plays;
 
 /**
+ * @typedef {object} Asked
+ * @property {?string} stage null = we don't know that, nor `phase`
+ * @property {?string} phase how the chats answer; null = they aren't asked
+ * @property {?boolean} out the answer has been given; null = we don't know that
+ * @property {boolean} taken somebody has the buzzer
+ * @property {boolean} put the chats have got this question. Until then, all that is known of them is about the last one
+ */
+
+/**
  * What is going on, as far as the panel has to know it.
  * @param {?{stage: string, revealed: boolean, show: ?object, taken?: boolean}} live the first three as in the `live`
- *   payload, `taken` = somebody has the buzzer; null = this page hasn't been told
- * @returns {{stage: ?string, phase: ?string, out: ?boolean, taken: boolean}} `phase` = how the chats answer (null = they
- *   aren't asked), `out` = the answer has been given; null = we don't know that
+ *   payload; null = this page hasn't been told
+ * @param {?Asked} [before] what was going on a moment ago
+ * @returns {Asked}
  */
-export function askedOf(live) {
-  if (!live) return { stage: null, phase: null, out: null, taken: false };
-  const phase = live.show?.ask?.phase ?? null;
-  return { stage: live.stage ?? null, phase, out: !!live.revealed, taken: !!live.taken };
+export function askedOf(live, before = null) {
+  if (!live) return { stage: null, phase: null, out: null, taken: false, put: true };
+  const { stage = null, revealed, show, taken } = live;
+  const phase = show?.ask?.phase ?? null;
+  // (within a round, all questions are answered in the same way: that is known before the chats have got the next one)
+  const usual = stage === "question" && before?.stage === stage ? before.phase : null;
+  return { stage, phase: phase ?? usual, out: !!revealed, taken: !!taken, put: phase !== null };
+}
+
+/** Everything that the chats have answered, to be compared. */
+const answersIn = ({ chats }) => JSON.stringify(chats.map(({ voters, top }) => [voters, top]));
+/** The same show, before any chat has answered. */
+const unanswered = (data) => ({
+  ...data,
+  chats: data.chats.map((chat) => ({ ...chat, voters: 0, sits: false, left: 0, top: [] })),
+});
+
+/**
+ * Keeps what the chats say with the question that it is about. The table is at the next one some seconds before they
+ * are, and until then all that is known of them is about the last one. And what is asked comes with another message
+ * than what has been answered: either of them may be the first to arrive. So what they have said goes with its
+ * question, and the same again isn't about the next one: whoever taps on "also right" means what is on their screen.
+ * @param {?Step} before what came out of this a moment ago; null = the page has just been opened
+ * @param {?object} live see `askedOf`; `qKey` = another question has another one
+ * @param {object} data `host.show`
+ * @returns {Step}
+ * @typedef {{asked: Asked, data: object, key: ?string, said: ?string, left: boolean}} Step `data` = as far as it is
+ *   about this question, `said` = what the chats have answered the last time that they were asked (null = we haven't
+ *   seen that), `left` = that was another question than this one
+ */
+export function follow(before, live, data) {
+  const asked = askedOf(live, before?.asked);
+  const key = live?.qKey ?? null;
+  const answers = answersIn(data);
+  let { said = null, left = false } = before ?? {};
+  if (before && live && !(asked.stage === "question" && key === before.key)) left = true;
+  if (said !== null && !asked.put) said = answers; // (some of it may have come late)
+  const isOurs = said === null ? asked.put : !left || (asked.put && answers !== said);
+  if (isOurs) [said, left] = [answers, false];
+  return { asked, data: isOurs ? data : unanswered(data), key, said, left };
 }
 
 /** Is there something to answer, or at any moment again? Not before the first round, and not when it's all over. */
@@ -233,13 +278,14 @@ export const isUnderWay = ({ stage }) => stage === null || !(beforeStart(stage) 
 
 /**
  * Is there a list of what the chats have typed? Where words are asked for, from the start: then it doesn't have to open
- * with the first of them. But it shows the way to the answer, so whoever guesses only gets to see it with the answer.
+ * with the first of them. (A page that hasn't been told goes by whether there are any.) But it shows the way to the
+ * answer, so whoever guesses only gets to see it with the answer.
  */
-export const listsSayings = (data, where, { phase, out }) =>
+export const listsSayings = (data, where, { stage, phase, out }) =>
   (knowsAnswer(data, where) || out === true) &&
-  (phase === "text" || phase === "buzz" || data.chats.some(({ top }) => top.length > 0));
+  (stage === null ? data.chats.some(({ top }) => top.length > 0) : phase === "text" || phase === "buzz");
 
-/** Can it be decided now that a question doesn't count? Only once it is over, and if the chats have had a part in it. */
+/** Can it be decided now that a question doesn't count? Only once it is over, and if the chats have had part in it. */
 export const mayStrike = ({ phase, out }) => out === null || (out && phase !== null);
 
 /* ---- what the chats say ---- */
@@ -255,15 +301,20 @@ export const votersOf = ({ chats }) => chats.reduce((sum, { voters }) => sum + v
  * The most frequent answers, where words are typed.
  * @param {object[]} chats of `host.show`
  * @param {{phase: ?string, out: ?boolean}} asked see `askedOf`
+ * @param {boolean} [covered] the answer is. Then nobody may read here which of them is right
  * @returns {Array<{chat: ?object, rows: Array<{key: string, said: string, votes: number, right: boolean, struck:
- *   boolean}>}>} `chat` = whose answers these are: while there is a buzzer to win, every chat has its own. Otherwise the
- *   same answer is the same for all of them
+ *   boolean}>}>} `chat` = whose answers these are: while there is a buzzer to win, every chat has its own. Otherwise
+ *   the same answer is the same for all of them
  */
-export function sayingsOf(chats, { phase, out }) {
+export function sayingsOf(chats, { phase, out }, covered = false) {
+  const toRow = ({ right, ...one }) => ({ ...one, right: right && !covered });
   if (phase === "buzz" && !out) {
     const most = chats.length > 1 ? LISTED_EACH : LISTED;
     return chats
-      .map((chat) => ({ chat, rows: chat.top.slice(0, most).map((one) => ({ ...one, key: answerKey(one.said) })) }))
+      .map((chat) => ({
+        chat,
+        rows: chat.top.slice(0, most).map((one) => toRow({ ...one, key: answerKey(one.said) })),
+      }))
       .filter(({ rows }) => rows.length);
   }
   const all = new Map();
@@ -274,7 +325,7 @@ export function sayingsOf(chats, { phase, out }) {
     else Object.assign(same, { votes: same.votes + votes, right: same.right || right, struck: same.struck && struck });
   }
   const rows = [...all.values()].sort((a, b) => b.votes - a.votes).slice(0, LISTED);
-  return rows.length ? [{ chat: null, rows }] : [];
+  return rows.length ? [{ chat: null, rows: rows.map(toRow) }] : [];
 }
 
 /** So far (share, and votes on top) one answer has to be ahead of another before they change places. */
@@ -282,7 +333,8 @@ const AHEAD = 1.15;
 
 /**
  * Puts answers in an order that somebody can read, and tap on: two that are neck and neck don't change places with
- * every vote. And as long as a hand is over them, everything stays where it is; what is new comes last, if there is room.
+ * every vote. And as long as a hand is over them, everything stays where it is; what is new comes last, if there is
+ * room.
  * @template {{key: string, votes: number}} Row
  * @param {Row[]} shown as they stand there now
  * @param {Row[]} rows the most frequent one first
@@ -309,8 +361,8 @@ export function steady(shown, rows, held = false) {
 
 /**
  * What the button says that brings the answer.
- * @param {{closing: boolean, secs: number}} now `closing` = it has been pressed, and the last votes are still coming in;
- *   `secs` = so long the chats have
+ * @param {{closing: boolean, secs: number}} now `closing` = it has been pressed, and the last votes are still coming
+ *   in; `secs` = so long the chats have
  * @returns {"now"|"chatHas"|"press"|"counting"} "chatHas" = the first press waits for them, "press" = one more doesn't
  */
 export function revealWord({ closing, secs }) {

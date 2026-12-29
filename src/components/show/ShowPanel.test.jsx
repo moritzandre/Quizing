@@ -1,5 +1,5 @@
-/* The panel, drawn in all three places and at every moment there is. There is no browser here, so nothing moves and nobody
-   can press anything. It is about what stands there, and even more about what doesn't. */
+/* The panel, drawn in all three places and at every moment there is. There is no browser here, so nothing moves and
+   nobody can press anything. It is about what stands there, and even more about what doesn't. */
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -73,7 +73,7 @@ const EVENINGS = {
 };
 
 const PHASES = ["choice", "number", "slider", "text", "map", "buzz", null];
-/** What is said about the question. (Shares and counts only travel once the answer is out. It has to be safe anyway.) */
+/** What is said about the question. (Shares and counts only travel with the answer, but it has to be safe anyway.) */
 const question = (phase, revealed = false, { first } = TRUTHS[0]) => ({
   ...{ stage: "question", revealed, qKey: "0-0" },
   show: phase && {
@@ -200,6 +200,42 @@ describe("a host who plays along", () => {
       expect(words(one), phase).toContain(TRUTHS[0].also);
       expect(differ(one, another), phase).not.toBe(null);
     }
+  });
+});
+
+describe("a host who only asks", () => {
+  /**
+   * The chats have typed the same both times, but another one of these answers is right.
+   * @param {string} where
+   * @param {?string} phase null = the page isn't told
+   * @param {boolean} [revealed]
+   */
+  const both = (where, phase, revealed) =>
+    ["Hagebutte", "Sanddorn"].map((answer, _i, all) => {
+      const top = all.map((said, i) => ({ said, votes: 20 - i, right: said === answer }));
+      const chats = ["mara", "mira_live"].map((login) => ({ ...chatOf(login, TRUTHS[0]), top }));
+      return draw(where, evening({ answer }, { chats }), phase && question(phase, revealed));
+    });
+
+  it("doesn't find it in the list either, as long as the answer is covered: many show their whole desktop", () => {
+    for (const where of ["host", "dock"])
+      for (const phase of ["text", "buzz", null]) {
+        const [one, another] = both(where, phase);
+        expect(differ(one, another), `${where}, ${phase}`).toBe(null);
+        expect(words(one), phase).toMatch(/Hagebutte.*Sanddorn/);
+      }
+  });
+
+  it("can accept another answer once it is out, and take one for a press at any time. Helpers can do both", () => {
+    const offers = (text, ...at) => words(both(...at)[0]).includes(text);
+    const accepts = (...at) => offers("Counts, too", ...at);
+    expect([accepts("host", "text"), accepts("host", "text", true), accepts("host", null)]).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect([accepts("helper", "text"), accepts("helper", "text", true)]).toEqual([true, true]);
+    for (const where of PLACES) expect(offers("Take it", where, "buzz"), where).toBe(true);
   });
 });
 

@@ -15,7 +15,7 @@ import { knowsAnswer } from "../../../lib/stream/panel.js";
 import { FOCUS } from "../../ui.jsx";
 import { SMALL } from "./looks.js";
 import { Part, Small } from "./pieces.jsx";
-import { useKept } from "./useKept.js";
+import { useCover } from "./useCover.js";
 
 /** All that stands in the card is as high as this at least, so it stays as it is from question to question. */
 const BOX = "mt-1.5 flex min-h-11 items-center rounded-lg px-2.5 py-1.5";
@@ -68,9 +68,9 @@ function Shutter({ children }) {
  * @param {string} props.where
  * @param {{stage: ?string, out: ?boolean}} props.asked see `askedOf`
  */
-export default function Answer({ data, where, asked: { stage, out } }) {
+export default function Answer({ data, where, asked }) {
   const { t } = useI18n();
-  const [covered, setCovered] = useKept("covered", where !== "helper");
+  const { covered, wanted, want } = useCover(where, asked);
   const { answer } = data;
   const title = t("show.panel.answer");
   if (!knowsAnswer(data, where))
@@ -79,15 +79,15 @@ export default function Answer({ data, where, asked: { stage, out } }) {
         <p className={`mt-0.5 ${SMALL}`}>{t("show.panel.answer.plays")}</p>
       </Part>
     );
-  const label = t(covered ? "show.panel.answer.show" : "show.panel.answer.cover");
+  const label = t(wanted ? "show.panel.answer.show" : "show.panel.answer.cover");
   return (
     <Part
       icon={CircleCheckBig}
       title={title}
       aside={
         where === "helper" && (
-          <Small label={label} aria-pressed={covered} onClick={() => setCovered(!covered)} className="-my-1">
-            {covered ? <Eye size={15} /> : <EyeOff size={15} />}
+          <Small label={label} aria-pressed={wanted} onClick={() => want(!wanted)} className="-my-1">
+            {wanted ? <Eye size={15} /> : <EyeOff size={15} />}
           </Small>
         )
       }
@@ -95,9 +95,9 @@ export default function Answer({ data, where, asked: { stage, out } }) {
       {!answer ? (
         <p className={`${BOX} justify-center bg-stone-100 text-center dark:bg-stone-800/60 ${SMALL}`}>
           {/* (an opinion was asked, or there is a whole list) */}
-          {t(stage === "question" ? "show.panel.answer.many" : "show.panel.answer.none")}
+          {t(asked.stage === "question" ? "show.panel.answer.many" : "show.panel.answer.none")}
         </p>
-      ) : covered && !out ? (
+      ) : covered ? (
         <Shutter>{answer}</Shutter>
       ) : (
         <p key={answer} className={`qn-pop ${OPEN}`}>

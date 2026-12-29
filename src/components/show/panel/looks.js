@@ -5,6 +5,8 @@
 export const SMALL = "text-xs leading-snug text-stone-500 dark:text-stone-400";
 /** A name that isn't to be shown any more, an answer that was wrong. */
 export const STRUCK = "text-stone-500 line-through dark:text-stone-400";
+/** How a line comes that is only one among others: no reason to look up. What stood in its place goes first. */
+export const FADES_IN = "motion-safe:transition-opacity delay-200 duration-300 starting:opacity-0";
 /** For a Button of the panel. */
 export const KEY = "px-2.5 py-2 text-[13px] leading-tight";
 /** What the panel stands on, where it isn't the scenery. */
