@@ -33,6 +33,8 @@ import { useSeatCheck } from "./useSeatCheck.js";
 const SETTLED = 400;
 /** So long (ms) it takes until everything has made way (seat.css). */
 const FADED = 500;
+/** What is too long to be seen at once goes on softly (on a phone, the whole page scrolls). At its ends there is room for it. */
+const SOFT = "sm:[mask:linear-gradient(transparent,#000_1rem_calc(100%-1rem),transparent)]";
 /** How large the stage is drawn: on a phone smaller, or there would be room for two lines … */
 const SMALL = 0.62;
 /** … and with the whole screen for this page larger, like everything else here (seat.css). */
@@ -186,7 +188,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
           <Swap
             id={early ? "lobby" : "stage"}
             box="relative h-full"
-            className={early ? "qn-scroll h-full overflow-y-auto overflow-x-hidden" : "hidden"}
+            className={early ? `qn-scroll h-full overflow-y-auto overflow-x-hidden ${SOFT}` : "hidden"}
           >
             {early && (
               <SeatLobby
