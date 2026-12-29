@@ -13,7 +13,7 @@
    come of it (there was no way, or no room), it returns false.
    ==================================================================== */
 
-import { between, oneOf } from "../scene/pixelTools.js";
+import { between, clamp, oneOf } from "../scene/pixelTools.js";
 import { SIZE, be, cast, createBody, flight, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
 import { asleep, backIntoWater, chance, goUp, slipping } from "./residentHabits.js";
 
@@ -344,6 +344,70 @@ const STORIES = {
     },
   },
 
+  /** Somebody down there doesn't want to be anybody's breakfast. */
+  worm: {
+    often: 1.8,
+    can: (w) => !w.night && !w.v.white && w.hens.some((hen) => isPecking(w, hen)),
+    *tell(w) {
+      const { places } = w;
+      const hen = oneOf(w.hens.filter((me) => isPecking(w, me)));
+      /** Where it looks out: right in front of her beak, or behind her. */
+      const hole = (x, y, dir) => [x + dir * 10, y + 1];
+      const isOpen = ([x, y]) => places.fits(x, y, 3) && places.hidden(x, y, 4, 7) < 0.2;
+      const spot = w.around(hen, hen.x, hen.y, 26, 8, (x, y) => [1, -1].every((dir) => isOpen(hole(x, y, dir))));
+      const way = spot && w.way(hen, ...spot);
+      if (!way) return false;
+      let out = null; // the hole out of which it looks right now
+      const search = (function* () {
+        yield go(way, "walk");
+        const { dir } = hen;
+        const [front, back] = [hole(...spot, dir), hole(...spot, -dir)];
+        yield be("scratch", 1, 5.5);
+        yield be("peck", 0.6, 4);
+        out = front;
+        yield be("look", 1.2);
+        out = null;
+        yield be("peck", 0.8, 4);
+        yield be("look", 0.9);
+        // behind you!
+        out = back;
+        yield be("look", 1.4);
+        yield be("stand", 0.7, 0, { dir: -dir });
+        out = null;
+        yield be("peck", 0.9, 4);
+        yield be("look", 0.7);
+        // well, nobody will come out there any more
+        yield go([[back[0], spot[1]]], "walk", 0.8);
+        yield be("sit", 1.4);
+        out = front;
+        yield be("sit", 2.6);
+        out = null;
+        yield be("sit", 1);
+      })();
+      cast(hen, search);
+      const worm = join(w, "worm", { x: hen.x, y: hen.y, away: true, alpha: 0 });
+      // (she may have been called away)
+      const isOn = () => hen.script === search;
+      cast(
+        worm,
+        (function* () {
+          while (isOn()) {
+            yield be("peek", 20, 0, { until: () => out || !isOn() });
+            if (!out) continue;
+            const [x, y] = out;
+            Object.assign(worm, { x, y, frame: [x - 7, y - 9, 14, 10], away: false, alpha: 1 });
+            yield* poking(w, worm, true);
+            yield be("peek", 20, 0, { until: () => !out || !isOn() });
+            yield* poking(w, worm, false);
+            Object.assign(worm, { away: true, alpha: 0 });
+          }
+          worm.over = true;
+        })(),
+      );
+      yield until(() => worm.over, 40);
+    },
+  },
+
   /** In single file out of the water, and back. */
   outing: {
     often: 2,
@@ -559,6 +623,18 @@ function* flutterTo(me, x, y) {
   const secs = flight(me, x, y, 44) / 2;
   yield fly((me.x + x) / 2, Math.min(me.y, y) - between(6, 18), secs, 0, wings);
   yield fly(x, y, secs, 2, { ...wings, even: false });
+}
+
+/** A hen in the open with nothing else to do (and nobody to look after). */
+const isPecking = (w, hen) => isFree(hen) && !hen.perch && !hen.sheltered && hen !== w.mother;
+
+/** Out of the ground as quick as a flash, or back into it. Of somebody with a `frame` one only sees what is in there. */
+function* poking(w, me, isUp) {
+  const deep = -me.high - 1;
+  const each = (_, t) => (me.lift = deep * clamp(isUp ? 1 - t * 7 : t * 9, 0, 1));
+  me.lift = isUp ? deep : 0;
+  w.spray("crumb", me.x, me.y - 1, 3);
+  yield be("peek", 0.15, 0, { each });
 }
 
 /** Everybody into another direction, until somebody says that it is over. */

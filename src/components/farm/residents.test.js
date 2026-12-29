@@ -621,6 +621,39 @@ describe("life in the valley", () => {
     expect(sat).toBeGreaterThan(20);
   });
 
+  it("has a worm that is never where the hen looks for it, and is gone as soon as she is called away", () => {
+    const { live, residents, wrong } = observe(TELEVISION, sunflower);
+    const w = live(4);
+    const begin = () => {
+      for (let tries = 0; tries < 30 && !residents.teller().tell("worm"); tries++) {
+        residents.teller().stop();
+        live(1);
+      }
+      const isOut = (me) => me.kind === "worm" && !me.over;
+      return [w.everybody.find(isOut), w.hens.find((hen) => hen.story)];
+    };
+    const [worm, hen] = begin();
+    const holes = new Set();
+    let caught = 0;
+    for (let t = 0; t < 40 && !worm.over; t += DT) {
+      live(DT / 2);
+      if (worm.away || worm.lift < -3) continue;
+      holes.add(worm.x);
+      if (hen.pose === "peck") caught++;
+    }
+    expect(holes.size).toBe(2);
+    expect(caught).toBeLessThan(6); // it is as quick as a flash
+    expect(worm.over && !w.everybody.includes(worm)).toBe(true);
+
+    const [other, busy] = begin();
+    for (let t = 0; t < 20 && other.away; t += DT) live(DT / 2);
+    expect(other).toMatchObject({ away: false, alpha: 1 });
+    cast(busy, [be("look", 9)].values());
+    live(0.5);
+    expect(w.everybody).not.toContain(other);
+    expect(wrong()).toEqual([]);
+  });
+
   it("has nobody standing in somebody else, neither on the meadow nor on the ice", () => {
     /** Two of them who both stand still, and yet one can't see both. */
     const tooClose = ({ everybody }) => {
@@ -915,8 +948,11 @@ describe("what happens in the game", () => {
     expect(w.everybody.filter((me) => me.away && !me.guest)).toEqual([]);
     expect(wrong()).toEqual([]);
     // and if the same is said again, nothing happens
+    const { script } = dog;
+    const before = w.everybody.map((me) => me.soon);
     residents.settle(v, true);
-    expect(dog.aside || dog.soon).toBe(null);
+    expect(dog.script).toBe(script);
+    expect(w.everybody.map((me) => me.soon).every((soon, i) => soon === before[i])).toBe(true);
   });
 
   it("shuts nobody in behind the hay wagon", () => {

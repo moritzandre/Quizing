@@ -281,7 +281,9 @@ export function createResidents(wagon, look = () => ({ low: 0 })) {
         for (; i < line.length && rowOf(line[i]) <= row; i++) {
           const me = line[i];
           if (me === lifted) w.saucer.drawLight(ctx, ox, oy, at.snap);
-          drawBody(ctx, me, ox, oy, at.snap, me.perch || me.wet || me.kind === "mole" ? null : shadeOf(w.v));
+          // (whoever only looks out of the ground hasn't got a shade)
+          const isFlat = me.perch || me.wet || me.frame || me.kind === "mole";
+          drawBody(ctx, me, ox, oy, at.snap, isFlat ? null : shadeOf(w.v));
         }
       };
       // everybody who is behind a thing, and then that thing once more, where they are

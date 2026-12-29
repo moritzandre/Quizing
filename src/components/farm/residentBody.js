@@ -39,6 +39,7 @@ export const SIZE = {
   mole: [7, 9],
   sparrow: [3, 6],
   mouse: [4, 7],
+  worm: [4, 7],
   frog: [5, 8],
   bat: [6, 6],
   bee: [3, 5],
