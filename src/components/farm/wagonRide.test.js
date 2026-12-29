@@ -415,7 +415,7 @@ describe("an evening on the farm", { timeout: 40000 }, () => {
     vi.stubGlobal("ResizeObserver", Watch);
     vi.stubGlobal("document", {
       createElement: () => new Canvas(),
-      documentElement: { dataset: {}, classList: { contains: (name) => name === "dark" && night } },
+      documentElement: { dataset: {}, classList: { contains: (name) => ({ dark: night, still })[name] ?? false } },
     });
     vi.stubGlobal("window", { matchMedia: () => ({ matches: still }) });
     vi.stubGlobal("performance", { now: () => now + (spent += effort) });
