@@ -9,7 +9,8 @@
    there is only the scenery. When the host is cut off, the last question
    stays for a while, and then it looks like any other break. What the
    streamer has to know is said in plain words, but only where it can't be
-   on air: this OBS is too old, or the link leads nowhere (any more).
+   on air: this OBS is too old, the link leads nowhere (any more), or this
+   isn't OBS at all.
    ==================================================================== */
 
 import { useEffect, useRef, useState } from "react";
@@ -20,11 +21,12 @@ import { alwaysMove } from "../../lib/still.js";
 import { isUpright } from "../../lib/stream/layouts.js";
 import { ticking } from "../../lib/ticker.js";
 import { useEdition } from "../EditionProvider.jsx";
+import { Button } from "../ui.jsx";
 import { usePresenterRoom } from "../useRoom.js";
 import { useWindowSize } from "../useWindowSize.js";
 import HostLook from "./HostLook.jsx";
 import Picture from "./Picture.jsx";
-import { PATIENCE, sceneOf } from "./broadcast.js";
+import { PATIENCE, noteOf, sceneOf } from "./broadcast.js";
 import { useLeaving } from "./picture/useLeaving.js";
 import { showScene, useObs } from "./picture/useObs.js";
 import "./picture/picture.css";
@@ -77,14 +79,44 @@ function useScenes(room) {
   }, [covered]);
 }
 
-/** For the streamer, in the middle of the picture. */
-function Note({ id }) {
+/** Does somebody sit in front of this very page? In a picture that only goes on to viewers, nobody touches anything. */
+function useTouched() {
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    const once = new AbortController();
+    const on = () => {
+      setTouched(true);
+      once.abort();
+    };
+    for (const what of ["pointermove", "pointerdown", "keydown"])
+      window.addEventListener(what, on, { signal: once.signal });
+    return () => once.abort();
+  }, []);
+  return touched;
+}
+
+/** Loaded anew, as a page like any other: this one is made for OBS. */
+function toStudio() {
+  window.history.replaceState(null, "", `${window.location.pathname}#/studio`);
+  window.location.reload();
+}
+
+/** For the streamer, in the middle of the picture. `way` = with a way back from here. */
+function Note({ id, way, leaving }) {
   const { t } = useI18n();
   return (
-    <div className="qn-air fixed inset-0 flex items-center justify-center p-[8vw]">
-      <p className="qn-arrive max-w-[24em] rounded-3xl bg-white px-[1.2em] py-[0.8em] text-center text-[max(20px,2.4vw)] leading-snug text-balance text-stone-900 shadow-2xl dark:bg-stone-900 dark:text-stone-50">
-        {t(`show.picture.${id}`)}
-      </p>
+    <div
+      data-leaving={leaving}
+      className="qn-air qn-air-dawn fixed inset-0 flex items-center justify-center p-[8vw] text-[max(20px,2.4vw)]"
+    >
+      <div className="qn-arrive flex max-w-[24em] flex-col items-center gap-[0.7em] rounded-3xl bg-white px-[1.2em] py-[0.8em] text-center leading-snug text-balance text-stone-900 shadow-2xl dark:bg-stone-900 dark:text-stone-50">
+        <p>{t(`show.picture.${id}`)}</p>
+        {way && (
+          <Button onClick={toStudio} className="mb-[0.3em] px-[1.2em] py-[0.5em] text-[0.8em]">
+            {t("show.picture.toStudio")}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -120,7 +152,11 @@ function OnAir({ code }) {
   const old = mine === HOST_DEVICE && me.standing === "old";
   const pictures = useLeaving(seen ? [{ key: "picture", room, lost: lost || old }] : [], 600);
 
-  const note = broken ? "linkBroken" : old && !onAir ? "linkOld" : null;
+  // Somebody has opened the link in a browser, or has let go of it over an address bar.
+  const touched = useTouched();
+  const note = noteOf({ broken, old, inside, onAir, empty: silence && allowed && !look, touched });
+  const way = !inside && (note === "linkBroken" || (note === "waiting" && mine === HOST_DEVICE));
+  const notes = useLeaving(note ? [{ key: note, way }] : [], 600);
   return (
     <HostLook show={look} edition={look?.edition}>
       {pictures.map(({ key, leaving, ...picture }) => (
@@ -128,7 +164,9 @@ function OnAir({ code }) {
           <Picture {...picture} />
         </div>
       ))}
-      {note && <Note id={note} />}
+      {notes.map(({ key, ...more }) => (
+        <Note key={key} id={key} {...more} />
+      ))}
     </HostLook>
   );
 }

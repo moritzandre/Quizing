@@ -196,6 +196,10 @@ describe("the page that OBS shows", () => {
 
   it("says in plain words what is wrong with a link", () => {
     expect(words(open({ ...nothing, status: "error" }, null))).toContain("Something is missing in this link");
+    expect(words(open({ ...nothing, status: "error" }, null))).not.toContain("To the studio"); // (nobody can press it)
+    page.obs = { ...page.obs, inside: false, onAir: false };
+    expect(words(open({ ...nothing, status: "error" }, null))).toContain("To the studio");
+    page.obs = { ...page.obs, inside: true };
     const renewed = { ...roomAt("ask:choice"), me: { ...nothing.me, standing: "old" } };
     page.obs = { ...page.obs, onAir: false };
     expect(words(open(renewed))).toContain("has a new link");

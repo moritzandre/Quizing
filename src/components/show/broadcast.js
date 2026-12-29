@@ -45,6 +45,22 @@ export function sceneOf({ present, live, launching, show }, lost = false) {
   return card === "soon" ? "boarding" : "game";
 }
 
+/**
+ * What there is to tell somebody who has opened this page. No viewer ever reads it.
+ * @param {object} at
+ * @param {boolean} at.broken the link leads nowhere
+ * @param {boolean} at.old there is a newer one
+ * @param {boolean} at.inside this page is in OBS, and `at.onAir`: in a stream
+ * @param {boolean} at.empty there has never been a show on it
+ * @param {boolean} at.touched somebody sits in front of it (or it may be another program that shows it)
+ * @returns {?("linkBroken"|"linkOld"|"waiting")} the name of a text, `show.picture.<…>`
+ */
+export function noteOf({ broken, old, inside, onAir, empty, touched }) {
+  if (broken) return "linkBroken";
+  if (old) return onAir ? null : "linkOld";
+  return empty && touched && !inside ? "waiting" : null;
+}
+
 /** What `live` says about the question that is on. (It can be a moment behind `present`, or ahead of it.) */
 const nowOf = ({ present, live }) => (!live?.qKey || live.qKey === present?.qKey ? live : null);
 

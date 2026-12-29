@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOST_RUN_TYPES, ROUND_TYPES } from "../../lib/model.js";
-import { camerasOf, clockOf, lineOf, momentOf, onlyChat, sceneOf, tilesOf } from "./broadcast.js";
+import { camerasOf, clockOf, lineOf, momentOf, noteOf, onlyChat, sceneOf, tilesOf } from "./broadcast.js";
 import { MOMENTS, SECRET, WAYS, isOut, roomAt } from "./picture/testRoom.js";
 
 const ids = (room, more) => lineOf(room, more).says.map((one) => one.id);
@@ -41,6 +41,18 @@ describe("what the picture is about", () => {
     expect(sceneOf(roomAt("gone:choice"), true)).toBe("break");
     expect(sceneOf(roomAt("ads"), true)).toBe("ads");
     expect(sceneOf(roomAt("lobby"), true)).toBe("boarding");
+  });
+
+  it("explains itself to whoever has opened it, and never to viewers", () => {
+    const alone = { broken: false, old: false, inside: false, onAir: false, empty: true, touched: true };
+    expect(noteOf(alone)).toBe("waiting");
+    expect(noteOf({ ...alone, inside: true })).toBeNull(); // (OBS is open before the studio is)
+    expect(noteOf({ ...alone, touched: false })).toBeNull(); // (another program that streams)
+    expect(noteOf({ ...alone, empty: false })).toBeNull(); // (the host has gone for a moment)
+    expect(noteOf({ ...alone, broken: true })).toBe("linkBroken");
+    const renewed = { ...alone, old: true, empty: false, inside: true };
+    expect(noteOf(renewed)).toBe("linkOld");
+    expect(noteOf({ ...renewed, onAir: true })).toBeNull();
   });
 });
 
