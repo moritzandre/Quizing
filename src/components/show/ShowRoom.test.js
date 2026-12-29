@@ -28,8 +28,11 @@ const EVA = person("eva", { channel: null });
 const page = { t: (...of) => translate("en", ...of), edition: "classic" };
 const START = { way: "guests", channel: "mira", name: "Mira", hostPlays: true };
 
-/** An evening at some moment: `change` goes on from there, `press` is what somebody does in the panel. */
-async function evening({ settings, game, ...start } = {}) {
+/**
+ * An evening at some moment: `change` goes on from there, `press` is what somebody does in the panel. `saved` = the page
+ * has just been loaded, and finds this game.
+ */
+async function evening({ settings, game, saved = null, ...start } = {}) {
   let said = [];
   const notes = (names) =>
     Object.fromEntries(names.split(" ").map((name) => [name, (...args) => void said.push([name, ...args])]));
@@ -88,7 +91,7 @@ async function evening({ settings, game, ...start } = {}) {
       cover: null,
       buzz: null,
     };
-    const [now, setNow] = useState({ ...first, game: null, ...start });
+    const [now, setNow] = useState({ ...first, game: saved, ...start });
     set = setNow;
     const { page, game, last, ...rest } = now;
     // (what App.jsx does then)
@@ -109,6 +112,7 @@ async function evening({ settings, game, ...start } = {}) {
     ...{ it, change, begin },
     /** Something is new with the conductor: `extra()` = the rounds of what the chat was asked, by their ids. */
     tell: (more) => it.act(() => tell(more)),
+    settings: () => snapshot.settings,
     extra: () => snapshot.settings.extra.map(({ id }) => id),
     press: (action, args = {}, byHost = true) => it.act(() => void handle(action, args, { byHost })),
     rows: () => it.now.game.players.map(({ name }) => name),
@@ -613,6 +617,50 @@ describe("what the chat was asked", () => {
     await e.tell({ rehearsal: false });
     expect(e.extra()).toEqual(["a"]);
     await e.it.leave();
+  });
+});
+
+describe("what the studio remembers of a show", () => {
+  const evenings = (hour, minute = 0) => vi.setSystemTime(new Date(2026, 11, hour < 12 ? 30 : 29, hour, minute));
+  beforeEach(() => evenings(21));
+  afterEach(() => void vi.useRealTimers());
+  const goOn = (e, more) => e.change({ game: { ...e.it.now.game, ...more } });
+
+  it("is the day on which the chat has played a quiz, from its second round on", async () => {
+    const before = { [SAMPLE.id]: "2026-12-01", another: "2026-12-05" };
+    const e = await evening({ game: true, settings: { played: before } });
+    const played = () => Object.entries(e.settings().played);
+    await goOn(e, { revealed: true });
+    expect(played()).toEqual(Object.entries(before)); // (one round, and the host tries another quiz)
+    await goOn(e, { ri: 1, stage: "intro" });
+    const now = [
+      ["another", "2026-12-05"],
+      [SAMPLE.id, "2026-12-29"],
+    ];
+    expect(played()).toEqual(now); // (the latest are kept)
+
+    evenings(0, 30);
+    await goOn(e, { ri: 2 });
+    await goOn(e, { stage: "end" });
+    expect(played()).toEqual(now);
+    await e.it.leave();
+    const again = await evening({ saved: e.it.now.game, page: "play", settings: { played: Object.fromEntries(now) } });
+    expect(Object.entries(again.settings().played)).toEqual(now);
+    await again.it.leave();
+  });
+
+  it("is that day even if there was only one round, and nothing of a rehearsal", async () => {
+    const e = await evening({ game: true });
+    await goOn(e, { stage: "end" });
+    expect(e.settings().played).toEqual({ [SAMPLE.id]: "2026-12-29" });
+    await e.it.leave();
+
+    const tried = await evening({ game: true });
+    await tried.tell({ rehearsal: true });
+    await goOn(tried, { ri: 1, show: { ...tried.it.now.game.show, rehearsal: true } });
+    await tried.tell({ rehearsal: false });
+    expect(tried.settings().played).toEqual({});
+    await tried.it.leave();
   });
 });
 

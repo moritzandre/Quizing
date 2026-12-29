@@ -116,7 +116,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "studio",
                 name: "As the host of a show: the studio",
-                more: "settings, links, when your picture was last in OBS, the [guests and mods](#/privacy/shows) you have let in, random numbers of those you have sent away, and rounds made of [your chat's answers](#/privacy/viewers)",
+                more: "settings, links, when your picture was last in OBS, which quiz you have played when, the [guests and mods](#/privacy/shows) you have let in, random numbers of those you have sent away, and rounds made of [your chat's answers](#/privacy/viewers)",
                 cells: [
                   "so that you set up OBS only once, and everybody is still in after a reload",
                   "until you delete it, guests, mods and such rounds until the show is over; if nobody ends it, they expire after 12 hours",

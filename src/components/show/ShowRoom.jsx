@@ -19,9 +19,11 @@ import {
   buildPresentQ,
   currentQuestion,
   isChat,
+  nextNonEmpty,
   withoutPlayer,
 } from "../../lib/model.js";
 import { behindOf } from "../../lib/stream/channel.js";
+import { today } from "../../lib/stream/days.js";
 import { COVERS, showHost, showState, surveyCover } from "../../lib/stream/payload.js";
 import { bringsChat } from "../../lib/stream/ready.js";
 import { rundownOf } from "../../lib/stream/rundown.js";
@@ -195,6 +197,18 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
     const left = extra.filter(({ id, madeUp }) => rehearsal || (!madeUp && id !== onNow));
     if (left.length < extra.length) show.set({ extra: left });
   }, [show, extra, onNow, rehearsal]);
+
+  // From its second round on the chat knows a quiz: from then on the studio says when it was played. (Not again only
+  // because this page has been loaded again. It may be after midnight by now.)
+  const isPlayed = !!game && !isTrial && (game.stage === "end" || game.ri > nextNonEmpty(game.quiz, 0));
+  const knewIt = useRef(isPlayed);
+  useEffect(() => {
+    if (isPlayed && !knewIt.current) {
+      const { [game.quiz.id]: _, ...others } = show.get().settings.played;
+      show.set({ played: { ...others, [game.quiz.id]: today() } });
+    }
+    knewIt.current = isPlayed;
+  }, [show, isPlayed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Between games: who is there, and where the journey starts.
   const waiting = !game;

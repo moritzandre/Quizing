@@ -7,6 +7,7 @@
    ==================================================================== */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { linkTo } from "../../../lib/address.js";
 import { HOST_DEVICE, isChat } from "../../../lib/model.js";
@@ -37,8 +38,10 @@ const openFor = () => Date.now() - (openedAt ??= Date.now());
  * @param {object} props of StudioView
  * @returns {object} `settings` and `set(patch)`; `snapshot` (chats.js); `door` = the state of the show's room;
  *   `elsewhere` = another tab has it: the show goes on over there, and nothing that is done here would count;
- *   `forgetful` = this browser keeps nothing, so with the next reload everything is as on the first day; `room`; `quiz`,
- *   `rundown` (rundown.js); `game` = the one that is running, and `last` = the one that was over last (a rehearsal's
+ *   `forgetful` = this browser keeps nothing, so with the next reload everything is as on the first day; `room`;
+ *   `quizzes` = all there are, `quiz` = the one that is chosen, `take(text)` = a new one out of a file or an AI's answer,
+ *   which is then the chosen one, and null if there is none in it; `rundown` (rundown.js); `game` = the one that is
+ *   running, and `last` = the one that was over last (a rehearsal's
  *   ends with it); `me` = the host as everybody sees them; `guests` of the room, who also know whether they are
  *   `seated`; `players` = who would score; `parties` = who shares a tile of the picture; `chats` = whose chats are to
  *   play; `partOf(login)` = what a chat has to do with the show (see `chatNews`); `unseated` = whose chats don't fit on
@@ -47,7 +50,7 @@ const openFor = () => Date.now() - (openedAt ??= Date.now());
  *   `untouched` = somebody only has a look; `address(kind)` = one of the show's links, whole: to be called when somebody
  *   takes it along, never to be shown; `end()` = the end of the show
  */
-export function useStudio({ quizzes: all, show, room, game: given, last, onEnd }) {
+export function useStudio({ quizzes: all, show, room, game: given, last, onImport, onEnd }) {
   const { t, lang } = useI18n();
   const { edition } = useEdition();
   const snapshot = useStore(show);
@@ -72,6 +75,12 @@ export function useStudio({ quizzes: all, show, room, game: given, last, onEnd }
   useEffect(() => {
     if (quiz.id !== settings.quizId) set({ quizId: quiz.id }); // (it has been deleted, or there never was one)
   }, [quiz.id, settings.quizId, set]);
+  const take = (text) => {
+    let added = null;
+    flushSync(() => (added = onImport(text))); // (what isn't in the list yet can't be chosen)
+    if (added) set({ quizId: added.id });
+    return added;
+  };
   const { way } = settings;
   const rundown = useMemo(() => rundownOf(quiz, settings), [quiz, settings]);
   const races = rundown.rounds.some(({ gone, part }) => !gone && part === "buzzer");
@@ -143,6 +152,7 @@ export function useStudio({ quizzes: all, show, room, game: given, last, onEnd }
     forgetful: storage.name === "memory",
     quizzes,
     quiz,
+    take,
     rundown,
     races,
     game,

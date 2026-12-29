@@ -139,6 +139,9 @@ export const STUDIO = {
     "show.studio.quiz.none": "The chat only watches.",
     "show.studio.quiz.other": "Another quiz",
     "show.studio.quiz.pick": "Which quiz?",
+    "show.studio.quiz.played": "played on {day}",
+    "show.studio.quiz.file": "Load a file",
+    "show.studio.quiz.ai": "Make one with AI",
     "show.studio.quiz.table":
       "Left out: {rounds}. People at a table talk about those, and a chat can't join in. With guests, they are played.",
     "show.studio.quiz.watch": "Here the chat only watches: {rounds}.",
@@ -173,6 +176,15 @@ export const STUDIO = {
     "show.studio.server": "Show pictures from {from}",
     "show.studio.server.many": "{n} pictures",
     "show.studio.server.many.one": "one picture",
+
+    "show.studio.ai.title": "Make a quiz with AI",
+    "show.studio.ai.you": "You play along? Then let somebody else do this, and load the file.",
+    "show.studio.ai.check":
+      "Read all of it before the show, on the home page with the pencil: even an AI gets things wrong.",
+    "show.studio.ai.topic": "What should it be about?",
+    "show.studio.ai.topic.hint": "my channel, retro games",
+    "show.studio.ai.intro": "Copy this into ChatGPT, Claude or another AI, then paste its whole answer below.",
+    "show.studio.ai.hint": "Paste the AI's answer here. Nobody can read it on your screen.",
 
     "show.studio.ask": "Ask your chat",
     "show.studio.ask.none": "a round for your guests",
@@ -683,6 +695,9 @@ export const STUDIO = {
     "show.studio.quiz.none": "Der Chat schaut nur zu.",
     "show.studio.quiz.other": "Anderes Quiz",
     "show.studio.quiz.pick": "Welches Quiz?",
+    "show.studio.quiz.played": "gespielt am {day}",
+    "show.studio.quiz.file": "Datei laden",
+    "show.studio.quiz.ai": "Mit KI machen",
     "show.studio.quiz.table":
       "Nicht dabei: {rounds}. Da reden Leute am Tisch miteinander, und ein Chat kann nicht mitreden. Mit Gästen wird es gespielt.",
     "show.studio.quiz.watch": "Hier schaut der Chat nur zu: {rounds}.",
@@ -717,6 +732,15 @@ export const STUDIO = {
     "show.studio.server": "Bilder von {from} zeigen",
     "show.studio.server.many": "{n} Bilder",
     "show.studio.server.many.one": "ein Bild",
+
+    "show.studio.ai.title": "Quiz mit KI machen",
+    "show.studio.ai.you": "Du spielst mit? Dann lass das jemand anders machen und lade die Datei.",
+    "show.studio.ai.check":
+      "Lies alles vor der Show einmal durch, auf der Startseite mit dem Stift: Auch eine KI irrt sich.",
+    "show.studio.ai.topic": "Worum soll es gehen?",
+    "show.studio.ai.topic.hint": "mein Kanal, Retro-Spiele",
+    "show.studio.ai.intro": "Kopier das in ChatGPT, Claude oder eine andere KI, und füg ihre ganze Antwort unten ein.",
+    "show.studio.ai.hint": "Hier die Antwort der KI einfügen. Auf deinem Bildschirm kann sie niemand lesen.",
 
     "show.studio.ask": "Frag deinen Chat",
     "show.studio.ask.none": "eine Runde für deine Gäste",

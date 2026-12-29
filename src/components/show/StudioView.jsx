@@ -52,6 +52,8 @@ const COLUMN = "flex min-w-0 flex-col gap-5";
  * @param {?object} props.game a show that has been started already
  * @param {?object} [props.last] the show's last game if it is over: its result can be copied at the end
  * @param {React.ReactNode} [props.account] a card of its own below the others (the streamer's Twitch account)
+ * @param {(text: string) => ?object} props.onImport adds the quiz that is in a text to `quizzes` and returns it, or null
+ *   if there is none
  * @param {(show: {quiz: object, players: object[], show: object}) => void} props.onStart `show` = what is settled by that
  *   (`asStarted` in lib/stream/studio.js). With `rehearsal` in it, this game is over as soon as the rehearsal is
  * @param {() => void} props.onResume

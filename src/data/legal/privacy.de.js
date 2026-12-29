@@ -114,7 +114,7 @@ export function privacy({ operator, database, login }) {
               {
                 group: "studio",
                 name: "Als Host einer Show: das Studio",
-                more: "Einstellungen, Links, wann dein Bild zuletzt in OBS war, die [Gäste und Mods](#/privacy/shows), die du reingelassen hast, zufällige Nummern derer, die du rausgeschickt hast, und Runden aus [Antworten deines Chats](#/privacy/viewers)",
+                more: "Einstellungen, Links, wann dein Bild zuletzt in OBS war, welches Quiz du wann gespielt hast, die [Gäste und Mods](#/privacy/shows), die du reingelassen hast, zufällige Nummern derer, die du rausgeschickt hast, und Runden aus [Antworten deines Chats](#/privacy/viewers)",
                 cells: [
                   "damit du OBS nur einmal einrichtest und nach einem Neuladen noch alle drin sind",
                   "bis du es löschst, Gäste, Mods und solche Runden bis zum Ende der Show; beendet sie niemand, verfallen sie nach 12 Stunden",

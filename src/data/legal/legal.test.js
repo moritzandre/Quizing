@@ -6,6 +6,7 @@ import { legal } from "../../i18n/show/legal.js";
 import { MEMORY, groupOf } from "../../lib/forget.js";
 import { parseMarkup } from "../../lib/markup.js";
 import { KEPT } from "../../lib/stream/leftover.js";
+import { normalizeStudio } from "../../lib/stream/studio.js";
 import { commandOf } from "../../lib/stream/viewers.js";
 import { readOperator } from "../operator.js";
 import { PARTS } from "./credits.js";
@@ -43,6 +44,9 @@ const wordsOf = (part) => {
     .map((text) => plain(text).join(""))
     .join("\n");
 };
+
+/** What is kept on a device, line by line. */
+const rowsOf = (page) => page.find(({ id }) => id === "device").body.find(({ table }) => table).table.rows;
 
 /** What a page is made of, without its words. */
 const shapeOf = (part, name) => {
@@ -117,10 +121,22 @@ describe("what the app does is on the privacy page", () => {
       ).not.toBe("other");
 
     for (const [lang, page] of Object.entries(privacyOf(FULL))) {
-      const rows = page.find(({ id }) => id === "device").body.find(({ table }) => table).table.rows;
-      expect(rows.map(({ group }) => group).sort()).toEqual(Object.keys(MEMORY).sort());
+      expect(
+        rowsOf(page)
+          .map(({ group }) => group)
+          .sort(),
+      ).toEqual(Object.keys(MEMORY).sort());
       for (const group of Object.keys(MEMORY))
         expect(legal[lang][`legal.lost.${group}`] ?? legal[lang][`legal.lost.${group}.one`], group).toBeTruthy();
+    }
+  });
+
+  it("what the studio writes down by itself is in its line, too: nobody has ever set that", () => {
+    const WORDS = { played: { de: "welches Quiz du wann gespielt hast", en: "which quiz you have played when" } };
+    for (const [field, words] of Object.entries(WORDS)) {
+      expect(normalizeStudio({})).toHaveProperty(field);
+      for (const [lang, page] of Object.entries(privacyOf(FULL)))
+        expect(rowsOf(page).find(({ group }) => group === "studio").more).toContain(words[lang]);
     }
   });
 

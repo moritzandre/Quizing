@@ -4,6 +4,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { SAMPLE } from "../../../data/sampleQuiz.js";
 import { EDITIONS } from "../../../lib/edition.js";
 import { normalizeQuiz } from "../../../lib/model.js";
 import { foreignMedia } from "../../../lib/stream/rights.js";
@@ -13,7 +14,9 @@ import { storage } from "../../../lib/storage.js";
 import { I18nProvider } from "../../../i18n/I18nProvider.jsx";
 import { EditionContext } from "../../EditionProvider.jsx";
 import StudioView from "../StudioView.jsx";
+import AiQuiz from "./AiQuiz.jsx";
 import EndShow from "./EndShow.jsx";
+import WhichQuiz from "./WhichQuiz.jsx";
 
 vi.hoisted(() => {
   const location = { origin: "https://quiz.example", pathname: "/", href: "https://quiz.example/#/studio" };
@@ -235,6 +238,7 @@ const nothing = () => {};
 const PROPS = {
   quizzes: [MIXED, SONGS],
   game: null,
+  onImport: nothing,
   onStart: nothing,
   onResume: nothing,
   onBack: nothing,
@@ -585,6 +589,48 @@ describe("the studio", { timeout: 60_000 }, () => {
       buttonsOf(render(StudioView, setUp({ snapshot: { link: "refused", channels: {} }, props }, "chat")));
     expect(says({ account })).toContain("Zum Konto");
     expect(says({})).not.toContain("Zum Konto");
+  });
+
+  it("has quizzes to choose from that say what language they are in, and when they were played", () => {
+    const says = (played, lang) => {
+      const settings = normalizeStudio({ quizId: "mixed", played });
+      const studio = { quizzes: [MIXED, SONGS, SAMPLE], quiz: MIXED, settings, set: nothing, take: nothing };
+      const html = render(WhichQuiz, { studio, onAi: nothing, onClose: nothing }, { lang });
+      expect([...givesAway(html), ...nonsense(html)]).toEqual([]);
+      return textOf(html);
+    };
+    const german = says({ songs: "2020-02-05" }, "de");
+    expect(german).toMatch(/Nur Musik.*gespielt am 5\.2\.2020.*Friday Night Sampler.*Englisch/);
+    expect(german.match(/Englisch|gespielt/g)).toHaveLength(2);
+    expect(german).toMatch(/Datei laden.*Mit KI machen/);
+    expect(says({}, "en")).not.toMatch(/English|German|played/);
+
+    // … and so does the one that is chosen, but for the one that is being played
+    const card = (state) =>
+      textOf(render(StudioView, setUp({ settings: { played: { mixed: "2020-02-05" } }, ...state }, "chat")));
+    expect(card()).toContain("gespielt am 5.2.2020");
+    expect(card({ props: { game: GAME } })).not.toContain("gespielt am");
+  });
+
+  it("lets somebody else ask an AI for a quiz if the host plays along", () => {
+    const says = (settings, lang = "de") => {
+      const studio = { settings: normalizeStudio(settings), take: nothing };
+      const html = render(AiQuiz, { studio, onClose: nothing }, { lang });
+      expect(nonsense(html)).toEqual([]);
+      return textOf(html);
+    };
+    const [other, check] = ["Dann lass das jemand anders machen und lade die Datei.", "Auch eine KI irrt sich."];
+    for (const way of [{ way: "chat" }, { way: "guests", hostPlays: true }]) {
+      expect(says(way)).toContain(other);
+      expect(says(way)).not.toContain(check);
+    }
+    for (const way of [{ way: "host" }, { way: "guests" }]) {
+      expect(says(way)).not.toContain(other);
+      expect(says(way)).toContain(check);
+    }
+    // (the prompt speaks the language of the page)
+    expect(says({})).toContain("Schreib ein Quiz, das ein Streamer live mit seinem Chat spielt.");
+    expect(says({}, "en")).toContain("Write a quiz that a streamer plays live with their chat.");
   });
 
   it("only names the top viewers at the end if the host asks for them", () => {
