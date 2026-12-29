@@ -157,6 +157,11 @@ describe("who is at the table", () => {
       ],
     });
     expect(e.rows()).toEqual(["Mira", "Mira's chat", "tom", "tom's chat", "eva"]);
+    const [, { guests }] = e.heard("pushHostShow").at(-1);
+    expect(guests.map(({ name, left }) => [name, left])).toEqual([
+      ["tom", true],
+      ["eva", false],
+    ]);
     await e.it.leave();
   });
 
@@ -314,7 +319,7 @@ describe("what the viewers see", () => {
       { ...survey, people: 3 },
     ]);
     await e.press("ask", { question: null });
-    expect(seen()).toEqual([null, "break", { card: "break", until: null }]);
+    expect(seen()).toEqual([null, "break", { card: "break", until: null, auto: true }]);
     await e.it.leave();
   });
 

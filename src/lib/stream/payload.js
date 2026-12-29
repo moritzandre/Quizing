@@ -211,13 +211,18 @@ export const showHost = form({
       standing: oneOf("waiting", "in", "away"),
       invited: yes, // the host has let them in in person; otherwise their chat doesn't play
       seated: yes, // they have a place at the table: there are no more than ten
+      left: yes, // they have said goodbye, and may come back: until then their place is kept for them
       word: (raw) => text(24)(raw) || null,
       sound: yes,
       ready: yes,
       lag: numOrNull,
     }),
   ),
-  cover,
+  // `auto` = nobody has pressed anything: the app has put it up, and takes it away again
+  cover: (raw) => {
+    const it = cover(raw);
+    return it && raw.auto === true ? { ...it, auto: true } : it;
+  },
   // `there` = it is open somewhere, `inObs` = in so many OBS, `loud` = and so many of those make sounds, `lacks` = what it
   // takes to change their scenes, `seen` = when one of them last spoke up
   picture: (raw) => ({

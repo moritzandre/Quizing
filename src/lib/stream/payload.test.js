@@ -137,13 +137,14 @@ const HOST = {
       standing: "in",
       invited: true,
       seated: true,
+      left: true,
       word: "KIWI 42",
       sound: true,
       ready: true,
       lag: 0.08,
     },
   ],
-  cover: null,
+  cover: { card: "break", until: null, auto: true },
   picture: { there: true, onAir: true, inObs: 2, loud: 1, lacks: "rights", seen: 1_798_000_000_000 },
 };
 
@@ -198,7 +199,12 @@ describe("what a show says in its room", () => {
       ],
     }).cast;
     expect(player).toMatchObject({ id: "", name: "evil", color: null, emoji: null, cam: null });
-    expect(showState({ cover: { card: "https://" } }).cover).toBeNull();
+    for (const check of [showState, showHost])
+      expect(check({ cover: { card: "https://", auto: true } }).cover).toBeNull();
+    // (who has put it up is only news for those who can take it away)
+    const byItself = { card: "break", until: null, auto: true };
+    expect(showState({ cover: byItself }).cover).toEqual({ card: "break", until: null });
+    expect(showHost({ cover: { ...byItself, auto: "x" } }).cover).toEqual({ card: "break", until: null });
     expect(showLive({ clock: { secs: "x" }, moment: { n: "x" }, chats: Array(99).fill({}) })).toMatchObject({
       ask: null,
       clock: null,

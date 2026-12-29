@@ -62,7 +62,10 @@ export function privacy({ operator, database, login }) {
                 group: "looks",
                 name: "Settings",
                 more: `language, light or dark, version, sound, what you have folded away in the panel of a show${database ? ", and whether you host without the database" : ""}`,
-                cells: ["so that everything is the way you left it", "until you delete them"],
+                cells: [
+                  "so that everything is the way you left it",
+                  "until you delete them; what you have folded away, only until you close the tab",
+                ],
               },
               {
                 group: "quizzes",
@@ -97,7 +100,7 @@ export function privacy({ operator, database, login }) {
                 more: "a random number, and on a phone the last game you joined, with name, character, colour, team, room and its passphrase",
                 cells: [
                   "so that the game recognises you after your device was gone for a moment",
-                  "the number until you delete it, the rest until you tap the door (“Leave”)",
+                  "the number until you delete it, the rest until you tap the door (“Leave”) or open the page again after more than a day",
                 ],
               },
               ...(database
@@ -220,7 +223,7 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "Whether you are a regular",
-                more: "subscriber, VIP, mod, or there before the show",
+                more: "subscriber, VIP, mod, or wrote something before the start",
                 cells: ["so that the host can count regulars only", "until the show is over"],
               },
               {
@@ -408,7 +411,7 @@ export function privacy({ operator, database, login }) {
             ],
           },
         },
-        "In shows, the broadcast picture and the guests' pages load whatever is on screen, too. YouTube, Spotify and other people's sound and video files stay off there until the host confirms for a clip that they have the rights to it, and so do pictures from servers the game doesn't know, until the host allows the server.",
+        "In shows, the broadcast picture and the guests' pages load whatever is on screen, too. YouTube, Spotify and other people's sound and video files stay off there until the host switches a clip on in the studio, and so do pictures from servers the game doesn't know, until the host allows the server.",
         "Some of the companies named here are outside the EU, most of those in the USA, and the others may pass data on there as well. In the EU's view, the United Kingdom and Canada protect data well enough; in the USA, that only goes for companies on [this list](https://www.dataprivacyframework.gov/list). What the rest do about it is in their privacy policies.",
         "Fonts, icons, music and sounds come from this page itself. Nothing is loaded from Google or anybody else for them.",
       ],
