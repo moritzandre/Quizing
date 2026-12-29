@@ -88,21 +88,25 @@ function dance(me, w, secs) {
   return steps;
 }
 
-/** Pushed along the ground, as far as there is ground, and as far as one can see it. */
-const push = (speed, roll) => (me, t, dt) => {
+/** Pushed along the ground, as far as there is ground, as far as one can see it, and until there is somebody in the way. */
+const push = (w, speed, roll) => (me, t, dt) => {
   const x = me.x + speed * Math.max(0, 1 - t) * dt;
   const { holds, hidden } = me.places;
-  if (holds(me, x + 4, me.y, 4) && hidden(x, me.y, me.half, me.high) < 0.5) me.x = x;
+  // (whoever is still to come has a place of their own already, but a guest hasn't)
+  const isBeside = (o) =>
+    o !== me && o.layer === me.layer && o.depth == null && !(o.away && o.guest) && Math.abs(o.y - me.y) < 6;
+  const isStopped = w.everybody.some((o) => isBeside(o) && o.x > me.x && o.x - x < (me.half + o.half) * 0.9);
+  if (!isStopped && holds(me, x + 4, me.y, 4) && hidden(x, me.y, me.half, me.high) < 0.5) me.x = x;
   if (roll) me.spin = t < 0.85 ? Math.floor(t * 9) % 4 : 0;
 };
 /** What the wind does to them. It comes from the left. */
-function blown(me) {
+function blown(me, w) {
   if (me.kind === "hen" || me.kind === "chick") {
     if (me.perch) return [be("sit", 1.4, 0, { dir: -1 })];
     const small = me.kind === "chick";
     return [
       be(small ? "hop" : "flap", 0.25, 14, { hop: small ? 60 : 48 }),
-      be(small ? "stand" : "sit", 1, 0, { each: push(small ? 44 : 34, true) }),
+      be(small ? "stand" : "sit", 1, 0, { each: push(w, small ? 44 : 34, true) }),
       be(small ? "blink" : "look", between(0.5, 0.9)),
       ...(small ? [] : [be("flap", 0.5, 11)]),
     ];
@@ -112,8 +116,8 @@ function blown(me) {
   if (me.kind === "rooster") return [be("flap", 1.4, 13, { hop: 16, dir: -1 }), be("stand", 0.9)];
   if (me.kind === "duck")
     return me.wet
-      ? [be("swim", 1.5, 4, { dir: -1, each: push(20) }), be("swim", 0.8, 1.4)]
-      : [be("slide", 1.6, 0, { dir: 1, each: push(30) }), be("stand", 0.7)];
+      ? [be("swim", 1.5, 4, { dir: -1, each: push(w, 20) }), be("swim", 0.8, 1.4)]
+      : [be("slide", 1.6, 0, { dir: 1, each: push(w, 30) }), be("stand", 0.7)];
   if (me.kind === "owl") return [be("blink", 1.6)];
   return [be("blink", between(1.3, 1.7), 0, { dir: -1 }), be("look", between(0.6, 1))];
 }
@@ -425,7 +429,7 @@ export function createCues(w, teller) {
     blow(me) {
       // (the flock out of the tree is about to be gone anyway, and doesn't come back)
       if (isLight(me)) me.habit && cast(me, blownAway(me, w));
-      else if (!me.guest) interrupt(me, 0, ...blown(me));
+      else if (!me.guest) interrupt(me, 0, ...blown(me, w));
     },
     step(dt) {
       // (whoever comes when the quiz has been won already finds them there, and if it goes on after all, they are gone)

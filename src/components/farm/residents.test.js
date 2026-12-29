@@ -873,6 +873,32 @@ describe("what happens in the game", () => {
     expect(residents.world().everybody.filter((me) => me.aside)).toEqual([]);
   });
 
+  it("pushes nobody onto somebody else with a gust", () => {
+    const { live } = observe(TELEVISION, sunflower);
+    const w = live(1);
+    const { pig, ducks } = w;
+    const [duck, alone] = ducks;
+    for (const me of ducks) cast(me, [be("stand", 9)].values());
+    [duck.x, duck.y] = [pig.x - 16, pig.y + 1];
+    w.everybody = [pig, duck, alone];
+    const from = alone.x;
+    live(4, true);
+    expect(alone.x - from).toBeGreaterThan(8); // that is how far it would have got
+    expect(duck.x).toBeLessThan(pig.x - 10);
+  });
+
+  it("keeps a place free for whoever is about to come down there", () => {
+    const { live } = observe(TELEVISION, sunflower);
+    const w = live(1);
+    const [duck, other] = w.ducks;
+    const goal = [duck.x, duck.y];
+    [duck.x, duck.y, duck.layer] = [other.x + 90, other.y - 40, "air"];
+    cast(duck, [fly(...goal, 3)].values(), true, goal);
+    live(0.5);
+    expect(w.taken(other, ...goal)).toBe(true);
+    expect(w.taken(other, duck.x, duck.y)).toBe(false);
+  });
+
   it("brings a part of the herd round to this side when the hay wagon arrives", () => {
     const { live, residents, wrong } = observe(TELEVISION, blossom, false, false);
     const w = live(5);

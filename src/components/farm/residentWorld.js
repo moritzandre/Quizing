@@ -90,8 +90,10 @@ export function createWorld(v, places) {
    */
   const taken = (me, x, y, far = 1.5, deep = 0) =>
     w.everybody.some((o) => {
+      // (whoever is in the air is only in the way where they are going to come down)
+      const isLanding = o.layer === "air" && !!o.bound;
       // (whoever is still to come has a place of their own already, but a guest hasn't)
-      if (o === me || o.layer !== me.layer || o.depth != null || (o.away && o.guest)) return false;
+      if (o === me || (o.layer !== me.layer && !isLanding) || o.depth != null || (o.away && o.guest)) return false;
       const goal = o.bound || o.act?.way?.at(-1);
       const apart = (me.half + o.half) * far;
       const isClose = (ox, oy) => {
@@ -100,7 +102,7 @@ export function createWorld(v, places) {
       };
       // (whoever has a bed of their own will be back there sooner or later)
       const isReserved = (o.kind === "pig" || o.kind === "dog") && isClose(...o.home);
-      return isReserved || isClose(o.x, o.y) || (!!goal && isClose(...goal));
+      return isReserved || (!isLanding && isClose(o.x, o.y)) || (!!goal && isClose(...goal));
     });
 
   /* ---- ways ---- */

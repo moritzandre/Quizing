@@ -374,6 +374,8 @@ function* landing(w, me, act) {
 /** Its patch of meadow is on the other side of the hay wagon now, and on foot it would never get there. */
 function* flyingOver(w, me, after) {
   yield be("stand", after);
+  // (somebody who was there before may be asleep in that very place)
+  if (w.taken(me, ...me.home, 1)) me.home = me.bound = w.around(me, ...me.home, 26 * w.k, 5) || me.home;
   const [x, y] = me.home;
   yield* landing(w, me, fly(x, y, flight(me, x, y, 80, 0.9, 2.4), 22 * w.k));
 }
@@ -431,7 +433,8 @@ function letCome(w, late, after) {
   for (const me of late) {
     me.away = true;
     me.alpha = 0;
-    cast(me, me.kind === "chick" ? following(w, me, small++) : comingOut(w, me, after + turn++ * 0.6));
+    if (me.kind === "chick") cast(me, following(w, me, small++));
+    else cast(me, comingOut(w, me, after + turn++ * 0.6), true, [me.x, me.y]);
   }
 }
 
