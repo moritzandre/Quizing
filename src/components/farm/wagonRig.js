@@ -28,6 +28,7 @@ import { SNOW_UP, once, snowOn, turnOf } from "./easel.js";
 import { FARMER, farmer, hat } from "./farmerArt.js";
 import { HEAD, drawArms, drawLegs, elbowRoom, headOf } from "./riderArt.js";
 import { thing } from "./things.js";
+import { mix } from "./tones.js";
 import { BEAM, SHEET, TRACTOR, TURNS, TYRES, beam, body, eye, flap, horn, mudguard, tyre } from "./tractorArt.js";
 import { AXLES, MARGIN, NEST, PENNANT, WAGON, WHEEL, nest, pennant, wagon, wheel } from "./wagonArt.js";
 import { createDust } from "./wagonDust.js";
@@ -73,6 +74,17 @@ const glow = () =>
       }
     return canvas;
   });
+
+/**
+ * The shadow of tractor and wagon by day and by night: on the bare road, and step by step up to a road that is all white.
+ * There every shadow is blue, and a grey one would look like a strip of tar.
+ */
+const SHADES = [
+  ["#2c5596", 0.28, 0.38],
+  ["#0a1c50", 0.42, 0.42],
+].map(([blue, bare, white]) =>
+  [0, 0.25, 0.5, 0.75, 1].map((f) => ({ color: mix("#0b1a24", blue, f), much: bare + (white - bare) * f })),
+);
 
 /* ---- how to draw something on a vehicle ---- */
 
@@ -480,10 +492,7 @@ export function createRig(crew) {
    * ones. In the air tractor and wagon each have their own, which gets fainter and shorter the higher up they are.
    */
   const drawShades = (ctx, s, { cart, tractor }, snap) => {
-    // (on snow every shadow is blue: a grey one would look like a strip of tar)
-    const [byDay, byNight] = s.snow ? ["#2c5596", "#0a1c50"] : ["#0b1a24", "#0b1a24"];
-    const much = s.night ? 0.42 : s.snow ? 0.38 : 0.28;
-    ctx.fillStyle = s.night ? byNight : byDay;
+    const shades = SHADES[s.night ? 1 : 0];
     const { long } = crew.plan;
     for (const [{ x, y }, from, to] of s.flight
       ? [
@@ -494,22 +503,27 @@ export function createRig(crew) {
       const middle = x + (from + to) / 2;
       const near = s.flight || s.lift > 0 ? clamp(1 - (s.road(middle) - y) / 95, 0, 1) : 1;
       if (near < 0.05) continue;
-      ctx.globalAlpha = much * near;
       const half = Math.round(((to - from) / 2) * (0.6 + near * 0.4));
-      let run = null; // columns side by side that are equally high are drawn as one
+      let run = null; // columns side by side that are equally high and on the same ground are drawn as one
+      const lay = ({ at, top, thick, wide, shade }) => {
+        ctx.fillStyle = shade.color;
+        ctx.globalAlpha = shade.much * near;
+        ctx.fillRect(at, top, wide, thick);
+      };
       for (let i = -half; i < half; i++) {
         const edge = half - Math.abs(i + 0.5);
         const thick = edge < 2 ? 3 : edge < 6 ? 6 : 9;
         const at = Math.round(middle) + i;
         if (at > s.edge) break;
         const top = snap(s.road(at + 0.5)) - (thick - 2);
-        if (run?.top !== top || run.thick !== thick) {
-          if (run) ctx.fillRect(run.at, run.top, run.wide, run.thick);
-          run = { at, top, thick, wide: 0 };
+        const shade = shades[Math.round(s.white(at) * (shades.length - 1))];
+        if (run?.top !== top || run.thick !== thick || run.shade !== shade) {
+          if (run) lay(run);
+          run = { at, top, thick, shade, wide: 0 };
         }
         run.wide++;
       }
-      if (run) ctx.fillRect(run.at, run.top, run.wide, run.thick);
+      if (run) lay(run);
       ctx.globalAlpha = 1;
     }
   };

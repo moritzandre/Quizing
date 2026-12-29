@@ -62,6 +62,8 @@ import { AXLES } from "./wagonArt.js";
  * @property {"dust"|"petals"|"leaves"|"snow"|"mud"|null} [ground] What flies up behind the wheels.
  * @property {number} [snow] 0 … 1: how high the snow lies on the hay, the bonnet and all hats. If it is gone all at
  *   once (at the landing), it flies off in all directions.
+ * @property {(x: number) => number} [white] 0 … 1: how much of the road is covered with snow at x on the screen. There
+ *   the shadow is blue. Left out = all of it or nothing, as `snow` says.
  */
 
 /**
@@ -260,6 +262,7 @@ export function complete(state) {
     every: OFTEN,
     ground: null,
     snow: 0,
+    white: () => (state.snow ? 1 : 0),
     ...state,
     gait: clamp(state.speed / 160, 0, 1),
     going: { what: null, f: 0 },

@@ -205,6 +205,11 @@ export function layDrive({ W, H }, road, sun) {
     return (x) => road.base - road.height(x + camera.x) + camera.y;
   };
   const edgeAt = (t) => road.at.lip - road.cameraAt(t).x;
+  /** Where on the screen it is covered with snow. */
+  const whiteAt = (t) => {
+    const camera = road.cameraAt(t);
+    return (x) => road.part("winter", x + camera.x);
+  };
   const paces = { way: rate(road.wayAt, JUMP), pan: rate((t) => road.cameraAt(t).x, JUMP) };
 
   /** How far the wheels have turned. It is counted from the end, because there a wagon stands whose `way` is 0. */
@@ -285,6 +290,7 @@ export function layDrive({ W, H }, road, sun) {
           x: rearAt(t, length),
           road: rowAt(t),
           edge: edgeAt(t),
+          white: whiteAt(t),
           speed: Math.abs(rate(road.wayAt, t)),
           pan: rate((at) => road.cameraAt(at).x, t),
           rearing: 0.16 * hold(t, GO + 0.02, GO + 0.3, 0.18, 0.25),

@@ -153,6 +153,24 @@ describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
     }
   });
 
+  it("knows where the road is white, so that the shadow is blue there and nowhere else", () => {
+    const { long } = planFor(8);
+    const vehicle = { long, length: long + GAP + NOSE };
+    /** How white it is under both ends of the vehicle. */
+    const under = (t) => {
+      const { x, white } = complete(drive.stateAt(t, vehicle, { x: 20, y: H * 0.91 }));
+      return [x, x + vehicle.length].map(white);
+    };
+    expect(under(0)).toEqual([0, 0]);
+    expect(under(TIMES.autumn + 0.5)).toEqual([0, 0]);
+    expect(under(TIMES.winter)).toEqual([0, 1]); // the tractor gets there first
+    // (on a phone the hill is so short that the end of the wagon is still among the last leaves)
+    expect(under(TIMES.jump - FRAME)).toEqual([isUpright({ W, H }) ? expect.any(Number) : 1, 1]);
+    expect(under(TIMES.land - FRAME)).toEqual([0, 0]); // and there it is spring
+    // in the valley, the season says so
+    expect([0, 0.35, 0.7].map((snow) => complete({ snow }).white(9))).toEqual([0, 1, 1]);
+  });
+
   it("ends with a bag of seeds that leaves the picture at the top, in the middle", () => {
     const top = [W / 2, -0.2 * Math.min(W, H)];
     const last = bagAt(THROW - 0.001, [W * 0.6, H * 0.7], top);

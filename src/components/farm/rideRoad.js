@@ -85,7 +85,7 @@ const BUMPS = {
  * @returns {{
  *   upright: boolean, base: number, v: number, long: number, end: number, dip: number, hill: number,
  *   at: {station: number, spring: number, summer: number, autumn: number, winter: number, lip: number},
- *   brook: {x: number, half: number},
+ *   brook: {x: number, half: number}, zone: number, part: (season: string, x: number) => number,
  *   height: (x: number) => number, slope: (x: number, span?: number) => number,
  *   wayAt: (t: number, length?: number) => number, cameraAt: (t: number) => {x: number, y: number, dip: number},
  * }}
@@ -93,7 +93,9 @@ const BUMPS = {
  *   stand on; `v` = the speed on the open road, in art pixels per second; `end` = as far as the camera ever sees
  *   along the road; `dip` = how far the land moves up on the way (upright only, so that there is ground in front of the
  *   road); `hill` = how high the last edge is.
- *   `at` = where the seasons begin; `lip` = the edge of snow the road ends at.
+ *   `at` = where the seasons begin; `lip` = the edge of snow the road ends at. Up to `zone` pixels before and behind such
+ *   a border both of them lie side by side: `part(season, x)` = how much of the way into the season somebody is at x, 0
+ *   before that, 1 behind it.
  *   `height(x)` = how far the road is above `base`; `slope(x, span)` = its rise per pixel (positive = uphill), measured
  *   from `span / 2` before x to `span / 2` behind it: with the distance between two axles as the span, a vehicle with
  *   its middle at x is turned by `−Math.atan(slope)`. Behind the lip the ground falls away, nothing drives there.
@@ -129,6 +131,8 @@ export function layRoad({ W, H }, long = VEHICLE) {
     winter: Math.round(middle(TIMES.winter)),
     lip: Math.round(middle(TIMES.jump) + VEHICLE / 2 - NOSE),
   };
+  const zone = upright ? 36 : 50;
+  const part = (season, x) => clamp((x - at[season]) / (zone * 2) + 0.5, 0, 1);
   // on an upright screen, its bridge would lie on the platform if it could be seen from the station
   const brook = {
     x: Math.round(Math.max(at.spring + (at.summer - at.spring) * (upright ? 0.55 : 0.6), upright ? W + 28 : 0)),
@@ -212,6 +216,8 @@ export function layRoad({ W, H }, long = VEHICLE) {
     hill,
     at,
     brook,
+    zone,
+    part,
     height,
     slope,
     wayAt,

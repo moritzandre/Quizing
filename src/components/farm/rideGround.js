@@ -25,12 +25,11 @@ const PEBBLE = inks(["#efe6d4", "#a4937f"]);
  * @param {object} road From `layRoad`.
  * @returns {{index: (x: number, y: number) => number, look: (x: number, y: number) => object, name: (x: number, y: number) => string,
  *   part: (season: string, x: number) => number}}
- *   `index` counts from the station (0) to winter (4), `look` are its colours (`PAINTS`). `part` = how much of the way
- *   into a season somebody is at x: 0 before the border, 1 behind it.
+ *   `index` counts from the station (0) to winter (4), `look` are its colours (`PAINTS`). `part` = the one of `layRoad`.
  */
 export function layYear(road) {
   const noise = valueNoise(seeded(7), 64);
-  const zone = road.upright ? 36 : 50; // half as wide as the border
+  const { zone, part } = road;
   const borders = LOOK_NAMES.slice(1).map((name) => road.at[name]);
   const ragged = (x, y) =>
     noise(x / 13, y / 6.5) * 0.6 + noise(x / 4.3 + 20, y / 2.7 + 7) * 0.27 + chance(x, y, 11) * 0.13;
@@ -46,7 +45,7 @@ export function layYear(road) {
     index,
     look: (x, y) => PAINTS[LOOK_NAMES[index(x, y)]],
     name: (x, y) => LOOK_NAMES[index(x, y)],
-    part: (season, x) => clamp((x - road.at[season]) / (zone * 2) + 0.5, 0, 1),
+    part,
   };
 }
 
