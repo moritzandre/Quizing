@@ -48,6 +48,8 @@ const MIXED = quiz("mixed", "Quer durch den Garten", [
   { type: "whoknows", questions: [{ q: `${SECRET}?`, answers: [`${SECRET} 1`, `${SECRET} 2`] }] },
 ]);
 const SONGS = quiz("songs", "Nur Musik", [{ type: "video", questions: [{ ...question, url: YOUTUBE }] }]);
+/** The ids of some rounds, by the numbers that people know them by. */
+const idsOf = ({ rounds }, ...numbers) => numbers.map((n) => rounds[n - 1].id);
 
 const guest = (id, more) => ({
   id,
@@ -188,6 +190,7 @@ const STATES = {
   },
   "with a server I know": { settings: { rights: ["example.com"] } },
   "with a quiz of which nothing is left": { settings: { quizId: "songs" } },
+  "with rounds that are left out": { settings: { skip: { mixed: idsOf(MIXED, 1, 3) } } },
   "without any chat": { settings: { myChat: false, guestChats: "off" } },
   "with everything set differently": {
     settings: {
@@ -532,6 +535,30 @@ describe("the studio", { timeout: 60_000 }, () => {
     expect(usual).toContain("Bilder von example.com zeigen");
     expect(text("with a server I know")).toContain("Bilder von fremden Servern1 von 1 dabei");
     expect(text("with clips I may show")).toMatch(/Clips von anderswo(\d+) von \1 dabei/);
+  });
+
+  it("lets rounds be left out this time, all but one, and none of a game that is running", () => {
+    const rounds = (more, props) => {
+      const html = live(render(StudioView, setUp({ settings: more, props }, "chat")));
+      const all = html.matchAll(/<button type="button" aria-pressed="(\w+)" title="Runde (\d)"( disabled)?/g);
+      return [...all].map(([, on, n, stays]) => `${n}${on === "true" ? "" : " out"}${stays ? " stays" : ""}`);
+    };
+    const facts = (skip) => textOf(render(StudioView, setUp({ settings: { skip } }, "chat")));
+    expect(rounds()).toEqual(["1", "2", "3", "5", "7"]); // (the others have something in them that can't be shown, or played)
+    expect(rounds({ skip: { mixed: idsOf(MIXED, 1, 3) } })).toEqual(["1 out", "2", "3 out", "5", "7"]);
+    expect(rounds({ skip: { songs: idsOf(MIXED, 1, 3) } })).toEqual(rounds());
+    expect(rounds({ skip: { mixed: idsOf(MIXED, 1, 2, 3, 7) } })).toEqual([
+      "1 out",
+      "2 out",
+      "3 out",
+      "5 stays",
+      "7 out",
+    ]);
+    expect(facts({})).toContain("5 Runden, etwa");
+    expect(facts({})).toContain("Tipp auf eine Runde, um sie diesmal wegzulassen.");
+    expect(facts({ mixed: idsOf(MIXED, 1, 3) })).toContain("3 Runden, etwa");
+    expect(facts({ mixed: idsOf(MIXED, 1, 2, 3, 7) })).toMatch(/Eine Runde, etwa.*Eine Runde muss bleiben\./);
+    expect(rounds({ skip: { mixed: idsOf(MIXED, 1) } }, { game: GAME })).toEqual([]);
   });
 
   it("only offers something to say to chats that play", () => {

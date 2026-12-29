@@ -662,6 +662,29 @@ describe("what the studio remembers of a show", () => {
     expect(tried.settings().played).toEqual({});
     await tried.it.leave();
   });
+
+  it("isn't what was left out this time, once it is over", async () => {
+    const [first] = SAMPLE.rounds;
+    const settings = { skip: { [SAMPLE.id]: [first.id], another: ["r1"] } };
+    const e = await evening({ game: true, settings });
+    await goOn(e, { ri: 2 });
+    expect(e.settings().skip).toEqual(settings.skip);
+    await goOn(e, { stage: "end" });
+    expect(e.settings().skip).toEqual({ another: ["r1"] });
+    // (somebody prepares the next one, and has another look at the podium of this one)
+    await e.tell({ settings: { ...e.settings(), ...settings } });
+    const podium = e.it.now.game;
+    await e.change({ game: null, page: "studio" });
+    await e.change({ game: podium, page: "play" });
+    expect(e.settings().skip).toEqual(settings.skip);
+    await e.it.leave();
+
+    const tried = await evening({ game: true, settings });
+    await tried.tell({ rehearsal: true });
+    await goOn(tried, { stage: "end", show: { ...tried.it.now.game.show, rehearsal: true } });
+    expect(tried.settings().skip).toEqual(settings.skip);
+    await tried.it.leave();
+  });
 });
 
 describe("a rehearsal", () => {

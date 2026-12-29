@@ -94,6 +94,23 @@ export function clear(quiz, rights, keys, yes) {
 /** Pictures from this server may be shown, or not any more. */
 export const allow = (rights, server, yes) => change(rights, [server], yes);
 
+/* ---- what the streamer leaves out this time ---- */
+
+/**
+ * A round is left out, or back in. That goes for this very quiz, and until it has been played (ShowRoom.jsx).
+ * @param {object} quiz
+ * @param {Record<string, string[]>} skip as it is kept in the settings: ids of rounds, by the id of their quiz
+ * @param {string} id of the round
+ * @param {boolean} out
+ * @returns {Record<string, string[]>} for the settings
+ */
+export function leaveOut(quiz, skip, id, out) {
+  const { [quiz.id]: before = [], ...others } = skip;
+  // (a round may have been deleted since)
+  const now = quiz.rounds.map((round) => round.id).filter((one) => (one === id ? out : before.includes(one)));
+  return now.length ? { ...others, [quiz.id]: now } : others;
+}
+
 /* ---- what is played ---- */
 
 /** The same quiz for a real show: without what the made-up chat of a rehearsal was asked. */
@@ -101,19 +118,21 @@ export const forReal = (quiz) => ({ ...quiz, rounds: quiz.rounds.filter(({ madeU
 
 /**
  * @param {object} quiz a valid one
- * @param {{way: string, seconds: number, rights: string[], extra?: object[]}} settings of the studio. What a chat was
- *   asked (`extra`) comes after the quiz, and only with guests: they haven't seen the answers, all others have
+ * @param {{way: string, seconds: number, rights: string[], skip?: Record<string, string[]>, extra?: object[]}} settings
+ *   of the studio. What a chat was asked (`extra`) comes after the quiz, and only with guests: they haven't seen the
+ *   answers, all others have
  * @returns {{quiz: object, minutes: number, many: number, forChat: number, lost: {clips: number, pictures: number},
  *   pictures: number, servers: {from: string, n: number, yes: boolean}[], rounds: {id: string, n: number, type: string,
- *   part: "votes"|"buzzer"|"crowd"|"out", gone: null|"table"|"media", clips: object[]}[]}}
+ *   part: "votes"|"buzzer"|"crowd"|"out", gone: null|"table"|"media"|"skip", clips: object[]}[]}}
  *   `quiz` = as it will be played, `many` = its rounds, `forChat` = in how many of them the chat has something to do,
  *   `lost` = how many questions are left out because of their clips, or because of their pictures, `pictures` = so many
  *   from elsewhere are shown, `servers` = the unknown ones, with `n` pictures each, and `yes` if they are allowed.
  *   Of each round: `n` = the how-manieth it is in the quiz, `gone` = why it is left out ("table" = that is a
- *   conversation between people), `clips` = the foreign ones in it as `foreignMedia` lists them, each with `yes` = the
- *   streamer may show it
+ *   conversation between people, "skip" = the streamer doesn't want it this time), `clips` = the foreign ones in it as
+ *   `foreignMedia` lists them, each with `yes` = the streamer may show it. Nobody has to decide anything about the clips
+ *   and pictures of a round that is skipped
  */
-export function rundownOf(quiz, { way, seconds, rights, extra = [] }) {
+export function rundownOf(quiz, { way, seconds, rights, skip = {}, extra = [] }) {
   const cleared = clearedIn(quiz, rights);
   const isKnown = (server) => KNOWN.includes(server);
   const media = foreignMedia(quiz).map((one) => {
@@ -129,26 +148,31 @@ export function rundownOf(quiz, { way, seconds, rights, extra = [] }) {
       some.map(({ key }) => key),
     );
   const lostTo = (some) => countQuestions(quiz) - countQuestions(without(some));
-  const off = media.filter(({ yes }) => !yes);
-  const left = without(off);
+  const left = without(media.filter(({ yes }) => !yes));
   // (whatever is still in there may be shown)
   const own = showQuiz(left, { way, seconds, rights: foreignMedia(left).map(({ key }) => key) });
+  // One round always stays: all but one for the table may have been left out, and now there are no guests.
+  const wanted = own.rounds.filter(({ id }) => !skip[quiz.id]?.includes(id));
+  const skipped = wanted.length ? own.rounds.filter((round) => !wanted.includes(round)).map(({ id }) => id) : [];
   const asked = way === "guests" ? extra : [];
-  const played = { ...own, rounds: [...own.rounds, ...asked] };
+  const played = { ...own, rounds: [...own.rounds.filter(({ id }) => !skipped.includes(id)), ...asked] };
 
+  const matters = media.filter(({ ri }) => !skipped.includes(quiz.rounds[ri].id));
+  const off = matters.filter(({ yes }) => !yes);
   const rounds = [...quiz.rounds, ...asked].map((round, ri) => {
     const part = chatPart(round);
     const isIn = played.rounds.some(({ id }) => id === round.id);
+    const why = way !== "guests" && part === "out" ? "table" : "media";
     return {
       id: round.id,
       n: ri + 1,
       type: round.type,
       part,
-      gone: isIn ? null : way !== "guests" && part === "out" ? "table" : "media",
-      clips: media.filter((one) => one.ri === ri && one.risky),
+      gone: isIn ? null : skipped.includes(round.id) ? "skip" : why,
+      clips: matters.filter((one) => one.ri === ri && one.risky),
     };
   });
-  const pictures = media.filter(({ kind }) => kind === "picture");
+  const pictures = matters.filter(({ kind }) => kind === "picture");
   const unknown = pictures.filter(({ from }) => !isKnown(from));
   return {
     quiz: played,

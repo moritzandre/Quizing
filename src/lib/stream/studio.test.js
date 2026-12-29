@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeGame, normalizeQuiz } from "../model.js";
 import {
   MOST_EXTRA,
-  MOST_PLAYED,
+  MOST_QUIZZES,
   asStarted,
   castOf,
   chatsIn,
@@ -50,6 +50,8 @@ describe("the studio", () => {
       { twitch: { on: ["everything"], texts: "x" } },
       { played: { a: "yesterday", b: "2026-02-30", c: 20261222, d: null } },
       { played: "2026-12-22" },
+      { skip: { a: [], b: "r1", c: [5, null, ""] }, ended: 5 },
+      { skip: ["r1"] },
     ])
       expect(normalizeStudio(rubbish)).toEqual(fresh);
     const own = {
@@ -69,6 +71,8 @@ describe("the studio", () => {
       delays: { mira_plays: 4.5 },
       open: true,
       played: { st1: "2026-12-22", q7f: "2026-12-29" },
+      ended: "g1",
+      skip: { st1: ["r1", "r4"] },
       twitch: { on: ["start", "pin"], texts: { start: "Come and play!" } },
     };
     expect(normalizeStudio(JSON.parse(JSON.stringify(own)))).toEqual(own);
@@ -78,10 +82,12 @@ describe("the studio", () => {
     });
   });
 
-  it("remembers when the latest quizzes were played, and not every one there has ever been", () => {
-    const days = Array.from({ length: MOST_PLAYED + 2 }, (_, i) => [`q${i}`, "2026-12-22"]);
-    const { played } = normalizeStudio({ played: Object.fromEntries(days) });
-    expect(Object.keys(played)).toEqual(days.slice(2).map(([id]) => id));
+  it("remembers something about the latest quizzes, and not about every one there has ever been", () => {
+    const about = (what) => Array.from({ length: MOST_QUIZZES + 2 }, (_, i) => [`q${i}`, what]);
+    const latest = (entries) => Object.fromEntries(entries.slice(2));
+    const [played, skip] = [about("2026-12-22"), about(["r1"])];
+    const kept = normalizeStudio({ played: Object.fromEntries(played), skip: Object.fromEntries(skip) });
+    expect([kept.played, kept.skip]).toEqual([latest(played), latest(skip)]);
   });
 
   it("keeps the rounds that a chat's answers have become, the latest ones, and nothing else", () => {

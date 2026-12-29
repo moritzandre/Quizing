@@ -210,6 +210,16 @@ export default function ShowRoom({ show, room, game, last = null, setGame, onReh
     knewIt.current = isPlayed;
   }, [show, isPlayed]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Once it is over, the rounds that were left out this time are back in. That happens once for every game, however often
+  // somebody comes back to its podium: they may have prepared the next one meanwhile.
+  const done = isPlayed && game.stage === "end" ? game.id : null;
+  useEffect(() => {
+    const { ended, skip } = show.get().settings;
+    if (!done || done === ended) return;
+    const { [game.quiz.id]: _, ...others } = skip;
+    show.set({ ended: done, skip: others });
+  }, [show, done]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Between games: who is there, and where the journey starts.
   const waiting = !game;
   const rounds = useMemo(

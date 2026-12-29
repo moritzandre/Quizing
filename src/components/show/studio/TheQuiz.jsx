@@ -17,6 +17,7 @@ import { Button, TypeBadge } from "../../ui.jsx";
 import AiQuiz from "./AiQuiz.jsx";
 import AskChat from "./AskChat.jsx";
 import Marks from "./Marks.jsx";
+import Rounds from "./Rounds.jsx";
 import WhichQuiz from "./WhichQuiz.jsx";
 import { HOW, SMALL, counted, inARow } from "./looks.js";
 import { Card, Fold, Notice, Row, Switch } from "./pieces.jsx";
@@ -144,19 +145,7 @@ export default function TheQuiz({ studio, i }) {
               <Marks quiz={quiz} played={settings.played} />
             </div>
           )}
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {rounds.map(({ id, type, gone }) => (
-              <span key={id} className={`relative flex transition-[filter] duration-500 ${gone ? "grayscale" : ""}`}>
-                <TypeBadge type={type} />
-                {gone && (
-                  <>
-                    <span aria-hidden className="absolute inset-x-1.5 top-[calc(50%-0.5px)] h-px bg-current" />
-                    <span className="sr-only">({t("show.studio.clips.out")})</span>
-                  </>
-                )}
-              </span>
-            ))}
-          </div>
+          <Rounds studio={studio} />
         </div>
       </div>
 

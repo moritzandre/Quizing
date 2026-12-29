@@ -142,6 +142,8 @@ export const STUDIO = {
     "show.studio.quiz.played": "played on {day}",
     "show.studio.quiz.file": "Load a file",
     "show.studio.quiz.ai": "Make one with AI",
+    "show.studio.rounds.how": "Tap a round to leave it out this time.",
+    "show.studio.rounds.last": "One round has to stay.",
     "show.studio.quiz.table":
       "Left out: {rounds}. People at a table talk about those, and a chat can't join in. With guests, they are played.",
     "show.studio.quiz.watch": "Here the chat only watches: {rounds}.",
@@ -698,6 +700,8 @@ export const STUDIO = {
     "show.studio.quiz.played": "gespielt am {day}",
     "show.studio.quiz.file": "Datei laden",
     "show.studio.quiz.ai": "Mit KI machen",
+    "show.studio.rounds.how": "Tipp auf eine Runde, um sie diesmal wegzulassen.",
+    "show.studio.rounds.last": "Eine Runde muss bleiben.",
     "show.studio.quiz.table":
       "Nicht dabei: {rounds}. Da reden Leute am Tisch miteinander, und ein Chat kann nicht mitreden. Mit Gästen wird es gespielt.",
     "show.studio.quiz.watch": "Hier schaut der Chat nur zu: {rounds}.",

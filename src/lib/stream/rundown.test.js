@@ -4,7 +4,7 @@ import { NFL_QUIZ } from "../../data/nflQuiz.js";
 import { SAMPLE } from "../../data/sampleQuiz.js";
 import { XMAS_QUIZZES } from "../../data/xmasQuiz.js";
 import { deepClone, normalizeQuiz } from "../model.js";
-import { allow, clear, clearedIn, forReal, minutesOf, rundownOf } from "./rundown.js";
+import { allow, clear, clearedIn, forReal, leaveOut, minutesOf, rundownOf } from "./rundown.js";
 import { normalizeStudio } from "./studio.js";
 
 const YT = "https://www.youtube.com/watch?v=abcdefghijk";
@@ -43,6 +43,39 @@ describe("what a quiz becomes on a stream", () => {
     const table = about({ way: "guests" });
     expect(table.rounds[2]).toMatchObject({ part: "out", gone: null });
     expect([table.many, table.forChat]).toEqual([4, 3]);
+  });
+
+  it("leaves out what the streamer doesn't want this time, and counts without it", () => {
+    const [choice, clip, list, hints, image] = quiz.rounds.map(({ id }) => id);
+    const without = (...rounds) => about({ skip: { q: rounds } });
+    const less = without(choice);
+    expect(less.rounds.map(({ gone }) => gone)).toEqual(["skip", "media", "table", null, null]);
+    expect(less.quiz.rounds.map(({ id }) => id)).toEqual([hints, image]);
+    expect([less.many, less.forChat, less.minutes]).toEqual([2, 2, minutesOf(less.quiz)]);
+    // nobody has to decide about the pictures of a round that isn't played, or hears that one is missing
+    const { servers, pictures, lost } = without(image);
+    expect({ servers, pictures, lost }).toEqual({ servers: [], pictures: 0, lost: { clips: 2, pictures: 0 } });
+    const rights = clear(quiz, [], ["1//0/url"], true);
+    const songs = about({ rights, skip: { q: [clip] } });
+    expect([songs.rounds[1].gone, songs.rounds[1].clips, songs.lost.clips]).toEqual(["skip", [], 0]);
+    // one always stays, also if it can't be played any more because there are no guests now
+    const all = [choice, clip, list, hints, image];
+    expect(without(...all)).toEqual(about());
+    const table = { way: "guests", skip: { q: [choice, hints, image] } };
+    expect(about(table).quiz.rounds.map(({ id }) => id)).toEqual([list]);
+    expect(about({ ...table, way: "chat" })).toEqual(about());
+    // and it is about this quiz only
+    expect(about({ skip: { another: all } })).toEqual(about());
+  });
+
+  it("knows which rounds of which quiz are left out", () => {
+    const [choice, clip] = quiz.rounds.map(({ id }) => id);
+    const one = leaveOut(quiz, { other: ["x"] }, clip, true);
+    expect(one).toEqual({ other: ["x"], q: [clip] });
+    expect(leaveOut(quiz, one, choice, true)).toEqual({ other: ["x"], q: [choice, clip] });
+    expect(leaveOut(quiz, one, clip, false)).toEqual({ other: ["x"] });
+    expect(leaveOut(quiz, { q: [clip, "deleted"] }, choice, true)).toEqual({ q: [choice, clip] });
+    expect(leaveOut(quiz, { q: [clip, "deleted"] }, clip, false)).toEqual({});
   });
 
   it("puts what the chat was asked behind the quiz, if there are guests who haven't seen the answers", () => {
