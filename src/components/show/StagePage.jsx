@@ -11,6 +11,7 @@ import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { onCue } from "../../lib/cues.js";
 import { beforeStart } from "../../lib/model.js";
 import { alwaysMove } from "../../lib/still.js";
+import { useEdition } from "../EditionProvider.jsx";
 import { useLiveCues } from "../useLiveCues.js";
 import { useStore } from "../useStore.js";
 import HostLook from "./HostLook.jsx";
@@ -46,8 +47,9 @@ function Ready({ feed }) {
   }, [feed]);
 }
 
-function Shown({ feed, room, view, loud, scale, covered }) {
+function Shown({ feed, room, view, loud, scale, covered, edition }) {
   const { lang } = useI18n();
+  const dressed = useEdition().edition === edition; // (it takes a moment to change)
   const { present, live } = room;
 
   // (first of all, or the page around would miss where the journey is)
@@ -90,7 +92,7 @@ function Shown({ feed, room, view, loud, scale, covered }) {
             flying={flying}
             instead={nothing ? { id: flying ? "launch" : "nothing", content: null } : null}
           />
-          <Ready feed={feed} />
+          {dressed && <Ready feed={feed} />}
         </Suspense>
       </Net>
     </div>
