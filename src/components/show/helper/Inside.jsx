@@ -51,9 +51,13 @@ const LEAD = `sticky bottom-0 z-30 border-t border-stone-200 pt-2.5 pb-[max(0.62
 /** A room in which nothing ever happens. */
 const NOTHING = {};
 
-/** What can be pressed, as long as somebody hears it. */
+/** What can be pressed, as long as somebody hears it. (It can still be read, also in front of the scenery.) */
 const Pressable = ({ cut, className = "", ...props }) => (
-  <div inert={!!cut} className={`transition-opacity duration-500 ${cut ? "opacity-45" : ""} ${className}`} {...props} />
+  <div
+    inert={!!cut}
+    className={`transition-[opacity,filter] duration-500 ${cut ? "opacity-70 grayscale" : ""} ${className}`}
+    {...props}
+  />
 );
 
 /**
