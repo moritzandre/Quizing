@@ -35,6 +35,9 @@ describe("how a round is played", () => {
   it("only says what a chat does where one plays along", () => {
     expect(howTo({ roundType: "choice", roundReveal: "each" }, true)).toContain("show.stage.chat.choice");
     expect(howTo({ roundType: "choice", roundReveal: "each" }, false)).toEqual(["show.stage.how.choice"]);
+    // (the words themselves are quicker to say than "what stands in front of them")
+    expect(howTo({ roundType: "truefalse", roundReveal: "each" }, true)).toContain("show.stage.chat.truefalse");
+    expect(howTo({ roundType: "higherlower", roundReveal: "end" }, true)).toContain("show.stage.chat.higherlower");
     // an auction is held out loud
     expect(howTo({ roundType: "whoknows", roundReveal: "each" }, true)).toEqual(["show.stage.how.whoknows"]);
   });

@@ -264,6 +264,15 @@
   }
 }
 
+/* The light that runs across what was right passes behind the letters: a stream has no contrast to spare. (A panel lies on
+   top of its ring, so there it has to stay in front.) */
+.qn-picture .qn-win:not(:has(> .qn-panel)) {
+  isolation: isolate;
+}
+.qn-picture .qn-win:not(:has(> .qn-panel))::after {
+  z-index: -1;
+}
+
 /* ---- the votes are being counted ---- */
 .qn-count-dot {
   display: inline-block;

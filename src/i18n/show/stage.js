@@ -30,6 +30,8 @@ export const STAGE = {
     "show.stage.how.batch": "Everybody writes down their answers. The solutions come at the end.",
     // … and what a chat does in it
     "show.stage.chat.choice": "The chat types what stands in front of the answer.",
+    "show.stage.chat.truefalse": "The chat types TRUE or FALSE.",
+    "show.stage.chat.higherlower": "The chat types HIGHER or LOWER.",
     "show.stage.chat.number": "The chat types its guesses, and the middle one counts.",
     "show.stage.chat.slider": "The chat types numbers from 0 to 100, and the middle one counts.",
     "show.stage.chat.map": "The chat names a field, like K5.",
@@ -78,6 +80,8 @@ export const STAGE = {
     "show.stage.how.toplist": "Eine verdeckte Rangliste. Wer einen Eintrag nennt, darf weitermachen.",
     "show.stage.how.batch": "Alle schreiben ihre Antworten auf. Aufgelöst wird am Ende.",
     "show.stage.chat.choice": "Der Chat schreibt, was vor der Antwort steht.",
+    "show.stage.chat.truefalse": "Der Chat schreibt WAHR oder FALSCH.",
+    "show.stage.chat.higherlower": "Der Chat schreibt HÖHER oder NIEDRIGER.",
     "show.stage.chat.number": "Der Chat schreibt seine Tipps, und der mittlere zählt.",
     "show.stage.chat.slider": "Der Chat schreibt Zahlen von 0 bis 100, und die mittlere zählt.",
     "show.stage.chat.map": "Der Chat nennt ein Kartenfeld, etwa K5.",

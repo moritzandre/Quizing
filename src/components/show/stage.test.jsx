@@ -108,9 +108,11 @@ const sent = (message) => JSON.parse(JSON.stringify(message));
  * @param {keyof typeof WAYS} [more.way]
  * @param {boolean} [more.show] it is a show, not a living room
  * @param {boolean} [more.leaky] the answer has arrived already, although it isn't out yet
+ * @param {?number} [more.left] so many seconds are left to vote (null: the chats have no clock)
  */
-function roomAt(moment, { truth = 0, way = "guests", show = true, leaky = false } = {}) {
+function roomAt(moment, { truth = 0, way = "guests", show = true, leaky = false, left } = {}) {
   const [what, type = "choice"] = moment.split(":");
+  if (left === undefined) left = { ask: 13, closing: 0 }[what] ?? null;
   const out = !ASKING.includes(what);
   const players = WAYS[way].map((one, i) => ({ ...one, score: 10 * i, deviceIds: [one.id] }));
   const { name, at } = TRUTHS[truth];
@@ -146,7 +148,13 @@ function roomAt(moment, { truth = 0, way = "guests", show = true, leaky = false 
   const asked = show && q && chats.length ? chatAsked(game.quiz.rounds[game.ri], q, { options }) : null;
   const live = {
     ...normalizeLive(sent({ ...news, revealed: out })),
-    show: asked && showLive({ ask: { phase: asked.phase, type, signs }, chats, voters: 40 }),
+    show:
+      asked &&
+      showLive({
+        ask: { phase: asked.phase, type, signs },
+        clock: left === null ? null : { secs: 20, left, run: left > 0 },
+        ...{ chats, voters: 40 },
+      }),
   };
   return {
     ...{ status: "open", alive: true, launching: false, edition: "classic", present, live },
@@ -233,12 +241,16 @@ describe("the stage in the picture of a stream", () => {
     }
   });
 
-  it("says that votes are being counted, and the question stays", () => {
+  it("says that votes are being counted once there is no time left to vote, and the question stays", () => {
     for (const type of ["choice", "number", "typeit", "spectrum", "map"]) {
-      const text = letters(draw("picture", `closing:${type}`));
-      expect(text, type).toContain("Whatisit?");
-      expect(text, type).toMatch(/counting/i);
-      expect(letters(draw("picture", `ask:${type}`)), type).not.toMatch(/counting/i);
+      const text = (what, left) => letters(draw("picture", `${what}:${type}`, { left }));
+      for (const over of [text("closing"), text("closing", null), text("ask", 0)]) {
+        expect(over, type).toContain("Whatisit?");
+        expect(over, type).toMatch(/counting/i);
+      }
+      // (the table is done, and whoever types something now still has a say)
+      for (const open of [text("ask"), text("closing", 4), text("review", 0)])
+        expect(open, type).not.toMatch(/counting/i);
     }
   });
 

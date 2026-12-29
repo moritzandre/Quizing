@@ -33,7 +33,7 @@ const BARS = {
 
 /** The key in front of it. (Where the crowd's bar has its colour, it is turned around.) */
 const SIGNS = {
-  right: "bg-emerald-600 text-white",
+  right: "bg-emerald-700 text-white dark:bg-emerald-600",
   wrong: "bg-stone-500 text-white dark:bg-stone-600",
   crowd: "bg-(--key) text-white dark:bg-white dark:text-(--key)",
 };
@@ -111,7 +111,7 @@ function Option({ n, sign, text, look, percent, reserved, faces, counting }) {
 const OPINION = { majority: "play.crowdMajority", minority: "play.crowdMinority", poll: "play.crowdPoll" };
 
 /** @param {import("./BigQuestion.jsx").Body} props */
-export default function Choice({ type, q, now, revealed, reveal, voices, labels, wide, again }) {
+export default function Choice({ type, q, now, revealed, counting, reveal, voices, labels, wide, again }) {
   const { t } = useI18n();
   const options = optionsFor(type, q, t);
   const crowd = type === "crowdsays";
@@ -149,7 +149,7 @@ export default function Choice({ type, q, now, revealed, reveal, voices, labels,
                 percent={percent?.[i] ?? null}
                 reserved={!!q.signs || crowd}
                 faces={voices.filter((one) => one.said === i)}
-                counting={now?.closing && !revealed}
+                counting={counting}
               />
             ))}
           </div>

@@ -49,7 +49,16 @@ export const streamerOf = ({ show }, chat) =>
   show?.cast.find((one) => !one.chat && one.name && chatDevice(one.channel) === chat.id && chat.name.includes(one.name))
     ?.name ?? null;
 
-const CHAT_DOES = { number: "number", spectrum: "slider", map: "map", typeit: "text", crowdsays: "crowd" };
+/** What a chat does in a round that isn't about what stands in front of the options: `show.stage.chat.<…>`. */
+const CHAT_DOES = {
+  truefalse: "truefalse",
+  higherlower: "higherlower",
+  number: "number",
+  spectrum: "slider",
+  map: "map",
+  typeit: "text",
+  crowdsays: "crowd",
+};
 
 /**
  * How a round is played, for its intro.

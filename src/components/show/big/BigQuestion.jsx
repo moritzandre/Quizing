@@ -23,6 +23,7 @@ import Spoken from "./Spoken.jsx";
 import TopList from "./TopList.jsx";
 import Traits from "./Traits.jsx";
 import Typed from "./Typed.jsx";
+import { useVotesIn } from "./useVotesIn.js";
 
 const SCENES = {
   classic: Spoken,
@@ -63,6 +64,7 @@ const MELTS = {
  * @property {string} qKey
  * @property {?object} now what `live` says about it
  * @property {boolean} revealed
+ * @property {boolean} counting nobody can vote any more, and the answer isn't out yet
  * @property {Array<string|object>} cards the hints or clues that are open, or what a jeopardy tile has to show
  * @property {?object} reveal `live.reveal`, once the answer is out
  * @property {ReturnType<typeof voicesOf>} voices who said what, once the answer is out
@@ -89,15 +91,15 @@ export default function BigQuestion({ room, loud, category = "", shape, wide }) 
   const { roundType: type, roundTitle, qKey, q = {} } = present;
   const now = nowOf(room);
   const revealed = !!now?.revealed;
+  const counting = useVotesIn(now);
   const cards = cardsOf(present, now);
   const Scene = type === "jeopardy" && cards.length ? Shown : (SCENES[type] ?? Spoken);
 
-  const closing = !!now?.closing && !revealed;
   const title = category || roundTitle || t(`round.${type}.label`);
   const steps = type === "hints" ? q.hints?.length : type === "connect" ? q.clues?.length : 0;
   const at = { n: Math.max(1, cards.length), total: steps };
   const worth = now?.value > 0 && !revealed && !now.review && MELTS[type]?.(q, loud);
-  const labels = closing
+  const labels = counting
     ? [
         {
           id: "counting",
@@ -140,6 +142,7 @@ export default function BigQuestion({ room, loud, category = "", shape, wide }) 
         now={now}
         cards={cards}
         revealed={revealed}
+        counting={counting}
         reveal={(revealed && now.reveal) || null}
         voices={voicesOf(now)}
         chats={chatsPlay(room)}
