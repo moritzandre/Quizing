@@ -8,6 +8,7 @@
    case can be tried without a room.
    ==================================================================== */
 
+import { DEPARTURE } from "../../lib/launch.js";
 import { BINARY_TYPES, HOST_RUN_TYPES, beforeStart, leadersOf, num, rankStandings, str } from "../../lib/model.js";
 import { channelOf } from "../../lib/stream/irc.js";
 import { MAX_NAME } from "../../lib/stream/names.js";
@@ -104,14 +105,17 @@ export function pageOf(room, was = null) {
 
 /**
  * What somebody who is in gets to see.
- * @returns {"hello"|"lobby"|"flight"|"table"|"pause"|"thanks"} "hello" = we are in, and haven't heard anything yet
+ * @returns {"hello"|"lobby"|"flight"|"table"|"pause"|"thanks"} "hello" = we are in, and haven't heard yet how things
+ *   stand
  */
-export function sceneOf({ state, present, show, launching }) {
-  if (!state || !present) return "hello";
+export function sceneOf({ state, present, live, show, launching }) {
+  // (`state` comes first and knows whether the journey has begun. In the middle of it, everything has to be there.)
+  const early = present ? beforeStart(present.stage) : state?.round === DEPARTURE;
+  if (!state || (!early && !(present && live))) return "hello";
   if (launching) return "flight";
   const card = show?.cover?.card;
   if (card === "thanks") return "thanks";
-  if (beforeStart(present.stage)) return "lobby"; // (whatever the viewers see, the guests get ready meanwhile)
+  if (early) return "lobby"; // (whatever the viewers see, the guests get ready meanwhile)
   return card ? "pause" : "table";
 }
 

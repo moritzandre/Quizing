@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import "../../i18n/show/seat.js";
 import { translate } from "../../i18n/strings.js";
+import { DEPARTURE } from "../../lib/launch.js";
 import { ROUND_TYPES } from "../../lib/model.js";
 import { counted } from "./counted.js";
 import { HAND_ICONS } from "./handIcons.js";
@@ -142,13 +143,12 @@ describe("which page there is", () => {
 });
 
 describe("what somebody who is in gets to see", () => {
-  const scene = (more) => sceneOf({ state: {}, present: { stage: "question" }, show: { cover: null }, ...more });
+  const all = { state: {}, present: { stage: "question" }, live: {}, show: { cover: null } };
+  const scene = (more) => sceneOf({ ...all, ...more });
   const under = (card, stage = "question") => scene({ present: { stage }, show: { cover: { card } } });
 
   it("is the game, unless there is something in front of it", () => {
     expect(scene()).toBe("table");
-    expect(scene({ state: null })).toBe("hello");
-    expect(scene({ present: null })).toBe("hello");
     expect(scene({ launching: true, present: { stage: "start" } })).toBe("flight");
     for (const card of ["break", "ads"]) expect(under(card)).toBe("pause");
     expect(under("thanks", "end")).toBe("thanks");
@@ -160,6 +160,13 @@ describe("what somebody who is in gets to see", () => {
       for (const card of ["soon", "break", "ads"]) expect(under(card, stage)).toBe("lobby");
       expect(under("thanks", stage)).toBe("thanks");
     }
+  });
+
+  it("isn't decided before enough is known: in the middle of a game that is everything, before it very little", () => {
+    for (const channel of ["state", "present", "live"]) expect(scene({ [channel]: null }), channel).toBe("hello");
+    expect(scene({ state: { round: 0 }, present: null })).toBe("hello");
+    expect(scene({ state: { round: DEPARTURE }, present: null, live: null })).toBe("lobby");
+    expect(scene({ present: { stage: "lobby" }, live: null })).toBe("lobby");
   });
 });
 

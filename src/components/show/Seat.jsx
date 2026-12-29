@@ -21,7 +21,7 @@ import SeatForm from "./SeatForm.jsx";
 import SeatNotice from "./SeatNotice.jsx";
 import SeatTable from "./SeatTable.jsx";
 import "./seat.css";
-import { pageOf, placeAfter, placeOf } from "./seatSteps.js";
+import { pageOf, placeAfter, placeOf, sceneOf } from "./seatSteps.js";
 import { useLong } from "./useLong.js";
 import { useSeatMemory } from "./useSeatMemory.js";
 
@@ -38,8 +38,6 @@ function Pages({ room, onHere, kept, keep, foot }) {
   const place = placeOf(kept, id);
   const was = place?.was ?? null;
   const at = onHere ? "taken" : pageOf(room, was);
-  const inside = at === "in";
-  useAwake(inside);
 
   /* ---- how far we have got, for when this page is loaded again ---- */
   const goTo = useCallback((next, more) => keep({ ...more, place: { id, was: next, at: Date.now() } }), [id, keep]);
@@ -72,8 +70,12 @@ function Pages({ room, onHere, kept, keep, foot }) {
 
   /* ---- what there is to see ---- */
   const long = useLong(at, LONG);
-  // Mostly the host's page answers at once. Until it does, everything stays as it is, and the button says so.
-  const busy = at === "waiting" && !room.me.word && !long;
+  // Mostly the host's page answers at once. Until it does, everything stays as it is, and the button says so. (Whoever
+  // comes back in the middle of a game would read that it is about to start.)
+  const unheard = at === "in" ? sceneOf(room) === "hello" : at === "waiting" && !room.me.word;
+  const busy = unheard && !long;
+  const inside = at === "in" && !busy;
+  useAwake(inside);
   const before = useRef("connecting");
   const shown = busy ? before.current : changing && OUTSIDE.includes(at) ? "form" : at;
   useEffect(() => {

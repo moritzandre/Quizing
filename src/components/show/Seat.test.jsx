@@ -190,6 +190,7 @@ describe("a guest's page", () => {
   it("can be drawn at every moment, in both languages", () => {
     for (const lang of LANGS)
       for (const moment of MOMENTS) {
+        page.lasts = moment === "hello"; // (or there is nothing to see of it, see below)
         const html = draw(roomAt(moment), { lang });
         expect(html, moment).not.toMatch(/undefined|NaN|\[object|\{\w+\}/);
         expect(words(html), moment).not.toMatch(/\b(?:show|start|toy)\.\w/); // (a text that nobody has written)
@@ -441,6 +442,14 @@ describe("in front of the door", () => {
       expect(letters(html), moment).toContain("Thispageisopeninanothertab");
       expect(words(html), moment).toContain("Go on here");
       expect(html, moment).not.toContain("data-stage"); // (that is what makes the sounds)
+    }
+  });
+
+  it("whoever comes in stays where they are until everything is there, and reads nothing that isn't true", () => {
+    for (const missing of ["state", "present", "live"]) {
+      const html = draw(roomAt("ask:choice", { [missing]: null }));
+      expect(words(html), missing).toContain("One moment");
+      expect(html, missing).not.toContain("data-stage");
     }
   });
 
