@@ -138,7 +138,8 @@ export default function SeatLobby({ room, row, check, camera = null, picture, on
           </News>
         )}
         {isSlow && <News key="slow" icon={Cable} title={t("show.seat.slow")} why={t("show.seat.slow.why")} />}
-        <div key="lists" className="grid gap-3 @3xl:grid-cols-2 xmas:gap-y-5">
+        {/* (side by side; in half a small window even if it is tight, or nobody would see that there are rules) */}
+        <div key="lists" className="grid gap-3 max-lg:@2xl:grid-cols-2 @3xl:grid-cols-2 xmas:gap-y-5">
           <section className={`${cardCls} qn-arrive px-4 py-2`} style={{ "--after": "0.15s" }}>
             <ul className="divide-y divide-stone-200 dark:divide-stone-700">
               <Lamp

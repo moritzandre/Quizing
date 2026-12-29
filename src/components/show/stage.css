@@ -52,6 +52,10 @@
 .dark .qn-seat .qn-fitted h2:not(.farm .qn-headline) {
   background: color-mix(in srgb, var(--color-stone-950) 74%, transparent);
 }
+/* (The farm's sign is made for a TV: with letters as small as on a phone, they would touch its upper beam.) */
+.farm .qn-seat .qn-fitted .qn-headline {
+  padding-block: 0.3em 0.26em;
+}
 /* (The light that wanders along a scale is cut off at both ends: when it is tried out what fits, it takes no room.) */
 .qn-double .qn-seek {
   display: none;

@@ -127,6 +127,19 @@ describe("a question", () => {
     await page.leave();
   });
 
+  it("is there from the first moment for whoever comes in the middle, but never before the others have it", async () => {
+    const pick = { state: { phase: "choice" }, present: question("0-0", { roundType: "choice" }) };
+    for (const [opens, covered] of [
+      [Date.now() - 5000, false],
+      [Date.now() + 200, true],
+    ]) {
+      const { page, frames } = await seat({ ...pick, qKey: "0-0", opened: "a", opens });
+      expect(new Set(frames)).toEqual(new Set([covered]));
+      expect(page.now.open).toBe(!covered);
+      await page.leave();
+    }
+  });
+
   it("is there for the viewers when it is for the players, and at once if nobody plays from home", async () => {
     const { page, change, wait } = await seat({ seated: false });
     await change({ present: question("0-0") });

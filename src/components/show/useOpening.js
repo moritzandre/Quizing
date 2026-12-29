@@ -49,7 +49,8 @@ export function useOpening({ state, present, live, qKey, opened, opens, hostNow,
   }, [ready, tell]);
 
   /* ---- it opens ---- */
-  const [openFor, setOpenFor] = useState(null);
+  // (whoever comes in the middle of a question has it from the first moment, or their pad would wait for an instant)
+  const [openFor, setOpenFor] = useState(() => (opens != null && opens <= hostNow() ? opening : null));
   useEffect(() => {
     if (!opening || opens == null) return;
     // (never later than that, whatever we believe about the host's clock)
