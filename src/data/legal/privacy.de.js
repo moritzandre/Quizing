@@ -152,7 +152,7 @@ export function privacy({ operator, database, login }) {
           },
         },
         { slot: "forget" },
-        "An das, was YouTube, Spotify und VDO.Ninja in deinem Browser speichern, kommt diese Seite nicht heran. Das löschst du in den Einstellungen deines Browsers.",
+        "An das, was YouTube, Spotify und VDO.Ninja in deinem Browser speichern, kommt diese Seite nicht heran. Das löschst du in den Einstellungen deines Browsers. Und was nur bis zum Schließen des Tabs gemerkt wird, bringt dein Browser vielleicht wieder mit, wenn du ihn einen geschlossenen Tab zurückholen lässt.",
       ],
     },
     {
@@ -263,7 +263,7 @@ export function privacy({ operator, database, login }) {
             : ""
         } Ein Spitzname reicht. Von den Zuschauern siehst du nur Summen.`,
         "Die Räume von Shows sind verschlüsselt. Die beiden [öffentlichen Server](#/privacy/home) erfahren weiterhin die IP-Adresse deines Geräts, aber nicht, was gespielt wird. Lesen kann das nur, wer einen Link zur Show hat. Gib deinen also nicht weiter und zeig ihn nicht im Stream. Auch der Verlauf deines Browsers merkt ihn sich vielleicht.",
-        "Auf dieser Seite geht deine Kamera erst an, wenn du auf den Knopf dafür drückst, und sie sendet nie Ton. Dann ist sie in jedem Stream zu sehen, der das Bild der Show zeigt: beim Host und bei Gästen, die selbst streamen. Das Bild läuft über [VDO.Ninja](#/privacy/others). Nach einem Neuladen geht sie von allein wieder an. Aus ist sie, sobald du sie ausschaltest, den Tab schließt oder der Host die Show beendet.",
+        "Auf dieser Seite geht deine Kamera erst an, wenn du auf den Knopf dafür drückst, und sie sendet nie Ton. Dann ist sie in jedem Stream zu sehen, der das Bild der Show zeigt: beim Host und bei Gästen, die selbst streamen. Das Bild läuft über [VDO.Ninja](#/privacy/others). Hast du sie nicht selbst ausgeschaltet, geht sie von allein wieder an: nach einem Neuladen, wenn der Stecker wieder steckt oder die Verbindung wieder da ist. Aus ist sie, sobald du sie ausschaltest, den Tab schließt oder der Host die Show beendet. Macht der Host nur sein Fenster zu, geht sie nach zwei Minuten aus.",
         "Deine Seite misst mit, wie lange Nachrichten unterwegs sind, damit der Buzzer für alle fair ist, und der Host sieht, ob bei dir alles läuft. Beendet er die Show, vergisst sein Browser dich.",
         { h: "Als Mod" },
         "Deinen Namen sieht nur der Host. Er kommt nie ins Bild, und auch die anderen Mods erfahren ihn nicht. Du siehst die Lösungen vor allen anderen, die Gäste mit ihren Kanälen und was die Chats am häufigsten antworten, aber keine Namen von Zuschauern. Sonst gilt für dich dasselbe wie für Gäste: Der Raum ist verschlüsselt, dein Link ist nur für dich, und beendet der Host die Show, vergisst sein Browser dich.",
@@ -411,7 +411,7 @@ export function privacy({ operator, database, login }) {
                 more: "SKINDEEP.AI Inc., Kanada",
                 cells: [
                   "Nur in Shows, für die der Host die Kameras der Gäste darüber holt: im Sendebild, sobald ein Gast drin ist, auf deiner Seite als Gast erst, wenn du deine Kamera einschaltest",
-                  "Dein Bild geht verschlüsselt und ohne Ton über einen Server von VDO.Ninja, damit niemand sonst in der Show deine IP-Adresse erfährt. VDO.Ninja hebt das Bild nicht auf, deine IP-Adresse aber meist 7 bis 30 Tage. In deinem Browser merkt es sich gut ein Jahr lang, welche Kamera du genommen hast, und eine Stunde lang, welche Server es dafür gibt. Erst ab 16 Jahren. [Datenschutzerklärung](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
+                  "Dein Bild geht verschlüsselt und ohne Ton über einen Server von VDO.Ninja, damit niemand sonst in der Show deine IP-Adresse erfährt. Dein Gerät und die, auf denen das Bild gezeigt wird, verraten einander dabei Browser und System, deins auch Grafikkarte, Prozessor und Akkustand. VDO.Ninja hebt das Bild nicht auf, deine IP-Adresse aber meist 7 bis 30 Tage. In deinem Browser merkt es sich gut ein Jahr lang, welche Kamera du genommen hast, und eine Stunde lang, welche Server es dafür gibt. Erst ab 16 Jahren. [Datenschutzerklärung](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
                 ],
               },
             ],

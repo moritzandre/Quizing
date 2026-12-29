@@ -154,7 +154,7 @@ export function privacy({ operator, database, login }) {
           },
         },
         { slot: "forget" },
-        "This page can't get at what YouTube, Spotify and VDO.Ninja store in your browser. You delete that in your browser's settings.",
+        "This page can't get at what YouTube, Spotify and VDO.Ninja store in your browser. You delete that in your browser's settings. And what is only kept until you close the tab may come back with it if you let your browser reopen a tab that was closed.",
       ],
     },
     {
@@ -262,7 +262,7 @@ export function privacy({ operator, database, login }) {
             : ""
         } A nickname will do. Of the viewers, you only see totals.`,
         "The rooms of shows are encrypted. The two [public servers](#/privacy/home) still learn your device's IP address, but not what is being played. Only people with a link to the show can read that. So don't pass yours on, and don't show it in the stream. Your browser's history may remember it as well.",
-        "On this page, your camera only goes on when you press the button for it, and it never sends any sound. Then it can be seen in every stream that shows the show's picture: the host's, and those of guests who stream as well. The picture goes through [VDO.Ninja](#/privacy/others). After a reload it comes back on by itself. It is off as soon as you switch it off, close the tab, or the host ends the show.",
+        "On this page, your camera only goes on when you press the button for it, and it never sends any sound. Then it can be seen in every stream that shows the show's picture: the host's, and those of guests who stream as well. The picture goes through [VDO.Ninja](#/privacy/others). Unless you have switched it off yourself, it comes back on by itself: after a reload, when it is plugged in again, or when the connection is back. It is off as soon as you switch it off, close the tab, or the host ends the show. If the host only closes their window, it goes off after two minutes.",
         "Your page also measures how long messages take, so that the buzzer is fair for everybody, and the host sees whether everything works for you. When they end the show, their browser forgets you.",
         { h: "As a mod" },
         "Only the host sees your name. It never gets on screen, and the other mods don't learn it either. You see the answers before everybody else does, the guests with their channels, and what the chats answer most, but no names of viewers. Apart from that, the same goes for you as for guests: the room is encrypted, your link is for you alone, and when the host ends the show, their browser forgets you.",
@@ -408,7 +408,7 @@ export function privacy({ operator, database, login }) {
                 more: "SKINDEEP.AI Inc., Canada",
                 cells: [
                   "Only in shows for which the host gets the guests' cameras from there: in the broadcast picture as soon as there is a guest, on your own page as a guest only once you switch on your camera",
-                  "Your picture goes through a server of VDO.Ninja, encrypted and without sound, so that nobody else in the show learns your IP address. VDO.Ninja doesn't keep the picture, but it does keep your IP address, usually for 7 to 30 days. In your browser it remembers for a good year which camera you have used, and for an hour which servers there are for it. Only from the age of 16. [Privacy policy](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
+                  "Your picture goes through a server of VDO.Ninja, encrypted and without sound, so that nobody else in the show learns your IP address. Your device and those that show the picture tell each other their browser and system, yours also its graphics card, processor and battery level. VDO.Ninja doesn't keep the picture, but it does keep your IP address, usually for 7 to 30 days. In your browser it remembers for a good year which camera you have used, and for an hour which servers there are for it. Only from the age of 16. [Privacy policy](https://docs.vdo.ninja/help/privacy-and-security-details/vdo.ninja-privacy-policy)",
                 ],
               },
             ],
