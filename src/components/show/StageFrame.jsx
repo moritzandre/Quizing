@@ -168,7 +168,8 @@ export default function StageFrame(props) {
         live?.standings?.map(({ id }) => (
           <StandIn key={id} frame={frame} selector={`[data-entity="${CSS.escape(id)}"]`} data-entity={id} />
         ))}
-      {cues && rain > 0 && <Confetti count={rain} />}
+      {/* (on a guest's phone, as much as on a TV would hide who has won) */}
+      {cues && rain > 0 && <Confetti count={picture ? rain : Math.round(Math.min(rain, window.innerWidth / 10))} />}
       {/* The frame itself says nothing to a screen reader, or the Tab key would lead into it as well. */}
       {!picture && (
         <p aria-live="polite" className="sr-only">
