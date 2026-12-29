@@ -530,6 +530,21 @@ describe("the names of viewers", () => {
     expect(seen(at)).toEqual(["ANNA", "BEN"]);
   });
 
+  it("take their five seconds again when somebody calls themselves something else", async () => {
+    const at = await winners(["anna", "ben"]);
+    at.clock.skip(-3600); // (somebody puts the computer's clock right)
+    at.pass(6);
+    expect(seen(at)).toEqual(["ANNA", "BEN"]);
+    ask(at.show, "g/0-1", choice, 1);
+    at.pass(6);
+    at.say("anna:2", "mia", { name: "Something Else" });
+    at.pass(1);
+    expect(at.show.get().names.mine).toMatchObject([{ name: "Something Else" }, { name: "BEN" }]);
+    expect(seen(at)).toEqual(["BEN"]);
+    at.pass(5);
+    expect(seen(at)).toEqual(["Something Else", "BEN"]);
+  });
+
   it("are gone at once when somebody leaves, is thrown out, or is to be forgotten", async () => {
     const at = await winners(["anna", "ben", "cleo", "dora"]);
     at.pass(6);

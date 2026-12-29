@@ -23,12 +23,12 @@ const FIRST = 5;
 export function createBillboard({ now = Date.now } = {}) {
   let shown = { qKey: "", first: [], top: [], many: 0 }; // what the picture has, apart from those who are gone since
   let news = shown; // the latest
-  const coming = []; // { at, list }: what the picture gets, and when
+  const coming = []; // { since, list }: what the picture gets next, and since when the host has seen it
 
-  return {
-    /** Is it time for the picture to get something? */
+  const billboard = {
+    /** Is it time for the picture to get something? (A clock can be put back.) */
     get isDue() {
-      return coming[0]?.at <= now();
+      return coming.length > 0 && Math.abs(now() - coming[0].since) >= LATER;
     },
     /**
      * What stands where by now.
@@ -49,11 +49,11 @@ export function createBillboard({ now = Date.now } = {}) {
         if (first.length === FIRST) break;
       }
       const list = { qKey, first, top: mine, many: rows.length };
-      if (JSON.stringify(list) !== JSON.stringify(news)) coming.push({ at: now() + LATER, list: (news = list) });
-      while (coming[0]?.at <= now()) shown = coming.shift().list;
+      if (JSON.stringify(list) !== JSON.stringify(news)) coming.push({ since: now(), list: (news = list) });
+      while (billboard.isDue) shown = coming.shift().list;
 
-      const stillThere = (list) =>
-        list.flatMap((one) => (nameOf(one.user) ? [{ ...one, name: nameOf(one.user) }] : []));
+      // (whoever calls themselves something else by now is somebody the host hasn't seen yet)
+      const stillThere = (list) => list.filter((one) => nameOf(one.user) === one.name);
       const best = stillThere(shown.top);
       const placeOf = ({ points }) => best.findIndex((one) => one.points === points) + 1;
       return {
@@ -70,4 +70,5 @@ export function createBillboard({ now = Date.now } = {}) {
       };
     },
   };
+  return billboard;
 }
