@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readLine, channelOf, chatMessage, chatModes } from "./irc.js";
+import { readLine, channelOf, chatMessage, chatModes, raidIn } from "./irc.js";
 
 // The lines are the examples of Twitch's documentation (made-up people) or built like them.
 const said = (tags, text) => chatMessage(readLine(`@${tags} :cara!cara@cara.tmi.twitch.tv PRIVMSG #anna :${text}`));
@@ -132,6 +132,34 @@ describe("chatMessage", () => {
       ["nightbot", "streamelements", "streamlabs", "wizebot", "tipeeebot"].filter((login) => !from(login)),
     ).toEqual([]);
     expect(["anna", "nightbot_fan", "bot"].filter(from)).toEqual([]);
+  });
+});
+
+describe("raidIn", () => {
+  // the example of Twitch's documentation
+  const LINE =
+    "@badge-info=;badges=turbo/1;color=#9ACD32;display-name=TestChannel;emotes=;id=3d830f12-795c-447d-af3c-ea05e40fbddb;" +
+    "login=testchannel;mod=0;msg-id=raid;msg-param-displayName=TestChannel;msg-param-login=testchannel;" +
+    "msg-param-viewerCount=15;room-id=33332222;subscriber=0;system-msg=15\\sraiders\\sfrom\\sTestChannel\\shave\\sjoined\\n!;" +
+    "tmi-sent-ts=1507246572675;turbo=1;user-id=123456;user-type= :tmi.twitch.tv USERNOTICE #othertestchannel";
+  const raidOf = (line) => raidIn(readLine(line));
+
+  it("knows who has sent their viewers over, and how many", () => {
+    expect(raidOf(LINE)).toEqual({ user: "123456", login: "testchannel", name: "TestChannel", many: 15 });
+    expect(raidOf(LINE.replace("viewerCount=15", "viewerCount=many")).many).toBe(0);
+    expect(raidOf(LINE.replace("displayName=TestChannel", "displayName=")).name).toBe("testchannel");
+  });
+
+  it("is about nothing else that is told in the same way, and not about a raid that was called off", () => {
+    for (const kind of ["sub", "announcement", "unraid", "sharedchatnotice"])
+      expect(raidOf(LINE.replace("msg-id=raid", `msg-id=${kind}`)), kind).toBe(null);
+    expect(raidOf(LINE.replace("msg-param-login=testchannel;", ""))).toBe(null);
+  });
+
+  it("is about this chat, and not about another one that is joined with it", () => {
+    const from = (room) => raidOf(LINE.replace("room-id=33332222", `room-id=33332222;source-room-id=${room}`));
+    expect(from("33332222")).toMatchObject({ login: "testchannel" });
+    expect(from("44443333")).toBe(null);
   });
 });
 

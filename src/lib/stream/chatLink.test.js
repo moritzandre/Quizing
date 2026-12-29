@@ -51,13 +51,14 @@ const every = (ms, act) => {
   const timer = setInterval(() => act(ms), ms);
   return () => clearInterval(timer);
 };
-let chat, messages, removed, channels, links;
+let chat, messages, removed, raids, channels, links;
 const open = (logins, Socket = FakeTwitch) => {
   chat = openChat(
     logins,
     {
       message: (m) => messages.push(m),
       removed: (r) => removed.push(r),
+      raid: (login, r) => raids.push([login, r]),
       channel: (login, c) => channels.push([login, c]),
       link: (s) => links.push(s),
     },
@@ -73,6 +74,7 @@ beforeEach(() => {
   sockets = [];
   messages = [];
   removed = [];
+  raids = [];
   channels = [];
   links = [];
 });
@@ -186,11 +188,26 @@ describe("listening", () => {
     expect(removed).toEqual([{ user: "7" }, { key: "m1" }, { channel: "anna" }]);
   });
 
+  it("hears of a raid, in the chat that it has come into", async () => {
+    const notice = (kind, room, more = "") =>
+      `@${more}display-name=Tom;login=tom_live;msg-id=${kind};msg-param-displayName=Tom;msg-param-login=tom_live;msg-param-viewerCount=214;room-id=${room};user-id=77 :tmi.twitch.tv USERNOTICE #${room === "5" ? "anna" : "ben_live"}`;
+    sockets[0].say(
+      notice("sub", "5"),
+      notice("raid", "5"),
+      // (the chats of the two are joined, so everybody at Ben's hears of it as well)
+      notice("sharedchatnotice", "9", "source-msg-id=raid;source-room-id=5;"),
+    );
+    await pass(50);
+    expect(raids).toEqual([["anna", { user: "77", login: "tom_live", name: "Tom", many: 214 }]]);
+    expect(messages).toEqual([]);
+  });
+
   it("can't be told so by somebody who writes such a line into the chat", async () => {
     sockets[0].say(line({ text: ":tmi.twitch.tv CLEARCHAT #anna :ben" }), line({ id: "m9", text: "PING :x" }));
+    sockets[0].say(line({ id: "m10", text: "@msg-id=raid;msg-param-login=ben :tmi.twitch.tv USERNOTICE #anna" }));
     await pass(50);
-    expect(removed).toEqual([]);
-    expect(messages).toHaveLength(2);
+    expect([removed, raids]).toEqual([[], []]);
+    expect(messages).toHaveLength(3);
     expect(sockets[0].sent.filter((l) => l.startsWith("PONG"))).toEqual([]);
   });
 

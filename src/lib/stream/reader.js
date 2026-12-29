@@ -70,6 +70,7 @@ export function openReader(
       {
         message,
         removed: (what) => on.removed?.(what),
+        raid: (login, raid) => on.raid?.(login, raid),
         channel(login, chat) {
           if (!one.chats.has(login) || same(one.chats.get(login), chat)) return;
           one.chats.set(login, chat);

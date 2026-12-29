@@ -124,6 +124,21 @@ export function chatMessage({ tags, from, params }) {
 }
 
 /**
+ * Another streamer has sent their viewers over. (The same kind of line also tells of a new subscriber, and much more.)
+ * Where streamers have joined their chats, everybody hears of a raid at any of them: only the one that was raided does.
+ * @param {{tags: Record<string, string>}} line a USERNOTICE
+ * @returns {?{user: string, login: string, name: string, many: number}} whose viewers they are, and how many; null = it
+ *   is about something else, or somewhere else
+ */
+export function raidIn({ tags }) {
+  const isElsewhere = !!tags["source-room-id"] && tags["source-room-id"] !== tags["room-id"];
+  const login = tags["msg-param-login"] || "";
+  if (tags["msg-id"] !== "raid" || isElsewhere || !login) return null;
+  const many = Math.max(0, Math.round(Number(tags["msg-param-viewerCount"]) || 0));
+  return { user: tags["user-id"] ?? "", login, name: (tags["msg-param-displayName"] || login).trim(), many };
+}
+
+/**
  * How a chat is set, as far as this line tells: after the first ROOMSTATE only what has changed is sent.
  * @param {Record<string, string>} tags
  * @returns {{id?: string, emotesOnly?: boolean, subsOnly?: boolean, followers?: number, slow?: number, unique?: boolean}}

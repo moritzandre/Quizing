@@ -47,6 +47,7 @@ const open = (...logins) => {
     {
       message: ({ key }) => heard.push(key),
       removed: ({ user }) => heard.push(`without ${user}`),
+      raid: (login, { name }) => heard.push(`${name} at ${login}`),
       channel: (login, { state }) => news.push(`${login} ${state}`),
       link: (state) => news.push(state),
     },
@@ -76,6 +77,14 @@ describe("whichever way works", () => {
     expect(told()).toEqual(["refused"]);
     expect(reading()).toEqual(["plain: anna, ben"]);
     expect(plain().how).toEqual({ every, Socket: "a socket" });
+  });
+
+  it("tells of a raid, with the account as well as without it", () => {
+    open("anna");
+    plain().on.raid("anna", { name: "Tom" });
+    become(HOST);
+    signed().on.raid("anna", { name: "Eva" });
+    expect(heard).toEqual(["Tom at anna", "Eva at anna"]);
   });
 
   it("only uses the account if somebody is logged in from the start", () => {

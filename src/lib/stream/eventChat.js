@@ -23,7 +23,7 @@
 
 import { ticking } from "../ticker.js";
 import { idsOf } from "./account.js";
-import { chatMessage } from "./irc.js";
+import { chatMessage, raidIn } from "./irc.js";
 import { trim } from "./once.js";
 
 const SERVER = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
@@ -37,6 +37,7 @@ const OTHERS = [
   "channel.chat.clear_user_messages",
   "channel.chat.clear",
   "channel.chat_settings.update",
+  "channel.chat.notification", // (subscriptions, raids …)
 ];
 
 /** So many chats are entered within this time (ms). Twitch allows twenty in ten seconds, and doesn't say what comes then. */
@@ -100,6 +101,20 @@ export function eventMessage(event) {
   });
 }
 
+/** A raid, as `openChat` would tell it. @param {object} event of the type channel.chat.notification */
+const eventRaid = ({ notice_type: kind, raid, ...event }) =>
+  raidIn({
+    tags: {
+      "msg-id": kind,
+      "room-id": event.broadcaster_user_id,
+      "source-room-id": event.source_broadcaster_user_id,
+      "user-id": raid?.user_id,
+      "msg-param-login": raid?.user_login,
+      "msg-param-displayName": raid?.user_name,
+      "msg-param-viewerCount": raid?.viewer_count,
+    },
+  });
+
 /** What Twitch says over the connection. Whatever can't be read is nothing. */
 function readNote(data) {
   try {
@@ -115,8 +130,8 @@ function readNote(data) {
 /**
  * The same as `openChat`: channels, callbacks, and what comes back (`add`, `drop`, `close`). See there.
  * @param {string[]} channels logins, as `channelOf` writes them
- * @param {object} on `message`, `removed`, `channel` (with one more state: "banned" = the host's account is, in that
- *   chat; `drop` and `add` try it anew) and `link` ("refused" comes once and is the end)
+ * @param {object} on `message`, `removed`, `raid`, `channel` (with one more state: "banned" = the host's account is, in
+ *   that chat; `drop` and `add` try it anew) and `link` ("refused" comes once and is the end)
  * @param {object} how
  * @param {ReturnType<typeof import("./account.js").openAccount>} how.account somebody has to be logged in
  */
@@ -291,12 +306,16 @@ export function openEventChat(
         return on.removed?.({ channel: login });
       case "channel.chat_settings.update":
         return tell(login, modesOf(event));
+      case "channel.chat.notification": {
+        const raid = eventRaid(event);
+        return raid && on.raid?.(login, raid);
+      }
     }
   }
 
   /** Twitch has taken something back. */
   function ended({ type, status, condition }) {
-    if (type !== MESSAGE) return; // (the five of a chat end together)
+    if (type !== MESSAGE) return; // (the six of a chat end together)
     const login = loginOf(condition?.broadcaster_user_id);
     if (status === "chat_user_banned") {
       tell(login, { state: "banned" });

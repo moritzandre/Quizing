@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { eventMessage, openEventChat } from "./eventChat.js";
-import { chatMessage, readLine } from "./irc.js";
+import { chatMessage, raidIn, readLine } from "./irc.js";
 
 /* A Twitch of our own: a connection that reports what happens, and an account that may ask for it. */
 const NUMBERS = { anna: "5", ben_live: "9", dora: "4", foe: "13" };
@@ -89,7 +89,7 @@ const every = (ms, act) => {
   const timer = setInterval(() => act(ms), ms);
   return () => clearInterval(timer);
 };
-let chat, messages, removed, channels, links;
+let chat, messages, removed, raids, channels, links;
 /** `heard` = what happens as soon as something is told. */
 const open = (logins, heard) => {
   const into = (list) => (news) => (list.push(news), heard?.());
@@ -98,6 +98,7 @@ const open = (logins, heard) => {
     {
       message: into(messages),
       removed: into(removed),
+      raid: (login, r) => into(raids)([login, r]),
       channel: (login, c) => into(channels)([login, c]),
       link: into(links),
     },
@@ -128,7 +129,7 @@ const states = () => channels.map(([login, c]) => [login, c.state]);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  [sockets, asked, messages, removed, channels, links] = Array.from({ length: 6 }, () => []);
+  [sockets, asked, messages, removed, raids, channels, links] = Array.from({ length: 7 }, () => []);
   [notes, clock, greeted, answer] = [0, 0, true, null];
   account = fakeAccount();
 });
@@ -155,6 +156,7 @@ describe("getting in", () => {
       "5 clear_user_messages",
       "5 clear",
       "5 settings.update",
+      "5 notification",
     ]);
     expect(links).toEqual(["connecting", "on"]);
     expect(channels).toEqual([
@@ -214,7 +216,7 @@ describe("getting in", () => {
     ]);
 
     chat.drop("dora");
-    expect(asked.filter((a) => a.method === "DELETE").map((a) => a.query.id)).toHaveLength(5);
+    expect(asked.filter((a) => a.method === "DELETE").map((a) => a.query.id)).toHaveLength(6);
     // what still comes from there is of no interest
     say(written({ room: "4" }));
     sockets[0].note("notification", { event: { broadcaster_user_id: "4" } }, "channel.chat.clear");
@@ -384,6 +386,28 @@ describe("listening", () => {
     for (let i = 0; i < 2; i++) sockets[0].hear({ metadata: twice, payload: { event: { broadcaster_user_id: "5" } } });
     await pass(100);
     expect(removed).toEqual([{ user: "7" }, { key: "m1" }, { channel: "anna" }]);
+  });
+
+  it("tells of a raid exactly what the other reader tells, and of none that has gone to a chat next door", async () => {
+    const tom = { user_id: "77", user_login: "tom_live", user_name: "Tom", viewer_count: 214, profile_image_url: "" };
+    const none = { raid: null, shared_chat_raid: null, source_broadcaster_user_id: null };
+    for (const event of [
+      { notice_type: "raid", raid: tom },
+      { notice_type: "sub", sub: { sub_tier: "1000" } },
+      { notice_type: "unraid", unraid: {} },
+      { notice_type: "shared_chat_raid", shared_chat_raid: tom, source_broadcaster_user_id: "9" },
+      { notice_type: "raid", raid: {} },
+    ])
+      sockets[0].note(
+        "notification",
+        { event: { broadcaster_user_id: "5", chatter_user_id: "77", ...none, ...event } },
+        "channel.chat.notification",
+      );
+    await pass(100);
+    const line =
+      "@msg-id=raid;msg-param-displayName=Tom;msg-param-login=tom_live;msg-param-viewerCount=214;room-id=5;user-id=77";
+    expect(raids).toEqual([["anna", raidIn(readLine(`${line} :tmi.twitch.tv USERNOTICE #anna`))]]);
+    expect(raids[0][1]).toEqual({ user: "77", login: "tom_live", name: "Tom", many: 214 });
   });
 
   it("follows the settings of a chat, and hears when the host is banned in one", async () => {

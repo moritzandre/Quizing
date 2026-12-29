@@ -9,7 +9,7 @@
    nothing can be written this way. Framework-free.
    ==================================================================== */
 
-import { readLine, chatMessage, chatModes } from "./irc.js";
+import { readLine, chatMessage, chatModes, raidIn } from "./irc.js";
 import { trim } from "./once.js";
 import { ticking } from "../ticker.js";
 
@@ -36,6 +36,8 @@ const OVERLAP = 3000;
  * @param {(message: ReturnType<typeof chatMessage>) => void} [on.message] every message once, however many chats it is in
  * @param {(what: {user: string} | {key: string} | {channel: string}) => void} [on.removed] by a moderator: a person
  *   (timed out or banned), one message, or everything in a chat
+ * @param {(login: string, raid: ReturnType<typeof raidIn>) => void} [on.raid] another streamer's viewers have come into
+ *   this chat. (It may be told twice)
  * @param {(login: string, chat: {state: "joining"|"on"|"missing"|"suspended"}) => void} [on.channel] and how the chat is
  *   set, see chatModes
  * @param {(state: "connecting"|"on"|"lost"|"refused") => void} [on.link] refused = the server doesn't want us without an
@@ -142,6 +144,10 @@ export function openChat(channels, on, { Socket = globalThis.WebSocket, every = 
           return on.removed?.(tags["target-user-id"] ? { user: tags["target-user-id"] } : { channel: login });
         case "CLEARMSG":
           return on.removed?.({ key: keys.get(tags["target-msg-id"]) ?? tags["target-msg-id"] ?? "" });
+        case "USERNOTICE": {
+          const raid = raidIn(line);
+          return raid && on.raid?.(login, raid);
+        }
         case "RECONNECT":
           return live?.ws === ws && dial(); // this one stays until the new one is in
         case "NOTICE":
