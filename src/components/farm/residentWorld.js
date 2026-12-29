@@ -92,8 +92,9 @@ export function createWorld(v, places) {
     w.everybody.some((o) => {
       // (whoever is in the air is only in the way where they are going to come down)
       const isLanding = o.layer === "air" && !!o.bound;
-      // (whoever is still to come has a place of their own already, but a guest hasn't)
-      if (o === me || (o.layer !== me.layer && !isLanding) || o.depth != null || (o.away && o.guest)) return false;
+      // (whoever is still to come has a place of their own already, but a guest only if they have said where)
+      const isNowhere = o.away && o.guest && !o.bound;
+      if (o === me || (o.layer !== me.layer && !isLanding) || o.depth != null || isNowhere) return false;
       const goal = o.bound || o.act?.way?.at(-1);
       const apart = (me.half + o.half) * far;
       const isClose = (ox, oy) => {

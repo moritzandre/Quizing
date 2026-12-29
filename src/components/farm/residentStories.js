@@ -353,16 +353,19 @@ const STORIES = {
       const hen = oneOf(w.hens.filter((me) => isPecking(w, me)));
       /** Where it looks out: right in front of her beak, or behind her. */
       const hole = (x, y, dir) => [x + dir * 10, y + 1];
-      const isOpen = ([x, y]) => places.fits(x, y, 3) && places.hidden(x, y, 4, 7) < 0.2;
-      const spot = w.around(hen, hen.x, hen.y, 26, 8, (x, y) => [1, -1].every((dir) => isOpen(hole(x, y, dir))));
+      const isOpen = ([x, y]) => places.fits(x, y, 3) && places.hidden(x, y, 4, 7) < 0.2 && !w.taken(hen, x, y, 0.8);
+      /** In which direction she may look: on the hole behind her she is going to sit down, and not on somebody's lap. */
+      const dirs = (x, y) => [1, -1].filter((dir) => !w.taken(hen, ...hole(x, y, -dir), 1));
+      const isGood = (x, y) => [1, -1].every((dir) => isOpen(hole(x, y, dir))) && dirs(x, y).length > 0;
+      const spot = w.around(hen, hen.x, hen.y, 26, 8, isGood);
       const way = spot && w.way(hen, ...spot);
       if (!way) return false;
+      const dir = oneOf(dirs(...spot));
+      const [front, back] = [hole(...spot, dir), hole(...spot, -dir)];
       let out = null; // the hole out of which it looks right now
       const search = (function* () {
         yield go(way, "walk");
-        const { dir } = hen;
-        const [front, back] = [hole(...spot, dir), hole(...spot, -dir)];
-        yield be("scratch", 1, 5.5);
+        yield be("scratch", 1, 5.5, { dir });
         yield be("peck", 0.6, 4);
         out = front;
         yield be("look", 1.2);
@@ -384,8 +387,8 @@ const STORIES = {
         out = null;
         yield be("sit", 1);
       })();
-      cast(hen, search);
-      const worm = join(w, "worm", { x: hen.x, y: hen.y, away: true, alpha: 0 });
+      cast(hen, search, true, back);
+      const worm = join(w, "worm", { x: front[0], y: front[1], away: true, alpha: 0 });
       // (she may have been called away)
       const isOn = () => hen.script === search;
       cast(
@@ -403,6 +406,8 @@ const STORIES = {
           }
           worm.over = true;
         })(),
+        true,
+        front,
       );
       yield until(() => worm.over, 40);
     },

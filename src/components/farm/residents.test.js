@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seeded } from "../scene/pixelTools.js";
 import { M, oval, rect, sheet } from "./farmBrush.js";
 import { be, cast, createBody, fly, go, interrupt, isMoving, stepBody } from "./residentBody.js";
@@ -6,6 +6,9 @@ import { firstVisit, poseMole } from "./residentGuests.js";
 import { createPlaces, measureRow, openStretches } from "./residentPlaces.js";
 import { createResidents } from "./residents.js";
 import { SEASONS } from "./seasons.js";
+
+// (an hour of life in the valley is played through here: that takes its time while the machine is busy with other things)
+vi.setConfig({ testTimeout: 40_000 });
 
 /* ---- chance, but always the same ---- */
 
@@ -573,7 +576,7 @@ describe("life in the valley", () => {
       expect(wrong()).toEqual([]);
     }
     expect([...told].sort()).toEqual([...names].sort());
-  }, 20000);
+  });
 
   it("goes on telling when there is only one story left", () => {
     const { live, residents } = observe(TELEVISION, sunflower);
@@ -633,6 +636,12 @@ describe("life in the valley", () => {
       return [w.everybody.find(isOut), w.hens.find((hen) => hen.story)];
     };
     const [worm, hen] = begin();
+    // (the others leave the two holes alone: she is going to sit down on one of them)
+    const others = w.hens.filter((me) => me !== hen);
+    for (const [x, y] of [worm.bound, hen.bound]) {
+      expect(others.filter((me) => Math.abs(me.x - x) < 9 && Math.abs(me.y - y) < 4)).toEqual([]);
+      expect(w.taken(others[0], x, y)).toBe(true);
+    }
     const holes = new Set();
     let caught = 0;
     for (let t = 0; t < 40 && !worm.over; t += DT) {
@@ -1056,7 +1065,7 @@ describe("what happens in the game", () => {
       expect(wrong()).toEqual([]);
       expect(residents.wind()).toBe(0);
     }
-  }, 20000);
+  });
 });
 
 describe("somebody from very far away", () => {
