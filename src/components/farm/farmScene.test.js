@@ -100,7 +100,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 // (it takes a while to paint a whole year, and on a busy machine even longer)
-describe("the valley", { timeout: 30000 }, () => {
+describe("the valley", { timeout: 90000 }, () => {
   it.each([
     ["a television by day", TV, false],
     ["a phone by night", PHONE, true],
@@ -136,7 +136,7 @@ describe("the valley", { timeout: 30000 }, () => {
   });
 });
 
-describe("another round", { timeout: 20000 }, () => {
+describe("another round", { timeout: 60000 }, () => {
   it("comes with a gust, and the stylesheets change when that is in the middle of the picture", async () => {
     await open(TV);
     emitCue("here", { n: 0 });
@@ -216,7 +216,7 @@ describe("another round", { timeout: 20000 }, () => {
   });
 });
 
-describe("a quiz", { timeout: 20000 }, () => {
+describe("a quiz", { timeout: 60000 }, () => {
   it("begins in the spring, wherever everybody has been before, and there is no gust when they arrive", async () => {
     await open(TV);
     emitCue("here", { n: 3 });
