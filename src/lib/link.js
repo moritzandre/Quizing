@@ -15,6 +15,8 @@ import { createOutbox } from "./outbox.js";
 const PAUSES = [300, 1000, 2000, 4000, 8000];
 /** A call that isn't through after this long (ms) is hung up. */
 const PATIENCE = 9000;
+/** So often (s) we give the broker a sign of life. Half as long again without one, and it hangs up. */
+const KEEPALIVE = 30;
 
 let library = null;
 /** The MQTT library, loaded once for all links. */
@@ -88,7 +90,7 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onM
         clean: true,
         reconnectPeriod: 0, // we see to that ourselves
         connectTimeout: PATIENCE,
-        keepalive: 30,
+        keepalive: KEEPALIVE,
         ...(lastWord ? { will: { ...lastWord(), qos: 0, retain: false } } : {}),
       });
     } catch {
@@ -121,6 +123,16 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onM
     });
   }
 
+  const hurry = () => {
+    if (!pause) return;
+    failures = 0;
+    dial();
+  };
+  const again = () => {
+    dial();
+    onDown();
+  };
+
   dial();
 
   return {
@@ -143,16 +155,14 @@ export function openLink({ broker, clientId, topics, lastWord, onUp, onDown, onM
       if (isUp && fits) outbox.add({ topic, words }, key);
     },
     /** Call now, if it is only waiting to do so: something may have changed since the last failure. */
-    hurry() {
-      if (!pause) return;
-      failures = 0;
-      dial();
-    },
+    hurry,
     /** This line leads nowhere: hang up and call again (and maybe reach another of the broker's machines). */
-    again() {
-      dial();
-      onDown();
-    },
+    again,
+    /**
+     * The device was asleep for so long (ms). After a while the broker has hung up, and it can take half a minute until
+     * the browser notices.
+     */
+    wake: (ms) => (ms > KEEPALIVE * 1500 ? again() : hurry()),
     /** Say what is still waiting, then goodbye (or else the broker would say our last word). */
     close() {
       closed = true;

@@ -239,7 +239,7 @@ export function guestSide({ topics, listen, links, me, lock, onMessage }) {
 
     tick() {
       const now = Date.now();
-      if (now - tickedAt > NAP) links.forEach((link) => link.hurry());
+      if (now - tickedAt > NAP) links.forEach((link) => link.wake(now - tickedAt));
       tickedAt = now;
       if (!links.some((link) => link.up)) return;
       askWho();

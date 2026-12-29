@@ -254,6 +254,20 @@ describe("staying in", () => {
     expect(links.slice(-3)).toEqual(["lost", "connecting", "on"]);
   });
 
+  it("doesn't stay deaf when the computer wakes up", async () => {
+    open(["anna"]);
+    await pass(1000);
+    vi.setSystemTime(Date.now() + 600_000);
+    await pass(20_000);
+    expect(sockets).toHaveLength(1); // (the line has survived it)
+    expect(sockets[0].sent.at(-1)).toBe("PING :still-there");
+    sockets[0].awake = false;
+    vi.setSystemTime(Date.now() + 600_000);
+    await pass(17_000);
+    expect(sockets).toHaveLength(2);
+    expect(links.at(-1)).toBe("on");
+  });
+
   it("gives up on a server that never greets", async () => {
     class Mute extends FakeTwitch {
       greeting = [""];

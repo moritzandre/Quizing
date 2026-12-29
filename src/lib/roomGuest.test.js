@@ -31,7 +31,7 @@ function meet({ clock, ways, isLost = () => false, locks = {} }) {
   const line = (hear) => ({
     up: true,
     failures: 0,
-    hurry() {},
+    wake() {},
     send: (topic, text) =>
       isLost(topic) || setTimeout(() => hear(topic, { toString: () => text }), ways[turn++ % ways.length]),
   });

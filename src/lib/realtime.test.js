@@ -306,6 +306,31 @@ describe.each([
     vi.unstubAllGlobals();
   });
 
+  it("calls again right after a long sleep: the lines are dead, even if nobody has said so", async () => {
+    const h = await host();
+    const phone = await guest();
+    h.say("state", { phase: "buzz" });
+    await settle();
+    for (const way of net.clients) way.connected = false; // (no "close": the browser doesn't know it yet)
+    vi.setSystemTime(Date.now() + 60_000);
+    await settle(1000);
+    h.say("state", { phase: "map" });
+    phone.say({ type: "pin" });
+    await settle(500);
+    expect(phone.got.at(-1)).toEqual(["state", { phase: "map" }]);
+    expect(h.got).toEqual([{ type: "pin" }]);
+    expect([h.status.at(-1), phone.status.at(-1)]).toEqual(["connected", "connected"]);
+  });
+
+  it("leaves the lines alone after a short one", async () => {
+    await host();
+    await guest();
+    const calls = net.clients.length;
+    vi.setSystemTime(Date.now() + 10_000);
+    await settle(1000);
+    expect(net.clients).toHaveLength(calls);
+  });
+
   it("holds on to the screen for a moment when the host is gone, and shows everything when it is back", async () => {
     const h = await host();
     const tv = await guest();

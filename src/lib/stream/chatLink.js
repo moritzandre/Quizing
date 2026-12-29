@@ -23,6 +23,10 @@ const NO_ANSWER = 8000;
 const QUIET = 60_000;
 /** … and after this long without an answer the line is dead. */
 const PATIENCE = 15_000;
+/** So often (ms) we look whether it is time for that. … */
+const LOOK = 5000;
+/** … If the last look is longer ago than this, the computer was asleep, and the line may have died without a word. */
+const NAP = 15_000;
 /** When the server is about to be serviced, the old connection stays for this long beside the new one. */
 const OVERLAP = 3000;
 
@@ -82,13 +86,16 @@ export function openChat(channels, on, { Socket = globalThis.WebSocket, every = 
     open.add(hangUp);
 
     // A dead line doesn't always say so. Only a question without an answer proves it: silence alone may be a quiet chat.
-    const unwatch = every(5000, (passed) => {
+    let looked = Date.now();
+    const unwatch = every(LOOK, (passed) => {
+      const slept = Date.now() - looked > NAP;
+      looked = Date.now();
       quiet += passed;
       if (asked) {
         if (quiet > PATIENCE) lost();
-      } else if (quiet > QUIET) {
+      } else if (slept || quiet > QUIET) {
         asked = true;
-        quiet = 0;
+        quiet = slept ? PATIENCE - LOOK : 0; // (whoever has just opened their laptop wants to go on)
         ws.send("PING :still-there");
       }
     });

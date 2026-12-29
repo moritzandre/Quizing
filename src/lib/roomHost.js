@@ -187,7 +187,7 @@ export function hostSide({ topics, links, lock, onMessage }) {
 
     tick() {
       const now = Date.now();
-      if (now - tickedAt > NAP) links.forEach((link) => link.hurry());
+      if (now - tickedAt > NAP) links.forEach((link) => link.wake(now - tickedAt));
       if (now < tickedAt) beatAt = 0; // (somebody has put the clock back)
       tickedAt = now;
       lock?.tick();
