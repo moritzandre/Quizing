@@ -49,7 +49,11 @@ const draw = (what, { lang = "en", edition = "classic" } = {}) =>
     </EditionContext>,
   );
 /** Only what can be read. */
-const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+const words = (html) =>
+  html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, " ");
 
 const SECRETS = new RegExp(`${SECRET}|${NUMBER}|${NUMBER.toLocaleString("en")}|${NUMBER.toLocaleString("de")}`);
 const NOTHING_COUNTED = /(^|\D)0 (votes?|Stimmen?|of you|von euch)/;
@@ -115,6 +119,30 @@ describe("the broadcast picture", () => {
     const theirs = (mine) => words(draw(<Picture room={roomAt("soon", { way: "guests", mine })} />));
     expect(theirs("jonas")).toMatch(/Type this number in the chat/);
     expect(theirs("ole")).not.toMatch(/in the chat/); // (a guest's stream, and their chat isn't in the show)
+  });
+
+  it("says on that card what counts tonight, and what the number is good for", () => {
+    const card = (show, more) => words(draw(<Picture room={roomAt("soon", { ...more, show })} />));
+    expect(card({})).toMatch(/type counts .* Then we know how far behind your stream is/);
+    expect(card({ share: true })).toMatch(/Every right answer counts/);
+    expect(card({ names: "asked" })).toMatch(/That tells us the delay, and your name may be on screen/);
+    expect(card({ regulars: true })).toMatch(/Write before the start and you count (?!, )/);
+    // (viewers of all chats are only named in the host's picture)
+    const guests = (mine) => card({ regulars: true, names: "asked" }, { way: "guests", mine });
+    expect(guests("host")).toMatch(/and you count, and your name may be on screen/);
+    expect(guests("jonas")).toMatch(/and you count, and Mara may show your name/);
+  });
+
+  it("only speaks to those who count", () => {
+    const line = (moment, regulars) => words(draw(<Picture room={roomAt(moment, { show: { regulars } })} />));
+    for (const [moment, chat, regulars] of [
+      ["ask:choice", "Chat: type A", "Regulars: type A"],
+      ["ask:number", "Chat: type your guess", "Regulars: type your guess"],
+      ["intro:choice", "Chat, you're up", "Regulars, you're up"],
+    ]) {
+      expect(line(moment, false)).toContain(chat);
+      expect(line(moment, true)).toContain(regulars);
+    }
   });
 
   it("keeps the stage behind a card, so that nothing on it starts anew", () => {

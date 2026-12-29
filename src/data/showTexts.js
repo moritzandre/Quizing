@@ -31,8 +31,8 @@ const line = (...parts) => parts.filter(Boolean).join(" ");
 const list = (title, ...points) => [title, ...points.filter(Boolean).map((point) => `- ${point}`)].join("\n");
 
 const ONLY_REGULARS = {
-  de: "Es zählen nur Abos, VIPs, Mods und wer schon vor der Show hier geschrieben hat.",
-  en: "Only subs, VIPs, mods and people who wrote here before the show are counted.",
+  de: "Es zählen nur Abos, VIPs, Mods und wer kurz vor dem Start hier schon etwas geschrieben hat.",
+  en: "Only subs, VIPs, mods and people who have written something here shortly before the start are counted.",
 };
 
 const DE = {

@@ -98,6 +98,8 @@ export const showState = form({
   upright: yes, // there are only upright pictures in OBS, so they make the sounds
   cameras: oneOf("none", "mine", "all"),
   names: oneOf("none", "asked", "all"), // which viewers may be named: nobody, whoever has asked for it, or everybody
+  regulars: yes, // only those count who have been in the chat before the start
+  share: yes, // every right answer in a chat counts, and not only the one that is given most often
   // OBS changes to these scenes by itself
   scenes: (raw) => (raw?.game || raw?.cover ? { game: text(80)(raw.game), cover: text(80)(raw.cover) } : null),
   cast: listOf(

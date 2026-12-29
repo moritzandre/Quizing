@@ -318,9 +318,14 @@ describe("what the viewers see", () => {
     await e.it.leave();
   });
 
-  it("says whose names may be on screen", async () => {
+  it("says whose names may be on screen, who counts, and what for", async () => {
     const e = await evening({ settings: { names: "none" } });
-    expect(e.heard("pushShow").at(-1)[1]).toMatchObject({ names: "none", cameras: "none" });
+    const frame = () => e.heard("pushShow").at(-1)[1];
+    expect(frame()).toMatchObject({ names: "none", cameras: "none", regulars: false, share: true });
+    await e.press("chatOff", { id: "tom", off: true }); // (with one chat, it is what most of it says)
+    expect(frame()).toMatchObject({ share: false });
+    await e.tell({ settings: normalizeStudio({ ...START, regulars: true, pay: "share" }) });
+    expect(frame()).toMatchObject({ regulars: true, share: true });
     await e.it.leave();
   });
 

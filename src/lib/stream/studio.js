@@ -100,6 +100,12 @@ export function normalizeStudio(raw) {
 export const hostSits = ({ way, hostPlays }) => way === "chat" || (way === "guests" && hostPlays);
 /** Does the host's own chat play? */
 export const ownChat = ({ way, myChat, channel }) => !!channel && (way !== "guests" || myChat);
+/**
+ * Does every right answer in a chat count, and not only the one that is given most often?
+ * @param {{pay: "auto"|"full"|"share"}} settings
+ * @param {number} chats how many of them play
+ */
+export const paysByShare = ({ pay }, chats) => pay === "share" || (pay === "auto" && chats > 1);
 
 /**
  * Everybody who scores, in the order they sit in: a streamer, then their chat. More than ten can't be read on a phone;

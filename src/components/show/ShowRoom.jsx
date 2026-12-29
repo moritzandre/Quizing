@@ -16,7 +16,7 @@ import { HOST_DEVICE, buildLive, buildPresentQ, currentQuestion, isChat, without
 import { behindOf } from "../../lib/stream/channel.js";
 import { COVERS, showHost, showState, surveyCover } from "../../lib/stream/payload.js";
 import { rundownOf } from "../../lib/stream/rundown.js";
-import { chatsIn, hostSits, rowsOf, withCast, withRound, withoutRound } from "../../lib/stream/studio.js";
+import { chatsIn, hostSits, paysByShare, rowsOf, withCast, withRound, withoutRound } from "../../lib/stream/studio.js";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { useEdition } from "../EditionProvider.jsx";
 import { useNight } from "../useNight.js";
@@ -138,6 +138,8 @@ export default function ShowRoom({ show, room, game, last = null, setGame, quizz
       upright: picture.upright,
       cameras: settings.cameras,
       names: settings.names,
+      regulars: settings.regulars,
+      share: paysByShare(settings, chats.length),
       scenes: settings.scenes.on ? settings.scenes : null,
       cast: [...host, ...players.map(face)],
     }),

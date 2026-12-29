@@ -13,6 +13,8 @@ const STATE = {
   upright: true,
   cameras: "all",
   names: "asked",
+  regulars: true,
+  share: true,
   scenes: { game: "Quiz", cover: "Quiz break" },
   cast: [
     {

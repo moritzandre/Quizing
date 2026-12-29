@@ -70,16 +70,16 @@ const Names = ({ said }) =>
     </Fragment>
   ));
 
-/** One thing the line says, as large as it gets. */
-function Phrase({ said, tall, width, leaving }) {
+/** One thing the line says, as large as it gets. `crowd` = whom it speaks to. */
+function Phrase({ said, crowd, tall, width, leaving }) {
   const { t } = useI18n();
-  const box = useFit(`${said.id} ${JSON.stringify(said.vars)} ${said.names?.length} ${width}`, {
+  const box = useFit(`${said.id} ${crowd} ${JSON.stringify(said.vars)} ${said.names?.length} ${width}`, {
     most: (tall ? 62 : 68) - (said.signs ? 8 : 0), // (a key is higher than a letter)
     least: 36,
   });
   // (what stands in a sentence is marked, to be found in it again and set apart)
   const marked = Object.fromEntries(Object.entries(said.vars).map(([name, value]) => [name, `\u0001${value}\u0001`]));
-  const parts = t(`show.picture.${said.id}`, { signs: "\u0001signs\u0001", ...marked }).split("\u0001");
+  const parts = t(`show.picture.${said.id}`, { who: crowd, signs: "\u0001signs\u0001", ...marked }).split("\u0001");
   return (
     <p
       ref={box}
@@ -200,7 +200,8 @@ function useRoomBeside(topic, width) {
  * @param {boolean} [props.out] it isn't needed right now, and has stepped out of the picture
  */
 export default function ChatLine({ room, box, out = false }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
+  const crowd = t(room.show.regulars ? "show.picture.toRegulars" : "show.picture.toChat");
   const clock = clockOf(room);
   const seconds = useSecondsLeft(clock);
   const { stage, qKey } = room.present;
@@ -262,7 +263,7 @@ export default function ChatLine({ room, box, out = false }) {
         <span className={`qn-air-pixels absolute bg-(--paper) ${mood === "quiet" ? "inset-0" : "inset-2"}`} />
         <div className="absolute inset-y-2 left-7 right-6">
           {phrases.map(({ key, ...phrase }) => (
-            <Phrase key={key} {...phrase} tall={tall} />
+            <Phrase key={key} {...phrase} crowd={crowd} tall={tall} />
           ))}
           <div ref={beside} className="absolute inset-y-0 right-0 flex items-center">
             <Beside now={now} running={running} tall={tall} />

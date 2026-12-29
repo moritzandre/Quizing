@@ -7,6 +7,7 @@ import {
   hostSits,
   normalizeStudio,
   ownChat,
+  paysByShare,
   rowsOf,
   showQuiz,
   withCast,
@@ -130,6 +131,15 @@ describe("the studio", () => {
     expect([hostSits({ way: "host", hostPlays: true }), ownChat({ way: "chat", myChat: false, channel: "" })]).toEqual([
       false,
       false,
+    ]);
+  });
+
+  it("pays several chats for every right answer, and a single one for what most of it says", () => {
+    const pays = (pay) => [1, 2].map((chats) => paysByShare({ pay }, chats));
+    expect(["auto", "full", "share"].map(pays)).toEqual([
+      [false, true],
+      [false, false],
+      [true, true],
     ]);
   });
 

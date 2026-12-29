@@ -17,7 +17,7 @@ import { numberAt } from "../../../lib/stream/delay.js";
 import { partiesOf } from "../../../lib/stream/layouts.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import { Avatar, Words } from "../../ui.jsx";
-import { chatsOf, isInvited } from "../onStage.js";
+import { chatsOf, isHosts, isInvited } from "../onStage.js";
 import { PLACE } from "./cards.js";
 import { useFit } from "./useFit.js";
 import { useNow } from "./useNow.js";
@@ -41,10 +41,27 @@ export function Until({ until, before, clock }) {
   );
 }
 
-/** The number to type, and what for. Whoever types it may be named, if the host's viewers are asked that way. */
-function TypeThis({ clock, named, upright }) {
+/**
+ * What the number is good for. We know from it how far behind they are; it can also be the way to be counted, or to be
+ * named.
+ * @returns {string}
+ */
+function whyType(room, t) {
+  const { names, regulars, cast } = room.show;
+  const say = (id, vars) => t(`show.picture.why.${id}`, vars);
+  const named = names === "asked";
+  const why = say(regulars ? "regulars" : named ? "delay" : "number");
+  if (!named) return why;
+  // (the names of all chats are in the host's picture, and in no other one)
+  return isHosts(room)
+    ? say("named", { why })
+    : say("namedAt", { why, name: cast.find((one) => one.host && !one.chat)?.name ?? "" });
+}
+
+/** The number to type, and what for. */
+function TypeThis({ room, upright }) {
   const { t } = useI18n();
-  const number = numberAt(useNow(clock));
+  const number = numberAt(useNow(room.hostNow));
   return (
     <div
       className={`${panel} qn-arrive flex flex-1 items-center justify-center gap-7 px-7 py-5 text-left`}
@@ -62,7 +79,7 @@ function TypeThis({ clock, named, upright }) {
         <p
           className={`mt-2.5 text-balance font-semibold leading-[1.08] text-stone-500 dark:text-stone-300 ${upright ? "text-[38px]" : "text-[32px]"}`}
         >
-          {t(named ? "show.picture.whyNumberNamed" : "show.picture.whyNumber")}
+          {whyType(room, t)}
         </p>
       </div>
     </div>
@@ -70,14 +87,19 @@ function TypeThis({ clock, named, upright }) {
 }
 
 /** What an answer is good for: a chat may play for itself, or together with its streamer. */
-const goodFor = (chats) => (chats.some((one) => one.together) ? "how3team" : chats.length > 1 ? "how3guests" : "how3");
+function goodFor(room) {
+  const chats = chatsOf(room);
+  if (chats.some((one) => one.together)) return "how3team";
+  if (chats.length > 1) return "how3guests";
+  return room.show.share ? "how3share" : "how3";
+}
 
 /** How to play along, in three lines. */
-function HowTo({ chats, upright }) {
+function HowTo({ room, upright }) {
   const { t } = useI18n();
   return (
     <ol className={`${panel} qn-stagger flex flex-1 flex-col justify-center gap-4 px-7 py-4 text-left`}>
-      {["how1", "how2", goodFor(chats)].map((id, i) => (
+      {["how1", "how2", goodFor(room)].map((id, i) => (
         <li key={id} className={`flex items-center gap-5 leading-[1.04] ${upright ? "text-[48px]" : "text-[40px]"}`}>
           <span className="qn-air-key shrink-0 text-[0.95em]" style={{ "--i": i * 3 }}>
             {i + 1}
@@ -158,8 +180,8 @@ export default function Boarding({ room, upright }) {
       )}
       {playing && (
         <div className={`flex w-full min-h-0 flex-1 items-stretch gap-5 ${upright ? "flex-col" : "max-w-[1560px]"}`}>
-          <HowTo chats={chatsOf(room)} upright={upright} />
-          <TypeThis clock={hostNow} named={show.names === "asked"} upright={upright} />
+          <HowTo room={room} upright={upright} />
+          <TypeThis room={room} upright={upright} />
         </div>
       )}
       <Crew cast={show.cast} upright={upright} />

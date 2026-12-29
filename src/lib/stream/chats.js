@@ -33,7 +33,7 @@ import { MAX_NAME, cleanName, loadNameFilter, ownWords } from "./names.js";
 import { toBePut } from "./question.js";
 import { knowledgeOf } from "./rehearsal.js";
 import { lookAt, renew } from "./snapshot.js";
-import { normalizeStudio } from "./studio.js";
+import { normalizeStudio, paysByShare } from "./studio.js";
 
 /** While people vote, there is a new snapshot only this often (ms). */
 const TELL = 1000;
@@ -154,8 +154,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
 
   function put(key, what) {
     const chats = playing.map(({ login }) => ({ login, delay: delayOf(login) }));
-    const byShare = settings.pay === "share" || (settings.pay === "auto" && chats.length > 1);
-    const question = toBePut(key, what, byShare);
+    const question = toBePut(key, what, paysByShare(settings, chats.length));
     if (!question) return;
     audience.put(question, chats).cover(!!card);
     explain(what, question.asked);
