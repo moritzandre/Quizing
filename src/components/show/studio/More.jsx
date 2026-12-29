@@ -23,13 +23,13 @@ import {
 } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { behindOf } from "../../../lib/stream/channel.js";
+import { ownWords } from "../../../lib/stream/names.js";
 import { PACES, normalizeStudio } from "../../../lib/stream/studio.js";
 import { fitting, wordsIn } from "../../../lib/stream/wordList.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import Glide from "../../Glide.jsx";
 import Modal from "../../Modal.jsx";
 import { Button, EditionSwitch, IconButton, Rank, inputCls } from "../../ui.jsx";
-import { ownWords } from "./later.js";
 import { HOW, STACK, counted } from "./looks.js";
 import { Card, Choice, Fold, Notice, Row, Switch, TwoTaps } from "./pieces.jsx";
 import { useDraft } from "./useDraft.js";
@@ -150,7 +150,11 @@ function Viewers({ studio }) {
       <Fold open={names !== "none"}>
         <Choice
           title={t("show.studio.best")}
-          options={[0, 3, 5, 10].map((n) => ({ key: String(n), label: n ? `Top ${n}` : t("show.studio.best.none") }))}
+          options={[0, 3, 5, 10].map((n) => ({
+            key: String(n),
+            label: n ? `Top ${n}` : t("show.studio.best.none"),
+            how: n > 3 ? t("show.studio.best.most") : undefined,
+          }))}
           value={String(top)}
           onChange={(key) => set({ top: Number(key) })}
         />
@@ -238,7 +242,7 @@ function Words({ settings, set }) {
             </Fold>
           </div>
           <p className={`mt-2 ${HOW}`}>{t("show.studio.words.how")}</p>
-          {ownWords && <TryName words={fitting(text).kept} />}
+          <TryName words={fitting(text).kept} />
         </Sheet>
       )}
     </Row>

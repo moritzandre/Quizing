@@ -8,10 +8,8 @@
    ==================================================================== */
 
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
+import { MINUTES } from "../../../lib/stream/panel.js";
 import { FOCUS, Segments } from "../../ui.jsx";
-
-/** For so many minutes each of them can be up. (Ads on Twitch take three at the most.) */
-const MINUTES = { soon: [2, 5, 10, 15], break: [1, 3, 5, 10], ads: [1, 2, 3] };
 
 const CHIP =
   "whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-sm font-semibold tabular-nums transition duration-200 ease-spring active:scale-90";

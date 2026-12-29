@@ -149,7 +149,7 @@ const IN_SHORT = { anyFollower: "followers", verySlow: "slow" };
  * @param {{state: string}} now.door the show's room: "opening", "open", "elsewhere", "failed"
  * @param {boolean} now.offline its connection is gone
  * @param {boolean} [now.muted] this page makes no sound
- * @param {object} now.picture see `pictureNews`; `loud` = so many of those in OBS make sounds, if the room knows
+ * @param {object} now.picture see `pictureNews`; `loud` = so many of those in OBS make sounds
  * @param {object[]} now.guests
  * @param {object[]} now.players everybody who would score (table.js)
  * @param {(login: string) => {plays: boolean, rests: boolean, later?: boolean}} now.partOf what a chat has to do with it,
@@ -223,7 +223,7 @@ export function beforeShow(now) {
     ...said([withGuests && !theirs.length && players.length > 0 && "alone"], "guests"),
     ...said([chats.some(({ login }) => !partOf(login).plays) && "full"], "ways"),
     ...said([races && farApart(chats, snapshot) && "apart"], "guests"),
-    ...said([muted && settings.sound === "host" && "muted", (picture.loud ?? picture.inObs) > 1 && "twice"], "obs"),
+    ...said([muted && settings.sound === "host" && "muted", picture.loud > 1 && "twice"], "obs"),
     ...said([...new Set(rules.filter(({ stops }) => !stops).map(({ key }) => IN_SHORT[key] ?? key))], "channel"),
     ...said([own.mood === "busy" && own.key], "channel"),
     ...said([!cut && notThere], "obs"),

@@ -55,12 +55,19 @@ const camera = (random) => toText(random(15)).replaceAll("-", "_");
 function recall(raw, { now, random }) {
   const seed = like(raw?.seed, /^[A-Za-z0-9_-]{43}$/);
   if (raw?.v !== 1 || !seed)
-    return { seed: toText(random(32)), counts: { picture: 0, guest: 0, helper: 0 }, seats: [], refused: [] };
+    return {
+      seed: toText(random(32)),
+      counts: { picture: 0, guest: 0, helper: 0 },
+      seen: null,
+      seats: [],
+      refused: [],
+    };
   const recent = isFresh(raw.at, now());
   const list = (what) => (recent && Array.isArray(what) ? what : []);
   return {
     seed,
     counts: Object.fromEntries(KINDS.map((kind) => [kind, Math.max(0, Math.floor(+raw.counts?.[kind]) || 0)])),
+    seen: numOrNull(raw.seen),
     refused: list(raw.refused).filter(str).slice(-MOST_TURNED_AWAY),
     seats: list(raw.seats)
       .filter((seat) => str(seat?.id) && str(seat.key))
@@ -106,7 +113,7 @@ export function createDoor(
   // The pages with the picture: id -> { inside, onAir, upright, sound, lacks, at }. `inside` = in OBS, `sound` = it makes
   // the sounds, `lacks` = why it can't change scenes
   const pictures = new Map();
-  let seen = null; // when one of those in OBS last spoke up
+  let seen = kept.seen; // when one of those in OBS last spoke up, maybe in another show: its link is still the same
   let everybody = false; // whoever has the link comes in right away …
   let refuses = () => true; // … unless the host should have a look at the name first
 
@@ -151,6 +158,7 @@ export function createDoor(
       at: (written = now()),
       seed: kept.seed,
       counts: kept.counts,
+      seen,
       // (who has a place and knocks again is remembered as they were before)
       seats: [...people.values()]
         .filter((one) => one.standing !== "waiting" || one.had)
@@ -232,7 +240,9 @@ export function createDoor(
     const was = snapshot.picture;
     if (msg.gone) pictures.delete(id);
     else {
+      const isFirst = msg.inside && !seen;
       if (msg.inside) seen = now();
+      if (isFirst) remember();
       const { inside, onAir, upright, sound } = msg;
       const is = { inside: !!inside, onAir: !!onAir, upright: !!upright, sound: !!sound };
       pictures.set(id, { ...is, lacks: msg.lacks ?? null, at: now() });
@@ -306,6 +316,10 @@ export function createDoor(
     renew(kind) {
       if (!KINDS.includes(kind)) return;
       kept.counts[kind] += 1;
+      if (kind === "picture") {
+        pictures.clear();
+        seen = null; // (with this link it hasn't been anywhere yet)
+      }
       remember();
       lock.renew(kind);
       changed();

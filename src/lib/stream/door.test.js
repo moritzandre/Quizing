@@ -434,6 +434,20 @@ describe("pictures in OBS", () => {
     expect(hear("b", undefined)).toBe(null);
   });
 
+  it("are known from the last show as well, until they get a new link", () => {
+    const door = open();
+    door.hear({ type: "screen", inside: false }, obs("window"));
+    expect(open().get().picture.seen).toBe(null);
+    door.hear({ type: "screen", inside: true }, obs("a"));
+    door.forget();
+    expect(open().get().picture).toMatchObject({ there: false, inObs: 0, seen: clock });
+    door.renew("guest");
+    expect(open().get().picture.seen).toBe(clock);
+    door.renew("picture");
+    expect(door.get().picture).toMatchObject({ there: false, inObs: 0, seen: null });
+    expect(open().get().picture.seen).toBe(null);
+  });
+
   it("can't say anything else", () => {
     const door = open();
     expect(door.hear({ type: "ctrl", action: "reveal" }, obs("p"))).toBe(null);

@@ -29,6 +29,7 @@ import {
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { playSound } from "../../../lib/sound.js";
 import { dragLink } from "../../../lib/stream/intoObs.js";
+import { layoutOf } from "../../../lib/stream/layouts.js";
 import { openPicture } from "../../../lib/stream/pictureWindow.js";
 import { pictureNews } from "../../../lib/stream/ready.js";
 import { ticking } from "../../../lib/ticker.js";
@@ -36,7 +37,6 @@ import { Button, Segments } from "../../ui.jsx";
 import CameraNumbers from "./CameraNumbers.jsx";
 import MiniPicture from "./MiniPicture.jsx";
 import OldLink from "./OldLink.jsx";
-import { layoutOf } from "./later.js";
 import { HOW, SMALL, STACK, pictureWords } from "./looks.js";
 import { Card, Choice, CopyButton, Fold, Light, Notice, Row } from "./pieces.jsx";
 
@@ -310,8 +310,8 @@ export default function IntoObs({ studio, i }) {
   const { key, mood } = pictureNews(picture);
 
   const off = door === "elsewhere" || door === "failed";
-  // (A wide one and an upright one belong together, and only one of them is loud. The room may not know that.)
-  const { inObs, loud = inObs } = picture;
+  // (A wide one and an upright one belong together, and only one of them is loud.)
+  const { inObs, loud } = picture;
   const heard = settings.sound === "picture";
   const twice = (heard ? loud : inObs) > 1;
   const carried = step === "drop" || step === "asks";

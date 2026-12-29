@@ -170,6 +170,21 @@ export const STUDIO = {
     "show.studio.server.many": "{n} pictures",
     "show.studio.server.many.one": "one picture",
 
+    "show.studio.ask": "Ask your chat",
+    "show.studio.ask.none": "a round for your guests",
+    "show.studio.ask.rounds": "{n} rounds ready",
+    "show.studio.ask.rounds.one": "one round ready",
+    "show.studio.ask.how":
+      "Your chat gets a question, and what it answers most often becomes one more round at the end: your guests have to guess it.",
+    "show.studio.ask.running": "It is added to the game that is running, too.",
+    "show.studio.ask.careful": "You see the answers here, so don't show your screen meanwhile.",
+    "show.studio.ask.now": "Ask now",
+    "show.studio.ask.another": "Ask another one",
+    "show.studio.ask.answers": "{n} answers to guess",
+    "show.studio.ask.drop": "Leave out “{q}”",
+    "show.studio.ask.noChat": "There has to be a chat that plays along.",
+    "show.studio.ask.full": "{n} rounds are enough for one evening.",
+
     "show.studio.obs": "The picture in OBS",
     "show.studio.obs.drag": "Drag me into OBS",
     "show.studio.obs.drop": "Only let go over OBS",
@@ -272,8 +287,6 @@ export const STUDIO = {
     "show.studio.guests.message": "Message to your guests",
     "show.studio.guests.message.how":
       "Everything they should know beforehand. When you copy it, the link is in there as well.",
-    "show.studio.guests.message.text":
-      "House rules for the quiz\n1. Don't look anything up, and don't ask anybody.\n2. Close your chat while a question is open. The answers are in there.\n3. Don't watch {name}'s stream on the side. It is behind and only confuses you.\n4. No hints for the chats in our call.\n5. Your chat is up to you: if it plays, put the text about the quiz into a panel below your stream.",
     "show.studio.guests.open": "Whoever has the link is in right away",
     "show.studio.guests.open.how":
       "Also those who are knocking right now. You still decide whose chat plays: anybody can name any channel.",
@@ -333,17 +346,9 @@ export const STUDIO = {
     "show.studio.say.theirs":
       "Your own chat only watches. So these texts are for your guests' chats; the one for the panel is in the message to your guests as well.",
     "show.studio.say.pin": "To pin in the chat",
-    "show.studio.say.pin.text":
-      "Quiz! Just type your answer: A, B, C or D. The same letter twice? Type b) or 2. Don't want to be counted? !quizstop",
     "show.studio.say.panel": "For a panel below your stream",
     "show.studio.say.panel.how": "So that everybody knows what happens to their messages.",
     "show.studio.say.panel.then": "Add your name and how to reach you, if your page doesn't say so already.",
-    "show.studio.say.panel.text":
-      "Chat quiz: at every question, the game in {name}'s browser reads this chat and counts what is an answer. It keeps no messages. {names} Everything is deleted after the show, after 12 hours at the latest; recordings of the stream remain. Don't want to be counted? Type !quizstop in the chat. Responsible: [your name and how to reach you]",
-    "show.studio.say.panel.names.none": "It doesn't show any names of viewers.",
-    "show.studio.say.panel.names.asked":
-      "Your name is only in the ranking if you type !in, or the number from the picture before the start.",
-    "show.studio.say.panel.names.all": "The names of those who guess best are in the ranking.",
     "show.studio.say.bot": "What your bot answers to !quiz",
     "show.studio.say.rules": "Rules for your chat",
 
@@ -354,7 +359,8 @@ export const STUDIO = {
     "show.studio.pace.free": "none",
     "show.studio.pace.free.how": "Without a clock, you decide when it is over.",
     "show.studio.pace.seconds": "Time for a question",
-    "show.studio.pace.seconds.how": "For rounds where the quiz itself doesn't say how long.",
+    "show.studio.pace.seconds.how":
+      "Where everybody answers at once and the quiz doesn't say how long. At the buzzer, you decide.",
     "show.studio.auto": "The answer comes by itself",
     "show.studio.auto.how":
       "Once everybody has answered, or when the time is up. The next question waits until you go on.",
@@ -383,6 +389,7 @@ export const STUDIO = {
       "If you change something here, copy the text for your panel again: it says exactly this.",
     "show.studio.best": "Top viewers in the picture",
     "show.studio.best.none": "None",
+    "show.studio.best.most": "During the game the first three, at the end all of them.",
     "show.studio.best.look": "See and hide names",
     "show.studio.best.title": "Your top viewers",
     "show.studio.best.how":
@@ -700,6 +707,21 @@ export const STUDIO = {
     "show.studio.server.many": "{n} Bilder",
     "show.studio.server.many.one": "ein Bild",
 
+    "show.studio.ask": "Frag deinen Chat",
+    "show.studio.ask.none": "eine Runde für deine Gäste",
+    "show.studio.ask.rounds": "{n} Runden fertig",
+    "show.studio.ask.rounds.one": "eine Runde fertig",
+    "show.studio.ask.how":
+      "Dein Chat bekommt eine Frage, und was er am häufigsten antwortet, wird noch eine Runde am Ende: Deine Gäste müssen es erraten.",
+    "show.studio.ask.running": "Sie kommt auch ans Ende des Spiels, das gerade läuft.",
+    "show.studio.ask.careful": "Die Antworten siehst du hier, also zeig solange nicht deinen Bildschirm.",
+    "show.studio.ask.now": "Jetzt fragen",
+    "show.studio.ask.another": "Noch eine Frage",
+    "show.studio.ask.answers": "{n} Antworten zu erraten",
+    "show.studio.ask.drop": "„{q}“ weglassen",
+    "show.studio.ask.noChat": "Dafür muss ein Chat mitspielen.",
+    "show.studio.ask.full": "{n} Runden reichen für einen Abend.",
+
     "show.studio.obs": "Das Bild in OBS",
     "show.studio.obs.drag": "Zieh mich nach OBS",
     "show.studio.obs.drop": "Nur über OBS loslassen",
@@ -806,8 +828,6 @@ export const STUDIO = {
     "show.studio.guests.message": "Nachricht an deine Gäste",
     "show.studio.guests.message.how":
       "Alles, was sie vorher wissen sollten. Beim Kopieren kommt der Link gleich mit hinein.",
-    "show.studio.guests.message.text":
-      "Hausregeln fürs Quiz\n1. Nichts nachschlagen, niemanden fragen.\n2. Den eigenen Chat zumachen, solange eine Frage offen ist. Da stehen die Antworten.\n3. Den Stream von {name} nicht nebenher schauen. Er hinkt hinterher und verwirrt nur.\n4. Den Chats im Call nichts vorsagen.\n5. Dein Chat ist deine Sache: Spielt er mit, stell den Text über das Quiz in ein Panel unter deinem Stream.",
     "show.studio.guests.open": "Wer den Link hat, ist sofort drin",
     "show.studio.guests.open.how":
       "Auch alle, die gerade anklopfen. Welcher Chat mitspielt, bestimmst trotzdem du: Angeben kann man jeden Kanal.",
@@ -868,18 +888,10 @@ export const STUDIO = {
     "show.studio.say.theirs":
       "Dein eigener Chat schaut nur zu. Diese Texte sind also für die Chats deiner Gäste; der fürs Panel steht auch in der Nachricht an sie.",
     "show.studio.say.pin": "Zum Anpinnen im Chat",
-    "show.studio.say.pin.text":
-      "Quiz! Schreibt eure Antwort einfach in den Chat: A, B, C oder D. Zweimal derselbe Buchstabe? Dann b) oder 2. Nicht mitzählen? !quizstop",
     "show.studio.say.panel": "Für ein Panel unter deinem Stream",
     "show.studio.say.panel.how": "Damit alle wissen, was mit ihren Nachrichten passiert.",
     "show.studio.say.panel.then":
       "Schreib noch dazu, wie du heißt und wie man dich erreicht, falls das nicht schon auf deiner Seite steht.",
-    "show.studio.say.panel.text":
-      "Chat-Quiz: Bei jeder Frage liest das Spiel im Browser von {name} diesen Chat mit und zählt, was eine Antwort ist. Nachrichten behält es nicht. {names} Nach der Show wird alles gelöscht, spätestens nach 12 Stunden; Aufzeichnungen der Sendung bleiben. Nicht mitzählen? Schreib !quizstop in den Chat. Verantwortlich: [dein Name, und wie man dich erreicht]",
-    "show.studio.say.panel.names.none": "Namen von Zuschauern zeigt es nicht.",
-    "show.studio.say.panel.names.asked":
-      "Dein Name steht nur in der Rangliste, wenn du !dabei schreibst oder vor dem Start die Zahl aus dem Bild.",
-    "show.studio.say.panel.names.all": "In der Rangliste stehen die Namen derer, die am besten raten.",
     "show.studio.say.bot": "Was dein Bot auf !quiz antwortet",
     "show.studio.say.rules": "Hausregeln für deinen Chat",
 
@@ -890,7 +902,8 @@ export const STUDIO = {
     "show.studio.pace.free": "ohne",
     "show.studio.pace.free.how": "Ohne Uhr bestimmst du, wann Schluss ist.",
     "show.studio.pace.seconds": "Zeit für eine Frage",
-    "show.studio.pace.seconds.how": "Für Runden, in denen das Quiz selbst keine Zeit vorgibt.",
+    "show.studio.pace.seconds.how":
+      "Für Runden, in denen alle gleichzeitig antworten und das Quiz keine Zeit vorgibt. Am Buzzer bestimmst du.",
     "show.studio.auto": "Die Auflösung kommt von allein",
     "show.studio.auto.how":
       "Sobald alle geantwortet haben oder die Zeit um ist. Die nächste Frage wartet, bis du weitergehst.",
@@ -919,6 +932,7 @@ export const STUDIO = {
       "Änderst du hier etwas, kopier danach den Text für dein Panel nochmal: Genau das steht darin.",
     "show.studio.best": "Top-Zuschauer im Bild",
     "show.studio.best.none": "Keine",
+    "show.studio.best.most": "Im Spiel die ersten drei, am Ende alle.",
     "show.studio.best.look": "Namen ansehen und ausblenden",
     "show.studio.best.title": "Deine Top-Zuschauer",
     "show.studio.best.how":

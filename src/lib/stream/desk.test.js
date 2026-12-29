@@ -76,7 +76,7 @@ const running = {
 };
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ now: Math.floor(Date.now() / 1000) * 1000 + 500 }); // (seconds are counted, so not on the edge of one)
   [asked, begin] = [[], Date.now()];
   answer = (to) => (to === "POST /chat/messages" ? fine({ is_sent: true }) : fine());
 });

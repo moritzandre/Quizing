@@ -12,14 +12,15 @@ import { linkTo } from "../../../lib/address.js";
 import { HOST_DEVICE, isChat } from "../../../lib/model.js";
 import { SCREEN_BEAT } from "../../../lib/screens.js";
 import { isMuted, setMuted } from "../../../lib/sound.js";
+import { partiesOf } from "../../../lib/stream/layouts.js";
 import { beforeShow, chatsToPlay, isUntouched } from "../../../lib/stream/ready.js";
 import { rundownOf } from "../../../lib/stream/rundown.js";
 import { hostSits } from "../../../lib/stream/studio.js";
 import { storage } from "../../../lib/storage.js";
 import { useEdition } from "../../EditionProvider.jsx";
 import { useStore } from "../../useStore.js";
+import { useShowQuizzes } from "../quizzes.js";
 import { hostOf, tableOf } from "../table.js";
-import { partiesOf, useQuizzes } from "./later.js";
 
 const PAGES = { picture: "live", guest: "join", helper: "host" };
 
@@ -66,7 +67,7 @@ export function useStudio({ quizzes: all, show, room, game: given, last, onEnd }
     return () => clearTimeout(id);
   }, [door]);
 
-  const quizzes = useQuizzes(all);
+  const quizzes = useShowQuizzes(all);
   const quiz = quizzes.find(({ id }) => id === settings.quizId) ?? quizzes[0];
   useEffect(() => {
     if (quiz.id !== settings.quizId) set({ quizId: quiz.id }); // (it has been deleted, or there never was one)

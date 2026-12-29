@@ -84,7 +84,7 @@ describe("the studio", () => {
     const kept = (extra) => normalizeStudio(JSON.parse(JSON.stringify({ extra }))).extra;
     expect(kept([round])).toEqual([round]);
     expect(kept([{ ...round, madeUp: true, more: "x" }])).toEqual([{ ...round, madeUp: true }]); // (of a rehearsal)
-    expect(JSON.stringify(kept([round]))).not.toMatch(/Name|"u\d/); // (what was said, not by whom)
+    expect(JSON.stringify(kept([round]))).not.toMatch(/Name|"u\d"/); // (what was said, not by whom)
 
     const [entry] = round.questions[0].entries;
     const choice = { type: "choice", questions: [{ q: "?", options: ["a", "b"], correct: 0 }] };

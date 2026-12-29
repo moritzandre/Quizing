@@ -8,7 +8,7 @@ import { EDITIONS } from "../../../lib/edition.js";
 import { normalizeQuiz } from "../../../lib/model.js";
 import { foreignMedia } from "../../../lib/stream/rights.js";
 import { clear } from "../../../lib/stream/rundown.js";
-import { WAYS, normalizeStudio } from "../../../lib/stream/studio.js";
+import { MOST_EXTRA, WAYS, normalizeStudio } from "../../../lib/stream/studio.js";
 import { storage } from "../../../lib/storage.js";
 import { I18nProvider } from "../../../i18n/I18nProvider.jsx";
 import { EditionContext } from "../../EditionProvider.jsx";
@@ -88,6 +88,13 @@ const GAME = {
 };
 const VIEWERS = [{ id: "1", name: "Zuschauerin7", points: 900, place: 1, hidden: false }];
 
+/** What the chat was asked, as a round. The guests are still to guess the answers. */
+const asked = (id, more) => {
+  const entries = [{ name: SECRET }, { name: `${SECRET} 2` }, { name: `${SECRET} 3` }];
+  const questions = [{ q: `Was liegt in jeder Küche (${id})?`, points: 10, entries }];
+  return { id, type: "toplist", title: "Was hat mein Chat gesagt?", questions, ...more };
+};
+
 const chat = (more, others = {}) => ({
   snapshot: { channels: { mara: { state: "on", here: 214, delay: 9.4, measured: 14, ...more }, ...others } },
 });
@@ -138,7 +145,7 @@ const STATES = {
   "when its room can't be opened": door("failed"),
   "without a connection": { room: { status: "error" } },
   "with the picture on air": picture({ there: true, onAir: true, seen: now }),
-  "with two pictures": picture({ there: true, seen: now, inObs: 2 }),
+  "with two pictures": picture({ there: true, seen: now, inObs: 2, loud: 2 }),
   "with two pictures that make a sound": {
     ...picture({ there: true, seen: now, inObs: 2, loud: 2 }),
     settings: { sound: "picture" },
@@ -215,6 +222,12 @@ const STATES = {
     room: { guests: ["a", "b", "c"].map((id) => guest(`Mod_${id}`, { ...KNOCKS, role: "helper" })) },
   },
   "with more people than places": { room: { guests: Array.from({ length: 12 }, (_, i) => guest(`Gast${i}`)) } },
+  "with a round of my chat's answers": { settings: { extra: [asked("a")] } },
+  "with as many of them as there can be": { settings: { extra: ["a", "b", "c", "d", "e"].map((id) => asked(id)) } },
+  "with such a round in the middle of the show": {
+    settings: { extra: [asked("a")] },
+    props: { game: { ...GAME, show: { way: "guests" } } },
+  },
   "with a card for the account": { props: { account: createElement("p", null, "Mein Konto") } },
 };
 
@@ -527,6 +540,36 @@ describe("the studio", { timeout: 60_000 }, () => {
     storage.name = "memory";
     expect(warns()).toBe(true);
     storage.name = name;
+  });
+
+  it("lets the chat make a round for the guests, and only for them", () => {
+    const page = (state, way = "guests") => render(StudioView, setUp(STATES[state], way));
+    const row = /^Frag deinen Chat/;
+    const calm = "with everything there";
+    expect(buttonsOf(page(calm)).filter((name) => row.test(name))).toEqual([
+      "Frag deinen Chateine Runde für deine Gäste",
+    ]);
+    for (const way of ["chat", "host"]) expect(buttonsOf(page(calm, way)).filter((name) => row.test(name))).toEqual([]);
+    const isOff = (html) =>
+      /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*(Jetzt fragen|Noch eine Frage)/.test(html);
+    expect(isOff(page(calm))).toBe(false);
+    expect(isOff(page("without any chat"))).toBe(true);
+    expect(page("without any chat")).toContain("Dafür muss ein Chat mitspielen.");
+    expect(isOff(page("with chats that sit out"))).toBe(false); // (Elif's plays)
+
+    const one = page("with a round of my chat's answers");
+    expect(textOf(one)).toContain("eine Runde fertig");
+    expect(one).toContain("Was liegt in jeder Küche (a)?");
+    expect(one).toContain("3 Antworten zu erraten");
+    expect(one).toContain('aria-label="„Was liegt in jeder Küche (a)?“ weglassen"');
+    expect(one).not.toContain("ans Ende des Spiels, das gerade läuft");
+    expect(page("with such a round in the middle of the show")).toContain("ans Ende des Spiels, das gerade läuft");
+
+    expect(STATES["with as many of them as there can be"].settings.extra).toHaveLength(MOST_EXTRA);
+    const full = page("with as many of them as there can be");
+    expect(textOf(full)).toContain("5 Runden fertig");
+    expect(full).toContain("5 Runden reichen für einen Abend.");
+    expect(isOff(full)).toBe(true);
   });
 
   it("shows the way to the account when nobody else may read the chat", () => {

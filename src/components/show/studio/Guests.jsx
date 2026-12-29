@@ -8,28 +8,26 @@
 
 import { useState } from "react";
 import { Link, Mail, Users } from "lucide-react";
+import { guestText } from "../../../data/showTexts.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { farApart } from "../../../lib/stream/ready.js";
 import { Button } from "../../ui.jsx";
 import OldLink from "./OldLink.jsx";
 import People from "./People.jsx";
 import ToCopy from "./ToCopy.jsx";
-import { guestText } from "./later.js";
 import { HOW, inARow } from "./looks.js";
 import { Card, CopyButton, Fold, Light, Notice, Switch } from "./pieces.jsx";
 
 /** @param {object} props the studio, as useStudio makes it */
 export default function Guests({ studio, i }) {
   const { t, lang } = useI18n();
-  const { settings, set, snapshot, guests, room, linked, address, chats, races, me, about, ready } = studio;
+  const { settings, set, snapshot, guests, room, linked, address, chats, races, about, ready } = studio;
   const { open } = settings;
   const [gone, setGone] = useState(null);
   const all = guests.filter(({ role }) => role === "guest");
   const playing = settings.way === "guests";
   const apart = playing && races ? farApart(chats, snapshot) : null;
-  const message = (invitation) =>
-    guestText?.({ ...about, invitation }) ??
-    [t("show.studio.guests.message.text", { name: me.name }), invitation].filter(Boolean).join("\n\n");
+  const message = (invitation) => guestText({ ...about, invitation });
 
   return (
     <Card

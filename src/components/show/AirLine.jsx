@@ -11,6 +11,7 @@
 
 import { AppWindow, Coffee, Copy, Eye, FlaskConical, Hourglass, WifiOff } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
+import { pictureNews } from "../../lib/stream/ready.js";
 import { FOCUS } from "../ui.jsx";
 
 /** The line, and a button in it. */
@@ -37,8 +38,8 @@ const LOOK = {
 export default function AirLine({ room, rehearsal, onGoOn, common = null, plays = false }) {
   const { t } = useI18n();
   const { cover, picture, status, show } = room;
-  // (one that has been in OBS and isn't any more is missing, even if it is still open in a window somewhere)
-  const isMissing = !picture.there || (!!picture.seen && !picture.inObs);
+  // (one that was in OBS tonight and isn't any more is missing, even if it is still open in a window somewhere)
+  const isMissing = ["none", "before", "gone"].includes(pictureNews(picture).key);
   // (when there is another line all the time, its place is used)
   const above = rehearsal || isMissing ? "" : "short:absolute short:inset-x-0 short:top-0.5";
   const whatIsUp = () => {

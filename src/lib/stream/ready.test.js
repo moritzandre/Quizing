@@ -174,7 +174,7 @@ describe("before a show", () => {
       { key: "slow", card: "channel" },
       { key: "unique", card: "channel" },
     ]);
-    expect(all({ picture: { ...HERE, inObs: 2 }, muted: true }).look).toEqual([
+    expect(all({ picture: { ...HERE, inObs: 2, loud: 2 }, muted: true }).look).toEqual([
       { key: "muted", card: "obs" },
       { key: "twice", card: "obs" },
     ]);

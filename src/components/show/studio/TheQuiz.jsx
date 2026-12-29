@@ -15,6 +15,7 @@ import { allow, clear, rundownOf } from "../../../lib/stream/rundown.js";
 import Modal from "../../Modal.jsx";
 import { QuizEmblem } from "../../kit.jsx";
 import { Button, FOCUS, TypeBadge } from "../../ui.jsx";
+import AskChat from "./AskChat.jsx";
 import { HOW, SMALL, counted, inARow } from "./looks.js";
 import { Card, Fold, Notice, Row, Switch } from "./pieces.jsx";
 
@@ -250,6 +251,10 @@ export default function TheQuiz({ studio, i }) {
           )}
         </div>
       )}
+      {/* (without guests, everybody who plays would know what was said) */}
+      <Fold open={settings.way === "guests"} className={clips.length + servers.length ? "" : "pt-4"}>
+        <AskChat studio={studio} />
+      </Fold>
       {picking && <QuizDialog studio={studio} onClose={() => setPicking(false)} />}
     </Card>
   );

@@ -8,24 +8,21 @@
    ==================================================================== */
 
 import { Bot, Megaphone, PanelBottom, Pin, ScrollText } from "lucide-react";
+import { botText, panelText, pinText, rulesText } from "../../../data/showTexts.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { sentenceFor } from "../../../lib/stream/ready.js";
 import { ownChat } from "../../../lib/stream/studio.js";
 import ToCopy from "./ToCopy.jsx";
-import { botText, panelText, pinText, rulesText } from "./later.js";
 import { HOW } from "./looks.js";
 import { Card, Fold } from "./pieces.jsx";
 
 /** @param {object} props the studio, as useStudio makes it */
 export default function SayThis({ studio, i }) {
   const { t } = useI18n();
-  const { settings, me, about } = studio;
+  const { settings, about } = studio;
   const { way, names } = settings;
   const sentence = sentenceFor(settings);
   const mine = way !== "guests" || ownChat(settings);
-  const panel =
-    panelText?.(about) ??
-    t("show.studio.say.panel.text", { name: me.name, names: t(`show.studio.say.panel.names.${names}`) });
 
   return (
     <Card id="say" i={i} title={t("show.studio.say")}>
@@ -43,24 +40,17 @@ export default function SayThis({ studio, i }) {
       <Fold open={!mine} className="pb-3">
         <p className={HOW}>{t("show.studio.say.theirs")}</p>
       </Fold>
-      <ToCopy
-        name="pin"
-        icon={Pin}
-        title={t("show.studio.say.pin")}
-        text={pinText?.(about) ?? t("show.studio.say.pin.text")}
-      />
+      <ToCopy name="pin" icon={Pin} title={t("show.studio.say.pin")} text={pinText(about)} />
       <ToCopy
         name="panel"
         icon={PanelBottom}
         title={t("show.studio.say.panel")}
         how={t("show.studio.say.panel.how")}
-        text={panel}
+        text={panelText(about)}
         then={t("show.studio.say.panel.then")}
       />
-      {rulesText && (
-        <ToCopy name="rules" icon={ScrollText} title={t("show.studio.say.rules")} text={rulesText(about)} />
-      )}
-      {botText && <ToCopy name="bot" icon={Bot} title={t("show.studio.say.bot")} text={botText(about)} />}
+      <ToCopy name="rules" icon={ScrollText} title={t("show.studio.say.rules")} text={rulesText(about)} />
+      <ToCopy name="bot" icon={Bot} title={t("show.studio.say.bot")} text={botText(about)} />
     </Card>
   );
 }
