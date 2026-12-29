@@ -24,16 +24,16 @@ import {
   DUEL,
   EDGE,
   FACED,
-  HIGH,
-  LOW,
+  LINE,
   THEIRS,
   TINY,
-  faceOn,
   kindOf,
   narrowOn,
   plateHas,
   pointsSize,
+  wideOn,
 } from "./tiles.js";
+import { useFit } from "./useFit.js";
 import { useLeaving } from "./useLeaving.js";
 
 const ink = "text-stone-900 dark:text-stone-50";
@@ -93,11 +93,26 @@ function Face({ who, size }) {
   );
 }
 
-const Name = ({ who, size, className = "" }) => (
-  <span className={`block truncate font-bold ${ink} ${className}`} style={{ fontSize: size, lineHeight: 1.1 }}>
-    {who.name}
-  </span>
-);
+/** Where a name can go on in the next line: Mondschein|Keks, Falter|2000, Oma_|77 (with a space of no width). */
+const jointed = (name) => name.replace(/\p{Ll}(?=[\p{Lu}\d])|_/gu, "$&\u200b");
+
+/** A name, not larger than `size`: at best so large that all of it is there, if there is room for that in two lines. */
+function Name({ who, size, lines = 1, className = "" }) {
+  const box = useFit(who.name, { most: size, least: 32 });
+  return (
+    <span
+      ref={box}
+      className={`flex min-w-0 items-center font-bold ${ink} ${className}`}
+      style={{ height: size * LINE * lines, lineHeight: LINE }}
+    >
+      {lines > 1 ? (
+        <span className="min-w-0 text-balance wrap-break-word">{jointed(who.name)}</span>
+      ) : (
+        <span className="truncate">{who.name}</span>
+      )}
+    </span>
+  );
+}
 
 /** What somebody is who has no score: the host who asks. */
 function Role({ size }) {
@@ -136,7 +151,7 @@ function Said({ votes, short }) {
 
 /** … and stuck to the tile's upper edge, where there is no other room for it. (The shadow of the chat's line falls there.) */
 const Tab = ({ votes, short, className }) => (
-  <span className={`absolute -top-5 z-10 ${className}`}>
+  <span className={`absolute -top-6 z-10 ${className}`}>
     <Said votes={votes} short={short} />
   </span>
 );
@@ -144,13 +159,11 @@ const Tab = ({ votes, short, className }) => (
 /** One side of the scoreboard; the other one is its mirror image. */
 function Side({ who, votes, size, points, mirrored }) {
   return (
-    <div className={`flex h-full min-w-0 flex-1 items-center gap-5 ${mirrored ? "flex-row-reverse" : ""}`}>
-      <Face who={who} size={DUEL.face} />
-      <div
-        className={`relative flex h-full min-w-0 flex-1 flex-col justify-center ${mirrored ? "items-end" : "items-start"}`}
-      >
+    <div className={`flex h-full min-w-0 flex-1 items-center gap-4 ${mirrored ? "flex-row-reverse" : ""}`}>
+      <Face who={who} size={DUEL} />
+      <div className="relative flex h-full min-w-0 flex-1 flex-col justify-center">
         <Tab votes={votes} className={mirrored ? "right-0" : "left-0"} />
-        <Name who={who} size={size} className="max-w-full" />
+        <Name who={who} size={size} lines={2} className={mirrored ? "justify-end text-right" : ""} />
         {who.asks && <Role size={34} />}
       </div>
       <Score who={who} size={points} gain="above" className="min-w-[1.1em] justify-center" />
@@ -159,75 +172,77 @@ function Side({ who, votes, size, points, mirrored }) {
 }
 
 /** Two against each other: like the scoreboard of a match. */
-function Duel({ person, chat, votes, width }) {
+function Duel({ first, second, votes, width }) {
   const size = width < 1100 ? 38 : 44;
-  const points = Math.min(...[person, chat].map((one) => pointsSize([one.score], 170, 84)));
+  const points = Math.min(...[first, second].map((one) => pointsSize([one.score], 170, 84)));
   return (
-    <div className="flex h-full items-center gap-6" style={{ padding: `0 ${DUEL.edge}px` }}>
-      <Side who={person} size={size} points={points} />
-      {person.score !== null && chat.score !== null && (
+    <div className="flex h-full items-center gap-4" style={{ padding: `0 ${EDGE}px` }}>
+      <Side who={first} size={size} points={points} />
+      {first.score !== null && second.score !== null && (
         <span className="qn-air-score pb-3 text-[72px] font-extrabold leading-none text-stone-500 dark:text-stone-400">
           :
         </span>
       )}
-      <Side who={chat} votes={votes} size={size} points={points} mirrored />
+      <Side who={second} votes={votes} size={size} points={points} mirrored />
     </div>
   );
 }
 
-/** A wide tile: the avatar at the edge, name and score beside it. */
-function Wide({ person, chat, votes, height }) {
-  const face = faceOn(height);
-  const big = height > HIGH;
-  const low = height < LOW; // name and score side by side
-  const name = big ? 44 : low ? 34 : 38;
-  const score = big ? 64 : low ? 40 : 48;
-  const first = person ?? chat;
-  const second = person ? chat : null;
+/**
+ * The line below a name: the points (or that somebody asks), and at its end their chat with its own.
+ * `room` and `high` = how large it is, `most` = how large the points may be, `face` = the chat's
+ */
+function Points({ first, second, votes, room, high, most = high, face }) {
+  const role = first.asks && (!second || room >= 200);
+  const gains = !second || room >= 370;
+  const size = pointsSize([first.score, second?.score], room - (role ? 76 : 0) - (second ? face + 20 : 0), most);
   return (
-    <div className="flex h-full items-center gap-4" style={{ padding: `0 ${EDGE}px` }}>
-      <Face who={first} size={face} />
-      <div className={`flex min-w-0 flex-1 ${low ? "items-center justify-between gap-3" : "flex-col items-start"}`}>
-        <Name who={first} size={name} className="max-w-full" />
-        {first.asks ? <Role size={32} /> : <Score who={first} size={score} gain={low ? null : "right"} />}
-      </div>
-      <div className={`flex shrink-0 ${low ? "items-center gap-3" : "flex-col items-end gap-1"}`}>
-        {second && <Score who={second} size={score} gain={low ? null : "left"} />}
+    <div className="flex items-center justify-between" style={{ height: high }}>
+      {role ? <Role size={32} /> : <Score who={first} size={size} gain={gains && "right"} />}
+      {second ? (
+        <span className="ml-auto flex items-center gap-2">
+          <Score who={second} size={size} gain={gains && "left"} />
+          <Face who={second} size={face} />
+        </span>
+      ) : (
         <Said votes={votes} />
+      )}
+    </div>
+  );
+}
+
+/** A wide tile: the avatar at the edge, name and points beside it. */
+function Wide({ first, second, votes, width, height }) {
+  const { face, gap, chat, name, points } = wideOn(height);
+  return (
+    <div className="relative flex h-full items-center gap-4" style={{ padding: `0 ${EDGE}px` }}>
+      <Face who={first} size={face} />
+      <div className="flex min-w-0 flex-1 flex-col" style={{ gap }}>
+        <Name who={first} size={name} />
+        <Points {...{ first, second, votes }} room={width - 2 * EDGE - face - 16} high={points} face={chat} />
       </div>
-      {second && <Face who={second} size={Math.round(face * 0.8)} />}
+      {second && <Tab votes={votes} className="right-3" />}
     </div>
   );
 }
 
 /** A narrow one: the name above, the points below. */
-function Narrow({ person, chat, votes, width, height }) {
-  const first = person ?? chat;
-  const second = person ? chat : null;
-  const { top, face, gap, chat: theirs, name, points } = narrowOn(height);
+function Narrow({ first, second, votes, width, height }) {
+  const { top, face, gap, chat, name, points } = narrowOn(height);
   const faced = width >= FACED;
-  const small = faced ? theirs : TINY.face;
-  const role = first.asks && (faced || !second);
-  const room = width - 2 * PAD - (second ? small + 20 : 0) - (role ? 76 : 0);
-  const size = pointsSize([first.score, second?.score], room, second && !faced ? TINY.points : points);
-  const gains = !second || width >= 400 ? ["right", "left"] : [];
   return (
     <div className="relative flex h-full flex-col" style={{ padding: `${top}px ${PAD}px 0`, gap }}>
       <div className="flex items-center" style={{ height: face, gap: face / 4 }}>
         {faced && <Face who={first} size={face} />}
         <Name who={first} size={name} className="flex-1 pt-1" />
       </div>
-      <div className="flex items-center justify-between" style={{ height: points }}>
-        {role ? <Role size={32} /> : <Score who={first} size={size} gain={gains[0]} />}
-        {second ? (
-          <span className={`ml-auto flex items-center ${faced ? "gap-2" : "gap-1"}`}>
-            <Score who={second} size={size} gain={gains[1]} />
-            <Face who={second} size={small} />
-          </span>
-        ) : (
-          <Said votes={votes} />
-        )}
-      </div>
+      <Points
+        {...{ first, second, votes }}
+        room={width - 2 * PAD}
+        high={points}
+        most={second && !faced ? TINY.points : points}
+        face={faced ? chat : TINY.chat}
+      />
       {!faced && <Stuck who={first} size={34} style={{ right: -6, top: -12 }} />}
       {second && <Tab votes={votes} short className="right-3" />}
     </div>
@@ -235,22 +250,21 @@ function Narrow({ person, chat, votes, width, height }) {
 }
 
 /** Above a camera: what has to be read, in one row. (Above a small one there is only room for a name and the points.) */
-function Plate({ person, chat, votes, width }) {
-  const who = person ?? chat;
-  const both = !!person && !!chat;
-  const has = plateHas(width, both);
-  const size = both ? 36 : 40;
+function Plate({ first, second, votes, width }) {
+  const has = plateHas(width, !!second);
+  const size = second ? 36 : 40;
+  const mark = has.avatar && isMarked(first) && <Mark who={first} size={34} />;
   return (
     <div className="flex h-full items-center gap-3 [--gap:12px]" style={{ padding: `0 ${PAD}px` }}>
-      {has.avatar && <Portrait who={who} size={38} />}
-      <Name who={who} size={has.avatar ? 36 : 32} className="flex-1" />
-      <Room id={who.waits ? "waits" : "answered"}>{has.avatar && isMarked(who) && <Mark who={who} size={34} />}</Room>
-      {!both && <Said votes={votes} />}
-      {who.asks ? has.avatar && <Role size={32} /> : <Score who={who} size={has.chat || has.avatar ? size : 34} />}
+      {has.avatar && <Portrait who={first} size={38} />}
+      <Name who={first} size={has.avatar ? 36 : 32} className="flex-1" />
+      <Room id={first.waits ? "waits" : "answered"}>{mark}</Room>
+      {!second && <Said votes={votes} />}
+      {first.asks ? has.avatar && <Role size={32} /> : <Score who={first} size={has.chat || has.avatar ? size : 34} />}
       {has.chat && (
         <span className="flex shrink-0 items-center" style={{ gap: THEIRS.gap }}>
-          <Face who={chat} size={THEIRS.face} />
-          <Score who={chat} size={size} className="justify-end" style={{ minWidth: THEIRS.points }} />
+          <Face who={second} size={THEIRS.face} />
+          <Score who={second} size={size} className="justify-end" style={{ minWidth: THEIRS.points }} />
         </span>
       )}
     </div>
@@ -339,7 +353,7 @@ export default function PartyTile({ tile, place, i, out, open, alone, apart }) {
         className={`qn-panel relative rounded-2xl border border-stone-200 bg-white transition-[filter] duration-500 dark:border-stone-700 dark:bg-stone-900 ${waits ? "brightness-90 saturate-[0.25]" : ""}`}
         style={{ height: plate.h }}
       >
-        <Inside person={person} chat={chat} votes={apart ? null : votes} width={plate.w} height={box.h} />
+        <Inside first={who} second={person && chat} votes={apart ? null : votes} width={plate.w} height={box.h} />
         {/* everybody has a colour: it is the one of their avatar, of their buzzer, and of the camera's frame */}
         <span className="absolute inset-x-3 bottom-0 h-1.5 rounded-t-full bg-(--who)" />
       </div>

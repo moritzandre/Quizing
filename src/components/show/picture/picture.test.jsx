@@ -110,6 +110,17 @@ describe("the broadcast picture", () => {
       }
   });
 
+  it("lets a long name on the scoreboard go on in a second line, at its joints", () => {
+    const room = roomAt("ask:choice", { way: "chat" });
+    const called = (name) => {
+      const cast = room.show.cast.map((one) => (one.chat ? one : { ...one, name }));
+      return draw(<Picture room={{ ...room, show: { ...room.show, cast } }} />).replaceAll("\u200b", "|");
+    };
+    expect(called("MondscheinKeks88")).toContain(">Mondschein|Keks|88<");
+    expect(called("Marmeladenoma_77")).toContain(">Marmeladenoma_|77<");
+    expect(called("Kaan Alexander")).toContain(">Kaan Alexander<");
+  });
+
   it("explains on the first card how to play, as soon as any chat does", () => {
     const first = (way, together = false) => {
       const room = roomAt("soon", { way });

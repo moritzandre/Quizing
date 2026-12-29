@@ -11,26 +11,32 @@ import { FRAME, PAD } from "../../../lib/stream/layouts.js";
 export const ROOMY = 300;
 /** … and for a chat with a score of its own next to that. */
 const ROOMY_FOR_TWO = 480;
-/** Below this height, name and score stand side by side … */
-export const LOW = 90;
-/** … and above that one, everything is larger. */
-export const HIGH = 140;
+/** Below this height everything is smaller, and above that one larger. */
+const LOW = 90;
+const HIGH = 140;
 /** Below this width, the name is more important than an avatar. */
 export const FACED = 230;
 
-/** How large an avatar is on a wide tile of this height, and how far it is from the edge. */
-export const faceOn = (height) => (height < LOW ? 52 : Math.min(108, height - 32));
+/** How far avatars are from the left and right edge, and how large they are on a scoreboard. */
 export const EDGE = 16;
-/** … and on a scoreboard. */
-export const DUEL = { face: 84, edge: 24 };
-/** On a narrow tile the streamer is in the upper left corner, and their chat in the lower right one: how large all of that is
-    on one of this height, … */
+export const DUEL = 84;
+/** Everywhere else the name stands above the points, and at the end of the lower line there is the chat with its own. How
+    large all of that is on a wide tile of this height, … */
+export const wideOn = (height) =>
+  height < LOW
+    ? { face: 56, gap: 0, chat: 36, name: 32, points: 34 }
+    : height > HIGH
+      ? { face: 108, gap: 6, chat: 52, name: 44, points: 64 }
+      : { face: height - 32, gap: 0, chat: 40, name: 38, points: 48 };
+/** … on a narrow one, … */
 export const narrowOn = (height) =>
   height > HIGH
     ? { top: 20, face: 60, gap: 6, chat: 52, name: 42, points: 60 }
     : { top: 14, face: 40, gap: 0, chat: 36, name: 34, points: 44 };
-/** … and the chat where there is no room for the streamer's avatar. */
-export const TINY = { face: 30, points: 34 };
+/** … and where there isn't even room for the streamer's avatar. */
+export const TINY = { chat: 30, points: 34 };
+/** How high the line of a name is, for each pixel of its size. */
+export const LINE = 1.1;
 
 /** What there is room for above a camera: a chat with a score of its own (`both`), and an avatar beside the name. */
 export const plateHas = (width, both) => ({ chat: both && width >= ROOMY, avatar: width >= (both ? 380 : ROOMY) });
@@ -75,13 +81,14 @@ export function kindOf({ person, chat }, { box, cam }, alone) {
  *   the crown's has
  */
 export function crownAt(kind, { box, plate }, right) {
-  const face = kind === "duel" ? DUEL.face : faceOn(box.h);
-  const edge = kind === "duel" ? DUEL.edge : EDGE;
   const faced = box.w >= FACED;
+  const wide = wideOn(box.h);
   const narrow = narrowOn(box.h);
   const [x, y, size] = {
-    duel: [edge + face / 2, (box.h - face) / 2, 6],
-    wide: [edge + face / 2, (box.h - face) / 2, 6],
+    duel: [EDGE + DUEL / 2, (box.h - DUEL) / 2, 6],
+    wide: right
+      ? [EDGE + wide.chat / 2, (box.h + wide.name * LINE + wide.gap - wide.chat) / 2, Math.round(wide.chat / 10)]
+      : [EDGE + wide.face / 2, (box.h - wide.face) / 2, 6],
     narrow: right
       ? [PAD + narrow.chat / 2, narrow.top + narrow.face + narrow.gap + 6, Math.round(narrow.chat / 10)]
       : [PAD + narrow.face / 2, faced ? narrow.top : 4, narrow.face / 10],

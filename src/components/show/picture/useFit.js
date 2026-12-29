@@ -29,8 +29,9 @@ export function useFit(content, { most, least }) {
         it.style.fontSize = `${size}px`;
         // (as it is laid out: words that are still flying in, turned and a little too large, count for its scrollWidth)
         const fits = inside.offsetWidth <= it.clientWidth && inside.offsetHeight <= it.clientHeight;
-        if (fits || size <= least) return;
+        if (fits || size <= least) break;
       }
+      inside.style.minWidth = ""; // (a name that is too long even then ends with "…")
     };
     fit();
     document.fonts?.ready.then(fit);

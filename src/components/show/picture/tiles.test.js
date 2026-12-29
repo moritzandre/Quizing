@@ -2,15 +2,26 @@ import { describe, expect, it } from "vitest";
 import { EDITIONS } from "../../../lib/edition.js";
 import { layoutOf } from "../../../lib/stream/layouts.js";
 import { ART, shutterOf } from "./shutters.js";
-import { CORNER, cardHeight, crownAt, crownOnCard, kindOf, narrowOn, plateHas, pointsSize } from "./tiles.js";
+import {
+  CORNER,
+  LINE,
+  cardHeight,
+  crownAt,
+  crownOnCard,
+  kindOf,
+  narrowOn,
+  plateHas,
+  pointsSize,
+  wideOn,
+} from "./tiles.js";
 
 const person = { name: "Mara" };
 const chat = { name: "Mara's chat" };
 
-/** Every picture there can be. */
+/** Every picture there can be with somebody in it who has a chat of their own. */
 const layouts = [false, true].flatMap((upright) =>
   ["none", "mine", "all"].flatMap((cameras) =>
-    [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((people) =>
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((people) =>
       [false, true].map((hostAsks) => layoutOf({ upright, cameras, people, hostAsks, mine: 0 })),
     ),
   ),
@@ -41,18 +52,18 @@ describe("what a tile looks like", () => {
     expect(pointsSize([null, null], 200, 44)).toBe(44);
   });
 
-  it("fills a narrow tile from top to bottom, however high it is", () => {
-    const narrow = layouts.flatMap(({ people }) =>
-      people.filter((place) => kindOf({ person, chat }, place) === "narrow"),
-    );
-    const heights = new Set(narrow.map(({ box }) => box.h));
-    expect(heights.size).toBeGreaterThan(1);
-    for (const height of heights) {
-      const { top, face, gap, points } = narrowOn(height);
-      const left = height - top - face - gap - points;
+  it("uses the height there is for a name and the points below it", () => {
+    const seen = new Set();
+    for (const place of layouts.flatMap(({ people }) => people).filter(({ cam }) => !cam)) {
+      const { h } = place.box;
+      const kind = kindOf({ person, chat }, place);
+      const { top, face, gap, name, points } = kind === "wide" ? wideOn(h) : narrowOn(h);
+      const left = h - (kind === "wide" ? name * LINE : top + face) - gap - points;
       expect(left).toBeGreaterThanOrEqual(10); // (the coloured line needs some room, too)
-      expect(left).toBeLessThan(height / 5);
+      expect(left).toBeLessThan(h / 3);
+      seen.add(`${kind} ${h}`);
     }
+    expect(seen.size).toBeGreaterThan(4);
   });
 
   it("leaves the middle of a camera to the face in it, however small it is", () => {
