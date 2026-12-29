@@ -12,6 +12,7 @@ import { useEffect, useRef } from "react";
 import { ChevronsDown, ChevronsUp, Star } from "lucide-react";
 import { leadersOf, rankStandings } from "../lib/model.js";
 import { Avatar, AnimatedNumber, Rank, ScoreGain } from "./ui.jsx";
+import { useSteadyRows } from "./useSteadyRows.js";
 import { useWindowSize } from "./useWindowSize.js";
 
 /** Gold, silver, bronze, and everybody else. */
@@ -43,6 +44,7 @@ export default function PodiumClimb({ standings = [], present = false, room = 0.
   useEffect(() => {
     prev.current = Object.fromEntries(sorted.map((s) => [idOf(s), s.score]));
   });
+  const rows = useSteadyRows(sorted, idOf);
   if (!sorted.length) return null;
 
   const [least, most] = present ? [30, 90] : [38, 64];
@@ -55,7 +57,7 @@ export default function PodiumClimb({ standings = [], present = false, room = 0.
       className="relative mx-auto w-full max-w-3xl shrink-0"
       style={{ height: sorted.length * step, fontSize: rowH * (present ? 0.36 : 0.31) }}
     >
-      {sorted.map((s, row) => {
+      {rows.map(({ one: s, at: row, turn }) => {
         const gained = (prev.current[idOf(s)] ?? s.score) < s.score;
         return (
           <div
@@ -66,7 +68,7 @@ export default function PodiumClimb({ standings = [], present = false, room = 0.
           >
             <div
               className={`qn-arrive relative flex h-full items-center gap-[0.7em] rounded-2xl border-2 px-[0.8em] shadow-sm transition-colors duration-500 ${ROWS[level ? 3 : Math.min(s.place, 3)]}`}
-              style={{ "--i": (sorted.length - 1 - row) * 1.6 }} // the leader comes last
+              style={{ "--i": turn * 1.6 }} // the leader comes last
             >
               <Rank i={s.place} plain={level} className="size-[1.7em] text-[0.62em]" />
               <Avatar
