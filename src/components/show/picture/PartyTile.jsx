@@ -264,11 +264,12 @@ function Corner({ who, votes, top }) {
   );
 }
 
-/** Who has the buzzer, in the lower part of their camera: below the face. */
-function AtBuzzer({ on }) {
+/** Who has the buzzer, below the chin of whoever is about to speak: on a small camera (`height`) it hangs over the edge. */
+function AtBuzzer({ on, height }) {
   const { t } = useI18n();
+  const bottom = Math.min(FRAME + 10, Math.round(height * 0.28) - 44);
   return useLeaving(on ? [{ key: "buzzer" }] : [], 280).map(({ key, leaving }) => (
-    <span key={key} className="absolute inset-x-0 flex justify-center" style={{ bottom: FRAME + 10 }}>
+    <span key={key} className="absolute inset-x-0 flex justify-center" style={{ bottom }}>
       <span
         className={`rounded-full border-4 border-white bg-(--who) px-5 pt-1 text-[32px] leading-tight text-white [text-shadow:0_2px_0_rgb(0_0_0/0.4)] ${leaving ? "qn-leave" : "qn-pop"}`}
       >
@@ -332,7 +333,7 @@ export default function PartyTile({ tile, place, i, out, open, alone, apart }) {
           {!has.avatar && <Stuck who={who} size={40} style={{ left: FRAME + 8, top: plate.h + FRAME + 8 }} />}
           {both && <Corner who={has.chat ? null : chat} votes={votes} top={plate.h + FRAME} />}
           {/* (Without a camera, the chat's line says so right beside the tile.) */}
-          <AtBuzzer on={!!holder} />
+          <AtBuzzer on={!!holder} height={cam.h} />
         </>
       )}
     </div>
