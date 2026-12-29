@@ -122,37 +122,39 @@
   height: calc((var(--w) - 5rem) / var(--shape) + 2.875rem);
   container-type: inline-size;
 }
-/* nothing on it to press, no edge of its own, and it has a ruler already */
-.qn-map .leaflet-control-zoom,
-.qn-map .qn-map-coordinate {
+/* nothing on it to press, and it has a ruler already, which only fits if there is nothing between the two (an edition may
+   put a map in a frame) */
+.qn-atlas-map .leaflet-control-zoom,
+.qn-atlas-map .qn-map-coordinate {
   display: none;
 }
-.qn-map > div:has(> .leaflet-container) {
+.qn-atlas-map > div:has(> .leaflet-container) {
+  padding: 0;
   border: 0;
   border-radius: 0;
 }
 /* A grey map is a good ground for coloured dots. But here one has to tell land from sea on a phone, so the greys (the
    sea has 0.81 and the land 0.93, at night 0.13 and 0.2) move apart, and get the colour of water. */
-.qn-map .leaflet-container {
+.qn-picture .qn-atlas-map .leaflet-container {
   background: #7fa8d6;
 }
-.qn-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
+.qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
   filter: brightness(0.63) contrast(5.3) sepia(1) hue-rotate(175deg) saturate(1.5);
 }
-.dark .qn-map .leaflet-container {
+.dark .qn-picture .qn-atlas-map .leaflet-container {
   background: #0c1626;
 }
-.dark .qn-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
+.dark .qn-picture .qn-atlas-map :not(.qn-map-photo) > .leaflet-container .leaflet-tile-pane {
   filter: brightness(2.4) contrast(1.9) sepia(1) hue-rotate(178deg) saturate(1.7);
 }
-.qn-map .qn-map-photo .leaflet-container {
+.qn-picture .qn-atlas-map .qn-map-photo .leaflet-container {
   background: #003a4e;
 }
-.qn-map .qn-map-board {
+.qn-atlas-map .qn-map-board {
   stroke-width: 2;
 }
 /* (Leaflet gives every picture among its markers the width it comes with, and a hat would no longer fit its head) */
-.qn-map .leaflet-container .leaflet-marker-pane img {
+.qn-atlas-map .leaflet-container .leaflet-marker-pane img {
   width: revert-layer;
 }
 /* below a clip that is only to be heard */
@@ -204,10 +206,32 @@
 }
 /* the board's tiles (Board.jsx): the points are as large as there is room for them, in whole pixels of the font
    (`text-xl` is the plain tile of kit.jsx) */
-.qn-board .font-pixel,
-.qn-board .text-xl {
+.qn-board :is(.font-pixel, .text-xl):not(.qn-plot *) {
   font-size: round(down, min(52cqh, 74cqw / var(--digits)), 0.5rem) !important;
   line-height: 1;
+}
+/* On the farm they stand on a sign in a bed, and everything there goes by the room that the bed has (farm/PlotTile.jsx).
+   So a bed is told that it has half of its room, and is drawn twice as large: a larger number is worth more on a phone
+   than another row of plants. */
+.qn-board > :has(> .qn-plot) {
+  zoom: 2;
+}
+/* The grass around the beds needs a little more room then. And the signposts behind them (farm.css, "plots") want to know
+   how large their letters and their pixels are. */
+.farm .qn-board {
+  --px: 3px;
+  --gap: 1rem;
+  --wide: 1;
+  --widest: 1;
+  --least: var(--say);
+  --most: var(--say);
+  gap: var(--gap);
+}
+
+/* The rooster behind the farm's crate (farm/games/Crate.jsx): where a stage is too low for him (Monitor.jsx), there would be
+   nothing of him but his feet. */
+.qn-low > canvas[class*="-z-"] {
+  display: none;
 }
 
 /* ---- one scene goes, the next one comes: the same way as everywhere (motion.css), only not as far ---- */

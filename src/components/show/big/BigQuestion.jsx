@@ -9,7 +9,7 @@ import { useReducer } from "react";
 import { clipLadderActive, onlyHeard } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { TYPES } from "../../ui.jsx";
-import { cardsOf, chatsPlay, contentOf, nowOf, voicesOf } from "../onStage.js";
+import { cardsOf, chatsPlay, contentOf, nowOf, streamerOf, voicesOf } from "../onStage.js";
 import { Resized } from "../useFit.js";
 import Auction from "./Auction.jsx";
 import Choice from "./Choice.jsx";
@@ -67,7 +67,7 @@ const MELTS = {
  * @property {boolean} counting nobody can vote any more, and the answer isn't out yet
  * @property {Array<string|object>} cards the hints or clues that are open, or what a jeopardy tile has to show
  * @property {?object} reveal `live.reveal`, once the answer is out
- * @property {ReturnType<typeof voicesOf>} voices who said what, once the answer is out
+ * @property {import("./Plates.jsx").Voice[]} voices who said what, once the answer is out
  * @property {boolean} chats a chat plays along
  * @property {import("./Ask.jsx").Label[]} labels what stands on the question's edge
  * @property {boolean} wide two things fit side by side
@@ -145,7 +145,7 @@ export default function BigQuestion({ room, loud, category = "", shape, wide }) 
         revealed={revealed}
         counting={counting}
         reveal={(revealed && now.reveal) || null}
-        voices={voicesOf(now)}
+        voices={voicesOf(now).map((one) => ({ ...one, streamer: one.chat && streamerOf(room, one) }))}
         chats={chatsPlay(room)}
         labels={labels}
         wide={wide}

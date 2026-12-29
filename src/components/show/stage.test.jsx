@@ -28,6 +28,8 @@ import Stage from "../Stage.jsx";
 import SeatStage from "./SeatStage.jsx";
 import StagePage from "./StagePage.jsx";
 import BigStage from "./big/BigStage.jsx";
+import Monitor from "./big/Monitor.jsx";
+import Plates from "./big/Plates.jsx";
 import { createFeed, feedFrame } from "./stageFeed.js";
 
 const page = vi.hoisted(() => ({ size: null }));
@@ -272,6 +274,40 @@ describe("the stage in the picture of a stream", () => {
     expect(letters(draw("picture", "ask:map", { way: "table" }))).not.toMatch(ruler);
     expect(draw("picture", "ask:map")).toContain("&quot;grid&quot;:true");
     expect(draw("picture", "revealed:map")).toContain("&quot;grid&quot;:false");
+  });
+
+  it("says whose chats have answered in fewer words, if one of their names is too long for a plate", () => {
+    const plates = (...streamers) => {
+      const voices = streamers.map((streamer) => ({ ...CHAT, id: streamer, name: `Chat of ${streamer}`, streamer }));
+      return letters(renderToStaticMarkup(within(<Plates voices={voices} says={() => null} />)));
+    };
+    expect(plates("Ada", "Jo")).toBe("ChatofAdaChatofJo");
+    expect(plates("Ada", "Maximiliane")).toBe("AdaMaximiliane");
+  });
+
+  it("plays a minigame in a frame, or in the housing that an edition brings for it", () => {
+    const play = (cabinet) => {
+      const entities = [MARA, JONAS].map((one, i) => ({ ...one, from: 0, to: 10 * i }));
+      const game = { variant: "invaders", entities, round: 3, caption: null, clock: () => 0, space: SIZES[1] };
+      return renderToStaticMarkup(
+        within(<Monitor cabinet={{ games: { invaders: {} }, ink: "ink", ...cabinet }} {...game} />),
+      );
+    };
+    const framed = play({ frame: "of-tin" });
+    expect(framed).toMatch(/^<div class="[^"]*of-tin.*<canvas/);
+    expect(words(framed)).toContain("★ INVASION CLEARED ★ Jonas 0 Mara 0");
+    const housed = play({
+      Case: ({ title, names, won, children }) => (
+        <section data-won={won}>
+          {[title, children, names].map((part, i) => (
+            <Fragment key={i}>{part}</Fragment>
+          ))}
+        </section>
+      ),
+    });
+    expect(housed).toMatch(/^<section data-won="true">.*<canvas/);
+    expect(housed).not.toContain("undefined");
+    expect(words(housed)).toContain(" INVASION CLEARED Jonas 0 Mara 0"); // (its sign is too small for the stars)
   });
 });
 

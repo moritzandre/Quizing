@@ -3,7 +3,8 @@
    --------------------------------------------------------------------
    The same machine as on the TV (recap/ArcadeRecap.jsx). But it is as wide as
    the stage, its names are large enough for a phone, and it does without the
-   lines of an old screen, which a stream would only turn into dirt.
+   lines of an old screen, which a stream would only turn into dirt. Where an
+   edition has a housing of its own for its games, they are played in that.
    ==================================================================== */
 
 import { useEffect, useRef } from "react";
@@ -14,9 +15,13 @@ import { rankRecap } from "../../recap/recapShared.js";
 import Name from "./Name.jsx";
 
 const rem = (px) => `${px / 16}rem`;
-/** So much of the stage is its frame, and the line above the game. */
-const EDGE = 40;
-const TITLE = 64;
+/** So much of the stage is the line above the game, and so much is what is around both: the frame of a screen; or a housing,
+    which is painted around its box, with lanterns at its sides. That one has a sign that is less wide, where a sentence
+    needs two lines. And somebody likes to look over its upper edge, but a low stage has no room for that (`qn-low`). */
+const SCREEN = { line: 64, edge: 40, look: "" };
+const HOUSED = { line: 72, edge: 76, look: "qn-low mx-9 mb-2 mt-6 gap-1.5 p-3.5 pt-2" };
+const HOUSED_HIGH = { line: 72, edge: 146, look: "mx-9 mb-2 mt-23 gap-1.5 p-3.5 pt-2" };
+const HIGH = 640;
 
 /** How large everything gets below the game: [n of them at the most, a name, the room for it, a score]. */
 const COLUMNS = {
@@ -37,6 +42,28 @@ const LANES = [
   [44, 32, 32],
   [0, 26, 24],
 ];
+
+/** The name of a game. There are ornaments beside it, but not where they would have to go into a second line. */
+function titleOf(text, room) {
+  return [...text].length * 32 > room ? text.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "") : text;
+}
+
+/** The usual housing: a screen in a frame. */
+function Screen({ cabinet, className, lanes, title, names, children }) {
+  return (
+    <div
+      className={`qn-panel rounded-[2rem] border-4 px-4 pb-3.5 text-white ${className} ${cabinet.frame}`}
+      style={{ "--hud": cabinet.hud }}
+    >
+      {title}
+      <div className={`flex min-h-0 flex-1 ${lanes ? "gap-4" : "flex-col gap-2"}`}>
+        {lanes && names}
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl">{children}</div>
+        {!lanes && names}
+      </div>
+    </div>
+  );
+}
 
 /**
  * @param {object} props See recap/ArcadeRecap.jsx.
@@ -74,8 +101,10 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
     [cabinet, game, cast, clock, round],
   );
 
+  const { Case = Screen, voice = "text-amber-300" } = cabinet;
+  const { line, edge, look } = Case === Screen ? SCREEN : space.h > HIGH ? HOUSED_HIGH : HOUSED;
   const lanes = cabinet.games[game].layout === "lanes";
-  const lane = (space.h - EDGE - TITLE) / ranked.length;
+  const lane = (space.h - edge - line) / ranked.length;
   const [least, name, score] = LANES.find(([from]) => lane >= from);
   const below = COLUMNS[space.w > 1100 ? "wide" : "narrow"].find(([most]) => ranked.length <= most);
   const stacked = least === LANES[0][0];
@@ -103,52 +132,52 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
       </span>
     </span>
   );
-  return (
-    <div
-      className={`qn-panel relative flex min-h-0 flex-1 flex-col rounded-[2rem] border-4 px-4 pb-3.5 text-white ${cabinet.frame}`}
-      style={{ "--hud": cabinet.hud }}
-    >
-      <div key={caption ? "caption" : "title"} className="qn-pop flex shrink-0 flex-col" style={{ height: rem(TITLE) }}>
-        {caption ? (
-          <Name text={caption} most={44} className="text-center text-amber-300" />
-        ) : (
-          <p className={`m-auto pt-1 font-pixel text-[2rem] leading-none ${cabinet.ink}`}>{t(`recap.${game}`)}</p>
-        )}
-      </div>
-      <div className={`flex min-h-0 flex-1 ${lanes ? "gap-4" : "flex-col gap-2"}`}>
-        {lanes && (
-          <div className="grid shrink-0 auto-rows-fr" style={{ width: rem(name * 6 + (stacked ? 40 : score * 4)) }}>
-            {ranked.map((one, i) => (
-              <div
-                key={one.id}
-                className={`flex min-h-0 min-w-0 text-right ${stacked ? "flex-col items-end justify-center" : "items-center gap-4"}`}
-              >
-                {stacked ? (
-                  <span className="flex h-13 flex-col self-stretch">{label(one, name)}</span>
-                ) : (
-                  <span className="flex min-w-0 flex-1 self-stretch">{label(one, name, "w-full")}</span>
-                )}
-                {count(one.from, i, score)}
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl">
-          <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />
-        </div>
-        {!lanes && (
-          <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-x-3">
-            {ranked.map((one, i) => (
-              <div key={one.id} className="flex min-w-0 flex-col items-center text-center">
-                <span className="flex flex-col self-stretch" style={{ height: rem(below[2]) }}>
-                  {label(one, below[1])}
-                </span>
-                {count(one.from, i, below[3])}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+  const title = (
+    <div key={caption ? "caption" : "title"} className="qn-pop flex shrink-0 flex-col" style={{ height: rem(line) }}>
+      {caption ? (
+        <Name text={caption} most={44} className={`text-center ${voice}`} />
+      ) : (
+        <p className={`m-auto pt-1 font-pixel text-[2rem] leading-none ${cabinet.ink}`}>
+          {titleOf(t(`recap.${game}`), space.w * (Case === Screen ? 0.95 : 0.52))}
+        </p>
+      )}
     </div>
+  );
+  const names = lanes ? (
+    <div className="grid shrink-0 auto-rows-fr" style={{ width: rem(name * 6 + (stacked ? 40 : score * 4)) }}>
+      {ranked.map((one, i) => (
+        <div
+          key={one.id}
+          className={`flex min-h-0 min-w-0 text-right ${stacked ? "flex-col items-end justify-center" : "items-center gap-4"}`}
+        >
+          {stacked ? (
+            <span className="flex h-13 flex-col self-stretch">{label(one, name)}</span>
+          ) : (
+            <span className="flex min-w-0 flex-1 self-stretch">{label(one, name, "w-full")}</span>
+          )}
+          {count(one.from, i, score)}
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-x-3">
+      {ranked.map((one, i) => (
+        <div key={one.id} className="flex min-w-0 flex-col items-center text-center">
+          <span className="flex flex-col self-stretch" style={{ height: rem(below[2]) }}>
+            {label(one, below[1])}
+          </span>
+          {count(one.from, i, below[3])}
+        </div>
+      ))}
+    </div>
+  );
+  const won = ranked.some((one) => one.to > one.from);
+  return (
+    <Case
+      {...{ cabinet, lanes, round, clock, won, title, names }}
+      className={`relative flex min-h-0 flex-1 flex-col ${look}`}
+    >
+      <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />
+    </Case>
   );
 }

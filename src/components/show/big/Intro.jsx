@@ -60,7 +60,7 @@ export default function Intro({ room, wide, plays = false }) {
             )}
           </Ask>
           {chat && (
-            <div className="qn-arrive max-w-full rounded-[2rem] bg-(--key) px-8 pb-2 pt-3 text-center text-(length:--say) leading-[1.15] text-white">
+            <div className="qn-arrive max-w-full rounded-[2rem] bg-(--key) px-8 pb-2 pt-3 text-center text-(length:--say) leading-[1.15] text-white farm:rounded-lg">
               <p data-lines="say" className="text-balance">
                 <MessagesSquare className="-mt-[0.15em] mr-[0.4em] inline size-[1.1em]" strokeWidth={2.5} />
                 {t(chat)}

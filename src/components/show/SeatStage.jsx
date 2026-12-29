@@ -22,6 +22,7 @@ import { chatsPlay, contentOf, nowOf, numbered, votesFor } from "./onStage.js";
 export default function SeatStage({ room, on, scale, ...more }) {
   const { t } = useI18n();
   const { present } = room;
+  const ended = present?.stage === "end";
   const now = nowOf(room);
   const chats = chatsPlay(room);
   const type = present?.roundType;
@@ -36,8 +37,9 @@ export default function SeatStage({ room, on, scale, ...more }) {
   const show = {
     head: present && (
       <>
-        <span className="truncate">{present.quizTitle}</span>
-        {present.total > 0 && present.stage !== "end" && (
+        {/* (a phone has no room for both) */}
+        <span className={`truncate ${ended ? "" : "max-sm:hidden"}`}>{present.quizTitle}</span>
+        {present.total > 0 && !ended && (
           <span className={`shrink-0 text-sm font-semibold tracking-normal ${PLATE}`}>
             {t("play.roundProgress", { n: present.ri + 1, total: present.total })}
           </span>

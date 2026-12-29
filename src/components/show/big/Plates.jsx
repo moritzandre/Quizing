@@ -7,19 +7,28 @@
    that isn't among the best.
    ==================================================================== */
 
+import { MessagesSquare } from "lucide-react";
 import { Avatar } from "../../ui.jsx";
 
 const ROWS = "flex flex-wrap justify-center gap-x-3 gap-y-2.5";
+/** So many letters fit on a plate. If "Mara's chat" is too long for that, all chats get by with a sign and "Mara". */
+const LONG = 13;
+
+/**
+ * @typedef {ReturnType<typeof import("../onStage.js").voicesOf>[number] & {streamer: ?string}} Voice `streamer` = it is a
+ *   chat, and whose
+ */
 
 /**
  * @param {object} props
- * @param {ReturnType<typeof import("../onStage.js").voicesOf>} props.voices
+ * @param {Voice[]} props.voices
  * @param {(voice: object) => import("react").ReactNode} props.says what stands behind the name
  * @param {boolean} [props.faces] only their faces: their names are to be seen elsewhere, or there is no room
  * @param {string} [props.after] when the first one comes
  * @param {string} [props.className]
  */
 export default function Plates({ voices, says, faces = false, after = "0.9s", className = "" }) {
+  const brief = voices.some((one) => one.streamer && one.name.length > LONG);
   return (
     <div className={`qn-names ${className}`}>
       <div data-loose className={`qn-stagger ${ROWS}`} style={{ "--after": after }}>
@@ -40,7 +49,14 @@ export default function Plates({ voices, says, faces = false, after = "0.9s", cl
                   <span
                     className={`max-w-[7em] truncate pt-[0.1em] text-[2.25rem] leading-[1.25] ${word == null ? "" : "text-stone-600 dark:text-stone-300"}`}
                   >
-                    {one.name}
+                    {brief && one.streamer ? (
+                      <>
+                        <MessagesSquare className="-mt-[0.15em] mr-[0.25em] inline size-[0.95em]" strokeWidth={2.75} />
+                        {one.streamer}
+                      </>
+                    ) : (
+                      one.name
+                    )}
                   </span>
                 )}
                 {word != null && (
