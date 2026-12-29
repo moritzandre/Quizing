@@ -371,9 +371,9 @@ describe("what has come of a question", () => {
       ["mara_plays", 80417, 10000],
       ["jonas_live", 92000, 1583],
     ];
-    expect(closest("number", guesses)).toEqual({ name: "Jonas's chat", value: "92.000 km" });
-    expect(closest("number", guesses, "ole")).toEqual({ name: "Jonas's chat", value: "92.000 km" }); // (who only watches)
-    expect(closest("map", [["elif_live", "", 141.01], ...guesses])).toEqual({ name: "Elif's chat", value: "141 km" });
+    expect(closest("number", guesses)).toEqual({ name: "Jonas", value: "92.000 km" });
+    expect(closest("number", guesses, "ole")).toEqual({ name: "Jonas", value: "92.000 km" }); // (who only watches)
+    expect(closest("map", [["elif_live", "", 141.01], ...guesses])).toEqual({ name: "Elif", value: "141 km" });
     expect(closest("number", [...guesses, ["elif_live", 88834, 1583]])).toEqual({ n: "2" });
     expect(closest("number", guesses.slice(1))).toBeUndefined(); // (the only one is no news)
   });

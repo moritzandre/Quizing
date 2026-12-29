@@ -18,7 +18,7 @@
 import { writeNumber } from "../../lib/guess.js";
 import { HOST_RUN_TYPES, beforeStart, boardDone, leadersOf, rankStandings } from "../../lib/model.js";
 import { partiesOf } from "../../lib/stream/layouts.js";
-import { channelHere, chatsOf, isHosts, isInvited, nowOf } from "./onStage.js";
+import { channelHere, chatsOf, isHosts, isInvited, nowOf, streamerOf } from "./onStage.js";
 
 /** The host is cut off: so long (ms) the last question stays, then it looks like any other break. */
 export const PATIENCE = 20_000;
@@ -158,13 +158,16 @@ function bestChat({ ask, chats }) {
 }
 
 /** … or which one came closest. (A chat that shares a row with its streamer hasn't guessed for itself.) */
-function closestChat({ reveal, show: { ask, chats } }, write) {
+function closestChat(room, write) {
+  const { reveal, show } = room.live;
+  const { ask, chats } = show;
   const guesses = (reveal?.results ?? []).filter(({ id, off }) => off !== null && chats.some((chat) => chat.id === id));
   if (guesses.length < 2) return [];
   const off = Math.min(...guesses.map((one) => one.off));
   const [best, ...level] = guesses.filter((one) => one.off === off);
   if (level.length) return [say("closestChats", { n: String(level.length + 1) }, { tone: "good" })];
-  const { name } = chats.find((chat) => chat.id === best.id);
+  const chat = chats.find((one) => one.id === best.id);
+  const name = streamerOf(room, chat) ?? chat.name; // ("Best chat: Mara's chat" would be one too many)
   const value = ask.phase === "map" ? write(Math.round(off), "km") : write(best.said, ask.unit);
   return [say("closestChat", { name, value }, { tone: "good" })];
 }
@@ -179,7 +182,7 @@ function results(room, lang) {
   const isOurs = chats.some(({ login }) => login === channelHere(room));
   if (!voters) return isOurs ? tooLate : [];
   const guessed = GUESSES.includes(ask?.phase);
-  const best = guessed ? closestChat(live, write) : bestChat(live.show);
+  const best = guessed ? closestChat(room, write) : bestChat(live.show);
   if (!isOurs) return best; // (all the rest is said to those who have voted)
   const only = chats.length === 1 ? chats[0].value : null;
   const measured = chats.filter((chat) => chat.share !== null);
