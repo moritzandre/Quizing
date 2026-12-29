@@ -163,11 +163,11 @@ function roomAt(moment, { truth = 0, me, ...more } = {}) {
 
 /* ---- the page ---- */
 
-const draw = (room, { lang = "en", edition = "classic", foot } = {}) =>
+const draw = (room, { lang = "en", edition = "classic", ...props } = {}) =>
   renderToStaticMarkup(
     <EditionContext value={{ edition, xmas: edition === "xmas", setEdition() {}, follow() {} }}>
       <I18nProvider lang={lang}>
-        <Seat room={room} foot={foot} />
+        <Seat room={room} {...props} />
       </I18nProvider>
     </EditionContext>,
   );
@@ -317,6 +317,25 @@ describe("a guest's page", () => {
     expect(letters(draw({ ...room, live, me: { ...room.me, row: "nobody" } }))).toContain("Thetableisfull");
   });
 
+  it("shows them which channel they have brought along, and says so if it doesn't exist", () => {
+    const lobby = (missing) => {
+      const room = roomAt("lobby");
+      const cast = room.show.cast.map((one) => ({ ...one, missing: missing && one.channel === CHAT.login }));
+      return draw({ ...room, show: { ...room.show, cast } });
+    };
+    expect(words(lobby(false))).toContain(CHAT.login);
+    expect(words(lobby(false))).not.toContain("There is no channel");
+    expect(lobby(false)).toContain("Their chat plays along");
+    expect(words(lobby(true))).toContain(`There is no channel called ${CHAT.login}`);
+    expect(lobby(true)).not.toContain("Their chat plays along");
+  });
+
+  it("speaks about their line only if it is slow", () => {
+    const says = (lag) => words(draw(roomAt("lobby", { lag })));
+    expect(says(400)).toContain("Your connection is slow");
+    for (const lag of [undefined, null, 90]) expect(says(lag)).not.toContain("Your connection");
+  });
+
   it("tells the stage how loud it is, and keeps it quiet behind a break", () => {
     remembers({ ...checked(), volume: 0.5 });
     draw(roomAt("ask:video"));
@@ -386,13 +405,45 @@ describe("in front of the door", () => {
           }
   });
 
-  it("nobody needs more than their name, and what they said the last time is there", () => {
-    page.kept = readSeat(null);
+  it("what they said the last time is there, and nobody is told that something is wrong before they have tried", () => {
     const door = () => draw(roomAt("lobby", { me: { standing: "new", word: null } }));
-    expect(door()).toMatch(/<button[^>]*disabled=""[^>]*>.*?Ask to come in/);
-    remembers();
     expect(door()).toMatch(/value="Mira".*value="mira_live"/);
-    expect(door()).not.toMatch(/<button[^>]*disabled=""[^>]*>.*?Ask to come in/);
+    page.kept = readSeat(null);
+    expect(door()).not.toMatch(/aria-invalid="true"|disabled=""/);
+  });
+
+  it("whoever has mistyped something can put it right, once they are outside", () => {
+    const says = (standing, was) => {
+      remembers({ place: was && { id: "laptop", was, at: Date.now() } });
+      return words(draw(roomAt("lobby", { me: { standing } })));
+    };
+    for (const [standing, was] of Object.entries({ waiting: "asked", in: "left", refused: "asked", out: "in" }))
+      expect(says(standing, was), was).toContain("Change something");
+    expect(says("in", "left")).toContain("Mira · mira_live"); // (they see what it was)
+    expect(says("old", null)).not.toContain("Change something");
+  });
+
+  it("nobody knocks where nobody hears them", () => {
+    const again = (ago) => {
+      remembers({ place: { id: "laptop", was: "refused", at: Date.now() - ago } });
+      return draw(roomAt("lobby", { me: { standing: "refused" } }));
+    };
+    expect(again(1000)).toContain('disabled=""');
+    expect(again(61_000)).not.toContain('disabled=""');
+  });
+
+  it("is quiet once another tab has their seat, wherever they were, and can have it back", () => {
+    for (const moment of ["lobby", "ask:choice", "break"]) {
+      const html = draw(roomAt(moment), { onHere() {} });
+      expect(letters(html), moment).toContain("Thispageisopeninanothertab");
+      expect(words(html), moment).toContain("Go on here");
+      expect(html, moment).not.toContain("data-stage"); // (that is what makes the sounds)
+    }
+  });
+
+  it("shows nothing until it knows who they are: maybe they have been in already", () => {
+    const html = draw(roomAt("lobby", { me: { id: null, standing: null } }));
+    expect(letters(html)).not.toMatch(/[a-z]/i);
   });
 
   it("a link that has lost its last part is explained", () => {

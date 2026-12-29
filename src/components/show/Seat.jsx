@@ -27,13 +27,17 @@ import { useSeatMemory } from "./useSeatMemory.js";
 
 /** So long (ms) the host may take to say something before we explain why nothing happens. */
 const LONG = 4000;
+/** Whoever was turned away isn't heard for so long (ms), see lib/stream/door.js. */
+const PATIENCE = 60_000;
+/** On these pages they can say anew who they are. */
+const OUTSIDE = ["waiting", "refused", "out", "left"];
 
-function Pages({ room, kept, keep, foot }) {
+function Pages({ room, onHere, kept, keep, foot }) {
   const id = room?.me.id ?? null;
   const standing = room?.me.standing ?? null;
   const place = placeOf(kept, id);
   const was = place?.was ?? null;
-  const at = pageOf(room, was);
+  const at = onHere ? "taken" : pageOf(room, was);
   const inside = at === "in";
   useAwake(inside);
 
@@ -44,7 +48,7 @@ function Pages({ room, kept, keep, foot }) {
     if (now !== was) goTo(now);
   }, [now, was, goTo]);
 
-  const [changing, setChanging] = useState(false); // (they have asked, and want to introduce themselves anew)
+  const [changing, setChanging] = useState(false); // (they want to introduce themselves anew)
   const asked = useRef(false); // since this page was loaded
   const knock = (card) => {
     const { name, channel, color, emoji } = card;
@@ -57,6 +61,10 @@ function Pages({ room, kept, keep, foot }) {
     const { name, channel, color, emoji } = kept;
     knock({ name, channel: channel || null, color, emoji });
   };
+  const leave = (anew = false) => {
+    setChanging(anew);
+    goTo("left");
+  };
   useEffect(() => {
     if (at === "connecting" && !asked.current) again();
     if (at === "left" && standing === "in") room.leave(); // (the host hasn't heard of it)
@@ -67,11 +75,12 @@ function Pages({ room, kept, keep, foot }) {
   // Mostly the host's page answers at once. Until it does, everything stays as it is, and the button says so.
   const busy = at === "waiting" && !room.me.word && !long;
   const before = useRef("connecting");
-  const page = busy ? before.current : at;
+  const shown = busy ? before.current : changing && OUTSIDE.includes(at) ? "form" : at;
   useEffect(() => {
-    before.current = page;
-  }, [page]);
-  const shown = changing && at === "waiting" ? "form" : page;
+    before.current = shown;
+  }, [shown]);
+  // (until then, the host doesn't hear us)
+  const deaf = at === "refused" || at === "out" ? (place?.at ?? Date.now()) + PATIENCE : null;
 
   /* ---- the scenery: we stand where the journey begins already ---- */
   const [look, setLook] = useState(null); // while it is being picked
@@ -86,23 +95,23 @@ function Pages({ room, kept, keep, foot }) {
 
   const pages = () =>
     shown === "form" ? (
-      <SeatForm kept={kept} busy={busy} onLook={setLook} onAsk={knock} />
+      <SeatForm kept={kept} busy={busy} deaf={deaf} onLook={setLook} onAsk={knock} />
     ) : (
       <SeatNotice
         kind={shown}
-        since={place?.at}
         long={long}
         busy={busy}
-        look={kept.color && kept.emoji ? { color: kept.color, emoji: kept.emoji, name: kept.name } : null}
+        deaf={deaf}
+        me={kept}
         word={room?.me.word}
-        onAsk={again}
-        onChange={() => setChanging(true)}
+        onBack={onHere ?? again}
+        onChange={OUTSIDE.includes(shown) ? () => setChanging(true) : null}
       />
     );
   return (
     <Swap id={inside ? "in" : "door"} box="h-full" className="qn-scroll h-full overflow-y-auto overflow-x-hidden">
       {inside ? (
-        <SeatTable room={room} kept={kept} keep={keep} onLeave={() => goTo("left")} />
+        <SeatTable room={room} kept={kept} keep={keep} onLeave={leave} />
       ) : (
         <div className="flex min-h-full flex-col px-4 pb-4 pt-9 sm:px-6">
           <header className="flex items-start justify-between gap-3">
@@ -134,15 +143,18 @@ function Pages({ room, kept, keep, foot }) {
 /**
  * @param {object} props
  * @param {?object} props.room What useSeat returns; null = the link has lost its last part.
+ * @param {?() => void} [props.onHere] Another tab has our seat (`room` is how things stood then): brings it back here.
  * @param {import("react").ReactNode} [props.foot] What stands below the pages in front of the door.
  */
-export default function Seat({ room, foot = null }) {
+export default function Seat({ room, onHere = null, foot = null }) {
   const [kept, keep] = useSeatMemory();
   useFollowEdition(room?.edition ?? null);
+  // (As long as we don't know who we are here, nobody can say whether we have been in: then the form would flash up.)
+  const ready = kept && (!room || room.me.id || room.status === "error");
   return (
     <div className="qn-app-bg qn-desk relative h-[100dvh] overflow-hidden font-sans text-stone-900 antialiased dark:text-stone-100">
       <Backdrop />
-      {kept && <Pages room={room} kept={kept} keep={keep} foot={foot} />}
+      {ready && <Pages room={room} onHere={onHere} kept={kept} keep={keep} foot={foot} />}
     </div>
   );
 }

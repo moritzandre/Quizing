@@ -6,7 +6,17 @@
    Below it is free: that is where everybody climbs aboard.
    ==================================================================== */
 
-import { EyeOff, Headphones, MessageSquareOff, MessagesSquare, SearchX, Volume2, Zap } from "lucide-react";
+import {
+  Cable,
+  EyeOff,
+  Headphones,
+  MessageSquareOff,
+  MessageSquareWarning,
+  MessagesSquare,
+  SearchX,
+  Volume2,
+  Zap,
+} from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import { fmtClock } from "../../lib/model.js";
 import Glide from "../Glide.jsx";
@@ -14,6 +24,9 @@ import { Avatar, Button, PLATE, Words, cardCls } from "../ui.jsx";
 import CopyPicture from "./CopyPicture.jsx";
 import Lamp from "./Lamp.jsx";
 import { useUntil } from "./useUntil.js";
+
+/** If a message there and back takes so long (ms), that isn't only the distance (as in lib/stream/panel.js). */
+const LONG_WAY = 250;
 
 const RULES = [
   ["chat", MessageSquareOff],
@@ -26,7 +39,8 @@ const RULES = [
 function Crew({ cast, row }) {
   const { t } = useI18n();
   const chats = cast.filter(({ chat }) => chat);
-  const hasChat = ({ channel, together }) => together || (!!channel && chats.some((chat) => chat.channel === channel));
+  const hasChat = ({ channel, missing, together }) =>
+    !missing && (together || (!!channel && chats.some((chat) => chat.channel === channel)));
   const people = cast.filter((one) => !one.chat);
   const alone = chats.filter(({ channel }) => !people.some((one) => one.channel === channel)); // (their streamer only asks)
   return (
@@ -44,11 +58,10 @@ function Crew({ cast, row }) {
             </span>
           )}
           {hasChat(one) && (
-            <MessagesSquare
-              size={16}
-              aria-label={t("show.seat.withChat")}
-              className="text-indigo-600 dark:text-indigo-300"
-            />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-200">
+              <MessagesSquare size={16} aria-label={t("show.seat.withChat")} />
+              {one.id === row && one.channel}
+            </span>
           )}
         </span>
       ))}
@@ -56,16 +69,16 @@ function Crew({ cast, row }) {
   );
 }
 
-/** The host asks the chat something, for a round that is played later. Whoever reads the answers now knows them then. */
-function Hush() {
-  const { t } = useI18n();
+/** Something that mostly isn't there, and is more important than all the rest: `children` = what to do about it. */
+function News({ icon: Icon, title, why, children }) {
   return (
-    <section role="status" className={`${cardCls} qn-arrive flex items-start gap-3 px-4 py-3`}>
-      <MessageSquareOff size={22} className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-300" />
-      <p className="text-pretty leading-snug">
-        <b className="block">{t("show.seat.pause.survey")}</b>
-        {t("show.seat.pause.survey.why")}
+    <section role="status" className={`${cardCls} qn-arrive flex flex-wrap items-center gap-3 px-4 py-3`}>
+      <Icon size={22} className="shrink-0 text-indigo-600 dark:text-indigo-300" />
+      <p className="min-w-52 flex-1 text-pretty leading-snug wrap-anywhere">
+        <b className="block">{title}</b>
+        {why}
       </p>
+      {children}
     </section>
   );
 }
@@ -77,11 +90,13 @@ function Hush() {
  * @param {ReturnType<typeof import("./useSeatCheck.js").useSeatCheck>} props.check
  * @param {import("react").ReactNode} [props.camera] A line of the check list about it (CameraLine.jsx).
  * @param {object} props.picture The one for our own stream, see CopyPicture.jsx.
+ * @param {() => void} props.onChange They want to introduce themselves anew.
  */
-export default function SeatLobby({ room, row, check, camera = null, picture }) {
+export default function SeatLobby({ room, row, check, camera = null, picture, onChange }) {
   const { t } = useI18n();
-  const { present, show, hostNow } = room;
+  const { present, show, hostNow, lag } = room;
   const cast = show?.cast ?? [];
+  const me = cast.find(({ id }) => id === row);
   const cover = show?.cover;
   const left = useUntil(cover?.card === "soon" ? cover.until : null, hostNow); // (ads end as well, but nothing starts then)
   return (
@@ -96,7 +111,28 @@ export default function SeatLobby({ room, row, check, camera = null, picture }) 
       {cast.length > 0 && <Crew cast={cast} row={row} />}
 
       <Glide className="mt-4 flex w-full max-w-4xl flex-col gap-3 xmas:gap-y-5">
-        {cover?.card === "survey" && <Hush key="hush" />}
+        {/* (whoever reads the answers in the chat now knows them when that round is played) */}
+        {cover?.card === "survey" && (
+          <News
+            key="hush"
+            icon={MessageSquareOff}
+            title={t("show.seat.pause.survey")}
+            why={t("show.seat.pause.survey.why")}
+          />
+        )}
+        {me?.missing && (
+          <News
+            key="typo"
+            icon={MessageSquareWarning}
+            title={t("show.seat.noChannel", { channel: me.channel })}
+            why={t("show.seat.noChannel.why")}
+          >
+            <Button variant="outline" className="px-3 py-2 text-sm" onClick={onChange}>
+              {t("show.seat.changeYes")}
+            </Button>
+          </News>
+        )}
+        {lag >= LONG_WAY && <News key="slow" icon={Cable} title={t("show.seat.slow")} why={t("show.seat.slow.why")} />}
         <div key="lists" className="grid gap-3 @3xl:grid-cols-2 xmas:gap-y-5">
           <section className={`${cardCls} qn-arrive px-4 py-2`} style={{ "--after": "0.15s" }}>
             <ul className="divide-y divide-stone-200 dark:divide-stone-700">

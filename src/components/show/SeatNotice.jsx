@@ -2,60 +2,42 @@
    WHAT A GUEST READS WHILE THEY ARE NOT IN
    --------------------------------------------------------------------
    They wait to be let in, or it can't be done, or they have gone. Always
-   one thing to know and at most one thing to do. Who waits has something
-   to play with.
+   one thing to know and at most one thing to do, and a small way out for
+   whoever has mistyped something. Who waits has something to play with.
    ==================================================================== */
 
-import { DoorOpen, Hand, Loader2, Unlink, WifiOff } from "lucide-react";
+import { AppWindow, Hand, Loader2, Unlink, WifiOff } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
-import { fmtClock } from "../../lib/model.js";
 import LetterTiles from "../LetterTiles.jsx";
 import { Button, ON_SCENE, Words, cardCls } from "../ui.jsx";
 import KnockButton from "./KnockButton.jsx";
 import SeatGlobe from "./SeatGlobe.jsx";
-import { useUntil } from "./useUntil.js";
 
-/** Whoever was turned away isn't heard for so long (ms), see lib/stream/door.js. */
-const PATIENCE = 60_000;
-
-const ICONS = { link: Unlink, old: Unlink, offline: WifiOff, refused: Hand, out: Hand };
+const ICONS = { link: Unlink, old: Unlink, offline: WifiOff, refused: Hand, out: Hand, taken: AppWindow };
 /** Where there is something to do: to come in (again). */
-const BACK_IN = { refused: "askAgain", out: "askAgain", left: "comeBack" };
-
-/** Knock again, as soon as the host can hear it. */
-function AgainButton({ kind, since, busy, onAsk }) {
-  const { t } = useI18n();
-  const left = useUntil(kind === "left" ? null : since + PATIENCE);
-  return (
-    <KnockButton className="mt-5" busy={busy} disabled={left > 0} onClick={onAsk}>
-      <DoorOpen size={20} />
-      {t(`show.seat.notice.${BACK_IN[kind]}`)}
-      {left > 0 && <span className="tabular-nums">({fmtClock(left)})</span>}
-    </KnockButton>
-  );
-}
+const BACK_IN = { refused: "askAgain", out: "askAgain", left: "comeBack", taken: "goOnHere" };
 
 /**
  * @param {object} props
- * @param {"link"|"connecting"|"back"|"waiting"|"refused"|"out"|"old"|"left"|"offline"} props.kind See `pageOf` in
- *   seatSteps.js.
- * @param {number} [props.since] When that has happened (ms since 1970).
+ * @param {"link"|"connecting"|"back"|"waiting"|"refused"|"out"|"old"|"left"|"offline"|"taken"} props.kind See `pageOf`
+ *   in seatSteps.js; "taken" = another tab has our seat.
  * @param {boolean} [props.long] It has been like that for a while.
  * @param {boolean} [props.busy] They have just asked to come in.
- * @param {?{color: string, emoji: string, name: string}} [props.look] How they look; null = we don't know.
+ * @param {?number} [props.deaf] See KnockButton.jsx.
+ * @param {{name: string, channel: string, color: ?string, emoji: ?string}} props.me What this browser knows of them.
  * @param {?string} [props.word] Two words that the host sees as well; null = the host hasn't heard us yet.
- * @param {() => void} [props.onAsk] Knock (again).
- * @param {() => void} [props.onChange] They want to introduce themselves anew.
+ * @param {() => void} props.onBack They want to come in (again).
+ * @param {?() => void} [props.onChange] They want to introduce themselves anew.
  */
 export default function SeatNotice({
   kind,
-  since = 0,
   long = false,
   busy = false,
-  look = null,
+  deaf = null,
+  me,
   word = null,
-  onAsk,
-  onChange,
+  onBack,
+  onChange = null,
 }) {
   const { t } = useI18n();
   const Icon = ICONS[kind];
@@ -71,6 +53,7 @@ export default function SeatNotice({
     );
   const says = kind === "waiting" && !word ? "knocking" : kind;
   const text = `show.seat.notice.${says}`;
+  const { name, channel, color, emoji } = me;
   return (
     <div className="flex w-full max-w-lg flex-col items-center gap-3">
       {Icon ? (
@@ -78,7 +61,7 @@ export default function SeatNotice({
           <Icon size={44} />
         </span>
       ) : (
-        look && <SeatGlobe look={look} stands className="max-h-52" />
+        color && emoji && <SeatGlobe look={{ name, color, emoji }} stands className="max-h-52" />
       )}
       <div className={`${cardCls} w-full p-5 text-center sm:p-6`}>
         <h2 className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
@@ -86,14 +69,16 @@ export default function SeatNotice({
         </h2>
         {says === "waiting" && <LetterTiles letters={word} className="mb-4 mt-5" />}
         <p className="mt-2 text-pretty text-stone-700 dark:text-stone-200">{t(`${text}.why`)}</p>
-        {BACK_IN[kind] && <AgainButton kind={kind} since={since} busy={busy} onAsk={onAsk} />}
-        {kind === "waiting" && (
+        {BACK_IN[kind] && (
+          <KnockButton className="mt-5" busy={busy} deaf={deaf} onClick={onBack}>
+            {t(`show.seat.notice.${BACK_IN[kind]}`)}
+          </KnockButton>
+        )}
+        {onChange && (
           <div className="mt-4 flex items-center justify-center gap-4 border-t border-stone-200 pt-4 text-left dark:border-stone-700">
-            {word && (
-              <p className="text-pretty text-sm leading-snug text-stone-600 dark:text-stone-300">
-                {t(`${text}.other`)}
-              </p>
-            )}
+            <p className="min-w-0 flex-1 text-pretty text-sm leading-snug text-stone-600 wrap-anywhere dark:text-stone-300">
+              {says === "waiting" ? t(`${text}.other`) : [name, channel].filter(Boolean).join(" · ")}
+            </p>
             <Button variant="outline" className="shrink-0 px-3 py-2 text-sm" onClick={onChange}>
               {t("show.seat.notice.change")}
             </Button>

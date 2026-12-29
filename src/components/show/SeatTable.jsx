@@ -54,7 +54,7 @@ function useEarned(qKey, score) {
  * @param {object} props.room What useSeat returns; we are in.
  * @param {object} props.kept What this browser remembers (`readSeat` in seatSteps.js) …
  * @param {(news: object) => void} props.keep … and how it remembers more.
- * @param {() => void} props.onLeave
+ * @param {(anew: boolean) => void} props.onLeave See SeatMenu.jsx.
  */
 export default function SeatTable({ room, kept, keep, onLeave }) {
   const { state, present, live, show, me, deviceId, status, tell } = room;
@@ -136,10 +136,10 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const away = !early && scene !== "table";
   // Whoever is looking at their settings when a question opens needs the pad now. (Or when a break is over that came in
   // the middle of one.)
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(null); // {asks}: see SeatMenu.jsx
   const open = !away && opening.open && state?.phase !== "idle" ? state?.asked : null;
   useEffect(() => {
-    if (open) setMenu(false);
+    if (open) setMenu(null);
   }, [open]);
   const freeKeys = useFreeKeys();
   const secret = { hideMine: hide, veiled: veil, onVeil: (yes) => keep({ veil: yes }) };
@@ -153,13 +153,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
   const layers = {
     flight: () => <Countdown />,
     pause: () => (
-      <SeatPause
-        card={cover.card}
-        until={cover.until}
-        hostNow={room.hostNow}
-        look={look}
-        onMenu={() => setMenu(true)}
-      />
+      <SeatPause card={cover.card} until={cover.until} hostNow={room.hostNow} look={look} onMenu={() => setMenu({})} />
     ),
     thanks: () => <SeatPause card="thanks" look={look} result={result} />,
   };
@@ -175,7 +169,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
           chat={scene === "table" ? chatIn(room, row) : null}
           sound={sound}
           sign={<CameraSign camera={camera} />}
-          onMenu={() => setMenu(true)}
+          onMenu={() => setMenu({})}
           away={away}
         />
         <section data-part="stage" className="relative min-h-0 min-w-0">
@@ -201,6 +195,7 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
                 check={check}
                 camera={<CameraLine camera={camera} />}
                 picture={picture}
+                onChange={() => setMenu({ asks: "change" })}
               />
             )}
           </Swap>
@@ -217,6 +212,9 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
       <SeatCamera camera={camera} asks={opening.covered || opening.open} away={away && !flying} />
       {menu && (
         <SeatMenu
+          {...menu}
+          look={look}
+          channel={kept.channel}
           sound={sound}
           onTry={() => playSound("first")}
           hide={hide}
@@ -225,14 +223,14 @@ export default function SeatTable({ room, kept, keep, onLeave }) {
             <CameraLine
               camera={camera}
               look={() => {
-                setMenu(false);
+                setMenu(null);
                 camera.look();
               }}
             />
           }
           picture={picture}
-          onLeave={() => camera.leave(onLeave)}
-          onClose={() => setMenu(false)}
+          onLeave={(anew) => camera.leave(() => onLeave(anew))}
+          onClose={() => setMenu(null)}
         />
       )}
     </>
