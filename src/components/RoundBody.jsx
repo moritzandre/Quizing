@@ -89,8 +89,12 @@ const Letter = ({ on = false, children }) => (
 );
 
 /** Who answered what: a list, or chips where so many rows would make all of it small. */
-const Outcome = ({ fitted, ...how }) =>
-  fitted && how.rows.length > 6 ? <OutcomeStrip {...how} brief className="mt-4" /> : <OutcomeList {...how} />;
+const Outcome = (how) =>
+  how.fitted && how.rows.length > 6 ? (
+    <OutcomeStrip {...how} brief className="mt-4" />
+  ) : (
+    <OutcomeList {...how} className={how.fitted ? "qn-extra" : ""} />
+  );
 
 /**
  * @param {object} props
@@ -113,9 +117,10 @@ const Outcome = ({ fitted, ...how }) =>
  *   nobody may know: there is room for it already, so that no words have to make way then.
  * @param {boolean} [props.grid] The map is a chessboard: a chat can only write where something is.
  * @param {import("react").ComponentType} [props.World] Draws the map; gets `players`, and everything LeafletMap does.
- * @param {boolean} [props.fitted] What doesn't fit gets smaller as a whole. So a map asks for some height, and isn't
- *   just as high as what everything else has left of the room. And an option keeps its room for its words: who has
- *   chosen it, and that it was right, sticks to its edge.
+ * @param {boolean} [props.fitted] What doesn't fit gets smaller as a whole. So whatever there is to look at asks for some
+ *   height, and isn't just as high as what everything else has left of the room, or it stands beside its question
+ *   (`qn-beside`, see show/stage.css). An option keeps its room for its words: who has chosen it, and that it was right,
+ *   sticks to its edge. And `qn-extra` is what can be done without.
  * @param {string} [props.note] Why there is nothing to be heard, where clips don't play here.
  * @param {?{there: (qKey: string, open: number) => void, heard: () => void, failed?: (what: string) => void}} [props.on]
  *   Who wants to know how this page is doing (see useThere).
@@ -153,6 +158,7 @@ export default function RoundBody({
   const row = compact ? "px-4 py-3" : "qn-read px-[0.55em] py-[0.4em]";
   const ladder = `${ladderCls} ${fitted ? "max-w-5xl" : "max-w-3xl xl:max-w-5xl"}`;
   const told = fitted ? " qn-told" : ""; // (hints and clues are larger, see show/stage.css)
+  const beside = fitted ? " qn-beside" : "";
   const answer = revealed && reveal?.answer != null ? reveal.answer : null;
   // Who answered what, and what it earned them. (Only sent once the answer is out.)
   const results = (revealed && reveal?.results) || [];
@@ -270,7 +276,7 @@ export default function RoundBody({
     // (where there is nothing to see, the song stage says what every part is worth)
     const badge = parts > 0 && (!q.values || (stage && !onlyHeard(q))) && worth;
     return (
-      <div className="flex h-full min-h-0 flex-col text-center">
+      <div className={`flex h-full min-h-0 flex-col text-center${beside}`}>
         {(q.q || badge) && (
           <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-5 gap-y-1">
             {q.q && <Q>{q.q}</Q>}
@@ -302,7 +308,7 @@ export default function RoundBody({
 
   if (type === "image") {
     return (
-      <div className="flex h-full min-h-0 flex-col text-center">
+      <div className={`flex h-full min-h-0 flex-col text-center${beside}`}>
         {q.q && (
           <div className="shrink-0">
             <Q>{q.q}</Q>
@@ -319,7 +325,7 @@ export default function RoundBody({
 
   if (type === "morph") {
     return (
-      <div className="flex h-full min-h-0 flex-col items-center text-center">
+      <div className={`flex h-full min-h-0 flex-col items-center text-center${beside}`}>
         {heading(t("play.whatIsThis"), false)}
         <Room>
           <MorphImage
@@ -340,7 +346,7 @@ export default function RoundBody({
 
   if (type === "fusion") {
     return (
-      <div className="flex h-full min-h-0 flex-col items-center text-center">
+      <div className={`flex h-full min-h-0 flex-col items-center text-center${beside}`}>
         {heading(t("play.whoOrWhat"), false)}
         <Room>
           <FusionImage
@@ -369,13 +375,13 @@ export default function RoundBody({
     // that the question needs it more.)
     const kept = compact ? "min-h-14" : players.length > 5 ? "min-h-[max(8rem,20vh)]" : "min-h-[max(6rem,15.5vh)]";
     return (
-      <div className="flex h-full min-h-0 flex-col text-center">
+      <div className={`flex h-full min-h-0 flex-col text-center${beside}`}>
         {q.q && (
           <div className="shrink-0">
             <Q>{q.q}</Q>
           </div>
         )}
-        <div className={`mt-4 ${fitted ? "min-h-44" : "min-h-0"} flex-1`}>
+        <div className="mt-4 min-h-0 flex-1">
           {showStreet ? (
             <MapillaryEmbed street={q.street} className="h-full w-full" />
           ) : (
@@ -480,7 +486,10 @@ export default function RoundBody({
     return (
       <Glide className={centeredCls}>
         <Q>{q.q}</Q>
-        <div className="qn-stagger mx-auto mt-6 w-full max-w-2xl space-y-2 xl:max-w-4xl" style={{ "--after": "0.3s" }}>
+        <div
+          className={`qn-stagger mx-auto mt-6 w-full max-w-2xl space-y-2 xl:max-w-4xl${fitted ? " qn-pairs" : ""}`}
+          style={{ "--after": "0.3s" }}
+        >
           {options.map((opt, oi) => {
             const won = winners.includes(oi);
             const pct = total ? Math.round((counts[oi] / total) * 100) : 0;
@@ -599,7 +608,7 @@ export default function RoundBody({
     const n = full ? full.length : Math.max(q.count || 0, foundMap.size);
     const newest = (Array.isArray(tll.found) ? tll.found : []).at(-1)?.i;
     return (
-      <div className="flex h-full min-h-0 flex-col text-center">
+      <div className={`flex h-full min-h-0 flex-col text-center${beside}`}>
         <Q>{q.q}</Q>
         {/* (on the host's phone the list to tap is right below) */}
         {!revealed && tll.active && (
@@ -647,7 +656,11 @@ export default function RoundBody({
                         {entry.name}
                       </span>
                       {entry.value && (
-                        <span className="block truncate text-[max(0.75rem,0.6em)] text-stone-400">{entry.value}</span>
+                        <span
+                          className={`block truncate text-[max(0.75rem,0.6em)] text-stone-400${fitted ? " qn-extra" : ""}`}
+                        >
+                          {entry.value}
+                        </span>
                       )}
                     </span>
                   ) : (
@@ -674,10 +687,11 @@ export default function RoundBody({
     // of what was named, which it has in green.
     const everything = (wkk.showAll && wkk.answers) || [];
     const long = everything.length > LONG_LIST;
+    const extra = fitted && everything.length > 0 ? " qn-extra" : "";
     return (
       <div className={centeredCls}>
         <Q>{q.q}</Q>
-        <p className={`qn-read mt-3 text-sm ${ON_SCENE}`}>{t("play.wkTotal", { n: wkk.total || 0 })}</p>
+        <p className={`qn-read mt-3 text-sm ${ON_SCENE}${extra}`}>{t("play.wkTotal", { n: wkk.total || 0 })}</p>
         {wkk.phase === "auction" ? (
           <Glide className="mt-[4vh] flex flex-col items-center gap-[3vh]">
             <p
@@ -708,7 +722,7 @@ export default function RoundBody({
           </Glide>
         ) : (
           <>
-            <div className={`qn-read mt-4 flex items-center justify-center gap-2 text-lg ${ON_SCENE}`}>
+            <div className={`qn-read mt-4 flex items-center justify-center gap-2 text-lg ${ON_SCENE}${extra}`}>
               {wkk.winner && (
                 <span className="inline-flex items-center gap-2 font-semibold">
                   <Avatar color={wkk.winner.color} emoji={wkk.winner.emoji} name={wkk.winner.name} size="1.5em" />
@@ -731,7 +745,7 @@ export default function RoundBody({
               )}
             </div>
             {!long && (
-              <div className="mt-6 flex max-w-4xl flex-wrap justify-center gap-2 xl:max-w-6xl">
+              <div className={`mt-6 flex max-w-4xl flex-wrap justify-center gap-2 xl:max-w-6xl${extra}`}>
                 {Array.from({ length: claimed }).map((_, si) => {
                   const p = picked[si];
                   return (

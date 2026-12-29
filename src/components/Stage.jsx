@@ -75,7 +75,7 @@ export default function Stage(props) {
       {/* (The room for the clock stays, so that nothing moves when it goes. During the flight, there is nothing
           to read up here.) */}
       <div
-        className={`mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4 transition duration-700 ease-glide ${timed ? "min-h-20" : show ? "min-h-10" : ""} ${
+        className={`mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4 transition duration-700 ease-glide ${timed ? (show ? "qn-timed min-h-20" : "min-h-20") : show ? "min-h-10" : ""} ${
           flying ? "-translate-y-full opacity-0" : ""
         }`}
       >
@@ -99,7 +99,7 @@ export default function Stage(props) {
                 clock={live.clock}
                 gauge
                 rings={!show} // (see useAlarm)
-                className="qn-pop text-[clamp(1.25rem,3.6vh,2.75rem)]"
+                className={`qn-pop text-[clamp(1.25rem,3.6vh,2.75rem)]${show ? " qn-clock" : ""}`}
               />
             ))}
         </Glide>

@@ -142,15 +142,16 @@ export function Outcome(props) {
 
 /**
  * The same in one line, below things that need the room (options, a map, a track): the
- * answers themselves are to be seen there. Takes the props of `Outcome`, and `brief` = without
- * how far off or how quick it was.
+ * answers themselves are to be seen there. Takes the props of `Outcome`, `brief` = without
+ * how far off or how quick it was, and `fitted` (see RoundBody.jsx).
  */
-export function OutcomeStrip({ type, rows, players, base = Infinity, brief = false, after = "0.35s", className = "" }) {
+export function OutcomeStrip(props) {
+  const { type, rows, players, base = Infinity, brief = false, fitted, after = "0.35s", className = "" } = props;
   const { said, aside } = useWords(type);
   const places = PLACE_TYPES.includes(type);
   if (!rows.length) return null;
   return (
-    <div className={`mx-auto w-full ${className}`} style={{ "--after": after }}>
+    <div className={`mx-auto w-full ${className}${fitted ? " qn-extra" : ""}`} style={{ "--after": after }}>
       <Glide className="qn-stagger qn-read flex flex-wrap items-center justify-center gap-1.5 text-sm">
         {rows.map((row) => {
           const i = players.findIndex((p) => p.id === row.id);

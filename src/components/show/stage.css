@@ -42,6 +42,67 @@
 .qn-seat .qn-told .qn-read {
   font-size: clamp(1.25rem, min(2.1vw, 3.6vh), 2rem);
 }
+/* What there is to look at has some height, or everything gets smaller until it has … */
+.qn-seat .qn-beside > .flex-1 {
+  min-height: 11rem;
+}
+/* … and where the stage is low and wide, as on a phone, it stands beside its question. Between that and the answer, it would
+   be as large as a stamp. */
+.qn-fitted:has(.qn-beside, .qn-pairs) {
+  container-type: size;
+}
+@container (aspect-ratio > 2) {
+  .qn-seat .qn-beside:not(:has(> .flex-1:first-child)) {
+    display: grid;
+    grid-template: 1fr 1fr / 2fr 3fr;
+    column-gap: 1.25rem;
+    align-items: start;
+    justify-items: center;
+  }
+  .qn-seat .qn-beside > :first-child {
+    align-self: end;
+  }
+
+  .qn-seat .qn-beside > .flex-1 {
+    grid-area: 1 / 2 / -1;
+    place-self: stretch;
+    margin-top: 0;
+  }
+  /* (what an edition puts on the frame of a picture sticks out of it, above and below) */
+  .qn-seat .qn-beside > .qn-arrive {
+    margin-block: 6cqh 9.5cqh;
+  }
+  /* (there is room for the answer from the start) */
+  .qn-seat .qn-beside > .flex-1 + * {
+    grid-row: 2;
+    min-height: 3.5rem;
+  }
+  /* (who has written what, after a round of a pub quiz) */
+  .qn-seat .qn-beside > .flex-1 + * + * {
+    grid-column: 1 / -1;
+  }
+  /* Two options in a row are twice as large as four below each other. */
+  .qn-seat .qn-pairs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .qn-seat .qn-pairs > * {
+    margin: 0;
+  }
+}
+.qn-fitted[data-bare] .qn-extra {
+  display: none;
+}
+/* On a phone, the clock doesn't get a quarter of the height for its rocket (its candle, …). */
+@media (max-height: 30rem) {
+  .qn-seat .qn-timed {
+    min-height: 3rem;
+  }
+  .qn-seat .qn-clock > [aria-hidden] {
+    zoom: 0.6;
+  }
+}
 /* Nobody knows what lies behind it on the page around, so it has a ground of its own. (On the farm it is a board anyway.) */
 .qn-seat .qn-fitted h2:not(.farm .qn-headline) {
   width: fit-content;

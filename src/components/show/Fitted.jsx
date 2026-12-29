@@ -7,22 +7,35 @@
    room as well, it does so step by step, and nothing jumps.
    ==================================================================== */
 
+import { useMemo } from "react";
 import { useFit } from "./useFit.js";
 
 const ZOOMS = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.54];
-const dress = (root, zoom) => root.firstElementChild.style.setProperty("--fitted", zoom);
+/** So small on the screen, nobody could read who got how much. Then it is left out, and everything else is larger. (The scores
+    say it as well, and a guest's own pad says what is theirs.) */
+const READABLE = 0.58;
+
+const dress = (root, { zoom, bare }) => {
+  root.firstElementChild.style.setProperty("--fitted", zoom);
+  root.toggleAttribute("data-bare", bare);
+};
 
 /**
  * @param {object} props
  * @param {string} props.again see useFit
- * @param {import("react").ReactNode} props.children
+ * @param {number} props.scale see StageFrame.jsx
+ * @param {import("react").ReactNode} props.children What has the class `qn-extra` is left out where there is no room for it.
  */
-export default function Fitted({ again, children }) {
-  const { ref, size, settled } = useFit(ZOOMS, dress, again);
+export default function Fitted({ again, scale, children }) {
+  const sizes = useMemo(
+    () => [...ZOOMS.map((zoom) => ({ zoom, bare: zoom * scale < READABLE })), { zoom: ZOOMS.at(-1), bare: true }],
+    [scale],
+  );
+  const { ref, size, settled } = useFit(sizes, dress, again);
   const steps = "transition-[--fitted] duration-650 ease-glide motion-reduce:transition-none";
   return (
-    <div ref={ref} className="qn-fitted flex h-full min-h-0 flex-col">
-      <div className={`min-h-0 flex-1 [zoom:var(--fitted)] ${settled ? steps : ""}`} style={{ "--fitted": size }}>
+    <div ref={ref} data-bare={size.bare ? "" : undefined} className="qn-fitted flex h-full min-h-0 flex-col">
+      <div className={`min-h-0 flex-1 [zoom:var(--fitted)] ${settled ? steps : ""}`} style={{ "--fitted": size.zoom }}>
         {children}
       </div>
     </div>
