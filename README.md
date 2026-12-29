@@ -1,6 +1,6 @@
 # Quiz Night
 
-A host-led party quiz app. One host screen runs the show; players can buzz in, drop map pins, pick or type answers and guess numbers from their own phones over a QR code. Twenty round formats, solo or in teams, English or German, by day or by night, on a moon base or in a Christmas village — plus a TV presenter mode that mirrors a clean view to a second screen over Wi-Fi (no HDMI).
+A host-led party quiz app. One host screen runs the show; players can buzz in, drop map pins, pick or type answers and guess numbers from their own phones over a QR code. Twenty round formats, solo or in teams, English or German, by day or by night, on a moon base, in a Christmas village or on a farm — plus a TV presenter mode that mirrors a clean view to a second screen over Wi-Fi (no HDMI), and **shows for streamers**: with other streamers who play from home, and with whole Twitch chats.
 
 **Round formats**
 
@@ -29,8 +29,9 @@ A host-led party quiz app. One host screen runs the show; players can buzz in, d
 
 Other features:
 
-- **Two editions** — the standard one is a journey through space, the **Christmas Edition** is set in a winter village. Each brings its own living pixel-art scenery, round intros, timers, buzzers, minigames and sounds; the host switches on the home screen, and phones and TV follow. The Christmas Edition comes with a ready-made Christmas quiz in twelve rounds (English and German).
-- **Everybody takes off together** — after the lobby comes a start screen. Phones, TV, remote and the host's computer each have a lamp that says whether they are ready, and in the scenery below everybody climbs aboard. One press (on the computer or the remote), a countdown on every screen, and all of them fly into the first round: with Santa's sleigh from the North Pole over a small town to the village, or with a rocket from Earth through a warp gate to the moon base. The flight takes nine seconds and can be skipped.
+- **Three editions** — the standard one is a journey through space, the **Christmas Edition** is set in a winter village, and in the **Farm Edition** the quiz is a year on an old farm: every round is another season and grows out of the ground as a plant, whose bud pops open with what the round is about. Each edition brings its own living pixel-art scenery, round intros, timers, buzzers, minigames and sounds; the host switches on the home screen, and phones and TV follow. The Christmas Edition comes with a ready-made Christmas quiz in twelve rounds (English and German).
+- **Everybody takes off together** — after the lobby comes a start screen. Phones, TV, remote and the host's computer each have a lamp that says whether they are ready, and in the scenery below everybody climbs aboard. One press (on the computer or the remote), a countdown on every screen, and all of them are on their way to the first round: with a rocket from Earth through a warp gate to the moon base, with Santa's sleigh from the North Pole over a small town to the village, or on a hay wagon through all four seasons to the farm. That takes nine seconds and can be skipped.
+- **Shows on Twitch** — a studio to prepare them in, a picture for OBS, pages for guests who play from home, a remote for the mods, and chats that play along by typing. See _Shows on Twitch_ below.
 - **Scoring that stays exciting** — where everybody answers at once, a quick right answer earns up to 50 % extra; the closest guesses are paid by place (100 / 50 / 25 %); at the buzzer a wrong answer gives the others a chance. Every round says in its intro what counts, and a switch in the builder turns the extras off. Nobody gets points for being behind.
 - **Teams** — play solo (one entry per player) or split into teams. In team mode each team is one scoring entity and phones pick which team they're on when they join.
 - **Phone avatars** — players pick a **pixel-art character and a colour** on their phone; they show up on the scoreboard, the podium, the TV and in the minigames.
@@ -40,7 +41,7 @@ Other features:
 - **Stream to a TV** — open `#/present/<code>` on any second screen on the same Wi-Fi for a clean, enlarged, read-only mirror of the host with an animated **podium-climb** scoreboard. It can be set up from the lobby on, and its **full screen** is switched on the host's computer or the remote. Map pins stay hidden until reveal. No HDMI, no backend (it rides the same room) — e.g. cast a Chrome tab to a Google TV. See _Stream to a TV_ below.
 - **Host remote** — open `#/host/<code>` on a phone to drive the whole game without standing at the laptop: start the quiz, reveal, advance, **skip a whole round**, **give or take a player's points** (the round's value, plus fine ±1), hints, **play/pause/restart + extend a clip**, and toggle **Sound on TV** and the TV's **full screen**. It also **mirrors the live round** (the map, picture, and question/answer) on the phone, so you can run map rounds without looking at the PC. For **Who Knows More** it runs the entire auction from the phone — pick the winner and their claim, award the category, then tap each correct answer off the full list (which only the host's devices ever receive), bust, or showcase the answers. Its QR code only shows when you ask for it, because the players may be looking at the same screen; keep it to yourself (it controls the game).
 - **Clip sound on the TV** — by default a clip plays on the host's own screen. Flip **Sound on TV** (on the start screen, in the dialog with the QR codes or on the host remote) to make the cast TV the speaker instead: the host drives play/pause/restart/extend from the phone or PC and the room hears it from the TV. **Test the sound** lets you hear beforehand whether it does. A TV window that the host's page has opened may make a sound right away, any other TV page asks for a one-time tap (browsers block autoplay). A buzz auto-pauses it; extending the clip ladder replays from the start at the new length.
-- **Between-rounds recap minigames** — when a round ends, its points are played out as a random **pixel minigame** with everybody's avatar in it: invaders, a rocket race, towers or cows in space, sleighs, trees or snowmen at Christmas. Host and TV always play the same one, and it always finishes on the standings and the winner of the round. (Reduced-motion shows just the standings.)
+- **Between-rounds recap minigames** — when a round ends, its points are played out as a random **pixel minigame** with everybody's avatar in it: invaders, a rocket race, towers or cows in space, sleighs, trees or snowmen at Christmas, fishing, a beanstalk, a pig race or a mine on the farm. Host and TV always play the same one, and it always finishes on the standings and the winner of the round. (Reduced-motion shows just the standings.)
 - **Quiz builder power tools** — drag-and-drop reordering, **image crop**, **video/audio trim** (start/end), a **satellite** map layer, **place search** to drop answer pins, and an embedded **Mapillary street view** on map questions.
 - **Templates, Creator Room & JSON import** — start a round or whole quiz from a template; open **Creator Room** to copy a schema prompt into any AI and paste the JSON back; or **import round(s) from JSON** (paste or upload) straight into the quiz you're editing.
 - **English / German** — language toggle (top-right), remembered across sessions.
@@ -106,6 +107,32 @@ The game keeps running at full speed behind other windows and tabs. Alternativel
 | on the remote                 | The browser may refuse it, because the press was on another device. Then the TV asks for one press, and the next click or key on the host's page does it as well. Leaving full screen always works. |
 | on a TV without a full screen | Some TV browsers and iPhones have none for web pages. The card says so.                                                                                                                             |
 
+## Shows on Twitch
+
+A quiz can also be a show on a stream. **For streamers** on the home page opens the **studio**: who plays, whose chat, which quiz, the picture for OBS, and one button to start. The first time that takes about two minutes, from then on everything is there already. **Rehearse** plays it all with made-up viewers.
+
+| Who plays                    | How it goes                                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Me against my chat           | The streamer plays along, and the whole chat is the other player.                                                                                                                  |
+| Guests, each with their chat | Other streamers play from home. Their chats play for themselves, in a team with their streamer, or only watch. The host plays along or only asks. No more than ten players in all. |
+| I ask, the chat plays        | The streamer reads out the questions and sees the answers, the chat does the guessing.                                                                                             |
+
+- **A chat plays by typing** what people type anyway: `B`, a number, a word, a square on the map (`K7`). What most viewers say is its answer; at the buzzer it is its turn once enough of them have typed the right one. Viewers see a stream some seconds late, so every chat has a clock of its own, which the game measures by itself, and no answer comes out before the last votes are in. With several chats, each earns as many points as its share of right votes, so a small one can beat a big one.
+- **Guests** open a link: no account, nothing to install. They see the game, their buzzer and the answers to choose from on one page. A question opens for everybody at the same moment and clips start together. At the buzzer it counts when somebody has pressed, not how fast their line is.
+- **The picture** is dragged from the studio into OBS (31 or newer), wide or upright, and needs no further care: it follows the game, has a place for everybody's camera or character, and shows cards for the start, breaks and ads. If wanted, OBS changes its scenes along with it. Guests' cameras are sources in OBS, or come by themselves through [VDO.Ninja](https://vdo.ninja).
+- **Mods** get a remote for a phone, or for a dock in OBS: go on, judge, take a break, let guests in, let a chat sit out. They always knock first.
+- **Ask your chat** — a question, a minute of answers, a few taps to tidy them up, and there is one more round, in which the guests guess what the chat has said.
+- **The host's Twitch account** can be connected, but doesn't have to be. Then the game can post how to play and who is ahead, pin that, keep a clip of the finale, warn of ads, shout out the guests and run a prediction. Each of these stays off until it is switched on, and everything the game writes begins with `[Quiz-Bot]`.
+
+**Safety and data protection**
+
+- The room of a show is **closed**: everything in it is encrypted and signed, although it travels over the same public brokers. A link only lets somebody knock; the host decides who comes in and whose chat plays. Whoever is thrown out hears nothing any more, and a new link makes the old one worthless.
+- The studio may be on the stream by accident: it never shows a link or an answer.
+- **Viewers' names** are only shown if they ask for it (`!in`), or never, or always, as the host has set it. They go through a word filter and the host's own list, come some seconds late, can be hidden with one tap, and only ever go to the host's own picture. `!quizstop` in the chat, and somebody isn't counted at all.
+- Nothing about viewers outlasts the show: no statistics, no ranking across shows, and no messages are kept.
+- Clips and pictures from elsewhere stay out of a show until the host says that they may be shown.
+- **#/privacy** says in plain words what the app keeps and which servers it talks to, and can delete all of it. **#/imprint** says who runs the page.
+
 ## Builder power tools
 
 - **Image crop** — on any picture field, click **Crop** to trim/zoom the image in place (output is downscaled for you).
@@ -129,6 +156,15 @@ A GitHub Actions workflow ([.github/workflows/deploy.yml](.github/workflows/depl
 3. Push to `main`; the site publishes at `https://<user>.github.io/<repo>/`.
 
 The Vite `base` is relative and routing is hash-based, so the build also works under a custom domain or `npm run preview`. For Netlify/Vercel, point them at the `dist` output of `npm run build`.
+
+**If others are to use the page**, it takes a few repository **Actions variables** (Settings → Secrets and variables → Actions → Variables). [.env.example](.env.example) explains each of them:
+
+| Variable                                                             | What for                                                                                                                                                             |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_OPERATOR_NAME`, `VITE_OPERATOR_ADDRESS`, `VITE_OPERATOR_EMAIL` | Who runs the page, for its imprint and its privacy page. A page that is open to others needs that, at least in Germany. As long as it is missing, both pages say so. |
+| `VITE_TWITCH_CLIENT_ID`                                              | Lets a host connect their Twitch account. Without it, chats are read without a log-in, which works, but isn't what Twitch's rules for apps have in mind.             |
+
+With a player database (below), only its admins can host, shows included. `OPEN_STUDIO` in [src/data/operator.js](src/data/operator.js) opens that to everybody.
 
 > **Cross-network play:** because the join QR encodes wherever the host loaded the app and the buzzer brokers are public internet, players reach the host **from any network** when everyone uses the deployed URL (the same-Wi-Fi requirement only applies to the local `npm run dev` server, whose QR points at the host's LAN IP).
 
@@ -163,18 +199,24 @@ src/
     launch.js               The countdown and the flight to the first round: how long they take, who sits aboard
     screens.js              The TVs and remotes of a room, and how they are doing
     tvWindow.js, fullscreen.js  The TV page in a window of its own; filling the screen, and whether that worked
+    seal.js                 The locks of a show's room: who may read and say what
+    stream/                 Everything about shows without React: chats, votes, viewers, guests, studio, Twitch account
   i18n/
     strings.js              English/German string catalogs + translate() (framework-free)
     I18nProvider.jsx        Language context/provider, useI18n() (t), LanguageToggle
+    show/                   The texts of shows, loaded with their pages
   data/
     sampleQuiz.js           "Friday Night Sampler" built-in
     nerdQuiz.js             "Nexus Nights" built-in (LoL / nerdy; demos morph, fusion, media hints, picture, map)
     xmasQuiz.js             The Christmas quiz, in German and English
+    streamQuiz.js           A quiz for a first show, offered in the studio
+    legal/, operator.js     Privacy page and imprint, and who runs the page
     templates.js            Round + quiz starter templates and the AI-authoring schema prompt
   components/
     ui.jsx                  Primitives, TYPES/accents, player palette + Avatar, style constants, theme
     kit.jsx                 The pieces every edition brings in its own design (round intro, timer, buzzer, stages, …)
-    scene/, space/, xmas/   The engines both editions share, and what each of them paints with them
+    scene/, space/, xmas/, farm/  The engines all editions share, and what each of them paints with them
+    show/                   Shows: studio, the picture for OBS, the guests' and the mods' pages, the host's panel
     recap/                  Between-rounds recap: minigame, commentary, standings
     useRoom.js              React hooks over realtime: useHostRoom, usePlayerRoom, usePresenterRoom (TV + host remote)
     LeafletMap.jsx          Real pan/zoom map; answer pin + guess markers; light/dark + satellite tiles; place search; Mapillary
@@ -202,7 +244,7 @@ src/
 
 ## Persistence
 
-The app runs in two environments through a storage adapter, auto-detected at startup: **Claude artifact** (`window.storage`) or **standalone** (`localStorage`, falling back to in-memory). Quiz/game data lives under `quiznight.quizzes` / `quiznight.game` / `quiznight.players`, each wrapped in `{ "v": 1, "data": … }`. Legacy first-artifact keys are migrated once. Separately: the theme is `quiznight.theme`, the edition is `quiznight.edition`, the leaderboard is `quiznight.leaderboard`, and a phone's identity is `quiznight.deviceId`.
+The app runs in two environments through a storage adapter, auto-detected at startup: **Claude artifact** (`window.storage`) or **standalone** (`localStorage`, falling back to in-memory). Quiz/game data lives under `quiznight.quizzes` / `quiznight.game` / `quiznight.players`, each wrapped in `{ "v": 1, "data": … }`. Legacy first-artifact keys are migrated once. Separately: the theme is `quiznight.theme`, the edition is `quiznight.edition`, the leaderboard is `quiznight.leaderboard`, and a phone's identity is `quiznight.deviceId`. What a show is set up like, and its links, are in `quiznight.studio` and `quiznight.show`; the guests are forgotten when it ends, or twelve hours after the last sign of life. `#/privacy` lists everything that is kept, and can delete it.
 
 ## `.quiz.json` export format
 
