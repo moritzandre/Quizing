@@ -212,7 +212,9 @@ export default function Chats({ data, where, asked, later, question, act }) {
           <Chat key={chat.id} chat={chat} data={data} only={only} asked={isAsked} act={act} />
         ))}
       </ul>
-      <Fold open={hasSayings}>{hasSayings && <Sayings {...{ data, asked, later, covered, question, act }} />}</Fold>
+      <Fold open={hasSayings} anew>
+        {hasSayings && <Sayings {...{ data, asked, later, covered, question, act }} />}
+      </Fold>
       <Fold open={isAsked && asked.out === true && late > 0} className={`pt-1.5 ${SMALL}`}>
         {counted(t, "show.panel.late", late)} {isMuch && t("show.panel.late.much")}
       </Fold>

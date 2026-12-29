@@ -32,11 +32,15 @@ export const Face = ({ chat, size, className = "" }) => (
 
 /**
  * Something that isn't always there: it opens and closes, and what lies below it moves along. While it closes, it still
- * shows what was in it.
+ * shows what was in it. `anew` = the next time it opens, that is forgotten: otherwise lists that let their rows leave
+ * (Glide) would show those of the last time once more.
  */
-export function Fold({ open, className = "", children }) {
-  const shown = useRef(children);
-  if (open) shown.current = children;
+export function Fold({ open, anew = false, className = "", children }) {
+  const last = useRef({ open, children, turn: 0 });
+  const { open: wasOpen, turn } = last.current;
+  if (open) last.current = { open, children, turn: anew && !wasOpen ? turn + 1 : turn };
+  else last.current.open = false;
+  const shown = last.current;
   return (
     <div
       inert={!open}
@@ -46,7 +50,9 @@ export function Fold({ open, className = "", children }) {
     >
       {/* (a little wider than what's in it, so that focus rings aren't cut off) */}
       <div className="-mx-1.5 min-h-0 min-w-0 overflow-clip px-1.5">
-        <div className={className}>{shown.current}</div>
+        <div key={shown.turn} className={className}>
+          {shown.children}
+        </div>
       </div>
     </div>
   );
