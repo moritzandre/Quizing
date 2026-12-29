@@ -16,11 +16,12 @@ import Name from "./Name.jsx";
 
 const rem = (px) => `${px / 16}rem`;
 /** So much of the stage is the line above the game, and so much is what is around both: the frame of a screen; or a housing,
-    which is painted around its box, with lanterns at its sides. That one has a sign that is less wide, where a sentence
-    needs two lines. And somebody likes to look over its upper edge, but a low stage has no room for that (`qn-low`). */
-const SCREEN = { line: 64, edge: 40, look: "" };
-const HOUSED = { line: 72, edge: 76, look: "qn-low mx-9 mb-2 mt-6 gap-1.5 p-3.5 pt-2" };
-const HOUSED_HIGH = { line: 72, edge: 146, look: "mx-9 mb-2 mt-23 gap-1.5 p-3.5 pt-2" };
+    which is painted around its box, with lanterns at its sides (`around` = room for all of that). That one has a sign that
+    is less wide, where a sentence needs two lines. And somebody likes to look over its upper edge, but a low stage has no
+    room for that (`qn-low`). */
+const SCREEN = { line: 64, edge: 40, around: "", look: "" };
+const HOUSED = { line: 72, edge: 76, around: "px-9 pb-2 pt-6", look: "qn-low gap-1.5 p-3.5 pt-2" };
+const HOUSED_HIGH = { line: 72, edge: 146, around: "px-9 pb-2 pt-23", look: "gap-1.5 p-3.5 pt-2" };
 const HIGH = 640;
 
 /** How large everything gets below the game: [n of them at the most, a name, the room for it, a score]. */
@@ -75,8 +76,10 @@ function Screen({ cabinet, className, lanes, title, names, children }) {
  * @param {?string} props.caption what there is to say about it
  * @param {() => number} props.clock how far the game is, 0…1
  * @param {{w: number, h: number}} props.space pixels on the screen
+ * @param {number} [props.smaller] so many times smaller than that is it drawn. What is painted isn't, or its pixels
+ *   wouldn't be whole ones any more: it is laid out for the room there really is.
  */
-export default function Monitor({ cabinet, variant, entities, round, caption, clock, space }) {
+export default function Monitor({ cabinet, variant, entities, round, caption, clock, space, smaller = 1 }) {
   const { t } = useI18n();
   const canvas = useRef(null);
   const numbers = useRef([]);
@@ -102,9 +105,9 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
   );
 
   const { Case = Screen, voice = "text-amber-300" } = cabinet;
-  const { line, edge, look } = Case === Screen ? SCREEN : space.h > HIGH ? HOUSED_HIGH : HOUSED;
+  const { line, edge, around, look } = Case === Screen ? SCREEN : space.h > HIGH ? HOUSED_HIGH : HOUSED;
   const lanes = cabinet.games[game].layout === "lanes";
-  const lane = (space.h - edge - line) / ranked.length;
+  const lane = (space.h - edge * smaller - line) / ranked.length;
   const [least, name, score] = LANES.find(([from]) => lane >= from);
   const below = COLUMNS[space.w > 1100 ? "wide" : "narrow"].find(([most]) => ranked.length <= most);
   const stacked = least === LANES[0][0];
@@ -132,8 +135,13 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
       </span>
     </span>
   );
+  const zoom = 1 / smaller;
   const title = (
-    <div key={caption ? "caption" : "title"} className="qn-pop flex shrink-0 flex-col" style={{ height: rem(line) }}>
+    <div
+      key={caption ? "caption" : "title"}
+      className="qn-pop flex shrink-0 flex-col"
+      style={{ height: rem(line), zoom }}
+    >
       {caption ? (
         <Name text={caption} most={44} className={`text-center ${voice}`} />
       ) : (
@@ -144,7 +152,7 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
     </div>
   );
   const names = lanes ? (
-    <div className="grid shrink-0 auto-rows-fr" style={{ width: rem(name * 6 + (stacked ? 40 : score * 4)) }}>
+    <div className="grid shrink-0 auto-rows-fr" style={{ width: rem(name * 6 + (stacked ? 40 : score * 4)), zoom }}>
       {ranked.map((one, i) => (
         <div
           key={one.id}
@@ -160,7 +168,7 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
       ))}
     </div>
   ) : (
-    <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-x-3">
+    <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-x-3" style={{ zoom }}>
       {ranked.map((one, i) => (
         <div key={one.id} className="flex min-w-0 flex-col items-center text-center">
           <span className="flex flex-col self-stretch" style={{ height: rem(below[2]) }}>
@@ -173,11 +181,15 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
   );
   const won = ranked.some((one) => one.to > one.from);
   return (
-    <Case
-      {...{ cabinet, lanes, round, clock, won, title, names }}
-      className={`relative flex min-h-0 flex-1 flex-col ${look}`}
-    >
-      <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />
-    </Case>
+    <div className={`flex min-h-0 flex-1 flex-col ${around}`}>
+      <div className={`flex min-h-0 flex-1 flex-col ${smaller > 1 ? "qn-lifesize" : ""}`} style={{ zoom: smaller }}>
+        <Case
+          {...{ cabinet, lanes, round, clock, won, title, names }}
+          className={`relative flex min-h-0 flex-1 flex-col ${look}`}
+        >
+          <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />
+        </Case>
+      </div>
+    </div>
   );
 }

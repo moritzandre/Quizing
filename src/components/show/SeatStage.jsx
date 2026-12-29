@@ -10,11 +10,12 @@
 import { MessagesSquare } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider.jsx";
 import Stage from "../Stage.jsx";
-import { PLATE, optionsFor } from "../ui.jsx";
+import { PLATE, optionsFor, prefersReducedMotion } from "../ui.jsx";
 import Fitted from "./Fitted.jsx";
 import LikeViewers from "./LikeViewers.jsx";
 import Intro from "./big/Intro.jsx";
 import Podium from "./big/Podium.jsx";
+import Recap from "./big/Recap.jsx";
 import { isWide } from "./big/sizes.js";
 import { chatsPlay, contentOf, nowOf, numbered, votesFor } from "./onStage.js";
 
@@ -56,6 +57,12 @@ export default function SeatStage({ room, on, scale, ...more }) {
       </span>
     ),
     intro: <LikeViewers scale={scale}>{(space) => <Intro room={room} wide={isWide(space)} plays />}</LikeViewers>,
+    // (that one never stands still)
+    recap: prefersReducedMotion() ? null : (
+      <LikeViewers scale={scale}>
+        {(space, _, smaller) => <Recap key={room.live?.recapRound} room={room} space={space} smaller={smaller} />}
+      </LikeViewers>
+    ),
     body: {
       votes: now?.revealed && q ? votesFor(now.show, optionsFor(type, q, t).length) : null,
       grid: !now?.revealed && now?.show?.ask?.phase === "map",

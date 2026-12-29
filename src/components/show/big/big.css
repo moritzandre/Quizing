@@ -73,16 +73,17 @@
   display: none;
 }
 
-/* ---- the editions' own marks on a card, as thick as a stream needs them ---- */
-.space .qn-picture .qn-panel::before {
+/* ---- the editions' own marks on a card, as thick as a stream needs them ----
+   (`qn-lifesize` = at a guest's desk, and as large as on any other page: Monitor.jsx) */
+.space .qn-picture .qn-panel:not(.qn-lifesize *)::before {
   border-width: 5px;
   mask-size: 44px 44px;
 }
-.space .qn-picture .qn-panel::after {
+.space .qn-picture .qn-panel:not(.qn-lifesize *)::after {
   inset: -4px 44px auto;
   height: 4px;
 }
-.xmas .qn-picture .qn-panel::before {
+.xmas .qn-picture .qn-panel:not(.qn-lifesize *)::before {
   inset: -14px 18px auto;
   height: 28px;
   background-size: 96px 28px;

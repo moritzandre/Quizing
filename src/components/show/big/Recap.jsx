@@ -46,8 +46,9 @@ const placeBy = (entities, key) => (one) => entities.filter((other) => other[key
  * @param {object} props
  * @param {object} props.room
  * @param {{w: number, h: number}} props.space the stage, in pixels on the screen
+ * @param {number} [props.smaller] so many times smaller than that is it drawn (LikeViewers.jsx)
  */
-export default function Recap({ room, space }) {
+export default function Recap({ room, space, smaller = 1 }) {
   const { t } = useI18n();
   const { recapVariant: variant, recapRound: round, recapTotal: total, recapFrom, standings } = room.live;
   const entities = standings.map((one) => ({
@@ -111,6 +112,7 @@ export default function Recap({ room, space }) {
               caption={act === 2 && mid ? t(mid.key, mid.vars) : null}
               clock={clock}
               space={space}
+              smaller={smaller}
             />
           </Suspense>
         )}

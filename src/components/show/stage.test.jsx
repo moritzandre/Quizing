@@ -294,7 +294,7 @@ describe("the stage in the picture of a stream", () => {
       );
     };
     const framed = play({ frame: "of-tin" });
-    expect(framed).toMatch(/^<div class="[^"]*of-tin.*<canvas/);
+    expect(framed).toMatch(/<div class="[^"]*of-tin[^"]*">.*<canvas/);
     expect(words(framed)).toContain("★ INVASION CLEARED ★ Jonas 0 Mara 0");
     const housed = play({
       Case: ({ title, names, won, children }) => (
@@ -305,7 +305,7 @@ describe("the stage in the picture of a stream", () => {
         </section>
       ),
     });
-    expect(housed).toMatch(/^<section data-won="true">.*<canvas/);
+    expect(housed).toMatch(/<section data-won="true">.*<canvas/);
     expect(housed).not.toContain("undefined");
     expect(words(housed)).toContain(" INVASION CLEARED Jonas 0 Mara 0"); // (its sign is too small for the stars)
   });
@@ -322,6 +322,19 @@ describe("the stage at a guest's desk", () => {
     const [guest, viewer] = ["seat", "picture"].map((view) => words(draw(view, "intro:hints")));
     expect(guest).toMatch(/easier/);
     expect(viewer).not.toMatch(/easier/);
+  });
+
+  it("has a round's results as large as the viewers, or only the scores where nothing may move", () => {
+    const moving = draw("seat", "recap");
+    expect(moving).toContain("qn-picture");
+    expect(letters(moving)).toContain("ROUND3/20");
+    vi.stubGlobal("document", {
+      ...document,
+      documentElement: { classList: { contains: (name) => name === "still", remove() {} } },
+    });
+    const still = letters(draw("seat", "recap")).replaceAll("&#x27;", "'");
+    expect(still).not.toContain("ROUND3/20");
+    for (const { name } of WAYS.guests) expect(still).toContain(name.replaceAll(" ", ""));
   });
 
   it("has everybody's name at the end", () => {

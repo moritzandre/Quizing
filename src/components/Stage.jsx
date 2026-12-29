@@ -43,6 +43,7 @@ import { RoundGate, RoundTrail } from "./kit.jsx";
  * @param {import("react").ReactNode} props.show.head stands in the place of the title,
  * @param {import("react").ReactNode} props.show.wait and this in that of the clock (with a `key`), while there is one
  * @param {import("react").ReactNode} props.show.intro a round begins
+ * @param {?import("react").ReactNode} props.show.recap a round is over (null = the same as on a TV)
  * @param {object} props.show.body more props for RoundBody
  * @param {(question: import("react").ReactNode) => import("react").ReactNode} props.show.fit makes a question fit
  * @param {import("react").ReactNode} props.show.end who has won
@@ -177,6 +178,7 @@ export default function Stage(props) {
 
   // Between-rounds points-progression recap (host advanced past a round).
   if (live?.showRecap) {
+    if (show?.recap) return shell(`recap-${live.recapRound}`, show.recap);
     const from = live.recapFrom || {};
     return shell(
       `recap-${live.recapRound}`,
