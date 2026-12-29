@@ -6,8 +6,8 @@
    ==================================================================== */
 
 import { transportOf } from "../../../lib/clipTime.js";
-import MediaPlayer from "../../MediaPlayer.jsx";
 import FaceMap from "../FaceMap.jsx";
+import Clip from "./Clip.jsx";
 import Name from "./Name.jsx";
 
 /**
@@ -24,18 +24,16 @@ export default function Medium({ medium, n, now, loud, hostNow }) {
     return url ? <img src={url} alt="" className="absolute inset-0 size-full object-contain" /> : null;
   if (type === "audio" || type === "video")
     return url ? (
-      <MediaPlayer
-        fill
+      <Clip
         small
         url={url}
         audioOnly={type === "audio"}
         start={start}
         end={end}
-        stage={loud}
         transport={transportOf(now?.transport ?? null, n)}
         hostNow={hostNow}
-        controls={false}
-        volume={now?.volume ?? 100}
+        now={now}
+        loud={loud}
       />
     ) : null;
   if (type !== "map" || lat == null || lng == null) return null;

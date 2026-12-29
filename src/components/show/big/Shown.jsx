@@ -6,14 +6,15 @@
    out. "What is it?" isn't worth keeping then: the board says what it was.
    ==================================================================== */
 
-import { clipEnd, clipLadderActive, onlyHeard } from "../../../lib/model.js";
+import { clipEnd, clipLadderActive } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import FusionImage from "../../FusionImage.jsx";
 import Glide from "../../Glide.jsx";
-import MediaPlayer from "../../MediaPlayer.jsx";
 import MorphImage from "../../MorphImage.jsx";
 import QuizPicture from "../../QuizPicture.jsx";
+import { isFilm } from "../onStage.js";
 import Ask from "./Ask.jsx";
+import Clip from "./Clip.jsx";
 import Fit, { SHRINKS } from "./Fit.jsx";
 import Medium from "./Medium.jsx";
 import Solution from "./Solution.jsx";
@@ -32,9 +33,7 @@ function Exhibit({ type, q, now, cards, revealed, loud, hostNow }) {
   if (type === "jeopardy") return <Medium medium={cards[0]} n={0} now={now} loud={loud} hostNow={hostNow} />;
   const parts = clipLadderActive(q) ? q.steps + 1 : 0;
   return (
-    <MediaPlayer
-      fill
-      stage={loud}
+    <Clip
       hostNow={hostNow}
       url={q.url}
       audioOnly={!!q.audioOnly}
@@ -44,8 +43,8 @@ function Exhibit({ type, q, now, cards, revealed, loud, hostNow }) {
       end={revealed ? q.end : clipEnd(q, step)}
       slices={parts ? { step, parts, values: q.values, end: q.end } : null}
       transport={now?.transport ?? null}
-      controls={false}
-      volume={now?.volume ?? 100}
+      now={now}
+      loud={loud}
     />
   );
 }
@@ -57,8 +56,8 @@ const WHAT = { video: "show.stage.watch", fusion: "play.whoOrWhat" };
 export default function Shown({ type, q, qKey, now, cards, revealed, reveal, labels, wide, loud, hostNow, again }) {
   const { t } = useI18n();
   const asked = type === "jeopardy" ? q.clue : ["morph", "fusion"].includes(type) ? "" : q.q;
-  const clip = type === "video" || type === "clip";
-  const what = clip && (!loud || onlyHeard(q)) ? "show.stage.listen" : (WHAT[type] ?? "play.whatIsThis");
+  const heard = (type === "video" || type === "clip") && !isFilm(q);
+  const what = heard ? "show.stage.listen" : (WHAT[type] ?? "play.whatIsThis");
   const answer = reveal?.answer || null;
   const over = !wide && !!asked; // above each other, there is only room for the answer on the lower edge of the picture
   return (

@@ -7,6 +7,7 @@ import {
   chatsPlay,
   contentOf,
   howTo,
+  isFilm,
   isInvited,
   nowOf,
   numbered,
@@ -49,6 +50,20 @@ describe("how a round is played", () => {
       "show.stage.chat.text",
     ]);
     expect(howTo({ roundType: "choice", roundReveal: "end" }, true)[0]).toBe("show.stage.how.choice");
+  });
+});
+
+describe("a clip", () => {
+  it("is a film unless there is only something to hear", () => {
+    const [film, tube] = ["https://x.test/film.mp4", "https://youtu.be/dQw4w9WgXcQ"];
+    expect([{ url: film }, { url: tube }, { url: tube, reverse: true }].map(isFilm)).toEqual([true, true, true]);
+    for (const clip of [
+      { url: film, audioOnly: true },
+      { url: film, reverse: true },
+      { url: "https://x.test/song.mp3" },
+      { url: "https://open.spotify.com/track/abc123" },
+    ])
+      expect(isFilm(clip)).toBe(false);
   });
 });
 

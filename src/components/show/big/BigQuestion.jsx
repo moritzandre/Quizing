@@ -6,10 +6,10 @@
    ==================================================================== */
 
 import { useReducer } from "react";
-import { clipLadderActive, onlyHeard } from "../../../lib/model.js";
+import { clipLadderActive } from "../../../lib/model.js";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { TYPES } from "../../ui.jsx";
-import { cardsOf, chatsPlay, contentOf, nowOf, streamerOf, voicesOf } from "../onStage.js";
+import { cardsOf, chatsPlay, contentOf, isFilm, nowOf, streamerOf, voicesOf } from "../onStage.js";
 import { Resized } from "../useFit.js";
 import Auction from "./Auction.jsx";
 import Choice from "./Choice.jsx";
@@ -54,7 +54,7 @@ const MELTS = {
   connect: () => true,
   morph: () => true,
   fusion: () => true,
-  clip: (q, loud) => clipLadderActive(q) && (!q.values || (loud && !onlyHeard(q))),
+  clip: (q) => clipLadderActive(q) && (!q.values || isFilm(q)),
 };
 
 /**
@@ -99,7 +99,7 @@ export default function BigQuestion({ room, loud, category = "", shape, wide }) 
   const title = category || roundTitle || t(`round.${type}.label`);
   const steps = type === "hints" ? q.hints?.length : type === "connect" ? q.clues?.length : 0;
   const at = { n: Math.max(1, cards.length), total: steps };
-  const worth = now?.value > 0 && !revealed && !now.review && MELTS[type]?.(q, loud);
+  const worth = now?.value > 0 && !revealed && !now.review && MELTS[type]?.(q);
   const labels = counting
     ? [
         {

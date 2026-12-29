@@ -177,6 +177,24 @@
   stroke-width: 2;
 }
 
+/* Why there is no clip, or no picture (ClipProblem.jsx, NoPicture.jsx), where it would be. Viewers can't do anything about
+   it. */
+.qn-picture .border-dashed:is(.min-h-40, .max-w-2xl) {
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  aspect-ratio: auto;
+  border-width: 4px;
+  font-size: 2.25rem;
+  text-align: center;
+}
+.qn-picture .border-dashed.min-h-40 > p {
+  font-size: inherit;
+}
+.qn-picture .border-dashed.min-h-40 > a {
+  display: none;
+}
+
 /* below a clip that is only to be heard */
 .qn-media .qn-read {
   font-size: 2.5rem;

@@ -8,7 +8,15 @@
    Pure. Texts come out as the names they have in i18n/show/stage.js.
    ==================================================================== */
 
-import { BATCH_NATIVE_INPUT, FACE_DOWN, HOST_DEVICE, chatDevice, openCards } from "../../lib/model.js";
+import {
+  BATCH_NATIVE_INPUT,
+  FACE_DOWN,
+  HOST_DEVICE,
+  chatDevice,
+  mediaSource,
+  onlyHeard,
+  openCards,
+} from "../../lib/model.js";
 import { chatPart } from "../../lib/stream/chatRound.js";
 
 /** What `live` says about the question that is on. (It can be a moment behind `present`, or ahead of it.) */
@@ -18,6 +26,10 @@ export const nowOf = ({ present, live }) => (!live?.qKey || live.qKey === presen
     its way.) */
 export const cardsOf = ({ roundType, q }, now) =>
   openCards(roundType, q, now?.review ? Infinity : (now?.hintsShown ?? 1)).filter((one) => one !== FACE_DOWN);
+
+/** Is there something to see in a clip? (Only the sound of a file can be played backwards.) */
+export const isFilm = ({ url, audioOnly, reverse }) =>
+  !onlyHeard({ url, audioOnly }) && !(reverse && mediaSource(url)?.kind === "file");
 
 /** Changes whenever there is more (or less) to see of a question: an answer, a hint, a guess, a bid. */
 export function contentOf(present, now) {
