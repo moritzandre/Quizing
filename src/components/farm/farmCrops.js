@@ -3,13 +3,14 @@
    --------------------------------------------------------------------
    Framework-free. A round begins with seeds. Every question lets them grow,
    a right answer makes them hop, and the recap after the round is the
-   harvest: whatever is ripe jumps into the crates beside the path.
+   harvest: whatever is ripe jumps into the crates beside the path. By night
+   it does so in the light of a lantern.
 
    Nobody tells this file how many questions a round has. Phones don't hear
    about questions at all, and a TV may be switched on when half of the round
    is over. So a question brings the plants only a part of the way that is
-   left to them, and time alone makes them grow as well, only not quite until
-   they are ripe. Somebody who comes later finds them in the middle of it.
+   left to them, and time alone makes them ripe as well, only not so soon.
+   Somebody who comes later finds them in the middle of it.
 
    `plantBeds` paints (see farmPainter.js), `sow` says how a round begins,
    `tend` lets time go by, `hearInBeds` is told about the game, `drawFront`
@@ -22,11 +23,11 @@
 
 import { clamp, seeded } from "../scene/pixelTools.js";
 import { cropPicture, fruitPicture } from "./crops.js";
-import { bends, turned } from "./farmBits.js";
-import { M, inLight } from "./farmBrush.js";
+import { bends, halo, turned } from "./farmBits.js";
+import { M, inLight, lampLight, print2canvas, sheet } from "./farmBrush.js";
+import { portrait } from "./farmProps.js";
 import { isSeen, swayed } from "./farmWind.js";
 import { apartOf } from "./farmYard.js";
-import { thingPicture } from "./things.js";
 
 /** The last of the stages that crops.js has; 0 is a sprout. −1 = there is nothing to be seen. */
 const RIPE = 4;
@@ -36,9 +37,11 @@ const GROWN = { home: RIPE, midway: 2.7, sown: 0.5, bare: 0.5 };
 const PAUSE = 4;
 /** Which part of the way to ripe a question brings. */
 const QUESTION = 0.38;
-/** How far they get without questions, and how long they take for most of it (seconds). */
-const ALONE = 3.2;
-const PATIENCE = 70;
+/** So long they take for most of it without any questions (seconds): on a phone they are ripe after some four minutes. */
+const PATIENCE = 110;
+
+/** They stood here before anybody has sown anything: the wind doesn't bring them, it uncovers them. */
+const EARLY = ["sunflowerTall"];
 
 /** How many steps there are from dark to right beside a lamp: plants in the same light share their pictures. */
 const LIGHTS = 4;
@@ -80,6 +83,7 @@ function plantAt({ W, margin }, crop, x, y, stages, rnd) {
     top: y - sway[0].height + 1,
     sway,
     stages,
+    early: EARLY.includes(crop),
     phase: x * 0.045,
     late: rnd() * 0.95 - 0.6, // not all of them get up at the same time
     wave: (Math.abs(x - margin - W / 2) / W) * 0.7, // when joy reaches it
@@ -97,7 +101,7 @@ const lightStep = (scene, x, y) => Math.round(lightAt(scene, x, y - 8 * scene.k)
  *   up when it is ripe, however small it still is.
  */
 export function* plantBeds(scene) {
-  const { beds, k, W, margin, weather, colours } = scene;
+  const { beds, W, margin, colours } = scene;
   const rnd = seeded(97);
   const grown = new Map(); // the same plant in the same light is only painted once
   const plants = [];
@@ -113,17 +117,18 @@ export function* plantBeds(scene) {
   }
 
   // the crates: whatever is left of the middle goes into the left one
-  const place = crates(scene);
+  scene.crateLantern = scene.night ? yield* lanternBetween(scene) : null;
+  const inItsLight = { ...scene, lamps: scene.crateLantern?.lamps };
   scene.crates = [];
-  for (const [side, [x, y]] of place.entries()) {
+  for (const [side, place] of CRATES.entries()) {
+    const [x, y] = placeOf(scene, place);
     const own = plants.filter((p) => (p.x < margin + W / 2 ? 0 : 1) === side);
     own.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
     own.forEach((p, i) => Object.assign(p, { crate: side, turn: i / own.length }));
-    const light = lightAt(scene, x, y - 6 * k);
-    const picture = inLight(thingPicture("crate", weather), colours, light);
+    const { picture } = portrait(inItsLight, "crate", x, y);
     // what lies in it, one after the other: to the right of its middle, and up
     const kinds = new Map(own.map(({ crop }) => [crop, null]));
-    for (const crop of kinds.keys()) kinds.set(crop, inLight(fruitPicture(crop), colours, light + 0.12));
+    for (const crop of kinds.keys()) kinds.set(crop, inLight(fruitPicture(crop), colours, scene.night ? 0.62 : 0));
     const heap = own.length ? HEAP.map(([dx, up], i) => ({ dx, up, fruit: kinds.get(own[i % own.length].crop) })) : [];
     scene.crates.push({ x, y, picture, heap, n: own.length, got: 0, last: -9, late: side * 0.12 });
     yield;
@@ -148,12 +153,44 @@ const HEAP = [
   [3, 14],
 ];
 
-/** Where the crates stand at harvest time: beside the path, in front of the wagon. */
-const crates = ({ W, H, k, margin }) =>
-  [
-    [-3, 264],
-    [25, 262],
-  ].map(([x, y]) => [Math.round(margin + W / 2 + x * k), Math.round((y / 270) * H)]);
+/** Where the crates stand at harvest time: beside the path, in front of the wagon. And the lantern that comes with them. */
+const CRATES = [
+  [-3, 264],
+  [25, 262],
+];
+const LANTERN = [11, 266];
+const placeOf = ({ W, H, k, margin }, [x, y]) => [Math.round(margin + W / 2 + x * k), Math.round((y / 270) * H)];
+
+/**
+ * By night the harvest would be as dark as everything else out there. So a lantern comes down between the crates.
+ * @yields after every picture
+ * @returns {Generator<void, object>} See `crates` in plantBeds(), and: `lamps` = all lamps there are then, `ground` = the
+ *   part of the near layer that lies in its light, `glow` = what one sees of that in the air.
+ */
+function* lanternBetween(scene) {
+  const { k, floor, look, colours, lamps } = scene;
+  const [x, y] = placeOf(scene, LANTERN);
+  const wide = 56 * k;
+  const own = [
+    { x, y: y - 5, r: 40 * k, power: 0.9 },
+    { x, y: y - 1, r: wide, flat: 0.32, power: 0.85 },
+  ];
+  const all = [...lamps, ...own];
+  const { picture } = portrait({ ...scene, lamps: all }, "lantern", x, y);
+  yield;
+  // (cut out in such a way that the dots of its pattern fall into place)
+  const [left, top] = [x - wide, y - wide * 0.32].map((v) => Math.floor(v / 8) * 8);
+  const [w, h] = [Math.ceil(x + wide) - left, floor.h - top];
+  const lit = lampLight(w, h, own, left, top);
+  const piece = sheet(w, h);
+  for (let j = 0, i = 0; j < h; j++)
+    for (let n = 0; n < w; n++, i++) if (lit[i]) piece.px[i] = floor.px[(top + j) * floor.w + left + n];
+  const air = { far: look.air.near || 0, glow: lampLight(w, h, all, left, top) };
+  const ground = { x: left, y: top, picture: print2canvas(piece, colours, air) };
+  yield;
+  const crate = { heap: [], n: 1, got: 0, last: -9, late: -0.1 }; // nothing falls into it, and it is the first one there
+  return { ...crate, x, y, picture, lamps: all, ground, glow: halo(Math.round(19 * k)) };
+}
 
 /** What grows best in every season, for the harvest festival: what stands low, and what stands high. */
 const BEST = [
@@ -241,7 +278,7 @@ const stageOf = (garden, p) => clamp(Math.floor(garden.grown + p.late + 0.5), 0,
 /** Time goes by. @param {object} v The valley. @param {{t: number}} now @param {number} dt */
 export function tend(v, { t }, dt) {
   const { garden: g, plants, margin, crates } = v;
-  const alone = g.from + Math.max(0, ALONE - g.from) * (1 - Math.exp((g.sown - t) / PATIENCE));
+  const alone = g.from + (RIPE - g.from) * (1 - Math.exp((g.sown - t) / PATIENCE));
   const goal = g.harvest ? RIPE + 0.2 : Math.max(g.goal, alone);
   g.grown += (goal - g.grown) * (1 - Math.exp(-dt * (g.harvest ? 7 : 0.9)));
   for (const crate of crates) crate.got = 0;
@@ -254,8 +291,8 @@ export function tend(v, { t }, dt) {
         crate.got++;
         crate.last = Math.max(crate.last, landed);
       }
-    } else if (t > g.outAt(p.x - margin)) stage = stageOf(g, p);
-    else if (g.windy && p.stage !== undefined) continue;
+    } else if (t > g.outAt(p.x - margin) || (p.early && p.stage === undefined)) stage = stageOf(g, p);
+    else if ((p.early || g.windy) && p.stage !== undefined) continue;
     if (stage === p.stage) continue;
     // whoever sees them for the first time doesn't see them jump
     p.since = p.stage === undefined ? -9 : t;
@@ -267,10 +304,10 @@ export function tend(v, { t }, dt) {
 export function hearInBeds(v, kind, t) {
   const { garden: g } = v;
   if (kind === "advance") {
-    const goal = g.goal + (RIPE - g.goal) * QUESTION;
     // (only a TV that has tried out its sound had its harvest in the middle of a round)
+    const soFar = g.harvest ? g.goal : Math.max(g.goal, g.grown);
     if (g.harvest) v.garden = newGarden("sown", t);
-    v.garden.goal = goal;
+    v.garden.goal = soFar + (RIPE - soFar) * QUESTION;
   }
   if (kind === "correct") g.cheer = t;
   if (kind === "fanfare" && !g.harvest) g.harvest = t;
@@ -279,7 +316,7 @@ export function hearInBeds(v, kind, t) {
 /** With reduced motion nobody sees anything grow: whatever is under way is finished already. */
 export function skipAhead(v, now) {
   const { garden: g } = v;
-  g.grown = g.goal;
+  g.grown = Math.max(g.goal, g.grown);
   if (g.harvest) g.harvest = -Infinity;
   sow(v, { ...g, outAt: () => -Infinity, windy: false }, now);
 }
@@ -316,6 +353,31 @@ function drawPlant(ctx, v, g, p, now, ox, oy) {
   if (!still) crumbs(ctx, v, x, y, t - p.since, snap);
 }
 
+/**
+ * What stands beside the crates, as it looks when the lantern is there.
+ * @param {object} scene From farmPainter.js, with `crateLantern`. @param {{name: string, x: number, y: number}} thing
+ * @returns {?HTMLCanvasElement} null = its light doesn't get there
+ */
+export function byLantern(scene, { name, x, y }) {
+  const { crateLantern: lantern, k } = scene;
+  if (!lantern || Math.abs(x - lantern.x) > 48 * k) return null;
+  return portrait({ ...scene, lamps: lantern.lamps }, name, x, y).picture;
+}
+
+/** How bright the lantern between the crates is, 0 … 1: it is lit as soon as it stands there. */
+const burns = ({ garden: g, crateLantern: l }, t) =>
+  l && g.harvest ? clamp((t - g.harvest - l.late - 0.3) / 0.25, 0, 1) : 0;
+
+/** What lies in its light: the ground, below everything that stands there. */
+export function drawLitGround(ctx, v, { t }, ox, oy) {
+  const lit = burns(v, t);
+  if (!lit) return;
+  const { x, y, picture } = v.crateLantern.ground;
+  ctx.globalAlpha = lit;
+  ctx.drawImage(picture, x + ox, y + oy);
+  ctx.globalAlpha = 1;
+}
+
 /** A crate: when the harvest begins, it comes down from somewhere, and then it fills up. */
 function drawCrate(ctx, v, c, { t, snap }, ox, oy) {
   const age = t - v.garden.harvest - c.late;
@@ -347,7 +409,15 @@ function drawFruits(ctx, v, { t, snap }, ox, oy) {
 export function drawFront(ctx, v, now, ox, oy) {
   const turn = now.t * 0.7 + Math.sin(now.t * 0.31) * 0.6 + now.turned * 2;
   const { front, garden } = v.feast || v;
-  const crates = v.garden.harvest ? [...v.crates].sort((a, b) => a.y - b.y) : [];
+  const { crateLantern: lantern } = v;
+  const crates = v.garden.harvest ? [...v.crates, ...(lantern ? [lantern] : [])].sort((a, b) => a.y - b.y) : [];
+  const lit = burns(v, now.t);
+  if (lit) {
+    const { x, y, glow } = lantern;
+    ctx.globalAlpha = lit * (0.56 + 0.06 * Math.sin(now.t * 5.1) * Math.sin(now.t * 2.3));
+    ctx.drawImage(glow, x - (glow.width >> 1) + ox, y - 5 - (glow.height >> 1) + oy);
+    ctx.globalAlpha = 1;
+  }
   for (const p of front) {
     while (crates[0]?.y < p.y) drawCrate(ctx, v, crates.shift(), now, ox, oy);
     if (!isSeen(now, p.left + ox, (p.picture || p.sway[0]).width)) continue;
@@ -355,6 +425,10 @@ export function drawFront(ctx, v, now, ox, oy) {
     else {
       const picture = p.turns ? p.turns[Math.floor((turn - Math.floor(turn)) * p.turns.length)] : p.picture;
       ctx.drawImage(picture, p.left + ox, p.top + oy);
+      if (!lit || !p.lit) continue;
+      ctx.globalAlpha = lit;
+      ctx.drawImage(p.lit, p.left + ox, p.top + oy);
+      ctx.globalAlpha = 1;
     }
   }
   for (const c of crates) drawCrate(ctx, v, c, now, ox, oy);

@@ -60,12 +60,25 @@ describe("what grows in the beds", () => {
     expect(ripe(round(20).v)).toBeGreaterThan(0.8);
   });
 
-  it("grows by itself as well, for those who never hear of a question, but not until it is ripe", () => {
+  it("gets ripe by itself as well, for those who never hear of a question, but not so soon", () => {
     const v = arrived("sown");
     const t = wait(v, 60, 60);
-    expect(Math.max(...stages(v))).toBeGreaterThan(1);
-    wait(v, t, 1200, 0.5);
-    expect(ripe(v)).toBeLessThan(0.2);
+    expect(Math.max(...stages(v))).toBe(2);
+    wait(v, t, 180);
+    expect(Math.min(...stages(v))).toBeGreaterThanOrEqual(RIPE - 1);
+    expect(ripe(v)).toBeGreaterThan(0.4);
+  });
+
+  it("gets a good part further with a question, however long everybody has thought about the one before", () => {
+    for (const seconds of [10, 60, 120]) {
+      const v = arrived("sown");
+      hearInBeds(v, "advance", 60);
+      const t = wait(v, 60, seconds);
+      const { grown } = v.garden;
+      hearInBeds(v, "advance", t);
+      wait(v, t, 5);
+      expect(v.garden.grown - grown).toBeGreaterThan((RIPE - grown) * 0.3);
+    }
   });
 
   it("is in the middle of it for somebody who comes later, and doesn't jump out of the ground just then", () => {
@@ -91,6 +104,22 @@ describe("what grows in the beds", () => {
     expect(stages(same)).toEqual(before);
     wait(same, 69.5, 4);
     expect(Math.max(...stages(same))).toBeLessThan(RIPE - 1);
+  });
+
+  it("is there already, and doesn't jump out of the ground, if it has always stood there", () => {
+    for (const [how, outAt] of [["sown", () => 63], ["bare"]]) {
+      const v = beds();
+      const tall = v.plants.slice(0, 4);
+      for (const p of tall) p.early = true;
+      sow(v, newGarden(how, 60, outAt), { t: 60 });
+      for (const seconds of [0, 2]) {
+        wait(v, 60, seconds);
+        for (const p of v.plants) expect(p.stage >= 0, how).toBe(tall.includes(p));
+      }
+      expect(Math.max(...tall.map((p) => p.since))).toBeLessThan(0);
+      wait(v, 62, 3);
+      expect(Math.min(...stages(v))).toBe(0);
+    }
   });
 });
 

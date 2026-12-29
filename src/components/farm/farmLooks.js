@@ -296,7 +296,7 @@ const LOOKS = {
   snow: {
     paint: {
       ...SNOWY,
-      alp: ["#ffffff", "#e9f2fa", "#bdd4e8", "#97b9d8", "#7fa5c9", "#6b93ba"],
+      alp: ["#edf5fd", "#d5e4f3", "#a9c6e1", "#8aafd2", "#7aa0c6", "#6b93ba"],
       grass: ["#ffffff", "#f0f6fc", "#d9e8f5", "#bfd6ea", "#a0bdd8", "#7c9cbd"],
       path: ["#f4f9fd", "#dde9f4", "#c5d7e8", "#a8bfd7", "#84a0bf", "#5c7a9f"],
       leaf: ["#e9f2f8", "#c3d6e6", "#8fa9c0", "#667f98", "#4a5f78", "#2f4058"],
@@ -539,7 +539,7 @@ const LOOKS = {
         at: [
           [0, 0.93, 0.64, 0.1],
           [1, 0.42, 0.6, 0.2],
-          [1, 0.04, 0.6, 0.2],
+          [1, 0.04, 0.67, 0.2], // (lower than its twin: on a phone they meet, and would look like a hedge)
           [2, 0.46, 0.18],
         ],
         speed: 0.8,

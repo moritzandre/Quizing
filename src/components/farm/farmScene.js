@@ -61,6 +61,7 @@ let scenery = null; // {W, H, u, night}: the same object for as long as size and
 let way = null; // … and that of the ride: for a while it can still be the one with the old theme, see dusk()
 let valley = null; // on the road it may be missing: it has time until they get there
 let next = null; // the valley that is being painted, see prepare()
+let late = null; // the rehearsal of a valley that had to be there at once
 let gust = null;
 let restless = 0; // how hard the wind blows while it waits for a picture
 let party = null; // somebody has won: {feast, job, since}, see celebrate()
@@ -156,6 +157,7 @@ function change(v) {
   const { windy, how, now: atOnce } = coming;
   ({ round } = coming);
   coming = null;
+  if (v !== valley) late = null;
   if (windy) blow(valley, v);
   else {
     gust = null;
@@ -209,6 +211,10 @@ function paintAhead(atOnce) {
   if (place === "road" && way !== scenery && !ride.flying && !atOnce) return dusk();
   if (coming && valley?.night === wanted().night && coming.round === round && !gust) return change(valley);
   if (!coming && (gust || ride.flying)) return; // nothing may hold up the gust, or the ride
+  if (!coming && late) {
+    if (goOn(late, performance.now() + ASIDE)) late = null;
+    return;
+  }
   if (!coming && party) return celebrate();
   if (!coming && place === "home") return ride.prepare(scenery, performance.now() + ASIDE); // the next quiz begins there
   prepare(coming ? coming.round : round + 1);
@@ -393,12 +399,13 @@ const stage = createStage({
     if (fits) settle(valley, garden);
     else if (place === "road") {
       // there is time for it until they arrive
-      valley = null;
+      valley = late = null;
       coming = { round, how: "bare" };
     } else {
       const job = startValley(W, H, season, night);
       job.work();
       settle(job.valley, garden);
+      late = rehearse(valley);
     }
     if (party) inviteAgain();
     wear();

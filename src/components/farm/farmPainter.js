@@ -47,7 +47,7 @@ import {
   sheet,
 } from "./farmBrush.js";
 import { dressCloud, shapeCloud } from "./farmClouds.js";
-import { plantBeds } from "./farmCrops.js";
+import { byLantern, plantBeds } from "./farmCrops.js";
 import { farmhouse } from "./farmHouse.js";
 import { blades, hamlet, hill, hump, meadow, mountains, river, skyline, wood } from "./farmLand.js";
 import { lookOf } from "./farmLooks.js";
@@ -401,13 +401,19 @@ function* paintNear(scene) {
   const things = furnish(scene);
   const hang = swingFor(scene, scene.tree.swing);
   scene.lamps = night ? lampsOf(scene, things, hang) : [];
-  const light = { far: look.air.near || 0, glow: night ? lampLight(w, h, scene.lamps) : undefined };
   yield;
+  const light = { far: look.air.near || 0 };
+  for (let i = 0; i < scene.lamps.length; i += 6) {
+    light.glow = lampLight(w, h, scene.lamps.slice(i, i + 6), 0, 0, light.glow);
+    yield;
+  }
   const near = yield* layer(s, colours, light);
   const behind = { picture: yield* develop(rail, colours, { ...light, rows: [to.v(190), to.v(262)] }), y: to.v(190) };
   yield;
 
   /* what stands in the beds, and what lies around in the yard */
+  scene.floor = s;
+  scene.railing = rail;
   const front = [...(yield* plantBeds(scene))];
   if (pickets) {
     const { sheet: piece, left, top: head, y } = pickets;
@@ -430,19 +436,17 @@ function* paintNear(scene) {
     if (!t.spot) shade(ground, picture, t.x, t.y, shadeColor);
     if (t.spot === "crown") scene.stuck = { picture, x: left, y: head };
     else if (t.spot === "swing") hang.picture = picture;
-    else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture, turns });
+    else if (t.front) front.push({ x: t.x, y: t.y, left, top: head, picture, turns, lit: byLantern(scene, t) });
     else {
       const { fence } = scene;
       const inside = fence && t.x > fence.x && t.x < fence.x + fence.w; // here the pasture is behind it
       const over = inside && (t.spot ? t.spot === "well" : head < fence.y && t.y > fence.y);
       (over ? standing : ground).drawImage(picture, left, head);
     }
-    if (i % 4 === 3) yield;
+    if (i % 2) yield;
   }
   scene.front = front.sort((a, b) => a.y - b.y);
   scene.things = things;
-  scene.floor = s;
-  scene.railing = rail;
   const doll = things.find((t) => t.scarecrow);
   if (doll) {
     // both arms and the hat: no bird has ever been afraid of it

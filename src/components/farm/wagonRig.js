@@ -480,7 +480,10 @@ export function createRig(crew) {
    * ones. In the air tractor and wagon each have their own, which gets fainter and shorter the higher up they are.
    */
   const drawShades = (ctx, s, { cart, tractor }, snap) => {
-    ctx.fillStyle = "#0b1a24";
+    // (on snow every shadow is blue: a grey one would look like a strip of tar)
+    const [byDay, byNight] = s.snow ? ["#2c5596", "#0a1c50"] : ["#0b1a24", "#0b1a24"];
+    const much = s.night ? 0.42 : s.snow ? 0.38 : 0.28;
+    ctx.fillStyle = s.night ? byNight : byDay;
     const { long } = crew.plan;
     for (const [{ x, y }, from, to] of s.flight
       ? [
@@ -491,7 +494,7 @@ export function createRig(crew) {
       const middle = x + (from + to) / 2;
       const near = s.flight || s.lift > 0 ? clamp(1 - (s.road(middle) - y) / 95, 0, 1) : 1;
       if (near < 0.05) continue;
-      ctx.globalAlpha = (s.night ? 0.42 : 0.28) * near;
+      ctx.globalAlpha = much * near;
       const half = Math.round(((to - from) / 2) * (0.6 + near * 0.4));
       let run = null; // columns side by side that are equally high are drawn as one
       for (let i = -half; i < half; i++) {

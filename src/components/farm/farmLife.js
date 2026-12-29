@@ -17,7 +17,7 @@
 import { TAU, clamp, smooth } from "../scene/pixelTools.js";
 import { drawStars } from "../scene/sky.js";
 import { SAIL_STEPS } from "./farmBarn.js";
-import { drawFront } from "./farmCrops.js";
+import { drawFront, drawLitGround } from "./farmCrops.js";
 import { drawGarlands } from "./farmFeast.js";
 import { drawDisc } from "./farmSky.js";
 import { breeze, gustOf, isSeen, swayed, windAt } from "./farmWind.js";
@@ -476,6 +476,7 @@ export function drawLand(ctx, v, now, rise = 0, wagon = null) {
   if (night) {
     flicker(ctx, v.house.windows, now, ox, oy, 1);
     flicker(ctx, v.barn.windows, now, ox, oy, 2);
+    drawLitGround(ctx, v, now, ox, oy);
   }
   for (const [sx, sy] of v.hot) steam(ctx, now, sx + ox, sy + oy);
   if (v.washing) drawWashing(ctx, v, now, ox, oy);
