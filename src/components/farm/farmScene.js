@@ -80,8 +80,9 @@ const canvases = []; // where the valley is being shown, top-most last
  */
 function lookDown() {
   const canvas = canvases.at(-1);
-  const foot = parseFloat(canvas?.closest(".qn-app-bg")?.style.getPropertyValue("--qn-foot")) || 0;
-  if (!foot || !valley) return { low: 0 };
+  if (!valley || !canvas?.isConnected) return { low: 0 };
+  const foot = parseFloat(canvas.closest(".qn-app-bg")?.style.getPropertyValue("--qn-foot")) || 0;
+  if (!foot) return { low: 0 };
   const { bottom, height } = canvas.getBoundingClientRect();
   return { low: Math.max(0, ((bottom - window.innerHeight + foot) / height) * valley.H) };
 }

@@ -20,9 +20,6 @@ class BlankCanvas {
   width = 0;
   height = 0;
   style = {};
-  closest() {
-    return null; // there is no page around it
-  }
   getContext() {
     const empty = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
     const known = {
