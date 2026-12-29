@@ -170,6 +170,27 @@ describe("the chats of a show", () => {
     show.over("g/0-0", { counts: true });
     expect(show.get().names.mine.map(({ name }) => name)).toEqual(["ANNA"]);
   });
+
+  it("believe the many who have measured it, not a few who come when one of those has left", async () => {
+    const { show, clock, pass, say } = await open();
+    const seen = (behind) => String(numberAt(clock.now() - 2400 - behind * 1000));
+    show.cover("soon");
+    for (const user of "abcdef") say(`${user}:${seen(4)}`);
+    say(`a:!out x:${seen(50)} y:${seen(50)} z:${seen(50)} z:!out`);
+    pass(1);
+    const { delay, measured } = show.get().channels.mia;
+    expect([Math.floor(delay), measured]).toEqual([4, 6]);
+  });
+
+  it("don't measure anything with what they answer, whatever lies over the question", async () => {
+    const { show, clock, pass, say } = await open({ settings: { names: "asked" } });
+    const answer = numberAt(clock.now() - 5000);
+    ask(show, "g/0-0", { type: "number", questions: [{ q: "How many sheep?", answer, points: 10 }] });
+    show.cover("soon");
+    for (const user of ["anna", "ben", "cleo"]) say(`${user}:${answer}`);
+    pass(6);
+    expect(show.get()).toMatchObject({ channels: { mia: { delay: 6, measured: 0 } }, names: { mine: [], first: [] } });
+  });
 });
 
 describe("a question in front of an audience", () => {
@@ -896,6 +917,18 @@ describe("a rehearsal", () => {
     show.drop("g/0-1");
     show.rehearse(true);
     expect(show.get()).toMatchObject({ key: null, live: null }); // (what was skipped isn't asked again)
+  });
+
+  it("doesn't say how far the real stream is behind", async () => {
+    const { show, clock, pass } = await open();
+    show.rehearse(true);
+    const answer = numberAt(clock.now() + 5000); // (they type what could just as well be the number on the card)
+    ask(show, "g/0-0", { type: "number", questions: [{ q: "How many sheep?", answer, points: 10 }] });
+    show.cover("soon"); // (the host tries out all the buttons)
+    pass(30);
+    expect(show.get().channels.mia).toMatchObject({ delay: 6, measured: 0 });
+    show.rehearse(false);
+    expect(show.get().channels.mia).toMatchObject({ delay: 6, measured: 0 });
   });
 
   it("is told when there is something new to go by", async () => {

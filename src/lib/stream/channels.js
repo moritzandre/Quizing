@@ -50,10 +50,16 @@ export function openChannels(
   let link = "off";
   let lostAt = null; // since when we don't hear anything
 
+  /** What more of its viewers have said counts: a few who come late mustn't overrule a whole chat. */
+  function knownOf(login) {
+    const before = measured.get(login);
+    const { delay = null, many } = meters.get(login)?.meter ?? {};
+    return delay == null || before?.many > many ? before : { delay, many };
+  }
   /** What has been measured stays, who has done it is forgotten. (A meter can't lose a single one of them.) */
   function putAway(login) {
-    const { delay, many } = meters.get(login).meter;
-    if (delay != null) measured.set(login, { delay, many });
+    const known = knownOf(login);
+    if (known) measured.set(login, known);
     meters.delete(login);
   }
 
@@ -122,10 +128,7 @@ export function openChannels(
      * How far a stream is behind.
      * @returns {{delay: number, many: number}} in seconds, and how many of its viewers say so
      */
-    behind(login) {
-      const { delay = null, many = 0 } = meters.get(login)?.meter ?? {};
-      return delay != null ? { delay, many } : (measured.get(login) ?? { delay: BEHIND, many });
-    },
+    behind: (login) => knownOf(login) ?? { delay: BEHIND, many: meters.get(login)?.meter.many ?? 0 },
     /** @param {Array<[string, {delay: number, many: number}]>} all what `behind` has said before a reload */
     remember(all) {
       for (const [login, { delay, many }] of all)
