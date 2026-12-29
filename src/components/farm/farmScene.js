@@ -186,8 +186,8 @@ function travel({ n = 0, home, over } = {}, opens = false) {
   party = over && goal === "quiz" ? { since: now.t - FIREWORKS - 1 } : null;
   if (was === "road" || goal === "road") {
     stage.dissolve();
-    if (goal === "road") ride.wait();
-    else ride.leave();
+    ride.wait(); // if they are on their way, they don't get any further
+    if (goal !== "road") ride.leave();
     way = scenery;
     gust = null;
   }

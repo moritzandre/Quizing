@@ -279,7 +279,7 @@ export function createFlight(fx, wagon) {
       return own.ready;
     },
 
-    /** Everybody waits (again). */
+    /** Everybody waits (again). If they are on their way, it is over, and the wagon stands where it belongs. */
     wait,
 
     /** The countdown begins. */
@@ -289,9 +289,8 @@ export function createFlight(fx, wagon) {
       wagon.lands(since + LAND * 1000);
     },
 
-    /** It is over, or has been cut short. The country is let go until the next game. */
+    /** They have arrived, and the wagon comes to rest by itself. The country is let go until the next game. */
     leave() {
-      if (time() < LAND) wait();
       since = slot = trip = ahead = null;
     },
 
