@@ -11,7 +11,7 @@ const GUTTER = 28; // and between two columns
 const TALLEST = 112;
 const WIDEST = 1200;
 
-/** By the height of a row: [at least so high, a name, a score]. */
+/** By the height of a row: [at least so high, a name, a score]. (While a page finds its shape, there may be no room at all.) */
 const TYPE = [
   [98, 52, 48],
   [84, 46, 48],
@@ -20,7 +20,7 @@ const TYPE = [
   [46, 32, 32],
   [38, 28, 24],
   [30, 24, 24],
-  [0, 16, 16],
+  [-Infinity, 16, 16],
 ];
 /** By the size of a medal: the number on it. */
 const PLACE = [

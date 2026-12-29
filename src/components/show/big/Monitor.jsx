@@ -41,7 +41,7 @@ const LANES = [
   [92, 42, 40],
   [60, 38, 32],
   [44, 32, 32],
-  [0, 26, 24],
+  [-Infinity, 26, 24],
 ];
 
 /** The name of a game. There are ornaments beside it, but not where they would have to go into a second line. */

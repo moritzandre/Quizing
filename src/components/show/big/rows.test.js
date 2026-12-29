@@ -52,6 +52,10 @@ describe("the standings", () => {
     expect(columns(8, WIDE[0])).toBe(2);
     expect(columns(8, UPRIGHT[0])).toBe(1);
   });
+
+  test("where there is no room at all, nothing breaks", () => {
+    for (const h of [-120, 0, 40]) expect(rowsFor(8, { w: 380, h }, 2).name, `${h}`).toBeGreaterThan(0);
+  });
 });
 
 describe("the podium", () => {
