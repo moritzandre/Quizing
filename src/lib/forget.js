@@ -69,13 +69,23 @@ export function groupOf(key) {
   return Object.keys(MEMORY).find((group) => MEMORY[group].some(mine)) ?? "other";
 }
 
-/** Is a host signed in on this device? (Phones have a session as well, but an anonymous one.) */
-function hostIsSignedIn() {
+const read = (key) => {
   try {
-    return !!JSON.parse(window.localStorage.getItem(SESSION_KEY))?.user?.email;
+    return JSON.parse(window.localStorage.getItem(key));
   } catch {
-    return false;
+    return null;
   }
+};
+/** Is a host signed in on this device? (Phones have a session as well, but an anonymous one.) */
+const hostIsSignedIn = () => !!read(SESSION_KEY)?.user?.email;
+
+/** An open show says once a minute that it still is (lib/stream/door.js). With a bit of patience (ms): */
+const STILL_ON = 130_000;
+/** Is a show open in this browser? (What it knows about the viewers is in the storage of its own tab, which no other can
+    look into. But it goes as well when everything is deleted.) */
+function showIsOn() {
+  const { at, over } = read(`${STORAGE_PREFIX}show`) ?? {};
+  return !over && Math.abs(Date.now() - at) < STILL_ON;
 }
 
 /**
@@ -87,8 +97,10 @@ function hostIsSignedIn() {
 export async function whatIsStored() {
   const quizzes = await loadWithLegacy("quizzes", "quiznight-quizzes", []);
   const evenings = await loadJSON("leaderboard", []);
+  const groups = new Set(shelves().flatMap((shelf) => Object.keys(shelf).map(groupOf).filter(Boolean)));
+  if (showIsOn()) groups.add("show");
   return {
-    groups: new Set(shelves().flatMap((shelf) => Object.keys(shelf).map(groupOf).filter(Boolean))),
+    groups,
     quizzes: (Array.isArray(quizzes) ? quizzes : []).map(normalizeQuiz).filter(Boolean),
     game: normalizeGame(await loadJSON("game", null)),
     evenings: Array.isArray(evenings) ? evenings.length : 0,
@@ -109,12 +121,19 @@ export function beforeForgetting(letGo) {
   return () => holders.delete(letGo);
 }
 
-async function wipe() {
-  await Promise.allSettled([...holders].map(async (letGo) => letGo()));
+async function sweep() {
   // (by name, for the backends that can't be looked through)
   for (const name of Object.values(MEMORY).flat()) await storage.del(STORAGE_PREFIX + name);
   for (const key of Object.keys(LEGACY)) await storage.del(key);
   for (const shelf of shelves()) for (const key of Object.keys(shelf)) if (groupOf(key)) shelf.removeItem(key);
+}
+
+/** All of it goes at once, and again when everybody has let go: a show says goodbye first, which takes a second. */
+async function wipe() {
+  const free = Promise.allSettled([...holders].map(async (letGo) => letGo()));
+  await sweep();
+  await free;
+  await sweep();
 }
 
 /** Delete everything of ours on this device, here and in the other tabs. The page has to be loaded anew afterwards. */

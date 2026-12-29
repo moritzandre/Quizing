@@ -51,8 +51,9 @@ const whoIsHere = (guests) =>
  *   ?object, pushHostShow: Function, panel: Function, onPanel: Function}}
  *   `sealed` = this is the room of a show; `show.state` = "closed", "opening", "open", "elsewhere" (another tab of this
  *   browser has it) or "failed"; `closeShow` = leave it, but everybody keeps their place, `endShow` = nobody does, only
- *   the links stay the same; `guests` and `picture` as in `host.show` (lib/stream/payload.js), but a guest's `ready` is a
- *   text: which question they have (`readyFor` in lib/stream/buzzer.js), and before the game that their buzzer works
+ *   the links stay the same (its promise: everybody has been told); `guests` and `picture` as in `host.show`
+ *   (lib/stream/payload.js), but a guest's `ready` is a text: which question they have (`readyFor` in
+ *   lib/stream/buzzer.js), and before the game that their buzzer works
  */
 export function useDoor(room) {
   const { begin, leave, farewell, command, setParticipants, tellShow, tellRemotes, callReferee, lookAround } = room;
@@ -92,7 +93,8 @@ export function useDoor(room) {
   const pushHostShow = useCallback(
     (show) => {
       setHostShow(show);
-      tellRemotes({ show });
+      // (A mod lets guests in, but never another mod. So none of them has to know who the others are.)
+      tellRemotes({ show: show && { ...show, guests: show.guests.filter(({ role }) => role === "guest") } });
     },
     [tellRemotes],
   );
@@ -215,6 +217,7 @@ export function useDoor(room) {
     doorRef.current?.forget();
     closeShow("thanks");
     setCover(null);
+    return parting.current;
   }, [closeShow, setCover]);
 
   useEffect(() => {

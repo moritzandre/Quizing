@@ -189,6 +189,33 @@ describe("the chats of a show", () => {
     expect(show.get().names.mine.map(({ name }) => name)).toEqual(["ANNA"]);
   });
 
+  it("only name who has typed the number if it said so when they did", async () => {
+    const { show, clock, pass, say } = await open({ settings: { names: "none" } });
+    show.cover("soon");
+    say(`anna:${numberAt(clock.now() - 6400)}`);
+    show.set({ names: "asked" });
+    say(`ben:${numberAt(clock.now() - 6400)}`);
+    show.cover(null);
+    ask(show, "g/0-0", choice);
+    pass(9);
+    say("anna:C ben:C");
+    show.over("g/0-0", { counts: true });
+    expect(show.get()).toMatchObject({ channels: { mia: { measured: 2 } }, names: { mine: [{ name: "BEN" }] } });
+    expect(show.get().names.mine).toHaveLength(1);
+  });
+
+  it("don't take everything for the number that has one in it", async () => {
+    const { show, clock, pass, say } = await open({ settings: { names: "asked" } });
+    show.cover("soon");
+    const number = numberAt(clock.now() - 6400);
+    for (const said of ["min", "minuten?", "euro", "jahre", "%"]) say(`anna:${number}_${said}`);
+    pass(1);
+    expect(show.get().channels.mia).toMatchObject({ measured: 0 });
+    say(`ben:${number}! cleo:#${number}`);
+    pass(1);
+    expect(show.get().channels.mia).toMatchObject({ measured: 2 });
+  });
+
   it("believe the many who have measured it, not a few who come when one of those has left", async () => {
     const { show, clock, pass, say } = await open();
     const seen = (behind) => String(numberAt(clock.now() - 2400 - behind * 1000));

@@ -131,10 +131,12 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
       case "vote":
         return change();
       case "talk":
-        // Before the start there is a number in the picture: whoever types it wants to be part of the show. (What is typed
-        // while something is asked may be an answer, and in a rehearsal nobody sees a picture.)
-        if (card === "soon" && !table && !rehearsal && channels.measure(message, login)) audience.viewers.wish(message);
-        else audience.note(message, login);
+        // Before the start there is a number in the picture, which tells us how far behind they are. If names are only for
+        // those who ask for it, it says so there, and typing the number is asking. (What is typed while something is asked
+        // may be an answer, and in a rehearsal nobody sees a picture.)
+        if (card === "soon" && !table && !rehearsal && channels.measure(message, login)) {
+          if (settings.names === "asked") audience.viewers.wish(message);
+        } else audience.note(message, login);
         change();
     }
   }

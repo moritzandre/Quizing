@@ -93,5 +93,29 @@ export function airPage(win = window) {
   return seg === "live" || (seg === "stage" && win.parent !== win) ? seg : null;
 }
 
+/**
+ * Let a script that isn't ours do something without seeing what stands behind the #. YouTube's reads the page's whole
+ * address and sends it home with every player, and on the TV the code of the room is in it. (Nobody takes this for a way
+ * somewhere else: it is no `hashchange`, neither there nor back.)
+ * @template T
+ * @param {() => T} act has to read the address right away: afterwards it is as it was
+ * @param {Window} [win]
+ * @returns {T}
+ */
+export function withoutHash(act, win = window) {
+  const { href, pathname, search } = win.location;
+  const go = (address) => {
+    try {
+      win.history.replaceState(win.history.state, "", address);
+    } catch {} // (some browsers have enough of it after a hundred times)
+  };
+  go(pathname + search);
+  try {
+    return act();
+  } finally {
+    go(href);
+  }
+}
+
 /** The whole address that leads to a page of this app. */
 export const linkTo = (hash, { origin, pathname } = window.location) => `${origin}${pathname}${hash}`;

@@ -185,17 +185,18 @@ function App() {
   }, [loaded, atHome, showClosed, closeShow, reopenRoom]);
 
   // "Delete everything" (on the privacy page): an open room lets go first, or it would write itself down again.
+  // In a show, everybody hears the goodbye before that: nobody could ever tell them afterwards.
   // If it was pressed in another tab, this one starts anew, because it still knows what is gone.
   const { disable: closeRoom, endShow: endShowRoom } = room;
   useEffect(
     () =>
-      beforeForgetting(() => {
+      beforeForgetting(async () => {
         show?.end();
-        endShowRoom();
+        await endShowRoom();
+        closeRoom();
       }),
-    [show, endShowRoom],
+    [show, endShowRoom, closeRoom],
   );
-  useEffect(() => beforeForgetting(closeRoom), [closeRoom]);
   useEffect(() => onForgotten(() => window.location.reload()), []);
 
   useAwake(WATCHED.includes(view.name));

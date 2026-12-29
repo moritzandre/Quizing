@@ -155,10 +155,11 @@ export function createDoor(
   let snapshot = look();
   const changed = () => onChange((snapshot = look()));
   let written = 0; // when that was
-  const remember = () =>
+  const remember = (over = false) =>
     memory.write({
       v: 1,
       at: (written = now()),
+      ...(over && { over }), // (so whoever looks at it doesn't take the show for one that is still on: see forget.js)
       seed: kept.seed,
       counts: kept.counts,
       seen,
@@ -356,7 +357,7 @@ export function createDoor(
     forget() {
       people.clear();
       turnedAway.clear();
-      remember();
+      remember(true);
     },
   };
 }

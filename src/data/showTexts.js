@@ -104,7 +104,7 @@ const DE = {
       ),
       `Im Stream und in seinen Aufzeichnungen sind dein Name, deine Figur, deine Punkte und nach jeder Frage deine Antwort zu sehen. Was das Spiel sonst noch weiß: ${privacy}/shows`,
       guestChats &&
-        "Spielt dein Chat mit, steht auch dein Kanal im Bild, und du bist für deinen Chat verantwortlich. Stell dann bitte diesen Text in ein Panel unter deinem Stream und beantworte Fragen dazu:",
+        "Spielt dein Chat mit, steht er unter deinem Namen im Bild, und du bist für ihn verantwortlich. Stell dann bitte diesen Text in ein Panel unter deinem Stream und beantworte Fragen dazu:",
       guestChats && panel,
     ),
 
@@ -194,7 +194,7 @@ const EN = {
       ),
       `Your name, your character, your points and, after each question, your answer can be seen on stream and in its recordings. What else the game knows: ${privacy}/shows`,
       guestChats &&
-        "If your chat plays along, your channel is on screen as well, and you are responsible for your chat. Then please put this text into a panel below your stream, and answer questions about it:",
+        "If your chat plays along, it is on screen under your name, and you are responsible for it. Then please put this text into a panel below your stream, and answer questions about it:",
       guestChats && panel,
     ),
 

@@ -25,7 +25,8 @@ import { MAX_NAME, cleanName } from "./names.js";
 import { tidy } from "./votes.js";
 
 const COMMANDS = [
-  ["out", /^!(?:out|raus|quizstop)$/],
+  // Whoever wants out is out, also with "! out", "!raus bitte" or "!out!!". ("!raus @somebody" is meant for another bot.)
+  ["out", /^! ?(?:out|raus|quizstop)(?![\p{L}\d]| ?@)/u],
   ["in", /^!(?:in|dabei)$/],
   ["info", /^!(?:quiz|privacy|datenschutz)$/],
 ];

@@ -528,7 +528,7 @@ describe("the studio", { timeout: 60_000 }, () => {
     const text = (settings, way = "guests") => render(StudioView, setUp({ settings }, way));
     expect(text({})).toContain("Chats, ihr spielt gegeneinander und gegen uns.");
     expect(text({ guestChats: "team" })).toContain("Jeder Chat spielt für seinen Streamer.");
-    expect(text({ guestChats: "off" })).toContain("Ich frage, ihr antwortet.");
+    expect(text({ guestChats: "off" })).toContain("Ich frage, ihr antwortet im Chat.");
     expect(text({ guestChats: "off", myChat: false })).not.toContain("Zum Ansagen und Kopieren");
     expect(text({}, "chat")).toContain("Chat, ihr spielt gegen mich.");
   });
@@ -594,5 +594,16 @@ describe("the studio", { timeout: 60_000 }, () => {
     expect(says({})).toContain("Ergebnis kopieren"); // (there are viewers with points)
     // of a rehearsal there is nothing to tell
     expect(says({ game: GAME }, { rehearsal: true })).not.toContain("Ergebnis kopieren");
+  });
+
+  it("offers new links at the end: on for guests, off for mods, and only for those who were there", () => {
+    const { show, room } = setUp({}, "guests");
+    const switches = (...roles) => {
+      const studio = { snapshot: show.get(), room, guests: roles.map((role) => ({ role })), game: null, last: null };
+      const html = render(EndShow, { studio, onClose: nothing, onEnd: nothing });
+      const titles = { guest: "Nächstes Mal ein neuer Link für Gäste", helper: "Auch für Mods ein neuer" };
+      return Object.keys(titles).filter((kind) => html.includes(titles[kind]));
+    };
+    expect([switches(), switches("guest"), switches("helper", "guest")]).toEqual([[], ["guest"], ["guest", "helper"]]);
   });
 });

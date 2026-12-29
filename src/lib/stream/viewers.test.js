@@ -57,6 +57,10 @@ describe("the viewers of a show", () => {
     // (some programs put a sign behind a line that is sent twice: whoever wants to leave has to get out)
     expect(["!out \u034F", "!out \u{E0000}", "！out"].map(commandOf)).toEqual(["out", "out", "out"]);
     expect(commandOf(`!out${"\u034F".repeat(40)}`)).toBe(null); // (nobody looks through a whole line for one)
+    // Whoever thinks that they are out has to be out. To be in, which may show a name, it has to be exactly that.
+    for (const text of ["!out!", "! out", "!raus bitte", "!quizstop.", "!out pls"]) expect(commandOf(text)).toBe("out");
+    for (const text of ["!outfit", "!outro", "!rausch", "!raus @spammer", "out!", "!in!", "!in my car", "!dabei?"])
+      expect([text, commandOf(text)]).toEqual([text, null]);
   });
 
   it("can be asked to be known already", () => {

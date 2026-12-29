@@ -16,7 +16,7 @@ export const SEAT = {
     "show.seat.dice": "Surprise me",
     "show.seat.ask": "Ask to come in",
     "show.seat.data":
-      "Everybody in this show sees your name, your channel and your answers. When it ends, they are gone. Only this browser remembers you for the next time.",
+      "Your name, your character and, after each question, your answer are on screen, and so in the stream's recordings. The game itself forgets you when the show ends. Only this browser remembers you for the next time.",
     // ---- in front of the door ----
     "show.seat.notice.moment": "One moment…",
     "show.seat.notice.link": "Open your invitation once more",
@@ -78,7 +78,7 @@ export const SEAT = {
     "show.seat.set": "All set!",
     "show.seat.set.why": "Stay here, it starts by itself.",
     "show.seat.picture": "Do you stream, too?",
-    "show.seat.pictureWhy": "Then take this picture for your OBS. Your answers aren't in it.",
+    "show.seat.pictureWhy": "Then take this picture for your OBS. Your answers are only in it once a question is over.",
     "show.seat.pictureCopied": "Copied!",
     "show.seat.pictureHow":
       "In OBS: Sources, +, Browser. Paste it as the URL, width and height like your canvas. It makes no sound: your viewers hear the quiz from this page, through “Desktop Audio”. Keep the link to yourself. If you come back with another device, copy it again there.",
@@ -258,7 +258,7 @@ export const SEAT = {
     "show.seat.dice": "Würfeln",
     "show.seat.ask": "Anklopfen",
     "show.seat.data":
-      "Dein Name, dein Kanal und deine Antworten sind für alle in dieser Show zu sehen und weg, wenn sie endet. Nur dieser Browser merkt sich dich fürs nächste Mal.",
+      "Dein Name, deine Figur und nach jeder Frage deine Antwort sind im Bild, also auch in den Aufzeichnungen des Streams. Das Spiel selbst vergisst dich nach der Show. Nur dieser Browser merkt sich dich fürs nächste Mal.",
     "show.seat.notice.moment": "Einen Moment…",
     "show.seat.notice.link": "Öffne deine Einladung noch einmal",
     "show.seat.notice.link.why":
@@ -318,7 +318,8 @@ export const SEAT = {
     "show.seat.set": "Startklar!",
     "show.seat.set.why": "Bleib hier, es geht von allein los.",
     "show.seat.picture": "Streamst du auch?",
-    "show.seat.pictureWhy": "Dann nimm dieses Bild für dein OBS. Deine Antworten sind nicht drauf.",
+    "show.seat.pictureWhy":
+      "Dann nimm dieses Bild für dein OBS. Deine Antworten sind erst drauf, wenn eine Frage vorbei ist.",
     "show.seat.pictureCopied": "Kopiert!",
     "show.seat.pictureHow":
       "In OBS: Quellen, +, Browser. Als URL einfügen, Breite und Höhe wie deine Leinwand. Ton macht das Bild keinen: Deine Zuschauer hören das Quiz von dieser Seite, über „Desktop-Audio“. Behalt den Link für dich. Kommst du mit einem anderen Gerät wieder, kopier ihn dort neu.",

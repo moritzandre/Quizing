@@ -4,6 +4,10 @@
    Everything about the viewers is deleted then, so this is the last moment
    to look up who was best. The names are only in what is copied if the host
    asks for them.
+
+   The guests' link has been sent around, and somebody's browser may still
+   know it. So next time there is a new one, unless the host wants to keep
+   it. The mods' may be in the host's own OBS, so that one stays.
    ==================================================================== */
 
 import { useState } from "react";
@@ -24,7 +28,8 @@ export default function EndShow({ studio, onClose, onEnd }) {
   const { t } = useI18n();
   const { snapshot, room, guests } = studio;
   const [best, setBest] = useState(false);
-  const [renew, setRenew] = useState(false);
+  const [renew, setRenew] = useState({ guest: true, helper: false });
+  const kinds = Object.keys(renew).filter((kind) => guests.some(({ role }) => role === kind));
   // (of a rehearsal there is nothing to tell)
   const last = snapshot.rehearsal ? null : (studio.game ?? studio.last);
   const viewers = snapshot.rehearsal ? [] : snapshot.names.mine;
@@ -48,7 +53,7 @@ export default function EndShow({ studio, onClose, onEnd }) {
             variant="danger"
             className="px-5 py-2.5"
             onClick={() => {
-              if (renew) ["guest", "helper"].forEach((kind) => room.renew(kind));
+              kinds.filter((kind) => renew[kind]).forEach((kind) => room.renew(kind));
               onEnd();
             }}
           >
@@ -80,14 +85,15 @@ export default function EndShow({ studio, onClose, onEnd }) {
             </CopyButton>
           </div>
         )}
-        {guests.length > 0 && (
+        {kinds.map((kind) => (
           <Switch
-            title={t("show.studio.over.renew")}
-            how={t("show.studio.over.renew.how")}
-            on={renew}
-            onChange={setRenew}
+            key={kind}
+            title={t(`show.studio.over.renew.${kind}`)}
+            how={t(`show.studio.over.renew.${kind}.how`)}
+            on={renew[kind]}
+            onChange={(on) => setRenew((now) => ({ ...now, [kind]: on }))}
           />
-        )}
+        ))}
       </div>
     </Modal>
   );

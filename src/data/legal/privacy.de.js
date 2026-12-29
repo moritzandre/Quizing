@@ -114,10 +114,10 @@ export function privacy({ operator, database, login }) {
               {
                 group: "studio",
                 name: "Als Host einer Show: das Studio",
-                more: "Einstellungen, Links, wann dein Bild zuletzt in OBS war, die [Gäste](#/privacy/shows), die du reingelassen hast, zufällige Nummern derer, die du rausgeschickt hast, und Runden aus [Antworten deines Chats](#/privacy/viewers)",
+                more: "Einstellungen, Links, wann dein Bild zuletzt in OBS war, die [Gäste und Mods](#/privacy/shows), die du reingelassen hast, zufällige Nummern derer, die du rausgeschickt hast, und Runden aus [Antworten deines Chats](#/privacy/viewers)",
                 cells: [
-                  "damit du OBS nur einmal einrichtest und deine Gäste nach einem Neuladen noch drin sind",
-                  "bis du es löschst, Gäste und solche Runden bis zum Ende der Show; beendet sie niemand, verfallen sie nach 12 Stunden",
+                  "damit du OBS nur einmal einrichtest und nach einem Neuladen noch alle drin sind",
+                  "bis du es löschst, Gäste, Mods und solche Runden bis zum Ende der Show; beendet sie niemand, verfallen sie nach 12 Stunden",
                 ],
               },
               {
@@ -145,7 +145,7 @@ export function privacy({ operator, database, login }) {
                 more: "dein Link, eine zufällige Nummer, Name, Kanal, Figur und Einstellungen, wie weit du an der Tür gekommen bist und welche Kamera du eingeschaltet hast",
                 cells: [
                   "damit der Host dich nach einem Neuladen wiedererkennt, deine Kamera dann von allein wieder angeht und du beim nächsten Mal nichts neu eintippst",
-                  "der Link und die Kamera höchstens, bis du den Tab schließt, alles andere, bis du es löschst",
+                  "der Link, die Kamera und der Name eines Mods höchstens, bis du den Tab schließt, alles andere, bis du es löschst",
                 ],
               },
             ],
@@ -200,10 +200,10 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "Deine Antwort",
-                more: "mit deinem Namen und deiner Twitch-Nummer. Wo man Wörter tippt, gilt fast jede kurze Nachricht als eine",
+                more: "mit deinem Namen und deiner Twitch-Nummer. Wo man Wörter tippt, gilt fast jede kurze Nachricht als eine. Was am häufigsten kommt, können auch der Host und die Mods lesen, ohne Namen",
                 cells: [
                   "damit jeder nur einmal zählt, auch wenn der Stream hinterherhinkt",
-                  "bis zur Auflösung, und noch eine Frage länger",
+                  "bis zur Auflösung, und noch eine Frage länger; die letzte eines Quiz bis zum Ende der Show",
                 ],
               },
               {
@@ -216,7 +216,7 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "Wann du geschrieben hast",
-                more: "das erste und das letzte Mal, und wie weit der Stream bei dir hinterherhinkt",
+                more: "das erste und das letzte Mal, mit deiner Twitch-Nummer, und wie weit der Stream bei dir hinterherhinkt",
                 cells: [
                   "damit der Host sieht, wie viele da sind, und der Chat genug Zeit bekommt",
                   "bis zum Ende der Show",
@@ -229,7 +229,7 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "Dass du nicht mitspielen willst",
-                more: "nur deine Twitch-Nummer",
+                more: "nur deine Twitch-Nummer, und ob der Host deinen Namen ausgeblendet hatte",
                 cells: ["damit es dabei bleibt", "bis zum Ende der Show"],
               },
               {
@@ -257,17 +257,19 @@ export function privacy({ operator, database, login }) {
       title: "Was gilt für Gäste und Hosts in Shows?",
       body: [
         { h: "Als Gast" },
-        `Dein Name, deine Figur, deine Punkte und nach jeder Frage auch deine Antwort stehen im Bild, also im Stream und in seinen Aufzeichnungen, dazu dein Kanal, wenn dein Chat mitspielt, und deine Kamera, wenn du sie einschaltest.${
+        `Dein Name, deine Figur, deine Punkte und nach jeder Frage auch deine Antwort stehen im Bild, also im Stream und in seinen Aufzeichnungen, dazu deine Kamera, wenn du sie einschaltest, und dein Chat unter deinem Namen, wenn er mitspielt. Deinen Kanal sehen auch der Host und die Mods.${
           login
             ? " Hat der Host sein Twitch-Konto verbunden, kann das Spiel deinen Namen und deine Punkte auch auf seinem Kanal nennen, zum Beispiel im Chat, oder dort deinen Kanal empfehlen."
             : ""
         } Ein Spitzname reicht. Von den Zuschauern siehst du nur Summen.`,
-        "Die Räume von Shows sind verschlüsselt. Die beiden [öffentlichen Server](#/privacy/home) erfahren weiterhin die IP-Adresse deines Geräts, aber nicht, was gespielt wird. Lesen kann das nur, wer einen Link zur Show hat. Gib deinen also nicht weiter und zeig ihn nicht im Stream.",
+        "Die Räume von Shows sind verschlüsselt. Die beiden [öffentlichen Server](#/privacy/home) erfahren weiterhin die IP-Adresse deines Geräts, aber nicht, was gespielt wird. Lesen kann das nur, wer einen Link zur Show hat. Gib deinen also nicht weiter und zeig ihn nicht im Stream. Auch der Verlauf deines Browsers merkt ihn sich vielleicht.",
         "Auf dieser Seite geht deine Kamera erst an, wenn du auf den Knopf dafür drückst, und sie sendet nie Ton. Dann ist sie in jedem Stream zu sehen, der das Bild der Show zeigt: beim Host und bei Gästen, die selbst streamen. Das Bild läuft über [VDO.Ninja](#/privacy/others). Nach einem Neuladen geht sie von allein wieder an. Aus ist sie, sobald du sie ausschaltest, den Tab schließt oder der Host die Show beendet.",
         "Deine Seite misst mit, wie lange Nachrichten unterwegs sind, damit der Buzzer für alle fair ist, und der Host sieht, ob bei dir alles läuft. Beendet er die Show, vergisst sein Browser dich.",
+        { h: "Als Mod" },
+        "Deinen Namen sieht nur der Host. Er kommt nie ins Bild, und auch die anderen Mods erfahren ihn nicht. Du siehst die Lösungen vor allen anderen, die Gäste mit ihren Kanälen und was die Chats am häufigsten antworten, aber keine Namen von Zuschauern. Sonst gilt für dich dasselbe wie für Gäste: Der Raum ist verschlüsselt, dein Link ist nur für dich, und beendet der Host die Show, vergisst sein Browser dich.",
         { h: "Als Host" },
         "Für deine Show bist du verantwortlich, auch gegenüber den Leuten im Chat. Du entscheidest, welche Chats mitspielen und ob Namen im Bild stehen. Stell deshalb den Infotext aus dem Studio in ein Panel unter deinem Stream und pinn die Zeile zum Mitspielen an. Dann weiß jeder, was passiert und wie er rauskommt.",
-        "Namen von Zuschauern gehen nur in dein eigenes Sendebild, nie an Gäste oder Mods. Jeden davon kannst du jederzeit ausblenden oder vergessen lassen, und wenn du die Show beendest, sind alle gelöscht. Auf deinem Gerät bleiben nur die Einstellungen und die Links des Studios. Die Links gelten auch für spätere Shows: Ist einer in falsche Hände geraten, mach im Studio einen neuen.",
+        "Namen von Zuschauern gehen nur in dein eigenes Sendebild, nie an Gäste oder Mods. Jeden davon kannst du jederzeit ausblenden oder vergessen lassen, und wenn du die Show beendest, sind alle gelöscht. Auf deinem Gerät bleiben nur die Einstellungen und die Links des Studios. Für Gäste gibt es nach jeder Show einen neuen Link, wenn du den alten nicht behalten willst. Die anderen gelten auch für spätere Shows: Ist einer in falsche Hände geraten, mach im Studio einen neuen.",
         ...(database
           ? [
               "Die [Spielerdatenbank](#/privacy/database) bleibt in Shows aus: keine Liste von Spielern, keine Ergebnisse.",
@@ -415,7 +417,7 @@ export function privacy({ operator, database, login }) {
             ],
           },
         },
-        "In Shows laden auch das Sendebild und die Seiten der Gäste, was gerade zu sehen ist. YouTube, Spotify und fremde Ton- und Videodateien bleiben dort aus, bis der Host einen Clip im Studio einschaltet. Auch Bilder von Servern, die das Spiel nicht kennt, erscheinen dort erst, wenn der Host den Server erlaubt.",
+        "In Shows laden auch das Sendebild und die Seiten der Gäste und Mods, was gerade zu sehen ist. YouTube, Spotify und fremde Ton- und Videodateien bleiben dort aus, bis der Host einen Clip im Studio einschaltet. Auch Bilder von Servern, die das Spiel nicht kennt, erscheinen dort erst, wenn der Host den Server erlaubt.",
         "Einige der hier genannten Firmen sitzen außerhalb der EU, die meisten davon in den USA, und auch die anderen können Daten dorthin weitergeben. Großbritannien und Kanada schützen Daten nach Ansicht der EU gut genug, in den USA gilt das nur für Firmen auf [dieser Liste](https://www.dataprivacyframework.gov/list). Was die übrigen dafür tun, steht in ihren Datenschutzerklärungen.",
         "Schriften, Symbole, Musik und Geräusche bringt die Seite selbst mit. Dafür wird nichts bei Google oder sonst wem geladen.",
       ],
@@ -432,7 +434,7 @@ export function privacy({ operator, database, login }) {
       title: "Welche Rechte habe ich?",
       body: [
         "Das meiste erledigst du selbst, sofort und ohne zu fragen: [alles auf deinem Gerät löschen](#/privacy/device) und im Chat `!raus` schreiben.",
-        `Außerdem darfst du jederzeit erfahren, was über dich gespeichert ist, eine Kopie davon bekommen, es berichtigen, einschränken oder löschen lassen. Schreib dafür an ${me}.`,
+        `Außerdem darfst du jederzeit erfahren, was über dich gespeichert ist, eine Kopie davon bekommen (auf Wunsch als Datei, mit der auch andere Programme etwas anfangen können), es berichtigen, einschränken oder löschen lassen. Schreib dafür an ${me}.`,
         {
           tone: "say",
           title: "Du darfst jederzeit widersprechen.",
@@ -461,10 +463,10 @@ export function privacy({ operator, database, login }) {
                 ],
               },
               {
-                name: "Ein Chat, der mitspielt",
-                more: "und Namen im Bild",
+                name: "Eine Show",
+                more: "Gäste, Mods, Chats, die mitspielen, und Namen im Bild",
                 cells: [
-                  "das berechtigte Interesse des Streamers, mit seinem Publikum zu spielen (Art. 6 Abs. 1 Buchst. f DSGVO)",
+                  "das berechtigte Interesse des Streamers, mit ihnen und seinem Publikum zu spielen (Art. 6 Abs. 1 Buchst. f DSGVO)",
                 ],
               },
               {

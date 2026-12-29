@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Film, Play, RotateCcw } from "lucide-react";
 import { useI18n } from "../i18n/I18nProvider.jsx";
+import { withoutHash } from "../lib/address.js";
 import { isTimed } from "../lib/clipTime.js";
 import { ticking } from "../lib/ticker.js";
 import ClipControls from "./ClipControls.jsx";
@@ -151,7 +152,7 @@ export default function YouTubePlayer({
         if (cancelled || !host) return;
         const inner = document.createElement("div");
         host.appendChild(inner);
-        playerRef.current = new YT.Player(inner, {
+        const wanted = {
           videoId,
           playerVars: {
             controls: 0,
@@ -224,7 +225,8 @@ export default function YouTubePlayer({
               setFailed(true);
             },
           },
-        });
+        };
+        playerRef.current = withoutHash(() => new YT.Player(inner, wanted));
         // As soon as YouTube's script knows the video's title, it writes it on the frame, for screen readers: that's the
         // answer, long before anybody has heard a note. So whatever it writes there goes away again.
         const frame = playerRef.current.getIframe();

@@ -107,6 +107,8 @@ function openPage(more) {
     },
     open(url, name, features) {
       const win = { url, name, features, opener: page, closed: false, location: {}, close: () => (win.closed = true) };
+      win.kept = new Map(store); // (what the tab remembers, a window that it opens knows as well)
+      win.sessionStorage = { clear: () => win.kept.clear() };
       windows.push(win);
       return win;
     },
@@ -210,8 +212,10 @@ describe("the log-in", () => {
   it("takes place in a window that nobody can have prepared, and that has no hold on this page", async () => {
     // (a link can open this very page under any name, and then `open` would find it under that name)
     open();
+    store.set("quiznight.viewers", "their names");
     await logIn();
     expect(windows).toMatchObject([{ name: "_blank", opener: null }]);
+    expect([windows[0].kept.size, store.get("quiznight.viewers")]).toEqual([0, "their names"]);
   });
 
   it("only believes the answer to its own question", async () => {

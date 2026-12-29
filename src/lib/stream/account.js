@@ -313,6 +313,9 @@ export function openAccount({ clientId = CLIENT_ID, page = globalThis, every = t
     const win = page.open("about:blank", "_blank", frame(page));
     if (!win) return no("blocked");
     win.opener = null; // (and whatever is loaded in there can't lead this page anywhere)
+    try {
+      win.sessionStorage.clear(); // (it starts with a copy of what this tab remembers, the viewers' names for example)
+    } catch {}
 
     const question = secret(page.crypto);
     const verifier = secret(page.crypto);

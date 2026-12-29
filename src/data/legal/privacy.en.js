@@ -116,10 +116,10 @@ export function privacy({ operator, database, login }) {
               {
                 group: "studio",
                 name: "As the host of a show: the studio",
-                more: "settings, links, when your picture was last in OBS, the [guests](#/privacy/shows) you have let in, random numbers of those you have sent away, and rounds made of [your chat's answers](#/privacy/viewers)",
+                more: "settings, links, when your picture was last in OBS, the [guests and mods](#/privacy/shows) you have let in, random numbers of those you have sent away, and rounds made of [your chat's answers](#/privacy/viewers)",
                 cells: [
-                  "so that you set up OBS only once, and your guests are still in after a reload",
-                  "until you delete it, guests and such rounds until the show is over; if nobody ends it, they expire after 12 hours",
+                  "so that you set up OBS only once, and everybody is still in after a reload",
+                  "until you delete it, guests, mods and such rounds until the show is over; if nobody ends it, they expire after 12 hours",
                 ],
               },
               {
@@ -147,7 +147,7 @@ export function privacy({ operator, database, login }) {
                 more: "your link, a random number, name, channel, character and settings, how far you have got at the door, and which camera you have switched on",
                 cells: [
                   "so that the host recognises you after a reload, your camera then comes back on by itself, and next time you needn't type it all again",
-                  "the link and the camera until you close the tab at the latest, everything else until you delete it",
+                  "the link, the camera and a mod's name until you close the tab at the latest, everything else until you delete it",
                 ],
               },
             ],
@@ -202,10 +202,10 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "Your answer",
-                more: "with your name and your Twitch id. Where words are typed, almost any short message is taken for one",
+                more: "with your name and your Twitch id. Where words are typed, almost any short message is taken for one. The host and the mods can read the most frequent ones, without names",
                 cells: [
                   "so that everybody counts only once, even if the stream is behind",
-                  "until the answer is out, and one question longer",
+                  "until the answer is out, and one question longer; the last one of a quiz until the show is over",
                 ],
               },
               {
@@ -215,7 +215,7 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "When you wrote something",
-                more: "the first and the last time, and how far the stream is behind for you",
+                more: "the first and the last time, with your Twitch id, and how far the stream is behind for you",
                 cells: [
                   "so that the host sees how many are there, and the chat gets enough time",
                   "until the show is over",
@@ -228,7 +228,7 @@ export function privacy({ operator, database, login }) {
               },
               {
                 name: "That you don't want to play",
-                more: "only your Twitch id",
+                more: "only your Twitch id, and whether the host had hidden your name",
                 cells: ["so that it stays that way", "until the show is over"],
               },
               {
@@ -256,17 +256,19 @@ export function privacy({ operator, database, login }) {
       title: "What applies to guests and hosts of shows?",
       body: [
         { h: "As a guest" },
-        `Your name, your character, your points and, after each question, your answer are on screen, and so in the stream and its recordings, along with your channel if your chat plays, and your camera if you switch it on.${
+        `Your name, your character, your points and, after each question, your answer are on screen, and so in the stream and its recordings, along with your camera if you switch it on, and your chat under your name if it plays. The host and the mods also see your channel.${
           login
             ? " If the host has connected their Twitch account, the game may also mention your name and your points on their channel, for example in the chat, or recommend your channel there."
             : ""
         } A nickname will do. Of the viewers, you only see totals.`,
-        "The rooms of shows are encrypted. The two [public servers](#/privacy/home) still learn your device's IP address, but not what is being played. Only people with a link to the show can read that. So don't pass yours on, and don't show it in the stream.",
+        "The rooms of shows are encrypted. The two [public servers](#/privacy/home) still learn your device's IP address, but not what is being played. Only people with a link to the show can read that. So don't pass yours on, and don't show it in the stream. Your browser's history may remember it as well.",
         "On this page, your camera only goes on when you press the button for it, and it never sends any sound. Then it can be seen in every stream that shows the show's picture: the host's, and those of guests who stream as well. The picture goes through [VDO.Ninja](#/privacy/others). After a reload it comes back on by itself. It is off as soon as you switch it off, close the tab, or the host ends the show.",
         "Your page also measures how long messages take, so that the buzzer is fair for everybody, and the host sees whether everything works for you. When they end the show, their browser forgets you.",
+        { h: "As a mod" },
+        "Only the host sees your name. It never gets on screen, and the other mods don't learn it either. You see the answers before everybody else does, the guests with their channels, and what the chats answer most, but no names of viewers. Apart from that, the same goes for you as for guests: the room is encrypted, your link is for you alone, and when the host ends the show, their browser forgets you.",
         { h: "As the host" },
         "You are responsible for your show, towards the people in the chat as well. You decide which chats play along and whether names are shown on screen. So put the info text from the studio into a panel below your stream, and pin the line on how to play. Then everybody knows what is going on and how to get out.",
-        "Names of viewers only go to your own broadcast picture, never to guests or mods. You can hide any of them or have them forgotten at any time, and all of them are deleted when you end the show. Only the studio's settings and links stay on your device. The links are good for later shows as well: if one has got into the wrong hands, make a new one in the studio.",
+        "Names of viewers only go to your own broadcast picture, never to guests or mods. You can hide any of them or have them forgotten at any time, and all of them are deleted when you end the show. Only the studio's settings and links stay on your device. For guests there is a new link after every show, unless you want to keep the old one. The other links are good for later shows as well: if one has got into the wrong hands, make a new one in the studio.",
         ...(database
           ? ["The [player database](#/privacy/database) is left out of shows: no list of players, no results."]
           : []),
@@ -412,7 +414,7 @@ export function privacy({ operator, database, login }) {
             ],
           },
         },
-        "In shows, the broadcast picture and the guests' pages load whatever is on screen, too. YouTube, Spotify and other people's sound and video files stay off there until the host switches a clip on in the studio, and so do pictures from servers the game doesn't know, until the host allows the server.",
+        "In shows, the broadcast picture and the pages of guests and mods load whatever is on screen, too. YouTube, Spotify and other people's sound and video files stay off there until the host switches a clip on in the studio, and so do pictures from servers the game doesn't know, until the host allows the server.",
         "Some of the companies named here are outside the EU, most of those in the USA, and the others may pass data on there as well. In the EU's view, the United Kingdom and Canada protect data well enough; in the USA, that only goes for companies on [this list](https://www.dataprivacyframework.gov/list). What the rest do about it is in their privacy policies.",
         "Fonts, icons, music and sounds come from this page itself. Nothing is loaded from Google or anybody else for them.",
       ],
@@ -429,7 +431,7 @@ export function privacy({ operator, database, login }) {
       title: "What rights do I have?",
       body: [
         "Most of it you can do yourself, at once and without asking: [delete everything on your device](#/privacy/device), and type `!out` in the chat.",
-        `Besides, you may find out at any time what is stored about you, get a copy of it, and have it corrected, restricted or deleted. For that, write to ${me}.`,
+        `Besides, you may find out at any time what is stored about you, get a copy of it (if you like, as a file that other programs can read), and have it corrected, restricted or deleted. For that, write to ${me}.`,
         {
           tone: "say",
           title: "You may object at any time.",
@@ -456,9 +458,11 @@ export function privacy({ operator, database, login }) {
                 ],
               },
               {
-                name: "A chat that plays along",
-                more: "and names on screen",
-                cells: ["the streamer's legitimate interest in playing with their audience (Art. 6(1)(f) GDPR)"],
+                name: "A show",
+                more: "guests, mods, chats that play along, and names on screen",
+                cells: [
+                  "the streamer's legitimate interest in playing with them and their audience (Art. 6(1)(f) GDPR)",
+                ],
               },
               {
                 name: "Your camera in a show",

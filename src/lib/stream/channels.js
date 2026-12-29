@@ -20,7 +20,7 @@ import { ticking } from "../ticker.js";
 import { openChat as readChats } from "./chatLink.js";
 import { createMeter } from "./delay.js";
 import { openRehearsal as pretendChats } from "./rehearsal.js";
-import { readVote } from "./votes.js";
+import { readVote, tidy } from "./votes.js";
 
 /** So many seconds a stream is behind as long as nobody has measured it: that is enough for most viewers. */
 const BEHIND = 6;
@@ -28,6 +28,8 @@ const BEHIND = 6;
 const FURTHEST = 60;
 /** A connection that is back within this time (ms) was never gone. */
 const HICCUP = 5000;
+/** Two digits, and no word or unit beside them. */
+const ALONE = /^[^\p{L}\d%€$]*\d\d[^\p{L}\d%€$]*$/u;
 /**
  * A chat that hasn't said anything about itself yet, see `chatModes`. `tried` = its streamer has written something there,
  * and it has arrived: that is how they find out whether their viewers can be heard.
@@ -145,6 +147,8 @@ export function openChannels(
     },
     /** Has somebody typed the number that is in the picture before the start? */
     measure(message, login) {
+      // (only that. "15 min" and "20 Euro" are things that people write to each other while they wait)
+      if (!ALONE.test(tidy(message.words ?? message.text))) return false;
       const number = readVote(message, { phase: "number" });
       if (number == null) return false;
       if (!meters.has(login)) meters.set(login, { meter: createMeter(), users: new Set() });

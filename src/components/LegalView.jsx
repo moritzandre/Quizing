@@ -86,6 +86,10 @@ export default function LegalView({ name, at }) {
   const look = useCallback(() => whatIsStored().then(setStored), []);
   useEffect(() => {
     look();
+    // (another tab has put something there, or taken it away: after "delete everything" a show still says goodbye)
+    const onStorage = ({ key, oldValue, newValue }) => (key == null || oldValue == null || newValue == null) && look();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, [look]);
 
   // (before anything on the page scrolls by itself: the note that everything is deleted wants to be seen)

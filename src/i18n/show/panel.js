@@ -170,10 +170,11 @@ export const PANEL = {
     "show.panel.first.up": "on screen",
     // … and the best viewers
     "show.panel.viewers": "Top viewers",
-    "show.panel.viewers.how": "One tap on the eye, and a name stays out of the picture tonight.",
+    "show.panel.viewers.how":
+      "One tap on the eye, and a name stays out of the picture in this show. A timeout in the chat takes it out as well, with all points.",
     "show.panel.viewers.all": "Show all {n}",
     "show.panel.viewers.fewer": "Show fewer",
-    "show.panel.viewers.hide": "Hide {name} for tonight",
+    "show.panel.viewers.hide": "Hide {name} in this show",
     "show.panel.viewers.unhide": "Show {name} again",
     "show.panel.viewers.forget": "Delete {name} and their points",
     "show.panel.viewers.find": "Find a viewer",
@@ -237,6 +238,8 @@ export const PANEL = {
       "No quiz is on right now. As soon as the host starts one, you lead through it from here, too.",
     "show.panel.helper.lobbyDock": "No quiz is on right now. You start one in the studio.",
     "show.panel.helper.never": "This page knows the answers. Never show it in a stream.",
+    "show.panel.helper.names":
+      "A viewer's name in the picture that shouldn't be there? A timeout in the chat takes it out at once.",
     "show.panel.helper.neverDock":
       "This dock knows the answers. In OBS's settings (General), “Hide OBS windows from screen capture” keeps them out of the stream.",
     "show.panel.helper.neverDockPlays":
@@ -405,10 +408,11 @@ export const PANEL = {
     "show.panel.first.soon": "gleich im Bild",
     "show.panel.first.up": "im Bild",
     "show.panel.viewers": "Top-Zuschauer",
-    "show.panel.viewers.how": "Ein Tipp auf das Auge, und ein Name kommt heute nicht ins Bild.",
+    "show.panel.viewers.how":
+      "Ein Tipp auf das Auge, und ein Name kommt in dieser Show nicht ins Bild. Auch ein Timeout im Chat nimmt ihn heraus, mit allen Punkten.",
     "show.panel.viewers.all": "Alle {n} zeigen",
     "show.panel.viewers.fewer": "Weniger zeigen",
-    "show.panel.viewers.hide": "{name} für heute ausblenden",
+    "show.panel.viewers.hide": "{name} in dieser Show ausblenden",
     "show.panel.viewers.unhide": "{name} wieder zeigen",
     "show.panel.viewers.forget": "{name} mit allen Punkten löschen",
     "show.panel.viewers.find": "Zuschauer suchen",
@@ -466,6 +470,8 @@ export const PANEL = {
     "show.panel.helper.lobby": "Gerade läuft kein Quiz. Sobald der Host eins startet, führst du von hier aus mit.",
     "show.panel.helper.lobbyDock": "Gerade läuft kein Quiz. Du startest es im Studio.",
     "show.panel.helper.never": "Diese Seite kennt die Antworten. Zeig sie nie im Stream.",
+    "show.panel.helper.names":
+      "Im Bild steht ein Zuschauername, der da nicht hingehört? Ein Timeout im Chat nimmt ihn sofort heraus.",
     "show.panel.helper.neverDock":
       "Dieses Dock kennt die Antworten. In den OBS-Einstellungen (Allgemein) hält „OBS-Fenster vor Bildschirmaufnahmen verbergen“ sie aus dem Stream.",
     "show.panel.helper.neverDockPlays":

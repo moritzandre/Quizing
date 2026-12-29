@@ -61,6 +61,18 @@ describe("delete everything", () => {
     expect(gone).not.toHaveBeenCalled();
   });
 
+  it("doesn't wait for them with what is there: whoever looks meanwhile finds nothing", async () => {
+    const { beforeForgetting, forgetEverything } = await import("./forget.js");
+    let goodbye;
+    beforeForgetting(() => new Promise((said) => (goodbye = said)));
+    const done = forgetEverything();
+    await vi.waitFor(() => expect(Object.keys(local)).toEqual(["sb-other-auth-token", "quiznightmare", "recipes"]));
+    local.setItem("quiznight.show", "written down for the last time");
+    goodbye();
+    await done;
+    expect(local.getItem("quiznight.show")).toBe(null);
+  });
+
   it("reaches the other tabs, which would bring the old quizzes back", async () => {
     const other = await import("./forget.js");
     const started = new Promise((anew) => {
@@ -92,6 +104,21 @@ describe("delete everything", () => {
     ]);
     expect(quizzes.map((q) => q.title)).toEqual(["Omas Geburtstag"]);
     expect([game, evenings, host]).toEqual([null, 2, true]);
+  });
+
+  it("knows of a show that is open in another tab, for that one ends as well", async () => {
+    const { whatIsStored } = await import("./forget.js");
+    const isOn = async (now) => {
+      local["quiznight.show"] = JSON.stringify({ v: 1, ...now });
+      return (await whatIsStored()).groups.has("show");
+    };
+    const minutesAgo = (n) => ({ at: Date.now() - n * 60_000 });
+    expect(await isOn(minutesAgo(1.5))).toBe(true);
+    expect(await isOn({ ...minutesAgo(1.5), over: true })).toBe(false);
+    expect(await isOn(minutesAgo(5))).toBe(false); // (a tab that was closed doesn't say anything any more)
+    expect(await isOn({})).toBe(false);
+    tab["quiznight.viewers"] = "x"; // (this very tab)
+    expect(await isOn({})).toBe(true);
   });
 
   it("finds nothing where nothing may be stored", async () => {

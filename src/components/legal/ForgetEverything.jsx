@@ -25,7 +25,7 @@ const APART = 300;
 /** On a phone, the red button appears right under the finger: the second half of a double tap mustn't hit it (ms). */
 const READ_FIRST = 1000;
 /** What it means that they are gone isn't plain to everybody (`legal.lost.….then`). */
-const EXPLAINED = ["studio", "guest", "room", "phone", "looks"];
+const EXPLAINED = ["show", "studio", "guest", "room", "phone", "looks"];
 
 /** Everything that will be gone, one line each: what it is, and which ones, or what follows from it. */
 function losses({ groups, quizzes, game, evenings, host }, t) {
@@ -62,7 +62,7 @@ export default function ForgetEverything({ stored, onLook, database }) {
   const [asking, setAsking] = useState(false);
   const [ready, setReady] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null); // "saving" | "forgetting" (a show says goodbye first, which takes a second)
   const [done] = useState(() => !!window.history.state?.forgotten);
   const note = useRef(null);
 
@@ -103,16 +103,16 @@ export default function ForgetEverything({ stored, onLook, database }) {
     setAsking(true);
   };
   const save = async () => {
-    setBusy(true);
+    setBusy("saving");
     for (const quiz of quizzes) {
       exportQuiz(quiz);
       await new Promise((goOn) => setTimeout(goOn, APART));
     }
-    setBusy(false);
+    setBusy(null);
     setSaved(true);
   };
   const forget = async () => {
-    setBusy(true);
+    setBusy("forgetting");
     await forgetEverything();
     window.history.replaceState({ forgotten: true }, "", "#/privacy");
     window.location.reload();
@@ -131,11 +131,13 @@ export default function ForgetEverything({ stored, onLook, database }) {
           onClose={() => setAsking(false)}
           foot={
             <>
-              <Button variant="ghost" onClick={() => setAsking(false)}>
+              <Button variant="ghost" disabled={busy === "forgetting"} onClick={() => setAsking(false)}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="danger" disabled={busy || !ready} onClick={forget}>
-                {t(quizzes.length && !saved ? "legal.forget.unsaved" : "legal.forget.yes")}
+              <Button variant="danger" disabled={!!busy || !ready} onClick={forget}>
+                {busy === "forgetting"
+                  ? t("legal.forget.busy")
+                  : t(quizzes.length && !saved ? "legal.forget.unsaved" : "legal.forget.yes")}
               </Button>
             </>
           }
@@ -158,7 +160,7 @@ export default function ForgetEverything({ stored, onLook, database }) {
                 </p>
               ) : (
                 <>
-                  <Button variant="accent" className="w-full" disabled={busy} onClick={save}>
+                  <Button variant="accent" className="w-full" disabled={!!busy} onClick={save}>
                     <Download size={16} />
                     {t(`legal.forget.save.${quizzes.length === 1 ? "one" : "many"}`, { n: quizzes.length })}
                   </Button>

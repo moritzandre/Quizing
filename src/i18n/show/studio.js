@@ -165,7 +165,7 @@ export const STUDIO = {
       "Your guests could look up where such a picture is from, and some addresses give the answer away. That doesn't work with pictures you have uploaded.",
     "show.studio.servers": "Pictures from unknown servers",
     "show.studio.servers.how":
-      "Whoever runs such a server sees the internet address of everybody who loads a picture from it: yours, and those of your guests. They can also swap the picture at any time. So only allow servers you know, above all if somebody else has made the quiz.",
+      "Whoever runs such a server sees the internet address of everybody who loads a picture from it: yours, and those of your guests and mods. They can also swap the picture at any time. So only allow servers you know, above all if somebody else has made the quiz.",
     "show.studio.server": "Show pictures from {from}",
     "show.studio.server.many": "{n} pictures",
     "show.studio.server.many.one": "one picture",
@@ -335,11 +335,12 @@ export const STUDIO = {
     "show.studio.mods.in": "helps along",
 
     "show.studio.say": "To say and to copy",
-    "show.studio.say.aloud.chat": "“Chat, you play against me. Just type A, B, C or D.”",
+    "show.studio.say.aloud.chat": "“Chat, you play against me. The picture always tells you what to type.”",
     "show.studio.say.aloud.own":
-      "“Chats, you play against each other, and against us. Just type A, B, C or D in your chat.”",
-    "show.studio.say.aloud.team": "“Every chat plays for its streamer. Just type A, B, C or D in your chat.”",
-    "show.studio.say.aloud.host": "“I ask, you answer. Just type A, B, C or D in the chat.”",
+      "“Chats, you play against each other, and against us. The picture always tells you what to type in your chat.”",
+    "show.studio.say.aloud.team":
+      "“Every chat plays for its streamer. The picture always tells you what to type in your chat.”",
+    "show.studio.say.aloud.host": "“I ask, you answer in the chat. The picture always tells you what to type.”",
     "show.studio.say.number": "And before the start: “See the number in the picture? Type it, and you're on board.”",
     "show.studio.say.number.asked":
       "And before the start: “See the number in the picture? Type it, and you're on board, and your name may be on screen.”",
@@ -393,7 +394,7 @@ export const STUDIO = {
     "show.studio.best.look": "See and hide names",
     "show.studio.best.title": "Your top viewers",
     "show.studio.best.how":
-      "Press the eye, and a name stays out of the picture tonight. The points remain. Strangers have made these names up: if your screen is on stream right now, better close this.",
+      "Press the eye, and a name stays out of the picture in this show. The points remain. Strangers have made these names up: if your screen is on stream right now, better close this.",
     "show.studio.best.hide": "Hide {name}",
     "show.studio.best.show": "Show {name} again",
     "show.studio.best.forget": "Forget {name}",
@@ -444,7 +445,7 @@ export const STUDIO = {
     "show.studio.style.how": "The picture looks like this page and speaks its language.",
     "show.studio.links": "New links",
     "show.studio.links.how":
-      "The links stay the same from show to show. If one has got into the wrong hands, make a new one: the old one stops working at once. That also helps when somebody can't get in although everything is running.",
+      "The links stay the same until you make new ones. At the end of a show, the studio offers a new one for guests. If one has got into the wrong hands, change it here: the old one stops working at once. That also helps when somebody can't get in although everything is running.",
     "show.studio.links.new": "New link",
     "show.studio.links.still":
       "{name} still has the link. Make a new one, and the old one is worth nothing any more. Whoever is in stays in.",
@@ -535,8 +536,10 @@ export const STUDIO = {
     "show.studio.over.best": "Along with the top viewers",
     "show.studio.over.best.how": "In case somebody has won something. This is the last moment to look it up.",
     "show.studio.over.bestTitle": "Top viewers",
-    "show.studio.over.renew": "New links for guests and mods next time",
-    "show.studio.over.renew.how": "Then the links you have sent out are worth nothing any more.",
+    "show.studio.over.renew.guest": "A new link for guests next time",
+    "show.studio.over.renew.guest.how": "Then nobody gets back in with the one you have sent out.",
+    "show.studio.over.renew.helper": "A new one for mods as well",
+    "show.studio.over.renew.helper.how": "If you have their page in your own OBS, you have to add it there again.",
   },
 
   de: {
@@ -702,7 +705,7 @@ export const STUDIO = {
       "Deine Gäste könnten nachsehen, woher so ein Bild kommt, und manche Adresse verrät die Antwort. Bei hochgeladenen Bildern geht das nicht.",
     "show.studio.servers": "Bilder von fremden Servern",
     "show.studio.servers.how":
-      "Wer so einen Server betreibt, sieht die Internetadresse von allen, die ein Bild von dort laden: deine und die deiner Gäste. Und er kann das Bild jederzeit austauschen. Erlaub also nur Server, die du kennst, vor allem wenn jemand anders das Quiz gemacht hat.",
+      "Wer so einen Server betreibt, sieht die Internetadresse von allen, die ein Bild von dort laden: deine und die deiner Gäste und Mods. Und er kann das Bild jederzeit austauschen. Erlaub also nur Server, die du kennst, vor allem wenn jemand anders das Quiz gemacht hat.",
     "show.studio.server": "Bilder von {from} zeigen",
     "show.studio.server.many": "{n} Bilder",
     "show.studio.server.many.one": "ein Bild",
@@ -876,12 +879,12 @@ export const STUDIO = {
     "show.studio.mods.in": "hilft mit",
 
     "show.studio.say": "Zum Ansagen und Kopieren",
-    "show.studio.say.aloud.chat": "„Chat, ihr spielt gegen mich. Schreibt einfach A, B, C oder D.“",
+    "show.studio.say.aloud.chat": "„Chat, ihr spielt gegen mich. Was ihr schreiben könnt, steht immer im Bild.“",
     "show.studio.say.aloud.own":
-      "„Chats, ihr spielt gegeneinander und gegen uns. Schreibt einfach A, B, C oder D in euren Chat.“",
+      "„Chats, ihr spielt gegeneinander und gegen uns. Was ihr in euren Chat schreiben könnt, steht immer im Bild.“",
     "show.studio.say.aloud.team":
-      "„Jeder Chat spielt für seinen Streamer. Schreibt einfach A, B, C oder D in euren Chat.“",
-    "show.studio.say.aloud.host": "„Ich frage, ihr antwortet. Schreibt einfach A, B, C oder D in den Chat.“",
+      "„Jeder Chat spielt für seinen Streamer. Was ihr in euren Chat schreiben könnt, steht immer im Bild.“",
+    "show.studio.say.aloud.host": "„Ich frage, ihr antwortet im Chat. Was ihr schreiben könnt, steht immer im Bild.“",
     "show.studio.say.number": "Und vor dem Start: „Seht ihr die Zahl im Bild? Tippt sie ab, dann seid ihr an Bord.“",
     "show.studio.say.number.asked":
       "Und vor dem Start: „Seht ihr die Zahl im Bild? Tippt sie ab, dann seid ihr an Bord, und euer Name darf ins Bild.“",
@@ -936,7 +939,7 @@ export const STUDIO = {
     "show.studio.best.look": "Namen ansehen und ausblenden",
     "show.studio.best.title": "Deine Top-Zuschauer",
     "show.studio.best.how":
-      "Drück auf das Auge, und ein Name kommt heute nicht mehr ins Bild. Die Punkte bleiben. Fremde haben sich diese Namen ausgedacht: Ist dein Bildschirm gerade im Stream zu sehen, mach das hier lieber zu.",
+      "Drück auf das Auge, und ein Name kommt in dieser Show nicht mehr ins Bild. Die Punkte bleiben. Fremde haben sich diese Namen ausgedacht: Ist dein Bildschirm gerade im Stream zu sehen, mach das hier lieber zu.",
     "show.studio.best.hide": "{name} ausblenden",
     "show.studio.best.show": "{name} wieder zeigen",
     "show.studio.best.forget": "{name} vergessen",
@@ -988,7 +991,7 @@ export const STUDIO = {
     "show.studio.style.how": "Das Bild sieht aus wie diese Seite und spricht ihre Sprache.",
     "show.studio.links": "Neue Links",
     "show.studio.links.how":
-      "Die Links bleiben von Show zu Show gleich. Ist einer in falsche Hände geraten, mach einen neuen: Der alte geht dann sofort nicht mehr. Das hilft auch, wenn jemand nicht reinkommt, obwohl alles läuft.",
+      "Die Links bleiben gleich, bis du neue machst. Für Gäste bietet dir das Studio am Ende jeder Show einen neuen an. Ist einer in falsche Hände geraten, tausch ihn hier aus: Der alte geht dann sofort nicht mehr. Das hilft auch, wenn jemand nicht reinkommt, obwohl alles läuft.",
     "show.studio.links.new": "Neuer Link",
     "show.studio.links.still":
       "{name} hat noch den Link. Mach einen neuen, dann ist der alte nichts mehr wert. Wer schon drin ist, bleibt drin.",
@@ -1079,8 +1082,10 @@ export const STUDIO = {
     "show.studio.over.best": "Mit den Top-Zuschauern",
     "show.studio.over.best.how": "Falls jemand etwas gewonnen hat. Danach kannst du es nicht mehr nachsehen.",
     "show.studio.over.bestTitle": "Top-Zuschauer",
-    "show.studio.over.renew": "Nächstes Mal neue Links für Gäste und Mods",
-    "show.studio.over.renew.how": "Dann ist alles, was du verschickt hast, nichts mehr wert.",
+    "show.studio.over.renew.guest": "Nächstes Mal ein neuer Link für Gäste",
+    "show.studio.over.renew.guest.how": "Mit dem, den du verschickt hast, kommt dann niemand mehr rein.",
+    "show.studio.over.renew.helper": "Auch für Mods ein neuer",
+    "show.studio.over.renew.helper.how": "Hast du ihre Seite in deinem eigenen OBS, musst du sie dort neu hinzufügen.",
   },
 };
 

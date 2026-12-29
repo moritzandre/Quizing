@@ -275,6 +275,34 @@ describe("with people at home", () => {
     await page.leave();
   });
 
+  it("the mods are told who the guests are, but not who else is a mod", async () => {
+    const { page, room } = await evening();
+    const people = [
+      { id: "near", role: "guest" },
+      { id: "mod", role: "helper", name: "Lea" },
+    ];
+    await page.act(() => room.pushHost({ game: "on" }));
+    await page.act(() => room.pushHostShow({ guests: people, chats: [] }));
+    expect(JSON.parse(wire.last.host)).toEqual({ game: "on", show: { guests: [people[0]], chats: [] } });
+    expect(page.now.hostShow.guests).toEqual(people); // (the host's own page knows)
+    await page.act(() => room.pushHostShow(null));
+    expect(JSON.parse(wire.last.host)).toEqual({ game: "on" });
+    await page.leave();
+  });
+
+  it("the show is over when everybody has been told, and not before", async () => {
+    const { page, room } = await evening();
+    let isOver = false;
+    await page.act(() => void room.endShow().then(() => (isOver = true)));
+    expect(page.now.show.state).toBe("closed");
+    expect(JSON.parse(wire.last.state).show.cover).toEqual({ card: "thanks", until: null });
+    await wait(page, 1100);
+    expect(isOver).toBe(false);
+    await wait(page, 200);
+    expect(isOver).toBe(true);
+    await page.leave();
+  });
+
   it("after a break the buzzer opens once more, at the same moment for everybody", async () => {
     const { page, room, near, ask } = await evening();
     await ask(() => room.arm("0-0"));

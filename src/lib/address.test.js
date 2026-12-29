@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { airPage, guestPage, hashFor, isKey, linkTo, parseHash } from "./address.js";
+import { airPage, guestPage, hashFor, isKey, linkTo, parseHash, withoutHash } from "./address.js";
 
 const KEY = "aB3_-".repeat(12) + "wxyz";
 
@@ -133,6 +133,26 @@ describe("addresses", () => {
   it("never bring the host's front door into a stream", () => {
     const cutOff = tab(`#/live/${KEY.slice(0, 40)}`, { memory: { "quiznight.link.live": KEY } });
     expect(guestPage(cutOff)).toEqual({ name: "live", code: null }); // (and not the show of another evening)
+  });
+
+  it("keep to themselves which room it is while somebody else's script has a look at them", () => {
+    const page = "https://a.example/Quiz/?x=1";
+    const win = { location: new URL(`${page}#/present/ABC123`), history: { state: { n: 1 } } };
+    win.history.replaceState = (state, _title, to) => {
+      win.history.state = state;
+      win.location = new URL(to, win.location);
+    };
+    expect(withoutHash(() => win.location.href, win)).toBe(page);
+    expect(() =>
+      withoutHash(() => {
+        throw new Error("no player today");
+      }, win),
+    ).toThrow("no player today");
+    expect([win.location.href, win.history.state]).toEqual([`${page}#/present/ABC123`, { n: 1 }]);
+    win.history.replaceState = () => {
+      throw new Error("too often");
+    };
+    expect(withoutHash(() => "a player", win)).toBe("a player");
   });
 
   it("say whether a page is in a stream, without touching anything", () => {
