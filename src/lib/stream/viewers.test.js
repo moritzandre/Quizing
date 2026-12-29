@@ -53,6 +53,8 @@ describe("the viewers of a show", () => {
     const words = { "!out": "out", "!Raus ": "out", "!quizstop": "out", "!in": "in", "!dabei": "in", "!quiz": "info" };
     for (const [text, what] of Object.entries({ ...words, "!privacy": "info", "!song": null, out: null, "": null }))
       expect([text, commandOf(text)]).toEqual([text, what]);
+    // (some programs put a sign behind a line that is sent twice: whoever wants to leave has to get out)
+    expect(["!out \u034F", "!out \u{E0000}", "！out"].map(commandOf)).toEqual(["out", "out", "out"]);
   });
 
   it("can be asked to be known already", () => {

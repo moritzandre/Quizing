@@ -17,11 +17,14 @@ import { foldTyped } from "../model.js";
 import { readNumber } from "../guess.js";
 import { readCell } from "./mapGrid.js";
 
-/** One spelling for what looks alike: small letters, keycaps and circled digits as digits, nothing invisible. */
-const tidy = (s) =>
+/**
+ * One spelling for what looks alike: small letters, keycaps and circled digits as digits, and nothing that nobody sees.
+ * (Twitch refuses the same line twice within half a minute, so some programs put such a sign behind the second one.)
+ */
+export const tidy = (s) =>
   String(s ?? "")
     .normalize("NFKC")
-    .replace(/[\p{C}\u20E3\uFE0F\u115F\u1160\u2800\u3164]/gu, "")
+    .replace(/[\p{C}\p{Default_Ignorable_Code_Point}\u20E3\u2800]/gu, "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();

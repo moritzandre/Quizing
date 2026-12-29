@@ -249,6 +249,19 @@ describe("words", () => {
   });
 });
 
+it("reads a line that was sent twice, although some programs have put a sign behind it that nobody sees", () => {
+  for (const unseen of [" \u034F", " \u{E0000}"]) {
+    const twice = (asked, text) => vote(asked, `${text}${unseen}`);
+    expect(twice({ phase: "choice", options: ["Rome", "Paris"] }, "B")).toBe(1);
+    expect(twice({ phase: "choice", type: "truefalse", options: ["Wahr", "Falsch"] }, "stimmt nicht")).toBe(1);
+    expect(twice({ phase: "number" }, "4.000")).toBe(4000);
+    expect(twice({ phase: "map" }, "K7")).toBe("K7");
+    expect(twice({ phase: "buzz" }, "lol")).toBe(null);
+    expect(isRight(`Queen${unseen}`, ["Queen"])).toBe(true);
+    expect(answerKey(`Queen${unseen}`)).toBe(answerKey("queen"));
+  }
+});
+
 it("reads nothing where nothing is asked", () => {
   for (const phase of ["idle", "lobby", undefined, "constructor"]) expect(vote({ phase }, "B")).toBe(null);
 });

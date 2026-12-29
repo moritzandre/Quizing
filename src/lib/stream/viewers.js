@@ -21,6 +21,7 @@
    ==================================================================== */
 
 import { MAX_NAME, cleanName } from "./names.js";
+import { tidy } from "./votes.js";
 
 const COMMANDS = [
   ["out", /^!(?:out|raus|quizstop)$/],
@@ -37,9 +38,7 @@ const FOUND = 20;
 
 /** What a message tells the game itself: "out", "in", "info", or nothing. */
 export function commandOf(text) {
-  const said = String(text ?? "")
-    .trim()
-    .toLowerCase();
+  const said = tidy(text);
   return COMMANDS.find(([, words]) => words.test(said))?.[0] ?? null;
 }
 
