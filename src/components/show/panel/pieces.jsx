@@ -126,8 +126,8 @@ const ARMED = 3000;
 const DOUBLE_CLICK = 400;
 
 /**
- * A Button that asks back once: the first press arms it, the second one counts. Both of its texts lie on one another, so
- * it keeps its size.
+ * A Button that asks back once: the first press arms it, the second one counts. Both of its texts lie on one another,
+ * so it keeps its size.
  * @param {object} props Those of a Button, and
  * @param {() => void} props.onClick what is to be done after the second press
  * @param {string} [props.sure] what it asks

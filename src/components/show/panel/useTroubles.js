@@ -1,5 +1,5 @@
-/* What is wrong with the show right now, without what somebody has read and put away. If it goes and comes back later, it
-   is news again. */
+/* What is wrong with the show right now, without what somebody has read and put away. If it goes and comes back later,
+   it is news again. */
 
 import { useEffect } from "react";
 import { troublesOf } from "../../../lib/stream/panel.js";

@@ -46,9 +46,9 @@ const WAITS = ["connecting", "waiting", "back"];
  * Which page there is to see.
  * @param {?object} room what usePresenterRoom returns; null = the link has lost its last part
  * @param {?Step} was how far we had got in this show
- * @returns {"link"|"connecting"|"form"|"waiting"|"back"|"in"|"left"|"refused"|"out"|"old"|"over"|"offline"} "connecting"
- *   = we don't know anything yet, "back" = we have been in, and wait for the host to say so once more, "offline" = that
- *   can take long, because our own line is down
+ * @returns {"link"|"connecting"|"form"|"waiting"|"back"|"in"|"left"|"refused"|"out"|"old"|"over"|"offline"}
+ *   "connecting" = we don't know anything yet, "back" = we have been in, and wait for the host to say so once more,
+ *   "offline" = that can take long, because our own line is down
  */
 export function pageOf(room, was) {
   const isDead = room?.status === "error";

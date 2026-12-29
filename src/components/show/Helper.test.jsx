@@ -1,6 +1,6 @@
-/* A helper's whole page: in front of the door in every case there is, and behind it at every moment. There is no browser
-   here, so nothing moves and nobody can press anything. How wide the window is and what the tab remembers is said by the
-   test. */
+/* A helper's whole page: in front of the door in every case there is, and behind it at every moment. There is no
+   browser here, so nothing moves and nobody can press anything. How wide the window is and what the tab remembers is
+   said by the test. */
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,7 +70,7 @@ const ODD = ["closing", "review", "gone", "offline"].map((what) => `${what}:hint
 const STAGES = { soon: "lobby", lobby: "lobby", start: "start", launch: "start", intro: "intro", board: "board" };
 const sent = (message) => JSON.parse(JSON.stringify(message));
 
-/** What usePresenterRoom returns to a helper, made with the functions that the host's page and the room use themselves. */
+/** What usePresenterRoom returns to a helper, made with the functions that the host's page and the room use. */
 function roomAt(moment, { me, host, ...more } = {}) {
   const [what, type = "choice"] = moment.split(":");
   const stage = STAGES[what] ?? (what === "end" ? "end" : "question");

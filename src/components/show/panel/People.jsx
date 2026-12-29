@@ -83,7 +83,7 @@ function Person({ one, secs, act }) {
   );
 }
 
-/** @param {{kind: "guests"|"mods", people: object[], act: (action: string, args: object) => void}} props of `peopleOf` */
+/** @param {{kind: "guests"|"mods", people: object[], act: Function}} props `people` = some of `peopleOf` */
 export default function People({ kind, people, act }) {
   const { t } = useI18n();
   const awayFor = useAway(people);
