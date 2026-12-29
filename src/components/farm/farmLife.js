@@ -469,11 +469,11 @@ export function drawLand(ctx, v, now, rise = 0, wagon = null) {
   }
   for (const [sx, sy] of v.hot) steam(ctx, now, sx + ox, sy + oy);
   if (v.washing) drawWashing(ctx, v, now, ox, oy);
-  if (v.feast) drawGarlands(ctx, v, now, ox, oy);
   now.thaw?.(ctx, now, ox, oy);
   drawTufts(ctx, v, now, ox, oy);
   drawCrown(ctx, v, now, ox, oy);
   drawSwing(ctx, v, now, ox, oy);
+  if (v.feast) drawGarlands(ctx, v, now, ox, oy);
   if (v.fog) drawFog(ctx, v, now, "near", oy);
   if (night) drawHalos(ctx, v, now, ox, oy);
   if (wagon || v.parked) {

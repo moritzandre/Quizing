@@ -66,10 +66,11 @@ function strings({ wide, house, barn, tree, k }) {
   return [
     { from: ridge, to: barn.perches[2], sag: 13 * k, late: 0 },
     beam,
+    // right across the tree
     {
-      from: [crown.x + crown.rx * 0.7, crown.y - crown.ry * 0.25],
+      from: [crown.x - crown.rx * 0.9, crown.y + crown.ry * 0.02],
       to: [chimney[0] - 4 * k, chimney[1] + 6 * k],
-      sag: 6 * k,
+      sag: 11 * k,
       late: 0.3,
     },
   ];
