@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { keepUp } from "./keepUp.js";
+import { keepUp, startOver } from "./keepUp.js";
 
 const page = (version) => `<!doctype html><script>/* the look */</script>
 <script type="module" crossorigin src="./assets/index-${version}.js"></script>`;
@@ -45,5 +45,28 @@ describe("a picture that misses a part of itself", () => {
     await missing();
     expect(again).not.toHaveBeenCalled();
     expect(win.setTimeout).toHaveBeenCalledWith(expect.any(Function), 8500);
+  });
+});
+
+describe("a picture that has broken", () => {
+  it("is loaded again as soon as somebody answers, and never before that", async () => {
+    let now = null;
+    const { win, again } = open(() => {
+      if (now) return now;
+      throw new TypeError("Failed to fetch");
+    });
+    let look;
+    win.setInterval = (act) => ((look = act), 7);
+    win.clearInterval = vi.fn();
+    const stay = startOver(win);
+    await look();
+    now = answer("Not found", false);
+    await look();
+    expect(again).not.toHaveBeenCalled();
+    now = answer(page("A"));
+    await look();
+    expect(again).toHaveBeenCalledTimes(1);
+    stay();
+    expect(win.clearInterval).toHaveBeenCalledWith(7);
   });
 });

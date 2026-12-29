@@ -18,6 +18,13 @@ const PAUSE = 10_000;
 /** What everything begins with. The name is another one in every version. */
 const BEGINNING = /<script type="module"[^>]* src="([^"]+)"/;
 
+/** What this page's address leads to right now, whatever the browser remembers; "" if that is nothing. */
+const online = (win) =>
+  win.fetch(win.location.pathname + win.location.search, { cache: "no-cache" }).then(
+    (answer) => (answer.ok ? answer.text() : ""),
+    () => "",
+  );
+
 /**
  * Loads this page again when it can't get a part of itself because there is a newer version. (For any other reason it stays
  * as it is: without a connection, OBS would show nothing at all from then on.)
@@ -26,13 +33,19 @@ const BEGINNING = /<script type="module"[^>]* src="([^"]+)"/;
 export function keepUp(win = window) {
   const mine = win.document.querySelector("script[type=module][src]")?.getAttribute("src");
   win.addEventListener("vite:preloadError", async () => {
-    const { pathname, search } = win.location;
-    const online = await win.fetch(pathname + search, { cache: "no-cache" }).then(
-      (answer) => (answer.ok ? answer.text() : ""),
-      () => "",
-    );
-    const theirs = BEGINNING.exec(online)?.[1];
+    const theirs = BEGINNING.exec(await online(win))?.[1];
     if (!theirs || theirs === mine) return;
     win.setTimeout(() => win.location.reload(), Math.max(0, PAUSE - win.performance.now()));
   });
+}
+
+/**
+ * Loads a page again that has broken, as soon as there is an answer at its address. (Not before: a page that OBS couldn't
+ * load is gone for good. Only from version 33 on, it tries once more by itself.)
+ * @param {Window} [win]
+ * @returns {() => void} it stays as it is after all
+ */
+export function startOver(win = window) {
+  const id = win.setInterval(async () => (await online(win)) && win.location.reload(), PAUSE);
+  return () => win.clearInterval(id);
 }

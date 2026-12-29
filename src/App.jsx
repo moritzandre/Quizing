@@ -16,7 +16,7 @@ import { afterShow, clearLeftovers, clearTab, forgetGuests } from "./lib/stream/
 import { isSupabaseConfigured, backupQuiz } from "./lib/supabase.js";
 import { emitCue } from "./lib/cues.js";
 import { beforeForgetting, onForgotten } from "./lib/forget.js";
-import { keepUp } from "./lib/keepUp.js";
+import { keepUp, startOver } from "./lib/keepUp.js";
 import { DEPARTURE } from "./lib/launch.js";
 import { alwaysMove } from "./lib/still.js";
 import { uid, deepClone, str, normalizeQuiz, normalizeGame, nextNonEmpty, summarizeGame } from "./lib/model.js";
@@ -590,10 +590,7 @@ function App() {
 
 /** What is left of a page in a stream when it breaks: nothing anybody could see. It tries again, since OBS never does. */
 function LoadAgain() {
-  useEffect(() => {
-    const id = setTimeout(() => window.location.reload(), 10_000);
-    return () => clearTimeout(id);
-  }, []);
+  useEffect(() => startOver(), []);
   return null;
 }
 
