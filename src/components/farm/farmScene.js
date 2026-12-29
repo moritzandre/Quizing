@@ -67,7 +67,7 @@ const now = { t: START, snap: Math.round, cam: { x: 0, y: 0 }, gust: null, turne
 
 // and who lives here
 const residents = createResidents();
-now.pasture = (ctx, ox, oy, v) => residents.drawBack(ctx, now, v);
+now.pasture = (ctx, ox, oy, v, rise) => residents.drawBack(ctx, now, v, rise);
 now.yard = (ctx, ox, oy, v, from, to) => residents.drawYard(ctx, now, v, from, to);
 now.front = (ctx, ox, oy, v) => residents.drawAir(ctx, now, v);
 

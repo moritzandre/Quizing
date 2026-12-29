@@ -21,7 +21,7 @@
    which valley it is about; without that it is the newest one.
    ==================================================================== */
 
-import { DEPTH } from "./farmLife.js";
+import { DEPTH, RISE, nearAt } from "./farmLife.js";
 import { bit, mud } from "./residentArt.js";
 import { drawBody, stepBody } from "./residentBody.js";
 import { arrange, gather, makeWay, welcome } from "./residentCast.js";
@@ -82,8 +82,6 @@ export function createResidents() {
     }
   };
 
-  /** What has to be added to a place on a layer of the valley. */
-  const shift = (v, { snap, cam }, depth = DEPTH.near) => [snap(cam.x * depth) - v.margin, snap(cam.y * depth)];
   const of = (v) => (past && past.w.v === v ? past : now);
 
   /** Whoever the gust gets to right now. */
@@ -162,14 +160,18 @@ export function createResidents() {
      * @param {CanvasRenderingContext2D} ctx
      * @param {object} at Time and camera, see drawLand() in farmLife.js.
      * @param {object} [v] The valley, if there are two at the moment.
+     * @param {number} [rise] How much lower than usual the land lies while it comes up. The hills have less of a way.
      */
-    drawBack(ctx, at, v) {
+    drawBack(ctx, at, v, rise = 0) {
       if (!now) return;
       const { w } = of(v);
-      const { snap } = at;
-      const [ox, oy] = shift(w.v, at);
+      const { snap, cam } = at;
+      const [ox, oy] = nearAt(w.v, at);
       const [x0, x1] = w.places.pasture.open;
-      w.herds.draw(ctx, (depth) => shift(w.v, at, depth));
+      w.herds.draw(ctx, (on) => [
+        snap(cam.x * DEPTH[on]) - w.v.margin,
+        snap(cam.y * DEPTH[on] + rise * RISE[on]) - snap(rise),
+      ]);
       w.saucer.drawLight(ctx, ox, oy, snap);
       lineUp(w, "back");
       ctx.save();
@@ -192,7 +194,7 @@ export function createResidents() {
     drawYard(ctx, at, v, from = -Infinity, to = Infinity) {
       if (!now) return;
       const { w, cues } = of(v);
-      const [ox, oy] = shift(w.v, at);
+      const [ox, oy] = nearAt(w.v, at);
       const { screens } = w.places;
       const isIn = (row) => row > from && row <= to;
       if (from === -Infinity) {
@@ -228,7 +230,7 @@ export function createResidents() {
       if (!now) return;
       const { w, cues } = of(v);
       const { snap } = at;
-      const [ox, oy] = shift(w.v, at);
+      const [ox, oy] = nearAt(w.v, at);
       lineUp(w, "air");
       for (const me of line) drawBody(ctx, me, ox, oy, snap);
       const cloud = cues.cloud();

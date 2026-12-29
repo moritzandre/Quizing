@@ -25,7 +25,7 @@ import { breeze, gustOf, isSeen, swayed, windAt } from "./farmWind.js";
 /** How far each layer moves with the camera, in art pixels. */
 export const DEPTH = { sky: 1.5, clouds: 2.4, alps: 3.4, back: 5, hills: 7, near: 10 };
 /** When the land comes up from below, what is far away has less of a way than what is near: only this part of it. */
-const RISE = { alps: 0.62, back: 0.7, hills: 0.82 };
+export const RISE = { alps: 0.62, back: 0.7, hills: 0.82 };
 
 /** What has to be added to places on the near layer to find them on the screen: [x, y]. */
 export const nearAt = (v, { snap, cam }) => [snap(cam.x * DEPTH.near) - v.margin, snap(cam.y * DEPTH.near)];
@@ -378,7 +378,8 @@ const STOVE = { n: 8, every: 0.8, rise: 3.2, lean: 0.22, size: 2, alpha: 0.75 };
  * And who else is in the picture. Each of these paints something between two layers of the valley; `ox`, `oy` = what has
  * to be added to places on the near layer. While the season changes there are two valleys at once, so `v` says which one
  * it is about.
- * @property {(ctx, ox: number, oy: number, v: object) => void} [pasture] Whoever is behind the fence of the pasture.
+ * @property {(ctx, ox: number, oy: number, v: object, rise: number) => void} [pasture] Whoever is behind the fence of the
+ *   pasture, or on the hills. `rise`: how much lower than usual the land lies, see drawLand().
  * @property {(ctx, ox: number, oy: number, v: object, from: number, to: number) => void} [yard] Whoever is on this side
  *   of it: in the yard and on the path, in front of the houses and behind the beds. If the hay wagon stands there, this
  *   is called twice, for those whose feet are behind its wheels and for those in front of them: from < y <= to.
@@ -460,7 +461,7 @@ export function drawLand(ctx, v, now, rise = 0, wagon = null) {
   for (const [sx, sy] of v.house.chimneys)
     smoke(ctx, v, now, sx + ox, sy + oy, CHIMNEY[season.key] || { lean: breeze(t) * 1.4, size: 5.5, alpha: 0.72 });
   ctx.drawImage(v.near.picture, ox, oy + v.near.y);
-  now.pasture?.(ctx, ox, oy, v); // <- the residents behind the fence
+  now.pasture?.(ctx, ox, oy, v, rise); // <- the residents behind the fence
   ctx.drawImage(v.rail.picture, ox, oy + v.rail.y);
   glitter(ctx, v.glints, now, ox, oy, look.glint);
   if (night) {

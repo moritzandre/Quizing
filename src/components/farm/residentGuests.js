@@ -11,7 +11,6 @@
 import { between, clamp, oneOf, smooth } from "../scene/pixelTools.js";
 import { POSES } from "./animals.js";
 import { M } from "./farmBrush.js";
-import { DEPTH } from "./farmLife.js";
 import { bit } from "./residentArt.js";
 import { be, cast, createBody, fly, go, interrupt, isFree } from "./residentBody.js";
 import { alert, chance } from "./residentHabits.js";
@@ -327,10 +326,13 @@ function createHerds(w) {
   const { hillside, farside, floor, slopes, things, k, H } = v;
   const isMeadow = (c) => c >= M.field1 && c < M.field2 + 6;
   const start = Math.round(Math.min(...slopes[0], ...slopes[1]) - 20 * k);
-  /** The hill at the back, and the two in front of it. `half`: how much room each of them needs to both sides. */
+  /**
+   * The hill at the back, and the two in front of it. `on`: which layer that is (farmLife.js); `half`: how much room each
+   * of them needs to both sides.
+   */
   const hills = [
-    { depth: DEPTH.back, sheet: farside, hides: [hillside, floor], half: 2, names: ["sheepSpeck", "cowSpeck"] },
-    { depth: DEPTH.hills, sheet: hillside, hides: [floor], half: 3, names: ["sheepDot", "cowDot"] },
+    { on: "back", sheet: farside, hides: [hillside, floor], half: 2, names: ["sheepSpeck", "cowSpeck"] },
+    { on: "hills", sheet: hillside, hides: [floor], half: 3, names: ["sheepDot", "cowDot"] },
   ];
   /** Meadow under somebody's feet, and nothing near them that is in front of the hill, wherever the camera is. */
   const isOpen = ({ sheet, hides, half }, x, y) => {
@@ -381,10 +383,10 @@ function createHerds(w) {
           d.wait = chance(0.6) ? between(0.5, 0.9) : between(6, 18);
         }
     },
-    /** @param {(depth: number) => [number, number]} shift What has to be added to a place on a hill at that depth. */
+    /** @param {(on: string) => [number, number]} shift What has to be added to a place on that layer. */
     draw(ctx, shift) {
-      for (const { depth, dots } of hills) {
-        const [ox, oy] = shift(depth);
+      for (const { on, dots } of hills) {
+        const [ox, oy] = shift(on);
         for (const { name, x, y, i } of dots) {
           const picture = bit(name, i, night);
           ctx.drawImage(picture, x + ox - (picture.width >> 1), y + oy - picture.height + 1);
