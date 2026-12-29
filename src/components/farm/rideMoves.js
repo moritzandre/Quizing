@@ -115,7 +115,7 @@ const FARMER = [
 ];
 
 /** Where the dog waits: so far behind the wagon. */
-export const DOG_WAITS = 46;
+const DOG_WAITS = 46;
 /** It didn't expect that, runs after the wagon, and is on it before summer comes. */
 function dogAt(t) {
   const f = clamp((t - GO - 0.05) / 1.15, 0, 1);

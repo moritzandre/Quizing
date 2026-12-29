@@ -26,7 +26,7 @@
 import { makeCanvas, smooth } from "../scene/pixelTools.js";
 import { DEPTH } from "./farmLife.js";
 import { createCrowd } from "./rideCrew.js";
-import { AT_EASE, IN_SIGHT, actAt, layDrive, risen, sitsAt } from "./rideMoves.js";
+import { IN_SIGHT, actAt, layDrive, risen, sitsAt } from "./rideMoves.js";
 import { createCountry } from "./ridePainter.js";
 import { TIMES } from "./rideRoad.js";
 import { riderPictures } from "./riderArt.js";
