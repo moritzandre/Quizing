@@ -681,18 +681,18 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
   }, [buzzerOn, game.stage, game.id]);
 
   // Let the scenery know that the game moved on (a gust of wind at Christmas), and where in
-  // the quiz we are. A round's gate takes it there itself; the phones are told in any case.
+  // the quiz we are, or that it is over. A round's gate takes it there itself; the phones are told in any case.
   useEffect(() => {
     if (game.stage === "question" || game.stage === "board") emitCue("advance");
   }, [game.stage, qKey, reviewing]);
   const flewIn = useRef(false); // … or the flight to the first round has just done so
   useEffect(() => {
     if (atStart ? !launching : game.stage !== "intro" || flewIn.current)
-      emitCue("here", { n: atStart ? DEPARTURE : game.ri });
+      emitCue("here", { n: atStart ? DEPARTURE : game.ri, over: game.stage === "end" });
     flewIn.current = atStart;
     room?.setRound(atStart ? DEPARTURE : game.ri, launching);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game.ri, game.stage === "intro", atStart, launching]);
+  }, [game.ri, game.stage === "intro", game.stage === "end", atStart, launching]);
   // Who sits in the sleigh, in the rocket, or on the hay wagon, which stays here for the whole quiz.
   const crew = crewOf(game.players);
   const crewSig = JSON.stringify(crew);

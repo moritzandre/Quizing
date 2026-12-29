@@ -168,13 +168,15 @@ export default function JoinView({ code }) {
   const world = room.state?.round;
   const waiting = world === DEPARTURE; // the first round is still to come
   const launching = waiting && room.state.launch;
+  const ended = !!room.state?.ended;
   const worldRef = useRef(null);
   useEffect(() => {
     if (world == null) return;
-    const atOnce = worldRef.current == null || worldRef.current === DEPARTURE || waiting;
-    emitCue(atOnce ? "here" : "warp", { n: world });
+    const was = worldRef.current;
+    const flies = was != null && was !== DEPARTURE && was !== world && !waiting && !ended;
+    emitCue(flies ? "warp" : "here", { n: world, over: ended });
     worldRef.current = world;
-  }, [world, waiting]);
+  }, [world, waiting, ended]);
   const flew = useRef(false);
   useEffect(() => {
     if (launching) emitCue("launch");
@@ -183,7 +185,6 @@ export default function JoinView({ code }) {
   }, [launching]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The winner's phone celebrates with them.
-  const ended = !!room.state?.ended;
   const won = ended && ranked.length > 1 && leaders.includes(myEntity);
   useEffect(() => {
     if (won) playSound("win");

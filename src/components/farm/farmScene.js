@@ -15,7 +15,9 @@
           wind (farmGust.js), `here {n}` says that the quiz is there already:
           somebody has just tuned in, and the season is simply there. The hay
           wagon stands in the yard, the game makes the crops grow
-          (farmCrops.js), and `win` is the harvest festival (farmFeast.js).
+          (farmCrops.js), and at the end there is the harvest festival
+          (farmFeast.js): from `win` or `here {over: true}` on, for as long
+          as the quiz doesn't go on after all or somewhere else.
 
    The season after the current one is painted while that is still to be seen,
    a few milliseconds per frame, so that a gust can start at once. If the quiz
@@ -155,11 +157,11 @@ function change(v) {
 
 /**
  * The quiz is somewhere, or says once more where it is.
- * @param {{n?: number, home?: boolean}} [to] See `here` in lib/cues.js.
+ * @param {{n?: number, home?: boolean, over?: boolean}} [to] See `here` in lib/cues.js.
  * @param {boolean} [opens] A round begins there.
- * @returns {boolean} Whether anything has to change.
+ * @returns {boolean} Whether it is somewhere else than before.
  */
-function travel({ n = 0, home } = {}, opens = false) {
+function travel({ n = 0, home, over } = {}, opens = false) {
   const was = place;
   const goal = home ? "home" : n === DEPARTURE ? "road" : "quiz";
   const to = Math.max(0, n); // the ride ends in the spring of the first round
@@ -169,7 +171,8 @@ function travel({ n = 0, home } = {}, opens = false) {
   } else if (goal === was && to === (coming || { round }).round && (!opens || gust || coming)) return false;
 
   place = goal;
-  party = null;
+  // (whoever only gets there when it is over finds the feast in full swing)
+  party = over && goal === "quiz" ? { since: now.t - FIREWORKS - 1 } : null;
   if (was === "road" || goal === "road") {
     stage.dissolve();
     ride.wait();
@@ -285,9 +288,17 @@ function inviteAgain() {
   party = null;
   invite();
   if (!since) return;
+  skipAhead(valley, now); // the harvest was long ago
   goOn(party.job, Infinity);
   Object.assign(party, { job: null, since });
   openFeast(valley, party.feast, now, true);
+}
+
+/** From the podium back to a question: no feast after all, and in the beds something new begins to grow. */
+function resume() {
+  party = valley.feast = null;
+  stage.dissolve();
+  hearInBeds(valley, "advance", now.t);
 }
 
 /** Fireworks, and in the beds they hop for joy. */
@@ -381,18 +392,16 @@ const stage = createStage({
   react(kind, detail) {
     if (kind === "crew") ride.setCrew(detail);
     else if (kind === "here" || kind === "warp") {
-      travel(detail, kind === "warp");
+      const goes = travel(detail, kind === "warp");
       if (coming?.now) paintAhead(true); // at the end of a ride nobody waits for a picture
+      if (!goes && detail?.over) invite();
+      else if (!goes && party) resume();
     } else if (kind === "launch") {
       if (place === "road") ride.start();
     } else if (kind === "win") invite();
     else if (place === "quiz") {
-      if (kind === "advance" && party) {
-        // back from the podium to a question
-        party = valley.feast = null;
-        stage.dissolve();
-      }
-      hearInBeds(valley, kind, now.t);
+      if (kind === "advance" && party) resume();
+      else hearInBeds(valley, kind, now.t);
     }
     // somebody has just climbed up, and the wagon may have become longer
     if (kind === "crew" && place === "quiz" && !gust) stage.dissolve(0.5);
@@ -403,7 +412,8 @@ const stage = createStage({
       const goes = travel(detail);
       // nobody will see it grow
       if (goes && place === "quiz") coming.how = "midway";
-      return goes;
+      if (goes || !!detail?.over === !!party) return goes;
+      kind = party ? "advance" : "win"; // at the same place, but it goes on after all, or is over now
     }
     if (kind === "crew" && place === "road") return true;
     if (!valley || place !== "quiz") return false;
