@@ -510,8 +510,8 @@
     scale: 1;
   }
 }
+/* somebody rolls over (and stays on the ground: there are names below it) */
 .qn-air-topple {
-  transform-origin: 50% 100%;
   animation: qn-air-topple 1.2s 0.7s cubic-bezier(0.5, 0, 0.8, 0.6) both;
 }
 @keyframes qn-air-topple {
@@ -525,14 +525,12 @@
   20% {
     transform: rotate(8deg);
   }
-  72% {
-    transform: rotate(82deg);
+  72%,
+  100% {
+    transform: translateX(34px) rotate(82deg);
   }
   84% {
-    transform: rotate(70deg);
-  }
-  100% {
-    transform: rotate(82deg);
+    transform: translateX(28px) rotate(70deg);
   }
 }
 

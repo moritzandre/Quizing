@@ -8,6 +8,7 @@
    ==================================================================== */
 
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
+import { useEdition } from "../../EditionProvider.jsx";
 import { BigBuzzer } from "../../kit.jsx";
 import { shade } from "../../pixelSprites.js";
 import { Avatar } from "../../ui.jsx";
@@ -17,20 +18,23 @@ import { useFit } from "./useFit.js";
 
 /** How many speech bubbles come flying. */
 const MANY = 18;
-/** The size of the thing on the right. */
+/** The room for the thing on the right. */
 const ART = 130;
+/** The kit's buzzer is made for a thumb: 240 high, and a radish twice as much. */
+const SMALLER = { classic: 0.62, xmas: 0.62, farm: 0.33 };
 
 const LOOKS = { allWrong: "dizzy" };
 
-/** The kit's buzzer is made for a thumb: 240 across. Speech bubbles fly in from all sides and press it. */
+/** Speech bubbles fly in from all sides and press the buzzer. It ends where the band does: below are names and points. */
 function Buzzer({ color, at, picture }) {
+  const { edition } = useEdition();
   return (
-    <span className="relative block shrink-0" style={{ width: ART, height: ART }}>
+    <span className="relative block h-full shrink-0" style={{ width: ART }}>
       <span
         inert
-        className="absolute left-1/2 top-1/2 flex size-60 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+        className="absolute -inset-x-20 inset-y-0 flex items-center justify-center [clip-path:inset(-5rem_0_0)]"
       >
-        <span className="block" style={{ scale: 0.62 }}>
+        <span className="block -translate-y-3.5" style={{ scale: SMALLER[edition] }}>
           <span className="qn-air-hit block">
             <BigBuzzer color={color} label="" onClick={() => {}} />
           </span>
@@ -87,7 +91,7 @@ const Leap = ({ other, color }) => (
 
 /** Everybody agreed, and one after the other falls over. */
 const Topple = ({ color }) => (
-  <span className="flex shrink-0 items-end gap-4 self-end pb-1 pr-16">
+  <span className="flex shrink-0 items-end gap-4 self-end pb-3 pr-10">
     {[0, 1, 2].map((i) => (
       <span key={i} className="qn-air-topple" style={{ animationDelay: `${0.7 + i * 0.16}s` }}>
         <ChatFace color={color} size={76} look="dizzy" />
