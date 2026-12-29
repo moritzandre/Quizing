@@ -18,6 +18,7 @@ const PHONE = { clientWidth: 330, clientHeight: 520 };
 
 let now; // ms on the simulated clock
 let next; // what wants to be drawn next
+let resized; // tells the game that its window has another size
 let odd; // calls with a number that isn't one: a browser just draws nothing then, and nobody notices
 
 class BlankCanvas {
@@ -51,6 +52,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
+      constructor(look) {
+        resized = look;
+      }
       observe() {}
       disconnect() {}
     },
@@ -78,12 +82,13 @@ const CROWDS = {
   "ten players": people(...Array.from({ length: 10 }, (_, i) => [i * 15, (i * 37) % 60])),
 };
 
-/** @returns {number[]} the scores that were to be read at the end */
-function play([edition, name], players, parentElement) {
+/** @returns {number[]} the scores that were to be read at the end. (Halfway, the window may get `another` size.) */
+function play([edition, name], players, size, another = null) {
   const cabinet = CABINETS[edition];
   const scores = players.map((one) => one.from);
   const FRAMES = 90;
   let frame = 0;
+  const parentElement = { ...size };
   const stop = playGame(Object.assign(new BlankCanvas(), { parentElement }), cabinet.games[name], players, {
     cabinet,
     clock: () => Math.min(1, frame / (FRAMES - 15)), // (and the fireworks after that)
@@ -93,6 +98,7 @@ function play([edition, name], players, parentElement) {
   });
   for (; frame < FRAMES && next; frame++) {
     now += 80;
+    if (another && frame === FRAMES / 2) resized(Object.assign(parentElement, another));
     const draw = next;
     next = null;
     draw(now);
@@ -114,5 +120,11 @@ describe.each(GAMES)("%s: %s", { timeout: 60_000 }, (...game) => {
       expect(play(game, players, size)).toEqual(players.map((one) => one.to));
       expect(odd.slice(0, 3)).toEqual([]);
     }
+  });
+
+  it("goes on when somebody turns their phone in the middle of it", () => {
+    const players = CROWDS["ten players"];
+    expect(play(game, players, PHONE, TV)).toEqual(players.map((one) => one.to));
+    expect(odd.slice(0, 3)).toEqual([]);
   });
 });
