@@ -94,6 +94,33 @@
       0 0 0.6em var(--qn-haze);
   }
 }
+/* The label below the app's name is tiny, and depending on the window the moon or a cloud is right behind it. So its
+   letters have an edge around them as well. */
+.farm h1 + p {
+  text-shadow:
+    1px 0 var(--qn-haze),
+    -1px 0 var(--qn-haze),
+    0 1px var(--qn-haze),
+    0 -1px var(--qn-haze),
+    0 0 0.6em var(--qn-haze),
+    0 0 1.2em var(--qn-haze);
+}
+
+/* ---- the answers that weren't it ----
+   In front of a plain sky they may fade away altogether. Here a front door, hay and the faces of all players would come
+   through, and nobody could read any more what else there was to choose from. So their ground stays, and only what is
+   written on it turns pale. */
+.farm .qn-lost {
+  opacity: 1;
+  background-color: var(--color-stone-100);
+}
+.farm.dark .qn-lost {
+  background-color: var(--color-stone-900);
+}
+.farm .qn-lost > * {
+  opacity: 0.68;
+  transition: opacity 0.5s;
+}
 
 /* ---- the label on the giant radish (RadishBuzzer.jsx) ----
    It beckons like the others, but by changing its colour: it can be read at every moment. */

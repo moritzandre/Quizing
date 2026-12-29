@@ -2179,7 +2179,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                 className={`relative overflow-hidden rounded-2xl border bg-white px-4 py-3 text-left transition duration-500 dark:bg-stone-900 ${
                   won
                     ? "qn-win border-rose-400 dark:border-rose-500/50"
-                    : `border-stone-200 dark:border-stone-800 ${game.revealed ? "scale-[0.97] opacity-60" : ""}`
+                    : `border-stone-200 dark:border-stone-800 ${game.revealed ? "qn-lost scale-[0.97] opacity-60" : ""}`
                 }`}
               >
                 <div
@@ -2237,7 +2237,7 @@ export default function PlayView({ game: saved, setGame, onExit, room }) {
                 className={`flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition duration-500 ${
                   isCorrect
                     ? "qn-win border-emerald-400 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10"
-                    : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${game.revealed ? "scale-95 opacity-60" : ""}`
+                    : `border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-900 ${game.revealed ? "qn-lost scale-95 opacity-60" : ""}`
                 }`}
               >
                 {!binary && (
