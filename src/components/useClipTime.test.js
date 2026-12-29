@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LEAD } from "../lib/clipTime.js";
+import NativeMediaPlayer from "./NativeMediaPlayer.jsx";
 import YouTubePlayer from "./YouTubePlayer.jsx";
 import { using } from "./noPage.js";
 import useClipTime from "./useClipTime.js";
@@ -127,6 +128,32 @@ describe("a player", () => {
     await one.change({ transport: null });
     expect([...clicked]).toEqual([]);
   });
+});
+
+it("a file sounds when it moves, and not when the browser says that it plays", async () => {
+  const onHeard = vi.fn();
+  const file = { currentTime: 0, duration: 30, play: async () => {}, pause: () => {} };
+  let element;
+  const { change, wait } = await page(
+    (now) => {
+      const { type: FilePlayer, props } = NativeMediaPlayer({ url: "a.mp3", cover: {}, onHeard, ...now });
+      element = FilePlayer(props).props.children[0].props;
+      element.ref.current = file;
+    },
+    { transport: { n: 1, action: "play", at: null, pos: 0, t: NOW } },
+  );
+  setTimeout(() => (element.onPlay(), element.onPlaying()));
+  await wait(700); // (on a busy computer)
+  expect(onHeard).not.toHaveBeenCalled();
+  file.currentTime = 0.02;
+  await wait(20);
+  expect(onHeard.mock.calls).toEqual([[30, 0.72]]); // (and at once it is where the others are)
+
+  setTimeout(() => element.onPause());
+  await wait(1000);
+  await change({ transport: { n: 2, action: "play", at: null } });
+  element.onPlaying();
+  expect(onHeard).toHaveBeenCalledTimes(2); // (in a living room it is as good as that)
 });
 
 describe("a clip of YouTube", () => {

@@ -35,8 +35,8 @@ const SHORT = 4;
 const SILENCE = 1500;
 /** So near to its end (s) a player that is silent has simply come to it. */
 const NEARLY = 0.3;
-/** Whoever joins in the middle is looked at again so long (ms) after they have begun. Only then it shows how long that took:
-    a file says that it plays before anything moves. (Whoever begins with all the others is as late as they are.) */
+/** Whoever joins in the middle is looked at so long (ms) after they have begun, and not at once: on a page that is still
+    loading, what has just begun easily stands still once more. */
 const JOINED = 300;
 
 /** Whether everybody is to be at the same place at the same time. */

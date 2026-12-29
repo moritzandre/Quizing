@@ -151,9 +151,18 @@ function FilePlayer({
     const el = ref.current;
     if (el && !el.paused && trim.current.hi != null && el.currentTime >= trim.current.hi) el.pause();
   }, []);
+  // And where it begins as well: the browser says that it plays before anything moves, on a busy computer much earlier.
+  const still = useRef(null); // where it stands until it does
+  const onPlaying = () => (timed ? (still.current = ref.current.currentTime) : heard());
   useEffect(() => {
     if (!playing) return;
-    if (timed) return ticking(20, stopAtEnd);
+    if (timed)
+      return ticking(20, () => {
+        stopAtEnd();
+        if (still.current == null || !ref.current || ref.current.currentTime === still.current) return;
+        still.current = null;
+        heard();
+      });
     let raf = 0;
     const look = () => {
       stopAtEnd();
@@ -161,7 +170,7 @@ function FilePlayer({
     };
     raf = requestAnimationFrame(look);
     return () => cancelAnimationFrame(raf);
-  }, [playing, timed, stopAtEnd]);
+  }, [playing, timed, stopAtEnd, heard]);
 
   if (failed)
     return (
@@ -182,7 +191,7 @@ function FilePlayer({
       onPlay={() => setPlaying(true)}
       onPause={() => setPlaying(false)}
       onEnded={() => setPlaying(false)}
-      onPlaying={heard}
+      onPlaying={onPlaying}
       onCanPlay={there}
       onSuspend={onIdle}
       onError={() => setFailed(true)}
