@@ -14,7 +14,7 @@ import { RECAP_VARIANTS, recapStory } from "../../../lib/model.js";
 import { Confetti } from "../../kit.jsx";
 import { playTime, rankRecap } from "../../recap/recapShared.js";
 import Swap from "../../Swap.jsx";
-import { streamerOf } from "../onStage.js";
+import { standingsOf } from "../onStage.js";
 import Monitor from "./Monitor.jsx";
 import Ranking from "./Ranking.jsx";
 import Sign, { SIGN } from "./Sign.jsx";
@@ -50,10 +50,9 @@ const placeBy = (entities, key) => (one) => entities.filter((other) => other[key
  */
 export default function Recap({ room, space, smaller = 1 }) {
   const { t } = useI18n();
-  const { recapVariant: variant, recapRound: round, recapTotal: total, recapFrom, standings } = room.live;
-  const entities = standings.map((one) => ({
+  const { recapVariant: variant, recapRound: round, recapTotal: total, recapFrom } = room.live;
+  const entities = standingsOf(room).map((one) => ({
     ...one,
-    streamer: streamerOf(room, one),
     from: recapFrom?.[one.id] ?? one.score,
     to: one.score,
   }));

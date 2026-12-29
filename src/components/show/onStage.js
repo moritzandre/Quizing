@@ -62,6 +62,10 @@ export const streamerOf = ({ show }, chat) =>
   show?.cast.find((one) => !one.chat && one.name && chatDevice(one.channel) === chat.id && chat.name.includes(one.name))
     ?.name ?? null;
 
+/** The standings, and whose each chat is (`streamer`). Next to its face, a sign and "Mara" say as much as "Mara's chat". */
+export const standingsOf = (room) =>
+  (room.live?.standings ?? []).map((one) => ({ ...one, streamer: streamerOf(room, one) }));
+
 /** What a chat does in a round that isn't about what stands in front of the options: `show.stage.chat.<…>`. */
 const CHAT_DOES = {
   truefalse: "truefalse",

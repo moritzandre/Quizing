@@ -33,6 +33,7 @@ const by = (table, px) => table.find(([least]) => px >= least);
 /** Nobody has to look for a second column as long as the names in one are so large. */
 const FINE = 42;
 /** Eleven letters of a name have room in a line, … */
+const LETTERS = 11;
 const LINE = 5.6; // em
 /** … and what a round has brought takes up so much beside its score. */
 const NEWS = 300;
@@ -61,6 +62,7 @@ function lay(n, cols, { w, h }, digits) {
     medal,
     place: by(PLACE, medal)[1],
     face,
+    letters: Math.floor((besides(score) / name / LINE) * LETTERS),
     roomy: besides(score) - NEWS > name * LINE,
     w: cols * width + (cols - 1) * GUTTER,
     h: rows * step - gap,
@@ -73,9 +75,10 @@ function lay(n, cols, { w, h }, digits) {
  * @param {{w: number, h: number}} space for all of them
  * @param {number} digits so many has the longest score
  * @returns {{high: number, width: number, name: number, score: number, medal: number, place: number, face: number,
- *   roomy: boolean, w: number, h: number, at: (i: number) => {x: number, y: number}}} a row: its height and width, the
- *   type of a name and of the score, the medal and the type on it, the avatar; `roomy` = there is room beside the score
- *   for what a round has brought; `w` and `h` = all of them together; `at` = where the i-th one is
+ *   letters: number, roomy: boolean, w: number, h: number, at: (i: number) => {x: number, y: number}}} a row: its height
+ *   and width, the type of a name and of the score, the medal and the type on it, the avatar; `letters` = a name may have
+ *   so many before it gets smaller; `roomy` = there is room beside the score for what a round has brought; `w` and `h` =
+ *   all of them together; `at` = where the i-th one is
  */
 export function rowsFor(n, space, digits) {
   const [one, two] = [1, 2].map((cols) => lay(n, cols, space, digits));

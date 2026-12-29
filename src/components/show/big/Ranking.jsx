@@ -51,9 +51,9 @@ function Gain({ gain, climbed }) {
 
 /**
  * @param {object} props
- * @param {Array<{id: string, name: string, score: number, color?: string, emoji?: string, gain?: number,
- *   climbed?: number, best?: boolean}>} props.standings the last three only at the end of a recap: what the round has
- *   brought, how many places, and whether nobody got more
+ * @param {Array<{id: string, name: string, streamer?: ?string, score: number, color?: string, emoji?: string,
+ *   gain?: number, climbed?: number, best?: boolean}>} props.standings see standingsOf; the last three only at the end of
+ *   a recap: what the round has brought, how many places, and whether nobody got more
  * @param {{w: number, h: number}} props.space for all of it, in pixels on the screen
  * @param {number} [props.skip] so many from the top are to be seen elsewhere
  */
@@ -68,7 +68,12 @@ export default function Ranking({ standings, space, skip = 0 }) {
     before.current = Object.fromEntries(shown.map((one) => [one.id, one.score]));
   });
   if (!shown.length) return null;
-  const { high, width, name, score, medal, place, face, roomy, w, h, at } = rowsFor(shown.length, space, digits);
+  const { high, width, name, score, medal, place, face, letters, roomy, w, h, at } = rowsFor(
+    shown.length,
+    space,
+    digits,
+  );
+  const brief = shown.some((one) => one.streamer && one.name.length > letters);
   const small = rem(Math.min(32, score - 8)); // the pixel type of what stands beside a score, or below it
   return (
     <div className="relative mx-auto shrink-0" style={{ width: rem(w), height: rem(h) }}>
@@ -98,7 +103,8 @@ export default function Ranking({ standings, space, skip = 0 }) {
               {one.gain == null && <ScoreGain value={one.score} className="right-6 top-0 text-[2.5rem]" />}
               <div className="flex min-w-0 flex-1 flex-col self-stretch">
                 <Name
-                  text={one.name}
+                  text={(brief && one.streamer) || one.name}
+                  chat={brief && !!one.streamer}
                   most={name}
                   after={
                     one.best && (

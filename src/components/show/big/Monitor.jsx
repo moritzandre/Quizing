@@ -8,7 +8,7 @@
    ==================================================================== */
 
 import { useEffect, useRef } from "react";
-import { MessagesSquare } from "lucide-react";
+
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { playGame } from "../../recap/arcade/machine.js";
 import { rankRecap } from "../../recap/recapShared.js";
@@ -114,14 +114,7 @@ export default function Monitor({ cabinet, variant, entities, round, caption, cl
 
   /** Whose place this is. (There isn't room for much: next to its face, "Mara's chat" gets by with a sign and "Mara".) */
   const label = ({ name: full, streamer }, most, className) => (
-    <Name
-      text={streamer ?? full}
-      most={most}
-      className={className}
-      before={
-        streamer && <MessagesSquare className="-mt-[0.15em] mr-[0.25em] inline size-[0.95em]" strokeWidth={2.75} />
-      }
-    />
+    <Name text={streamer ?? full} chat={!!streamer} most={most} className={className} />
   );
   const count = (from, i, size) => (
     <span className={`shrink-0 pt-[0.1em] font-pixel leading-[1.1] ${cabinet.ink}`} style={{ fontSize: rem(size) }}>

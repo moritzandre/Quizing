@@ -76,11 +76,7 @@ export default function SeatStage({ room, on, scale, ...more }) {
       on, // (the page around wants to know how far the question has got, see useThere.js)
     },
     fit: (question) => <Fitted again={contentOf(present, now)}>{question}</Fitted>,
-    end: (
-      <LikeViewers scale={scale}>
-        {(space, fine) => <Podium standings={room.live?.standings ?? []} space={space} fine={fine} />}
-      </LikeViewers>
-    ),
+    end: <LikeViewers scale={scale}>{(space, fine) => <Podium room={room} space={space} fine={fine} />}</LikeViewers>,
   };
   return <Stage room={shown} show={show} {...more} />;
 }

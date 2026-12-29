@@ -14,6 +14,7 @@ import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import Swap from "../../Swap.jsx";
 import { COVERED } from "../../ui.jsx";
 import { useWindowSize } from "../../useWindowSize.js";
+import { standingsOf } from "../onStage.js";
 import BigQuestion from "./BigQuestion.jsx";
 import Board from "./Board.jsx";
 import Intro from "./Intro.jsx";
@@ -56,11 +57,10 @@ export default function BigStage({ room, loud, scale, flying, covered, instead }
         "standings",
         <div key="standings" className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4">
           <Sign icon={Trophy} text={t("present.standings")} />
-          <Ranking standings={live.standings} space={{ w: space.w, h: space.h - SIGN }} />
+          <Ranking standings={standingsOf(room)} space={{ w: space.w, h: space.h - SIGN }} />
         </div>,
       ];
-    if (stage === "end")
-      return ["end", <Podium key="end" standings={live?.standings ?? []} space={space} own={1 / scale} />];
+    if (stage === "end") return ["end", <Podium key="end" room={room} space={space} own={1 / scale} />];
     if (stage === "board" && present.board) return [`board-${ri}`, <Board key={ri} board={present.board} />];
     if (stage !== "question") return [`intro-${ri}`, <Intro key={ri} room={room} wide={wide} />];
     const at = +qKey.split("-")[2];

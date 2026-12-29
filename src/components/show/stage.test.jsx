@@ -354,10 +354,10 @@ describe("the stage at a guest's desk", () => {
     for (const { name } of WAYS.guests) expect(still).toContain(name.replaceAll(" ", ""));
   });
 
-  it("has everybody's name at the end", () => {
+  it("has everybody's name at the end, and that of the streamer for a chat", () => {
     for (const way of Object.keys(WAYS)) {
       const text = letters(draw("seat", "end", { way })).replaceAll("&#x27;", "'");
-      for (const { name } of WAYS[way]) expect(text, way).toContain(name.replaceAll(" ", ""));
+      for (const { name } of WAYS[way]) expect(text, way).toContain(name.replace(/'s chat$/, "").replaceAll(" ", ""));
     }
   });
 });

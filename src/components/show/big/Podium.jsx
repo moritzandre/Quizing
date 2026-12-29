@@ -14,6 +14,7 @@ import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { leadersOf, rankStandings } from "../../../lib/model.js";
 import { AvatarGlobe, Confetti } from "../../kit.jsx";
 import { AnimatedNumber, Avatar } from "../../ui.jsx";
+import { standingsOf } from "../onStage.js";
 import Name from "./Name.jsx";
 import Ranking from "./Ranking.jsx";
 import Sign, { SIGN } from "./Sign.jsx";
@@ -45,7 +46,7 @@ const fromTheMiddle = (list) => list.reduce((row, one, i) => (i % 2 ? [one, ...r
 
 /** One of them on their step. */
 function Step({ player, won, up, zoom, soft, own, head, width, high, every }) {
-  const { place, score, name } = player;
+  const { place, score, name, streamer } = player;
   const { metal, edge } = STEPS[place];
   const { type, numbered } = scoreOnStep(score, width, high);
   return (
@@ -89,7 +90,7 @@ function Step({ player, won, up, zoom, soft, own, head, width, high, every }) {
           className={`-mx-2 flex flex-col rounded-lg px-3 shadow-[0_5px_0_rgb(0_0_0/0.3)] ${edge}`}
           style={{ height: rem(NAME) }}
         >
-          <Name text={name} most={44} className="text-center" />
+          <Name text={streamer ?? name} chat={!!streamer} most={44} className="text-center" />
         </div>
         <div className="flex items-center justify-center gap-3 font-pixel leading-none" style={{ height: rem(high) }}>
           {numbered && (
@@ -113,20 +114,21 @@ function Step({ player, won, up, zoom, soft, own, head, width, high, every }) {
 
 /**
  * @param {object} props
- * @param {Array<{id: string, name: string, score: number, color?: string, emoji?: string}>} props.standings
+ * @param {object} props.room what usePresenterRoom returns
  * @param {{w: number, h: number}} props.space the stage, in the pixels that viewers have
  * @param {number} [props.own] one of those, in the page's own (the winner's trophy is a painting, and doesn't go by the
  *   size of the type)
  * @param {number} [props.fine] and so many of the screen's (see podium.js)
  */
-export default function Podium({ standings, space, own = 1, fine = 1 }) {
+export default function Podium({ room, space, own = 1, fine = 1 }) {
   const { t } = useI18n();
+  const standings = standingsOf(room);
   const [cheering, setCheering] = useState(false);
   const ranked = rankStandings(standings);
   const winners = leadersOf(ranked);
   const draw = ranked.length > 1 && !winners.length;
-  const room = { w: space.w, h: space.h - SIGN };
-  const { count, zoom, soft, head, heights, width, beside, left } = podiumFor(ranked, winners.length, room, fine);
+  const below = { w: space.w, h: space.h - SIGN };
+  const { count, zoom, soft, head, heights, width, beside, left } = podiumFor(ranked, winners.length, below, fine);
   const steps = ranked.slice(0, count);
 
   // when whose step comes up (s): the last place first

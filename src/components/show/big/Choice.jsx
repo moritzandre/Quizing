@@ -136,7 +136,7 @@ export default function Choice({ type, q, now, revealed, counting, reveal, voice
         <Glide key="rest" className="flex min-w-0 flex-col gap-7 group-data-side/fit:flex-1 group-data-side/fit:pt-8">
           <div
             key="options"
-            className="qn-stagger grid auto-rows-fr grid-cols-(--cols) gap-x-7 gap-y-9 group-data-plain/fit:auto-rows-auto group-data-[cols=1]/fit:gap-y-3.5"
+            className={`qn-stagger grid grid-cols-(--cols) gap-x-7 group-data-plain/fit:auto-rows-auto group-data-[cols=1]/fit:gap-y-3.5 ${options.length > 4 ? "gap-y-7" : "auto-rows-fr gap-y-9"}`}
             style={{ "--after": "0.3s" }}
           >
             {options.map((text, i) => (

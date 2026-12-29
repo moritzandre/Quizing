@@ -130,6 +130,13 @@ describe("the sizes of a scene", () => {
     }
   });
 
+  it("rather leave the edge of a question empty than make six options small", () => {
+    for (const wide of [true, false]) {
+      expect(optionSizes(6, wide).find((size) => size.plain)).toMatchObject({ ask: 64, say: 48 });
+      expect(optionSizes(4, wide).find((size) => size.plain).ask).toBeLessThan(40);
+    }
+  });
+
   it("are the very same list every time", () => {
     expect(optionSizes(4, true)).toBe(optionSizes(4, true));
     expect(listSizes(10, 2.9)).toBe(listSizes(10, 2.7));

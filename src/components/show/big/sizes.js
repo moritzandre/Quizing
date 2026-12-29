@@ -180,7 +180,7 @@ export const lineSizes = (most) =>
 const BESIDE = { cols: 1, side: true };
 
 /**
- * A question and its options.
+ * A question and its options. More than four of them are only large enough if the question has nothing on its edge.
  * @param {number} n how many there are
  * @param {boolean} wide the stage is about twice as wide as it is high
  * @param {boolean} [noted] see withNotes
@@ -188,8 +188,10 @@ const BESIDE = { cols: 1, side: true };
  */
 export const optionSizes = (n, wide, noted = false) =>
   once(`options ${n} ${wide} ${noted}`, () => {
-    const upright = n === 2 ? [2, 1] : [1, 2];
-    const cols = (wide ? (n === 3 ? [3, 1] : n > 4 ? [2, 3] : [2]) : upright).map((cols) => ({ cols }));
+    const many = n > 4;
+    const upright = n === 2 || many ? [2, 1] : [1, 2];
+    const cols = (wide ? (n === 3 ? [3, 1] : many ? [2, 3] : [2]) : upright).map((cols) => ({ cols }));
+    const below = many ? [...cols, ...cols.map((one) => ({ ...one, plain: true }))] : cols;
     const list = [
       ...each(size(96, 60, 1, 1), ...cols),
       ...each(size(88, 60, 2, 1), ...cols),
@@ -198,11 +200,11 @@ export const optionSizes = (n, wide, noted = false) =>
       size(72, 52, 6, 1, BESIDE),
       ...each(size(64, 56, 3, 1), ...cols),
       ...each(size(64, 52, 3, 2), ...cols),
-      ...each(size(64, 48, 4, 2), ...cols),
+      ...each(size(64, 48, 4, 2), ...below),
       size(64, 48, 7, 2, BESIDE),
-      ...each(size(60, 48, 5, 2), ...cols, BESIDE),
-      ...each(size(56, 44, 6, 2), ...cols, BESIDE),
-      ...each(size(48, 40, 7, 3), ...cols, BESIDE),
+      ...each(size(60, 48, 5, 2), ...below, BESIDE),
+      ...each(size(56, 44, 6, 2), ...below, BESIDE),
+      ...each(size(48, 40, 7, 3), ...below, BESIDE),
       ...[
         [44, 36],
         [40, 34],
