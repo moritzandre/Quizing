@@ -116,7 +116,7 @@ export const flight = (me, x, y, speed, least = 0.6, most = 5) =>
  * @param {(me: object) => Generator} [who.habit] What they do all day; it is asked again whenever a story is over.
  * @param {string} [who.layer] Where they are drawn: "back", "yard" or "air", see residents.js.
  * @param {number} [who.depth] Who is drawn first, if that isn't up to y.
- * @param {object} [who.perch] What they sit on, one of the perches in residentPlaces.js.
+ * @param {object} [who.perch] What they sit on, one of the perches in residentPlaces.js; `seat` is where they sat last.
  * @param {object} [who.places] Where they may be, see createPlaces() there.
  * @param {{x: number, y: number}} [who.turf] The patch of meadow they stay on.
  * @param {number[]} [who.frame] One can only see what is in there: [x, y, width, height], for somebody in a doorway.
@@ -148,6 +148,7 @@ export function createBody(kind, { x, y, dir = 1, coat = 0, night = false, habit
     script: null,
     habit,
     story: false, // are they in one at the moment?
+    bound: null, // where that will take them, if others have to know it before they set out
     away: false, // not there yet, or not any more
     over: false, // they won't be needed again
     aside: null,
@@ -158,11 +159,12 @@ export function createBody(kind, { x, y, dir = 1, coat = 0, night = false, habit
   };
 }
 
-/** Take part in something; when that is over, the habit begins again. */
-export function cast(me, script, story = true) {
+/** Take part in something; when that is over, the habit begins again. `bound`: where to, see createBody(). */
+export function cast(me, script, story = true, bound = null) {
   me.script = script;
   me.act = null;
   me.story = story;
+  me.bound = bound;
 }
 
 /**
@@ -189,6 +191,7 @@ function nextAct(me) {
   for (let tries = 0; tries < 6; tries++) {
     if (!me.script) {
       me.story = false;
+      me.bound = null;
       me.script = me.habit?.(me) ?? null;
       if (!me.script) return false;
     }

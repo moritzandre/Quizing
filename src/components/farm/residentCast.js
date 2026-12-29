@@ -192,7 +192,7 @@ function putHens(w) {
   if (v.season.air === "rain") {
     w.rooster = inBarn("rooster", 0, { dir: -1, habit: habitOf("rooster", w) });
     const habit = habitOf("henInRain", w);
-    w.hens = shelters(w).slice(0, out.hens).map((at, i) => add("hen", at, { coat: i, habit })); // prettier-ignore
+    w.hens = shelters(w).slice(0, out.hens).map((at, i) => add("hen", at, { coat: i, habit, sheltered: true })); // prettier-ignore
   } else {
     const { x, y } = w.haunt;
     for (let i = 0; i < (wide ? out.hens : Math.min(2, out.hens)); i++) {
@@ -205,7 +205,7 @@ function putHens(w) {
     w.rooster = upOn("rooster", [...out.rooster, "barn"], 0.3, { habit: habitOf("rooster", w) });
   }
   const [mother] = w.hens;
-  chicksOf(mother, (i) => chickHabit(w, mother, i));
+  chicksOf(mother, (i) => chickHabit(w, i));
 }
 
 /** Send everybody to where they belong. `visit`: see firstVisit() in residentGuests.js. */

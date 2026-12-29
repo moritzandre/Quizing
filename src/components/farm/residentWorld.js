@@ -150,24 +150,43 @@ export function createWorld(v) {
   };
   /** In which direction somebody has to look to see that place. */
   w.toward = (me, x) => (x < me.x ? -1 : 1);
-  /** Would somebody get in the way of others there? Or hide them: whoever is `deep` pixels behind them can be seen. */
-  const taken = (me, x, y, far = 1.5, deep = 7) =>
+  /**
+   * Would somebody get in the way of others there? When two of them stand one behind the other, one still has to see who
+   * the one at the back is: that takes `deep` pixels, or else as many as the one in front is high.
+   */
+  const taken = (me, x, y, far = 1.5, deep = 0) =>
     w.everybody.some((o) => {
       // (whoever is still to come has a place of their own already, but a guest hasn't)
       if (o === me || o.layer !== me.layer || o.depth != null || (o.away && o.guest)) return false;
-      const goal = o.act?.way?.at(-1);
+      const goal = o.bound || o.act?.way?.at(-1);
       const apart = (me.half + o.half) * far;
-      const isClose = (ox, oy) => ((ox - x) / apart) ** 2 + ((oy - y) / deep) ** 2 < 1;
+      const isClose = (ox, oy) => {
+        const behind = deep || Math.max(7, (y > oy ? me : o).high * 0.75);
+        return ((ox - x) / apart) ** 2 + ((oy - y) / behind) ** 2 < 1;
+      };
       return isClose(o.x, o.y) || (!!goal && isClose(...goal));
     });
 
   /* ---- ways ---- */
 
-  /** The nearest place with room for somebody's feet, for whoever comes from a doorstep or a puddle. */
-  w.ashore = (x, y, half) => {
+  /**
+   * The nearest place with room for somebody's feet, for whoever comes from a doorstep or a puddle. `high`: how tall
+   * somebody is who wants to be seen there.
+   */
+  w.ashore = (x, y, half, high) => {
+    const isWading = places.swims(x, y, 1);
+    /** Whoever has dry feet wants to keep them. */
+    const isDry = (dx, dy) => {
+      const n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
+      for (let i = 1; i < n; i++) if (places.swims(x + (dx * i) / n, y + (dy * i) / n, 1)) return false;
+      return true;
+    };
     for (let r = 0; r < 26; r++)
       for (const [dx, dy] of [[0, r], [r, r * 0.4], [-r, r * 0.4], [r * 1.5, 0], [-r * 1.5, 0], [0, -r]]) // prettier-ignore
-        if (places.fits(x + dx, y + dy, half)) return [Math.round(x + dx), Math.round(y + dy)];
+        if (places.fits(x + dx, y + dy, half) && (isWading || isDry(dx, dy))) {
+          const isSeen = !high || places.hidden(x + dx, y + dy, half + 1, high) < 0.5;
+          if (isSeen) return [Math.round(x + dx), Math.round(y + dy)];
+        }
     return null;
   };
   /** The way for somebody to a place, or null. It may begin and end where there is no ground, such as on a doorstep. */
@@ -202,6 +221,13 @@ export function createWorld(v) {
   w.crowded = (me, x, y) => taken(me, x, y, 1.6, 14);
   /** Is there more to be seen of somebody than a back? Without feet it would look as if they stood on the greenhouse. */
   w.isWhole = (me, x, y) => places.hidden(x, y, me.half, me.high) < 0.4 && places.hidden(x, y, me.half, 4) < 0.4;
+  /** Has somebody stopped with their face behind the mailbox? Then they had better turn round. */
+  w.isFaceless = (me) => {
+    if (me.layer !== "yard" || me.depth != null) return false;
+    const [at, half] = [Math.round(me.half * 0.6), Math.ceil(me.half * 0.4)];
+    const isSeen = (dir) => places.hidden(me.x + dir * at, me.y, half, me.high) < 0.5;
+    return !isSeen(me.dir) && isSeen(-me.dir);
+  };
   /** A good place somewhere around another one, or null. `ok(x, y)`: what else it has to be like. */
   w.around = (me, x, y, wide, deep, ok) => {
     for (let tries = 0; tries < 24; tries++) {
@@ -211,6 +237,18 @@ export function createWorld(v) {
     return null;
   };
 
+  /**
+   * After a lot of running about, two of them may have stopped in the same place, or a crate has come down in front of
+   * somebody. Hens and ducks don't mind moving over.
+   * @returns {?Array<[number, number]>} the way to a better place, if somebody needs one
+   */
+  w.moveOver = (me) => {
+    const isMovable = (me.kind === "hen" || me.kind === "duck") && me.layer === "yard" && !me.perch;
+    if (!isMovable || me.wet || me.sheltered) return null;
+    if (!taken(me, me.x, me.y, 0.8, 6) && places.hidden(me.x, me.y, me.half, me.high) < 0.4) return null;
+    const goal = w.around(me, me.x, me.y, 30, 8);
+    return goal && w.way(me, ...goal);
+  };
   /** A few steps, just like that. */
   w.stroll = (me, least, most) => {
     for (let tries = 0; tries < 12; tries++) {
@@ -287,7 +325,7 @@ export function createWorld(v) {
   w.isShown = (perch, x) => !places.isBehindWagon(x, perch.at(x), perch.under?.y);
   /** Sit down on an edge. @returns {object} whoever does so */
   w.mount = (me, perch) => {
-    me.perch = perch;
+    me.perch = me.seat = perch;
     // whoever sits on a thing is right in front of it, on a roof behind everything that stands in the yard
     me.depth = perch.under ? perch.under.y + 0.5 : -1;
     // (the scarecrow stands in front of all of them)
@@ -319,14 +357,37 @@ export function createWorld(v) {
     const last = w.trail.at(-1);
     if (last && Math.hypot(last[0] - hen.x, last[1] - hen.y) < 1) return;
     w.trail.push([hen.x, hen.y]);
-    if (w.trail.length > 60) w.trail.shift();
+    if (w.trail.length > 160) w.trail.shift();
   };
-  /** The place of the n-th chick. */
+  /** The place of the n-th chick beside a hen who hasn't gone anywhere yet. */
   w.behind = (hen, n) => {
-    if (w.trail.length) return w.trail[Math.max(0, w.trail.length - 9 - n * 7)];
-    // she hasn't gone anywhere yet (and if she stands under the hay wagon, they do so as well)
     const at = [Math.round(hen.x - (9 + n * 6) * hen.dir), hen.y];
-    return (places.fits(hen.x, hen.y, 1) && w.ashore(...at, 1)) || at;
+    // (if she stands under the hay wagon, they do so as well)
+    return (places.fits(hen.x, hen.y, 1) && w.ashore(...at, 1, 7)) || at;
+  };
+  /** The place of the n-th chick on that trail: which step of the hen it is, or -1 if she hasn't gone far enough yet. */
+  w.stepOf = (n) => {
+    const { trail } = w;
+    const isSeen = (i) => places.hidden(...trail[i], 3, 7) < 0.5;
+    // not too close, unless nobody would see it there
+    const [far, near] = [trail.length - 9 - n * 7, trail.length - 3 - n * 4];
+    return far < 0 ? -1 : !isSeen(far) && isSeen(near) ? near : far;
+  };
+  /** The way of a chick to such a place, around everything the hen has gone around. */
+  w.trailTo = (me, last) => {
+    const { trail } = w;
+    if (last < 0) return w.way(me, ...me.home) || [me.home];
+    let from = 0;
+    let least = Infinity;
+    for (let i = 0; i <= last; i++) {
+      const far = Math.hypot(trail[i][0] - me.x, (trail[i][1] - me.y) * 2);
+      if (far <= least) [from, least] = [i, far];
+    }
+    // (whoever has been left behind has to get to the trail first)
+    const way = (least > 12 && w.way(me, ...trail[from])) || [];
+    for (let i = from + 4; i < last; i += 4) way.push(trail[i]);
+    way.push(trail[last]);
+    return way;
   };
   /** Where one sheep goes, the others want to be as well. */
   w.follow = (first) => {

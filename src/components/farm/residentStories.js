@@ -14,7 +14,7 @@
 
 import { between, oneOf } from "../scene/pixelTools.js";
 import { be, cast, createBody, flight, fly, go, interrupt, isFree, isLying } from "./residentBody.js";
-import { asleep, chance, slipping } from "./residentHabits.js";
+import { asleep, chance, goUp, slipping } from "./residentHabits.js";
 
 /** Wait until that is the case, but no longer than so many seconds. */
 const until = (done, secs) => ({ done, secs });
@@ -66,8 +66,15 @@ const STORIES = {
       const { dog, haunt } = w;
       const flock = w.hens.filter(isFree);
       const side = dog.x < haunt.x ? -1 : 1;
-      const from = w.around(dog, haunt.x + side * 36, haunt.y, 10, 6);
-      const beyond = w.around(dog, haunt.x - side * 34, haunt.y, 12, 6);
+      /** Room for a dog on one side of the flock, and there may be others who don't make way. */
+      const beside = (s) => {
+        for (const far of [36, 54, 76, 100]) {
+          const spot = w.around(dog, haunt.x + s * far, haunt.y, 12, 7);
+          if (spot) return spot;
+        }
+        return null;
+      };
+      const [from, beyond] = [beside(side), beside(-side)];
       const way = from && beyond && w.way(dog, ...from);
       if (!way) return;
       w.chased = w.t;
@@ -210,12 +217,14 @@ const STORIES = {
   /** The other place is always the better one. */
   moving: {
     often: 1.6,
-    can: (w) => isFree(w.cat) && isLow(w.cat.perch) && w.places.perches.some((p) => p !== w.cat.perch && isLow(p)),
+    can: ({ cat, places }) =>
+      isFree(cat) && (!cat.perch || isLow(cat.perch)) && places.perches.some((p) => p !== cat.perch && isLow(p)),
     *tell(w) {
       const { cat, places } = w;
       const to = oneOf(places.perches.filter((p) => p !== cat.perch && isLow(p)));
       const x = Math.round((to.x + to.to) / 2);
-      const down = below(w, cat.perch, cat.x);
+      const isUp = !!cat.perch;
+      const down = isUp ? below(w, cat.perch, cat.x) : [cat.x, cat.y];
       const up = below(w, to, x);
       if (!down || !up) return;
       const way = w.way({ ...cat, x: down[0], y: down[1] }, ...up);
@@ -224,9 +233,11 @@ const STORIES = {
         cat,
         (function* () {
           yield be("stretch", 1);
-          w.leave(cat);
-          yield fly(...down, 0.45, 6, { pose: "leap", rate: 0 });
-          cat.layer = "yard";
+          if (isUp) {
+            w.leave(cat);
+            yield fly(...down, 0.45, 6, { pose: "leap", rate: 0 });
+            cat.layer = "yard";
+          }
           yield go(way, "walk");
           yield be("look", 0.9, 0, { dir: w.toward(cat, x) });
           w.leave(cat);
@@ -328,7 +339,6 @@ const STORIES = {
     can: (w) => !w.night && isFree(w.rooster) && w.rooster.perch?.on !== "nest" && w.hens.length > 0,
     *tell(w) {
       const { rooster, haunt } = w;
-      const { perch, x } = rooster;
       const goal = w.around(rooster, haunt.x, haunt.y, 34, 8);
       if (!goal) return;
       cast(
@@ -346,9 +356,7 @@ const STORIES = {
             yield be("stand", between(0.8, 1.8));
             yield be("blink", 0.13);
           }
-          w.leave(rooster);
-          yield fly(x, perch.at(x), flight(rooster, x, perch.at(x), 62), 16, { pose: "flap", rate: 12 });
-          w.mount(rooster, perch);
+          yield* goUp(rooster, w);
           yield be("stand", 1);
         })(),
       );

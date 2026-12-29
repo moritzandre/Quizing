@@ -12,7 +12,7 @@
    ==================================================================== */
 
 import { between, clamp, oneOf } from "../scene/pixelTools.js";
-import { be, go } from "./residentBody.js";
+import { be, flight, fly, go } from "./residentBody.js";
 
 export const chance = (p) => Math.random() < p;
 /** A while: mostly about as long as it says, now and then much longer. */
@@ -553,6 +553,17 @@ const HOMING = { pig: ["walk", 1.8], dog: ["walk"], dogAtNight: ["walk"], henInR
 /** Back there, from wherever a story has left them. */
 function* homing(me, w, name = me.kind) {
   if (HOMING[name]) yield* w.goHome(me, ...HOMING[name]);
+  if (name === "rooster" && !me.perch) yield* goUp(me, w);
+  const way = w.moveOver(me);
+  if (way) yield go(way, me.kind === "duck" ? "waddle" : "walk", 1.4);
+}
+/** Up to the ridge again, where a rooster belongs. */
+export function* goUp(me, w) {
+  const [x] = me.home;
+  const y = me.seat.at(x);
+  w.leave(me);
+  yield fly(x, y, flight(me, x, y, 62), 16, { pose: "flap", rate: 12 });
+  w.mount(me, me.seat);
 }
 
 /** What next? The more often it is done, the more likely; but not again already, and not just like the neighbour. */
@@ -584,6 +595,7 @@ export const habitOf = (name, w) =>
     yield be(ease, between(0, 1.6), ease === "swim" ? 1.3 : 0);
     for (;;) {
       yield* homing(me, w, name);
+      if (w.isFaceless(me)) yield be(ease, between(0.4, 1), 0, { dir: -me.dir });
       me.what = choose(me, w, list);
       yield* list[me.what][1](me, w);
       if (name !== "hen" && chance(0.4)) continue;
@@ -604,14 +616,15 @@ export const nightOf = (w, pose) =>
   };
 
 /** A chick stays with its mother: `n` = its place in the line. */
-export const chickHabit = (w, mother, n) =>
+export const chickHabit = (w, n) =>
   function* (me) {
     yield be("stand", between(0, 0.8));
     for (;;) {
-      const goal = w.behind(mother, n);
-      const far = goal ? Math.hypot(goal[0] - me.x, (goal[1] - me.y) * 2) : 0;
+      const step = w.stepOf(n);
+      const [x, y] = w.trail[step] || me.home;
+      const far = Math.hypot(x - me.x, (y - me.y) * 2);
       if (far > 7) {
-        yield go([goal], "hop", clamp(far / 16, 0.8, 1.7));
+        yield go(w.trailTo(me, step), "hop", clamp(far / 16, 0.8, 1.7));
         continue;
       }
       if (chance(0.5)) {

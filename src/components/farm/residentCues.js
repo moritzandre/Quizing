@@ -133,11 +133,12 @@ function blown(me) {
   return [be("blink", between(1.3, 1.7), 0, { dir: -1 }), be("look", between(0.6, 1))];
 }
 
-/** Off with the wind, over the edge of the picture. Whoever lives here comes back later. */
+/** Off with the wind and as fast as it is, over the edge of the picture. Whoever lives here comes back later. */
 function* blownAway(me, w) {
   w.leave(me);
-  const how = { rate: 14, flutter: 3 };
-  yield fly(w.right + between(20, 40), me.y - between(10, 50), clamp((w.right - me.x) / 190, 0.7, 2.2), 8, how);
+  const x = w.right + between(20, 40);
+  const across = clamp(((x - me.x) / w.v.W) * 2.1, 0.7, 2.3);
+  yield fly(x, me.y - between(10, 50), across, 8, { rate: 14, flutter: 3 });
   const secs = between(2, 6);
   if (me.kind === "sparrow") yield* comingBack(me, w, secs);
   else yield be("fly", secs, 0, { each: () => (me.alpha = 0) });
@@ -207,15 +208,11 @@ export function createCues(w, teller) {
     harvest = there;
     w.places.lookAgain(there);
   };
-  /** A way to a place around there that nothing hides. `chosen`: the places that have been given away already. */
-  const wayTo = (me, x, y, wide, deep, chosen) => {
-    const isFine = (px, py) =>
-      w.places.hidden(px, py, me.half, me.high) < 0.12 &&
-      chosen.every(([cx, cy]) => Math.abs(cx - px) > 19 || Math.abs(cy - py) > 8);
-    const spot = w.around(me, x, y, wide * w.k, deep * w.k, isFine);
-    const way = spot && w.way(me, ...spot);
-    if (way) chosen.push(spot);
-    return way;
+  /** A way to a place around there that nothing hides. */
+  const wayTo = (me, x, y, wide, deep) => {
+    const isOpen = (px, py) => w.places.hidden(px, py, me.half, me.high) < 0.12;
+    const spot = w.around(me, x, y, wide * w.k, deep * w.k, isOpen);
+    return spot && w.way(me, ...spot);
   };
 
   /** Somebody crosses the picture while the next question comes in. */
@@ -241,11 +238,12 @@ export function createCues(w, teller) {
     const { k } = w;
     const [x, y] = w.ashore(w.mid, w.v.yard + 20 * k, 6) || [w.mid, w.v.yard + 20 * k];
     const coming = [];
+    const rejoice = (me) =>
+      interrupt(me, between(0.2, 0.7), alert(me, 1.4, w.toward(me, x)), joy(me, 1.5), alert(me, 1));
     all((me) => {
       if (COMING[me.kind] && !me.perch && !me.wet) coming.push(me);
-      else interrupt(me, between(0.2, 0.7), alert(me, 1.4, w.toward(me, x)), joy(me, 1.5), alert(me, 1));
+      else rejoice(me);
     });
-    const chosen = [];
     coming.sort((a, b) => b.high - a.high || Math.abs(a.x - x) - Math.abs(b.x - x));
     for (const me of coming) {
       // as near as possible, and rather on the side where somebody comes from
@@ -253,9 +251,12 @@ export function createCues(w, teller) {
       let way = null;
       for (let i = 0; i < 7 && !way; i++) {
         const side = own * (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 22 * k;
-        way = wayTo(me, x + side, y + (me.kind === "hen" ? 5 : -4) * k, 14, 6, chosen);
+        way = wayTo(me, x + side, y + (me.kind === "hen" ? 5 : -4) * k, 14, 6);
       }
-      if (!way) continue;
+      if (!way) {
+        rejoice(me);
+        continue;
+      }
       const [gait, pace, back] = COMING[me.kind];
       cast(
         me,
@@ -270,6 +271,8 @@ export function createCues(w, teller) {
           if (back && w.places.hidden(hx, hy, me.half, me.high) < 0.5)
             yield* w.goHome(me, gait === "run" ? "walk" : gait, back);
         })(),
+        true,
+        way.at(-1),
       );
     }
   };
@@ -373,14 +376,12 @@ export function createCues(w, teller) {
       w.saucer.caught();
       for (let i = 0; i < 5; i++) w.later(i * 2, () => toll(1));
       bringCrates(true);
-      const chosen = [];
       all((me) => {
         const steps = dance(me, w, between(8.6, 9.8));
-        const isBehind = me.layer === "yard" && !me.perch && !me.wet && !me.tiny;
+        const isOnFoot = me.layer === "yard" && !me.perch && !me.wet && !me.tiny;
         // whoever stands behind the crates now comes forward first
-        const way =
-          isBehind && w.places.hidden(me.x, me.y, me.half, me.high) > 0.3 && wayTo(me, me.x, me.y, 46, 8, chosen);
-        if (way) cast(me, [go(way, ...(COMING[me.kind] || ["walk", 2])), ...steps].values());
+        const way = isOnFoot && w.places.hidden(me.x, me.y, me.half, me.high) > 0.3 && wayTo(me, me.x, me.y, 46, 8);
+        if (way) cast(me, [go(way, ...(COMING[me.kind] || ["walk", 2])), ...steps].values(), true, way.at(-1));
         else interrupt(me, between(0, 0.6), ...steps);
       });
       if (w.crow && !w.crow.away) interrupt(w.crow, 0.4, ...dance(w.crow, w, 8));
@@ -388,6 +389,7 @@ export function createCues(w, teller) {
       for (let i = 0; i < 24; i++)
         w.later(0.4 + i * 0.38, () => {
           const me = oneOf(w.everybody.filter((o) => !o.away && !o.tiny));
+          if (!me) return;
           if (i % 3) w.notes(me.x + me.dir * 6, me.y - me.high, me.dir, 1);
           else w.heart(me);
         });

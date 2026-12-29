@@ -206,9 +206,10 @@ const WAGON = 184;
 const wagonOf = ({ parking: { x, y, high } }) => ({ y, left: x - WAGON / 2, top: y - high, wide: WAGON, high });
 
 /** The same for a crate of the harvest, with what is piled up in it. */
-const crateOf = ({ x, y, picture: { width, height } }) => {
-  const high = height + 6;
-  return { y, left: x - width / 2, top: y - high, wide: width, high };
+const crateOf = ({ x, y, picture: { width, height }, heap = [] }) => {
+  const high = Math.max(height, ...heap.map(({ up, fruit }) => up + (fruit.height >> 1)));
+  const half = Math.max(width / 2, ...heap.map(({ dx, fruit }) => Math.abs(dx) + (fruit.width >> 1) - 2));
+  return { y, left: x - half, top: y - high, wide: half * 2, high };
 };
 
 /**

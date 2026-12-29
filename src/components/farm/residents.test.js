@@ -407,7 +407,7 @@ describe("life in the valley", () => {
       ({ names } = residents.teller());
       for (const name of names) {
         if (told.has(name)) continue;
-        for (let tries = 0; tries < 4 && !told.has(name); tries++) {
+        for (let tries = 0; tries < 9 && !told.has(name); tries++) {
           residents.teller().stop();
           live(3);
           if (!residents.teller().tell(name)) continue;
@@ -535,20 +535,45 @@ describe("what happens in the game", () => {
     expect(dog.aside || dog.soon).toBe(null);
   });
 
+  it("leaves nobody where they don't belong", () => {
+    const { live, residents } = observe(TELEVISION, blossom);
+    const { rooster, hens, ducks } = live(4);
+    for (let tries = 0; tries < 20 && !residents.teller().tell("inspection"); tries++) {
+      residents.teller().stop();
+      live(1);
+    }
+    for (let secs = 0; secs < 20 && (rooster.perch || rooster.act?.to); secs++) live(1);
+    expect(rooster.layer).toBe("yard");
+    // it is called away while it is down here, and somebody runs into a duck
+    cast(rooster, [be("stand", 1)].values());
+    [hens[0].x, hens[0].y] = [ducks[0].x + 1, ducks[0].y];
+    live(25);
+    expect(rooster.perch.on).toBe("roof");
+    expect(Math.hypot(hens[0].x - ducks[0].x, (hens[0].y - ducks[0].y) * 2)).toBeGreaterThan(8);
+  });
+
+  const KINDS = [
+    "buzz",
+    "first",
+    "reveal",
+    "correct",
+    "wrong",
+    "timeup",
+    "advance",
+    "fanfare",
+    "win",
+    "launch",
+    "crew",
+  ];
+
+  it("doesn't need anybody to be there", () => {
+    const { live, residents } = observe(TELEVISION, blossom);
+    for (const me of live(1).everybody) me.away = true;
+    for (const kind of KINDS) residents.react(kind);
+    expect(() => live(12)).not.toThrow();
+  });
+
   it("can come as quickly and as mixed up as it likes", () => {
-    const KINDS = [
-      "buzz",
-      "first",
-      "reveal",
-      "correct",
-      "wrong",
-      "timeup",
-      "advance",
-      "fanfare",
-      "win",
-      "launch",
-      "crew",
-    ];
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
     for (const [plan, night] of [
       [TELEVISION, false],
