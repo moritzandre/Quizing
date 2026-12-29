@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import "../../i18n/show/panel.js";
 import { LanguageToggle, useI18n } from "../../i18n/I18nProvider.jsx";
+import { knocksOf } from "../../lib/stream/panel.js";
 import { useFollowEdition } from "../EditionProvider.jsx";
 import Swap from "../Swap.jsx";
 import Wordmark from "../Wordmark.jsx";
@@ -40,14 +41,16 @@ function darken() {
  * @param {boolean} [props.dock] It is a dock in OBS: narrow, without scenery, and whoever sits there may be the host.
  */
 export default function Helper({ room, dock = IN_OBS }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   useState(() => dock && darken()); // (before anything is drawn, and before the switch looks which of the two it is)
   useFollowEdition(room?.edition ?? null);
   const steps = useSteps(room, dock ? "OBS" : "");
   const isIn = steps.page === "in";
 
-  // (It is among the windows that OBS offers to show.)
-  const title = t("show.panel.helper.window");
+  // (It is among the windows that OBS offers to show. And whoever has it in a tab behind another one sees there that
+  // somebody is knocking.)
+  const knocks = isIn && room.hostAux?.show ? knocksOf(room.hostAux.show, "helper").length : 0;
+  const title = `${knocks ? `(${knocks}) ` : ""}${t("show.panel.helper.window")}`;
   useEffect(() => {
     const before = document.title;
     document.title = title;
@@ -64,6 +67,7 @@ export default function Helper({ room, dock = IN_OBS }) {
   );
   return (
     <div
+      lang={lang}
       className={`relative h-[100dvh] overflow-hidden font-sans text-stone-900 antialiased dark:text-stone-100 ${dock ? GROUND : "qn-app-bg"}`}
     >
       {!dock && <Backdrop />}

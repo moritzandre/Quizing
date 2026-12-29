@@ -13,7 +13,7 @@
    ==================================================================== */
 
 import { useEffect } from "react";
-import { LoaderCircle, SlidersHorizontal, Trophy } from "lucide-react";
+import { CircleCheckBig, LoaderCircle, SlidersHorizontal, Trophy } from "lucide-react";
 import { useI18n } from "../../../i18n/I18nProvider.jsx";
 import { emitCue } from "../../../lib/cues.js";
 import { HOST_RUN_TYPES } from "../../../lib/model.js";
@@ -31,18 +31,20 @@ import { useLiveCues } from "../../useLiveCues.js";
 import { useWindowSize } from "../../useWindowSize.js";
 import ShowPanel from "../ShowPanel.jsx";
 import Answer from "../panel/Answer.jsx";
-import { GROUND } from "../panel/looks.js";
+import { GROUND, SMALL } from "../panel/looks.js";
 import { Careful, FoldPart } from "../panel/pieces.jsx";
+import { useCover } from "../panel/useCover.js";
 import Asked from "./Asked.jsx";
 import { CutOff, Foot, Head } from "./Frame.jsx";
 import Reveal from "./Reveal.jsx";
 
 /** From these widths (px) on, the quiz stands beside the panel, and then the scores beside the quiz. */
 const TWO = 760;
+const TWO_IN_DOCK = 660; // (without margins, and there it is mostly the height that is missing)
 const THREE = 1240;
 
 /** The bar at the bottom. (If there is nothing to press, it isn't there.) */
-const LEAD = `sticky bottom-0 z-30 border-t border-stone-200 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] has-[.grid:empty]:hidden has-[>:empty]:hidden dark:border-stone-700 ${GROUND}`;
+const LEAD = `sticky bottom-0 z-30 border-t border-stone-200 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] has-[.grid:empty]:hidden has-[>:empty]:hidden short:pt-1.5 short:pb-[max(0.375rem,env(safe-area-inset-bottom))] dark:border-stone-700 ${GROUND}`;
 
 /** A room in which nothing ever happens. */
 const NOTHING = {};
@@ -74,13 +76,13 @@ export default function Inside({ room, dock, onLeave }) {
   const online = status === "connected";
   const cut = !online ? "lost" : alive ? null : "gone";
   const flies = stage === "start" && !!live?.launch;
-  const isBeside = w >= TWO;
+  const isBeside = w >= (dock ? TWO_IN_DOCK : TWO);
 
   /* ---- the panel ---- */
   // (Whoever flies isn't at the start any more, though the game is. And a review stays one between two questions, when
   // `live` still speaks of the last one.)
   const about = {
-    ...{ stage: flies ? "flight" : stage, revealed, review: !!live?.review },
+    ...{ stage: flies ? "flight" : stage, type, revealed, review: !!live?.review },
     ...{ show: now?.show ?? null, qKey, taken: !!buzzer },
   };
   const panel = (more) => (
@@ -94,8 +96,11 @@ export default function Inside({ room, dock, onLeave }) {
       {...more}
     />
   );
+  const asked = askedOf(about);
+  const { covered } = useCover(where, asked);
   // (Where the host goes through a list, that is among the buttons, with all that is right.)
-  const hasAnswer = stage === "question" && !HOST_RUN_TYPES.includes(type);
+  const goesThrough = HOST_RUN_TYPES.includes(type);
+  const hasAnswer = stage === "question" && !goesThrough;
 
   /* ---- the remote ---- */
   const show = {
@@ -108,11 +113,20 @@ export default function Inside({ room, dock, onLeave }) {
         className={`${className} order-last`}
         data={data}
         question={qKey || data.answer}
-        closing={!!now?.closing}
+        wanted={!!now?.concluding}
       />
     ),
   };
   const buttons = (kinds) => data && present && <Buttons key="buttons" remote={remote} show={show} kinds={kinds} />;
+  const controls = (kinds) => (
+    <div key="controls" className="has-[>.grid:empty]:hidden" onClickCapture={guard}>
+      {/* (nobody else at the table sees the list, so here a host who plays along doesn't) */}
+      {dock && data?.plays && goesThrough && stage === "question" && (
+        <p className={`mb-2 text-center ${SMALL}`}>{t("show.panel.helper.goesThrough")}</p>
+      )}
+      {buttons(kinds)}
+    </div>
+  );
   const scores = !waiting && <Scores remote={remote} tight />;
   const question = !present ? (
     <p key="moment" className={`qn-arrive my-6 flex items-center gap-2 text-sm font-semibold ${dock ? "" : ON_SCENE}`}>
@@ -123,14 +137,23 @@ export default function Inside({ room, dock, onLeave }) {
   ) : (
     // (the parts of the remote bring a margin along. And its first line is as high without the clock as with it)
     <div key="mirror" className="-mb-3 [&>*>:first-child]:min-h-6.75">
-      <Mirror remote={remote} />
+      <Mirror remote={remote} wide={isBeside} />
     </div>
   );
   const skip = <SkipFlight className={dock || isBeside ? "w-full" : ""} onSkip={() => sendCtrl("start")} />;
   const countdown = launching && <Countdown />;
-  // While somebody has the buzzer, there is nothing else to do than to say whether they were right.
+  // While somebody has the buzzer, there is nothing else to do than to say whether they were right. (Hosts who play along
+  // don't know that. Beside the game, they can take a peek.)
   const judge = data && buzzer && stage === "question" && !revealed && (
     <div key={buzzer.id} className="-mb-3">
+      {dock
+        ? data.plays && <p className={`mb-2 text-center ${SMALL}`}>{t("show.panel.helper.peek")}</p>
+        : !covered &&
+          data.answer && (
+            <p className="mb-2 flex items-center justify-center gap-2 font-bold leading-snug text-emerald-800 dark:text-emerald-200">
+              <CircleCheckBig size={18} className="shrink-0" /> <span className="wrap-anywhere">{data.answer}</span>
+            </p>
+          )}
       <Judge remote={remote} />
     </div>
   );
@@ -172,7 +195,7 @@ export default function Inside({ room, dock, onLeave }) {
       </div>
     ));
   const head = !dock && <Head title={room.show?.title || t("host.title")} onLeave={onLeave} />;
-  const foot = dock && <Foot onLeave={onLeave} />;
+  const foot = dock && <Foot plays={!!data?.plays} onLeave={onLeave} />;
 
   if (!isBeside)
     return (
@@ -190,11 +213,7 @@ export default function Inside({ room, dock, onLeave }) {
               {panel({
                 answer: hasAnswer,
                 question,
-                controls: (
-                  <div key="controls" className="has-[>.grid:empty]:hidden" onClickCapture={guard}>
-                    {buttons(dock ? ["round"] : ["round", "rest"])}
-                  </div>
-                ),
+                controls: controls(dock ? ["round"] : ["round", "rest"]),
                 points,
               })}
             </Pressable>
@@ -222,8 +241,8 @@ export default function Inside({ room, dock, onLeave }) {
           >
             <Glide className="mx-auto flex w-full max-w-xl flex-col gap-3 farm:gap-4">
               {question}
-              {data && hasAnswer && <Answer key="answer" data={data} where={where} asked={askedOf(about)} />}
-              {buttons(["round", "rest"])}
+              {data && hasAnswer && <Answer key="answer" data={data} where={where} asked={asked} />}
+              {controls(["round", "rest"])}
             </Glide>
             {scores && <div className={isWide ? "-mt-5" : "mx-auto w-full max-w-xl"}>{scores}</div>}
           </Pressable>

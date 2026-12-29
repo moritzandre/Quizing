@@ -17,11 +17,20 @@ import { Avatar, FOCUS, TYPES, Words, cardCls } from "../ui.jsx";
 
 /** Rounds whose question is nothing but text need less room for it. */
 const TEXT_ONLY = ["classic", "truefalse", "higherlower", "number", "typeit"];
-const heightOf = (type, revealed) =>
-  type === "toplist" && !revealed ? "h-[14vh]" : TEXT_ONLY.includes(type) ? "h-[24vh]" : "h-[38vh]";
+/** Pictures and maps take all they get: on a wide page, what the answer and the buttons leave over. */
+const PICTURES = ["image", "morph", "fusion", "map", "video", "clip"];
+const heightOf = (type, revealed, wide) => {
+  if (wide && PICTURES.includes(type)) return "h-[clamp(38vh,100vh-27.5rem,28rem)]";
+  if (type === "toplist" && !revealed) return "h-[14vh]";
+  return TEXT_ONLY.includes(type) ? "h-[24vh]" : "h-[38vh]";
+};
 
-/** @param {{remote: object}} props What useRemote returns. */
-export default function Mirror({ remote }) {
+/**
+ * @param {object} props
+ * @param {object} props.remote What useRemote returns.
+ * @param {boolean} [props.wide] There is more room for it than on a phone.
+ */
+export default function Mirror({ remote, wide = false }) {
   const { t } = useI18n();
   const { edition } = useEdition();
   const { present, now, stage, type, qKey, revealed, review, asking, waiting, standings, sendCtrl } = remote;
@@ -116,8 +125,10 @@ export default function Mirror({ remote }) {
       </div>
       <Swap
         id={asking ? qKey : `${stage}-${present.ri}`}
-        box={`mt-2 overflow-hidden transition-[height] duration-500 ease-glide ${asking ? heightOf(type, revealed) : ""}`}
-        className={asking ? "h-full overflow-y-auto [&_.qn-answer]:text-2xl [&_h2]:text-xl" : ""}
+        box={`mt-2 overflow-hidden transition-[height] duration-500 ease-glide ${asking ? heightOf(type, revealed, wide) : ""}`}
+        className={
+          asking ? `h-full overflow-y-auto [&_.qn-answer]:text-2xl [&_h2]:text-xl${wide ? " [&_h2]:max-w-md" : ""}` : ""
+        }
       >
         {mirror}
       </Swap>

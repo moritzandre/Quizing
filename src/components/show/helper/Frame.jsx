@@ -49,13 +49,17 @@ export function Head({ title, onLeave }) {
   );
 }
 
-/** The same for a dock in OBS. There it comes last: nobody needs it in the middle of a show, and room is scarce. */
-export function Foot({ onLeave }) {
+/**
+ * The same for a dock in OBS. There it comes last: nobody needs it in the middle of a show, and room is scarce.
+ * @param {{plays: boolean, onLeave: () => void}} props `plays` = the host is guessing, so hardly any answer gets here
+ */
+export function Foot({ plays, onLeave }) {
   const { t } = useI18n();
   return (
     <footer className="mt-4 border-t border-stone-200 pt-2.5 dark:border-stone-800">
       <p className={`flex gap-1.5 ${SMALL}`}>
-        <EyeOff size={14} className="mt-px shrink-0" /> {t("show.panel.helper.neverDock")}
+        <EyeOff size={14} className="mt-px shrink-0" />
+        {t(plays ? "show.panel.helper.neverDockPlays" : "show.panel.helper.neverDock")}
       </p>
       <div className="mt-1 flex justify-end">
         <Switches onLeave={onLeave} />

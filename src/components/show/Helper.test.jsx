@@ -66,7 +66,7 @@ const PLAYERS = [
 
 const AROUND = ["soon", "lobby", "start", "launch", "board", "standings", "recap", "end", "break", "ads"];
 const every = (what) => ROUND_TYPES.map((type) => `${what}:${type}`);
-const ODD = ["closing", "review", "gone", "offline"].map((what) => `${what}:hints`);
+const ODD = ["closing", "concluding", "review", "gone", "offline"].map((what) => `${what}:hints`);
 const STAGES = { soon: "lobby", lobby: "lobby", start: "start", launch: "start", intro: "intro", board: "board" };
 const sent = (message) => JSON.parse(JSON.stringify(message));
 
@@ -83,12 +83,16 @@ function roomAt(moment, { me, host, ...more } = {}) {
   };
   const asks = stage === "question" && !game.revealed;
   const chat = { id: "chat:mara", login: "mara", name: "Mara's chat", color: "#0ea5e9", voters: 31 };
-  const show = showHost({
-    ...{ answer: asks || game.revealed ? ANSWER : "", link: "on", picture: { there: true, onAir: true, seen: 1 } },
-    ...{ chats: [{ ...chat, state: "on", delay: 8, left: asks ? 9000 : 0, top: [{ said: "Hummel", votes: 9 }] }] },
-    cover: ["soon", "break", "ads"].includes(what) ? { card: what, until: Date.now() + 90_000 } : null,
-    ...host,
-  });
+  const picture = { there: true, onAir: true, inObs: 1, seen: 1 };
+  const show = {
+    ...showHost({
+      ...{ answer: asks || game.revealed ? ANSWER : "", link: "on", picture },
+      ...{ chats: [{ ...chat, state: "on", delay: 8, left: asks ? 9000 : 0, top: [{ said: "Hummel", votes: 9 }] }] },
+      cover: ["soon", "break", "ads"].includes(what) ? { card: what, until: Date.now() + 90_000 } : null,
+      ...host,
+    }),
+    picture, // (there is more in it than payload.js knows)
+  };
   return {
     ...{ status: what === "offline" ? "error" : "connected", alive: what !== "gone", sealed: true, edition: "classic" },
     ...{ launching: what === "launch", show: { title: "The Friday Show", lang: "en", cover: null }, signs: null },
@@ -105,6 +109,7 @@ function roomAt(moment, { me, host, ...more } = {}) {
         ),
       ),
       show: stage === "question" ? showLive({ ask: { phase: "text" }, chats: [chat], voters: 31 }) : null,
+      concluding: what === "concluding", // somebody has pressed “reveal”, and the chats still have some seconds
     },
     hostAux: { ...normalizeHostAux(sent(buildHostAux(game))), show },
     ...{ buzzer: what === "buzz" ? { id: "laptop", name: "Mira" } : null, lockedBy: null, out: [], misses: 0 },
@@ -188,12 +193,22 @@ describe("a helper who is in", () => {
     expect(lead("revealed:typeit")).toContain("Next");
   });
 
-  it("only judges while somebody has the buzzer", () => {
+  it("isn't asked for the answer once more if somebody else has pressed the button already", () => {
+    const seen = words(draw(roomAt("concluding:typeit")));
+    expect(seen).toContain("The chat still has 9 s");
+    expect(seen).not.toContain("Reveal answer");
+  });
+
+  it("only judges while somebody has the buzzer, with what is right in front of them", () => {
     for (const type of ROUND_TYPES.filter((type) => isBuzzRace({ type })))
       for (const place of Object.keys(PLACES)) {
         const seen = words(drawIn(place, roomAt(`buzz:${type}`)));
-        expect(seen, `${place}, ${type}`).toMatch(/Mira buzzed first!.*Right.*Wrong/);
+        const judge = /Mira buzzed first!.*Right.*Wrong/;
+        expect(seen, `${place}, ${type}`).toMatch(judge);
         expect(seen, `${place}, ${type}`).not.toContain("Reveal answer");
+        // (not in OBS, where it would be in the stream)
+        const isThere = new RegExp(`${ANSWER} \\w ${judge.source}`).test(seen); // (`\w` = the avatar)
+        expect(isThere, `${place}, ${type}`).toBe(!PLACES[place].dock);
       }
   });
 
@@ -212,12 +227,31 @@ describe("a helper who is in", () => {
     expect(words(draw(roomAt("gone:choice")))).toContain("The host is out of reach.");
     expect(words(draw(roomAt("offline:choice")))).toContain("This page has lost the show.");
   });
+});
 
-  it("can't even look at the answer in a dock while the host plays along: that is the host's own OBS", () => {
-    const seen = (dock) => words(draw(roomAt("ask:typeit", { host: { plays: true } }), { dock }));
-    expect(seen(true)).toContain("You're playing along");
-    expect(seen(true)).not.toMatch(new RegExp(`Hold to look|${ANSWER}|Hummel`));
-    expect(seen(false)).toContain(ANSWER);
+describe("a dock of a host who plays along", () => {
+  const seen = (moment, dock = true) => words(draw(roomAt(moment, { host: { plays: true } }), { dock }));
+
+  it("doesn't even let them look at the answer. Their mods have it on their own pages", () => {
+    expect(seen("ask:typeit")).toContain("You're playing along");
+    expect(seen("ask:typeit")).not.toMatch(new RegExp(`Hold to look|${ANSWER}|Hummel`));
+    expect(seen("ask:typeit", false)).toContain(ANSWER);
+  });
+
+  it("doesn't claim that it knows the answers, but nobody else should see it either", () => {
+    expect(seen("ask:typeit")).toMatch(/This dock is only for you\..*Hide OBS windows/);
+    expect(seen("ask:typeit")).not.toContain("knows the answers");
+  });
+
+  it("says where they can look before they judge somebody", () => {
+    expect(seen("buzz:classic")).toMatch(/take a peek at the answer\. \w Mira buzzed first!.*Right.*Wrong/);
+    expect(seen("buzz:classic")).not.toContain(ANSWER);
+  });
+
+  it("has the whole list only in rounds that the host runs, and says why", () => {
+    for (const type of ["whoknows", "toplist"])
+      expect(seen(`ask:${type}`), type).toMatch(new RegExp(`You're not playing in this one.*${ANSWER}`));
+    expect(seen("ask:whoknows", false)).not.toContain("You're not playing");
   });
 });
 

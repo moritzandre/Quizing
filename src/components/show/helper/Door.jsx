@@ -36,17 +36,19 @@ const WHY = "mt-2 text-pretty text-stone-700 dark:text-stone-200";
 const SMALL = "text-pretty text-xs leading-snug text-stone-600 dark:text-stone-300";
 
 /** What the button says that knocks. (Mostly the host's page answers at once, so nothing flies away for that.) */
-function KnockButton({ busy, disabled, children, ...props }) {
+function KnockButton({ busy, disabled, waits, children, ...props }) {
   const { t } = useI18n();
+  const Icon = busy ? LoaderCircle : DoorOpen;
   return (
     <Button
       variant="accent"
-      className="mt-4 w-full px-5 py-3.5 text-base"
-      disabled={busy || disabled}
+      className="mt-4 w-full px-3 py-3.5 text-base"
+      disabled={busy || disabled || waits}
       aria-busy={busy}
       {...props}
     >
-      {busy ? <LoaderCircle size={19} className="motion-safe:animate-spin" /> : <DoorOpen size={19} />}
+      {/* (in a dock, there is only room for it or for the clock) */}
+      {!waits && <Icon size={19} className={busy ? "motion-safe:animate-spin" : ""} />}
       {busy ? t("show.panel.door.knocking") : children}
     </Button>
   );
@@ -91,7 +93,7 @@ function AgainButton({ kind, since, busy, onKnock }) {
   const { t } = useI18n();
   const left = useUntil(kind === "left" ? null : since + PATIENCE, Date.now);
   return (
-    <KnockButton type="button" busy={busy} disabled={left > 0} onClick={onKnock}>
+    <KnockButton type="button" busy={busy} waits={left > 0} onClick={onKnock}>
       {t(`show.panel.door.${BACK_IN[kind]}`)}
       {left > 0 && <span className="tabular-nums">({fmtClock(left)})</span>}
     </KnockButton>
