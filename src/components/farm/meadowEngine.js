@@ -417,7 +417,10 @@ export function createMeadow({ back, front, hero }, { color, zoom, named = false
   };
 
   const paint = (ctx, e) => {
-    if (e.ends) return paintFence(ctx, plain, e.ends, night ? 1 + Math.round(Math.min(1, e.warm) * 2) : 0);
+    if (e.ends) {
+      const lit = night ? 1 + Math.round(Math.min(1, e.warm) * 2) : 0;
+      return paintFence(ctx, plain, e.ends, lit, !turn && !waves.length);
+    }
     if (e.unseen) return;
     put(ctx, e, pictureOf(e, night));
     // the light of the lantern: the same picture by day shines through, near it more than elsewhere
@@ -456,20 +459,8 @@ export function createMeadow({ back, front, hero }, { color, zoom, named = false
     ctx.imageSmoothingEnabled = false;
   };
 
-  const draw = () => {
-    if (waves.length || shaped !== turn) hill.paint(turn, waves, t);
-    if (night && shaped !== turn) {
-      const [a, f] = LANTERN;
-      glow.paint(HILL.x + Math.cos(a + turn) * f * HILL.r, HILL.y + Math.sin(a + turn) * f * HILL.r * FLAT);
-    }
-    shaped = waves.length ? null : turn;
-    const bob = hill.lift(waves, t, 0, 0) * UPRIGHT;
-    for (const e of folk) {
-      e.ends?.forEach(project);
-      project(e);
-    }
-    folk.sort((p, q) => p.z - q.z);
-
+  /** Everything the avatar sits in front of. */
+  const drawBehind = (bob) => {
     wipe(behind);
     plain(behind);
     behind.drawImage(trunk(night ? "night" : "day", !named), 0, 0);
@@ -490,7 +481,24 @@ export function createMeadow({ back, front, hero }, { color, zoom, named = false
     for (const e of folk) if (!e.hidden && e.z < 0) paint(behind, e);
     stand(behind, seat, HILL.x, FEET + 11 - bob);
     if (ring) stand(behind, ring, HILL.x, FEET - AVATAR / 2 + WREATH / 2 - me.y - bob);
+  };
 
+  /** @param {boolean} [calm] Since the last picture only the fireflies have moved, and they are all in front. */
+  const draw = (calm) => {
+    if (waves.length || shaped !== turn) hill.paint(turn, waves, t);
+    if (night && shaped !== turn) {
+      const [a, f] = LANTERN;
+      glow.paint(HILL.x + Math.cos(a + turn) * f * HILL.r, HILL.y + Math.sin(a + turn) * f * HILL.r * FLAT);
+    }
+    shaped = waves.length ? null : turn;
+    const bob = hill.lift(waves, t, 0, 0) * UPRIGHT;
+    for (const e of folk) {
+      e.ends?.forEach(project);
+      project(e);
+    }
+    folk.sort((p, q) => p.z - q.z);
+
+    if (!calm) drawBehind(bob);
     wipe(before);
     for (const e of folk) if (!e.hidden && e.z >= 0 && !e.away) paint(before, e);
     air.draw(before, stand, dot);
@@ -657,27 +665,31 @@ export function createMeadow({ back, front, hero }, { color, zoom, named = false
         soon = t;
       }
     }
-    if (waves.length || air.busy() || t < windy) return 0;
-    // fireflies take their time: twenty pictures a second will do
-    return Math.min(soon - t, night ? 0.05 : Infinity);
+    return waves.length || air.busy() || t < windy ? 0 : soon - t;
   };
 
   /* ---- the loop ---- */
 
+  let due = 0; // when somebody moves again
   const next = () => (raf = requestAnimationFrame(tick));
   function tick(now) {
     raf = 0;
     const dt = clamp((now - last) / 1000, 0, 0.06);
     last = now;
     t = now / 1000;
+    const calm = t < due;
     const rest = step(dt);
-    draw();
+    due = t + rest;
+    if (!calm || night) draw(calm);
+    // fireflies take their time: twenty pictures a second will do
+    const pause = Math.min(rest, night ? 0.05 : 60);
     // (a little earlier: the frame that comes after that is the one that is meant)
-    if (rest > 0.02) timer = setTimeout(next, Math.min(rest, 60) * 1000 - 10);
+    if (pause > 0.02) timer = setTimeout(next, pause * 1000 - 10);
     else next();
   }
   /** Something has happened: go on right now. */
   const wake = () => {
+    due = 0;
     if (still || raf) return;
     clearTimeout(timer);
     last = performance.now();

@@ -630,10 +630,8 @@ export const duckling = (pose, i, night = false) => {
 
 /** The wood of the fence: by day, by night, a little and a lot of the lantern's light on it. */
 const FENCING = [WOOD, ...[0, 0.5, 1].map((lamp) => WOOD.map((c) => mix(dusk(c), warmed(c), lamp)))];
-/** Two rails between two posts, and the posts. `plain` = lets the context count in art pixels, `look` = see FENCING. */
-export function paintFence(ctx, plain, [from, to], look) {
-  const tones = FENCING[look];
-  plain(ctx);
+/** Two rails between two posts, and the posts, pixel by pixel. */
+function buildFence(ctx, from, to, tones) {
   const n = Math.max(1, Math.round(Math.abs(to.x - from.x)));
   for (let i = 0; i <= n; i++) {
     const x = Math.round(from.x + ((to.x - from.x) * i) / n);
@@ -653,6 +651,28 @@ export function paintFence(ctx, plain, [from, to], look) {
       ctx.fillRect(x + k, y - 8 + (k === 2 ? 1 : 0), 1, 9 - (k === 2 ? 1 : 0));
     }
   }
+}
+/**
+ * A piece of the fence, from one post to the next one. All of them together take more strokes than everybody else on the
+ * hill, and nearly always they just stand there: that needs one picture of each piece, and not a new one every time.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {(ctx: CanvasRenderingContext2D) => void} plain Lets it count in art pixels.
+ * @param {Array<{x: number, sy: number}>} ends Its posts.
+ * @param {number} look See FENCING.
+ * @param {boolean} stands Nothing moves the ground under it.
+ */
+export function paintFence(ctx, plain, [from, to], look, stands) {
+  plain(ctx);
+  if (!stands) return buildFence(ctx, from, to, FENCING[look]);
+  const [left, top] = [Math.floor(Math.min(from.x, to.x)) - 2, Math.floor(Math.min(from.sy, to.sy)) - 9];
+  const picture = once(`fence${[from.x, from.sy, to.x, to.sy, look]}`, () => {
+    const canvas = makeCanvas(Math.ceil(Math.abs(to.x - from.x)) + 6, Math.ceil(Math.abs(to.sy - from.sy)) + 12);
+    const own = canvas.getContext("2d");
+    own.translate(-left, -top);
+    buildFence(own, from, to, FENCING[look]);
+    return canvas;
+  });
+  ctx.drawImage(picture, left, top);
 }
 
 /* ---- for a winner ---- */
