@@ -21,6 +21,16 @@
    - `view-connection` is no picture yet. That is there when its shape is known
      (`aspect-ratio`).
    - After every new connection, the picture is tiny for 15 to 20 seconds.
+   - Its two pages first ask Google and Cloudflare how they are to be reached
+     from outside (STUN), even if they are to use nothing but the server in
+     between. With `stun=false` they ask nobody but VDO.Ninja.
+   - Nor does it say that nothing comes from the camera any more, and the
+     viewers look at a frozen picture. But it knows how much it has sent to
+     each of them lately (`{getStats: true}`): not even a picture in which
+     nothing moves makes that nothing at all.
+   - The page that shows a camera tells the page that sends it what goes on in
+     the OBS it is in: the names of all scenes, which one is on, whether it is
+     recording. With `obsoff` it keeps that to itself.
 
    Framework-free.
    ==================================================================== */
@@ -30,9 +40,9 @@ export const NINJA = "https://vdo.ninja";
 
 /**
  * Both sides want a server in between, or everybody in the show could find out where the others are at home (each side
- * only hides itself). And nobody needs a report about how good the connection was.
+ * only hides itself). Nobody but VDO.Ninja has to know about it, and nobody needs a report about how good it was.
  */
-const BOTH = "relay&qos=0";
+const BOTH = "relay&stun=false&qos=0";
 /** Only the camera: no sound, nobody else to be seen, and no question when the page is closed. */
 const SENDS = `webcam&audiodevice=0&autostart&view&easyexit&${BOTH}`;
 /**
@@ -43,8 +53,11 @@ const LIMIT = "limittotalbitrate=2500,1500";
 /** We have buttons of our own. */
 const PLAIN =
   "hidemenu&nosettings&nohangupbutton&novideobutton&nomicbutton&nospeakerbutton&chatbutton=0&hidetranslate&nomirror";
-/** In the picture it is small and silent (the voices come from their call), and nothing lies on top of it. */
-const SHOWS = `solo&noaudio&cleanoutput&transparent&videobitrate=800&${BOTH}`;
+/**
+ * In the picture it is small and silent (the voices come from their call), nothing lies on top of it, and what goes on in
+ * this OBS is nobody's business.
+ */
+const SHOWS = `solo&noaudio&cleanoutput&transparent&videobitrate=800&obsoff&${BOTH}`;
 
 /** What is left of a camera's name when their page compares it with others. */
 const plain = (label) => label.replace(/\W+/g, "_").toLowerCase();
@@ -105,15 +118,14 @@ export const findCamera = (list, { id, label, nth }) =>
   null;
 
 /**
- * Does their page open this camera when it gets to know the name? It takes the first one whose name begins like that,
- * which is another one if there are two of the same kind.
+ * Does their page open this camera when it gets to know the name? It takes one whose name begins like that, and which one
+ * that is, nobody knows if there are several: it has an order of its own. (Of a name in Cyrillic or Japanese, nothing is
+ * left at all.)
  * @param {ReturnType<typeof camerasOf>} list
- * @param {{label: string, nth: number}} one from this list
+ * @param {{label: string}} one from this list
  */
-export const foundByName = (list, one) => {
-  const first = list.find(({ label }) => plain(label).startsWith(plain(one.label)));
-  return first?.label === one.label && first.nth === one.nth;
-};
+export const foundByName = (list, one) =>
+  list.filter(({ label }) => plain(label).startsWith(plain(one.label))).length === 1;
 
 /**
  * Why there is no picture of a camera.
@@ -153,6 +165,17 @@ const NEWS = {
  */
 export const heard = (was, { action, value }) =>
   withNews(was, { there: true, ...(Object.hasOwn(NEWS, action) && NEWS[action](value)) });
+
+/**
+ * Are pictures on their way to anybody?
+ * @param {unknown} stats what the page that sends answers to `{getStats: true}`
+ * @returns {?boolean} null = nobody is looking, or it doesn't say
+ */
+export function getsThrough(stats) {
+  const rates = Object.values(stats?.outbound ?? {}).map((line) => line?.video_bitrate_kbps);
+  const known = rates.filter(Number.isFinite);
+  return known.length ? known.some((rate) => rate > 0) : null;
+}
 
 /**
  * What we know of the page that shows a camera, after one more message.

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { QUIET, camerasOf, findCamera, foundByName, heard, reasonOf, senderUrl, viewerUrl, watched } from "./camera.js";
+import {
+  QUIET,
+  camerasOf,
+  findCamera,
+  foundByName,
+  getsThrough,
+  heard,
+  reasonOf,
+  senderUrl,
+  viewerUrl,
+  watched,
+} from "./camera.js";
 
 /** What a browser says about its devices. */
 const devices = (...labels) => labels.map((label, i) => ({ kind: "videoinput", deviceId: `id${i}`, label }));
@@ -30,11 +41,16 @@ describe("the addresses of their page", () => {
     expect(says.has("noaudio")).toBe(true);
   });
 
-  it("nobody finds out where the others are at home, and nobody hears how good the connection was", () => {
+  it("nobody finds out where the others are at home, and nobody but VDO.Ninja hears of the connection", () => {
     for (const url of [senderUrl("Mira1", "Cam"), viewerUrl("Mira1")]) {
       expect(read(url).says.has("relay")).toBe(true);
+      expect(read(url).says.get("stun")).toBe("false"); // (it would ask Google and Cloudflare)
       expect(read(url).says.get("qos")).toBe("0");
     }
+  });
+
+  it("no guest gets to know what the scenes in the host's OBS are called", () => {
+    expect(read(viewerUrl("Mira1")).says.has("obsoff")).toBe(true);
   });
 
   it("nothing can be slipped in", () => {
@@ -81,9 +97,9 @@ describe("which cameras there are", () => {
     expect(findCamera(list, { id: "gone", label: "BRIO 2", nth: 0 })).toBeNull();
   });
 
-  it("we know when their page would open another one", () => {
+  it("we know when their page could open another one", () => {
     const list = camerasOf(devices("BRIO 2", "BRIO", "BRIO", "OBS Virtual Camera", "Камера", "カメラ"));
-    expect(list.map((one) => foundByName(list, one))).toEqual([true, false, false, true, true, false]);
+    expect(list.map((one) => foundByName(list, one))).toEqual([true, false, false, true, false, false]);
   });
 });
 
@@ -123,6 +139,19 @@ describe("what the page that sends says", () => {
   });
 
   it("it has given up", () => expect(after(["hungup", true]).over).toBe(true));
+
+  it("nothing gets through any more, if somebody is looking at all", () => {
+    const to = (...rates) =>
+      getsThrough({
+        inbound: {},
+        outbound: Object.fromEntries(rates.map((kbps, i) => [i, { video_bitrate_kbps: kbps }])),
+      });
+    expect(to(800, 0)).toBe(true);
+    expect(to(0, 0)).toBe(false);
+    expect(to(0, undefined)).toBe(false);
+    for (const nothing of [to(), to(undefined), to(NaN), to("0"), getsThrough(), getsThrough({ outbound: [null] })])
+      expect(nothing).toBeNull();
+  });
 
   it("whatever else it says is nothing new", () => {
     const was = after(["seeding", true]);
