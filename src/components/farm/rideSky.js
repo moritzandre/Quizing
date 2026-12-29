@@ -507,7 +507,7 @@ const CORONA = 1.42;
 
 const SUN = inks(["#fffde2", "#fff5b8", "#ffe788", "#ffd15c", "#ffb443", "#fa9336"]);
 const MOON = inks(["#fffdf2", "#f6f1e0", "#e2e2db", "#c6ced5", "#a7b6c8", "#889cb9", "#6b82a7"]);
-/** In how many steps the giant sun (or moon) shrinks to the size of the one over the farm. */
+/** In how many sizes between the giant sun (or moon) and the one over the farm it is painted. */
 const SHRINKS = 9;
 
 /** Craters: [x, y, r], all over the moon. The first one is young: bright streaks run away from it. */
@@ -559,18 +559,8 @@ function moonTone(noise, nx, ny, d, fine) {
 }
 
 /** The same for the giant sun: it boils a little, and gets deeper in colour towards its edge. */
-function sunTone(noise, nx, ny, d, fine) {
-  let f = 0.03 + d ** 3 * 0.5 + (ny + 0.4) * 0.2 + (fractal(noise, nx * 4 + 9, ny * 5 + 9, 4) - 0.5) * 0.36;
-  if (fine)
-    for (const [cx, cy, cr] of [
-      [-0.3, 0.12, 0.05],
-      [-0.22, 0.17, 0.03],
-      [0.38, 0.3, 0.06],
-      [0.3, 0.34, 0.03],
-    ])
-      f += 0.4 * smooth(cr * 1.5, cr * 0.5, Math.hypot(nx - cx, (ny - cy) * 1.5));
-  return f;
-}
+const sunTone = (noise, nx, ny, d) =>
+  0.03 + d ** 3 * 0.5 + (ny + 0.4) * 0.2 + (fractal(noise, nx * 4 + 9, ny * 5 + 9, 4) - 0.5) * 0.36;
 
 /**
  * The giant sun (or moon) as a picture of its own, its middle in the middle.
@@ -630,8 +620,9 @@ function* paintSun(night, r, k) {
 export const discSize = ({ u, night }) => Math.round(u * DISC[night ? "night" : "day"].r);
 
 /**
- * The giant sun in smaller and smaller sizes, so that each one is made of whole pixels. `list` runs from the biggest
- * down to one that can't be told from the one over the farm.
+ * The giant sun in smaller and smaller sizes. `list` runs from the biggest down to one that can't be told from the one
+ * over the farm. They are so close to each other that whatever lies in between can be made from the nearest one, a little
+ * bigger or smaller, and still looks like pixels.
  */
 export function* paintSuns({ W, H, u, night }) {
   const [big, small] = [sunPlace({ W, H, u }).r, discSize({ u, night })];

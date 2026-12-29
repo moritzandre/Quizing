@@ -32,13 +32,14 @@ const tonesOf = (tones) => {
  * @param {number} w
  * @param {number} h
  * @param {Array<Limb|null|false>} limbs
- * @param {{sun?: [number, number], soft?: number}} [light] Where the light comes from, and how much
- *   the tones run into each other.
+ * @param {{sun?: [number, number], soft?: number, read?: boolean}} [light] Where the light comes from, and how much
+ *   the tones run into each other. `read` = it isn't to be drawn, but its pixels are needed: then they stay where
+ *   getImageData finds them at once, and not only after a trip to the graphics card.
  * @returns {HTMLCanvasElement}
  */
-export function sculpt(w, h, limbs, { sun = [-0.42, -0.9], soft = 0.55 } = {}) {
+export function sculpt(w, h, limbs, { sun = [-0.42, -0.9], soft = 0.55, read = false } = {}) {
   const canvas = makeCanvas(w, h);
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: read });
   const img = ctx.createImageData(canvas.width, canvas.height);
   const buf = new Uint32Array(img.data.buffer);
   const { width: W, height: H } = canvas;

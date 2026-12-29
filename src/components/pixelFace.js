@@ -43,7 +43,8 @@ export function paintFace(color, emoji) {
 const hats = {}; // edition → its hat, painted
 
 /**
- * How to draw somebody's face: `(ctx, x, y, t)` with its middle at x/y. It blinks now and then.
+ * How to draw somebody's face: `(ctx, x, y, t, up)` with its middle at x/y. It blinks now and then. `up` = how high above
+ * the head the hat is, if somebody lifts it (or loses it).
  * @param {string} color
  * @param {string} emoji
  * @param {{hats?: string, i?: number}} [look] `hats` = with the hat of that edition, unless it has something
@@ -53,9 +54,9 @@ export function faceOf(color, emoji, { hats: edition, i = 0 } = {}) {
   const faces = paintFace(color, emoji);
   const hat = wearsHat(edition, emoji) && (hats[edition] ??= rasterise(HATS[edition], PAINTS));
   const at = HAT_AT[edition];
-  return (ctx, x, y, t) => {
+  return (ctx, x, y, t, up = 0) => {
     const shut = (t * 0.7 + i * 0.63) % 3 < 0.09;
     ctx.drawImage(faces[shut ? 1 : 0], x - FACE / 2, y - FACE / 2);
-    if (hat) ctx.drawImage(hat, x - FACE / 2 + at.x, y - FACE / 2 + at.y);
+    if (hat) ctx.drawImage(hat, x - FACE / 2 + at.x, y - FACE / 2 + at.y - up);
   };
 }

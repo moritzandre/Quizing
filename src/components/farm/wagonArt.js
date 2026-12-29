@@ -27,10 +27,14 @@ const FAR = farSide(WOOD);
 /** From the wagon's rear end to its rear axle, and from its front axle to its front end. */
 export const AXLES = { rear: 20, front: 18 };
 /**
- * How long it is for 0 … 12 passengers. Behind the tractor, a wagon for eight still fits on a phone held upright,
- * and one for ten takes up less than half of a wide screen.
+ * How long it is for 0 … 12 passengers. On a wide screen nobody has to sit closer to anybody else than they need to
+ * wave, and with the tractor even the longest one takes up less than half of a television. On a phone held upright one
+ * for eight just fits.
  */
-const LONG = [84, 84, 84, 84, 92, 92, 96, 99, 104, 112, 120, 125, 129];
+const LONG = {
+  wide: [84, 84, 84, 84, 104, 110, 112, 118, 121, 128, 134, 139, 143],
+  upright: [84, 84, 84, 84, 92, 92, 96, 99, 104, 112, 120, 125, 129],
+};
 /** At its ends there is room for the dog and a hen, and for the rack in front. */
 const ENDS = { rear: 26, front: 18 };
 
@@ -38,13 +42,15 @@ const ENDS = { rear: 26, front: 18 };
  * How a wagon for so many passengers is built. Up to four sit side by side, more of them in two rows: the first
  * ones in front, where everybody can see them, the others higher up behind the gaps.
  * @param {number} passengers 0 … 12
- * @returns {{long: number, rows: 1|2, seats: Array<{x: number, y: number, back: boolean}>, rail: number}} `long` =
- *   from its rear end to its front end; `seats` = the middle of everybody's face; `rail` = the upper edge of the side,
- *   where somebody who jumps in has to get over.
+ * @param {boolean} [upright] For a phone (`isUpright` in rideRoad.js): there they sit closer together.
+ * @returns {{long: number, rows: 1|2, gap: number, seats: Array<{x: number, y: number, back: boolean}>, rail: number}}
+ *   `long` = from its rear end to its front end; `gap` = from one passenger to the next one in the same row; `seats` =
+ *   the middle of everybody's face; `rail` = the upper edge of the side, where somebody who jumps in has to get over.
  */
-export function wagonPlan(passengers) {
-  const n = clamp(passengers, 0, LONG.length - 1);
-  const long = LONG[n];
+export function wagonPlan(passengers, upright = false) {
+  const lengths = upright ? LONG.upright : LONG.wide;
+  const n = clamp(passengers, 0, lengths.length - 1);
+  const long = lengths[n];
   const rows = n > 4 ? 2 : 1;
   const inFront = Math.ceil(n / rows);
   const steps = inFront - (n === inFront * 2 ? 0.5 : 1); // from the first seat to the last one
@@ -56,7 +62,7 @@ export function wagonPlan(passengers) {
       ? { x: Math.round(from + i * gap), y: -40, back: false }
       : { x: Math.round(from + (i - inFront + 0.5) * gap), y: -54, back: true },
   );
-  return { long, rows, seats, rail: -34 };
+  return { long, rows, gap, seats, rail: -34 };
 }
 
 /* ---- wheels ---- */

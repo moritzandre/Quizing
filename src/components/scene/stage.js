@@ -56,6 +56,8 @@ export const artPixel = (w, h) => clamp(Math.round(Math.min(w, h) / 270), 2, 5);
  *   still picture; returns the undo.
  * @param {() => boolean} [show.isBusy] It has something else to do right now that will soon be over, so its frames may
  *   take a little longer than usual.
+ * @param {boolean} [show.unhurried] When the theme changes, `paint` leaves everything as it is: the new picture is painted
+ *   while the old one goes on, and then the show calls `dissolve` itself.
  * @returns {{ attach: (canvas: HTMLCanvasElement) => () => void, repaint: () => void, dissolve: (seconds?: number) => void }}
  *   `dissolve` = the show is somewhere else from the next frame on: that comes up through the picture of now.
  */
@@ -115,6 +117,7 @@ export function createStage(show) {
     if (scenery && scenery.W === W && scenery.H === H && scenery.night === night) return true;
     const sameSize = scenery?.W === W && scenery?.H === H;
     scenery = show.paint(W, H, night);
+    if (sameSize && show.unhurried) return true;
     fade = null;
     if (!sameSize) show.populate?.(scenery);
     else if (layer.drawn) keep(layer, 0.62);

@@ -125,6 +125,20 @@ describe("the valley", { timeout: 90000 }, () => {
     expect(odd.slice(0, 3)).toEqual([]);
   });
 
+  it("has no wind for a picture that OBS doesn't show: when it is back, the season is simply there", async () => {
+    await open(TV);
+    const { alwaysMove } = await import("../../lib/still.js");
+    html.classList.remove = () => {};
+    alwaysMove();
+    emitCue("here", { n: 0 });
+    play(1);
+    document.hidden = true;
+    emitCue("warp", { n: 1 });
+    document.hidden = false;
+    expect(play(4)).toMatchObject({ worn: times(1), storm: 0 });
+    expect(odd.slice(0, 3)).toEqual([]);
+  });
+
   it("is in the spring between two games, and tells the stylesheets for as long as it is there", async () => {
     const leave = await open(TV);
     expect(html.dataset.season).toBe(seasonAt(0).time);

@@ -21,10 +21,21 @@ export const smooth = (a, b, v) => {
   return f * f * (3 - 2 * f);
 };
 
+/** So many pixels are a little picture, see makeCanvas. */
+const LITTLE = 128 * 128;
+
+/**
+ * An empty picture to paint on. A little one stays in the computer's own memory: Chrome would put every single one on the
+ * graphics card, as a surface of its own, and a scene that is put together from a hundred of them in each frame (arms,
+ * leaves, puffs of smoke) then spends more time on fetching than on drawing them.
+ * @param {number} w
+ * @param {number} h
+ */
 export function makeCanvas(w, h) {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
+  if (c.width * c.height <= LITTLE) c.getContext("2d", { willReadFrequently: true });
   return c;
 }
 

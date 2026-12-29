@@ -20,12 +20,15 @@
      near.draw(ctx, snap);           // what flies about in front of it
    ==================================================================== */
 
+import { bayer } from "../pixelArt.js";
 import { dice } from "../scene/journey.js";
 import { TAU, clamp, makeCanvas } from "../scene/pixelTools.js";
 import { animal } from "./animals.js";
 import { SNOW_UP, once, snowOn, turnOf } from "./easel.js";
 import { FARMER, farmer, hat } from "./farmerArt.js";
+import { HEAD, drawArms, drawLegs, elbowRoom, headOf } from "./riderArt.js";
 import { thing } from "./things.js";
+import { mix } from "./tones.js";
 import { BEAM, SHEET, TRACTOR, TURNS, TYRES, beam, body, eye, flap, horn, mudguard, tyre } from "./tractorArt.js";
 import { AXLES, MARGIN, NEST, PENNANT, WAGON, WHEEL, nest, pennant, wagon, wheel } from "./wagonArt.js";
 import { createDust } from "./wagonDust.js";
@@ -53,37 +56,52 @@ const cat = (eyes, night) =>
 const BAG = [16, -47];
 /** Where the dog's feet are when it sits in the hay. */
 const DOG_SEAT = [10, -34];
+/** What somebody does with their arms on the way from the platform into the hay. */
+const FLYING = [0.8, 0.8];
 const GLOW = 21;
-/** The light around the lantern. */
+/** The light around the lantern: it melts away dot by dot, so it has no edge. */
 const glow = () =>
   once("glow", () => {
     const canvas = makeCanvas(GLOW * 2, GLOW * 2);
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#ffcf6b";
-    [21, 16, 11, 7].forEach((r, i) => {
-      ctx.globalAlpha = 0.05 + i * 0.027;
-      for (let y = -r; y < r; y++) {
-        const half = Math.round(Math.sqrt(r * r - (y + 0.5) ** 2));
-        ctx.fillRect(GLOW - half, GLOW + y, half * 2, 1);
+    for (let y = 0; y < GLOW * 2; y++)
+      for (let x = 0; x < GLOW * 2; x++) {
+        const near = Math.max(0, 1 - Math.hypot(x + 0.5 - GLOW, y + 0.5 - GLOW) / GLOW);
+        const steps = Math.floor(near ** 1.5 * 5 + bayer(x, y));
+        ctx.globalAlpha = steps * 0.05;
+        if (steps) ctx.fillRect(x, y, 1, 1);
       }
-    });
     return canvas;
   });
 
-/** Somebody's face as a picture, to see where the snow stays: the middle of it is at FACE. */
-const FACE = { w: 25, h: 30, x: 12, y: 19 };
-const faces = new WeakMap();
-function pictureOf(face) {
-  let canvas = faces.get(face);
-  if (!canvas) {
-    canvas = makeCanvas(FACE.w, FACE.h);
-    face(canvas.getContext("2d", { willReadFrequently: true }), FACE.x + 0.5, FACE.y + 0.5, 1);
-    faces.set(face, canvas);
-  }
-  return canvas;
-}
+/**
+ * The shadow of tractor and wagon by day and by night: on the bare road, and step by step up to a road that is all white.
+ * There every shadow is blue, and a grey one would look like a strip of tar.
+ */
+const SHADES = [
+  ["#2c5596", 0.28, 0.38],
+  ["#0a1c50", 0.42, 0.42],
+].map(([blue, bare, white]) =>
+  [0, 0.25, 0.5, 0.75, 1].map((f) => ({ color: mix("#0b1a24", blue, f), much: bare + (white - bare) * f })),
+);
 
 /* ---- how to draw something on a vehicle ---- */
+
+/** How far something is turned on the screen: so little that it would only chew up its pixels doesn't count. */
+const turned = (a) => (Math.abs(a) > 0.004 ? a : 0);
+
+/**
+ * Draw something with x/y as the origin. It stays upright, however far what it stands on is `tilted`: then its pixels
+ * stay square, and so do faces.
+ */
+function upright(ctx, tilted, x, y, draw) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (tilted) ctx.rotate(tilted);
+  draw();
+  ctx.restore();
+}
 
 /**
  * The snow on a picture that has been drawn at x/y. It doesn't come to everybody at the same moment; `i` = whose it
@@ -98,7 +116,7 @@ function drawSnow(ctx, s, picture, x, y, i = 0, most = 4) {
 function inside(ctx, vehicle, snap, draw) {
   ctx.save();
   ctx.translate(snap(vehicle.x), snap(vehicle.y));
-  if (Math.abs(vehicle.a) > 0.004) ctx.rotate(-vehicle.a);
+  if (turned(vehicle.a)) ctx.rotate(-vehicle.a);
   draw();
   ctx.restore();
 }
@@ -143,7 +161,8 @@ export function createRig(crew) {
   const bobs = (s, i, seat) => {
     const own = jolt(s.way - (crew.plan.long - seat.x) - 40); // the wheels in front get to a stone first
     const sways = Math.sin(s.way * 0.04 + i * 1.9) * 1.1;
-    return [-s.lean * 2.6, (sways - own * 3) * s.gait + thud(seatedFor(s, i), 14, 5) * 7 - thrown(s, i)];
+    const above = seat.back ? 7 * s.air : 0; // up there, their faces would be behind the hats of the others
+    return [-s.lean * 2.6, (sways - own * 3) * s.gait + thud(seatedFor(s, i), 14, 5) * 7 - thrown(s, i) - above];
   };
 
   /* -- the animals -- */
@@ -191,7 +210,7 @@ export function createRig(crew) {
   const drawDogOnRoad = (ctx, s, cart, snap) => {
     const { behind, pose } = s.dog;
     const { night, clock } = s;
-    if (behind >= DOG_LEAP) {
+    if (behind >= DOG_LEAP || pose || s.speed < 1) {
       const runs = pose ? pose === "run" : s.speed > 5;
       const waits = s.going.what === "bark" ? "bark" : clock % 5 < 3 ? "wag" : "sit";
       const step = runs ? (s.way - behind) / 4 : clock * 6;
@@ -217,18 +236,35 @@ export function createRig(crew) {
 
   /* -- the passengers -- */
 
-  const drawRow = (ctx, s, snap, back) => {
+  /**
+   * One row of them, on a wagon that is so far `tilted`. First everybody's arms and legs and then all faces, so nobody's
+   * hand lies on a neighbour's face; only what is closer to themselves is in front of them.
+   */
+  const drawRow = (ctx, s, snap, back, tilted) => {
     const { plan } = crew;
-    const middle = (NEST - 1) / 2;
+    const { night } = s;
+    const row = [];
     for (const { i, face } of crew.list) {
       const seat = plan.seats[i];
       if (!seat || seat.back !== back || seatedFor(s, i) < 0) continue;
       const [dx, dy] = bobs(s, i, seat);
-      ctx.drawImage(nest(plan, i, s.night), seat.x - middle, seat.y - middle);
-      const [x, y] = [seat.x + snap(dx), seat.y + snap(dy)];
-      face(ctx, x + 0.5, y + 0.5, s.clock);
-      if (s.snow) drawSnow(ctx, s, pictureOf(face), x - FACE.x, y - FACE.y, i);
+      const act = s.acts(i);
+      row.push({ i, face, act, x: seat.x + snap(dx + (act?.x || 0)), y: seat.y + snap(dy + (act?.y || 0)) });
+      ctx.drawImage(nest(plan, i, night), seat.x - (NEST - 1) / 2, seat.y - (NEST - 1) / 2);
     }
+    for (const { face, act, x, y } of row)
+      if (act)
+        upright(ctx, tilted, x, y, () => {
+          // (the hay in front of them hides their legs for as long as they sit in it)
+          drawLegs(ctx, face, 0, 0, act.legs, night);
+          drawArms(ctx, face, 0, 0, act.arms, night);
+        });
+    for (const { i, face, act, x, y } of row)
+      upright(ctx, tilted, x, y, () => {
+        face(ctx, 0.5, 0.5, s.clock, act ? snap(act.hat) : 0);
+        if (s.snow) drawSnow(ctx, s, headOf(face), -HEAD.x, -HEAD.y, i);
+        if (act) drawArms(ctx, face, 0, 0, act.arms, night, elbowRoom(plan.gap));
+      });
   };
 
   /** Whoever is on their way into the hay: in the first half in front of everything, then behind the side of it. */
@@ -241,15 +277,17 @@ export function createRig(crew) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(turn);
+      if (face.color) drawLegs(ctx, face, 0, 0, "tuck", s.night);
       face(ctx, 0, 0, 1);
+      if (face.color) drawArms(ctx, face, 0, 0, FLYING, s.night);
       ctx.restore();
     }
   };
 
   /* -- the wagon -- */
 
-  /** It hangs from its hook and swings as it likes. */
-  const drawLantern = (ctx, s, cart, snap) => {
+  /** It hangs from its hook and swings as it likes, however far the wagon is `tilted`. */
+  const drawLantern = (ctx, s, tilted, snap) => {
     const swing =
       Math.sin(s.clock * 1.9) * 0.05 +
       (0.1 + Math.sin(s.way * 0.045) * 0.13) * s.gait +
@@ -259,12 +297,12 @@ export function createRig(crew) {
     const picture = thing("lanternHanging", { night: s.night });
     ctx.save();
     ctx.translate(WAGON.hook[0] + 0.5, WAGON.hook[1]);
-    ctx.rotate(cart.a + swing);
-    if (s.night) {
-      ctx.globalAlpha = 0.85 + 0.15 * Math.sin(s.clock * 7 + Math.sin(s.clock * 13));
-      ctx.drawImage(glow(), -GLOW, 13 - GLOW);
-      ctx.globalAlpha = 1;
-    }
+    ctx.rotate(tilted + swing);
+    if (s.night)
+      upright(ctx, -swing, 0, 13, () => {
+        ctx.globalAlpha = 0.85 + 0.15 * Math.sin(s.clock * 7 + Math.sin(s.clock * 13));
+        ctx.drawImage(glow(), -GLOW, -GLOW);
+      });
     ctx.drawImage(picture, -picture.width / 2, snap(0));
     ctx.restore();
   };
@@ -276,7 +314,8 @@ export function createRig(crew) {
     const fast = s.speed > 170;
     const spokes = [AXLES.rear, long - AXLES.front];
     const down = snap(sinks(s));
-    const tilt = s.lean * 0.014 + thud(s.landed - 0.1, 12, 4) * 0.02;
+    const tilt = turned(s.lean * 0.014 + thud(s.landed - 0.1, 12, 4) * 0.02);
+    const tilted = turned(cart.a) + tilt;
     const hang = s.air * 1.5 - WHEEL.r; // in the air the wheels drop a little
     const layer = (name) => {
       const picture = wagon(plan, name, night);
@@ -288,7 +327,7 @@ export function createRig(crew) {
     const onSprings = (draw) =>
       inside(ctx, cart, snap, () => {
         ctx.translate(long / 2, down);
-        if (Math.abs(tilt) > 0.004) ctx.rotate(-tilt);
+        if (tilt) ctx.rotate(-tilt);
         ctx.translate(-long / 2, 0);
         draw();
       });
@@ -301,12 +340,12 @@ export function createRig(crew) {
       ctx.drawImage(flag, WAGON.mast[0] - PENNANT.x, WAGON.mast[1] - PENNANT.y);
       if (plan.rows > 1) drawHen(ctx, s, snap, 0, 17, -51);
       else drawPig(ctx, s, snap);
-      drawRow(ctx, s, snap, true);
+      drawRow(ctx, s, snap, true, tilted);
     });
     drawLeaps(ctx, s, cart, true, true);
     onSprings(() => {
       layer("middle");
-      drawRow(ctx, s, snap, false);
+      drawRow(ctx, s, snap, false, tilted);
     });
     drawLeaps(ctx, s, cart, true, false);
     if (s.dog && s.dog.behind < DOG_LEAP / 2 && s.dog.behind > 0) drawDogOnRoad(ctx, s, cart, snap);
@@ -318,7 +357,7 @@ export function createRig(crew) {
       }
       layer("front");
       drawHen(ctx, s, snap, 1, long, -48);
-      drawLantern(ctx, s, cart, snap);
+      drawLantern(ctx, s, tilted, snap);
     });
     for (const x of spokes) roll(ctx, cart, snap, x, hang, wheel(s.way, { night, fast }));
   };
@@ -439,9 +478,9 @@ export function createRig(crew) {
       const rattle = snap(Math.sin(s.strokes * TAU * 1.5 + 1) * s.power * 0.6);
       TRACTOR.lamps.forEach(([x, y], i) => part(eye(hood, look, night), x - 1, y - 1 + (i ? rattle : -rattle)));
       if (!night || hood > 2) return;
-      // the headlamps come on with the engine
-      const on = s.speed > 5 || s.air ? 1 : s.power < 0.1 ? 0 : s.strokes % 1 < 0.5 ? 0.9 : 0.3;
-      if (!on) return;
+      // the headlamps come on with the engine. (In the air there is nothing to be lit, only a moon to be smeared)
+      const on = s.speed > 5 || s.air ? 1 - s.air * 1.5 : s.power < 0.1 ? 0 : s.strokes % 1 < 0.5 ? 0.9 : 0.3;
+      if (on <= 0) return;
       ctx.globalAlpha = on;
       ctx.drawImage(beam(), TRACTOR.light[0] - BEAM.x, TRACTOR.light[1] - BEAM.y);
       ctx.globalAlpha = 1;
@@ -453,10 +492,7 @@ export function createRig(crew) {
    * ones. In the air tractor and wagon each have their own, which gets fainter and shorter the higher up they are.
    */
   const drawShades = (ctx, s, { cart, tractor }, snap) => {
-    // (on snow every shadow is blue: a grey one would look like a strip of tar)
-    const [byDay, byNight] = s.snow ? ["#2c5596", "#0a1c50"] : ["#0b1a24", "#0b1a24"];
-    const much = s.night ? 0.42 : s.snow ? 0.38 : 0.28;
-    ctx.fillStyle = s.night ? byNight : byDay;
+    const shades = SHADES[s.night ? 1 : 0];
     const { long } = crew.plan;
     for (const [{ x, y }, from, to] of s.flight
       ? [
@@ -467,22 +503,27 @@ export function createRig(crew) {
       const middle = x + (from + to) / 2;
       const near = s.flight || s.lift > 0 ? clamp(1 - (s.road(middle) - y) / 95, 0, 1) : 1;
       if (near < 0.05) continue;
-      ctx.globalAlpha = much * near;
       const half = Math.round(((to - from) / 2) * (0.6 + near * 0.4));
-      let run = null; // columns side by side that are equally high are drawn as one
+      let run = null; // columns side by side that are equally high and on the same ground are drawn as one
+      const lay = ({ at, top, thick, wide, shade }) => {
+        ctx.fillStyle = shade.color;
+        ctx.globalAlpha = shade.much * near;
+        ctx.fillRect(at, top, wide, thick);
+      };
       for (let i = -half; i < half; i++) {
         const edge = half - Math.abs(i + 0.5);
         const thick = edge < 2 ? 3 : edge < 6 ? 6 : 9;
         const at = Math.round(middle) + i;
         if (at > s.edge) break;
         const top = snap(s.road(at + 0.5)) - (thick - 2);
-        if (run?.top !== top || run.thick !== thick) {
-          if (run) ctx.fillRect(run.at, run.top, run.wide, run.thick);
-          run = { at, top, thick, wide: 0 };
+        const shade = shades[Math.round(s.white(at) * (shades.length - 1))];
+        if (run?.top !== top || run.thick !== thick || run.shade !== shade) {
+          if (run) lay(run);
+          run = { at, top, thick, shade, wide: 0 };
         }
         run.wide++;
       }
-      if (run) ctx.fillRect(run.at, run.top, run.wide, run.thick);
+      if (run) lay(run);
       ctx.globalAlpha = 1;
     }
   };
@@ -589,6 +630,21 @@ export function createRig(crew) {
         for (const shut of [false, true]) later(() => farmer(pose, { night, shut }));
       for (let i = 0; i < 6; i++) later(() => animal("dog", "run", i, { night }));
       for (const look of ["ahead", "down", "back", "up"]) for (let i = 0; i < 4; i++) later(() => eye(i, look, night));
+      // the big ones, and the snow on them
+      const { plan } = crew;
+      for (const [paint, most] of [
+        [() => wagon(plan, "back", night), 4],
+        [() => wagon(plan, "middle", night), 2],
+        [() => wagon(plan, "front", night), 2],
+        [() => body(night), 4],
+        [() => mudguard(night), 4],
+        [() => mudguard(night, true), 4],
+        [() => farmer("drive", { night }), 4],
+        [() => farmer("tug0", { night }), 4],
+        [() => farmer("tug1", { night }), 4],
+      ])
+        for (let much = most; much >= 1; much--) later(() => paint() && snowOn(paint(), much, night));
+      for (const eyes of [0, 1, 2]) later(() => cat(eyes, night));
       return {
         work(until = Infinity) {
           while (todo.length && performance.now() < until) todo.pop()();

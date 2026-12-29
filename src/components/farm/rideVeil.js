@@ -34,13 +34,14 @@ function* paintMask(w, h, at) {
  * @param {{W: number, H: number, u: number}} home
  * @returns {{
  *   zone: number,
- *   sweep: (ctx: CanvasRenderingContext2D, x: number, draw: (ctx: CanvasRenderingContext2D) => void, kind?: "sky"|"land") => void,
- *   fade: (ctx: CanvasRenderingContext2D, f: number, draw: (ctx: CanvasRenderingContext2D) => void) => void,
+ *   sweep: (ctx: CanvasRenderingContext2D, x: number, draw: (ctx: CanvasRenderingContext2D) => void, kind?: "sky"|"land", name?: string) => void,
+ *   fade: (ctx: CanvasRenderingContext2D, f: number, draw: (ctx: CanvasRenderingContext2D) => void, name?: string) => void,
  *   work: (until?: number) => boolean,
  * }}
  *   `sweep` = `draw`'s picture is there right of x, not yet left of it, and `zone` is as wide as the piece in between.
  *   `fade` = `draw`'s picture is there by `f` (0 … 1) all over the screen, dot by dot. In both cases `draw` paints as
- *   if onto the screen itself and must not change the context for good. `work` paints the masks in advance.
+ *   if onto the screen itself and must not change the context for good. If there is more than one of a kind in the same
+ *   frame, each has a `name` of its own. `work` paints the masks in advance.
  */
 export function createVeil({ W, H, u }) {
   const zone = Math.round(clamp(W * 0.46, u * 0.55, 330));
@@ -74,8 +75,12 @@ export function createVeil({ W, H, u }) {
     return masks[name].canvas;
   };
 
-  let strip = null; // as wide as the zone
-  let sheet = null; // as big as the screen
+  /**
+   * The small canvases. Whoever draws twice in a frame gets two of them: a canvas that has already been laid over the
+   * picture and is then drawn on again has to be copied by the browser, which took three times as long as all the rest.
+   */
+  const sheets = {};
+  const sheetFor = (use, w) => (sheets[use] ??= makeCanvas(w, h));
   const cut = (canvas, draw, dx, shape) => {
     const c = canvas.getContext("2d");
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -93,11 +98,11 @@ export function createVeil({ W, H, u }) {
 
   return {
     zone,
-    sweep(ctx, x, draw, kind = "sky") {
+    sweep(ctx, x, draw, kind = "sky", name = "") {
       const from = Math.round(x - zone / 2);
       if (from >= W) return;
       if (from + zone > 0) {
-        strip ??= makeCanvas(zone, h);
+        const strip = sheetFor(`${kind} ${name}`, zone);
         ctx.drawImage(
           cut(strip, draw, from, (c) => c.drawImage(mask(kind), 0, 0)),
           from,
@@ -112,19 +117,18 @@ export function createVeil({ W, H, u }) {
       draw(ctx);
       ctx.restore();
     },
-    fade(ctx, f, draw) {
+    fade(ctx, f, draw, name = "") {
       const level = Math.round(clamp(f, 0, 1) * LEVELS);
       if (!level) return;
       if (level === LEVELS) {
         draw(ctx);
         return;
       }
-      sheet ??= makeCanvas(Math.ceil(W), h);
       const shape = (c) => {
         c.fillStyle = c.createPattern(mask(level), "repeat");
         c.fillRect(0, 0, W, H);
       };
-      ctx.drawImage(cut(sheet, draw, 0, shape), 0, 0);
+      ctx.drawImage(cut(sheetFor(`all ${name}`, Math.ceil(W)), draw, 0, shape), 0, 0);
     },
     work(until = Infinity) {
       for (const name in makers) {

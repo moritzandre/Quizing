@@ -66,6 +66,15 @@ const CASES = [
 /* ---- where everything is ---- */
 
 /**
+ * On the roof of the house: from its left end to the chimney, and to the turret with the vane. The turret stands at the
+ * edge of the screen, because in the middle of it there are cards that come down lower than that.
+ */
+const CHIMNEY = 87;
+const TURRET = 8;
+/** For the same reason the legs of the water tower are short: so high is its barrel. */
+const LEGS = 35;
+
+/**
  * Where everything at the station is. Places of the world: while everybody waits, the same as on the screen.
  * @param {{W: number, H: number}} home
  * @param {object} road From `layRoad`.
@@ -74,34 +83,41 @@ export function layStation({ W, H }, road) {
   const { base, upright } = road;
   const rear = upright ? 4 : Math.round(W * 0.32);
   const nose = rear + VEHICLE;
+  const edge = Math.min(H - 5, base + 17); // on a phone, the lower end of the screen isn't far
   const platform = upright
-    ? { x0: 0, x1: W, back: base + 5, front: Math.min(H - 5, base + 17) }
-    : { x0: 0, x1: Math.round(W * 0.3), back: base - 20, front: base - 7 };
+    ? { x0: 0, x1: W, back: Math.min(base + 5, edge - 11), front: edge }
+    : { x0: 0, x1: Math.round(W * 0.3), back: base - 20, front: base - 5 };
   const foot = base - 19;
   const house = { x: upright ? 12 : Math.round(platform.x1 * 0.115), foot, w: 108 };
   const signal = { x: nose + (upright ? 11 : Math.round(W * 0.055)), foot: base - 14, high: 74 };
   const tower = { x: upright ? W + 2 : Math.round(nose + W * 0.185), foot: base - 17 };
   // Where the hay wagon stops: a lantern with a sign below it. Not at the wagon's end of the platform, because the
   // wagon has a lantern of its own there.
-  const stop = upright ? { x: W - 12, foot: base - 8 } : { x: Math.max(10, house.x - 7), foot: platform.back + 4 };
+  const stop = upright ? { x: W - 12, foot: base - 8 } : { x: Math.max(10, house.x - 7), foot: platform.back + 2 };
   const posts = upright ? [] : [tower.x + 45];
 
-  const front = platform.front - 3;
-  const rows = { front, back: front - 7 };
-  /** Where somebody waits: `x` = their middle, `y` = the row under their feet, `back` = in the second row. */
+  // (so far apart that the faces of the second row look over the shoulders of the first one)
+  const front = platform.front - (upright ? 3 : 1);
+  const rows = { front, back: front - (upright ? 7 : 10) };
+  /**
+   * Where somebody waits: `x` = their middle, `y` = the row under their feet, `back` = in the second row, `gap` = from
+   * them to whoever is next to them in the same row.
+   */
   const crewAt = (i, n) => {
     const room = platform.x1 - platform.x0 - 14;
     if (upright) {
       const gap = Math.min(21, room / Math.max(1, n));
-      const back = gap < 17 && i % 2 === 1;
-      return { x: Math.round(W / 2 + (i - (n - 1) / 2) * gap), y: back ? rows.back : rows.front, back };
+      const two = gap < 17;
+      const back = two && i % 2 === 1;
+      const x = Math.round(W / 2 + (i - (n - 1) / 2) * gap);
+      return { x, y: back ? rows.back : rows.front, back, gap: two ? gap * 2 : gap };
     }
-    // the first ones stand next to the wagon
-    const two = n * 21 > room;
+    // The first ones stand next to the wagon. As long as they fit into one row they stay in it, shoulder to shoulder.
+    const two = n * 16 > room;
     const gap = Math.min(23, room / (two ? Math.ceil(n / 2) : Math.max(1, n)));
     const back = two && i % 2 === 1;
-    const col = two ? i >> 1 : i;
-    return { x: Math.round(platform.x1 - 14 - (col + (back ? 0.5 : 0)) * gap), y: back ? rows.back : rows.front, back };
+    const col = (two ? i >> 1 : i) + (back ? 0.5 : 0);
+    return { x: Math.round(platform.x1 - 14 - col * gap), y: back ? rows.back : rows.front, back, gap };
   };
 
   const lamps = [
@@ -138,13 +154,15 @@ export function layStation({ W, H }, road) {
       { x: platform.x0 + deck * 0.8, y: platform.front - 2, r: deck * 1.1, flat: 24 / deck, power: 0.85 },
     ],
     /** Where the smoke comes out. */
-    chimney: { x: house.x + 15, y: foot - 76 },
+    chimney: { x: house.x + CHIMNEY + 4, y: foot - 71 },
     /** What the vane turns around. */
-    vane: { x: house.x + 92, y: foot - 82 },
+    vane: { x: house.x + TURRET + 6, y: foot - 82 },
+    /** Where sparrows sit on the ridge, between the turret, the gable and the chimney. */
+    perches: [28, 37, 70, 79].map((dx) => ({ x: house.x + dx, y: foot - 62 })),
     /** The upper corner of the pennant at its pole; a phone has no room for one (null). */
-    flag: upright ? null : { x: tower.x + 1, y: tower.foot - 119 },
+    flag: upright ? null : { x: tower.x + 1, y: tower.foot - LEGS - 66 },
     /** Where a drop falls from the water tower, and how far. */
-    drip: { x: tower.x - 27, y: tower.foot - 37, fall: 34 },
+    drip: { x: tower.x - 27, y: tower.foot - LEGS + 16, fall: LEGS - 19 },
     /** Who lives here: `x` = their middle, `y` = the row under their feet. */
     animals: upright
       ? [{ kind: "hen", x: nose + 4, y: base - 11 }]
@@ -199,13 +217,14 @@ function* paintHouse(s, { x: hx, foot }, night) {
   };
 
   // the chimney stands behind the ridge
-  box(11, 44, 9, 30, (px, py) => {
+  box(CHIMNEY, 44, 9, 25, (px, py) => {
     const row = Math.floor((py + 900) / 3);
-    if ((py + 900) % 3 === 0 || (px - hx + (row & 1) * 2) % 4 === 0) return BRICK[px - hx > 16 ? 3 : 2];
-    return BRICK[clamp(Math.floor((px - hx - 11) / 3.4 + chance(px >> 2, row) * 0.9), 0, 2)];
+    const d = px - hx - CHIMNEY;
+    if ((py + 900) % 3 === 0 || (d + 3 + (row & 1) * 2) % 4 === 0) return BRICK[d > 5 ? 3 : 2];
+    return BRICK[clamp(Math.floor(d / 3.4 + chance(px >> 2, row) * 0.9), 0, 2)];
   });
-  box(10, 73, 11, 2, (px) => STONE[px - hx < 14 ? 0 : px - hx < 18 ? 1 : 2]);
-  box(12, 75, 7, 1, STONE[3]);
+  box(CHIMNEY - 1, 68, 11, 2, (px) => STONE[px - hx < CHIMNEY + 3 ? 0 : px - hx < CHIMNEY + 7 ? 1 : 2]);
+  box(CHIMNEY + 1, 70, 7, 1, STONE[3]);
 
   // the long wing: a stone foot, boards, posts; above it the roof
   box(
@@ -240,19 +259,20 @@ function* paintHouse(s, { x: hx, foot }, night) {
 
   yield;
 
-  // a little tower with a bell in it, for the vane
-  box(86, 58, 13, 4, (px) => TIMBER[px - hx < 90 ? 1 : 2]);
-  box(87, 62, 2, 7, TIMBER[1]);
-  box(96, 62, 2, 7, TIMBER[3]);
-  box(89, 62, 7, 7, ink("#3c2c2a"));
-  grid(o, [".g.", "ghg", "gho", "ggo", ".o."], hx + 91, foot - 68, { g: "#f2b63c", h: "#ffe9a0", o: "#a76a1f" });
+  // a turret with a bell in it, for the vane
+  box(TURRET, 58, 13, 4, (px) => TIMBER[px - hx < TURRET + 4 ? 1 : 2]);
+  box(TURRET + 1, 62, 2, 7, TIMBER[1]);
+  box(TURRET + 10, 62, 2, 7, TIMBER[3]);
+  box(TURRET + 3, 62, 7, 7, ink("#3c2c2a"));
+  const bell = [".g.", "ghg", "gho", "ggo", ".o."];
+  grid(o, bell, hx + TURRET + 5, foot - 68, { g: "#f2b63c", h: "#ffe9a0", o: "#a76a1f" });
   for (let y = 0; y < 9; y++)
     box(
-      84 + y * 0.92,
+      TURRET - 2 + y * 0.92,
       69 + y,
       17 - y * 1.84,
       1,
-      (px) => TILE[clamp(1 + Math.floor(((px - hx - 84) / 17) * 3) + (y % 3 === 0 ? 1 : 0), 0, 5)],
+      (px) => TILE[clamp(1 + Math.floor(((px - hx - TURRET + 2) / 17) * 3) + (y % 3 === 0 ? 1 : 0), 0, 5)],
     );
 
   // the gable in the middle
@@ -423,20 +443,22 @@ function* paintHouse(s, { x: hx, foot }, night) {
 
 /* ---- on the platform ---- */
 
-/** Planks on short piles, seen a little from above; `below` = how high it stands over the grass. */
+/** Boards on short piles, seen a little from above; `below` = how high it stands over the grass. */
 function paintPlatform(s, { x0, x1, back, front }, below) {
   const from = Math.max(s.x0, x0);
   each(s, from, back, x1 - from, front - back + 1, (x, y) => {
     const d = (y - back) / (front - back);
-    // the planks run away from us, so they get broader towards us
-    const p = (x + 400) / 5.5;
-    const plank = Math.floor(p);
-    if (p - plank < 0.17) return DECK[4];
+    // The boards run along the platform: if they ran away from us, it would look like a fence. They get broader towards us.
+    const p = d * (5.3 - d * 0.9) + 0.3;
+    const board = Math.floor(p);
+    const along = x + board * 37;
+    if (p - board < 0.26) return DECK[3];
+    if (along % 48 === 0) return DECK[4];
     const f =
-      0.34 -
-      d * 0.16 +
-      (chance(plank, 1) - 0.5) * 0.3 +
-      (chance(x, y >> 1, plank) > 0.9 ? 0.18 : 0) +
+      0.3 -
+      d * 0.14 +
+      (chance(Math.floor(along / 48), board) - 0.5) * 0.24 +
+      (chance(x >> 2, y, board) > 0.86 ? 0.16 : 0) +
       (y === front ? -0.2 : 0);
     return tone(DECK, clamp(f, 0, 0.9), x, y, 0.35);
   });
@@ -618,17 +640,18 @@ const LIT_SIGN = inks(["#ffe05a", "#f5bf38"]);
 
 /** A barrel on legs, for the engine that brings the guests. */
 function paintTower(s, x, foot) {
-  const o = createSheet(76, 112, x - 40, foot - 104);
+  const tub = foot - LEGS; // the row it stands on
+  const o = createSheet(76, LEGS + 59, x - 40, tub - 51);
   const wood = TIMBER;
   // the legs behind, then their crosses, then the legs in front
-  limb(o, x - 9, foot - 48, 1.2, x - 12, foot - 3, 1.2, wood.slice(2), 0);
-  limb(o, x + 10, foot - 48, 1.2, x + 13, foot - 3, 1.2, wood.slice(2), 0);
-  bar(o, x - 2, foot - 50, 5, 50, (px) => TIN[clamp(px - x + 3, 0, 4)]);
-  limb(o, x - 18, foot - 44, 0.9, x + 20, foot - 14, 0.9, wood.slice(1), 0);
-  limb(o, x + 18, foot - 44, 0.9, x - 20, foot - 14, 0.9, wood.slice(1), 0);
-  limb(o, x - 18, foot - 14, 1, x + 20, foot - 14, 1, wood, 0);
+  limb(o, x - 9, tub + 5, 1.2, x - 12, foot - 3, 1.2, wood.slice(2), 0);
+  limb(o, x + 10, tub + 5, 1.2, x + 13, foot - 3, 1.2, wood.slice(2), 0);
+  bar(o, x - 2, tub + 3, 5, LEGS - 3, (px) => TIN[clamp(px - x + 3, 0, 4)]);
+  limb(o, x - 18, tub + 7, 0.9, x + 20, foot - 9, 0.9, wood.slice(1), 0);
+  limb(o, x + 18, tub + 7, 0.9, x - 20, foot - 9, 0.9, wood.slice(1), 0);
+  limb(o, x - 18, foot - 9, 1, x + 20, foot - 9, 1, wood, 0);
   for (const side of [-1, 1]) {
-    limb(o, x + side * 16, foot - 50, 1.9, x + side * 21, foot - 1, 1.9, wood, 0.3);
+    limb(o, x + side * 16, tub + 3, 1.9, x + side * 21, foot - 1, 1.9, wood, 0.3);
     bar(
       o,
       x + side * 21 - 3,
@@ -638,22 +661,20 @@ function paintTower(s, x, foot) {
       (px, py) => STONE[clamp((px - x - side * 21 + 3) >> 1, 0, 3) + (py > foot ? 1 : 0)],
     );
   }
-  bar(o, x - 22, foot - 53, 45, 4, (px, py) => wood[clamp(py - foot + 53 + (px > x + 8 ? 1 : 0), 0, 4)]);
+  bar(o, x - 22, tub, 45, 4, (px, py) => wood[clamp(py - tub + (px > x + 8 ? 1 : 0), 0, 4)]);
   // the barrel
   for (let i = -21; i <= 21; i++) {
     const d = i / 21;
     const seam = (i + 42) % 5 === 0;
-    const top = foot - 83 + Math.round(d * d * -1.4 + 1.4) * -1;
-    const bottom = foot - 53 + Math.round((1 - d * d) * 1.6);
-    bar(o, x + i, top, 1, bottom - top, (px, py) => {
-      const hoop = [77, 66, 57].some(
-        (h) => py >= foot - h + Math.round((1 - d * d) * 1.6) && py < foot - h + 2 + Math.round((1 - d * d) * 1.6),
-      );
+    const round = Math.round((1 - d * d) * 1.6); // it is seen a little from above
+    const top = tub - 30 - Math.round((1 - d * d) * 1.4);
+    bar(o, x + i, top, 1, tub + round - top, (px, py) => {
+      const hoop = [24, 13, 4].some((h) => py >= tub - h + round && py < tub - h + 2 + round);
       const f = 0.42 + d * 0.46 - Math.exp(-(((d + 0.45) / 0.3) ** 2)) * 0.24;
       if (hoop) return TIN[clamp(Math.floor(f * 5), 0, 4)];
       return tone(
         wood,
-        clamp(f + (seam ? 0.2 : 0) + (chance((i + 42) / 5, 2) - 0.5) * 0.16 + (py > foot - 58 ? 0.1 : 0), 0, 0.99),
+        clamp(f + (seam ? 0.2 : 0) + (chance((i + 42) / 5, 2) - 0.5) * 0.16 + (py > tub - 5 ? 0.1 : 0), 0, 0.99),
         px,
         py,
         0.3,
@@ -663,7 +684,7 @@ function paintTower(s, x, foot) {
   // the roof, with the last snow on its dark side
   for (let y = 0; y < 17; y++) {
     const half = 25 - y * 1.42;
-    bar(o, x - half, foot - 82 - y, half * 2 + 1, 1, (px) => {
+    bar(o, x - half, tub - 29 - y, half * 2 + 1, 1, (px) => {
       const d = (px - x) / half;
       const from = 4 + y * 0.35 + 2 * Math.sin(y / 1.9);
       if (px - x > from && y < 13)
@@ -673,7 +694,7 @@ function paintTower(s, x, foot) {
       return PAINT[clamp(Math.floor((0.36 + d * 0.32) * 5 + (y % 3 === 0 ? 0.9 : 0) + (k === 0 ? 0.7 : 0)), 0, 4)];
     });
   }
-  bar(o, x - 1, foot - 101, 3, 3, (px) => LIT[px < x ? 1 : 2]);
+  bar(o, x - 1, tub - 48, 3, 3, (px) => LIT[px < x ? 1 : 2]);
   // icicles on its edge
   for (const [at, long] of [
     [6, 2],
@@ -684,15 +705,15 @@ function paintTower(s, x, foot) {
     [19, 6],
     [22, 3],
   ])
-    bar(o, x + at, foot - 81, 1, long, (px, py) => SNOW[py > foot - 80 ? 3 : 1]);
+    bar(o, x + at, tub - 28, 1, long, (px, py) => SNOW[py > tub - 27 ? 3 : 1]);
   // the spout, with a hose on it
-  bar(o, x - 27, foot - 52, 9, 3, (px, py) => TIN[py - foot + 53]);
-  bar(o, x - 29, foot - 52, 4, 13, (px) => TIN[clamp(px - x + 30, 0, 4)]);
-  bar(o, x - 30, foot - 41, 6, 3, (px) => DARK[clamp(px - x + 30, 0, 3) >> 1]);
-  line(o, x - 18, foot - 56, x - 27, foot - 47, DARK[1]);
+  bar(o, x - 27, tub + 1, 9, 3, (px, py) => TIN[py - tub]);
+  bar(o, x - 29, tub + 1, 4, 13, (px) => TIN[clamp(px - x + 30, 0, 4)]);
+  bar(o, x - 30, tub + 12, 6, 3, (px) => DARK[clamp(px - x + 30, 0, 3) >> 1]);
+  line(o, x - 18, tub - 3, x - 27, tub + 6, DARK[1]);
   // the ladder
-  for (const at of [24, 29]) bar(o, x + at, foot - 60, 1, 60, wood[at === 24 ? 1 : 3]);
-  for (let y = 4; y < 60; y += 5) bar(o, x + 25, foot - y, 4, 1, wood[1]);
+  for (const at of [24, 29]) bar(o, x + at, tub - 7, 1, LEGS + 7, wood[at === 24 ? 1 : 3]);
+  for (let y = 4; y < LEGS + 7; y += 5) bar(o, x + 25, foot - y, 4, 1, wood[1]);
   creeper(
     o,
     [
@@ -824,7 +845,7 @@ export function* paintStation(s, station, road, night) {
   // the pennant's pole, on the roof of the tower
   if (station.flag) {
     const { x, y } = station.flag;
-    for (const i of [0, 1]) bar(s, x - 1 + i, y - 2, 1, tower.foot - 98 - y, CREAM[i ? 3 : 1]);
+    for (const i of [0, 1]) bar(s, x - 1 + i, y - 2, 1, tower.foot - LEGS - 45 - y, CREAM[i ? 3 : 1]);
     bar(s, x - 2, y - 4, 3, 2, LIT[2]);
   }
   yield;
@@ -869,7 +890,7 @@ export function* paintStation(s, station, road, night) {
     put(s, prop("churn"), house.x + 83, platform.back + 4);
     yield;
     paintStop(s, stop.x, stop.foot, night);
-    paintTub(s, stop.x - 1, platform.front - 1, [TULIPS[0], CROCUS[0], TULIPS[1], CROCUS[1]]);
+    paintTub(s, stop.x - 1, platform.back + 3, [TULIPS[0], CROCUS[0], TULIPS[1], CROCUS[1]]);
     paintTub(s, house.x + 60, platform.back + 3, [CROCUS[2], TULIPS[2], CROCUS[0]]);
     if (platform.x1 > 180) {
       paintBench(s, house.x + 126, platform.back + 3);

@@ -3,16 +3,19 @@ import { TRACTOR } from "./tractorArt.js";
 import { AXLES, wagonPlan } from "./wagonArt.js";
 import { GAP, LEAP, NOSE, complete, engine, jump, leap, onto, place, seatedFor } from "./wagonPose.js";
 
-const { long } = wagonPlan(8);
+const { long } = wagonPlan(8, true);
 const hills = (x) => 200 - Math.sin(x / 60) * 16 - x * 0.1;
 /** The usual state, on the road, and something else about it. */
 const at = (x, more) => ({ x, road: hills, way: 0, speed: 200, clock: 0, night: false, ...more });
 const flat = (v) => [v.cart.x, v.cart.y, v.cart.a, v.tractor.x, v.tractor.y, v.tractor.a];
 
-describe("wagonPlan", () => {
+describe.each([
+  ["on a wide screen", false],
+  ["on a phone", true],
+])("wagonPlan %s", (_, upright) => {
   it("has a seat for everybody, and nobody hides anybody else", () => {
     for (let n = 0; n <= 12; n++) {
-      const { long, rows, seats } = wagonPlan(n);
+      const { long, rows, seats } = wagonPlan(n, upright);
       expect(seats).toHaveLength(n);
       expect(rows).toBe(n > 4 ? 2 : 1);
       seats.forEach((a, i) => {
@@ -21,15 +24,32 @@ describe("wagonPlan", () => {
         for (const b of seats.slice(0, i)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(15);
       });
     }
-    expect(wagonPlan(40)).toEqual(wagonPlan(12));
+    expect(wagonPlan(40, upright)).toEqual(wagonPlan(12, upright));
   });
 
-  it("gets longer with its passengers, but still fits on the screens", () => {
-    const whole = Array.from({ length: 13 }, (_, n) => wagonPlan(n).long + GAP + NOSE);
-    expect(whole).toEqual([...whole].sort((a, b) => a - b));
-    expect(whole[8]).toBeLessThanOrEqual(195 - 13); // a phone held upright, and the lantern hangs out behind
-    expect(whole[10]).toBeLessThan(480 * 0.44); // the television
+  it("knows how much room there is between two of them", () => {
+    for (let n = 0; n <= 12; n++) {
+      const { gap, seats } = wagonPlan(n, upright);
+      const inFront = seats.filter(({ back }) => !back);
+      for (let i = 1; i < inFront.length; i++)
+        expect(Math.abs(inFront[i].x - inFront[i - 1].x - gap)).toBeLessThanOrEqual(1);
+    }
   });
+
+  it("gets longer with its passengers, but still fits on the screen", () => {
+    const whole = Array.from({ length: 13 }, (_, n) => wagonPlan(n, upright).long + GAP + NOSE);
+    expect(whole).toEqual([...whole].sort((a, b) => a - b));
+    if (upright)
+      expect(whole[8]).toBeLessThanOrEqual(195 - 13); // the lantern hangs out behind
+    else expect(whole[12]).toBeLessThan(480 / 2);
+  });
+});
+
+it("wagonPlan lets many of them sit farther apart where there is room for that", () => {
+  for (let n = 6; n <= 12; n++) {
+    expect(wagonPlan(n).gap).toBeGreaterThanOrEqual(18);
+    expect(wagonPlan(n).gap).toBeGreaterThan(wagonPlan(n, true).gap);
+  }
 });
 
 describe("place", () => {

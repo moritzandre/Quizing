@@ -26,8 +26,8 @@
 
      country.drawBehind(ctx, {
        ...view,
-       sun: country.sunHome(smooth(10, 10.6, t), { x, y, r }), // where it stands over the farm
-       sky: { f: smooth(10, 10.6, t), draw: (c) => c.drawImage(farmSky, 0, 0) },
+       sun: country.sunHome(smooth(10.1, 10.6, t), { x, y, r }), // where it stands over the farm
+       sky: { f: smooth(10.1, 10.6, t), draw: (c) => c.drawImage(farmSky, 0, 0) },
      });
 
    From the landing on, nothing of this is left but that sun, and the farm's
@@ -78,9 +78,15 @@ import { createVeil } from "./rideVeil.js";
 const PACES = { far: 0.2, middle: 0.5 };
 /** How wide a piece of the road is; the first one is as wide as the screen. */
 const PIECE = 256;
-/** When the sky turns into the one behind the hilltop, and when the winter's sun goes down before that. */
+/**
+ * When the sky turns into the one behind the hilltop, when the winter's sun goes down before that, and when the giant one
+ * comes up: it has to be there when they take off, because then there is a long breath in front of it, and nothing else.
+ */
 const TURN = [8.55, 9.55];
 const SUNSET = [8.1, 8.95];
+const SUNRISE = [TIMES.slips[0] - 0.3, TIMES.jump + 0.1];
+/** So many seconds before something comes into the picture it is time to get it painted (`late`). */
+const SOON = 2.5;
 
 /**
  * @param {{W: number, H: number, u: number, night: boolean}} home What a scene hands to its painters.
@@ -109,6 +115,13 @@ export function createCountry(home, { long = VEHICLE } = {}) {
       : x;
   };
   const turn = (t) => W + veil.zone * 0.6 - (W + veil.zone * 1.2) * clamp((t - TURN[0]) / (TURN[1] - TURN[0]), 0, 1);
+
+  /** When a season comes into the picture. */
+  const comes = (season) => {
+    let t = 0;
+    while (t < TIMES.jump && frontOf(season, t, road.cameraAt(t)) - veil.zone / 2 > W) t += 0.05;
+    return t;
+  };
 
   /** Which part of a layer can be seen in the dress of a season, over the whole ride. */
   const reach = (season, pace) => {
@@ -182,6 +195,8 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     puffs: () => inSteps(paintPuffs(home)),
     geese: () => paintGeese(night),
   });
+  /** By when everything up to a picture has to be there. */
+  const due = [...YEAR.slice(1).map((season) => [`middle ${season}`, comes(season)]), ["geese", SUNRISE[0]]];
   const stars = twinkles(home, "spring");
 
   /* ---- drawing ---- */
@@ -197,7 +212,7 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     draw(ctx, names[first]);
     for (const name of names.slice(first + 1)) {
       const x = place(name);
-      if (x - veil.zone / 2 < W) veil.sweep(ctx, x, (c) => draw(c, name), kind);
+      if (x - veil.zone / 2 < W) veil.sweep(ctx, x, (c) => draw(c, name), kind, name);
     }
   };
 
@@ -253,7 +268,7 @@ export function createCountry(home, { long = VEHICLE } = {}) {
 
   /** Where the giant sun is: it comes up behind the last hill while the wagon climbs it. */
   const sunAt = (t) => {
-    const up = smooth(TIMES.slips[0], TIMES.jump + 0.5, t);
+    const up = smooth(...SUNRISE, t);
     return { x: giant.x + W * 0.1 * (1 - up), y: giant.y + H * 0.95 * (1 - up), r: giant.r };
   };
 
@@ -268,11 +283,16 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     r: giant.r * (to.r / giant.r) ** f,
   });
 
-  /** The sun (or the moon) of the jump at any size; x/y = its middle. */
+  /**
+   * The sun (or the moon) of the jump at any size; x/y = its middle. In between two of its pictures the nearest one is
+   * drawn a little smaller or bigger than it is: when it shrinks, that is a matter of a few frames.
+   */
   const drawSun = (ctx, { x, y, r }, snap = Math.round) => {
     const { list } = art.get("suns");
     const own = list.reduce((best, sun) => (Math.abs(sun.r - r) < Math.abs(best.r - r) ? sun : best));
-    ctx.drawImage(own.canvas, snap(x - own.half), snap(y - own.half));
+    const half = (own.half * r) / own.r;
+    const size = Math.round((own.canvas.width * r) / own.r);
+    ctx.drawImage(own.canvas, snap(x - half), snap(y - half), size, size);
   };
 
   /** How high up the wagon is during the jump, 0 … 1 … 0. */
@@ -341,11 +361,16 @@ export function createCountry(home, { long = VEHICLE } = {}) {
     sun: giant,
     sunAt,
     sunHome,
-    drawSun,
     /** For the change from one picture to another (rideVeil.js): `sweep` as a front, `fade` dot by dot. */
     veil,
-    /** Paint a few milliseconds in advance; call it once in every frame. */
+    /** Paint a few milliseconds in advance (or until a moment, performance.now()). @returns {boolean} All is there. */
     work: art.work,
+    /** Everything that can be seen while everybody waits is painted. */
+    get ready() {
+      return art.has("life");
+    },
+    /** Something that will soon come into the picture isn't painted yet. @param {number} t As in `drawBehind`. */
+    late: (t) => due.some(([name, at]) => t > at - SOON && !art.has(name)),
     /** One of the pictures; whatever isn't finished yet is painted on the spot. */
     get: art.get,
     /** The road on the screen at second t: a function that says for every x how far down it is. */
@@ -374,7 +399,7 @@ export function createCountry(home, { long = VEHICLE } = {}) {
       const camera = road.cameraAt(t);
       drawSkies(ctx, full, camera);
       if (view.sky) veil.fade(ctx, view.sky.f, view.sky.draw);
-      if (t > TIMES.slips[0]) {
+      if (t > SUNRISE[0]) {
         const sun = view.sun === undefined ? sunAt(t) : view.sun;
         if (sun) drawSun(ctx, sun, snap);
       }
