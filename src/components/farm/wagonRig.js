@@ -198,7 +198,7 @@ export function createRig(crew) {
   const drawDogOnRoad = (ctx, s, cart, snap) => {
     const { behind, pose } = s.dog;
     const { night, clock } = s;
-    if (behind >= DOG_LEAP) {
+    if (behind >= DOG_LEAP || pose || s.speed < 1) {
       const runs = pose ? pose === "run" : s.speed > 5;
       const waits = s.going.what === "bark" ? "bark" : clock % 5 < 3 ? "wag" : "sit";
       const step = runs ? (s.way - behind) / 4 : clock * 6;

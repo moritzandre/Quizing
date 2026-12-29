@@ -308,14 +308,9 @@ export function createLife({ W, H, night }, land, middle) {
   };
 
   // the sparrows sit on the ridge, and don't like the horn
-  const perches = [0.27, 0.36, 0.72, 0.8].map((f, i) => ({
-    x: station.house.x + 108 * f,
-    y: station.house.foot - 62,
-    i,
-  }));
   const drawSparrows = (ctx, t, clock, snap) => {
     const pictures = get("sparrows");
-    for (const { x, y, i } of perches) {
+    for (const [i, { x, y }] of station.perches.entries()) {
       const off = t - TIMES.go + 0.1 - i * 0.07;
       if (off > 0) {
         if (off < 2.2)

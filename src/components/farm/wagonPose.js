@@ -55,7 +55,8 @@ import { AXLES } from "./wagonArt.js";
  *   air: it falls back onto the head within 0.12 s after the landing), "brake", "lift" (has the bag of seeds), "throw"
  *   (it is gone).
  * @property {{behind: number, pose?: string}|null} [dog] How far it is behind the wagon. From DOG_LEAP down to 0 it is
- *   flying, at 0 it sits in the hay. null = it isn't there.
+ *   flying (unless the wagon stands still, or it has a `pose`: "bark", "run"), at 0 it sits in the hay. null = it isn't
+ *   there.
  * @property {boolean} [waiting] Everybody is at the station: there is a little surprise every few seconds, …
  * @property {number} [every] … so many of them from one to the next: 3.6, where nothing else is to be seen.
  * @property {"dust"|"petals"|"leaves"|"snow"|"mud"|null} [ground] What flies up behind the wheels.

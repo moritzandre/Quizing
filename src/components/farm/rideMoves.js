@@ -115,14 +115,8 @@ const FARMER = [
   [12.9, "idle"],
 ];
 
-/** Where the dog waits: so far behind the wagon. */
-const DOG_WAITS = 46;
-/** It didn't expect that, runs after the wagon, and is on it before summer comes. */
-function dogAt(t) {
-  const f = clamp((t - GO - 0.05) / 1.15, 0, 1);
-  const runs = DOG_WAITS - (DOG_WAITS - DOG_LEAP) * f + 30 * Math.sin(f * Math.PI);
-  return { behind: Math.max(0, f < 1 ? runs : DOG_LEAP * (1 - (t - GO - 1.2) / 0.45)) };
-}
+/** The dog didn't expect that, and only barks at first. Then it runs, and is on the wagon before summer comes. */
+const [DOG_RUNS, DOG_LEAPS] = [GO + 0.35, GO + 1.2];
 
 const GROUND = [
   [0, "petals"],
@@ -142,7 +136,7 @@ const showAt = (t) => ({
   slip: slipAt(t),
   spin: spinAt(t),
   farmer: latest(FARMER, t),
-  dog: dogAt(t),
+  dog: { behind: 0 },
   ground: latest(GROUND, t),
 });
 
@@ -222,6 +216,21 @@ export function layDrive({ W, H }, road, sun) {
     return last - coasts + paces.way * s + ((v - paces.way) / aloft / 2) * s * s;
   };
 
+  /** The dog waits by the steps, so far behind the wagon. (On a phone there is no room for it.) */
+  const waits = upright ? DOG_LEAP + 10 : 12;
+  /** Where it is until it sits in the hay. Its paws never slide: how far it is behind follows from both their ways. */
+  const dogAt = (t, length) => {
+    if (t <= GO) return { behind: waits };
+    if (t >= DOG_LEAPS) return { behind: Math.max(0, DOG_LEAP * (1 - (t - DOG_LEAPS) / 0.45)) };
+    const gone = (at) => road.wayAt(at, length) - road.wayAt(GO, length);
+    if (t < DOG_RUNS) return { behind: waits + gone(t), pose: "bark" };
+    const long = DOG_LEAPS - DOG_RUNS;
+    const f = (t - DOG_RUNS) / long;
+    const far = waits + gone(DOG_LEAPS) - DOG_LEAP; // so far it has to run, …
+    const fast = rate(gone, DOG_LEAPS) * long; // … and in the end it is as fast as the wagon
+    return { behind: waits + gone(t) - f * f * ((3 - 2 * f) * far - (1 - f) * fast), pose: "run" };
+  };
+
   /** The rear end in the air: it goes on as it came, hangs in front of the sun, and comes down where it will roll on. */
   const soarAt = (u, length, goal) => {
     const [x0, x1] = [rearAt(JUMP, length), goal.x - far];
@@ -267,7 +276,8 @@ export function layDrive({ W, H }, road, sun) {
      * @returns {object} RideState (wagonPose.js) without what the caller knows better: clock, night and passengers.
      */
     stateAt(t, { long, length }, goal) {
-      const show = { ...showAt(t), way: wayAt(t), snow: t < SHAKEN ? smooth(7.75, 8.9, t) : 0 };
+      const snow = t < SHAKEN ? smooth(7.75, 8.9, t) : 0;
+      const show = { ...showAt(t), dog: dogAt(t, length), way: wayAt(t), snow };
       if (t <= GO) return { ...show, x: rearAt(0, length), road: rowAt(0), speed: 0 };
       if (t < JUMP)
         return {

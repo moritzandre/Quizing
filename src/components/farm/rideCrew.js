@@ -19,7 +19,7 @@
 import { dice } from "../scene/journey.js";
 import { TAU, clamp, smooth } from "../scene/pixelTools.js";
 import { LAST_LEAP, leapAt, oneArm } from "./rideMoves.js";
-import { FOOT, drawArms, drawLegs } from "./riderArt.js";
+import { FOOT, drawArms, drawLegs, elbowRoom } from "./riderArt.js";
 import { surprise } from "./wagonPose.js";
 
 /**
@@ -431,19 +431,35 @@ export function createCrowd(crew) {
     Object.assign(p, { leap, since: t, at: p.x, to: station.upright ? x : station.platform.x1 - 6, y });
   };
 
-  const drawOne = (ctx, p, snap, clock, night) => {
-    const [x, y] = [snap(p.x + p.dx), snap(p.y - FOOT + p.dy)];
+  /** Where the middle of somebody's face is on the screen. */
+  const placed = (p, snap) => [snap(p.x + p.dx), snap(p.y - FOOT + p.dy)];
+
+  const drawBody = (ctx, p, snap, night) => {
+    const [x, y] = placed(p, snap);
     // the light comes from the left, and in the air their shadow gets smaller
     const wide = Math.round(13 - clamp(-p.dy, 0, 8) * 0.8);
-    ctx.globalAlpha = night ? 0.42 : 0.28;
-    ctx.fillStyle = "#0b1a24";
-    ctx.fillRect(x - (wide >> 1) + 1, p.y - 1, wide, 1);
-    ctx.fillRect(x - (wide >> 1) + 2, p.y, wide - 2, 1);
+    const left = x - (wide >> 1) + 1;
+    ctx.globalAlpha = night ? 0.55 : 0.5;
+    ctx.fillStyle = night ? "#0b1a24" : "#43291d";
+    ctx.fillRect(left, p.y - 1, wide, 1);
+    ctx.fillRect(left + 1, p.y, wide - 2, 1);
+    ctx.fillRect(left + 2, p.y + 1, wide - 5, 1);
     ctx.globalAlpha = 1;
     drawLegs(ctx, p.face, x, y, p.legs, night, p.flip);
+    drawArms(ctx, p.face, x, y, [p.left, p.right], night);
+  };
+
+  const drawFace = (ctx, p, snap, clock, night, reach) => {
+    const [x, y] = placed(p, snap);
     const breath = p.legs === "stand" ? Math.sin(clock * 1.9 + p.seed) * 0.4 : 0;
     p.face(ctx, x + 0.5 + snap(p.nx), y + 0.5 + snap(p.ny + breath), clock, snap(p.hat));
-    drawArms(ctx, p.face, x, y, [p.left, p.right], night);
+    drawArms(ctx, p.face, x, y, [p.left, p.right], night, reach);
+  };
+
+  /** One row: everybody's bodies, and then all faces, so nobody's hand lies on a neighbour's face (as on the wagon). */
+  const drawRow = (ctx, row, snap, clock, night) => {
+    for (const p of row) drawBody(ctx, p, snap, night);
+    for (const p of row) drawFace(ctx, p, snap, clock, night, elbowRoom(placeOf(p).gap));
   };
 
   /** Everybody is where they belong, at once, and in a pose that is worth a picture. */
@@ -528,12 +544,17 @@ export function createCrowd(crew) {
      * @param {{t: number, clock: number, night: boolean, snap: (n: number) => number}} view
      */
     draw(ctx, { t, clock, night, snap }) {
-      const { front, back } = station.rows;
+      const middle = (station.rows.front + station.rows.back) / 2;
+      const here = [...people.values()].filter((p) => p.leap === null || t < p.leap);
       for (const behind of [true, false])
-        for (const p of people.values())
-          if (p.y < (front + back) / 2 === behind && (p.leap === null || t < p.leap))
-            drawOne(ctx, p, snap, clock, night);
-      for (const p of gone) drawOne(ctx, p, snap, clock, night);
+        drawRow(
+          ctx,
+          here.filter((p) => p.y < middle === behind),
+          snap,
+          clock,
+          night,
+        );
+      drawRow(ctx, gone, snap, clock, night);
     },
 
     /** Seconds since passenger i has jumped off the platform (`jumped` in RideState). */

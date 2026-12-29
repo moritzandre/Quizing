@@ -131,6 +131,28 @@ describe.each(Object.entries(SCREENS))("the way on a %s", (_, { W, H }) => {
     }
   });
 
+  it("doesn't leave the dog behind, whose paws never slide", () => {
+    for (const n of [0, 12]) {
+      const { long } = planFor(n);
+      const vehicle = { long, length: long + GAP + NOSE };
+      const goal = { x: 20, y: H * 0.91 };
+      const road = layRoad({ W, H });
+      let before = null;
+      for (let t = TIMES.go - 0.1; t < TIMES.summer; t += FRAME) {
+        const { x, dog } = drive.stateAt(t, vehicle, goal);
+        const place = x + road.cameraAt(t).x - dog.behind;
+        if (dog.behind <= 0) break;
+        if (before !== null) {
+          if (place < before - 0.01) expect.fail(`it slides back at ${t} s, ${n} players`);
+          if (place - before > 14) expect.fail(`it leaps ${place - before} px at ${t} s, ${n} players`);
+          if (dog.pose === "bark") expect(place - before).toBeLessThan(0.01); // it can't believe it
+        }
+        before = place;
+      }
+      expect(drive.stateAt(TIMES.summer, vehicle, goal).dog.behind).toBe(0);
+    }
+  });
+
   it("ends with a bag of seeds that leaves the picture at the top, in the middle", () => {
     const top = [W / 2, -0.2 * Math.min(W, H)];
     const last = bagAt(THROW - 0.001, [W * 0.6, H * 0.7], top);
