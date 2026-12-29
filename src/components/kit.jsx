@@ -52,6 +52,10 @@ function useKit() {
   return kits[edition];
 }
 
+/** Are the pieces of the edition that is on here? Until then, the decorations take up no room at all, so whoever measures
+    something with a piece in it has to do it again. */
+export const useKitHere = () => !!useKit();
+
 const Nothing = () => null;
 
 /** The piece of that name from whichever edition is on; `Plain` stands in for a missing one. */

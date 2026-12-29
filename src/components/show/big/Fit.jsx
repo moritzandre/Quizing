@@ -9,6 +9,7 @@
    middle: a Glide can only see its children move, not itself.
    ==================================================================== */
 
+import { useKitHere } from "../../kit.jsx";
 import { useFit } from "../useFit.js";
 
 /** One thing below the other, in the middle of the stage. For the Glide in it. */
@@ -98,7 +99,9 @@ function dress(root, size) {
  * @param {import("react").ReactNode} props.children
  */
 export default function Fit({ sizes, again, className = "", children }) {
-  const { ref, size, settled } = useFit(sizes, dress, again);
+  // (nothing on the stage asks for the edition's pieces before the first round begins, so they come when it has been measured)
+  const complete = useKitHere();
+  const { ref, size, settled } = useFit(sizes, dress, `${again} ${complete}`);
   return (
     <div
       ref={ref}
