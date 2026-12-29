@@ -782,6 +782,22 @@ describe("what happens in the game", () => {
     }
   });
 
+  it("finds a gap for whoever a crate has come down in front of, however crowded the yard is", () => {
+    const w = observe(TELEVISION, SEASONS[2]).live(2);
+    const { places, v } = w;
+    const [duck] = w.ducks;
+    const hens = [];
+    for (let x = 28; x < 500; x += 24)
+      for (let y = 238; y < 270; y += 9) hens.push(createBody("hen", { x, y, layer: "yard" }));
+    w.everybody = [duck, ...hens];
+    places.lookAgain(true);
+    Object.assign(duck, { x: v.crates[0].x, y: v.crates[0].y - 4 });
+    expect(places.hidden(duck.x, duck.y, duck.half, duck.high)).toBeGreaterThan(0.4);
+    const [x, y] = w.wayOut(duck).at(-1);
+    expect(places.hidden(x, y, duck.half, duck.high)).toBeLessThan(0.3);
+    expect(w.taken(duck, x, y, 1)).toBe(false);
+  });
+
   it("has a lantern at the harvest by night, and whoever stands beside it stands in its light", () => {
     const { live } = observe(TELEVISION, sunflower, true);
     const { v, places, pig } = live(2);

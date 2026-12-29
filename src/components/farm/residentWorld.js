@@ -144,13 +144,16 @@ export function createWorld(v, places) {
     const way = w.way(me, x, y);
     if (way) yield go(way, gait, pace);
   };
-  /** Is that a good place to stand around? (Behind a mailbox there isn't much left to be seen of a duck.) */
-  const isGood = (me, x, y) =>
+  /**
+   * Is that a good place to stand around? (Behind a mailbox there isn't much left to be seen of a duck.) `far`: how close
+   * to the others, see `taken`.
+   */
+  const isGood = (me, x, y, far) =>
     x > left + 6 &&
     x < right - 6 &&
     places.fits(x, y, me.half) &&
     places.hidden(x, y, me.half, me.high) < (me.half < 7 ? 0.2 : 0.35) &&
-    !taken(me, x, y);
+    !taken(me, x, y, far);
   w.isGood = isGood;
   w.taken = taken;
   /** In a meadow there is only room side by side, or it would be a cow with eight legs. */
@@ -175,6 +178,14 @@ export function createWorld(v, places) {
     }
     return null;
   };
+  /** All the places in the yard where somebody could stand right beside the others, the nearest first. */
+  const gaps = (me) => {
+    const found = [];
+    for (let y = v.yard; y < v.H; y += 3)
+      for (let x = left + 7; x < right - 6; x += 5) if (isGood(me, x, y, 1)) found.push([x, y]);
+    const far = ([x, y]) => Math.hypot(x - me.x, (y - me.y) * 2);
+    return found.sort((one, other) => far(one) - far(other));
+  };
   /** Good places around somebody where hardly anything hides them, the nearest first. */
   w.clearings = function* (me) {
     // prettier-ignore
@@ -183,6 +194,8 @@ export function createWorld(v, places) {
       const spot = w.around(me, me.x, me.y, wide * k, deep * k, isOpen);
       if (spot) yield spot;
     }
+    // (when everybody is out, and there are crates as well, nobody can be choosy)
+    yield* gaps(me).slice(0, 8);
   };
   /** The way to the nearest of them that somebody can get to, or null. */
   w.wayOut = (me) => {
