@@ -79,6 +79,7 @@ describe("what the picture is about", () => {
     expect(sceneOf(roomAt("gone:choice"), true)).toBe("break");
     expect(sceneOf(roomAt("ads"), true)).toBe("ads");
     expect(sceneOf(roomAt("lobby"), true)).toBe("boarding");
+    expect(sceneOf(roomAt("end"), true)).toBe("thanks"); // (nothing comes after that)
   });
 
   it("explains itself to whoever has opened it, and never to viewers", () => {
@@ -87,10 +88,10 @@ describe("what the picture is about", () => {
     expect(noteOf({ ...alone, inside: true })).toBeNull(); // (OBS is open before the studio is)
     expect(noteOf({ ...alone, touched: false })).toBeNull(); // (another program that streams)
     expect(noteOf({ ...alone, empty: false })).toBeNull(); // (the host has gone for a moment)
-    expect(noteOf({ ...alone, broken: true })).toBe("linkBroken");
-    const renewed = { ...alone, old: true, empty: false, inside: true };
-    expect(noteOf(renewed)).toBe("linkOld");
-    expect(noteOf({ ...renewed, onAir: true })).toBeNull();
+    const inObs = { ...alone, inside: true };
+    expect(noteOf({ ...inObs, broken: true })).toBe("linkBroken");
+    expect(noteOf({ ...inObs, old: true, empty: false })).toBe("linkOld");
+    for (const wrong of ["broken", "old"]) expect(noteOf({ ...inObs, [wrong]: true, onAir: true })).toBeNull();
   });
 });
 
@@ -110,12 +111,17 @@ describe("the chat's line", () => {
   });
 
   it("gives an example that suits the question", () => {
-    const asked = (q) => {
-      const room = roomAt("ask:number");
+    const asked = (q, unit = "") => {
+      const ask = { phase: "number", type: "number", unit };
+      const room = roomAt("ask:number", { votes: { ask } });
       return ids({ ...room, present: { ...room.present, q: { ...room.present.q, q } } }, { left: 13 });
     };
     expect(asked("The fax is older than the telephone. In which year was it patented?")).toEqual(["typeYear"]);
     expect(asked("Ein Laserpointer, kaputt. In welchem Jahr war das?")).toEqual(["typeYear"]);
+    expect(asked("When was the first text message sent?")).toEqual(["typeYear"]);
+    expect(asked("Eine SMS, die erste überhaupt. Wann war das?")).toEqual(["typeYear"]);
+    expect(asked("Wann geht im Juni in Hamburg die Sonne auf?", "Uhr")).toEqual(["typeNumber"]);
+    expect(asked("How old was Einstein when he died?")).toEqual(["typeNumber"]);
     expect(asked("How many years did it take?")).toEqual(["typeNumber"]);
     expect(asked("Wie viele Jahre hat das gedauert?")).toEqual(["typeNumber"]);
   });
@@ -514,6 +520,9 @@ describe("big moments", () => {
     expect(told({ kind: "wins" }).id).toBe("wins");
     expect(told({ kind: "lead" })).toMatchObject({ id: "chatLeads", other: { name: "Mara" }, score: [20, 10] });
     expect(told({ kind: "lead" }, { standings: { host: 90, "chat:mara_plays": 20 } }).id).toBe("chatScores");
+    // (also another chat may be the next best)
+    const standings = { "chat:mara_plays": 40, "chat:jonas_live": 30, ole: 10 };
+    expect(told({ kind: "lead" }, { way: "guests", standings })).toMatchObject({ id: "chatLeads", score: [40, 30] });
   });
 
   it("say who has been overtaken: the best of those who are behind now", () => {
@@ -531,6 +540,12 @@ describe("big moments", () => {
       vars: { n: "88" },
     });
     expect(told({ kind: "allWrong" }, { said: [{ share: null }] })).toBeNull();
+    // (whose chat it was doesn't matter to those who are in it)
+    const there = { way: "guests", mine: "jonas", said: [{ share: 0.05, right: false }] };
+    expect(told({ kind: "allWrong" }, there)).toMatchObject({
+      id: "allWrongThere",
+      vars: { name: "Mara's chat", n: "95" },
+    });
   });
 
   it("aren't told of somebody who isn't here", () => {

@@ -32,6 +32,10 @@
   font-weight: 700;
   line-height: 1.05;
 }
+/* Nobody wants to see somebody's mouse in a stream, and there is nothing to press (but for the way back to the studio). */
+.qn-air:not(:has(button)) {
+  cursor: none;
+}
 .xmas .qn-air {
   --air: #b91c1c;
   --air-deep: #5f0f0f;

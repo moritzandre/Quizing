@@ -9,7 +9,7 @@ export const PICTURE = {
     "show.picture.toRegulars": "Regulars", // (nobody else counts tonight)
     "show.picture.typeSigns": "{who}: type {signs}",
     "show.picture.or": "or",
-    "show.picture.typeNumber": "{who}: type your guess, e.g. 4000",
+    "show.picture.typeNumber": "{who}: type a number", // (an example would be taken for a hint)
     "show.picture.typeYear": "{who}: type a year, e.g. 1900",
     "show.picture.typeScale": "{who}: type a number from 0 to 100",
     "show.picture.typeWords": "{who}: type the answer",
@@ -52,10 +52,11 @@ export const PICTURE = {
     // big moments
     "show.picture.chatBuzzed": "{name} has the buzzer!",
     "show.picture.chatLeads": "{name} leads",
-    "show.picture.chatScores": "Point for {name}",
+    "show.picture.chatScores": "{name} scores",
     "show.picture.overtakes": "{name} overtakes {other}",
     "show.picture.movesUp": "{name} moves up",
-    "show.picture.allWrong": "{n} % of you agreed. All wrong.",
+    "show.picture.allWrong": "{n} % of you. All wrong.",
+    "show.picture.allWrongThere": "{name}: {n} % got it wrong", // (the viewers of somebody else)
     "show.picture.wins": "{name} wins!",
     // before the show, in a break, at the end
     "show.picture.soon": "Starting soon",
@@ -95,7 +96,7 @@ export const PICTURE = {
     "show.picture.toRegulars": "Stammgäste",
     "show.picture.typeSigns": "{who}: schreibt {signs}",
     "show.picture.or": "oder",
-    "show.picture.typeNumber": "{who}: schreibt eure Schätzung, z. B. 4000",
+    "show.picture.typeNumber": "{who}: schreibt eine Zahl",
     "show.picture.typeYear": "{who}: schreibt eine Jahreszahl, z. B. 1900",
     "show.picture.typeScale": "{who}: schreibt eine Zahl von 0 bis 100",
     "show.picture.typeWords": "{who}: schreibt die Antwort",
@@ -134,10 +135,11 @@ export const PICTURE = {
     "show.picture.atBuzzer": "Buzzer!",
     "show.picture.chatBuzzed": "{name} hat den Buzzer!",
     "show.picture.chatLeads": "{name} führt",
-    "show.picture.chatScores": "Punkt für {name}",
+    "show.picture.chatScores": "{name} holt den Punkt",
     "show.picture.overtakes": "{name} überholt {other}",
     "show.picture.movesUp": "{name} zieht vorbei",
-    "show.picture.allWrong": "{n} % waren sich einig. Alle falsch.",
+    "show.picture.allWrong": "{n} % von euch. Alle falsch.",
+    "show.picture.allWrongThere": "{name}: {n} % lagen daneben",
     "show.picture.wins": "{name} gewinnt!",
     "show.picture.soon": "Gleich geht es los",
     "show.picture.anyMoment": "Jeden Moment",

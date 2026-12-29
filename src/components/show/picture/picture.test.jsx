@@ -250,18 +250,19 @@ describe("the page that OBS shows", () => {
       expect(words(open({ ...nothing, status })).trim()).toBe("");
   });
 
-  it("says in plain words what is wrong with a link", () => {
-    expect(words(open({ ...nothing, status: "error" }, null))).toContain("Something is missing in this link");
-    expect(words(open({ ...nothing, status: "error" }, null))).not.toContain("To the studio"); // (nobody can press it)
-    page.obs = { ...page.obs, inside: false, onAir: false };
-    expect(words(open({ ...nothing, status: "error" }, null))).toContain("To the studio");
-    page.obs = { ...page.obs, inside: true };
-    const renewed = { ...roomAt("ask:choice"), me: { ...nothing.me, standing: "old" } };
+  it("says in plain words what is wrong with a link, but not to viewers", () => {
+    const broken = () => words(open({ ...nothing, status: "error" }, null));
+    const renewed = () => words(open({ ...roomAt("ask:choice"), me: { ...nothing.me, standing: "old" } }));
     page.obs = { ...page.obs, onAir: false };
-    expect(words(open(renewed))).toContain("has a new link");
-    page.obs = { ...page.obs, onAir: true };
-    expect(words(open(renewed))).not.toContain("link"); // (thousands are watching)
-    expect(words(open(renewed))).toContain("Back in a moment");
+    expect(broken()).toContain("Something is missing in this link");
+    expect(broken()).not.toContain("To the studio"); // (nobody can press it)
+    expect(renewed()).toContain("has a new link");
+    page.obs = { ...page.obs, inside: false };
+    expect(broken()).toContain("To the studio");
+    page.obs = { ...page.obs, inside: true, onAir: true };
+    expect(broken().trim()).toBe("");
+    expect(renewed()).not.toContain("link");
+    expect(renewed()).toContain("Back in a moment");
   });
 
   it("goes dark on the stream of a guest who has left", () => {

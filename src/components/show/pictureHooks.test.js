@@ -291,6 +291,20 @@ describe("a big moment", () => {
     await page.leave();
   });
 
+  it("says that a chat has the buzzer only until the host has said yes or no", async () => {
+    const buzz = (more) => ({ ...told(5, "buzzer", "chatbuzz:classic"), ...more });
+    for (const judged of [buzz({ misses: 1, buzzer: null }), told(5, "buzzer", "revealed:classic")]) {
+      const { page, wait, tell } = await moments(told(0, "buzzer", "ask:classic"));
+      await tell(buzz({ buzzer: null })); // (the news that it has it may come a moment later)
+      await wait(0);
+      await tell(buzz());
+      expect(page.now).toBe(5);
+      await tell(judged);
+      expect(page.now).toBe(null);
+      await page.leave();
+    }
+  });
+
   it("is over with its question", async () => {
     const { page, wait, tell } = await moments(told(0));
     await tell(told(5));

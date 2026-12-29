@@ -53,12 +53,14 @@ export function sceneOf(room, lost = false) {
     const flying = !!show && present?.stage === "start" && (launching || (!!live && !beforeStart(live.stage)));
     return flying ? "launch" : "boarding";
   }
-  if (lost) return "break";
+  // (the host may simply have closed everything after the last question)
+  if (lost) return present.stage === "end" ? "thanks" : "break";
   return card === "soon" ? "boarding" : "game";
 }
 
 /**
- * What there is to tell somebody who has opened this page. No viewer ever reads it.
+ * What there is to tell somebody who has opened this page. No viewer ever reads it: on air, the studio has to say that
+ * the picture isn't there.
  * @param {object} at
  * @param {boolean} at.broken the link leads nowhere
  * @param {boolean} at.old there is a newer one
@@ -68,8 +70,7 @@ export function sceneOf(room, lost = false) {
  * @returns {?("linkBroken"|"linkOld"|"waiting")} the name of a text, `show.picture.<…>`
  */
 export function noteOf({ broken, old, inside, onAir, empty, touched }) {
-  if (broken) return "linkBroken";
-  if (old) return onAir ? null : "linkOld";
+  if (broken || old) return onAir ? null : broken ? "linkBroken" : "linkOld";
   return empty && touched && !inside ? "waiting" : null;
 }
 
@@ -132,13 +133,13 @@ const knewIt = ({ right, share }) => !!right || share >= 0.5;
 /** Best viewers, if anybody may be named. */
 const bestOf = (names) => (names?.top.length ? [say("best", {}, { names: names.top, tone: "gold" })] : []);
 
-/** Whoever asks for a year gets "e.g. 1900", not "e.g. 4000". */
-const YEAR = /\b(which|what) year\b|\bwelche[ms] jahr\b/i;
+/** Whoever asks for a year gets an example of one. ("When" may be in the middle of anything, "wann" is always a question.) */
+const YEAR = /\b(which|what) year\b|\bwhen (did|was|were)\b|\bwelche[ms] jahr\b|\bwann\b/i;
 
 /** What a chat has to type. */
-function invitation({ phase, type, signs }, question = "") {
+function invitation({ phase, type, signs, unit }, question = "") {
   if (phase === "choice") return say("typeSigns", {}, { type, signs: signs ?? [] });
-  if (phase === "number" && YEAR.test(question)) return say("typeYear");
+  if (phase === "number" && !unit && YEAR.test(question)) return say("typeYear"); // (a time of day would have a unit)
   return say({ number: "typeNumber", slider: "typeScale", map: "typeField" }[phase] ?? "typeWords");
 }
 
@@ -191,17 +192,18 @@ function results(room, lang) {
 export function lineOf(room, { left = null, lang = "en" } = {}) {
   const { alive, present, buzzer, names, show } = room;
   const line = (mood, says, voters = 0) => ({ mood, says, voters });
-  if (!alive) return line("quiet", [say("moment")]);
   const live = nowOf(room);
   const best = bestOf(names);
   const part = partOf(room);
+  // (nobody has to wait for a host who has gone after the end)
+  if (present.stage === "end") return line("quiet", [say(part ? "thanksChat" : "thanksAll"), ...best]);
+  if (!alive) return line("quiet", [say("moment")]);
   // What comes next for this chat, or something else if it only watches. (Between two questions, news about the chats may
   // take a moment longer than the question itself.)
   const ahead = HOST_RUN_TYPES.includes(present.roundType)
     ? () => withoutChats(show.cast.filter((one) => !one.chat && !one.asks))
     : (otherwise) => say(part === "sitsOut" ? part : part ? "upNext" : otherwise);
 
-  if (present.stage === "end") return line("quiet", [say(part ? "thanksChat" : "thanksAll"), ...best]);
   if (live?.showRecap) return line("quiet", [say(live.recapRound < live.recapTotal ? "goesOn" : "whoWins"), ...best]);
   // (whether another question follows in this round, only a board says)
   if (live?.showStandings) return line("quiet", [say("more"), ...best]);
@@ -306,14 +308,15 @@ const chatIn = (cast, id) =>
  *   `chat` = the entry of `show.cast` it is about, `other` = whom it has left behind, `score` = theirs and the best of
  *   the others
  */
-export function momentOf({ live, show }) {
+export function momentOf(room) {
+  const { live, show } = room;
   const { moment, chats } = live?.show ?? {};
   const chat = moment && chatIn(show?.cast ?? [], moment.chat);
   if (!chat) return null;
   const { name } = chat;
   const { standings } = live;
   const own = standings.find((one) => one.id === chat.id)?.score ?? 0;
-  const people = rankStandings(standings.filter((one) => !one.chat && one.id !== chat.id));
+  const others = rankStandings(standings.filter((one) => one.id !== chat.id));
   const told = (id, vars = { name }, more = {}) => ({ ...moment, id, vars, chat, other: null, score: null, ...more });
   switch (moment.kind) {
     case "buzzer":
@@ -321,17 +324,19 @@ export function momentOf({ live, show }) {
     case "wins":
       return told("wins");
     case "allWrong": {
-      const share = chats.find((one) => one.id === moment.chat || one.id === chat.id)?.share;
-      return share == null ? null : told("allWrong", { n: String(Math.round((1 - share) * 100)) });
+      const votes = chats.find(({ login }) => login === chat.channel);
+      if (votes?.share == null) return null;
+      const n = String(Math.round((1 - votes.share) * 100));
+      return chat.channel === channelHere(room) ? told("allWrong", { n }) : told("allWrongThere", { name, n });
     }
     case "overtakes": {
-      const other = people.find((one) => one.score < own) ?? null; // the last one it has passed
+      const other = others.find((one) => !one.chat && one.score < own) ?? null; // the last one it has passed
       return other ? told("overtakes", { name, other: other.name }, { other }) : told("movesUp");
     }
     default: {
-      const [first] = people;
-      const ahead = first && own > first.score;
-      return told(ahead ? "chatLeads" : "chatScores", { name }, first && { other: first, score: [own, first.score] });
+      const [next] = others;
+      const ahead = next && own > next.score;
+      return told(ahead ? "chatLeads" : "chatScores", { name }, next && { other: next, score: [own, next.score] });
     }
   }
 }
