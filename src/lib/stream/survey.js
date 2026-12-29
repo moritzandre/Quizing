@@ -65,7 +65,7 @@ const readOne = (said) => {
 
 /** What somebody means as answers, one after the other. (`cleanName`: no towers of accents, nothing invisible.) */
 const answersIn = ({ text, words = text }) =>
-  text.length > TOO_LONG
+  text.normalize("NFKC").length > TOO_LONG // (spelled out, for one sign can become eighteen: see votes.js)
     ? []
     : cleanName(words.replace(EMOJI, " "), TOO_LONG)
         .split(APART)

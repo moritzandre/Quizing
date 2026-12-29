@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { KEPT, commandOf, createViewers } from "./viewers.js";
+import { KEPT } from "./leftover.js";
+import { commandOf, createViewers } from "./viewers.js";
 import { rateViewers } from "./ranking.js";
 import { openBallot } from "./ballot.js";
 import { createMeter, delayOf, numberAt } from "./delay.js";

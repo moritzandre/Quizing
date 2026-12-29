@@ -45,22 +45,22 @@ const distance = {
  * @param {{answer?: number, lat?: number, lng?: number, band?: number}} question.truth for guesses
  * @param {number} question.seconds how long the chat had
  * @param {(chat: string) => number} question.delayOf how far a channel is behind
- * @returns {Array<{user: string, name: string, chat: string, points: number, right: boolean, at: number}>} the best and
- *   quickest first; `at` = how long they took on their own screen (ms)
+ * @returns {Array<{user: string, chat: string, points: number, right: boolean, at: number}>} the best and quickest
+ *   first; `at` = how long they took on their own screen (ms)
  */
 export function rateViewers(people, { phase, worth, truth = {}, seconds, delayOf }) {
   const guess = distance[phase];
-  const rows = people.map(({ user, name, chat, votes }) => {
+  const rows = people.map(({ user, chat, votes }) => {
     const vote = votes.find((v) => v.right) ?? votes.at(-1);
     const at = Math.max(0, vote.at - delayOf(chat) * 1000);
     const off = guess?.(vote, truth);
-    return { user, name, chat, at, off, value: vote.value, right: guess ? off === 0 : vote.right };
+    return { user, chat, at, off, value: vote.value, right: guess ? off === 0 : vote.right };
   });
   const paid = (row, share) => {
     const full = worth(row.at) * share;
     return full > 0 ? speedPoints(Math.max(1, Math.round(full)), row.at, seconds) : 0;
   };
-  const out = ({ user, name, chat, right, at }, points) => ({ user, name, chat, right: !!right, at, points });
+  const out = ({ user, chat, right, at }, points) => ({ user, chat, right: !!right, at, points });
   if (guess)
     return rows
       .sort((a, b) => a.off - b.off || a.at - b.at)

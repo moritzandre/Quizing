@@ -20,6 +20,7 @@
    Pure and framework-free. Moments are Date.now().
    ==================================================================== */
 
+import { isFresh } from "./leftover.js";
 import { MAX_NAME, cleanName } from "./names.js";
 import { tidy } from "./votes.js";
 
@@ -33,8 +34,6 @@ const LONGEST = 30;
 
 /** Who has written something in the last five minutes is there. */
 const HERE = 5 * 60_000;
-/** Whatever is left of a show that nobody has ended is thrown away after half a day. */
-export const KEPT = 12 * 60 * 60_000;
 /** So many are found at the most. Whoever looks for somebody will write a little more of the name. */
 const FOUND = 20;
 
@@ -218,7 +217,7 @@ export function createViewers({ now = Date.now, unwanted = () => false } = {}) {
     },
     /** Take up what `dump` has written, if it is from this very evening. Anything else is left alone. */
     restore(raw) {
-      if (!raw || !(Math.abs(now() - raw.at) < KEPT)) return false; // (a clock may have been put back in between)
+      if (!raw || !isFresh(raw.at, now())) return false;
       const list = (one) => (Array.isArray(one) ? one : []);
       const ids = (one) => list(one).filter((id) => typeof id === "string");
       const pairs = (one) => list(one).filter((pair) => typeof pair?.[0] === "string");

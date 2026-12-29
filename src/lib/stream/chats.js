@@ -28,12 +28,12 @@ import { chatDevice, str } from "../model.js";
 import { ticking } from "../ticker.js";
 import { createAudience } from "./audience.js";
 import { openChannels } from "./channels.js";
+import { isFresh } from "./leftover.js";
 import { MAX_NAME, cleanName, loadNameFilter, ownWords } from "./names.js";
 import { toBePut } from "./question.js";
 import { knowledgeOf } from "./rehearsal.js";
 import { lookAt, renew } from "./snapshot.js";
 import { normalizeStudio } from "./studio.js";
-import { KEPT } from "./viewers.js";
 
 /** While people vote, there is a new snapshot only this often (ms). */
 const TELL = 1000;
@@ -193,7 +193,7 @@ export function createConductor({ onBuzz, memory, settings: setUp }, parts = {})
   /** Take up what was written down, if it is from this very evening. */
   function remember() {
     const kept = memory.read();
-    if (kept?.v !== VERSION || !(Math.abs(now() - kept.at) < KEPT)) return;
+    if (kept?.v !== VERSION || !isFresh(kept.at, now())) return;
     real = gather(kept.audience);
     channels.remember(kept.behind);
     playing = chatsFrom(kept.playing);
